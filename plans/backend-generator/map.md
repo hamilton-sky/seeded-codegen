@@ -70,3 +70,4 @@ Facts the plan relies on, checked before planning:
 - 06 (round 2) — the generated client's body is `unknown` and each emitted read casts it (`as Row`, `as Row[]`, `as { items: Row[]; total: number }`); no lint or type suppression in render-tests.ts or its output.
 - 06 (round 3) — no code change: the test regex naming the suppression markers is allowed by the repaired plan's `Floor: allow suppress` line; floor guard clean with the plan read from 6dbdcad.
 - 07 (round 2) — targets/README.md no longer says the accept script does not exist; package.json's accept:backend is covered by the plan's Floor: allow config.
+- 08 — acceptance on 7cae348: accept:backend 27 passed, 0 failed; v2 todos CLI ok with src/http unchanged; gate and 64 unit tests pass; no code changed.
