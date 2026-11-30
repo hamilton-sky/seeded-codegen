@@ -329,3 +329,31 @@ test("every unique string field's schema caps its length so the value fits the u
   }
   assert.ok(item.allFields.some((f) => f.type === "string" && f.unique), "inventory has a unique string field");
 });
+
+/** Account with a Transfer that refers to it twice: fromId cascade, toId restrict (the round-3 review's spec). */
+const MIXED: ApiSpec = {
+  resources: [
+    { name: "Account", path: "accounts", fields: [{ name: "name", type: "string" }], refs: [], filters: [], counters: [], operations: ["create", "list", "get", "delete"] },
+    {
+      name: "Transfer", path: "transfers", fields: [{ name: "note", type: "string" }],
+      refs: [{ resource: "Account", field: "fromId", onDelete: "cascade" }, { resource: "Account", field: "toId", onDelete: "restrict" }],
+      filters: [], counters: [], operations: ["create", "list", "get", "delete"],
+    },
+  ],
+} as unknown as ApiSpec;
+
+test("DELETE checks restrict children before it deletes, so a cascade through another ref cannot turn the 409 into 204", () => {
+  const model = check(MIXED);
+  const text = renderRouter(resource(model, "Account"), model);
+  const handler = text.slice(text.indexOf('router.delete("/:id"'));
+  const guard = handler.indexOf("eq(schema.transfers.toId, req.params.id)");
+  assert.ok(guard > 0, `the restrict ref toId is checked:\n${handler}`);
+  assert.ok(guard < handler.indexOf("db.delete("), "the check runs before the delete");
+  assert.ok(handler.includes('throw new HttpError(409, "the row still has transfers; delete them first")'), handler);
+  assert.ok(!handler.includes("schema.transfers.fromId"), "the cascade ref is not checked");
+  assert.ok(/import \{[^}]*\bHttpError\b[^}]*\} from "\.\/http\.ts"/.test(text), "HttpError is imported");
+  const blog = load("blog");
+  assert.ok(renderRouter(resource(blog, "Author"), blog).includes("eq(schema.posts.authorId, req.params.id)"), "blog's restrict Post is checked too");
+  const transfer = renderRouter(resource(model, "Transfer"), model);
+  assert.ok(!transfer.includes("HttpError(409"), "a resource without restrict children gets no check");
+});

@@ -19,3 +19,4 @@ ticket number. Never edit or delete another line. Keep it short; a human prunes 
 - (07) When the last plan repair is older than your start commit, run the floor guard without the fourth argument: with it, tickets resolved since that repair (here 06) show as ticket edits.
 - (08) When the ticket has no `## Answer` yet, do not leave a blank line before the one you append: the floor guard counts everything above `## Answer` (blank lines included) as frozen ticket text.
 - (10) A one-off spec for the CLI goes in the scratchpad: `node dist/backend/build.js <spec.json> <out>` (out must not exist); the generated app keeps its test, so edit `<out>/test/app.test.ts` and `npm test` there to show causality.
+- (11) Postgres answers 204, not 23001, when a child row with a RESTRICT ref to the deleted row is also removed by a CASCADE ref to it; the generated router checks restrict children itself before deleting.

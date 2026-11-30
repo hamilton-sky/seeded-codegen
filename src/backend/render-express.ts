@@ -129,8 +129,19 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   if (ops.has("delete")) {
     drizzle.add("eq");
     http.add("found");
+    // Restrict children are checked before the delete, as v2 does: a child that also reaches this row through a
+    // cascade ref would otherwise be deleted by the cascade, and Postgres would answer 204 instead of 409.
+    const guards = r.children
+      .filter(({ ref }) => ref.onDelete === "restrict")
+      .map(({ child, ref }) => {
+        const c = model.resources.find((x) => x.name === child)!;
+        const t = `schema.${tableConst(c.path)}`;
+        return `if ((await db.select({ id: ${t}.id }).from(${t}).where(eq(${t}.${ref.field}, req.params.id)).limit(1)).length > 0) throw new HttpError(409, ${q(`the row still has ${c.path}; delete them first`)});`;
+      });
+    if (guards.length) http.add("HttpError");
     body.push(
       ...handler("delete", "/:id", [
+        ...guards,
         `found((await db.delete(${table}).where(${byId("req.params.id")}).returning({ id: ${col("id")} }))[0], ${q(T)});`,
         `res.status(204).end();`,
       ]),

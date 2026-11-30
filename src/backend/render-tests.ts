@@ -278,10 +278,17 @@ function refTests(c: ModelResource, model: ApiModel): string[] {
           `assert.ok((await db.select().from(${childTable})).some((x) => x.id === child.id));`,
         ]),
       );
-    if (p.operations.includes("delete") && ref.onDelete === "cascade")
+    // Another restrict ref from this child to the same parent resource must name a second parent: if it named the
+    // deleted one, the router would rightly answer 409. When the parent cannot hold two rows, no such child can be
+    // cascaded at all, so there is no cascade test.
+    const restrictToSame = c.allFields.filter((x) => x !== f && x.isRef?.resource === P && x.isRef.onDelete === "restrict");
+    const twoParents = p.allFields.filter((x) => x.unique).every((x) => holdsTwo(x, p));
+    if (p.operations.includes("delete") && ref.onDelete === "cascade" && (restrictToSame.length === 0 || twoParents))
       out.push(
         ...block(`${c.name}: deleting a${/^[AEIOU]/.test(P) ? "n" : ""} ${P} deletes its ${c.path} (cascade)`, [
-          ...withParent,
+          ...withParent.slice(0, 3),
+          ...restrictToSame.map((x) => `b.${x.name} = (await make${P}()).id;`),
+          withParent[3]!,
           status(`call("DELETE", ${parentAt})`, 204),
           `assert.equal((await db.select().from(${childTable})).some((x) => x.id === child.id), false);`,
         ]),

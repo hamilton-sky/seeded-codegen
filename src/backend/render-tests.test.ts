@@ -180,3 +180,38 @@ test("a child test makes one parent, so a parent's unique boolean never runs out
   has(block(text, "Member: GET /teams/:id/members lists the Team's members; an unknown Team is 404"), "const parent = await sharedTeam();");
   has(block(text, "Member: a duplicate email in PUT is 409"), "b.code = other.code;", "b.email = row.email;", "call(\"PUT\", `/members/${other.id}`, b)");
 });
+
+test("a child with a cascade and a restrict ref to one parent: the restrict test deletes the parent both refs name, so it proves the router's 409; the cascade test gives toId a second Account", () => {
+  const spec = {
+    resources: [
+      { name: "Account", path: "accounts", fields: [{ name: "name", type: "string" }], refs: [], filters: [], counters: [], operations: ["create", "list", "get", "delete"] },
+      {
+        name: "Transfer", path: "transfers", fields: [{ name: "note", type: "string" }],
+        refs: [{ resource: "Account", field: "fromId", onDelete: "cascade" }, { resource: "Account", field: "toId", onDelete: "restrict" }],
+        filters: [], counters: [], operations: ["create", "list", "get", "delete"],
+      },
+    ],
+  } as unknown as ApiSpec;
+  assert.deepEqual(validateApiSpec(spec), [], "the spec is valid");
+  const text = renderTests(buildApiModel(spec));
+  has(text, "fromId: (await sharedAccount()).id", "toId: (await sharedAccount()).id");
+  has(block(text, "Transfer: deleting an Account that still has a Transfer (restrict) is 409"), "const parent = await sharedAccount();", "b.toId = parent.id;", "call(\"DELETE\", `/accounts/${parent.id}`)", "409", "x.id === child.id");
+  has(block(text, "Transfer: deleting an Account deletes its transfers (cascade)"), "b.fromId = parent.id;", "b.toId = (await makeAccount()).id;", "204");
+});
+
+test("a cascade test that needs a second parent is left out when the parent holds one row", () => {
+  const spec = {
+    resources: [
+      { name: "Vault", path: "vaults", fields: [{ name: "rank", type: "integer", unique: true, min: 1, max: 1 }], refs: [], filters: [], counters: [], operations: ["create", "list", "get", "delete"] },
+      {
+        name: "Move", path: "moves", fields: [{ name: "note", type: "string" }],
+        refs: [{ resource: "Vault", field: "fromId", onDelete: "cascade" }, { resource: "Vault", field: "toId", onDelete: "restrict" }],
+        filters: [], counters: [], operations: ["create", "list", "get", "delete"],
+      },
+    ],
+  } as unknown as ApiSpec;
+  assert.deepEqual(validateApiSpec(spec), [], "the spec is valid");
+  const text = renderTests(buildApiModel(spec));
+  assert.ok(!text.includes("(cascade)"), "no cascade test: every Move's toId names the only Vault");
+  has(block(text, "Move: deleting a Vault that still has a Move (restrict) is 409"), "409");
+});
