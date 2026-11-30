@@ -61,7 +61,7 @@ test("inventory: a counter step past the floor is 409 and leaves the value uncha
   const b = block(text, "Item: adjust below the floor 0 is 409 and leaves quantity unchanged");
   has(b, "const v = row.quantity as number;", "{ delta: -1 - v }", "409", "(await db.select().from(schema.items)).find((x) => x.id === row.id)", "?.quantity, v");
   has(block(text, "Item: adjust above the ceiling 2147483647 is 409 and leaves quantity unchanged"), "{ delta: 2147483648 - v }", "409");
-  has(block(text, "Item: adjust within bounds returns the new quantity"), "200", "r.body.quantity, v + delta");
+  has(block(text, "Item: adjust within bounds returns the new quantity"), "200", "(r.body as Row).quantity, v + delta");
   has(block(text, "Item: adjust with a non-integer delta is 400"), "{ delta: 1.5 }", "400");
 });
 
@@ -83,4 +83,16 @@ test("contacts: a limit over 100 is 400, and the paged list is read through item
 
 test("rendering is deterministic", () => {
   for (const name of ["todos", "books", "contacts", "inventory", "blog"]) assert.equal(renderTests(load(name)), renderTests(load(name)), name);
+});
+
+test("no lint or type suppression in render-tests.ts or in the text it emits; the client body is not any", () => {
+  const suppress = /eslint-disable|@ts-ignore|@ts-expect-error/;
+  const source = readFileSync(join(__dirname, "..", "..", "src", "backend", "render-tests.ts"), "utf8");
+  assert.ok(!suppress.test(source), "render-tests.ts holds a suppression comment");
+  for (const name of ["todos", "books", "contacts", "inventory", "blog"]) {
+    const text = renderTests(load(name));
+    assert.ok(!suppress.test(text), `${name}: the generated tests hold a suppression comment`);
+    assert.ok(!/\bany\b/.test(text.replace(/\/\/.*$/gm, "")), `${name}: the generated tests use the type any`);
+    has(text, "Promise<{ status: number; body: unknown }>");
+  }
 });
