@@ -1,7 +1,7 @@
 # Emit one Express router per resource with v2's HTTP contract on the database
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 04
 Test first: yes
 Level: 3
@@ -82,6 +82,7 @@ Start commit: c586f79b9695f2720f7ff595f01a410299878766. Test-first commit: `test
 - `backend-runtime/list.ts` (new, copied to `src/server/list.ts` by ticket 04's runtime loop): `pageParams`, `parseFilter`, `filterWhere`.
 - `src/backend/render-express.test.ts` (new): 19 tests.
 - Round 2: `render-zod.ts` (NUL refine on string fields), `backend-runtime/list.ts` (NUL filter text), `backend-runtime/http.ts` (`idParam`, 22021/22P05), `render-express.ts` (`router.param`, counter re-load, `strict: false`), `render-express.test.ts` (4 tests). `render-drizzle.ts`, `names.ts`: unchanged. Ticket 03's output needed no fix; strict tsc passed on all five examples, the kitchen fixture and a counter/CHECK probe spec.
+- Round 3: `render-zod.ts` (unique string fields capped at 800 characters), `backend-runtime/http.ts` (`dbStatus`: classes 22 and 54 → 400; 54000 → `<field> is too long`), `render-express.test.ts` (3 tests).
 
 **Proof** (each run fresh after the last edit)
 
@@ -109,6 +110,17 @@ Round 2 (after the review): second test-first commit `test(backend-generator): 0
    - Proof, run fresh after the fix: `npm run build --silent && node --test dist/backend/render-express.test.js` → `# tests 24`, `# pass 24`, `# fail 0`; `node --test "dist/**/*.test.js"` → exit 0, `# tests 52`, `# pass 52`, `# fail 0`; the five-target check block → `all five targets passed` (todos 6, books 6, contacts 5, inventory 5, blog 5 = 27, 0 failures); the Acceptance line (story 4 + 5) → `# tests 34`, `# pass 34`, `# fail 0`.
    - Live probe on a freshly generated blog app: `GET /authors/%ZZ`, `DELETE /posts/%E0%A4%A`, `GET /authors/%ZZ/posts`, `PUT /authors/%ZZ` → 400 `the URL is not valid`; `GET /nothing/%ZZ` → 404 `not found` (as before); `GET /authors/x%00y` → 404 `Author not found` (round 1 fix still holds). The server log held only `listening on port 4993`.
 
+**Review fixes** (round 3)
+
+1. major, a unique text value too long to index (Postgres 54000) → 500 with the params logged: reproduced on a freshly generated inventory app before the fix was in the app (the reviewer's `inv-err-r4.log` shows `code: '54000'`, `constraint: 'items_sku_unique'` for 3,000 chars and no constraint for 90,000). Fixed in two layers, and the whole class looked for once, deliberately:
+   - zod (`render-zod.ts`): every **unique** string field gets `.max(800, { error: "<f> must be at most 800 characters" })`. 800 UTF-16 units are at most 2,400 bytes of UTF-8, under btree's ~2,704-byte limit. Non-unique strings get no cap: Postgres stores any text, and `express.json()`'s 100 KB body limit (413) already bounds them, so v2's contract stays.
+   - errorHandler (`backend-runtime/http.ts`): any Postgres data exception (class 22) or program limit (class 54) is now a 400 with a fixed message and nothing logged: 54000 with a `<table>_<column>_unique` constraint → `<field> is too long`, else `a value is too long`; other 54xxx → `a value is too large for the database`; other 22xxx → `a value is not valid for the database` (22021/22P05 keep their message). Other codes (42xxx, XX000) stay 500 and logged.
+   - Rest of the class, checked: ids are `text` and compared by equality, so a long id (8,000 chars) is a 404, and a 90,000-char value in a `WHERE` on the unique column raises nothing (PGlite probe); numbers are `double precision` (any JSON number fits), integers clamped to int32 in zod and filters, counters computed in `numeric` and clamped; paging refuses digits past `MAX_SAFE_INTEGER`; a lone surrogate in JSON is stored as U+FFFD (201). NUL (22021) and bad percent-encoding were fixed in rounds 1 and 2.
+   - Test first: fourth test-only commit `test(backend-generator): 05 failing test` (4572fe7, only `src/backend/render-express.test.ts`, 3 new tests) failed 3 of 27 for the right reason (54000 → `internal error`; 22xxx/54xxx → 500; no `.max(800` in the inventory sku schema).
+   - Proof, run fresh after the last edit: `npm run build --silent && node --test dist/backend/render-express.test.js` → `# tests 27`, `# pass 27`, `# fail 0`; `node --test "dist/**/*.test.js"` → exit 0 (55 tests, 0 failures); the five-target check block → `all five targets passed` (todos 6, books 6, contacts 5, inventory 5, blog 5 = 27, 0 failures); the Acceptance line (story 4 + 5) → `# tests 34`, `# pass 34`, `# fail 0`; `edge_cases.test.mjs` → 15/15.
+   - Live probe on a freshly generated inventory app: sku of 800 hex, 800 CJK chars (2,400 bytes) and 400 emoji → 201; sku of 801, 3,000 and 90,000 chars → 400 `sku must be at most 800 characters`; name of 90,000 chars on POST and PATCH → 201/200; `GET /items/<8,000 chars>` → 404. With the zod cap removed from the app's `item.ts` (backstop only): sku 3,000 → 400 `sku is too long`, 90,000 → 400 `a value is too long`. The server logs held only `listening on port ...`.
+2. minor, `parseFilter` and `-0` / `1e3`: kept, and it does match v2. v2's runtime compares `String(row[f]) === value` (the text match this ticket's `String(n) === text` mirrors), so in v2 `?price=1e3` also matches no row where the price is 1000. No change.
+
 **Decisions**
 
 - Routers reach tables through `import * as schema from "../db/schema.ts"` (`schema.players`), so a resource path can never clash with an imported helper (`found`, `validate`, `eq`, ...). Per-resource names are `load<Name>` and `<tableConst>Router`, both unique per resource, and they put the resource into most lines, which keeps shared runs short.
@@ -129,6 +141,7 @@ Round 2 (after the review): second test-first commit `test(backend-generator): 0
 
 - 06: routers answer 404 `"<Name> not found"`; validation messages are the zod ones (`<f> is required`, ...); counters 400 `<input> must be an integer`, 409 `<f> cannot go below|above <n>`. Unset optional fields come back as `null`. `src/server/list.ts` now exists in every app.
 - 07: one generation still takes about 14 s with a warm cache.
+- 06: a unique string field longer than 800 characters is 400 `<f> must be at most 800 characters`.
 
 ## Review findings (round 1, single review)
 

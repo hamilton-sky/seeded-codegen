@@ -62,6 +62,13 @@ export function integerInput(body: unknown, key: string): number {
 /** The Postgres error codes a caller can cause, and the status each one answers with. */
 const DB_STATUS: Record<string, number> = { "23505": 409, "23001": 409, "23503": 400, "23514": 400, "22021": 400, "22P05": 400 };
 
+/**
+ * The status for a Postgres code: one listed above, or 400 for any data exception (class 22: a value the
+ * database cannot take) or program limit (class 54: a value too large, such as a unique text too long to index).
+ */
+const dbStatus = (code: string): number | undefined =>
+  Object.hasOwn(DB_STATUS, code) ? DB_STATUS[code] : /^(22|54)[0-9A-Z]{3}$/.test(code) ? 400 : undefined;
+
 type DbError = { code?: unknown; detail?: unknown; table?: unknown; constraint?: unknown };
 
 /** The driver error drizzle wraps (`error.cause`), or the error itself, when it carries a Postgres code we map. */
@@ -69,7 +76,7 @@ function dbError(err: unknown): (DbError & { code: string }) | undefined {
   if (typeof err !== "object" || err === null) return undefined;
   const cause = (err as { cause?: unknown }).cause;
   const inner = typeof cause === "object" && cause !== null && typeof (cause as DbError).code === "string" ? (cause as DbError) : (err as DbError);
-  return typeof inner.code === "string" && Object.hasOwn(DB_STATUS, inner.code) ? (inner as DbError & { code: string }) : undefined;
+  return typeof inner.code === "string" && dbStatus(inner.code) !== undefined ? (inner as DbError & { code: string }) : undefined;
 }
 
 /** Only SQL identifiers are taken from the driver's error, never values or SQL text. */
@@ -95,15 +102,22 @@ function dbMessage(e: DbError & { code: string }): string {
     case "22021":
     case "22P05":
       return "a text value holds a character the database cannot store";
-    case "23001": {
-      const child = ident(e.detail, /is still referenced from table "([^"]*)"/) ?? ident(e.table, /^(.*)$/);
-      return child ? `the row still has ${pathName(child)}; delete them first` : "the row is still referenced by other rows";
-    }
-    default: {
+    case "23514": {
       const table = ident(e.table, /^(.*)$/);
       const name = table ? ident(e.constraint, new RegExp(`^${table}_(.*)_(?:min|max)$`)) : undefined;
       return name ? `${fieldName(name)} is out of range` : "a value is out of range";
     }
+    case "54000": {
+      const table = ident(e.table, /^(.*)$/);
+      const name = table ? ident(e.constraint, new RegExp(`^${table}_(.*)_unique$`)) : undefined;
+      return name ? `${fieldName(name)} is too long` : "a value is too long";
+    }
+    case "23001": {
+      const child = ident(e.detail, /is still referenced from table "([^"]*)"/) ?? ident(e.table, /^(.*)$/);
+      return child ? `the row still has ${pathName(child)}; delete them first` : "the row is still referenced by other rows";
+    }
+    default:
+      return e.code.startsWith("54") ? "a value is too large for the database" : "a value is not valid for the database";
   }
 }
 
@@ -126,8 +140,8 @@ const isBadUrlParam = (err: unknown): boolean => err instanceof URIError && (err
 
 /**
  * Mounted last. HttpError -> its status and message; a database error the caller caused (unique 23505 and
- * restrict 23001 -> 409, foreign key 23503, check 23514 and text the database cannot store 22021/22P05 ->
- * 400) -> that status with a message naming the field or resource; a body that is not JSON -> 400; a URL param that cannot be decoded -> 400; a body that cannot be read through
+ * restrict 23001 -> 409, foreign key 23503, check 23514, any data exception 22xxx and any program limit 54xxx
+ * -> 400) -> that status with a message naming the field or resource; a body that is not JSON -> 400; a URL param that cannot be decoded -> 400; a body that cannot be read through
  * the caller's fault -> its 4xx status; anything else -> logged and 500.
  */
 export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
@@ -142,7 +156,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
   }
   const db = dbError(err);
   if (db) {
-    res.status(DB_STATUS[db.code]!).json({ error: dbMessage(db) });
+    res.status(dbStatus(db.code)!).json({ error: dbMessage(db) });
     return;
   }
   if (isJsonParseError(err)) {

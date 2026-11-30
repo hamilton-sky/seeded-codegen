@@ -15,6 +15,9 @@ const err = (message: string): string => `{ error: ${q(message)} }`;
 const INT_MIN = -2147483648;
 const INT_MAX = 2147483647;
 
+/** The longest unique string a caller may send (see fieldSchema). */
+const UNIQUE_MAX = 800;
+
 /** The base schema of one field: type, then the checks v2 runs, in v2's order. */
 function fieldSchema(f: ModelField): string {
   const n = f.name;
@@ -24,6 +27,9 @@ function fieldSchema(f: ModelField): string {
     case "string": {
       // Postgres text cannot hold NUL: refuse it here with a 400 rather than fail in the database.
       let s = typed("string", "must be a string") + `.refine((v) => !v.includes("\\u0000"), ${err(`${n} must not contain a NUL character`)})`;
+      // A unique value goes into a btree index, which holds at most about 2,700 bytes: 800 UTF-16 units are at
+      // most 2,400 bytes of UTF-8, so a longer value is a 400 here rather than a failed insert.
+      if (f.unique) s += `.max(${UNIQUE_MAX}, ${err(`${n} must be at most ${UNIQUE_MAX} characters`)})`;
       if (f.required) s += `.refine((v) => v.trim() !== "", ${err(`${n} must not be blank`)})`;
       if (f.format === "email") s += `.regex(${EMAIL}, ${err(`${n} must be an email`)})`;
       return s;
