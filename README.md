@@ -1,5 +1,7 @@
 # seeded-codegen (proof of concept)
 
+**What we are building next:** [docs/WHAT-WE-ARE-BUILDING.md](docs/WHAT-WE-ARE-BUILDING.md).
+
 The Shifting Front map-generation pattern applied to code: a spec (from a seed **or** from an AI model)
 goes through phases into a typed model, then the generator renders the code **and its tests** from that
 same model, and a gate accepts nothing that does not compile and pass.
