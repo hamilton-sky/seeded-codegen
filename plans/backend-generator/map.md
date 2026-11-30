@@ -68,3 +68,4 @@ Facts the plan relies on, checked before planning:
 - 06 — generated test/app.test.ts proves the full v2 contract per declared operation, ref and counter; bodies come from `input<Name>()` (fresh unique values, parents first), and 409 "unchanged"/cascade "gone" are read from the db, not via GET.
 - 07 — `trial/accept-backend.mjs` runs each target's generation and acceptance TAP (child env without NODE_TEST_CONTEXT); a failed generation counts the acceptance file's `test(` calls as failed, and a run that reports no test counts as 1 failure.
 - 06 (round 2) — the generated client's body is `unknown` and each emitted read casts it (`as Row`, `as Row[]`, `as { items: Row[]; total: number }`); no lint or type suppression in render-tests.ts or its output.
+- 06 (round 3) — no code change: the test regex naming the suppression markers is allowed by the repaired plan's `Floor: allow suppress` line; floor guard clean with the plan read from 6dbdcad.

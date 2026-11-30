@@ -1,7 +1,7 @@
 # Generate each app's contract tests from the model
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 05
 Test first: yes
 Level: 2
@@ -66,6 +66,8 @@ exit nonzero
 - `src/backend/render-tests.ts` (new in ticket 04)
 ## Answer
 
+Round 3 start commit: 6dbdcad (the plan repair that added the `Floor: allow suppress` line; the build's start commit stays 1db8966b318269d6366485d803d8b39e6253539a). Round 3 changed no code: the code and the test-first commit (ffc13b3) from round 2 already meet the repaired ticket, and every Done when was proved again fresh in round 3 (see Proof, round 3).
+
 Round 2 start commit: 1db8966b318269d6366485d803d8b39e6253539a (the plan repair 24c14cd followed it). Round 2 test-first commit: `test(backend-generator): 06 failing test` (ffc13b3, only `src/backend/render-tests.test.ts`). At that commit `node --test dist/backend/render-tests.test.js` gave `# pass 7`, `# fail 2`: the new suppression test failed on `render-tests.ts holds a suppression comment`, and the counter test failed because the emitted text still read `r.body.quantity`. Round 1 (start d8396246, test-first 3e61ce9) is described below where it still holds.
 
 **Built**
@@ -94,6 +96,13 @@ Round 2 start commit: 1db8966b318269d6366485d803d8b39e6253539a (the plan repair 
   - The ticket's Acceptance line (story 3) gave `# tests 9`, `# pass 9`, `# fail 0` (rerun in round 2).
   - The kitchen-fixture and mutation checks above are from round 1; round 2 changed only the client's body type and its casts.
 
+- Proof, round 3 (all run fresh, after the Status edit only):
+  - `npm run build --silent && node --test dist/backend/render-tests.test.js`: `# tests 9`, `# pass 9`, `# fail 0`.
+  - `npm run build --silent && node --test "dist/**/*.test.js"`: exit 0, `# tests 64`, `# pass 64`, `# fail 0`.
+  - The five-example loop (needs network): todos, books, contacts, inventory each printed `ok: 1 resources, strict tsc clean, generated tests passed -> ...`, blog printed `ok: 2 resources, ...`, then `five apps gated`.
+  - `grep -n -E "eslint-disable|@ts-ignore|@ts-expect-error" src/backend/render-tests.ts`: no output, exit 1.
+  - `python3 scripts/floor-guard.py backend-generator 06 1db8966b318269d6366485d803d8b39e6253539a 6dbdcad` (plan read from the repaired plan): `floor guard: clean`, exit 0.
+
 **Decisions**
 
 - Bodies come from a fresh `input<Name>()`, not from a copy of the created row. In the duplicate test this means only the field under test repeats an existing value. Setting a ref field to a chosen parent is `b.<field> = parent.id` on a fresh input.
@@ -116,6 +125,8 @@ Round 2 start commit: 1db8966b318269d6366485d803d8b39e6253539a (the plan repair 
 **Review fixes**
 
 - Floor guard, round 1 (`// eslint-disable-next-line @typescript-eslint/no-explicit-any` in `render-tests.ts`): removed. `call` now returns `{ status: number; body: unknown }`, and the emitted tests cast at each read (see Decisions). A unit test now fails if the source or the rendered text holds a suppression comment or the type `any`.
+
+- Floor guard, round 1, second finding (`const suppress = /eslint-disable|@ts-ignore|@ts-expect-error/;` in `render-tests.test.ts`): kept on purpose. It is the check that forbids the markers in `render-tests.ts` and its output, and the repaired plan's `Floor: allow suppress (...)` line allows exactly this. Neither `render-tests.ts` nor the rendered text holds a marker (grep exit 1; the unit test passes). The floor guard is clean when it reads the plan from 6dbdcad.
 
 **For later tickets**
 
