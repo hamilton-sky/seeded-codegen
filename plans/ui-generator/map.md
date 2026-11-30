@@ -100,3 +100,4 @@ Facts the plan relies on, checked before planning (2026-11-30):
 - Dropped in the lazy pass (overrule if wanted): an `<app>_assert_rows` order action (the API order is
   checked by `http_assert_json`, the UI shows the API's order); vitest + jsdom in generated apps; a separate
   acceptance-only ticket (ticket 06 builds the accept script and runs the bar).
+01 — `--ui <name>` on the CLI: renderWeb (src/web/render.ts) merges over renderBackend; panel-frame-ui tarball vendored (sha256 cc558a47…, pinned in src/web/vendor.ts, rebuilt by vendor/panel-frame-ui/pack.mjs); web-runtime/server/web.ts serves dist/web at /ui with an index.html fallback; renderApp/renderTests take { ui }; PFU_COMPONENTS lives in the generated test/ui-components.test.ts.

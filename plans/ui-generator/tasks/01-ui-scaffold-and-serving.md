@@ -1,7 +1,7 @@
 # Add the --ui flag: vendored panel-frame-ui, the app shell, Vite build and static serving
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -107,3 +107,92 @@ needs the panel-frame-ui clone at /home/claude/upstream-pfu with its node_module
 - map.md § Decisions so far (versions, spike results)
 
 ## Answer
+
+Work started at commit `1ed3c0df890b968f7be4646a2f7b2f280230b837`; failing tests committed alone as `8ba76ac`.
+
+**Built**
+
+- `vendor/panel-frame-ui/pack.mjs` (new): `git archive e7c7820` of `$PFU_DIR` (default `/home/claude/upstream-pfu`)
+  into a temp folder, `node_modules` symlinked from the clone, `npm run build`, `npm pack --ignore-scripts`;
+  writes `panel-frame-ui-0.2.5-e7c7820.tgz` and prints its sha256. `--check` rebuilds in a temp folder and
+  prints `tarball matches <sha256>` only when the rebuild equals both the committed tarball and the pin in
+  `src/web/vendor.ts`, else exits 1.
+- `vendor/panel-frame-ui/panel-frame-ui-0.2.5-e7c7820.tgz` (new, 31275 bytes, sha256
+  `cc558a474882f61f53e08477ecdc418335c15654ffdae9f4cedc2e03d4eb92a5`).
+- `src/web/vendor.ts` (new): `PFU_TARBALL_NAME`, `PFU_SHA256`, `REPO_PFU_TARBALL`, `readPfuTarball(path)`.
+- `src/web/render.ts` (new): `renderWeb(model, name)`, `uiNameErrors`, `uiSpecErrors`, `RESERVED_UI_NAMES`,
+  `THEME_BOOTSTRAP`. Renders `package.json`, `tsconfig.json` (Phase 1's + `exclude: ["src/web"]`),
+  `tsconfig.web.json`, `vite.config.ts`, `src/web/index.html`, `src/web/main.tsx`, `src/server/app.ts`
+  (`renderApp(model, { ui: true })`), `test/app.test.ts` (`renderTests(model, { ui: true })`),
+  `test/ui-components.test.ts`, and copies `web-runtime/server/*.ts` → `src/server/`, `web-runtime/test/*.ts` → `test/`.
+- `web-runtime/server/web.ts` (new): `web()` router = `express.static(dist/web)` + an index.html fallback
+  (`res.sendFile("index.html", { root })`) for GET/HEAD with no extension; everything else falls through.
+- `web-runtime/test/web-serve.test.ts` (new): the app's serving test (redirect, `/ui/`, client routes, a built
+  asset, `/ui/assets/nope.js`, five traversal paths sent raw with `http.request`, POST under `/ui`, API 404).
+- `src/backend/build.ts`: `--ui <name>` parsing, name/spec/tarball refusals (exit 2, nothing written),
+  merge `renderWeb` over `renderBackend`, copy the tarball to `<outDir>/vendor/`, gate steps `tsc (web)` and
+  `vite build`, a `--ui` ok line.
+- `src/backend/render-express.ts`: `renderApp(model, { ui })`. `src/backend/render-tests.ts`:
+  `renderTests(model, { ui })` via a `rootTests(ui)` helper. `src/backend/render.ts`: `PACKAGE` and
+  `TSCONFIG` now exported (text unchanged).
+- Tests: `src/backend/build.test.ts`, `src/backend/render-express.test.ts`, `src/backend/render-tests.test.ts`
+  (additions), `src/web/render.test.ts` (new).
+
+**Proof**
+
+- Unit tests: `npm run build --silent && node --test dist/backend/build.test.js dist/backend/render-express.test.js
+  dist/backend/render-tests.test.js dist/backend/render.test.js dist/web/render.test.js` → `# pass 96`,
+  `# fail 0`. Includes `--ui` usage/name/reserved/path-`ui` errors, `PFU_TARBALL` copy with one byte changed
+  (exit 2, `- ` line with both hashes, nothing written) and a missing `PFU_TARBALL`, renderApp and renderTests
+  byte-identity for the five examples (sha256 pinned from commit 1ed3c0d), the `ui` variant of renderTests (redirect
+  test present, no `GET / is 404` block, otherwise identical), and PFU_COMPONENTS covering every capitalised name
+  the rendered `src/web/*.tsx` import from `panel-frame-ui`. The whole Test command: left to the conductor's gate.
+- `node dist/backend/build.js examples/http/todos.spec.json out/check-ui-01/todo --ui todo` → exit 0,
+  `ok: 1 resources, UI "todo" built, strict tsc clean (server and web), generated tests passed -> .../out/check-ui-01/todo`
+  (19 s). In that app `node --test "test/**/*.test.ts"` → 23 pass, 0 fail, including `GET / redirects to /ui/`,
+  `an unknown path is 404 with a JSON error`, the three component tests, the bootstrap test and the eight
+  web-serve tests.
+- `node dist/backend/build.js examples/http/todos.spec.json out/check-ui-01/bad --ui shared` → exit 2,
+  `- The --ui name "shared" is reserved by the stepper (...)`; `out/check-ui-01/bad` not created.
+- `npm run accept:backend` → last line `27 passed, 0 failed`, exit 0.
+- `node vendor/panel-frame-ui/pack.mjs --check` → `tarball matches cc558a47...92a5`, exit 0. `pack.mjs` run twice
+  gave the same sha256 (npm pack is deterministic here).
+- For information: the Story 1 acceptance file → 12 pass, 1 fail; the failing test also wants `ui-pages.json`
+  and `stepper-site/` (tickets 02 and 04).
+- Manual probe of a running app (`curl --path-as-is`): `/ui/..%2fpackage.json`, `/ui/%2e%2e/package.json`,
+  `/ui/assets/nope.js` → 404 JSON; `/ui/todos/new` → 200 HTML; with `dist/web` moved away `/ui/` → 404 JSON
+  and `/todos` → `[]`.
+
+**Decisions**
+
+- The bootstrap script is inlined literally in the generated `src/web/index.html` (constant `THEME_BOOTSTRAP`,
+  copied from the e7c7820 output), and the app's `test/ui-components.test.ts` asserts it equals the installed
+  package's `getThemeBootstrapScript({ type: "localStorage", key: "panel-frame-theme" })`, so a drift fails the gate.
+  Rejected: a vite `transformIndexHtml` plugin importing panel-frame-ui in the config (the HTML source would not
+  hold the script).
+- `PFU_COMPONENTS` entries are `{ name, element, expect }`; the repo test treats a capitalised import from
+  `panel-frame-ui` as a component (hooks `use*` and `getThemeBootstrapScript` are not).
+- The CLI now refuses unknown extra arguments with the usage line (exit 1); before, extra arguments were ignored.
+  Output for the two-argument call is unchanged.
+- An empty `PFU_TARBALL` counts as unset.
+- The theme control sits in the shell's `toolbar`; nav links use panel-frame-ui's `pf-sidebar-link` class and
+  are labelled with the path capitalised (`blog-posts` → `Blog posts`). The content area is
+  `<div id="app-content" />`, a placeholder for ticket 02.
+- `vite.config.ts` is not in either tsconfig (vite bundles it itself); Phase 1's tsconfig is kept as is apart
+  from the exclude.
+
+**Shortcuts taken**
+
+- `THEME_BOOTSTRAP` is a copied string: it stops working when the tarball changes version; the app's
+  component test catches that at the gate, then update the constant.
+- `pack.mjs --check` reads the pin from `src/web/vendor.ts` with a regex; it breaks if that line's shape changes.
+
+**For later tickets**
+
+- Ticket 02: replace the placeholder `<div id="app-content" />` and the plain `<a>` nav in `mainTsx`
+  (`src/web/render.ts`). Any new panel-frame-ui component the pages import must get a `PFU_COMPONENTS` entry in
+  `componentTest`, or `src/web/render.test.ts` fails. Web runtime for the browser can go in a new
+  `web-runtime/<folder>`, added to `RUNTIME_FOLDERS` with its app destination (e.g. `src/web/runtime`).
+- Ticket 02/04: the Story 1 acceptance test "writes the backend, the UI and the stepper site" still needs
+  `ui-pages.json` and `stepper-site/`.
+- The generated app test with `--ui` hits `fetch(base + "/")` only through `rootTests`; `POST /` tests are unchanged.

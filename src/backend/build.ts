@@ -1,17 +1,31 @@
-// CLI: node dist/backend/build.js <spec.json> <outDir>
+// CLI: node dist/backend/build.js <spec.json> <outDir> [--ui <name>]
 // Validates the spec (printing model-readable errors and exiting 2 if invalid), renders the house-stack app,
 // then gates it in the app folder: npm install, drizzle-kit generate, strict tsc and the generated tests.
+// With --ui it also checks the name and the vendored panel-frame-ui tarball, renders the UI over the backend,
+// copies the tarball to <outDir>/vendor/, and the gate adds strict tsc for the web code and vite build.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { buildApiModel } from "../http/generate";
 import { type ApiSpec, validateApiSpec } from "../http/spec";
+import { renderWeb, uiNameErrors, uiSpecErrors } from "../web/render";
+import { PFU_TARBALL_NAME, readPfuTarball, REPO_PFU_TARBALL } from "../web/vendor";
 import { renderBackend } from "./render";
 
-const [specPath, outArg] = process.argv.slice(2);
-if (!specPath || !outArg) {
-  console.error("usage: build <spec.json> <outDir>");
+const argv = process.argv.slice(2);
+const [specPath, outArg] = argv;
+const uiFlag = argv.length === 4 && argv[2] === "--ui";
+if (!specPath || !outArg || (argv.length !== 2 && !uiFlag)) {
+  console.error("usage: build <spec.json> <outDir> [--ui <name>]");
   process.exit(1);
+}
+const ui = uiFlag ? argv[3]! : undefined;
+if (ui !== undefined) {
+  const errors = uiNameErrors(ui);
+  if (errors.length) {
+    console.log(errors.map((e) => `- ${e}`).join("\n"));
+    process.exit(2);
+  }
 }
 const outDir = resolve(outArg);
 let spec: ApiSpec;
@@ -36,6 +50,14 @@ function shapeErrors(value: unknown): string[] {
   return errors;
 }
 
+/** The backend's files, with the UI's merged over them when --ui is given. */
+function render(spec: ApiSpec): Map<string, string> {
+  const model = buildApiModel(spec);
+  const files = renderBackend(model);
+  if (ui !== undefined) for (const [path, text] of renderWeb(model, ui)) files.set(path, text);
+  return files;
+}
+
 let files: Map<string, string>;
 let resourceCount: number;
 try {
@@ -46,20 +68,42 @@ try {
     process.exit(2);
   }
   const model = buildApiModel(spec);
+  if (ui !== undefined) {
+    const uiErrors = uiSpecErrors(model);
+    if (uiErrors.length) {
+      console.log(uiErrors.map((e) => `- ${e}`).join("\n"));
+      process.exit(2);
+    }
+  }
   resourceCount = model.resources.length;
-  files = renderBackend(model);
+  files = render(spec);
 } catch (e) {
   // A spec the schema allows but the generator cannot turn into code (e.g. two paths giving one table name).
   console.log(`- ${(e as Error).message}`);
   process.exit(2);
 }
-if (JSON.stringify([...files]) !== JSON.stringify([...renderBackend(buildApiModel(spec))])) throw new Error("rendering is not deterministic");
+if (JSON.stringify([...files]) !== JSON.stringify([...render(spec)])) throw new Error("rendering is not deterministic");
+
+/** The vendored panel-frame-ui tarball, checked against its pinned sha256 before anything is written. */
+let tarball: Buffer | undefined;
+if (ui !== undefined) {
+  const read = readPfuTarball(process.env.PFU_TARBALL || REPO_PFU_TARBALL);
+  if ("error" in read) {
+    console.log(`- ${read.error}`);
+    process.exit(2);
+  }
+  tarball = read.bytes;
+}
 
 // Rendered files are overwritten; drizzle/ (migrations) and node_modules/ are left as they are.
 for (const [path, text] of files) {
   const file = join(outDir, path);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, text);
+}
+if (tarball !== undefined) {
+  mkdirSync(join(outDir, "vendor"), { recursive: true });
+  writeFileSync(join(outDir, "vendor", PFU_TARBALL_NAME), tarball);
 }
 
 /** Runs one gate step in the app folder; on failure prints GATE FAILED with the step's output and exits 3. */
@@ -75,6 +119,11 @@ function gate(step: string, command: string, args: string[], env: NodeJS.Process
 gate("npm install", "npm", ["install", "--no-audit", "--no-fund"]);
 gate("drizzle-kit", "npm", ["run", "db:generate"]);
 gate("tsc", join(outDir, "node_modules", ".bin", "tsc"), ["-p", "tsconfig.json"]);
+if (ui !== undefined) {
+  gate("tsc (web)", join(outDir, "node_modules", ".bin", "tsc"), ["-p", "tsconfig.web.json"]);
+  gate("vite build", "npm", ["run", "build"]);
+}
 const { PGLITE_DATA_DIR: _dataDir, ...testEnv } = process.env; // the generated tests always use an in-memory database
 gate("generated tests", process.execPath, ["--test", "test/**/*.test.ts"], testEnv);
-console.log(`ok: ${resourceCount} resources, strict tsc clean, generated tests passed -> ${outDir}`);
+if (ui !== undefined) console.log(`ok: ${resourceCount} resources, UI "${ui}" built, strict tsc clean (server and web), generated tests passed -> ${outDir}`);
+else console.log(`ok: ${resourceCount} resources, strict tsc clean, generated tests passed -> ${outDir}`);

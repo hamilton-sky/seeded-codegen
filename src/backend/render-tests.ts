@@ -345,7 +345,36 @@ function counterTests(r: ModelResource): string[] {
   return out;
 }
 
-export function renderTests(model: ApiModel): string {
+/** The root checks: a backend-only app answers `GET /` with the JSON 404; a `--ui` app redirects it to `/ui/`. */
+function rootTests(ui: boolean): string[] {
+  if (!ui) {
+    return [
+      `test("GET / is 404 with a JSON error", async () => {`,
+      `  const r = await fetch(\`\${base}/\`);`,
+      `  assert.equal(r.status, 404);`,
+      `  const body = (await r.json()) as { error?: unknown };`,
+      `  assert.equal(typeof body.error, "string");`,
+      `});`,
+    ];
+  }
+  return [
+    `test("GET / redirects to /ui/", async () => {`,
+    `  const r = await fetch(\`\${base}/\`, { redirect: "manual" });`,
+    `  assert.equal(r.status, 302);`,
+    `  assert.equal(r.headers.get("location"), "/ui/");`,
+    `});`,
+    ``,
+    `test("an unknown path is 404 with a JSON error", async () => {`,
+    `  const r = await fetch(\`\${base}/no-such-route\`);`,
+    `  assert.equal(r.status, 404);`,
+    `  const body = (await r.json()) as { error?: unknown };`,
+    `  assert.equal(typeof body.error, "string");`,
+    `});`,
+  ];
+}
+
+/** With `ui` (the CLI's `--ui`), the `GET /` block checks the redirect to `/ui/`; every other block is the same. */
+export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): string {
   const out: string[] = [
     HEADER,
     `import { after, before, beforeEach, test } from "node:test";`,
@@ -409,12 +438,7 @@ export function renderTests(model: ApiModel): string {
     `}`,
     ...model.resources.flatMap((r) => helpers(r, model)),
     ``,
-    `test("GET / is 404 with a JSON error", async () => {`,
-    `  const r = await fetch(\`\${base}/\`);`,
-    `  assert.equal(r.status, 404);`,
-    `  const body = (await r.json()) as { error?: unknown };`,
-    `  assert.equal(typeof body.error, "string");`,
-    `});`,
+    ...rootTests(options.ui === true),
     ``,
     `test("a body that is not JSON is 400 with a JSON error", async () => {`,
     `  const r = await fetch(\`\${base}/\`, { method: "POST", headers: { "content-type": "application/json" }, body: "{ nope" });`,
