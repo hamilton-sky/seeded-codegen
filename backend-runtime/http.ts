@@ -121,11 +121,14 @@ const clientBodyStatus = (err: unknown): number | undefined => {
   return expose === true && typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 499 ? status : undefined;
 };
 
+/** Express's router marks a URL param it cannot percent-decode (`/items/%ZZ`) as a URIError with status 400. */
+const isBadUrlParam = (err: unknown): boolean => err instanceof URIError && (err as { status?: unknown }).status === 400;
+
 /**
  * Mounted last. HttpError -> its status and message; a database error the caller caused (unique 23505 and
  * restrict 23001 -> 409, foreign key 23503, check 23514 and text the database cannot store 22021/22P05 ->
- * 400) -> that status with a message naming the field or resource; a body that is not JSON -> 400; a body that cannot be read through the caller's fault ->
- * its 4xx status; anything else -> logged and 500.
+ * 400) -> that status with a message naming the field or resource; a body that is not JSON -> 400; a URL param that cannot be decoded -> 400; a body that cannot be read through
+ * the caller's fault -> its 4xx status; anything else -> logged and 500.
  */
 export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
   if (res.headersSent) {
@@ -144,6 +147,10 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
   }
   if (isJsonParseError(err)) {
     res.status(400).json({ error: "the body is not valid JSON" });
+    return;
+  }
+  if (isBadUrlParam(err)) {
+    res.status(400).json({ error: "the URL is not valid" });
     return;
   }
   const status = clientBodyStatus(err);

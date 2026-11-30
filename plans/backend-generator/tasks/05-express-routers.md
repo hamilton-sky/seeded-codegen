@@ -1,7 +1,7 @@
 # Emit one Express router per resource with v2's HTTP contract on the database
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 04
 Test first: yes
 Level: 3
@@ -102,6 +102,12 @@ Round 2 (after the review): second test-first commit `test(backend-generator): 0
    - Backstop: `errorHandler` maps 22021 and 22P05 to 400 `a text value holds a character the database cannot store`. Proved by removing the zod refine from a generated app's `author.ts` and posting the NUL name: 400 with that message, nothing logged. Neither server log had an error line during the probes.
 2. minor, counter on a row deleted mid-request: when the conditional UPDATE returns no row, the handler runs `load<Name>(id)` again, so a vanished row is 404 and only an existing row out of bounds is 409. Unit test `a counter whose row is gone by the UPDATE answers 404, not 409`; the inventory test's "one UPDATE, no select" checks still pass.
 3. minor, `null` body message: `renderApp` now mounts `express.json({ strict: false })`, so `null`, `5`, `"s"` and `[]` reach `bodyObject`: all four → 400 `the body must be a JSON object`; `{bad` still → 400 `the body is not valid JSON`; no body → 400 `name is required`.
+
+**Review fixes** (round 2)
+
+1. major, a URL param that cannot be percent-decoded → 500: reproduced first on the reviewer's inventory app (`GET /items/%ZZ` and `DELETE /items/%E0%A4%A` → `{"error":"internal error"} [500]`, a `URIError: Failed to decode param '%ZZ'` stack in the log). Express's router passes a `URIError` with `status: 400` and no `expose`, so `clientBodyStatus` skipped it. `errorHandler` in `backend-runtime/http.ts` now answers 400 `the URL is not valid` for a `URIError` carrying status 400, before the body checks; nothing is logged. Test first: third test-only commit `test(backend-generator): 05 failing test` (f3b7e45, only `src/backend/render-express.test.ts`) adds a test that loads `backend-runtime/http.ts` (node strips its types) and calls `errorHandler` with that error; it failed with `status: 500, error: 'internal error'` and passes after the fix.
+   - Proof, run fresh after the fix: `npm run build --silent && node --test dist/backend/render-express.test.js` → `# tests 24`, `# pass 24`, `# fail 0`; `node --test "dist/**/*.test.js"` → exit 0, `# tests 52`, `# pass 52`, `# fail 0`; the five-target check block → `all five targets passed` (todos 6, books 6, contacts 5, inventory 5, blog 5 = 27, 0 failures); the Acceptance line (story 4 + 5) → `# tests 34`, `# pass 34`, `# fail 0`.
+   - Live probe on a freshly generated blog app: `GET /authors/%ZZ`, `DELETE /posts/%E0%A4%A`, `GET /authors/%ZZ/posts`, `PUT /authors/%ZZ` → 400 `the URL is not valid`; `GET /nothing/%ZZ` → 404 `not found` (as before); `GET /authors/x%00y` → 404 `Author not found` (round 1 fix still holds). The server log held only `listening on port 4993`.
 
 **Decisions**
 
