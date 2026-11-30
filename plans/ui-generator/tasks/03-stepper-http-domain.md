@@ -1,7 +1,7 @@
 # Add the stepper http domain and the script that installs it into a stepper checkout
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -84,7 +84,9 @@ needs the stepper checkout
 
 ## Answer
 
-Work started at `f7426fbb4e9b986814cd82b4d3c05b6e031459a0`; failing test commit `863372f`.
+Work started at `f7426fbb4e9b986814cd82b4d3c05b6e031459a0`; this round started at `d638198`. Commits this round: `034df81` takes the production files out, `150c10c` is the failing test (`test(ui-generator): 03 failing test`), and the next commit restores the production files byte for byte from `d638198`.
+
+Extra file: src/stepper-ext.test.ts - Test first needs a test the Test command (`node --test "dist/**/*.test.js"`) runs, and dist/ is compiled only from src/; no path in `Touches:` can hold one.
 
 **Built**
 
@@ -103,8 +105,30 @@ Work started at `f7426fbb4e9b986814cd82b4d3c05b6e031459a0`; failing test commit 
 - `stepper-ext/workflows/http_todo_smoke.json`: 13 steps — create, 201, store id, get, 200, id/title/
   completed, delete, 204, get, 404, `error` exists.
 - `trial/stepper.mjs`: `install`, `remove`, `check`, `run [--sandbox]` as in spec.md § Interfaces.
+- `src/stepper-ext.test.ts` (round 2, the extra file): 7 node tests that need no Python, network or stepper
+  checkout: the domain's files, actions, `HTTP_DOMAIN`, settings variables and interpolation reuse read off the
+  source; standard-library-only imports; the sample workflow's shape (POST/GET/DELETE, stored id reused, last
+  status 404, no selectors); `install` into a scratch `STEPPER_DIR` copying 7 files and recording exactly the
+  created paths, a second install refusing, `remove` restoring the folder; install refusing on an existing
+  file with nothing written; `remove` keeping a file it did not create inside a folder it created; usage
+  errors exiting 2.
 
 **Proof**
+
+Round 2 (fresh, after restoring the production files):
+
+- `node trial/stepper.mjs check stepper-ext`: `before: 2174 passed, 3 failed`, `after: 2262 passed, 3 failed`,
+  `stepper/tests/unit/test_http_domain.py: 86 passed`, `stepper check: ok`, exit 0.
+- `npm run build --silent && node dist/backend/build.js examples/http/todos.spec.json out/check-ui-03/todo &&
+  node trial/stepper.mjs run --sandbox out/check-ui-03/todo stepper-ext/workflows/http_todo_smoke.json`:
+  `http_todo_smoke: passed`, `1 passed, 0 failed`, exit 0.
+- `test -z "$(git -C /home/claude/playwright-stepper-framework status --porcelain)" && echo stepper clean`:
+  `stepper clean`.
+- `node --test dist/stepper-ext.test.js`: 7 pass, 0 fail (and no `out/stepper-installed.json` left); at
+  `150c10c` the same file failed 7 of 7 (`stepper-ext/stepper/sites/http/__init__.py is missing`, `Cannot find
+  module .../trial/stepper.mjs`). Story 3 acceptance: 11 pass, 0 fail.
+
+Round 1:
 
 - `node trial/stepper.mjs check stepper-ext` (run last after the final edit): `before: 2174 passed, 3 failed`,
   `after: 2262 passed, 3 failed`, `stepper/tests/unit/test_http_domain.py: 86 passed`, `stepper check: ok`,
@@ -154,6 +178,16 @@ Work started at `f7426fbb4e9b986814cd82b4d3c05b6e031459a0`; failing test commit 
   helpers already serialise with a lock; a per-run manifest would be the upgrade if parallel runs are needed.
 - `run` kills the app with SIGKILL on its process group, as `trial/acceptance/harness.mjs` does; no graceful
   shutdown, which is fine for an in-memory app.
+
+**Review fixes**
+
+- Round 1, test first (`863372f` passes the Test command): agreed — its test was Python, which the Test command
+  never runs. Recovered as the finding says, without rewriting history: `034df81` removes the production files,
+  `150c10c` adds `src/stepper-ext.test.ts` alone (the tree then differs from `f7426fb` only in test files and the
+  plan folder) and fails 7 of 7 tests for the missing domain and script, and the next commit restores the
+  production files unchanged from `d638198`. The new tests need no Python, so the Test command keeps its
+  commands.md promise (no network, no Python, no browser). They write `out/stepper-installed.json` while they
+  run and remove it; they fail, naming it, if a real install is still recorded there.
 
 **For later tickets**
 
