@@ -1,7 +1,7 @@
 # Emit one Express router per resource with v2's HTTP contract on the database
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 04
 Test first: yes
 Level: 3
@@ -111,3 +111,36 @@ Start commit: c586f79b9695f2720f7ff595f01a410299878766. Test-first commit: `test
 
 - 06: routers answer 404 `"<Name> not found"`; validation messages are the zod ones (`<f> is required`, ...); counters 400 `<input> must be an integer`, 409 `<f> cannot go below|above <n>`. Unset optional fields come back as `null`. `src/server/list.ts` now exists in every app.
 - 07: one generation still takes about 14 s with a warm cache.
+
+## Review findings (round 1, single review)
+
+Reviewed backend-generator 05 over the range c586f79..d6c6e07. END is the same commit as HEAD, so no later commits were left out. I read the ticket as it stood at c586f79, cut off before the Answer, and never saw the Answer. To probe the change as a hostile caller I generated the blog and inventory apps into /tmp/claude-0/-home-claude/091cf26a-39d2-543a-930e-0867d802dc71/scratchpad/{blog,inv} and ran them on ports 4791 and 4792. I stopped both servers afterwards. The generated folders are still there.
+
+SPEC
+- render-express.test.ts checks the routers of the five example specs and that no two per-resource files share a run of 6 or more lines: MET (conductor)
+- all five example specs generate and pass their trial acceptance files (27 tests, 0 failures): MET (conductor)
+- two concurrent creates with the same unique value give one 201 and one 409 (story 5 acceptance): MET (conductor)
+- scope: OK. plans/backend-generator/map.md and learnings.md are the flow's own notes, which the author commits along with the code.
+- test first: OK. src/backend/render-express.test.ts is new and imports renderRouter, which did not exist before this change. The conductor saw 415b4ed fail.
+
+QUALITY
+1. major backend-runtime/http.ts (also src/backend/render-zod.ts): a NUL byte from the caller makes Postgres raise 22021, and the app answers 500. Reproduced:
+   - `GET /authors/x%00y` gives `{"error":"internal error"} [500]`. The ticket says an unknown id is a 404.
+   - `DELETE /posts/a%00` gives 500.
+   - `POST /authors {"name":"a\u0000b"}` gives 500. v2 would answer 201.
+   Each request also writes the full driver error to the server log, including the params. Anyone can trigger these, so the contract is broken and the log can be flooded.
+   Fix: in errorHandler, map 22021 (and 22P05) to 400, or answer 404 for ids containing `\0`. Also make the zod string fields reject `\u0000` with a 400.
+2. minor src/backend/render-express.ts (counter handler): if the row is deleted between `load<Name>` and the conditional UPDATE, the caller gets 409 ("cannot go above/below"), not 404. Fix: when no row comes back, check whether the row still exists before choosing 409.
+3. minor backend-runtime/http.ts: a body of `null` answers 400 "the body is not valid JSON", because express.json in strict mode rejects it before bodyObject runs. The status matches the spec, but the message is misleading. Optional fix: pass `strict: false` so it gets "must be a JSON object".
+
+Inputs probed, with the results that held:
+- Body: an array gives 400, no body gives "name is required" 400, and unknown id/createdAt keys are stripped.
+- Immutable sku on PATCH gives 400. quantity -1 on PATCH gives 400.
+- Ref to a missing parent gives 400 with a message that names the field. Deleting a parent that still has restrict children gives 409. A duplicate unique value gives 409, and no SQL appears in the message.
+- Filters: `published=yes` gives [], a repeated key uses its first value, and `published[a]` is ignored.
+- Counter: a delta of 1.5 or "5" gives 400. A delta of 1e300 or one past the floor gives 409, and the value is unchanged. An unknown id gives 404 before the body is read.
+- Nested list: an unknown parent gives 404.
+
+The only way through I found is finding 1.
+
+REVIEW: FAIL
