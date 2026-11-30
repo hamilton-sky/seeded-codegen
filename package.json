@@ -1,0 +1,7 @@
+{
+  "name": "seeded-codegen",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": { "build": "tsc -p tsconfig.json", "gate": "tsc -p tsconfig.json && node dist/gate.js 1000" },
+  "devDependencies": { "@types/node": "^24.0.0", "typescript": "^5.9.0" }
+}

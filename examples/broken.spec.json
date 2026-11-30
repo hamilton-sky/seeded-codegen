@@ -1,0 +1,9 @@
+{
+  "style": "layered",
+  "stamp": "auditLog",
+  "entities": [
+    { "name": "Invoice", "fields": [{ "name": "id", "type": "string" }, { "name": "total", "type": "number" }], "refs": ["Customer"] },
+    { "name": "Payment", "fields": [{ "name": "amount", "type": "number" }], "refs": ["Invoice", "Refund"] },
+    { "name": "Refund", "fields": [{ "name": "reason", "type": "string" }], "refs": ["Payment"] }
+  ]
+}

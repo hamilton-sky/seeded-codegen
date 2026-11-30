@@ -1,0 +1,9 @@
+{
+  "style": "featureFolders",
+  "stamp": "pagination",
+  "entities": [
+    { "name": "Member", "fields": [{ "name": "fullName", "type": "string" }, { "name": "active", "type": "boolean" }], "refs": [] },
+    { "name": "Book", "fields": [{ "name": "title", "type": "string" }, { "name": "copies", "type": "number" }], "refs": [] },
+    { "name": "Loan", "fields": [{ "name": "dueInDays", "type": "number" }], "refs": ["Member", "Book"] }
+  ]
+}
