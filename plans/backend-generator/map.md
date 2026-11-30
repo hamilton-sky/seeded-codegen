@@ -65,3 +65,4 @@ Facts the plan relies on, checked before planning:
 - 05 (round 2) — NUL in caller text: ids → 404 via `router.param("id", idParam(...))`, string fields → zod 400, string filters match nothing, 22021/22P05 → 400 backstop; counters re-load before 409; app uses `express.json({ strict: false })`.
 - 05 (round 3) — a URL param express cannot percent-decode (`/items/%ZZ`, a URIError with status 400 and no `expose`) → 400 `the URL is not valid` in errorHandler, not logged.
 - 05 (round 4) — unique string fields capped at 800 chars in zod (fits the btree index); errorHandler maps every Postgres class 22 and 54 code to 400 with a fixed message, not logged (54000 on a unique index → `<field> is too long`).
+- 06 — generated test/app.test.ts proves the full v2 contract per declared operation, ref and counter; bodies come from `input<Name>()` (fresh unique values, parents first), and 409 "unchanged"/cascade "gone" are read from the db, not via GET.

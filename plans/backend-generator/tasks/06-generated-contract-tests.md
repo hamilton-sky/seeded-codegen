@@ -1,7 +1,7 @@
 # Generate each app's contract tests from the model
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 05
 Test first: yes
 Level: 2
@@ -56,3 +56,51 @@ needs network
 - spec.md § Story 3, § Story 4, § Story 5
 - `src/http/generate.ts` (read-only): v2's `renderTests` and `sampleValue`
 - `src/backend/render-tests.ts` (new in ticket 04)
+## Answer
+
+Start commit: d8396246cd427bfc0b49e7956acd7bd4c1813382. Test-first commit: `test(backend-generator): 06 failing test` (3e61ce9, only `src/backend/render-tests.test.ts`). At that commit, `node --test dist/backend/render-tests.test.js` gave `# pass 1`, `# fail 7`: the determinism test passed, and the other 7 failed because no generated test had the expected title.
+
+**Built**
+
+- `src/backend/render-tests.ts`: `renderTests(model)` keeps ticket 04's setup and its four runtime tests. It adds a `call(method, path, body)` client, a `post(path, body)` that asserts 201 and a string id, and per resource an `input<Name>()` (a fresh valid body that creates its parents first) and a `make<Name>()`. It then emits one `test(...)` per contract rule:
+  - per resource: create, get and unknown id, list (paged lists are walked through `items` until the row is found), each required field left out, each required string blank, each unique field duplicated, each immutable field sent to PATCH and to PUT, delete then 404 (through GET, or through a second DELETE when there is no get);
+  - per ref: a missing parent is 400, restrict is 409 with both rows still there, cascade removes the child, and the nested list includes the child, with 404 for an unknown parent;
+  - per counter: a step within bounds, a step past the floor and one past the ceiling are 409 with the value unchanged (read back from the db), and `1.5` is 400;
+  - per paginated resource: `limit=max+1` is 400.
+- `src/backend/render-tests.test.ts` (new): 8 tests.
+
+**Proof** (each run fresh after the last edit)
+
+- Unit tests: `npm run build --silent && node --test dist/backend/render-tests.test.js` gave `# tests 8`, `# pass 8`, `# fail 0`. They check the rendered text:
+  - blog: the restrict block (`DELETE /authors/${parent.id}` is 409 and the parent is still in `schema.authors`), the nested-list block (`/authors/${parent.id}/posts` includes the child, and `/authors/missing/posts` is 404), and the missing-parent block (`b.authorId = "missing"` is 400);
+  - inventory: below floor 0 is `{ delta: -1 - v }` 409 with quantity read back unchanged; above the ceiling is `{ delta: 2147483648 - v }`; PATCH `{ sku: row.sku }` is 400;
+  - contacts: `/contacts?limit=101` is 400;
+  - rendering twice gives the same text for all five examples.
+- Check block, second command: `node --test "dist/**/*.test.js"` exited 0 with `# tests 63`, `# pass 63`, `# fail 0`. The whole Test command is otherwise left to the conductor's gate.
+- All five examples (check block, third command, needs network): each printed `ok: <N> resources, strict tsc clean, generated tests passed -> ...`, then `five apps gated`. Generated test counts: todos 10, books 16, contacts 13, inventory 18, blog 23.
+- Extra checks:
+  - The acceptance kitchen fixture (5 resources, every feature) generated `ok:` with 54 generated tests passing, including cascade, restrict, nested list, counter floor 0 and ceiling 10, immutable to PATCH and PUT, and paging.
+  - Mutation check: in the kitchen app I changed the counter's `between 0 and 10` to `between 0 and 11`. `Player: score above the ceiling 10 ...` then failed; after restoring the file, all 54 passed again.
+  - The ticket's Acceptance line (story 3) gave `# tests 9`, `# pass 9`, `# fail 0`.
+
+**Decisions**
+
+- Bodies come from a fresh `input<Name>()`, not from a copy of the created row. In the duplicate test this means only the field under test repeats an existing value. Setting a ref field to a chosen parent is `b.<field> = parent.id` on a fresh input.
+- Sample values:
+  - Strings are `` `<field>-${n}` ``, emails `` `user${n}@example.com` ``, booleans `true`.
+  - Every field is set, optional fields too, so counters work on optional fields.
+  - Numbers start at `min ?? 1`, clamped into the field's range. For integers that range is whole numbers within int32. For a counter field it is narrowed to the counter's step range when the two overlap.
+  - Unique numbers vary with `n` inside that range. A unique boolean alternates.
+- Counter bounds are computed exactly as render-express does (`counter.floor ?? field.min`, clamped to int32). The "past" target is `ceil(floor) - 1` or `floor(ceiling) + 1`, so the input is always an integer. `delta` is computed at run time from the row's value. The within-bounds step is +1, -1 or 0 inside the counter's and the field's bounds. It is left out when no such value exists.
+- After a 409, "unchanged", "still there" and "gone" are read straight from the database (`db.select().from(schema.<table>)`), so they do not depend on the resource declaring `get`.
+- Restrict and cascade tests are emitted only when the parent declares `delete`. Missing-parent and nested-list tests are always emitted.
+
+**Shortcuts taken**
+
+- Some specs pass `validateApiSpec` but cannot hold several distinct rows: a unique boolean, a unique integer with a tiny range (e.g. min 1, max 2), a unique number near 1e300, or an integer field with no whole number between min and max. For these the generated tests hit a 409 or 400 in `make<Name>()`, and the CLI fails with `GATE FAILED (generated tests)`. That is worth handling, with a spec check, only if a real target needs such a field.
+- The paged list check walks pages of `maxLimit`. This is slow only if a test run created thousands of rows.
+
+**For later tickets**
+
+- 07/08: `generated tests passed` now means the full contract. A whole blog generation still takes about 12-15 s.
+- Generated test titles start with the resource name (`Item: adjust below the floor 0 ...`), so a failing gate names the rule that broke.
