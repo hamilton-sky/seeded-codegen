@@ -1,7 +1,7 @@
 # Generate each app's contract tests from the model
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 05
 Test first: yes
 Level: 2
@@ -65,7 +65,7 @@ exit nonzero
 - `src/backend/render-tests.ts` (new in ticket 04)
 ## Answer
 
-Start commit: d8396246cd427bfc0b49e7956acd7bd4c1813382. Test-first commit: `test(backend-generator): 06 failing test` (3e61ce9, only `src/backend/render-tests.test.ts`). At that commit, `node --test dist/backend/render-tests.test.js` gave `# pass 1`, `# fail 7`: the determinism test passed, and the other 7 failed because no generated test had the expected title.
+Round 2 start commit: 1db8966b318269d6366485d803d8b39e6253539a (the plan repair 24c14cd followed it). Round 2 test-first commit: `test(backend-generator): 06 failing test` (ffc13b3, only `src/backend/render-tests.test.ts`). At that commit `node --test dist/backend/render-tests.test.js` gave `# pass 7`, `# fail 2`: the new suppression test failed on `render-tests.ts holds a suppression comment`, and the counter test failed because the emitted text still read `r.body.quantity`. Round 1 (start d8396246, test-first 3e61ce9) is described below where it still holds.
 
 **Built**
 
@@ -74,21 +74,24 @@ Start commit: d8396246cd427bfc0b49e7956acd7bd4c1813382. Test-first commit: `test
   - per ref: a missing parent is 400, restrict is 409 with both rows still there, cascade removes the child, and the nested list includes the child, with 404 for an unknown parent;
   - per counter: a step within bounds, a step past the floor and one past the ceiling are 409 with the value unchanged (read back from the db), and `1.5` is 400;
   - per paginated resource: `limit=max+1` is 400.
-- `src/backend/render-tests.test.ts` (new): 8 tests.
+- `src/backend/render-tests.test.ts` (new): 9 tests (round 2 added the suppression test).
 
 **Proof** (each run fresh after the last edit)
 
-- Unit tests: `npm run build --silent && node --test dist/backend/render-tests.test.js` gave `# tests 8`, `# pass 8`, `# fail 0`. They check the rendered text:
+- Unit tests: `npm run build --silent && node --test dist/backend/render-tests.test.js` gave `# tests 9`, `# pass 9`, `# fail 0` (round 2, after the last edit). They check the rendered text:
   - blog: the restrict block (`DELETE /authors/${parent.id}` is 409 and the parent is still in `schema.authors`), the nested-list block (`/authors/${parent.id}/posts` includes the child, and `/authors/missing/posts` is 404), and the missing-parent block (`b.authorId = "missing"` is 400);
   - inventory: below floor 0 is `{ delta: -1 - v }` 409 with quantity read back unchanged; above the ceiling is `{ delta: 2147483648 - v }`; PATCH `{ sku: row.sku }` is 400;
   - contacts: `/contacts?limit=101` is 400;
-  - rendering twice gives the same text for all five examples.
-- Check block, second command: `node --test "dist/**/*.test.js"` exited 0 with `# tests 63`, `# pass 63`, `# fail 0`. The whole Test command is otherwise left to the conductor's gate.
-- All five examples (check block, third command, needs network): each printed `ok: <N> resources, strict tsc clean, generated tests passed -> ...`, then `five apps gated`. Generated test counts: todos 10, books 16, contacts 13, inventory 18, blog 23.
+  - rendering twice gives the same text for all five examples;
+  - (round 2) neither `render-tests.ts` nor the text it renders for the five examples holds `eslint-disable`, `@ts-ignore` or `@ts-expect-error`, the rendered text has no `any`, and the client is typed `Promise<{ status: number; body: unknown }>`.
+- Check block, second command (round 2): `node --test "dist/**/*.test.js"` exited 0 with `# tests 64`, `# pass 64`, `# fail 0`. The whole Test command is otherwise left to the conductor's gate.
+- All five examples (check block, third command, needs network, rerun in round 2 exactly as written): each printed `ok: <N> resources, strict tsc clean, generated tests passed -> ...`, then `five apps gated`. Strict `tsc` in each app accepts the `unknown` body with its casts. Generated test counts (round 1; round 2 added no tests): todos 10, books 16, contacts 13, inventory 18, blog 23.
+- No suppression (check block, fourth command, round 2): `grep -n -E "eslint-disable|@ts-ignore|@ts-expect-error" src/backend/render-tests.ts` printed nothing and exited 1.
 - Extra checks:
   - The acceptance kitchen fixture (5 resources, every feature) generated `ok:` with 54 generated tests passing, including cascade, restrict, nested list, counter floor 0 and ceiling 10, immutable to PATCH and PUT, and paging.
   - Mutation check: in the kitchen app I changed the counter's `between 0 and 10` to `between 0 and 11`. `Player: score above the ceiling 10 ...` then failed; after restoring the file, all 54 passed again.
-  - The ticket's Acceptance line (story 3) gave `# tests 9`, `# pass 9`, `# fail 0`.
+  - The ticket's Acceptance line (story 3) gave `# tests 9`, `# pass 9`, `# fail 0` (rerun in round 2).
+  - The kitchen-fixture and mutation checks above are from round 1; round 2 changed only the client's body type and its casts.
 
 **Decisions**
 
@@ -102,10 +105,16 @@ Start commit: d8396246cd427bfc0b49e7956acd7bd4c1813382. Test-first commit: `test
 - After a 409, "unchanged", "still there" and "gone" are read straight from the database (`db.select().from(schema.<table>)`), so they do not depend on the resource declaring `get`.
 - Restrict and cascade tests are emitted only when the parent declares `delete`. Missing-parent and nested-list tests are always emitted.
 
+- (round 2) The client's body is `unknown`; each emitted use casts it where it is read: `r.body as Row` in `post` and the counter step, `as Row[]` for plain and nested lists, `as { items: Row[]; total: number }` for a page. `deepEqual` and `JSON.stringify` take it as is.
+
 **Shortcuts taken**
 
 - Some specs pass `validateApiSpec` but cannot hold several distinct rows: a unique boolean, a unique integer with a tiny range (e.g. min 1, max 2), a unique number near 1e300, or an integer field with no whole number between min and max. For these the generated tests hit a 409 or 400 in `make<Name>()`, and the CLI fails with `GATE FAILED (generated tests)`. That is worth handling, with a spec check, only if a real target needs such a field.
 - The paged list check walks pages of `maxLimit`. This is slow only if a test run created thousands of rows.
+
+**Review fixes**
+
+- Floor guard, round 1 (`// eslint-disable-next-line @typescript-eslint/no-explicit-any` in `render-tests.ts`): removed. `call` now returns `{ status: number; body: unknown }`, and the emitted tests cast at each read (see Decisions). A unit test now fails if the source or the rendered text holds a suppression comment or the type `any`.
 
 **For later tickets**
 
