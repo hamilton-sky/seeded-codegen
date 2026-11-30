@@ -206,3 +206,44 @@ passes (23 of 25), as does every Done when bullet.
    in its name) driven by `useTheme()` inside `data-testid="theme"`; a small change in `mainTsx` and the
    component test in `src/web/render.ts`; (c) ask panel-frame-ui for a ThemeSelect without the hidden
    placeholder (outside this feature's scope).
+
+## Consulted (architect)
+
+**Question:**
+
+Two Story 2 acceptance tests fail, and I cannot make either pass inside this ticket. Everything else in the file
+passes (23 of 25), as does every Done when bullet.
+
+1. **Test 2, `while the list request is pending the page shows <p>-loading ...`** fails with
+   `Route.continue_: Route is already handled!` at its `r.continue_()` line, after all its assertions about the
+   loading state have passed. The test calls `page.unroute_all()` before `r.continue_()`. With the venv's
+   playwright 1.56.0, removing the last route handler makes the driver release the held request itself, so the
+   later `continue_()` is refused. I checked this against the running app with the same code: held 1 request,
+   `<p>-loading` shown with `aria-busy="true"`, no table; then `unroute_all()` then `continue_()` raises
+   `already handled`, while `continue_()` then `unroute_all()` passes, with the table shown afterwards. Nothing
+   in the UI can change the order. Options: (a) the tester swaps the two lines (continue, then unroute);
+   (b) accept this test as failing with this explanation.
+2. **Test 24, `every page has a theme select labelled Theme with System, Light and Dark`** fails at
+   `expect(tid('theme').locator('select')).to_have_accessible_name('Theme')`: the matched element is
+   `<select tabindex="-1" aria-hidden="true" class="pf-select-native">`. spec.md § Decisions "The theme control"
+   chose (A) panel-frame-ui's `ThemeSelect` (built in ticket 01). `ThemeSelect` renders a custom combobox
+   (`role="combobox"`, accessible name `Theme`, visible label `Theme`) plus a hidden native `<select>` that has
+   `aria-hidden="true"` and an extra first option `Choose an option` (`src/select.tsx` in the clone;
+   `ThemeSelect` does not pass a placeholder through). So with ThemeSelect the test's native `select` can never
+   have the name `Theme` or exactly the options `System, Light, Dark`. Test 25 (choosing Dark/Light, reload)
+   passes. Options: (a) keep ThemeSelect (the spec's decision) and have the tester check the combobox
+   (`get_by_role('combobox', name='Theme')` and its options); (b) change the decision: a native `SelectField`
+   labelled `Theme` (with `aria-label="Theme"`, since a select inside its label otherwise gets the chosen option
+   in its name) driven by `useTheme()` inside `data-testid="theme"`; a small change in `mainTsx` and the
+   component test in `src/web/render.ts`; (c) ask panel-frame-ui for a ThemeSelect without the hidden
+   placeholder (outside this feature's scope).
+
+**Answer:**
+
+Both failures come from how the tests are written, not from the UI. Keep the build as it is. Hand both fixes back to the tester. The builder should not edit the acceptance file.
+
+1. Test 2: option (a). The tester swaps the two lines. Each held route gets `r.continue_()` first, and `page.unroute_all()` runs after that. The loading-state assertions above those lines stay as they are. Nothing in the app can change this. With playwright 1.56, `unroute_all()` releases the held requests itself, so the `continue_()` that follows is refused.
+
+2. Test 24: option (a). Keep `ThemeSelect`, as spec.md § Decisions "The theme control" chose. The tester checks the combobox, not the hidden native `<select>`: `tid('theme').get_by_role('combobox', name='Theme')` has count 1; the visible `Theme` text check stays; the tester opens the combobox and reads `get_by_role('option')`, expecting exactly ['System', 'Light', 'Dark'] (ThemeSelect's fixed options in /home/claude/upstream-pfu/src/theme-select.tsx; the `Choose an option` placeholder exists only on the hidden native select). Test 25 passes and stays. Option (b) reverses a spec decision for a test-only reason; option (c) is outside this feature.
+
+The builder should finish ticket 02 at 23 of 25 and pass both test changes to the tester with this explanation.
