@@ -1,7 +1,7 @@
 # Add npm run accept:backend and document the new generator
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 01, 02, 05
 Test first: no
 Level: 2
@@ -97,3 +97,9 @@ Start commit: ababbc832c37530043b4da0311357c5cfc2c1035. `Test first: no`: the ti
 
 - `targets/README.md` still ends with "Neither exists yet: ticket 07 of the backend-generator plan adds them." That file is outside this ticket's Touches, so I left it. Ticket 08, or a human, should drop the line.
 - 08: `npm run accept:backend` takes about 45 s with a warm npm cache and leaves each app and its `acceptance.tap` under `out/accept-backend/<target>/` (git-ignored). Story 6's file runs it alongside temporary targets, so do not run another full `accept:backend` in parallel.
+
+## Review findings (round 1, floor guard)
+
+floor guard: the diff weakens the bar instead of meeting it
+config: config: package.json
+if a finding is intended, the ticket needs a line like: Floor: allow <category>
