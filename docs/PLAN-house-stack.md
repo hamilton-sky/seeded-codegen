@@ -33,12 +33,24 @@ same spec, and the same React frontend talks to either.
 | HTTP | Express | One router per area (`projects-router.ts`, `goals-router.ts`), write limiter on POST |
 | DB | drizzle-orm on Postgres / pglite | `pgTable` with shared helpers `id()`, `createdAt()`, `createdBy()` from `packages/db/src/columns.ts`; FKs with `onDelete` |
 | Web | React 19 + Vite | One component file per page, `api.ts` client |
-| UI kit | panel-frame-ui 0.2.5 | `Button` (primary, secondary, quiet, danger), `Card`, `Badge` (tone), `Alert`, `TextField` and `SelectField` (label, hint, error), `EmptyState`, `Skeleton`, `PageHeader`, `Dialog`, `ConfirmDialog`, `DashboardShell` |
+| UI kit | panel-frame-ui, our copy at `hamilton-sky/hamilton-sky-panel-frame-ui` | `Button` (primary, secondary, quiet, danger), `Card`, `Badge` (tone), `Alert`, `TextField`, `TextArea`, `SelectField` and `Checkbox` (label, hint, error), `Table`, `Pagination`, `FilterBar`, `DescriptionList`, `Form`, `EmptyState`, `Skeleton`, `PageHeader`, `Dialog`, `ConfirmDialog`, `DashboardShell` |
 | Quality gate | tsc, vitest, eslint, `pnpm health` (jscpd duplicates, knip unused exports) | Generated code must pass all of them |
 
-Two things panel-frame-ui doesn't have: a table and a checkbox. **Decision: add `Table` and `Checkbox` to
-panel-frame-ui first** (repo `zakaihamilton/panel-frame-ui`; needs someone with access), so the generator
-emits lists as tables and booleans as checkboxes.
+**We use our own copy of panel-frame-ui.** The original (`zakaihamilton/panel-frame-ui`, MIT) had no table or
+checkbox, so we copied it with full history to `hamilton-sky/hamilton-sky-panel-frame-ui` and added the
+pieces the generator needs. Generated apps install that copy. Useful additions can be offered back upstream.
+
+| Spec concept | Component |
+| --- | --- |
+| List of a resource | `Table` (columns from fields, `cell` for links and actions) |
+| `paginate` | `Pagination` under the table |
+| `filters` | `FilterBar` above the table |
+| Boolean field | `Checkbox` |
+| Long text field | `TextArea` |
+| Create and edit page | `Form` (form-level 400/409 error, submit row, busy state) |
+| Detail page | `DescriptionList` |
+| Delete | `ConfirmDialog` (already there) |
+| Empty list | `EmptyState` or the table's `empty` row |
 
 ## Architecture
 
@@ -95,7 +107,7 @@ Key choices:
 - **Escape hatches.** A spec can name hooks (`beforeCreate`, `afterUpdate`, a custom action). The generator
   imports `<name>.custom.ts` if it exists and never overwrites it. Requests the spec can't express go
   there, so the result is visible instead of silently missing.
-- **Adapters are versioned.** Each adapter pins its library version (`panel-frame-ui@0.2.5`) and has a test
+- **Adapters are versioned.** Each adapter pins its library version (a commit or tag of our panel-frame-ui copy) and has a test
   that renders every component it uses. A library upgrade that changes props fails that test, not the user.
 
 ### Frontend and backend checks with the stepper framework
@@ -149,7 +161,7 @@ not the destination.
 | --- | --- | --- |
 | 0. Inventory | Read panel-frame-ui's types and the library conventions. Write the adapter manifest: spec concept to library piece. Set up `targets/` with the first sample projects and their requests. | Manifest reviewed by you |
 | 1. Backend adapters | zod, drizzle, Express emitters and the shared runtime. Gate: tsc, vitest, API tests on pglite, eslint, jscpd and knip. | The 5 trial tasks pass their 27 HTTP acceptance tests on the new backend |
-| 2. Web adapters + stepper gate | Add `Table` and `Checkbox` to panel-frame-ui. List, form, detail and delete-confirm pages with panel-frame-ui; typed client. The generator also emits stepper page objects and glue actions; add an `http` domain to the stepper. Gate runs request-based stepper workflows with healing off, plus a screenshot per page. | Every page renders in light and dark, forms show zod errors, the stepper flows pass, and a person signs off on the look |
+| 2. Web adapters + stepper gate | List, form, detail and delete-confirm pages with panel-frame-ui; typed client. The generator also emits stepper page objects and glue actions; add an `http` domain to the stepper. Gate runs request-based stepper workflows with healing off, plus a screenshot per page. | Every page renders in light and dark, forms show zod errors, the stepper flows pass, and a person signs off on the look |
 | 3. Escape hatches | Hooks, `*.custom.ts`, safe regeneration (custom files untouched; a spec change shows as a clean diff). | A spec change after a custom edit regenerates without losing the edit |
 | 4. Trial across all targets | Every project in `targets/`: RealWorld (compared with its public implementations and test suite), sky-brain Identities (compared with the hand-written version), and the other samples. Both workflows, cheap and smart model. | Report with the metrics below |
 | 5. Python backend | Second backend from the same spec: FastAPI routes, Pydantic models (in place of zod), SQLAlchemy tables and Alembic migrations (in place of drizzle). Same React frontend. | The **same** stepper workflows pass against the Python backend with no change |
@@ -169,8 +181,8 @@ house style too.
 
 ## Risks
 
-- **panel-frame-ui is at 0.2.5.** Its props may change; the adapter test catches that, but each change
-  costs generator work.
+- **Our panel-frame-ui copy can drift from the original.** Pull upstream fixes now and then and offer our
+  additions back. Its props may change; the adapter test catches that, but each change costs generator work.
 - **UI is where requests vary most.** Keep the spec to list, form and detail per resource. Anything
   bespoke goes through hooks or hand-written pages, or the spec will grow into a second programming language.
 - **Generated code vs. the health gate.** jscpd and knip are strict. If the generator can't keep per-resource
@@ -181,6 +193,7 @@ house style too.
 
 ## Decisions made (2026-11-30)
 
-1. Add `Table` and `Checkbox` to panel-frame-ui before the UI generator uses them.
+1. Use our own copy of panel-frame-ui (`hamilton-sky/hamilton-sky-panel-frame-ui`) and add the components the
+   generator needs there: `Table`, `Checkbox`, `TextArea`, `Pagination`, `DescriptionList`, `Form`, `FilterBar`.
 2. Test against a folder of different target projects, not one standalone template; sky-brain is one target.
 3. Compare against outside apps (RealWorld, TodoMVC) as well as sky-brain's Identities.

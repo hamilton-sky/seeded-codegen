@@ -42,7 +42,8 @@ The first trial ([trial/REPORT.md](../trial/REPORT.md)) showed that a model fill
 requests as reliably as a plain coding agent, at about a tenth of the model cost and with identical output
 every time. The next step is to generate full apps (backend and UI) from many different requests, and prove the
 output is correct across all of them. The first library set is Express, zod, drizzle, React and
-panel-frame-ui; the spec itself is library- and language-neutral.
+panel-frame-ui (our own copy, `hamilton-sky/hamilton-sky-panel-frame-ui`, with Table, Checkbox, TextArea,
+Pagination, DescriptionList, Form and FilterBar added); the spec itself is library- and language-neutral.
 
 ## How we test it: many targets, not one
 
@@ -77,7 +78,7 @@ reference; sky-brain's Identities is one comparison from our own code.
 | --- | --- | --- |
 | 0 | Adapter manifest: spec concept to library piece | Reviewed |
 | 1 | Backend generator (Express, zod, drizzle, migrations) + the `targets/` folder | The 5 trial tasks pass their 27 HTTP acceptance tests |
-| 2 | Add Table and Checkbox to panel-frame-ui; UI generator + stepper page objects + stepper `http` domain | Stepper workflows pass in the browser and over HTTP |
+| 2 | UI generator (using our panel-frame-ui copy) + stepper page objects + stepper `http` domain | Stepper workflows pass in the browser and over HTTP |
 | 3 | Escape hatches (`*.custom.ts`, safe regeneration) | Regenerating keeps custom edits |
 | 4 | Run every target in `targets/` (incl. RealWorld and sky-brain Identities) vs a plain agent | Report across all targets |
 | 5 | Python backend (FastAPI, Pydantic, SQLAlchemy + Alembic) from the same spec | The same stepper workflows pass unchanged |
