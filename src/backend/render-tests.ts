@@ -2,7 +2,7 @@
 // runtime checks, every resource gets v2's HTTP contract (spec.md § Story 4 and 5) for the operations it declares,
 // so the CLI's gate proves each generated app matches its spec, as v2's renderTests does for v2.
 import type { ApiModel } from "../http/generate";
-import { tableConst } from "./names";
+import { tableConst, tableSqlName } from "./names";
 
 type ModelResource = ApiModel["resources"][number];
 type ModelField = ModelResource["allFields"][number];
@@ -46,8 +46,16 @@ function sampleRange(f: ModelField, r: ModelResource): { lo: number; hi: number 
   return { lo, hi };
 }
 
+/** Whether a unique field can hold two distinct values, so a test may create two rows of its resource. */
+function holdsTwo(f: ModelField, r: ModelResource): boolean {
+  if (f.type !== "integer" && f.type !== "number") return true;
+  const { lo, hi } = sampleRange(f, r);
+  return f.type === "integer" ? hi - lo >= 1 : lo < hi;
+}
+
 /**
- * The expression of a field's sample value in `input<Name>()`, where `n` is unique per call: strings and unique
+ * The expression of a field's sample value in `input<Name>()`, where `n` counts the calls for this resource since
+ * the test began (every test starts on empty tables): strings and unique
  * values differ per call; numbers stay within min/max (and the counters' bounds); emails look like emails.
  */
 function sampleValue(f: ModelField, r: ModelResource): string {
@@ -82,9 +90,9 @@ function helpers(r: ModelResource): string[] {
   ];
   return [
     ``,
-    `/** A valid ${r.name} body with values no earlier call used; its parents are created first. */`,
+    `/** A valid ${r.name} body with values counted per test (see seq); its parents are created first. */`,
     `async function input${r.name}(): Promise<Record<string, unknown>> {`,
-    `  const n = ++seq;`,
+    `  const n = next(${q(r.name)});`,
     `  return { ${values.join(", ")} };`,
     `}`,
     ``,
@@ -159,6 +167,44 @@ function resourceTests(r: ModelResource): string[] {
         status(`call("POST", ${q(path)}, b)`, 409),
       ]),
     );
+  const twoRows = r.allFields.filter((x) => x.unique).every((x) => holdsTwo(x, r));
+  const dropImmutable = r.allFields.filter((x) => x.immutable).map((x) => `delete b.${x.name};`);
+  for (const f of r.allFields.filter((x) => x.unique && !x.immutable)) {
+    if (ops.has("update") && twoRows)
+      out.push(
+        ...block(`${T}: a duplicate ${f.name} in PATCH is 409; a row may keep its own ${f.name}`, [
+          `const row = await make${T}();`,
+          `const other = await make${T}();`,
+          status(`call("PATCH", ${at("other.id")}, { ${f.name}: row.${f.name} })`, 409),
+          `const r = await call("PATCH", ${at("row.id")}, { ${f.name}: row.${f.name} });`,
+          `assert.equal(r.status, 200, JSON.stringify(r.body));`,
+          `assert.equal((r.body as Row).${f.name}, row.${f.name});`,
+        ]),
+      );
+    if (ops.has("replace") && twoRows)
+      out.push(
+        ...block(`${T}: a duplicate ${f.name} in PUT is 409`, [
+          `const row = await make${T}();`,
+          `const other = await make${T}();`,
+          `const b = await input${T}();`,
+          `b.${f.name} = row.${f.name};`,
+          ...dropImmutable,
+          status(`call("PUT", ${at("other.id")}, b)`, 409),
+        ]),
+      );
+    if (ops.has("replace"))
+      out.push(
+        ...block(`${T}: PUT may keep the row's own ${f.name}`, [
+          `const row = await make${T}();`,
+          `const b = await input${T}();`,
+          `b.${f.name} = row.${f.name};`,
+          ...dropImmutable,
+          `const r = await call("PUT", ${at("row.id")}, b);`,
+          `assert.equal(r.status, 200, JSON.stringify(r.body));`,
+          `assert.equal((r.body as Row).${f.name}, row.${f.name});`,
+        ]),
+      );
+  }
   for (const f of r.allFields.filter((x) => x.immutable)) {
     if (ops.has("update"))
       out.push(
@@ -278,7 +324,7 @@ function counterTests(r: ModelResource): string[] {
 export function renderTests(model: ApiModel): string {
   const out: string[] = [
     HEADER,
-    `import { after, before, test } from "node:test";`,
+    `import { after, before, beforeEach, test } from "node:test";`,
     `import assert from "node:assert/strict";`,
     `import { once } from "node:events";`,
     `import type { Server } from "node:http";`,
@@ -292,7 +338,8 @@ export function renderTests(model: ApiModel): string {
     `let db: Db;`,
     `let server: Server;`,
     `let base: string;`,
-    `let seq = 0;`,
+    `/** Per resource, the input<Name>() calls since the test began: unique sample values come from it. */`,
+    `const seq = new Map<string, number>();`,
     ``,
     `before(async () => {`,
     `  db = await openDb();`,
@@ -305,6 +352,19 @@ export function renderTests(model: ApiModel): string {
     `  server.close();`,
     `  await db.$client.close();`,
     `});`,
+    ``,
+    `// Every test starts on empty tables, so a unique field with few values (a boolean, a small integer range) never`,
+    `// meets a row an earlier test left behind.`,
+    `beforeEach(async () => {`,
+    `  await db.$client.exec(${q(`TRUNCATE ${model.resources.map((r) => `"${tableSqlName(r.path)}"`).join(", ")}`)});`,
+    `  seq.clear();`,
+    `});`,
+    ``,
+    `function next(name: string): number {`,
+    `  const n = (seq.get(name) ?? 0) + 1;`,
+    `  seq.set(name, n);`,
+    `  return n;`,
+    `}`,
     ``,
     `async function call(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {`,
     `  const r = await fetch(base + path, { method, headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });`,

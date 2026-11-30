@@ -96,3 +96,54 @@ test("no lint or type suppression in render-tests.ts or in the text it emits; th
     has(text, "Promise<{ status: number; body: unknown }>");
   }
 });
+
+/** A one-resource model from a spec written inline, checked by validateApiSpec. */
+function inline(resource: Record<string, unknown>): ApiModel {
+  const spec = { resources: [{ refs: [], filters: [], counters: [], ...resource }] } as unknown as ApiSpec;
+  assert.deepEqual(validateApiSpec(spec), [], "the spec is valid");
+  return buildApiModel(spec);
+}
+
+test("every test starts on empty tables, with unique sample values counted per resource", () => {
+  const text = renderTests(load("blog"));
+  has(text, 'import { after, before, beforeEach, test } from "node:test";', "beforeEach(async () => {", 'await db.$client.exec("TRUNCATE \\"authors\\", \\"posts\\"");', "seq.clear();");
+  has(text, 'const n = next("Author");', 'const n = next("Post");');
+  assert.ok(!text.includes("++seq"), "no sequence shared across resources");
+});
+
+test("a unique boolean and a unique integer in 1..3 get duplicate tests on POST, PATCH and PUT, and may keep their own value", () => {
+  const slot = renderTests(
+    inline({
+      name: "Slot",
+      path: "slots",
+      fields: [{ name: "label", type: "string" }, { name: "rank", type: "integer", unique: true, min: 1, max: 3 }],
+      operations: ["create", "list", "get", "update", "replace", "delete"],
+    }),
+  );
+  has(slot, "rank: 1 + ((0 + n) % 3)");
+  has(block(slot, "Slot: a duplicate rank is 409"), "b.rank = row.rank;", "409");
+  has(block(slot, "Slot: a duplicate rank in PATCH is 409; a row may keep its own rank"), "const other = await makeSlot();", "call(\"PATCH\", `/slots/${other.id}`, { rank: row.rank })", "409", "call(\"PATCH\", `/slots/${row.id}`, { rank: row.rank })", "200");
+  has(block(slot, "Slot: a duplicate rank in PUT is 409"), "b.rank = row.rank;", "call(\"PUT\", `/slots/${other.id}`, b)", "409");
+  has(block(slot, "Slot: PUT may keep the row's own rank"), "b.rank = row.rank;", "call(\"PUT\", `/slots/${row.id}`, b)", "200");
+
+  const flag = renderTests(
+    inline({
+      name: "Flag",
+      path: "flags",
+      fields: [{ name: "label", type: "string" }, { name: "primary", type: "boolean", unique: true }],
+      operations: ["create", "list", "get", "delete"],
+    }),
+  );
+  has(flag, "primary: n % 2 === 0");
+  has(block(flag, "Flag: a duplicate primary is 409"), "b.primary = row.primary;", "409");
+  assert.ok(!flag.includes("in PATCH"), "Flag declares no update");
+});
+
+test("a unique integer that holds one value gets no test that needs two rows", () => {
+  const text = renderTests(
+    inline({ name: "One", path: "ones", fields: [{ name: "rank", type: "integer", unique: true, min: 1, max: 1 }], operations: ["create", "update", "replace"] }),
+  );
+  has(block(text, "One: a duplicate rank is 409"), "409");
+  has(block(text, "One: PUT may keep the row's own rank"), "200");
+  assert.ok(!text.includes("const other ="), "no test creates two rows");
+});
