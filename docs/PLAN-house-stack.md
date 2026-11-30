@@ -2,6 +2,15 @@
 
 Status: proposal, 2026-11-30. Planning only, nothing built yet.
 
+## Objective
+
+An agent gets a request to build something. Instead of writing the code itself, it writes a **spec**: the
+parameters for the codegen system. The generator turns that spec into the app's code, both the **backend**
+(Express, zod, drizzle, including the database schema and migrations) and the **UI** (React with
+panel-frame-ui). The **stepper** then checks the generated app from the request: that the UI works and that
+it is really connected to the backend. The codegen system itself has no UI; "web adapter" below means the
+part of the generator that *writes* UI code.
+
 ## The idea in one paragraph
 
 v2 showed that a model filling a small spec, plus a deterministic generator, meets simple CRUD requests
