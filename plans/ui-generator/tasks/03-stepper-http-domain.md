@@ -1,7 +1,7 @@
 # Add the stepper http domain and the script that installs it into a stepper checkout
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -205,3 +205,7 @@ Round 1:
 ## Review findings (round 1, test first)
 
 the test-only commit(s) 863372fd3a: the Test command passes without the production change (or timed out after 30 minutes), so it does not show a failing test before the code. Write a test that fails without the production change. If the test and the code are in one commit (or the test commit sits on top of code that is already there), recover: revert that commit, commit the test files alone, then restore the production files in a later commit (git checkout <the old commit> -- <paths>). Do not rewrite history.
+
+## Review findings (round 2, footprint check)
+
+the build changed paths outside the ticket's `Touches:` line (stepper-ext/ trial/stepper.mjs): src/stepper-ext.test.ts. tickets run side by side because their Touches do not overlap, so change only what Touches names. if the ticket cannot be done inside it, say so in the Answer and stop: the plan has to change, not the footprint. one file the ticket truly needs (a test that pins the old behaviour, a generator) may be named in the Answer as `Extra file: <path> - <why>`, when it is the only one
