@@ -1,7 +1,7 @@
 # Add npm run accept:backend and document the new generator
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 02, 05
 Test first: no
 Level: 2
@@ -57,3 +57,43 @@ exit 0
 - spec.md § Story 6, § Interfaces (accept script)
 - `trial/run-seeded.mjs` (read-only): the build-then-acceptance loop and the TAP parsing to copy
 - `targets/README.md`, `targets/*/target.json` (new in ticket 02)
+## Answer
+
+Start commit: ababbc832c37530043b4da0311357c5cfc2c1035. `Test first: no`: the ticket is proved by running the script.
+
+**Built**
+
+- `trial/accept-backend.mjs` (new): reads `targets/*/target.json` in name order, or only the names on the command line. Any unknown name prints `unknown target(s): ... Known: blog, books, contacts, inventory, todo` and exits 1. Each `target.json` is checked: it must be JSON, `spec` and `acceptance` must be non-empty repo-relative paths, and both must exist. A bad one prints what is wrong and counts as 1 failure. For each target the script:
+  - removes and recreates `out/accept-backend/<target>/` and runs `node dist/backend/build.js <spec> out/accept-backend/<target>/app`;
+  - when generation fails, prints the CLI output and counts every `test(` in the acceptance file as failed;
+  - otherwise runs `node --test --test-reporter=tap <acceptance>` with `APP_DIR`, saves the TAP to `out/accept-backend/<target>/acceptance.tap`, and parses `# pass` / `# fail` as `run-seeded.mjs` does.
+  
+  It prints `<target>: N passed, M failed` per target, then `P passed, F failed`, and exits 1 if anything failed. No model call.
+- `package.json`: adds `"accept:backend": "npm run build && node trial/accept-backend.mjs"`. `build`, `gate` and the dependencies are unchanged.
+- `README.md`: a new "v3 backend (`src/backend/`)" section after the v2 section. It covers what the generator writes, the CLI and its exit codes 0/1/2/3, `npm run accept:backend`, and links to `docs/adapter-manifest.md` and `targets/README.md`. The "What we are building next" line still points at `docs/WHAT-WE-ARE-BUILDING.md`, which is still right, so it is unchanged.
+
+**Proof** (run fresh after the last edit)
+
+- `npm run build --silent && node trial/accept-backend.mjs todo` printed `todo: 6 passed, 0 failed` then `6 passed, 0 failed`, and exited 0.
+- `node trial/accept-backend.mjs nosuch` printed `unknown target: nosuch. Known: blog, books, contacts, inventory, todo` and exited 1.
+- The `node -e` package check printed `script ok`. `grep -c -E "adapter-manifest.md|targets/README.md" README.md` printed 2 and exited 0.
+- The ticket's Acceptance line (story 6) gave `# tests 6`, `# pass 6`, `# fail 0`:
+  - the full `npm run accept:backend` ends with `27 passed, 0 failed` and exits 0;
+  - a temporary target with an invalid spec exits non-zero and prints the CLI's `- Thing: operations must include "create".`;
+  - an always-failing acceptance file gives `<name>: 0 passed, 1 failed` and a last line of `0 passed, 1 failed`;
+  - `todo books` runs only those two (`12 passed, 0 failed`).
+- Extra edge cases: `todo nosuch other` exits 1 and names both unknown targets. `todo todo` runs `todo` once.
+
+**Decisions**
+
+- The child `node --test` runs without `NODE_TEST_CONTEXT`. The first story-6 run showed that, under an outer `node --test`, the child reports to the outer runner instead of printing TAP: every target came out as `0 passed, 0 failed` and the script exited 0. A run that reports no passing test, or exits non-zero with no failure counted, now counts as 1 failure, so a silent run can never be a pass.
+- A failed generation counts the acceptance file's top-level `test(` calls (at least 1) as failed, without starting anything.
+
+**Shortcuts taken**
+
+- The count for a failed generation is a regex over the acceptance file, not a run. A file that declares tests some other way (in a loop, or as `it(`) would be counted as 1. Running the file against a missing app would give the exact count, at the cost of a slow start-up failure.
+
+**For later tickets**
+
+- `targets/README.md` still ends with "Neither exists yet: ticket 07 of the backend-generator plan adds them." That file is outside this ticket's Touches, so I left it. Ticket 08, or a human, should drop the line.
+- 08: `npm run accept:backend` takes about 45 s with a warm npm cache and leaves each app and its `acceptance.tap` under `out/accept-backend/<target>/` (git-ignored). Story 6's file runs it alongside temporary targets, so do not run another full `accept:backend` in parallel.

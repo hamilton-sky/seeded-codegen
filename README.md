@@ -49,3 +49,28 @@ and gates it with strict `tsc` and the generated tests. `examples/http/` holds h
 
 `trial/` compares this workflow with a plain AI coding agent on 5 tasks, judged by acceptance tests written
 from the requests. See [trial/REPORT.md](trial/REPORT.md).
+
+## v3 backend (`src/backend/`)
+
+A second generator for the same `ApiSpec`, with the same HTTP behaviour as v2 (which stays as it is). It
+writes a house-stack app: per resource a zod schema module (`src/shared/`), a drizzle table (`src/db/`) and
+an Express router (`src/server/`), plus generated contract tests (`test/app.test.ts`). The app builds its
+own embedded PGlite database from drizzle-kit migrations when it starts.
+
+```bash
+npm run build
+node dist/backend/build.js <spec.json> <outDir>
+```
+
+Exit codes, as in v2: 0 when the app passes the gate (`ok: <N> resources, strict tsc clean, generated tests
+passed -> <outDir>`); 1 for a usage error; 2 for a spec that is not JSON or not valid (each problem printed
+as `- <message>`, nothing written); 3 when a gate step fails (`GATE FAILED (<step>):`). The gate runs
+`npm install`, drizzle-kit, strict `tsc` and the generated tests, so it needs the network.
+
+`npm run accept:backend` builds the repo, generates every wired target into `out/accept-backend/<target>/`
+and runs that target's acceptance file against it. It prints one line per target and a total line, and
+exits 1 on any failure. `node trial/accept-backend.mjs <target> ...` runs only the named targets.
+
+- [docs/adapter-manifest.md](docs/adapter-manifest.md): what each spec concept becomes in zod, drizzle,
+  Express and (later) panel-frame-ui.
+- [targets/README.md](targets/README.md): the sample projects the generator is judged against.
