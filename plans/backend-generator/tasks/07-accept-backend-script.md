@@ -1,7 +1,7 @@
 # Add npm run accept:backend and document the new generator
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 02, 05
 Test first: no
 Level: 2
@@ -111,3 +111,43 @@ Start commit: ababbc832c37530043b4da0311357c5cfc2c1035. `Test first: no`: the ti
 floor guard: the diff weakens the bar instead of meeting it
 config: config: package.json
 if a finding is intended, the ticket needs a line like: Floor: allow <category>
+
+## Answer (round 2)
+
+Start commit: 79be576bc1b8529c96f360764778163da3c4891c. The script, the `package.json` script and the README
+section from the first build (de89b51) are already in HEAD, unchanged; this round only finishes the ticket as
+the repaired plan now scopes it.
+
+**Built**
+
+- `targets/README.md`: dropped the last line, "Neither exists yet: ticket 07 of the backend-generator plan adds
+  them." The paragraph before it already points to `npm run accept:backend` and `node trial/accept-backend.mjs
+  <target> ...`, so nothing replaces it.
+
+**Proof** (run fresh after the edit)
+
+- `npm run build --silent && node trial/accept-backend.mjs todo` printed `todo: 6 passed, 0 failed` and
+  `6 passed, 0 failed`, exit 0.
+- `node trial/accept-backend.mjs nosuch` printed `unknown target: nosuch. Known: blog, books, contacts,
+  inventory, todo`, exit 1.
+- The `node -e` package check printed `script ok`; `grep -c -E "adapter-manifest.md|targets/README.md" README.md`
+  printed 2, exit 0.
+- `grep -n "Neither exists yet" targets/README.md` printed nothing, exit 1.
+- Acceptance line (story 6 file): `# tests 6`, `# pass 6`, `# fail 0`.
+
+**Decisions**
+
+- No code change to `trial/accept-backend.mjs`: it still passes every check after ticket 06's rebuild.
+
+**Shortcuts taken**
+
+- none beyond the first Answer's.
+
+**Review fixes**
+
+- Floor guard "config: package.json": the change is the one `accept:backend` entry in `scripts`, which the
+  ticket asks for; the repaired plan now carries `Floor: allow config` for it. No code change.
+
+**For later tickets**
+
+- The first Answer's note that 08 should drop the `targets/README.md` line no longer applies: it is done here.

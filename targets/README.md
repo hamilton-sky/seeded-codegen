@@ -45,5 +45,3 @@ their acceptance files in `trial/acceptance/`. `booking`, `realworld` and `sky-b
 
 `npm run accept:backend` generates every wired target with the backend generator and runs its acceptance
 file against the app. `node trial/accept-backend.mjs <target> ...` runs only the named targets.
-
-Neither exists yet: ticket 07 of the backend-generator plan adds them.

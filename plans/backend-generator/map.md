@@ -69,3 +69,4 @@ Facts the plan relies on, checked before planning:
 - 07 — `trial/accept-backend.mjs` runs each target's generation and acceptance TAP (child env without NODE_TEST_CONTEXT); a failed generation counts the acceptance file's `test(` calls as failed, and a run that reports no test counts as 1 failure.
 - 06 (round 2) — the generated client's body is `unknown` and each emitted read casts it (`as Row`, `as Row[]`, `as { items: Row[]; total: number }`); no lint or type suppression in render-tests.ts or its output.
 - 06 (round 3) — no code change: the test regex naming the suppression markers is allowed by the repaired plan's `Floor: allow suppress` line; floor guard clean with the plan read from 6dbdcad.
+- 07 (round 2) — targets/README.md no longer says the accept script does not exist; package.json's accept:backend is covered by the plan's Floor: allow config.
