@@ -40,8 +40,29 @@ The codegen system itself has no UI. "UI adapter" means the part of the generato
 
 The first trial ([trial/REPORT.md](../trial/REPORT.md)) showed that a model filling a spec meets simple CRUD
 requests as reliably as a plain coding agent, at about a tenth of the model cost and with identical output
-every time. The next step is to generate code in the stack real projects use (sky-brain's: Express, zod,
-drizzle, React, panel-frame-ui), so the output can be merged without restyling.
+every time. The next step is to generate full apps (backend and UI) from many different requests, and prove the
+output is correct across all of them. The first library set is Express, zod, drizzle, React and
+panel-frame-ui; the spec itself is library- and language-neutral.
+
+## How we test it: many targets, not one
+
+The generator is a general tool, so it is tested against a **folder of different sample projects**, each
+with its own requests and its own stepper workflows written from those requests:
+
+```
+targets/
+  todo/          small list + form, booleans
+  inventory/     unique SKU, stock that can't go below zero
+  blog/          authors and posts, nested lists, restricted delete
+  booking/       dates, overlapping-booking conflicts
+  realworld/     the public RealWorld (Conduit) spec, checked by its official API test suite
+  sky-brain-ids/ sky-brain's Identities feature, compared with the hand-written version
+```
+
+Each target is a small project the generator writes into, builds and runs. A bad generation only breaks
+that target. Comparisons come from outside our own code where possible: **RealWorld** has a public spec,
+hundreds of hand-written implementations and an official API test suite; **TodoMVC** is a common small UI
+reference; sky-brain's Identities is one comparison from our own code.
 
 ## What it is not
 
@@ -55,10 +76,10 @@ drizzle, React, panel-frame-ui), so the output can be merged without restyling.
 | Phase | Builds | Done when |
 | --- | --- | --- |
 | 0 | Adapter manifest: spec concept to library piece | Reviewed |
-| 1 | Backend generator (Express, zod, drizzle, migrations) | The 5 trial tasks pass their 27 HTTP acceptance tests |
-| 2 | UI generator (panel-frame-ui) + stepper page objects + stepper `http` domain | Stepper workflows pass in the browser and over HTTP |
+| 1 | Backend generator (Express, zod, drizzle, migrations) + the `targets/` folder | The 5 trial tasks pass their 27 HTTP acceptance tests |
+| 2 | Add Table and Checkbox to panel-frame-ui; UI generator + stepper page objects + stepper `http` domain | Stepper workflows pass in the browser and over HTTP |
 | 3 | Escape hatches (`*.custom.ts`, safe regeneration) | Regenerating keeps custom edits |
-| 4 | Trial on a sky-brain feature (re-generate Identities) vs a plain agent | Report |
+| 4 | Run every target in `targets/` (incl. RealWorld and sky-brain Identities) vs a plain agent | Report across all targets |
 | 5 | Python backend (FastAPI, Pydantic, SQLAlchemy + Alembic) from the same spec | The same stepper workflows pass unchanged |
 
 Full design and risks: [PLAN-house-stack.md](PLAN-house-stack.md).
