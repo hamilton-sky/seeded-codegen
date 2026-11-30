@@ -1,7 +1,7 @@
 # Generate the list, form, detail and delete pages on a small UI runtime
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01
 Test first: yes
 Level: 2
@@ -92,8 +92,10 @@ needs network
 ## Answer
 
 Work started at commit `613f11b08766867d1b0aab1c5705d4c1d4a11277`; failing tests committed alone as `e2740e7`.
-Every Done when bullet passes. The ticket stays open only because of the `## Ask: architect` below: two of the
-25 Story 2 acceptance tests fail, and neither can be fixed inside this ticket.
+Every Done when bullet passes. Round 2 (from `b92edc0`, after the architect's answer under `## Consulted (architect)`):
+no code change. The architect ruled both remaining Story 2 acceptance failures (tests 2 and 24) test-side and
+said to finish at 23 of 25; all Done when re-proved fresh at `b92edc0` (below). The two test changes are for the
+tester, not this ticket (see **For later tickets**).
 
 **Built**
 
@@ -120,6 +122,11 @@ Every Done when bullet passes. The ticket stays open only because of the `## Ask
 
 **Proof**
 
+- Round 2, re-run fresh at `b92edc0`: `npm run build --silent && node --test "dist/**/*.test.js"` → `# tests 133`,
+  `# pass 133`, `# fail 0` (`dist/web/pages.test.js` alone 24/24, the five per-spec tests named as in Done when);
+  after `rm -rf out/check-ui-02`, blog → `ok: 2 resources, UI "blog" built, strict tsc clean (server and web),
+  generated tests passed`, inventory → `ok: 1 resources, UI "inventory" built, ...`; the manifest script found 31
+  rows under `panel-frame-ui (Phase 2)`, 0 with `—`; Story 2 acceptance 23 pass, 2 fail (tests 2 and 24, as ruled).
 - Unit tests: `npm run build --silent && node --test "dist/**/*.test.js"` → `# tests 133`, `# pass 133`,
   `# fail 0`. Includes per example spec: blog author config `nested: [{ child: "posts", field: "authorId" }]` and
   post `{ name: "authorId", label: "Author", kind: "ref", ... ref: "authors" }`; todos `edit: "PUT"` with
@@ -177,6 +184,10 @@ Every Done when bullet passes. The ticket stays open only because of the `## Ask
   gives distinct valid bodies per `n`.
 - Ticket 06: `ui-pages.json` `delete` and `new-invalid` pages share the detail and new URLs; the screenshot
   script must open the dialog / submit the empty form itself.
+- Tester (per the architect's answer): Story 2 test 2 must call `r.continue_()` on each held route before
+  `page.unroute_all()` (playwright 1.56 releases held routes on unroute); test 24 must check
+  `tid('theme').get_by_role('combobox', name='Theme')` (count 1) and its opened `get_by_role('option')` texts
+  `['System', 'Light', 'Dark']`, not the hidden native `<select>` of `ThemeSelect`. Until then the file is 23/25.
 
 ## Ask: architect
 
