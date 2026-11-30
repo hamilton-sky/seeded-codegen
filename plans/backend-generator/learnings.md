@@ -8,3 +8,4 @@ ticket number. Never edit or delete another line. Keep it short; a human prunes 
 - (01) Correction to the line above: the floor guard compares the text above `## Answer` with the ticket at the build's start commit (not the plan commit). Keep it byte-identical to `git show <start>:<ticket>` up to `## Answer`, blank line included, apart from Status; check with diff.
 - (03) `import assert from "node:assert/strict"` fails the repo build (commonjs, no esModuleInterop): use `import { strict as assert } from "node:assert"`. Read example specs from tests with `join(__dirname, "..", "..", "examples", "http")`.
 - (03) The spec schema allows a ref `field` of `id` and paths like `a--b`/`posts-`: generated-name checks live in render-drizzle's `checkNames`, not in `validateApiSpec`.
+- (04) `node --test test/` (a folder) fails on Node 22.23.5 ("Cannot find module .../test"); pass a quoted glob like `"test/**/*.test.ts"`. A blog generation takes about 12 s with a warm npm cache.

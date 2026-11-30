@@ -48,7 +48,7 @@ for (const name of ["todos", "blog"]) {
     assert.equal(pkg.type, "module");
     assert.deepEqual(pkg.scripts, {
       start: "node src/server/main.ts",
-      test: "node --test test/",
+      test: 'node --test "test/**/*.test.ts"',
       typecheck: "tsc -p tsconfig.json",
       "db:generate": "drizzle-kit generate",
     });
