@@ -1,7 +1,7 @@
 # Add the stepper http domain and the script that installs it into a stepper checkout
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -167,3 +167,7 @@ Work started at `f7426fbb4e9b986814cd82b4d3c05b6e031459a0`; failing test commit 
   folder under `stepper-site/poms/` (it refuses two). Logs and CI summaries are under `out/stepper-run/`
   (`NN-<workflow>.json`, `.log`, `.app.log`). Workflow names printed are the file's basename without `.json`.
 - `stepper.mjs` exits 2 on usage/input errors, 1 on a failed check/run or an internal error.
+
+## Review findings (round 1, test first)
+
+the test-only commit(s) 863372fd3a: the Test command passes without the production change (or timed out after 30 minutes), so it does not show a failing test before the code. Write a test that fails without the production change. If the test and the code are in one commit (or the test commit sits on top of code that is already there), recover: revert that commit, commit the test files alone, then restore the production files in a later commit (git checkout <the old commit> -- <paths>). Do not rewrite history.
