@@ -1,0 +1,141 @@
+import { test } from "node:test";
+import { strict as assert } from "node:assert";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { validateApiSpec, type ApiSpec } from "../http/spec";
+import { buildApiModel, type ApiModel } from "../http/generate";
+import { kebab, snake, tableConst, tableSqlName } from "./names";
+import { renderZod } from "./render-zod";
+import { renderDrizzle, renderSchemaIndex } from "./render-drizzle";
+
+const examples = join(__dirname, "..", "..", "examples", "http");
+
+function load(name: string): ApiModel {
+  const spec = JSON.parse(readFileSync(join(examples, `${name}.spec.json`), "utf8")) as ApiSpec;
+  assert.deepEqual(validateApiSpec(spec), [], `${name} spec is valid`);
+  return buildApiModel(spec);
+}
+
+function renderAll(model: ApiModel): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const r of model.resources) {
+    files.set(`src/shared/${kebab(r.name)}.ts`, renderZod(r, model));
+    files.set(`src/db/${kebab(r.name)}-schema.ts`, renderDrizzle(r, model));
+  }
+  files.set("src/db/schema.ts", renderSchemaIndex(model));
+  return files;
+}
+
+function file(files: Map<string, string>, path: string): string {
+  const text = files.get(path);
+  assert.ok(text !== undefined, `${path} is rendered`);
+  return text;
+}
+
+/** The text of `export const <name> = z.object({ ... });`. */
+function block(text: string, name: string): string {
+  const start = text.indexOf(`export const ${name} = z.object({`);
+  assert.ok(start >= 0, `${name} is exported`);
+  return text.slice(start, text.indexOf("});", start) + 3);
+}
+
+const EXAMPLES = ["todos", "books", "contacts", "inventory", "blog"];
+
+test("names", () => {
+  assert.equal(kebab("BlogPost"), "blog-post");
+  assert.equal(kebab("Item"), "item");
+  assert.equal(snake("authorId"), "author_id");
+  assert.equal(snake("title"), "title");
+  assert.equal(tableConst("authors"), "authors");
+  assert.equal(tableConst("blog-posts"), "blogPosts");
+  assert.equal(tableSqlName("blog-posts"), "blog_posts");
+});
+
+test("every example renders, zod files import only zod, drizzle files import with .ts extensions", () => {
+  for (const name of EXAMPLES) {
+    const model = load(name);
+    for (const r of model.resources) {
+      const zod = renderZod(r, model);
+      const imports = zod.split("\n").filter((l) => l.startsWith("import "));
+      assert.deepEqual(imports, [`import { z } from "zod";`], `${name}/${r.name} zod imports`);
+      for (const op of ["create", "replace", "update"]) {
+        assert.match(zod, new RegExp(`export const ${op}${r.name}Schema = z\\.object\\(\\{`));
+        const T = `${op[0]!.toUpperCase()}${op.slice(1)}${r.name}`;
+        assert.ok(zod.includes(`export type ${T} = z.infer<typeof ${op}${r.name}Schema>;`), `${T} type`);
+      }
+      const db = renderDrizzle(r, model);
+      for (const l of db.split("\n").filter((x) => x.startsWith("import ") && x.includes(`"./`))) assert.match(l, /\.ts";$/, l);
+      assert.ok(db.includes(`import { id, createdAt } from "./columns.ts";`));
+      assert.ok(db.includes(`export const ${tableConst(r.path)} = pgTable(\n  "${tableSqlName(r.path)}",`), `${r.name} pgTable`);
+      assert.ok(db.includes(`    id: id(),\n    createdAt: createdAt(),\n`));
+      assert.ok(db.includes(`export type ${r.name} = typeof ${tableConst(r.path)}.$inferSelect;`));
+    }
+  }
+});
+
+test("books: isbn is unique, price has a >= 0 check and a zod minimum", () => {
+  const files = renderAll(load("books"));
+  const db = file(files, "src/db/book-schema.ts");
+  assert.ok(db.includes(`    isbn: text("isbn").notNull().unique(),`), db);
+  assert.ok(db.includes(`    price: doublePrecision("price").notNull(),`), db);
+  assert.ok(db.includes("check(\"books_price_min\", sql`${t.price} >= 0`)"), db);
+  assert.ok(!db.includes("books_price_max"));
+  const zod = file(files, "src/shared/book.ts");
+  assert.ok(zod.includes(`.min(0, { error: "price must be at least 0" })`), zod);
+  assert.ok(zod.includes(`"title is required"`) && zod.includes(`"title must not be blank"`), zod);
+  assert.ok(zod.includes(`.refine((v) => v.trim() !== "", { error: "title must not be blank" })`), zod);
+});
+
+test("inventory: quantity is an integer column with default 0, sku is refused on update and replace", () => {
+  const files = renderAll(load("inventory"));
+  const db = file(files, "src/db/item-schema.ts");
+  assert.ok(db.includes(`    quantity: integer("quantity").notNull().default(0),`), db);
+  assert.ok(db.includes("check(\"items_quantity_min\", sql`${t.quantity} >= 0`)"), db);
+  assert.ok(db.includes(`    sku: text("sku").notNull().unique(),`), db);
+  const zod = file(files, "src/shared/item.ts");
+  assert.ok(zod.includes(`.int({ error: "quantity must be an integer" })`), zod);
+  const refused = `    sku: z.never({ error: "sku cannot be changed" }).optional(),`;
+  assert.ok(block(zod, "updateItemSchema").includes(refused), zod);
+  assert.ok(block(zod, "replaceItemSchema").includes(refused), zod);
+  assert.ok(block(zod, "createItemSchema").includes(`    sku: fields.sku,`), zod);
+  // default: may be left out on create, required on replace, optional on update
+  assert.ok(block(zod, "createItemSchema").includes(`    quantity: fields.quantity.optional(),`), zod);
+  assert.ok(block(zod, "replaceItemSchema").includes(`    quantity: fields.quantity,`), zod);
+  assert.ok(block(zod, "updateItemSchema").includes(`    quantity: fields.quantity.optional(),`), zod);
+});
+
+test("blog: posts.author_id references authors.id with restrict, and posts imports the author table", () => {
+  const files = renderAll(load("blog"));
+  const db = file(files, "src/db/post-schema.ts");
+  assert.ok(db.includes(`import { authors } from "./author-schema.ts";`), db);
+  assert.ok(db.includes(`    authorId: text("author_id").notNull().references(() => authors.id, { onDelete: "restrict" }),`), db);
+  assert.ok(db.includes(`    published: boolean("published").notNull().default(false),`), db);
+  const zod = file(files, "src/shared/post.ts");
+  assert.ok(zod.includes(`"authorId must not be blank"`), zod);
+  assert.ok(block(zod, "updatePostSchema").includes(`    authorId: fields.authorId.optional(),`), zod);
+  assert.ok(block(zod, "createPostSchema").includes(`    authorId: fields.authorId,`), zod);
+  assert.equal(file(files, "src/db/schema.ts").split("\n").filter((l) => l.startsWith("export ")).join("\n"), `export * from "./author-schema.ts";\nexport * from "./post-schema.ts";`);
+});
+
+test("contacts: phone is optional everywhere, email uses v2's regex", () => {
+  const files = renderAll(load("contacts"));
+  const zod = file(files, "src/shared/contact.ts");
+  for (const s of ["createContactSchema", "replaceContactSchema", "updateContactSchema"]) assert.ok(block(zod, s).includes(`    phone: fields.phone.optional(),`), `${s}\n${zod}`);
+  assert.ok(zod.includes(String.raw`.regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, { error: "email must be an email" })`), zod);
+  assert.ok(!zod.includes("z.email("));
+  // An optional string may be blank, as in v2.
+  assert.ok(!zod.includes(`"phone must not be blank"`), zod);
+  const db = file(files, "src/db/contact-schema.ts");
+  assert.ok(db.includes(`    phone: text("phone"),`), db);
+  assert.ok(db.includes(`    email: text("email").notNull(),`), db);
+});
+
+test("rendering twice gives the same text", () => {
+  for (const name of EXAMPLES) assert.deepEqual(renderAll(load(name)), renderAll(load(name)), name);
+});
+
+test("a field named createdAt clashes with the generated column and is refused", () => {
+  const spec: ApiSpec = { resources: [{ name: "Note", path: "notes", fields: [{ name: "createdAt", type: "string" }], refs: [], operations: ["create"], filters: [], counters: [] }] };
+  const model = buildApiModel(spec);
+  assert.throws(() => renderDrizzle(model.resources[0]!, model), /Note\.createdAt/);
+});
