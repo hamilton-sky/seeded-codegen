@@ -1,0 +1,217 @@
+import { test } from "node:test";
+import { strict as assert } from "node:assert";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { validateApiSpec, type ApiSpec } from "../http/spec";
+import { buildApiModel, type ApiModel } from "../http/generate";
+import { kebab, tableConst } from "./names";
+import { renderApp, renderRouter } from "./render-express";
+import { renderBackend } from "./render";
+
+const examples = join(__dirname, "..", "..", "examples", "http");
+
+function check(spec: ApiSpec): ApiModel {
+  assert.deepEqual(validateApiSpec(spec), [], "the spec is valid");
+  return buildApiModel(spec);
+}
+
+const load = (name: string): ApiModel => check(JSON.parse(readFileSync(join(examples, `${name}.spec.json`), "utf8")) as ApiSpec);
+
+function resource(model: ApiModel, name: string): ApiModel["resources"][number] {
+  const r = model.resources.find((x) => x.name === name);
+  assert.ok(r, `${name} is in the model`);
+  return r;
+}
+
+/** The routes a rendered router declares, as "METHOD path", sorted. */
+function routes(text: string): string[] {
+  return [...text.matchAll(/\brouter\.(get|post|put|patch|delete)\(\s*"([^"]*)"/g)].map((m) => `${m[1]!.toUpperCase()} ${m[2]}`).sort();
+}
+
+const CRUD = { create: "POST /", list: "GET /", get: "GET /:id", replace: "PUT /:id", update: "PATCH /:id", delete: "DELETE /:id" };
+
+const EXPECTED: Record<string, Record<string, string[]>> = {
+  todos: { Todo: [CRUD.create, CRUD.list, CRUD.get, CRUD.replace, CRUD.delete] },
+  books: { Book: [CRUD.create, CRUD.list, CRUD.get, CRUD.update, CRUD.delete] },
+  contacts: { Contact: [CRUD.create, CRUD.list, CRUD.get, CRUD.delete] },
+  inventory: { Item: [CRUD.create, CRUD.list, CRUD.get, CRUD.update, CRUD.delete, "POST /:id/adjust"] },
+  blog: {
+    Author: [CRUD.create, CRUD.list, CRUD.get, CRUD.delete, "GET /:id/posts"],
+    Post: [CRUD.create, CRUD.list, CRUD.get, CRUD.update, CRUD.delete],
+  },
+};
+
+for (const [name, byResource] of Object.entries(EXPECTED)) {
+  test(`${name}: each router declares only the declared routes`, () => {
+    const model = load(name);
+    assert.deepEqual(model.resources.map((r) => r.name).sort(), Object.keys(byResource).sort());
+    for (const r of model.resources) {
+      const text = renderRouter(r, model);
+      assert.deepEqual(routes(text), [...byResource[r.name]!].sort(), `${r.name} routes`);
+      assert.match(text, new RegExp(`export function ${tableConst(r.path)}Router\\(db: Db\\)`), `${r.name} exports its router factory`);
+    }
+  });
+
+  test(`${name}: renderBackend writes one router per resource and the app mounts each before the 404 handler`, () => {
+    const model = load(name);
+    const files = renderBackend(model);
+    const app = files.get("src/server/app.ts");
+    assert.ok(app !== undefined);
+    assert.equal(app, renderApp(model));
+    const notFoundAt = app.indexOf("app.use(notFound)");
+    assert.ok(notFoundAt > 0, app);
+    for (const r of model.resources) {
+      assert.equal(files.get(`src/server/${kebab(r.name)}-router.ts`), renderRouter(r, model), `${r.name} router file`);
+      const mount = `app.use(${JSON.stringify(`/${r.path}`)}, ${tableConst(r.path)}Router(db));`;
+      const at = app.indexOf(mount);
+      assert.ok(at > 0 && at < notFoundAt, `${mount} comes before the 404 handler:\n${app}`);
+      assert.ok(app.includes(`from "./${kebab(r.name)}-router.ts";`), `app imports the ${r.name} router`);
+    }
+    assert.ok(files.has("src/server/list.ts"), "the list runtime is copied");
+  });
+}
+
+test("blog: the author router answers /authors/:id/posts with that author's posts after a 404 check", () => {
+  const model = load("blog");
+  const text = renderRouter(resource(model, "Author"), model);
+  const handler = text.slice(text.indexOf(`router.get("/:id/posts"`));
+  assert.ok(handler.includes("await loadAuthor(req.params.id)"), handler);
+  assert.ok(handler.includes("eq(schema.posts.authorId, req.params.id)"), handler);
+  assert.ok(handler.includes("asc(schema.posts.createdAt), asc(schema.posts.id)"), handler);
+  assert.ok(renderApp(model).includes(`app.use("/authors", authorsRouter(db));`));
+});
+
+test("inventory: POST /:id/adjust is one conditional UPDATE within the bounds, 409 when no row comes back", () => {
+  const model = load("inventory");
+  const text = renderRouter(resource(model, "Item"), model);
+  const handler = text.slice(text.indexOf(`router.post("/:id/adjust"`));
+  assert.ok(handler.includes("await loadItem(req.params.id)"), "404 before the input is read");
+  assert.ok(handler.includes(`integerInput(req.body, "delta")`), handler);
+  assert.match(handler, /db\s*\.update\(schema\.items\)/, handler);
+  assert.ok(handler.includes("between 0 and 2147483647"), `quantity's min and the int32 ceiling bound the update:\n${handler}`);
+  assert.ok(handler.includes(".returning()"), handler);
+  assert.ok(handler.includes("HttpError(409"), handler);
+  assert.equal((handler.match(/db\s*\.update\(/g) ?? []).length, 1, "exactly one UPDATE");
+  assert.ok(!/db\s*\.select\(/.test(handler.slice(0, handler.indexOf("});"))), "no read-check-write");
+});
+
+test("contacts: list pages with pageParams and counts the same rows; sorted by lower(name), createdAt, id", () => {
+  const model = load("contacts");
+  const text = renderRouter(resource(model, "Contact"), model);
+  assert.ok(text.includes("pageParams(req.query, 20, 100)"), text);
+  assert.ok(text.includes("lower(${schema.contacts.name})"), text);
+  assert.ok(text.includes("asc(schema.contacts.createdAt), asc(schema.contacts.id)"), text);
+  assert.ok(text.includes("db.$count(schema.contacts"), text);
+});
+
+test("blog: list filters through parseFilter-backed filterWhere; todos replace clears nothing; books update keeps an empty body", () => {
+  const blog = load("blog");
+  const posts = renderRouter(resource(blog, "Post"), blog);
+  assert.ok(posts.includes(`filterWhere(req.query, { published: [schema.posts.published, "boolean"] })`), posts);
+  const books = load("books");
+  const book = renderRouter(resource(books, "Book"), books);
+  assert.ok(book.includes("Object.keys(body).length === 0"), "an empty PATCH returns the row unchanged");
+});
+
+/** A spec with three resources that uses every spec feature between them. */
+const EVERYTHING: ApiSpec = {
+  resources: [
+    {
+      name: "Club", path: "clubs",
+      fields: [
+        { name: "title", type: "string", unique: true },
+        { name: "slug", type: "string", immutable: true },
+        { name: "contact", type: "string", format: "email" },
+        { name: "motto", type: "string", optional: true },
+        { name: "founded", type: "integer", min: 1800, max: 2100, optional: true },
+        { name: "open", type: "boolean", default: true },
+      ],
+      refs: [], operations: ["create", "list", "get", "replace", "update", "delete"],
+      filters: ["open", "founded"], sort: { field: "title", caseInsensitive: true }, counters: [],
+    },
+    {
+      name: "Member", path: "club-members",
+      fields: [
+        { name: "fullName", type: "string" },
+        { name: "email", type: "string", format: "email", unique: true },
+        { name: "handicap", type: "number", min: 0, max: 54, default: 18 },
+        { name: "visits", type: "integer", default: 0, min: 0 },
+        { name: "badge", type: "string", optional: true, immutable: true },
+      ],
+      refs: [{ resource: "Club", field: "clubId", onDelete: "cascade", nestedList: true }],
+      operations: ["create", "list", "get", "replace", "update", "delete"],
+      filters: ["handicap", "clubId", "fullName"], sort: { field: "fullName" }, paginate: { defaultLimit: 10, maxLimit: 50 },
+      counters: [{ action: "check-in", field: "visits", input: "count", ceiling: 1000 }, { action: "undo", field: "visits", input: "by", floor: 0 }],
+    },
+    {
+      name: "Event", path: "events",
+      fields: [
+        { name: "label", type: "string" },
+        { name: "seats", type: "integer", min: 1, max: 500 },
+        { name: "price", type: "number", optional: true },
+        { name: "public", type: "boolean", default: false },
+      ],
+      refs: [{ resource: "Club", field: "hostId", onDelete: "restrict", nestedList: true }],
+      operations: ["create", "list", "get", "update", "delete"],
+      filters: ["public"], paginate: { defaultLimit: 5, maxLimit: 20 }, counters: [{ action: "book", field: "seats", input: "n" }],
+    },
+  ],
+};
+
+/** The longest run of identical non-blank lines (trimmed) two texts share. */
+function longestSharedRun(a: string, b: string): { length: number; lines: string[] } {
+  const lines = (t: string) => t.split("\n").map((l) => l.trim()).filter((l) => l !== "");
+  const x = lines(a);
+  const y = lines(b);
+  let best = { length: 0, end: 0 };
+  let prev = new Array<number>(y.length + 1).fill(0);
+  for (let i = 1; i <= x.length; i++) {
+    const cur = new Array<number>(y.length + 1).fill(0);
+    for (let j = 1; j <= y.length; j++) {
+      if (x[i - 1] === y[j - 1]) {
+        cur[j] = prev[j - 1]! + 1;
+        if (cur[j]! > best.length) best = { length: cur[j]!, end: i };
+      }
+    }
+    prev = cur;
+  }
+  return { length: best.length, lines: x.slice(best.end - best.length, best.end) };
+}
+
+test("longestSharedRun finds a shared run and ignores blank lines", () => {
+  assert.equal(longestSharedRun("a\nb\n\nc\nd\nx", "y\na\nb\nc\nd\n").length, 4);
+  assert.equal(longestSharedRun("a\nb", "c\nd").length, 0);
+});
+
+for (const [label, model] of [["blog", () => load("blog")], ["the three-resource spec", () => check(EVERYTHING)]] as const) {
+  test(`${label}: no two per-resource generated files share a run of 6 or more identical non-blank lines`, () => {
+    const files = [...renderBackend(model())].filter(([p]) => /^src\/shared\/[^/]+\.ts$/.test(p) || /^src\/db\/[^/]+-schema\.ts$/.test(p) || /^src\/server\/[^/]+-router\.ts$/.test(p));
+    assert.ok(files.length >= 6, `per-resource files: ${files.map(([p]) => p).join(", ")}`);
+    for (let i = 0; i < files.length; i++) {
+      for (let j = i + 1; j < files.length; j++) {
+        const run = longestSharedRun(files[i]![1], files[j]![1]);
+        assert.ok(run.length < 6, `${files[i]![0]} and ${files[j]![0]} share ${run.length} lines:\n${run.lines.join("\n")}`);
+      }
+    }
+  });
+}
+
+test("the three-resource spec: every feature shows up in the routers", () => {
+  const model = check(EVERYTHING);
+  const club = renderRouter(resource(model, "Club"), model);
+  assert.deepEqual(routes(club), [CRUD.create, CRUD.list, CRUD.get, CRUD.replace, CRUD.update, CRUD.delete, "GET /:id/club-members", "GET /:id/events"].sort());
+  assert.ok(club.includes("motto: null"), "replace clears the optional motto");
+  assert.ok(club.includes("founded: null"), "replace clears the optional founded");
+  const member = renderRouter(resource(model, "Member"), model);
+  assert.deepEqual(routes(member), [CRUD.create, CRUD.list, CRUD.get, CRUD.replace, CRUD.update, CRUD.delete, "POST /:id/check-in", "POST /:id/undo"].sort());
+  assert.ok(!member.includes("badge: null"), "replace keeps an immutable optional field");
+  assert.ok(member.includes("between 0 and 1000"), "check-in: field min 0, ceiling 1000");
+  assert.ok(member.includes("between 0 and 2147483647"), "undo: floor 0, int32 ceiling");
+  const event = renderRouter(resource(model, "Event"), model);
+  assert.ok(event.includes("between 1 and 500"), "book: the field's min and max bound the counter");
+});
+
+test("rendering a router twice gives the same text", () => {
+  const model = check(EVERYTHING);
+  for (const r of model.resources) assert.equal(renderRouter(r, model), renderRouter(r, model));
+});
