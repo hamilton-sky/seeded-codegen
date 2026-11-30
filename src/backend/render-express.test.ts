@@ -271,3 +271,61 @@ test("the error handler answers 400, not 500, for a URL param the router cannot 
   assert.deepEqual(sent, { status: 400, body: { error: "the URL is not valid" } });
   assert.deepEqual(logged, [], "nothing is logged for a caller's bad URL");
 });
+
+/** Runs backend-runtime/http.ts's errorHandler on one error; returns what it sent and what it logged. */
+function handle(err: unknown): { sent: { status?: number; body?: unknown }; logged: unknown[] } {
+  const http = require(join(__dirname, "..", "..", "backend-runtime", "http.ts")) as { errorHandler: (err: unknown, req: unknown, res: unknown, next: (e?: unknown) => void) => void };
+  const sent: { status?: number; body?: unknown } = {};
+  const res = { headersSent: false, status(s: number) { sent.status = s; return res; }, json(b: unknown) { sent.body = b; return res; } };
+  const logged: unknown[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => void logged.push(args);
+  try {
+    http.errorHandler(err, {}, res, (e) => assert.fail(`next was called with ${String(e)}`));
+  } finally {
+    console.error = original;
+  }
+  return { sent, logged };
+}
+
+/** What drizzle throws for a failed query: the driver error (with the caller's params) on `cause`. */
+const drizzleError = (cause: Record<string, unknown>): Error =>
+  Object.assign(new Error("Failed query: insert into ... params: SECRET-PARAM"), { cause: Object.assign(new Error("driver message with SECRET-PARAM"), { params: ["SECRET-PARAM"], ...cause }) });
+
+test("the error handler answers 400 '<field> is too long', not 500, for a unique value too long to index (Postgres 54000)", () => {
+  const { sent, logged } = handle(drizzleError({ code: "54000", table: "items", constraint: "items_sku_unique", detail: 'Index row references tuple (0,1) in relation "items".' }));
+  assert.deepEqual(sent, { status: 400, body: { error: "sku is too long" } });
+  assert.deepEqual(logged, [], "nothing is logged, so the caller's params never reach the log");
+  // The larger variant (index_form_tuple) names no constraint: a fixed message.
+  const bare = handle(drizzleError({ code: "54000" }));
+  assert.deepEqual(bare.sent, { status: 400, body: { error: "a value is too long" } });
+  assert.deepEqual(bare.logged, []);
+});
+
+test("the error handler answers 400 with a fixed message for any Postgres data exception (22xxx) or program limit (54xxx), and still 500 for others", () => {
+  for (const code of ["22001", "22003", "22007", "22P02", "22008", "54001", "54011", "54023"]) {
+    const { sent, logged } = handle(drizzleError({ code, table: "items", constraint: "items_sku_unique" }));
+    assert.equal(sent.status, 400, code);
+    assert.ok(!JSON.stringify(sent.body).includes("SECRET"), `${code}: no value in the body`);
+    assert.deepEqual(logged, [], `${code}: nothing logged`);
+  }
+  assert.deepEqual(handle(drizzleError({ code: "22003" })).sent.body, { error: "a value is not valid for the database" });
+  assert.deepEqual(handle(drizzleError({ code: "54001" })).sent.body, { error: "a value is too large for the database" });
+  // A server-side fault (syntax error, undefined table) is not the caller's: 500 and logged.
+  for (const code of ["42601", "42P01", "XX000"]) {
+    const { sent, logged } = handle(drizzleError({ code }));
+    assert.deepEqual(sent, { status: 500, body: { error: "internal error" } }, code);
+    assert.equal(logged.length, 1, `${code}: logged`);
+  }
+});
+
+test("every unique string field's schema caps its length so the value fits the unique index (400 before the query)", () => {
+  const model = load("inventory");
+  const item = resource(model, "Item");
+  const text = renderZod(item, model);
+  for (const f of item.allFields.filter((x) => x.type === "string")) {
+    const cap = `.max(800, { error: ${JSON.stringify(`${f.name} must be at most 800 characters`)} })`;
+    assert.equal(text.includes(cap), f.unique === true, `${f.name} (unique: ${String(f.unique)}):\n${text}`);
+  }
+  assert.ok(item.allFields.some((f) => f.type === "string" && f.unique), "inventory has a unique string field");
+});
