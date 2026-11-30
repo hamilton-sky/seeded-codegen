@@ -1,0 +1,72 @@
+{
+  "name": "http — a todo through the API, from create to gone",
+  "description": "Creates a todo, keeps its id, reads it back, checks its fields, deletes it and checks it is gone. Needs a running Phase 1 todo app and STEPPER_HTTP_BASE_URL pointing at it. Run it with: node trial/stepper.mjs run --sandbox <todo app dir> stepper-ext/workflows/http_todo_smoke.json",
+  "domain": "http",
+  "steps": [
+    {
+      "action": "http_request",
+      "description": "http: create a todo",
+      "extra": { "method": "POST", "path": "/todos", "json": { "title": "Check the API from a workflow" } }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "http: it was created",
+      "extra": { "expected": 201 }
+    },
+    {
+      "action": "http_store",
+      "description": "http: keep its id",
+      "extra": { "path": "id", "store_as": "todo_id" }
+    },
+    {
+      "action": "http_request",
+      "description": "http: read it back",
+      "extra": { "method": "GET", "path": "/todos/{{todo_id}}" }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "http: it is there",
+      "extra": { "expected": 200 }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "http: the id is the one created",
+      "extra": { "path": "id", "equals": "{{todo_id}}" }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "http: the title is what was sent",
+      "extra": { "path": "title", "equals": "Check the API from a workflow" }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "http: a new todo is not completed",
+      "extra": { "path": "completed", "equals": false }
+    },
+    {
+      "action": "http_request",
+      "description": "http: delete it",
+      "extra": { "method": "DELETE", "path": "/todos/{{todo_id}}" }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "http: the delete was accepted",
+      "extra": { "expected": 204 }
+    },
+    {
+      "action": "http_request",
+      "description": "http: read it again",
+      "extra": { "method": "GET", "path": "/todos/{{todo_id}}" }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "http: it is gone",
+      "extra": { "expected": 404 }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "http: the 404 says why",
+      "extra": { "path": "error", "exists": true }
+    }
+  ]
+}

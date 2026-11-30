@@ -1,7 +1,7 @@
 # Add the stepper http domain and the script that installs it into a stepper checkout
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -83,3 +83,87 @@ needs the stepper checkout
 - `trial/acceptance/harness.mjs` (free port, start and stop an app), `trial/accept-backend.mjs` (style)
 
 ## Answer
+
+Work started at `f7426fbb4e9b986814cd82b4d3c05b6e031459a0`; failing test commit `863372f`.
+
+**Built**
+
+- `stepper-ext/stepper/sites/http/`: `__init__.py`, `pages/__init__.py` (empty), `config.py`
+  (`load_settings()` via `load_config_data`; `STEPPER_HTTP_BASE_URL`, `STEPPER_HTTP_TIMEOUT` as positive
+  seconds, default 10, a bad value is a `ValueError` naming the variable), `session.py` (`HttpSession`,
+  `HttpClient` holding base URL, timeout and `last` response, `HttpResponse`, `base_url_problem`,
+  `http_preflight`), `register.py` (`HTTP_DOMAIN` + `register_domain`), `pages/http_page.py` (`HttpPage`,
+  `site = domain = "http"`; `http_request`, `http_assert_status`, `http_assert_json`, `http_store` on
+  `ActionStrategy`). Standard library only (`urllib.request`, `json`, `http.client`, `socket`).
+- `stepper-ext/stepper/tests/unit/test_http_domain.py`: 86 tests, a `ThreadingHTTPServer` on
+  `127.0.0.1:0`; every action's pass and fail paths, 404 and 400 answers, an unreachable port, a missing base
+  URL, paths without `/`, with whitespace, unknown methods, non-JSON bodies (sent and received), unresolved
+  `{{name}}` in path and json, `store_as` / `http_store` then a later `{{name}}`, strict JSON equality
+  (`true` is not `1`), preflight, settings, no playwright import, and one workflow through `stepper/main.py run`.
+- `stepper-ext/workflows/http_todo_smoke.json`: 13 steps — create, 201, store id, get, 200, id/title/
+  completed, delete, 204, get, 404, `error` exists.
+- `trial/stepper.mjs`: `install`, `remove`, `check`, `run [--sandbox]` as in spec.md § Interfaces.
+
+**Proof**
+
+- `node trial/stepper.mjs check stepper-ext` (run last after the final edit): `before: 2174 passed, 3 failed`,
+  `after: 2262 passed, 3 failed`, `stepper/tests/unit/test_http_domain.py: 86 passed`, `stepper check: ok`,
+  exit 0. The 3 are the known ones (`test_ai_providers.py` x2, `test_packaging.py`), failing before and after.
+- `npm run build --silent && node dist/backend/build.js examples/http/todos.spec.json out/check-ui-03/todo &&
+  node trial/stepper.mjs run --sandbox out/check-ui-03/todo stepper-ext/workflows/http_todo_smoke.json`:
+  `ok: 1 resources, ...`, `http_todo_smoke: passed`, `1 passed, 0 failed`, exit 0; its CI summary
+  `total_steps 13, passed 13, failed 0, healed 0, skipped 0`.
+- `test -z "$(git -C /home/claude/playwright-stepper-framework status --porcelain)" && echo stepper clean`:
+  `stepper clean`.
+- Also run: Story 3 acceptance (`node --test plans/ui-generator/acceptance/story_3_...test.mjs`) 11/11 pass.
+  By hand against a git-initialised scratch copy as `STEPPER_DIR`: install then `git status` shows only the 2
+  new paths, a second install refuses (manifest present, exit 2), an existing target file refuses with nothing
+  written, a symlinked target folder refuses, remove leaves `git status` empty, SIGINT and SIGTERM mid-run
+  exit 130/143 with the manifest gone and the tree clean; failing, `when`-skipped and relative-path workflows
+  print `<name>: failed (...)` and `1 passed, 3 failed`, exit 1.
+
+**Decisions**
+
+- **A missing base URL is not a preflight reason.** The ticket says `http_preflight` reports "a missing or
+  non-http(s) base URL"; spec.md Story 3 (and its acceptance test 9) says `http_request` with no base URL
+  configured *fails the step* naming the action. The stepper's `run` refuses at plan time on any preflight
+  reason (`prepare_run` → `DomainNotReadyError`), so no step would run and no CI summary would be written.
+  I followed the spec: preflight reports a set-but-not-http(s) base URL (or one with a query/fragment) and a
+  bad timeout; an unset one is left to `http_request`, whose error names `http_request` and
+  `STEPPER_HTTP_BASE_URL`. A reviewer who reads the ticket literally will see this deviation; it is deliberate.
+- `run` passes `--ci` as well as `--ci-output`: `stepper/main.py` writes the summary only when `cfg.ci` is set.
+- Redirects are not followed (a 3xx is an answer with its `Location`), so a workflow can check `GET /` → 302.
+- Any status is an answer; `HTTPError` is read as a response. `last` is cleared at the start of every
+  `http_request`, so a check after a failed request never reads the previous answer.
+- `http_assert_json` needs exactly one of `equals`/`contains`/`length`/`exists`; `equals` is JSON equality at
+  every depth (`true` != `1`, `1` == `1.0`); a missing path fails every check except `exists: false`.
+  Integers stored by `store_as`/`http_store` go to `context.set_count` as `db_query` does.
+- `check` runs pytest with `-rA -p no:cacheprovider` (to read per-test outcomes and leave no cache), compares
+  FAILED/ERROR node ids before and after, and also fails if an installed `test_*.py` had no passing test.
+  It validates the sources before the 25 s "before" suite.
+- Install refuses on any existing target *file* (and a non-directory where a folder must be, and any target
+  that resolves outside `STEPPER_DIR` through a symlink); existing folders such as `stepper/sites/` are used,
+  not recorded. The manifest is saved after every created path, so an interrupted install is removable.
+  `remove` deletes only manifest entries still of the recorded type, folders only when empty; anything it
+  cannot remove stays in the manifest and the command fails naming it.
+
+**Shortcuts taken**
+
+- One manifest (`out/stepper-installed.json`) and one sandbox (`out/stepper-sandbox/`) per repo: two
+  `trial/stepper.mjs` processes at once would collide (the second refuses on the manifest). The acceptance
+  helpers already serialise with a lock; a per-run manifest would be the upgrade if parallel runs are needed.
+- `run` kills the app with SIGKILL on its process group, as `trial/acceptance/harness.mjs` does; no graceful
+  shutdown, which is fine for an in-memory app.
+
+**For later tickets**
+
+- **Test-first cannot be seen by the conductor here.** commands.md's Test command is
+  `node --test "dist/**/*.test.js"`; the failing test this ticket asks for is Python under `stepper-ext/`,
+  outside `dist/` and outside `Touches`' reach of `src/`. The test-only commit `863372f` fails its own
+  command (`ModuleNotFoundError: No module named 'stepper.sites.http'` under pytest in a sandbox) but the Test
+  command passes at it. If the conductor's test-first check sends this back, the plan (Test first, or the
+  Test command) has to change; the code cannot fix it within `Touches`.
+- Ticket 04/06: `run` installs `<appDir>/stepper-site` when present and sets `<NAME>_BASE_URL` from the single
+  folder under `stepper-site/poms/` (it refuses two). Logs and CI summaries are under `out/stepper-run/`
+  (`NN-<workflow>.json`, `.log`, `.app.log`). Workflow names printed are the file's basename without `.json`.
+- `stepper.mjs` exits 2 on usage/input errors, 1 on a failed check/run or an internal error.
