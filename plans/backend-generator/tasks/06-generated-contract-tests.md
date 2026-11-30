@@ -1,7 +1,7 @@
 # Generate each app's contract tests from the model
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 05
 Test first: yes
 Level: 2
@@ -125,4 +125,10 @@ Round 2 start commit: 1db8966b318269d6366485d803d8b39e6253539a (the plan repair 
 
 floor guard: the diff weakens the bar instead of meeting it
 suppress: src/backend/render-tests.ts: `// eslint-disable-next-line @typescript-eslint/no-explicit-any`,
+if a finding is intended, the ticket needs a line like: Floor: allow <category>
+
+## Review findings (round 1, floor guard)
+
+floor guard: the diff weakens the bar instead of meeting it
+suppress: src/backend/render-tests.test.ts: const suppress = /eslint-disable|@ts-ignore|@ts-expect-error/;
 if a finding is intended, the ticket needs a line like: Floor: allow <category>
