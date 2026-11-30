@@ -1,7 +1,7 @@
 # Set up the targets/ folder: eight sample projects, five wired to the trial
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: no
 Level: 1
@@ -49,3 +49,23 @@ prints targets ok: 8 folders, 5 wired
 - spec.md § Story 2, § Decisions ("books and contacts in targets/", "Wiring targets to specs")
 - `trial/tasks/` (read-only), `examples/http/` (read-only), `trial/acceptance/` (read-only)
 - `docs/WHAT-WE-ARE-BUILDING.md` (read-only): the target list
+
+## Answer
+
+**Built**
+- `targets/README.md` (new): what a target is, the `target.json` shape with an example, a table of all eight targets (wired now or later phase), and how to run them (`npm run accept:backend`, `node trial/accept-backend.mjs <target> ...`, stated as added by ticket 07 and not there yet).
+- `targets/{todo,books,contacts,inventory,blog,booking,realworld,sky-brain-ids}/requests.md` (new): plain-word requests, no code blocks, no spec fields.
+- `targets/{todo,books,contacts,inventory,blog}/target.json` (new): `{"spec": "examples/http/<name>.spec.json", "acceptance": "trial/acceptance/0N-<name>.test.mjs"}`, repo-relative (`todo` points at `todos.spec.json` / `01-todos.test.mjs`).
+
+**Proof**
+- README names all eight, each requests.md non-empty, exactly five target.json with both paths existing: the check block's `node -e` printed `targets ok: 8 folders, 5 wired`, exit 0; `find targets -name target.json | wc -l` → 5; `wc -c targets/*/requests.md` → 690 to 1000 bytes each.
+- Acceptance story 2 (`node --test plans/backend-generator/acceptance/story_2_browse_the_sample_targets.test.mjs`): pass 4, fail 0.
+
+**Decisions**
+- The five trial requests are rewritten from `trial/tasks/0N-*.md` in user words, keeping the URL path (e.g. "at /todos") and the 404/400/409 outcomes a user of an API would ask for; from `COMMON.md` only the JSON-error, 404 and 400 rules (and server-made ids) are kept. "Data in memory, no database" and the Node/`npm start` rules were left out: they are about how v2 was built, not what the person asks.
+- `booking`, `realworld`, `sky-brain-ids` start with "No spec or workflow exists for this target yet." `booking` is written as rooms booked by date range with overlaps refused; `realworld` lists the Conduit features; `sky-brain-ids` stays general (workspace scoping, house-stack fit, sky-brain's own checks) because the repo has no detail of that feature, and says its exact requests are taken from the hand-written feature when wired.
+
+**Shortcuts taken**: none.
+
+**For later tickets**
+- 07: `targets/README.md` already describes `npm run accept:backend` and `node trial/accept-backend.mjs <target> ...` and ends with "Neither exists yet: ticket 07 of the backend-generator plan adds them." Drop that line when the script lands (07's Touches would need `targets/README.md`). The accept script should read `targets/*/target.json` and skip folders without one.

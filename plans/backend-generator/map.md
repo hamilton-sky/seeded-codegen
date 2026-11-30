@@ -57,3 +57,4 @@ Facts the plan relies on, checked before planning:
   default (`PGLITE_DATA_DIR` for a folder), 23503 → 400 and 23001 → 409 instead of "23503 → 409",
   `null` for unset optional fields, books and contacts as their own targets, node:test instead of vitest.
 - 01 — docs/adapter-manifest.md is the agreed spec-concept → zod/drizzle/Express/panel-frame-ui map; error mapping 23505/23001 → 409, 23503/23514 → 400; linked from WHAT-WE-ARE-BUILDING (README link left to 07).
+- 02 — targets/ holds eight subfolders with plain-word requests.md; todo, books, contacts, inventory, blog have target.json pointing at examples/http/*.spec.json and trial/acceptance/0N-*.test.mjs (repo-relative); targets/README.md says accept:backend comes with 07.
