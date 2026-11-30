@@ -11,6 +11,10 @@ though, so its output looks like nothing in your real projects. v3 keeps the sam
 `panel-frame-ui` on the web. Each library becomes an *adapter* the generator writes against. The model
 still writes only the spec. The aim is code a reviewer would accept into sky-brain without restyling.
 
+The spec and typed model are language-neutral. TypeScript comes first because sky-brain is TypeScript;
+a Python backend (FastAPI, Pydantic, SQLAlchemy and Alembic) follows as a second set of adapters from the
+same spec, and the same React frontend talks to either.
+
 ## What sky-brain uses today (read from the repo)
 
 | Layer | Library | Convention the generator must follow |
@@ -57,7 +61,7 @@ flowchart LR
 ```mermaid
 flowchart TB
   S[Resource in the IR] --> Z["shared/&lt;name&gt;.ts<br/>zod create, replace, update schemas<br/>+ z.infer types"]
-  S --> D["db/&lt;name&gt;-schema.ts<br/>pgTable with id(), createdAt(),<br/>unique index, FK onDelete, checks"]
+  S --> D["db/&lt;name&gt;-schema.ts + migration<br/>pgTable with id(), createdAt(),<br/>unique index, FK onDelete, checks"]
   S --> X["server/&lt;name&gt;-router.ts<br/>Express router: validate(), drizzle queries,<br/>23505 to 409, 23503 to 409"]
   S --> W1["web/&lt;Name&gt;List.tsx<br/>PageHeader, Card rows, Badge,<br/>EmptyState, Skeleton, Alert"]
   S --> W2["web/&lt;Name&gt;Form.tsx<br/>TextField, SelectField, Button,<br/>field errors from zod"]
@@ -69,6 +73,9 @@ Key choices:
 
 - **zod is the single source of field rules.** The server validates with it, the form shows its field
   errors in `TextField error`, and the API client reuses its types. This replaces v2's hand-written checks.
+- **The generated code owns the database.** It emits the drizzle tables, generates the migrations
+  (`drizzle-kit generate`) and applies them at startup, so a fresh database is created from the spec with
+  no hand-written SQL.
 - **The database enforces what it can.** Unique and FK-restrict come from Postgres constraints, and the
   router maps error codes 23505 and 23503 to 409. That makes the rule hold even under concurrent writes,
   which v2's in-memory checks could not.
@@ -81,9 +88,9 @@ Key choices:
 - **Adapters are versioned.** Each adapter pins its library version (`panel-frame-ui@0.2.5`) and has a test
   that renders every component it uses. A library upgrade that changes props fails that test, not the user.
 
-### Browser checks with the stepper framework
+### Frontend and backend checks with the stepper framework
 
-UI acceptance runs on [playwright-stepper-framework](https://github.com/hamilton-sky/playwright-stepper-framework),
+Acceptance for both the UI and the API runs on [playwright-stepper-framework](https://github.com/hamilton-sky/playwright-stepper-framework),
 not hand-written Playwright. Its split between *what* (JSON workflows) and *how* (page objects and glue actions)
 matches the split this trial needs: acceptance must come from the request, never from the spec.
 
@@ -95,7 +102,8 @@ flowchart LR
   GEN --> POM["poms/&lt;app&gt;/ page objects<br/>stepper/sites/&lt;app&gt;/ glue actions<br/>(the how: selectors only)"]
   WF --> RUN[Stepper engine, healing off]
   POM --> RUN
-  RUN --> APP
+  RUN -- web domain: browser --> APP
+  RUN -- http domain: API calls --> APP
   RUN --> REP[Report: every step proved it happened]
 ```
 
@@ -107,9 +115,11 @@ flowchart LR
   `label`) and a `data-testid`, so page objects look up by label first.
 - **Self-healing off in the gate.** On generated code a broken selector is a generator bug, and healing would
   hide it. Healing stays available for hand-written apps.
-- **Data checks need a Postgres domain.** The stepper's `db` domain is SQLite only, and its HTTP domain is only an
-  example in the docs. Add a `postgres` (or `http`) domain following `stepper/sites/db/`: session, preflight,
-  actions and config in one folder.
+- **Backend checks go through HTTP, not the database.** Add an `http` domain to the stepper following
+  `stepper/sites/db/` (session, preflight, actions and config in one folder): send a request, assert the status
+  and JSON body. One workflow can mix both, for example create an item in the UI, then `GET /items/:id` and
+  check the API returns it. If the API answers correctly, the database did its job; the stepper never reads
+  tables directly.
 - **Two languages.** The stepper is Python and the generator TypeScript; CI installs both, and the gate calls
   `python stepper/main.py run <workflow> --ci`.
 - **Both arms use the same flows.** In Phase 4 the plain agent's app gets hand-mapped page objects so the same
@@ -137,9 +147,10 @@ app. Once the output passes sky-brain's own gate there, point the same adapters 
 | --- | --- | --- |
 | 0. Inventory | Read panel-frame-ui's types and sky-brain's helpers (columns.ts, validate.ts, HttpError, a router, a page). Write the adapter manifest: spec concept to library piece. Decide table and checkbox. | Manifest reviewed by you |
 | 1. Backend adapters | zod, drizzle, Express emitters and the shared runtime. Gate: tsc, vitest, API tests on pglite, eslint, jscpd and knip. | The 5 trial tasks pass their 27 HTTP acceptance tests on the new backend |
-| 2. Web adapters + stepper gate | List, form, detail and delete-confirm pages with panel-frame-ui; typed client. The generator also emits stepper page objects and glue actions; add a `postgres` domain to the stepper. Gate runs request-based stepper workflows with healing off, plus a screenshot per page. | Every page renders in light and dark, forms show zod errors, the stepper flows pass, and a person signs off on the look |
+| 2. Web adapters + stepper gate | List, form, detail and delete-confirm pages with panel-frame-ui; typed client. The generator also emits stepper page objects and glue actions; add an `http` domain to the stepper. Gate runs request-based stepper workflows with healing off, plus a screenshot per page. | Every page renders in light and dark, forms show zod errors, the stepper flows pass, and a person signs off on the look |
 | 3. Escape hatches | Hooks, `*.custom.ts`, safe regeneration (custom files untouched; a spec change shows as a clean diff). | A spec change after a custom edit regenerates without losing the edit |
 | 4. Trial on a sky-brain-style feature | Three requests: re-generate an existing sky-brain feature (Identities: `Hats.tsx` plus its API) to compare with the hand-written one, and two new small features. Both workflows, cheap and smart model. | Report with the metrics below |
+| 5. Python backend | Second backend from the same spec: FastAPI routes, Pydantic models (in place of zod), SQLAlchemy tables and Alembic migrations (in place of drizzle). Same React frontend. | The **same** stepper workflows pass against the Python backend with no change |
 
 ## How we'll measure it (Phase 4)
 
@@ -162,6 +173,7 @@ house style too.
   bespoke goes through hooks or hand-written pages, or the spec will grow into a second programming language.
 - **Generated code vs. the health gate.** jscpd and knip are strict. If the generator can't keep per-resource
   output free of duplicates, Phase 1 isn't done.
+- **Two backends double the adapter upkeep.** That is why Python waits until the TypeScript output is proven.
 - **sky-brain conventions beyond code.** Decision numbers, comment style and docs. The generator emits
   code comments in house style; docs stay human-written.
 
