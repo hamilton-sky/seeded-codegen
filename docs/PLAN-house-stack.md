@@ -15,16 +15,17 @@ part of the generator that *writes* UI code.
 
 v2 showed that a model filling a small spec, plus a deterministic generator, meets simple CRUD requests
 as reliably as a plain agent at a tenth of the model cost. v2 emits its own zero-dependency server,
-though, so its output looks like nothing in your real projects. v3 keeps the same loop but generates
-**into the stack sky-brain already uses**: Express, zod and drizzle on the backend, and React 19 with
-`panel-frame-ui` on the web. Each library becomes an *adapter* the generator writes against. The model
-still writes only the spec. The aim is code a reviewer would accept into sky-brain without restyling.
+though, so its output looks like nothing in a real project. v3 keeps the same loop but generates full apps
+on real libraries: Express, zod and drizzle on the backend, and React 19 with `panel-frame-ui` on the web
+(the same set sky-brain uses). Each library becomes an *adapter* the generator writes against. The model
+still writes only the spec. The aim is correct, reviewable code across many different requests and
+projects, checked in `targets/`.
 
 The spec and typed model are language-neutral. TypeScript comes first because sky-brain is TypeScript;
 a Python backend (FastAPI, Pydantic, SQLAlchemy and Alembic) follows as a second set of adapters from the
 same spec, and the same React frontend talks to either.
 
-## What sky-brain uses today (read from the repo)
+## The first library set (as sky-brain uses it)
 
 | Layer | Library | Convention the generator must follow |
 | --- | --- | --- |
@@ -35,9 +36,9 @@ same spec, and the same React frontend talks to either.
 | UI kit | panel-frame-ui 0.2.5 | `Button` (primary, secondary, quiet, danger), `Card`, `Badge` (tone), `Alert`, `TextField` and `SelectField` (label, hint, error), `EmptyState`, `Skeleton`, `PageHeader`, `Dialog`, `ConfirmDialog`, `DashboardShell` |
 | Quality gate | tsc, vitest, eslint, `pnpm health` (jscpd duplicates, knip unused exports) | Generated code must pass all of them |
 
-Two things panel-frame-ui doesn't have: a table and a checkbox. List pages therefore use `Card` rows,
-the way sky-brain's own pages do, and booleans use a native checkbox styled like `Field`. Phase 0 checks
-whether that's acceptable or whether those components belong in panel-frame-ui instead.
+Two things panel-frame-ui doesn't have: a table and a checkbox. **Decision: add `Table` and `Checkbox` to
+panel-frame-ui first** (repo `zakaihamilton/panel-frame-ui`; needs someone with access), so the generator
+emits lists as tables and booleans as checkboxes.
 
 ## Architecture
 
@@ -134,31 +135,23 @@ flowchart LR
 - **Both arms use the same flows.** In Phase 4 the plain agent's app gets hand-mapped page objects so the same
   request-based workflows judge both.
 
-### Where the output goes
+### Where the output goes: a folder of different targets
 
-```mermaid
-flowchart LR
-  subgraph standalone[Phase 1-3: standalone template repo]
-    T1[packages/shared] --- T2[packages/db] --- T3[apps/server] --- T4[apps/web]
-  end
-  subgraph sky[Phase 4: inside sky-brain]
-    S1["packages/&lt;feature&gt;"] --- S2[apps/web/src/&lt;feature&gt;]
-  end
-  standalone -- same adapters --> sky
-```
-
-Generate into a small template that mirrors sky-brain's layout first, so trial runs can't break the real
-app. Once the output passes sky-brain's own gate there, point the same adapters at the sky-brain repo.
+The generator is a general tool, so it is tested against many different projects, not one. `targets/`
+holds small sample projects, each with its own requests and stepper workflows: todo, inventory, blog,
+booking, the public **RealWorld (Conduit)** spec (checked by its official API test suite), and sky-brain's
+Identities feature. A bad generation only breaks its own target. sky-brain is one target among several,
+not the destination.
 
 ## Phases
 
 | Phase | What | Done when |
 | --- | --- | --- |
-| 0. Inventory | Read panel-frame-ui's types and sky-brain's helpers (columns.ts, validate.ts, HttpError, a router, a page). Write the adapter manifest: spec concept to library piece. Decide table and checkbox. | Manifest reviewed by you |
+| 0. Inventory | Read panel-frame-ui's types and the library conventions. Write the adapter manifest: spec concept to library piece. Set up `targets/` with the first sample projects and their requests. | Manifest reviewed by you |
 | 1. Backend adapters | zod, drizzle, Express emitters and the shared runtime. Gate: tsc, vitest, API tests on pglite, eslint, jscpd and knip. | The 5 trial tasks pass their 27 HTTP acceptance tests on the new backend |
-| 2. Web adapters + stepper gate | List, form, detail and delete-confirm pages with panel-frame-ui; typed client. The generator also emits stepper page objects and glue actions; add an `http` domain to the stepper. Gate runs request-based stepper workflows with healing off, plus a screenshot per page. | Every page renders in light and dark, forms show zod errors, the stepper flows pass, and a person signs off on the look |
+| 2. Web adapters + stepper gate | Add `Table` and `Checkbox` to panel-frame-ui. List, form, detail and delete-confirm pages with panel-frame-ui; typed client. The generator also emits stepper page objects and glue actions; add an `http` domain to the stepper. Gate runs request-based stepper workflows with healing off, plus a screenshot per page. | Every page renders in light and dark, forms show zod errors, the stepper flows pass, and a person signs off on the look |
 | 3. Escape hatches | Hooks, `*.custom.ts`, safe regeneration (custom files untouched; a spec change shows as a clean diff). | A spec change after a custom edit regenerates without losing the edit |
-| 4. Trial on a sky-brain-style feature | Three requests: re-generate an existing sky-brain feature (Identities: `Hats.tsx` plus its API) to compare with the hand-written one, and two new small features. Both workflows, cheap and smart model. | Report with the metrics below |
+| 4. Trial across all targets | Every project in `targets/`: RealWorld (compared with its public implementations and test suite), sky-brain Identities (compared with the hand-written version), and the other samples. Both workflows, cheap and smart model. | Report with the metrics below |
 | 5. Python backend | Second backend from the same spec: FastAPI routes, Pydantic models (in place of zod), SQLAlchemy tables and Alembic migrations (in place of drizzle). Same React frontend. | The **same** stepper workflows pass against the Python backend with no change |
 
 ## How we'll measure it (Phase 4)
@@ -166,12 +159,12 @@ app. Once the output passes sky-brain's own gate there, point the same adapters 
 | Metric | How |
 | --- | --- |
 | Meets the request | HTTP acceptance tests plus stepper JSON workflows written from the request only |
-| Fits the house stack | Passes sky-brain's own `tsc`, eslint, `pnpm health` and vitest with no edits |
-| Cleanup needed | Lines a reviewer changes before merging; compared with the hand-written Identities feature |
+| Fits the stack | Each target's own `tsc`, eslint and tests pass with no edits; the sky-brain target also passes `pnpm health` |
+| Cleanup needed | Lines a reviewer changes before merging; compared with hand-written versions (RealWorld implementations, sky-brain Identities) |
 | Model cost and time | As in the first trial |
 | Out-of-coverage handling | For a request the spec can't express: did the seeded arm say so (a hook stub, an error), or quietly drop the rule? |
 
-The plain-agent arm gets the same sky-brain-shaped template and the same instructions, so it is judged on
+The plain-agent arm gets the same target projects and the same instructions, so it is judged on
 house style too.
 
 ## Risks
@@ -186,9 +179,8 @@ house style too.
 - **sky-brain conventions beyond code.** Decision numbers, comment style and docs. The generator emits
   code comments in house style; docs stay human-written.
 
-## Open decisions for you
+## Decisions made (2026-11-30)
 
-1. Table and checkbox: use Card rows and a native checkbox, or add both to panel-frame-ui first?
-2. Standalone template first (recommended), or generate straight into sky-brain?
-3. Which existing sky-brain feature to re-generate for the comparison? Identities (`Hats.tsx`) is the
-   proposal because it is a small, self-contained CRUD page.
+1. Add `Table` and `Checkbox` to panel-frame-ui before the UI generator uses them.
+2. Test against a folder of different target projects, not one standalone template; sky-brain is one target.
+3. Compare against outside apps (RealWorld, TodoMVC) as well as sky-brain's Identities.
