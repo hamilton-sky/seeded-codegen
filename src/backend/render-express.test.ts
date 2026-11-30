@@ -7,6 +7,7 @@ import { buildApiModel, type ApiModel } from "../http/generate";
 import { kebab, tableConst } from "./names";
 import { renderApp, renderRouter } from "./render-express";
 import { renderBackend } from "./render";
+import { renderZod } from "./render-zod";
 
 const examples = join(__dirname, "..", "..", "examples", "http");
 
@@ -214,4 +215,40 @@ test("the three-resource spec: every feature shows up in the routers", () => {
 test("rendering a router twice gives the same text", () => {
   const model = check(EVERYTHING);
   for (const r of model.resources) assert.equal(renderRouter(r, model), renderRouter(r, model));
+});
+
+test("every router with an /:id route turns an id holding NUL into its 404 before any query", () => {
+  for (const name of Object.keys(EXPECTED)) {
+    const model = load(name);
+    for (const r of model.resources) {
+      const text = renderRouter(r, model);
+      const param = `router.param("id", idParam(${JSON.stringify(r.name)}));`;
+      const at = text.indexOf(param);
+      assert.ok(at > 0, `${name} ${r.name} installs ${param}:\n${text}`);
+      assert.ok(at < text.indexOf("router.post("), `${r.name}: the id check comes before the handlers`);
+    }
+  }
+});
+
+test("a counter whose row is gone by the UPDATE answers 404, not 409", () => {
+  const model = load("inventory");
+  const text = renderRouter(resource(model, "Item"), model);
+  const handler = text.slice(text.indexOf(`router.post("/:id/adjust"`));
+  const returning = handler.indexOf(".returning()");
+  const reload = handler.indexOf("await loadItem(req.params.id)", returning);
+  assert.ok(reload > returning && reload < handler.indexOf("HttpError(409"), `the row is looked up again before the 409:\n${handler}`);
+});
+
+test("the app parses any JSON body, so null or a scalar gets 'must be a JSON object'", () => {
+  assert.ok(renderApp(load("todos")).includes("app.use(express.json({ strict: false }));"));
+});
+
+test("every string field's schema refuses a NUL character with a 400 naming the field", () => {
+  const model = load("blog");
+  for (const r of model.resources) {
+    const text = renderZod(r, model);
+    for (const f of r.allFields.filter((x) => x.type === "string")) {
+      assert.ok(text.includes(`.refine((v) => !v.includes("\\u0000"), { error: ${JSON.stringify(`${f.name} must not contain a NUL character`)} })`), `${r.name}.${f.name}:\n${text}`);
+    }
+  }
 });
