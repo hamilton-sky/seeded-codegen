@@ -57,17 +57,18 @@ for (const name of EXAMPLES) {
   });
 }
 
-test("the web runtime is copied as is: server/ to src/server/, test/ to test/, never over a backend file", () => {
+test("the web runtime is copied as is: server/ to src/server/, test/ to test/, web/ to src/web/runtime/, never over a backend file", () => {
   const model = load("todos");
   const files = renderWeb(model, "todo");
   const backend = renderBackend(model);
   const copied: [string, string][] = [
     ["server", "src/server"],
     ["test", "test"],
+    ["web", "src/web/runtime"],
   ];
   let count = 0;
   for (const [from, to] of copied) {
-    for (const f of readdirSync(join(webRuntime, from)).filter((n) => n.endsWith(".ts"))) {
+    for (const f of readdirSync(join(webRuntime, from)).filter((n) => n.endsWith(".ts") || n.endsWith(".tsx"))) {
       assert.equal(file(files, `${to}/${f}`), readFileSync(join(webRuntime, from, f), "utf8"), `${from}/${f}`);
       assert.ok(!backend.has(`${to}/${f}`), `${to}/${f} is not a backend file`);
       count++;
@@ -75,7 +76,30 @@ test("the web runtime is copied as is: server/ to src/server/, test/ to test/, n
   }
   file(files, "src/server/web.ts");
   file(files, "test/web-serve.test.ts");
-  assert.ok(count >= 2);
+  for (const f of ["router.ts", "api.ts", "form.ts", "config.ts", "list-page.tsx", "form-page.tsx", "detail-page.tsx", "pages.tsx"]) file(files, `src/web/runtime/${f}`);
+  for (const f of ["web-router.test.ts", "web-api.test.ts", "web-form.test.ts"]) file(files, `test/${f}`);
+  assert.ok(count >= 13);
+});
+
+test("pure runtime helpers are plain .ts without DOM or JSX, so the app's node --test can import them", () => {
+  for (const f of readdirSync(join(webRuntime, "web")).filter((n) => n.endsWith(".ts"))) {
+    const text = readFileSync(join(webRuntime, "web", f), "utf8");
+    assert.doesNotMatch(text, /\b(document|window|history|HTMLElement)\b/, `${f} uses the DOM`);
+    assert.doesNotMatch(text, /from "react/, `${f} imports React`);
+  }
+  // The runtime tests import only those pure files.
+  for (const f of readdirSync(join(webRuntime, "test")).filter((n) => n.startsWith("web-") && n !== "web-serve.test.ts")) {
+    const text = readFileSync(join(webRuntime, "test", f), "utf8");
+    for (const m of text.matchAll(/from "\.\.\/src\/web\/runtime\/([^"]+)"/g)) assert.match(m[1]!, /\.ts$/, `${f} imports ${m[1]}`);
+  }
+});
+
+test("uiSpecErrors: a resource whose page file would be main.tsx or routes.tsx is refused", () => {
+  for (const name of ["Main", "Routes"]) {
+    const spec = { resources: [{ name, path: "things", fields: [{ name: "title", type: "string" }], refs: [], operations: ["create"], filters: [], counters: [] }] } as unknown as ApiSpec;
+    assert.deepEqual(validateApiSpec(spec), []);
+    assert.match(uiSpecErrors(buildApiModel(spec))[0] ?? "", new RegExp(`^${name}: `));
+  }
 });
 
 test("package.json: Phase 1's, plus the pinned UI packages, panel-frame-ui from the vendored tarball, build and typecheck", () => {
@@ -145,12 +169,10 @@ test("vite build inlines the installed panel-frame-ui's theme bootstrap in index
 test("main.tsx: the shell with one nav link per resource and the theme select inside the theme wrapper", () => {
   const model = load("blog");
   const text = file(renderWeb(model, "blog"), "src/web/main.tsx");
-  for (const r of model.resources) {
-    assert.ok(text.includes(`path: "${r.path}"`), `${r.path} in:\n${text}`);
-  }
   for (const part of [
     "data-testid={`nav-${r.path}`}",
-    "href={`/ui/${r.path}`}",
+    "to={homeUrl(r)}",
+    "<Link",
     `<div data-testid="theme">`,
     `<ThemeSelect aria-label="Theme" label="Theme" onChange={setTheme} value={theme} />`,
     "useTheme()",
@@ -185,6 +207,9 @@ for (const name of EXAMPLES) {
     // A component starts with a capital letter; hooks (useTheme) and functions (getThemeBootstrapScript) do not.
     const components = new Set(web.flatMap(([, text]) => pfuImports(text)).filter((n) => /^[A-Z]/.test(n)));
     assert.ok(components.has("DashboardShell") && components.has("ThemeSelect") && components.has("ThemeProvider"), [...components].join(", "));
+    for (const c of ["Table", "Form", "DescriptionList", "ConfirmDialog", "Pagination", "FilterBar", "EmptyState", "Skeleton", "Badge", "Alert"]) {
+      assert.ok(components.has(c), `the pages import ${c}; imported: ${[...components].join(", ")}`);
+    }
     for (const c of components) assert.ok(covered.has(c), `${c} is imported by the web code but not rendered in PFU_COMPONENTS`);
   });
 }
