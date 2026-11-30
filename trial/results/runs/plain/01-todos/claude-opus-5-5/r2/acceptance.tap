@@ -1,0 +1,46 @@
+TAP version 13
+# Subtest: create returns 201 with defaults
+ok 1 - create returns 201 with defaults
+  ---
+  duration_ms: 244.405636
+  type: 'test'
+  ...
+# Subtest: blank or missing title is 400
+ok 2 - blank or missing title is 400
+  ---
+  duration_ms: 4.914667
+  type: 'test'
+  ...
+# Subtest: list and get
+ok 3 - list and get
+  ---
+  duration_ms: 10.089007
+  type: 'test'
+  ...
+# Subtest: unknown id is 404
+ok 4 - unknown id is 404
+  ---
+  duration_ms: 6.061944
+  type: 'test'
+  ...
+# Subtest: put replaces; requires both fields
+ok 5 - put replaces; requires both fields
+  ---
+  duration_ms: 6.783792
+  type: 'test'
+  ...
+# Subtest: delete returns 204 and removes
+ok 6 - delete returns 204 and removes
+  ---
+  duration_ms: 4.747514
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 470.950222

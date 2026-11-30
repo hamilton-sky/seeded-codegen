@@ -1,0 +1,1 @@
+{ "resources": [ { "name": "Todo", "path": "todos", "fields": [ { "name": "title", "type": "string" }, { "name": "completed", "type": "boolean", "default": false } ], "refs": [], "operations": ["create","list","get","replace","delete"], "filters": [], "counters": [] } ] }

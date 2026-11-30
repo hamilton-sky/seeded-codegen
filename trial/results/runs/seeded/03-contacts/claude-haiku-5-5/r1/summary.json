@@ -1,0 +1,55 @@
+{
+  "arm": "seeded",
+  "task": "03-contacts",
+  "model": "claude-haiku-5-5",
+  "rep": 1,
+  "status": "ok",
+  "retries": 0,
+  "seconds": 10,
+  "cost": 0.0011493,
+  "calls": [
+    {
+      "cost": 0.0011493,
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 4232,
+        "cache_read_input_tokens": 4820,
+        "output_tokens": 509,
+        "output_tokens_details": {
+          "thinking_tokens": 305
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 4232,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 509,
+            "cache_read_input_tokens": 4820,
+            "cache_creation_input_tokens": 4232,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 4232
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "turns": 2
+    }
+  ],
+  "gate": "ok: 1 resources, strict tsc clean, generated tests passed -> /home/claude/trial/runs/seeded/03-contacts/claude-haiku-5-5/r1/app",
+  "acceptance": {
+    "pass": 5,
+    "fail": 0
+  }
+}

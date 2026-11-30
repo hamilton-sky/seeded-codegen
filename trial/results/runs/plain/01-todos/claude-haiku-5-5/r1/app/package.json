@@ -1,0 +1,14 @@
+{
+  "name": "todo-api",
+  "version": "1.0.0",
+  "description": "Simple in-memory todo JSON API",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/todos.test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

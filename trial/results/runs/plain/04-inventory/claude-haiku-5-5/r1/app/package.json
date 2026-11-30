@@ -1,0 +1,16 @@
+{
+  "name": "inventory-api",
+  "version": "1.0.0",
+  "description": "In-memory warehouse inventory API with stock adjustments",
+  "private": true,
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "UNLICENSED"
+}
