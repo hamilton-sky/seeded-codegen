@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { validateApiSpec, type ApiSpec } from "../http/spec";
@@ -356,4 +357,42 @@ test("DELETE checks restrict children before it deletes, so a cascade through an
   assert.ok(renderRouter(resource(blog, "Author"), blog).includes("eq(schema.posts.authorId, req.params.id)"), "blog's restrict Post is checked too");
   const transfer = renderRouter(resource(model, "Transfer"), model);
   assert.ok(!transfer.includes("HttpError(409"), "a resource without restrict children gets no check");
+});
+
+/** sha256 of renderApp(model) for each example spec, taken before the `ui` option existed (commit 1ed3c0d). */
+const APP_BEFORE_UI: Record<string, string> = {
+  todos: "135f4b70e0b4da8caa18cc27e813a80af49bfb57f68ab29cc7d436e7cab7dd49",
+  books: "54ad072d061ad4fa0d6770d021604b21f14ad01c45854e5873047048f860e1fb",
+  contacts: "822348c964d3387beeb36895178dc963c65eae9e3e78cc4bfbd3430b495b7e9b",
+  inventory: "6e86a96a55f79659fd4f442393eb8cce93f84fe1b70315545c5d2c23dfd0da0e",
+  blog: "b60b99d66ab1e7fce09b8589ff2993019444f8d729425c6686fe0b3e4cba66b8",
+};
+
+const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
+
+for (const [name, hash] of Object.entries(APP_BEFORE_UI)) {
+  test(`${name}: renderApp without ui is byte-identical to before the ui option`, () => {
+    const model = load(name);
+    assert.equal(sha256(renderApp(model)), hash);
+    assert.equal(renderApp(model, {}), renderApp(model));
+    assert.equal(renderApp(model, { ui: false }), renderApp(model));
+  });
+}
+
+test("renderApp with ui: redirects GET / to /ui/ and mounts web() at /ui before the 404 handler", () => {
+  const model = load("blog");
+  const text = renderApp(model, { ui: true });
+  assert.ok(text.includes(`import { web } from "./web.ts";`), text);
+  const redirect = text.indexOf(`app.get("/", (_req, res) => {`);
+  assert.ok(redirect >= 0, text);
+  assert.ok(text.includes(`res.redirect("/ui/");`), text);
+  const mount = text.indexOf(`app.use("/ui", web());`);
+  assert.ok(mount >= 0, text);
+  const json = text.indexOf("app.use(express.json(");
+  const notFound = text.indexOf("app.use(notFound);");
+  assert.ok(json < redirect && redirect < mount && mount < notFound, "express.json, then the redirect, then /ui, then notFound");
+  for (const r of model.resources) assert.ok(text.indexOf(`app.use("/${r.path}", `) < mount, `/${r.path} is mounted before /ui`);
+  // Without the option nothing of this is there.
+  const plain = renderApp(model);
+  assert.ok(!plain.includes("web") && !plain.includes("/ui"), plain);
 });
