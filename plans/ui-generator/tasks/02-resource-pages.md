@@ -90,3 +90,119 @@ needs network
 - `/home/claude/upstream-pfu/src/*.tsx` (props), read-only
 
 ## Answer
+
+Work started at commit `613f11b08766867d1b0aab1c5705d4c1d4a11277`; failing tests committed alone as `e2740e7`.
+Every Done when bullet passes. The ticket stays open only because of the `## Ask: architect` below: two of the
+25 Story 2 acceptance tests fail, and neither can be fixed inside this ticket.
+
+**Built**
+
+- `web-runtime/web/` (new, copied to `src/web/runtime/`): `router.ts` (pure: `BASE`, `matchRoute`, `routeUrl`,
+  `pageParam`), `api.ts` (pure: `ApiError`, `request`, `errorText`, `resourceApi` with `list`, `listAll` page by
+  page at `maxLimit`, `get`, `create`, `edit` (PUT or PATCH), `remove`, `children`, `counter`), `config.ts` (pure:
+  `ResourceConfig`, `FieldConfig`, `displayOf`, `homeUrl`), `form.ts` (pure: `coerce`, `initialValues`,
+  `formBody`, `fieldErrors`), `navigation.tsx` (`navigate`, `useLocation`, `Link`), `states.tsx` (`Loading`,
+  `ErrorAlert`), `data-table.tsx` (`DataTable`, `FieldValue`, `useRefOptions`), `list-page.tsx`, `form-page.tsx`,
+  `detail-page.tsx`, `pages.tsx` (`Pages`, `useCurrentPath`).
+- `web-runtime/test/web-router.test.ts`, `web-api.test.ts`, `web-form.test.ts` (new, copied to `test/`).
+- `src/web/render-pages.ts` (new): `renderResourcePage` (`src/web/<n>.tsx`: typed `api` and `<camel>Resource`
+  config), `renderRoutes` (`src/web/routes.tsx`), `label`, `fieldLabel`, `displayField`, `editMethod`,
+  `LONG_TEXT_NAMES`, `RESERVED_PAGE_FILES`.
+- `src/web/samples.ts` (new): `uiPages`, `resourcePages`, `sampleBody`, `sampleValue` (for ticket 04).
+- `src/web/render.ts`: copies `web-runtime/web/` (`.ts` and `.tsx`), writes the page files, `routes.tsx` and
+  `ui-pages.json`; `main.tsx` now renders `<Pages resources={RESOURCES} />` with runtime `Link` nav (and
+  `aria-current`); `PFU_COMPONENTS` covers all 19 components the web code imports; `tsconfig.web.json` types
+  `["node"]`; `uiSpecErrors` refuses a resource whose page file would be `main.tsx` or `routes.tsx`.
+- Tests: `src/web/pages.test.ts` (new), `src/web/render.test.ts` (runtime copy incl. `web/`, pure-helper rule,
+  main.tsx, the `main`/`routes` refusal, PFU coverage of the page components).
+- `docs/adapter-manifest.md`: `panel-frame-ui (Phase 2)` column filled for every row (header unchanged), UI
+  packages in Pinned versions, the `--ui` files in File layout.
+
+**Proof**
+
+- Unit tests: `npm run build --silent && node --test "dist/**/*.test.js"` → `# tests 133`, `# pass 133`,
+  `# fail 0`. Includes per example spec: blog author config `nested: [{ child: "posts", field: "authorId" }]` and
+  post `{ name: "authorId", label: "Author", kind: "ref", ... ref: "authors" }`; todos `edit: "PUT"` with
+  `replaceTodoSchema`; contacts `edit: null` and `paginate: { defaultLimit: 20, maxLimit: 100 }`; inventory
+  `counters: [{ action: "adjust", ... }]` and `sku ... immutable: true`; books `filters: ["author"]`; plus
+  ui-pages.json pages and valid samples for all five.
+- `node dist/backend/build.js examples/http/blog.spec.json out/check-ui-02/blog --ui blog` (fresh folder) → exit 0,
+  `ok: 2 resources, UI "blog" built, strict tsc clean (server and web), generated tests passed -> ...`.
+  Same for inventory → `ok: 1 resources, UI "inventory" built, ...`, exit 0. In each app
+  `node --test "test/**/*.test.ts"` → blog 75/75, inventory 70/70; the component and runtime tests alone
+  (`ui-components`, `web-router`, `web-api`, `web-form`) → 43 pass, 0 fail in each.
+- Manifest: a script splitting every row of the map table found no `—` in the last cell of any row.
+- For information, Story 2 acceptance (`node --test plans/ui-generator/acceptance/story_2_...test.mjs`): 23 pass,
+  2 fail (tests 2 and 24; see the Ask). It went 20/25 → 23/25 by fixing a table with no columns (a resource whose
+  only field is long text) and the accessible name of selects (below).
+
+**Decisions**
+
+- Per-resource files hold data only (no JSX, under 60 lines): a `ResourceConfig` literal and
+  `resourceApi<Row, Create, Edit>(path, { edit, paginate })`; `Row` is `import type` of the drizzle row,
+  `Create`/`Edit` the `z.infer` types. `routes.tsx` lists the configs; the runtime looks up parents and children
+  by path, so page files never import each other (no cycles).
+- Edit uses PATCH when the spec has `update`, else PUT for `replace`. The edit page needs `get` too (it loads the
+  row). Immutable fields are never sent on edit; an empty optional field is left out (PUT then clears it).
+- Number fields are text inputs with `inputMode`: a `type="number"` input would hide `12abc` from zod. `coerce`
+  keeps non-numbers as text so zod says `<f> must be a number`. The counter input is `type="number"` (spec).
+- `panel-frame-ui` gaps worked around in the runtime, not by editing the package: `Table` takes no row props, so a
+  layout effect sets `<p>-row-<id>` on its `<tr>`s; `ConfirmDialog` buttons take no props, so the same sets
+  `<p>-confirm-delete`; `Pagination`, `EmptyState` and the loading Skeletons sit in testid wrappers. A
+  `SelectField` sits inside its `<label>`, so its accessible name also held the chosen option (`Active Any`);
+  `aria-label={label}` makes it the label (needed by `get_by_label(..., exact=True)`).
+- `tsconfig.web.json` `types: ["node"]`: the drizzle row import makes tsc check `src/db/columns.ts`, which imports
+  `node:crypto`. Only types; nothing of drizzle reaches the bundle.
+- List columns leave out long-text fields unless that is all the resource has. The first column links to the
+  detail page. Filters live in component state (Apply resets to page 1); the page lives in `?page=<n>`.
+- Sample values: `<Label> <n>` for text, `user<n>@example.com`, `true`, numbers at `min` (or 1) clamped to `max`,
+  whole for integers. Ref fields are left out of `body` and named in `refs`.
+
+**Shortcuts taken**
+
+- A parent without `list`: its ref shows and takes the raw id (text field, no select). None of the five targets
+  has one; upgrade by loading parents through `get` when needed.
+- A resource with `delete` but no `get` has no delete button (Delete lives on the detail page). None of the
+  targets has one.
+- Ref display values and select options load every parent row (`listAll`). Fine for small data; a large parent
+  table would want a search select.
+- The row and confirm testids are set by DOM effects; if panel-frame-ui grows row/button props, use them instead.
+
+**For later tickets**
+
+- Ticket 04: testids are as in spec.md § Interfaces, plus nested child tables reuse `<child p>-table` and
+  `<child p>-row-<id>` on the parent's detail page. Counter input label is `<Action> <input>` (e.g. `Adjust
+  delta`), button text `<Action>`. Submit buttons read `Create` / `Save`. The ref select has an empty first
+  option `Choose…`; option text is the parent's display value. `sampleBody(r, model, n)` in `src/web/samples.ts`
+  gives distinct valid bodies per `n`.
+- Ticket 06: `ui-pages.json` `delete` and `new-invalid` pages share the detail and new URLs; the screenshot
+  script must open the dialog / submit the empty form itself.
+
+## Ask: architect
+
+Two Story 2 acceptance tests fail, and I cannot make either pass inside this ticket. Everything else in the file
+passes (23 of 25), as does every Done when bullet.
+
+1. **Test 2, `while the list request is pending the page shows <p>-loading ...`** fails with
+   `Route.continue_: Route is already handled!` at its `r.continue_()` line, after all its assertions about the
+   loading state have passed. The test calls `page.unroute_all()` before `r.continue_()`. With the venv's
+   playwright 1.56.0, removing the last route handler makes the driver release the held request itself, so the
+   later `continue_()` is refused. I checked this against the running app with the same code: held 1 request,
+   `<p>-loading` shown with `aria-busy="true"`, no table; then `unroute_all()` then `continue_()` raises
+   `already handled`, while `continue_()` then `unroute_all()` passes, with the table shown afterwards. Nothing
+   in the UI can change the order. Options: (a) the tester swaps the two lines (continue, then unroute);
+   (b) accept this test as failing with this explanation.
+2. **Test 24, `every page has a theme select labelled Theme with System, Light and Dark`** fails at
+   `expect(tid('theme').locator('select')).to_have_accessible_name('Theme')`: the matched element is
+   `<select tabindex="-1" aria-hidden="true" class="pf-select-native">`. spec.md § Decisions "The theme control"
+   chose (A) panel-frame-ui's `ThemeSelect` (built in ticket 01). `ThemeSelect` renders a custom combobox
+   (`role="combobox"`, accessible name `Theme`, visible label `Theme`) plus a hidden native `<select>` that has
+   `aria-hidden="true"` and an extra first option `Choose an option` (`src/select.tsx` in the clone;
+   `ThemeSelect` does not pass a placeholder through). So with ThemeSelect the test's native `select` can never
+   have the name `Theme` or exactly the options `System, Light, Dark`. Test 25 (choosing Dark/Light, reload)
+   passes. Options: (a) keep ThemeSelect (the spec's decision) and have the tester check the combobox
+   (`get_by_role('combobox', name='Theme')` and its options); (b) change the decision: a native `SelectField`
+   labelled `Theme` (with `aria-label="Theme"`, since a select inside its label otherwise gets the chosen option
+   in its name) driven by `useTheme()` inside `data-testid="theme"`; a small change in `mainTsx` and the
+   component test in `src/web/render.ts`; (c) ask panel-frame-ui for a ThemeSelect without the hidden
+   placeholder (outside this feature's scope).

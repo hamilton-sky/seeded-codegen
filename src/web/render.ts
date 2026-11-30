@@ -1,12 +1,16 @@
 // renderWeb(model, name): the files a `--ui <name>` app adds to, or replaces in, renderBackend(model): the UI build
-// (package.json, both tsconfigs, vite.config.ts), the app shell (src/web/index.html, src/web/main.tsx), app.ts and
-// the app test in their `ui` variants, the web runtime (web-runtime/, copied as is) and the component test.
+// (package.json, both tsconfigs, vite.config.ts), the app shell (src/web/index.html, src/web/main.tsx), one page
+// file per resource and src/web/routes.tsx, ui-pages.json, app.ts and the app test in their `ui` variants, the web
+// runtime (web-runtime/, copied as is) and the component test.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiModel } from "../http/generate";
 import { PACKAGE, TSCONFIG } from "../backend/render";
 import { renderApp } from "../backend/render-express";
 import { renderTests } from "../backend/render-tests";
+import { kebab } from "../backend/names";
+import { RESERVED_PAGE_FILES, renderResourcePage, renderRoutes, titleOf } from "./render-pages";
+import { uiPages } from "./samples";
 import { PFU_TARBALL_NAME } from "./vendor";
 
 type ModelResource = ApiModel["resources"][number];
@@ -18,6 +22,7 @@ const RUNTIME_DIR = join(__dirname, "..", "..", "web-runtime");
 const RUNTIME_FOLDERS: [string, string][] = [
   ["server", "src/server"],
   ["test", "test"],
+  ["web", "src/web/runtime"],
 ];
 
 /** Site names the stepper already has (or the http domain takes): a generated site must not clash with them. */
@@ -30,17 +35,23 @@ export function uiNameErrors(name: string): string[] {
   return [];
 }
 
-/** Why the model cannot get a UI: the UI lives under /ui/, so no resource may take that path. */
+/**
+ * Why the model cannot get a UI: the UI lives under /ui/, so no resource may take that path; and a resource's page
+ * file src/web/<n>.tsx must not be one the generator writes itself.
+ */
 export function uiSpecErrors(model: ApiModel): string[] {
-  return model.resources.filter((r) => r.path === "ui").map((r) => `${r.name}: path "ui" is where --ui serves the UI; choose another path.`);
+  return [
+    ...model.resources.filter((r) => r.path === "ui").map((r) => `${r.name}: path "ui" is where --ui serves the UI; choose another path.`),
+    ...model.resources
+      .filter((r) => RESERVED_PAGE_FILES.includes(kebab(r.name)))
+      .map((r) => `${r.name}: its UI page file would be src/web/${kebab(r.name)}.tsx, which --ui writes itself; choose another resource name.`),
+  ];
 }
 
 const q = (s: string): string => JSON.stringify(s);
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 const sorted = (o: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
 
-/** The navigation label of a resource: its path with dashes as spaces, capitalised (`blog-posts` -> `Blog posts`). */
-const navLabel = (r: ModelResource): string => r.path.charAt(0).toUpperCase() + r.path.slice(1).replace(/-/g, " ");
 
 const PACKAGE_UI = {
   ...PACKAGE,
@@ -68,7 +79,9 @@ const TSCONFIG_WEB = {
     verbatimModuleSyntax: true,
     noEmit: true,
     skipLibCheck: true,
-    types: [],
+    // The page files import the drizzle row type (import type: nothing of drizzle is bundled), and tsc then checks
+    // src/db/columns.ts, which imports node:crypto.
+    types: ["node"],
   },
   include: ["src/web"],
 };
@@ -110,20 +123,22 @@ function indexHtml(name: string): string {
 `;
 }
 
-/** The resources the navigation links to, as a TypeScript array literal. */
+/** The resources the navigation links to, with the URL each link opens, as a TypeScript array literal. */
 function resourceList(model: ApiModel): string {
-  return `[\n${model.resources.map((r) => `  { path: ${q(r.path)}, label: ${q(navLabel(r))} },`).join("\n")}\n]`;
+  const href = (r: ModelResource): string => `/ui/${r.path}${r.operations.includes("list") ? "" : "/new"}`;
+  return `[\n${model.resources.map((r) => `  { path: ${q(r.path)}, label: ${q(titleOf(r))}, href: ${q(href(r))} },`).join("\n")}\n]`;
 }
 
-function mainTsx(model: ApiModel, name: string): string {
+function mainTsx(name: string): string {
   return `${HEADER}
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { DashboardShell, ThemeProvider, ThemeSelect, useTheme } from "panel-frame-ui";
 import "panel-frame-ui/styles.css";
-
-/** One navigation link per resource. */
-const RESOURCES = ${resourceList(model)};
+import { RESOURCES } from "./routes.tsx";
+import { homeUrl } from "./runtime/config.ts";
+import { Link } from "./runtime/navigation.tsx";
+import { Pages, useCurrentPath } from "./runtime/pages.tsx";
 
 /** The theme control: panel-frame-ui's ThemeSelect, named by its visible label. */
 function Theme() {
@@ -136,17 +151,18 @@ function Theme() {
 }
 
 function App() {
+  const current = useCurrentPath(RESOURCES);
   return (
     <DashboardShell
       brand=${q(name)}
       navigation={RESOURCES.map((r) => (
-        <a className="pf-sidebar-link" data-testid={\`nav-\${r.path}\`} href={\`/ui/\${r.path}\`} key={r.path}>
-          {r.label}
-        </a>
+        <Link aria-current={r.path === current ? "page" : undefined} className="pf-sidebar-link" data-testid={\`nav-\${r.path}\`} key={r.path} to={homeUrl(r)}>
+          {r.title}
+        </Link>
       ))}
       toolbar={<Theme />}
     >
-      <div id="app-content" />
+      <Pages resources={RESOURCES} />
     </DashboardShell>
   );
 }
@@ -173,15 +189,46 @@ function componentTest(model: ApiModel, name: string): string {
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createElement, type ReactElement } from "react";
+import { createElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { DashboardShell, getThemeBootstrapScript, ThemeProvider, ThemeSelect } from "panel-frame-ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Checkbox,
+  ConfirmDialog,
+  DashboardShell,
+  DescriptionList,
+  EmptyState,
+  FilterBar,
+  Form,
+  getThemeBootstrapScript,
+  PageHeader,
+  Pagination,
+  SelectField,
+  Skeleton,
+  Table,
+  TextArea,
+  TextField,
+  ThemeProvider,
+  ThemeSelect,
+  type TableProps,
+} from "panel-frame-ui";
 
-/** The resources main.tsx links to. */
+/** The resources main.tsx links to, and the page each link opens. */
 const RESOURCES = ${resourceList(model)};
+
+/** A data-testid prop. Spread in, since object literals refuse hyphenated keys a component's props do not declare. */
+const tid = (id: string): object => ({ "data-testid": id });
 
 const theme = (): ReactElement =>
   createElement("div", { "data-testid": "theme" }, createElement(ThemeSelect, { "aria-label": "Theme", label: "Theme", onChange: () => undefined, value: "system" }));
+
+const newButton = (): ReactElement => createElement(Button, { ...tid("teams-new"), children: "New" });
+
+type Row = { id: string; name: string };
+/** The generic Table at one row type, as the pages use it. */
+const RowTable: (props: TableProps<Row>) => ReactNode = Table;
 
 type Case = { name: string; element: () => ReactElement; expect: string[] };
 
@@ -192,11 +239,11 @@ export const PFU_COMPONENTS: Case[] = [
     element: () =>
       createElement(DashboardShell, {
         brand: ${q(name)},
-        navigation: RESOURCES.map((r) => createElement("a", { className: "pf-sidebar-link", "data-testid": \`nav-\${r.path}\`, href: \`/ui/\${r.path}\`, key: r.path }, r.label)),
+        navigation: RESOURCES.map((r) => createElement("a", { "aria-current": undefined, className: "pf-sidebar-link", "data-testid": \`nav-\${r.path}\`, href: r.href, key: r.path }, r.label)),
         toolbar: theme(),
-        children: createElement("div", { id: "app-content" }),
+        children: createElement("p", null, "the pages"),
       }),
-    expect: [${q(`>${name}<`)}, ...RESOURCES.flatMap((r) => [\`data-testid="nav-\${r.path}"\`, \`href="/ui/\${r.path}"\`, \`>\${r.label}</a>\`]), 'data-testid="theme"', 'id="app-content"'],
+    expect: [${q(`>${name}<`)}, ...RESOURCES.flatMap((r) => [\`data-testid="nav-\${r.path}"\`, \`href="\${r.href}"\`, \`>\${r.label}</a>\`]), 'data-testid="theme"', "<p>the pages</p>"],
   },
   {
     name: "ThemeSelect",
@@ -207,6 +254,109 @@ export const PFU_COMPONENTS: Case[] = [
     name: "ThemeProvider",
     element: () => createElement(ThemeProvider, { children: createElement("p", null, "inside the provider") }),
     expect: ["<p>inside the provider</p>"],
+  },
+  {
+    name: "PageHeader",
+    element: () => createElement(PageHeader, { title: "Teams", actions: newButton() }),
+    expect: ["<h1>Teams</h1>", 'data-testid="teams-new"', ">New</button>"],
+  },
+  {
+    name: "Button",
+    element: () => createElement(Button, { ...tid("teams-submit"), type: "submit", disabled: false, children: "Create" }),
+    expect: ['data-testid="teams-submit"', 'type="submit"', ">Create</button>"],
+  },
+  {
+    name: "Table",
+    element: () =>
+      createElement(RowTable, {
+        ...tid("teams-table"),
+        caption: "Teams",
+        hideCaption: true,
+        columns: [{ key: "name", header: "Name", align: "start", cell: (row: Row) => createElement("a", { href: \`/ui/teams/\${row.id}\` }, row.name) }],
+        rows: [{ id: "t1", name: "Rovers" }],
+        rowKey: (row: Row) => row.id,
+        empty: "No records yet",
+      }),
+    expect: ['data-testid="teams-table"', "pf-visually-hidden", ">Teams</caption>", ">Name</th>", '<a href="/ui/teams/t1">Rovers</a>'],
+  },
+  {
+    name: "Badge",
+    element: () => createElement(Badge, { ...tid("teams-badge-active"), tone: "success", children: "Yes" }),
+    expect: ['data-testid="teams-badge-active"', ">Yes</span>"],
+  },
+  {
+    name: "Skeleton",
+    element: () => createElement("div", { "aria-busy": "true", "data-testid": "teams-loading" }, createElement(Skeleton, { style: { height: "2.5rem" } })),
+    expect: ['aria-busy="true"', 'data-testid="teams-loading"', "pf-skeleton", 'aria-hidden="true"'],
+  },
+  {
+    name: "EmptyState",
+    element: () => createElement("div", { "data-testid": "teams-empty" }, createElement(EmptyState, { title: "No records yet", action: newButton() })),
+    expect: ['data-testid="teams-empty"', "<h2>No records yet</h2>", 'data-testid="teams-new"'],
+  },
+  {
+    name: "Alert",
+    element: () => createElement(Alert, { ...tid("teams-alert"), tone: "error", children: "the row still has players; delete them first" }),
+    expect: ['role="alert"', 'data-testid="teams-alert"', ">the row still has players; delete them first</div>"],
+  },
+  {
+    name: "FilterBar",
+    element: () =>
+      createElement(FilterBar, {
+        label: "Filter teams",
+        actions: createElement(Button, { type: "submit", variant: "secondary", children: "Apply" }),
+        children: createElement(SelectField, { ...tid("teams-filter-active"), id: "teams-filter-active", label: "Active", value: "", onChange: () => undefined, children: [createElement("option", { key: "", value: "" }, "Any"), createElement("option", { key: "true", value: "true" }, "Yes"), createElement("option", { key: "false", value: "false" }, "No")] }),
+      }),
+    expect: ['aria-label="Filter teams"', 'id="teams-filter-active"', 'data-testid="teams-filter-active"', ">Active</span>", ">Any</option>", ">Apply</button>"],
+  },
+  {
+    name: "Pagination",
+    element: () => createElement("div", { "data-testid": "teams-pagination" }, createElement(Pagination, { page: 2, hasNext: false, label: "Teams pages", onPageChange: () => undefined })),
+    expect: ['data-testid="teams-pagination"', '<nav aria-label="Teams pages"', ">Previous</button>", "Page 2<", ">Next</button>"],
+  },
+  {
+    name: "Form",
+    element: () =>
+      createElement(Form, {
+        noValidate: true,
+        busy: false,
+        error: createElement("span", { "data-testid": "teams-form-error" }, "name must be unique"),
+        actions: createElement(Button, { type: "submit", children: "Create" }),
+        children: createElement("p", null, "the fields"),
+      }),
+    expect: ["<form", 'noValidate=""', 'role="alert"', '<span data-testid="teams-form-error">name must be unique</span>', "<p>the fields</p>", ">Create</button>"],
+  },
+  {
+    name: "TextField",
+    element: () => createElement(TextField, { ...tid("teams-field-name"), id: "teams-field-name", label: "Name", error: "name must not be blank", value: "", onChange: () => undefined, type: "text" }),
+    expect: ['id="teams-field-name"', 'data-testid="teams-field-name"', ">Name</span>", 'aria-invalid="true"', 'aria-describedby="teams-field-name-error"', '<span class="pf-field-error" id="teams-field-name-error">name must not be blank</span>'],
+  },
+  {
+    name: "TextArea",
+    element: () => createElement(TextArea, { ...tid("teams-field-notes"), id: "teams-field-notes", label: "Notes", value: "long", onChange: () => undefined, readOnly: false }),
+    expect: ["<textarea", 'id="teams-field-notes"', 'data-testid="teams-field-notes"', ">Notes</span>", ">long</textarea>"],
+  },
+  {
+    name: "Checkbox",
+    element: () => createElement(Checkbox, { ...tid("teams-field-active"), id: "teams-field-active", label: "Active", checked: true, disabled: false, onChange: () => undefined, error: "active must be true or false" }),
+    expect: ['type="checkbox"', 'id="teams-field-active"', 'data-testid="teams-field-active"', ">Active</span>", 'aria-invalid="true"', 'id="teams-field-active-error"'],
+  },
+  {
+    name: "SelectField",
+    element: () =>
+      createElement(SelectField, { ...tid("players-field-teamId"), id: "players-field-teamId", label: "Team", value: "t1", onChange: () => undefined, children: [createElement("option", { key: "", value: "" }, "Choose…"), createElement("option", { key: "t1", value: "t1" }, "Rovers")] }),
+    expect: ["<select", 'id="players-field-teamId"', 'data-testid="players-field-teamId"', ">Team</span>", '<option value="t1" selected="">Rovers</option>'],
+  },
+  {
+    name: "DescriptionList",
+    element: () => createElement(DescriptionList, { ...tid("teams-detail"), items: [{ label: "Id", value: "t1" }, { label: "Name", value: "Rovers" }] }),
+    expect: ["<dl", 'data-testid="teams-detail"', "<dt>Id</dt><dd>t1</dd>", "<dt>Name</dt><dd>Rovers</dd>"],
+  },
+  {
+    name: "ConfirmDialog",
+    element: () =>
+      createElement(ConfirmDialog, { open: false, onOpenChange: () => undefined, onConfirm: () => undefined, confirmDisabled: false, confirmLabel: "Delete", description: "This cannot be undone.", title: "Delete this team?" }),
+    expect: ["<dialog", 'role="alertdialog"', ">Delete this team?</h2>", "This cannot be undone.", 'class="pf-dialog-actions"', ">Cancel</button>", ">Delete</button>"],
   },
 ];
 
@@ -236,10 +386,13 @@ export function renderWeb(model: ApiModel, name: string): Map<string, string> {
   files.set("src/server/app.ts", renderApp(model, { ui: true }));
   files.set("test/app.test.ts", renderTests(model, { ui: true }));
   files.set("src/web/index.html", indexHtml(name));
-  files.set("src/web/main.tsx", mainTsx(model, name));
+  files.set("src/web/main.tsx", mainTsx(name));
+  files.set("src/web/routes.tsx", renderRoutes(model));
+  for (const r of model.resources) files.set(`src/web/${kebab(r.name)}.tsx`, renderResourcePage(r, model));
+  files.set("ui-pages.json", json(uiPages(model)));
   files.set("test/ui-components.test.ts", componentTest(model, name));
   for (const [from, to] of RUNTIME_FOLDERS) {
-    for (const f of readdirSync(join(RUNTIME_DIR, from)).filter((n) => n.endsWith(".ts")).sort()) {
+    for (const f of readdirSync(join(RUNTIME_DIR, from)).filter((n) => n.endsWith(".ts") || n.endsWith(".tsx")).sort()) {
       const path = `${to}/${f}`;
       if (files.has(path)) throw new Error(`web-runtime/${from}/${f} would overwrite the generated ${path}`);
       files.set(path, readFileSync(join(RUNTIME_DIR, from, f), "utf8"));

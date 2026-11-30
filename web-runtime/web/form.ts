@@ -1,0 +1,61 @@
+// The UI's form helpers: what a control holds, the body a form sends, and zod issues as field errors. Pure, so
+// node --test can run it. Copied as is into every --ui app (src/web/runtime/form.ts).
+import type { ZodType } from "zod";
+import type { Body, FieldConfig } from "./config.ts";
+
+/** What each control holds: text for every control but a Checkbox. */
+export type FormValues = Record<string, string | boolean>;
+
+/** A decimal the way a person types it (`12`, `-1.5`, `.5`, `3e2`); nothing else is a number. */
+const NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+
+/**
+ * A control's value as the field's type. A number control's text becomes a number only when it is one: empty is
+ * left out (undefined), and anything else (`12abc`) stays text, so the zod check reports it and nothing sends NaN.
+ */
+export function coerce(field: FieldConfig, raw: string | boolean): unknown {
+  if (typeof raw === "boolean") return raw;
+  if (field.kind !== "number" && field.kind !== "integer") return raw;
+  const text = raw.trim();
+  if (text === "") return undefined;
+  return NUMBER.test(text) ? Number(text) : raw;
+}
+
+/** The controls' starting values: the defaults on create, the row's values on edit. */
+export function initialValues(fields: FieldConfig[], row?: Body): FormValues {
+  const values: FormValues = {};
+  for (const f of fields) {
+    const v = row ? row[f.name] : f.default;
+    values[f.name] = f.kind === "boolean" ? v === true : v === undefined || v === null ? "" : String(v);
+  }
+  return values;
+}
+
+/**
+ * The body a form sends. An empty optional text or number is left out (on PUT that clears it); an empty required
+ * text is sent blank so the check names it. On edit an immutable field is never sent.
+ */
+export function formBody(fields: FieldConfig[], values: FormValues, mode: "create" | "edit"): Body {
+  const body: Body = {};
+  for (const f of fields) {
+    if (mode === "edit" && f.immutable) continue;
+    const raw = values[f.name] ?? (f.kind === "boolean" ? false : "");
+    const value = coerce(f, raw);
+    if (value === undefined) continue;
+    if (value === "" && !f.required && f.kind !== "boolean") continue;
+    body[f.name] = value;
+  }
+  return body;
+}
+
+/** The first message zod gives per field (key "" for a problem with the whole body); empty when the body is valid. */
+export function fieldErrors(schema: ZodType, values: unknown): Record<string, string> {
+  const result = schema.safeParse(values);
+  const errors: Record<string, string> = {};
+  if (result.success) return errors;
+  for (const issue of result.error.issues) {
+    const key = issue.path.length ? String(issue.path[0]) : "";
+    if (!(key in errors)) errors[key] = issue.message;
+  }
+  return errors;
+}

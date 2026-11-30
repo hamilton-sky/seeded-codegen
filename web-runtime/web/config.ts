@@ -1,0 +1,62 @@
+// What a generated page file (src/web/<n>.tsx) tells the runtime about one resource. Everything the pages do is
+// the same for every resource; only this differs. No DOM here, so node --test can run it.
+// Copied as is into every --ui app (src/web/runtime/config.ts).
+import type { ZodType } from "zod";
+import type { ResourceApi } from "./api.ts";
+import { routeUrl } from "./router.ts";
+
+/** How a field is edited: text (email: an email input), a TextArea, a number, a Checkbox, or a select of parents. */
+export type FieldKind = "text" | "email" | "textarea" | "number" | "integer" | "boolean" | "ref";
+
+export type FieldConfig = {
+  name: string;
+  label: string;
+  kind: FieldKind;
+  /** Must be given on create (no default, not optional). */
+  required: boolean;
+  default?: string | number | boolean;
+  /** Shown read-only on the edit page and never sent there. */
+  immutable?: boolean;
+  /** For a ref: the parent resource's path. */
+  ref?: string;
+};
+
+export type CounterConfig = { action: string; label: string; input: string; inputLabel: string };
+
+export type Row = { id: string } & Record<string, unknown>;
+export type Body = Record<string, unknown>;
+
+export type ResourceConfig = {
+  path: string;
+  /** The plural heading and navigation label, e.g. "Blog posts". */
+  title: string;
+  singular: string;
+  /** The field a row is shown by elsewhere (its first required string field), or null for its id. */
+  display: string | null;
+  fields: FieldConfig[];
+  list: boolean;
+  get: boolean;
+  /** The method of the edit page, or null when there is none. */
+  edit: "PUT" | "PATCH" | null;
+  delete: boolean;
+  /** Field names usable as exact-match filters on the list. */
+  filters: string[];
+  paginate: { defaultLimit: number; maxLimit: number } | null;
+  counters: CounterConfig[];
+  /** Child resources listed on this resource's detail page, and the child's field that refers here. */
+  nested: { child: string; field: string }[];
+  createSchema: ZodType;
+  editSchema: ZodType | null;
+  api: ResourceApi<Row, Body, Body>;
+};
+
+/** How a row is named on other pages: its display field when set and not blank, else its id. */
+export function displayOf(resource: ResourceConfig, row: Row): string {
+  const value = resource.display === null ? undefined : row[resource.display];
+  return typeof value === "string" && value.trim() !== "" ? value : row.id;
+}
+
+/** Where the navigation and "back to the list" go: the list page, or the new page for a resource without one. */
+export function homeUrl(resource: ResourceConfig): string {
+  return routeUrl(resource.list ? { page: "list", path: resource.path } : { page: "new", path: resource.path });
+}

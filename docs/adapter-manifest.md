@@ -13,37 +13,37 @@ A "—" means the concept has no piece in that layer.
 
 | Spec concept | zod | drizzle | Express | panel-frame-ui (Phase 2) |
 | --- | --- | --- | --- | --- |
-| resource | One module `src/shared/<n>.ts`: create, replace and update schemas plus their `z.infer` types | One `pgTable` in `src/db/<n>-schema.ts`, re-exported from `src/db/schema.ts` | One router `src/server/<n>-router.ts`, mounted by `createApp(db)` in `src/server/app.ts` | List, form and detail pages for the resource |
-| id (generated, not in the spec) | — (never read from a body) | `id()` from `src/db/columns.ts`: `text` primary key filled with `randomUUID()` | `:id` accepts any string; an unknown id is 404 | — |
-| createdAt (generated, not in the spec) | — | `createdAt()` from `src/db/columns.ts` | Default list order is `createdAt`, then `id` | — |
-| path | — | — | The route base `/<p>` | — |
-| field type `string` | `z.string()`; a required string must not be blank after trimming | `text()` | — | `TextField` (`TextArea` for long text) |
-| field type `number` | `z.number()` | `doublePrecision()` (JSON gets a number back) | — | `TextField` |
-| field type `integer` | `z.number().int()` | `integer()` | — | `TextField` |
-| field type `boolean` | `z.boolean()` | `boolean()` | — | `Checkbox` |
-| `optional` | `.optional()` in every schema | Column without `.notNull()`; an unset field comes back as `null` | `PUT` without the field clears it to `null` | — |
-| `default` | Left out on create takes the default; required on `PUT` | `.default(<value>)` | — | — |
-| `unique` | — | `.unique()` (a `UNIQUE` constraint) | Postgres 23505 → 409 | — |
+| resource | One module `src/shared/<n>.ts`: create, replace and update schemas plus their `z.infer` types | One `pgTable` in `src/db/<n>-schema.ts`, re-exported from `src/db/schema.ts` | One router `src/server/<n>-router.ts`, mounted by `createApp(db)` in `src/server/app.ts` | List, new, detail and edit pages from one config `src/web/<n>.tsx` on the runtime in `src/web/runtime/`; a nav link `nav-<p>` in `DashboardShell` |
+| id (generated, not in the spec) | — (never read from a body) | `id()` from `src/db/columns.ts`: `text` primary key filled with `randomUUID()` | `:id` accepts any string; an unknown id is 404 | The `Id` row of the detail page's `DescriptionList`; the row testids `<p>-row-<id>` and the detail URL `/ui/<p>/<id>` |
+| createdAt (generated, not in the spec) | — | `createdAt()` from `src/db/columns.ts` | Default list order is `createdAt`, then `id` | Not shown; the `Table` keeps the API's order |
+| path | — | — | The route base `/<p>` | The page URLs `/ui/<p>`, `/ui/<p>/new`, `/ui/<p>/<id>`, `/ui/<p>/<id>/edit`, and the `<p>-` prefix of every `data-testid` |
+| field type `string` | `z.string()`; a required string must not be blank after trimming | `text()` | — | `TextField` (`TextArea` for long text: `body`, `content`, `description`, `notes`, `summary`, `text`; an email input for `format: "email"`) |
+| field type `number` | `z.number()` | `doublePrecision()` (JSON gets a number back) | — | `TextField` (typed as text, so `12abc` is a field error, never `NaN`) |
+| field type `integer` | `z.number().int()` | `integer()` | — | `TextField` (typed as text, so `12abc` is a field error, never `NaN`) |
+| field type `boolean` | `z.boolean()` | `boolean()` | — | `Checkbox`; `Badge` `Yes`/`No` in the list |
+| `optional` | `.optional()` in every schema | Column without `.notNull()`; an unset field comes back as `null` | `PUT` without the field clears it to `null` | An empty control is left out of the body (on `PUT` that clears the field) |
+| `default` | Left out on create takes the default; required on `PUT` | `.default(<value>)` | — | The new page's control starts with the default |
+| `unique` | — | `.unique()` (a `UNIQUE` constraint) | Postgres 23505 → 409 | A 409 shows as the form error `<p>-form-error` |
 | `min` / `max` | `.min(<min>)` / `.max(<max>)`: 400 outside the bounds | `check()` constraint on the bounds (Postgres 23514 → 400, a backstop) | — | `TextField` error from zod |
 | `format: "email"` | `z.string().regex()` with v2's regex `^[^\s@]+@[^\s@]+\.[^\s@]+$` (not `z.email()`) | — | — | `TextField` error from zod |
-| `immutable` | In the create schema only; sent to `PUT` or `PATCH` it is 400 | — | — | — |
-| ref `field` | A required `z.string()` | `text().notNull().references(() => <parent>.id, { onDelete })` | Postgres 23503 → 400 (no such parent) | — |
-| ref `onDelete: restrict` | — | `.references(..., { onDelete: "restrict" })` (`FOREIGN KEY ... ON DELETE RESTRICT`) | Postgres 23001 → 409 on deleting the parent | — |
-| ref `onDelete: cascade` | — | `.references(..., { onDelete: "cascade" })` (`FOREIGN KEY ... ON DELETE CASCADE`) | — (the database deletes the children) | — |
-| ref `nestedList` | — | `db.select().from(t).where(eq(t.<field>, id))` | `GET /<parent path>/:id/<p>`; 404 for an unknown parent | — |
-| operation `create` | Create schema | `db.insert(t).values(...).returning()` | `POST /<p>` → 201 with the row (always present) | `Form` |
-| operation `list` | — | `db.select().from(t)` | `GET /<p>` → 200 with an array | `Table`; `EmptyState` when empty |
-| operation `get` | — | `db.select().from(t).where(eq(t.id, id))` | `GET /<p>/:id` → 200, or 404 | `DescriptionList` |
-| operation `replace` | Replace schema: every required field and every field with a default | `db.update(t).set(...).where(eq(t.id, id)).returning()` | `PUT /<p>/:id` → 200, or 404 | `Form` |
-| operation `update` | Update schema: every field `.optional()` | `db.update(t).set(...).where(eq(t.id, id)).returning()` | `PATCH /<p>/:id` → 200, or 404 | `Form` |
-| operation `delete` | — | `db.delete(t).where(eq(t.id, id))` | `DELETE /<p>/:id` → 204 with no body, or 404 | `ConfirmDialog` |
-| `filters` | — | `and(eq(t.<field>, value), ...)` in the list's `where` | `?<field>=<value>`, parsed in `src/server/list.ts` (booleans `true`/`false`, numbers as decimals; an unparseable value matches no rows) | `FilterBar` |
-| `sort` | — | `orderBy(t.<field>, t.id)` | — | — |
-| `sort` with `caseInsensitive` | — | `` orderBy(sql`lower(...)`, t.id) `` | — | — |
-| `paginate` | — | `.limit(limit).offset(offset)` plus a `count()` | `?limit=&offset=` through `pageParams()` in `src/server/list.ts` → `{items, total}`; a bad value or a limit above `maxLimit` is 400 | `Pagination` |
-| counter | Body `{"<input>": z.number().int()}` | One conditional `UPDATE ... SET <field> = <field> + delta WHERE id = ... RETURNING *` | `POST /<p>/:id/<action>` → 200 with the row; 404 for an unknown id | — |
-| counter `floor` | — | `<field> + delta >= floor` in the `UPDATE`'s `WHERE` | 409 when it would pass the floor; the value is unchanged | — |
-| counter `ceiling` | — | `<field> + delta <= ceiling` in the `UPDATE`'s `WHERE` | 409 when it would pass the ceiling; the value is unchanged | — |
+| `immutable` | In the create schema only; sent to `PUT` or `PATCH` it is 400 | — | — | Shown read-only on the edit page and never sent there |
+| ref `field` | A required `z.string()` | `text().notNull().references(() => <parent>.id, { onDelete })` | Postgres 23503 → 400 (no such parent) | `SelectField` of the parent's rows (loaded page by page up to `maxLimit`); the list's ref column and the detail page show the parent's display value (its first required string field, else its id) |
+| ref `onDelete: restrict` | — | `.references(..., { onDelete: "restrict" })` (`FOREIGN KEY ... ON DELETE RESTRICT`) | Postgres 23001 → 409 on deleting the parent | Deleting the parent: the 409 shows as an `Alert` (`<p>-alert`) and the row stays |
+| ref `onDelete: cascade` | — | `.references(..., { onDelete: "cascade" })` (`FOREIGN KEY ... ON DELETE CASCADE`) | — (the database deletes the children) | Deleting the parent: the same `ConfirmDialog`; the children are gone from the lists |
+| ref `nestedList` | — | `db.select().from(t).where(eq(t.<field>, id))` | `GET /<parent path>/:id/<p>`; 404 for an unknown parent | A `Table` of the children (without the ref column) on the parent's detail page |
+| operation `create` | Create schema | `db.insert(t).values(...).returning()` | `POST /<p>` → 201 with the row (always present) | `Form` at `/ui/<p>/new`: zod check before any request, a 400/409 as the form error, success opens the detail page |
+| operation `list` | — | `db.select().from(t)` | `GET /<p>` → 200 with an array | `Table` at `/ui/<p>` under a `PageHeader` with `New`; `EmptyState` (`No records yet`) when empty, `Skeleton`s while loading, `Alert` on failure; `Badge` `Yes`/`No` for booleans |
+| operation `get` | — | `db.select().from(t).where(eq(t.id, id))` | `GET /<p>/:id` → 200, or 404 | `DescriptionList` at `/ui/<p>/<id>` |
+| operation `replace` | Replace schema: every required field and every field with a default | `db.update(t).set(...).where(eq(t.id, id)).returning()` | `PUT /<p>/:id` → 200, or 404 | `Form` at `/ui/<p>/<id>/edit` sending `PUT` with every field but the immutable ones |
+| operation `update` | Update schema: every field `.optional()` | `db.update(t).set(...).where(eq(t.id, id)).returning()` | `PATCH /<p>/:id` → 200, or 404 | `Form` at `/ui/<p>/<id>/edit` sending `PATCH` (preferred when the spec has both) |
+| operation `delete` | — | `db.delete(t).where(eq(t.id, id))` | `DELETE /<p>/:id` → 204 with no body, or 404 | `ConfirmDialog` from the detail page's `Delete`; confirming returns to the list, a refusal shows as an `Alert` |
+| `filters` | — | `and(eq(t.<field>, value), ...)` in the list's `where` | `?<field>=<value>`, parsed in `src/server/list.ts` (booleans `true`/`false`, numbers as decimals; an unparseable value matches no rows) | `FilterBar` with one control per filter (`TextField`; a `SelectField` `Any`/`Yes`/`No` for booleans) and `Apply` |
+| `sort` | — | `orderBy(t.<field>, t.id)` | — | The `Table` keeps the API's order |
+| `sort` with `caseInsensitive` | — | `` orderBy(sql`lower(...)`, t.id) `` | — | The `Table` keeps the API's order |
+| `paginate` | — | `.limit(limit).offset(offset)` plus a `count()` | `?limit=&offset=` through `pageParams()` in `src/server/list.ts` → `{items, total}`; a bad value or a limit above `maxLimit` is 400 | `Pagination` under the table (`Next` while a page is full); the page is `?page=<n>` in the URL |
+| counter | Body `{"<input>": z.number().int()}` | One conditional `UPDATE ... SET <field> = <field> + delta WHERE id = ... RETURNING *` | `POST /<p>/:id/<action>` → 200 with the row; 404 for an unknown id | On the detail page: a labelled number `TextField` (`<p>-counter-<a>-input`) and a `Button` named after the action (`<p>-counter-<a>-button`); the updated row shows in the `DescriptionList` |
+| counter `floor` | — | `<field> + delta >= floor` in the `UPDATE`'s `WHERE` | 409 when it would pass the floor; the value is unchanged | The 409 shows as an `Alert` (`<p>-alert`); the value shown is unchanged |
+| counter `ceiling` | — | `<field> + delta <= ceiling` in the `UPDATE`'s `WHERE` | 409 when it would pass the ceiling; the value is unchanged | The 409 shows as an `Alert` (`<p>-alert`); the value shown is unchanged |
 
 All errors answer `{"error": "<message>"}`. Messages never contain SQL. Unknown keys in a body are stripped
 by zod, as in v2.
@@ -66,6 +66,13 @@ Every generated app pins these exact versions in its `package.json`.
 | `typescript` | 5.9.3 | devDependency |
 | `@types/node` | 24.19.4 | devDependency |
 | `@types/express` | 5.0.6 | devDependency |
+| `react` | 19.3.1 | dependency (with `--ui`) |
+| `react-dom` | 19.3.1 | dependency (with `--ui`) |
+| `panel-frame-ui` | 0.2.5 from commit `e7c7820`, `file:vendor/panel-frame-ui-0.2.5-e7c7820.tgz` (sha256 pinned in `src/web/vendor.ts`) | dependency (with `--ui`) |
+| `vite` | 8.4.0 | devDependency (with `--ui`) |
+| `@vitejs/plugin-react` | 6.3.0 | devDependency (with `--ui`) |
+| `@types/react` | 19.3.3 | devDependency (with `--ui`) |
+| `@types/react-dom` | 19.3.0 | devDependency (with `--ui`) |
 
 ## Postgres error code to HTTP status
 
@@ -105,6 +112,26 @@ test/app.test.ts    generated contract tests on an in-memory database   (generat
 ```
 
 Runtime files are copied as they are from `backend-runtime/` in this repo.
+
+With `--ui <name>` the app also has (web runtime files are copied as they are from `web-runtime/`):
+
+```
+tsconfig.web.json   strict, jsx react-jsx, bundler resolution, DOM + node types, include src/web
+vite.config.ts      root src/web, base /ui/, outDir dist/web; inlines the theme bootstrap in <head>
+vendor/panel-frame-ui-0.2.5-e7c7820.tgz   the vendored panel-frame-ui tarball
+ui-pages.json       every page URL pattern per resource and one valid sample body each (generated)
+src/server/web.ts   serves dist/web at /ui, index.html for client routes                (runtime)
+src/web/index.html, src/web/main.tsx   the shell: DashboardShell, nav links, theme       (generated)
+src/web/routes.tsx  RESOURCES: every page config, parents first                           (generated)
+src/web/<n>.tsx     one resource's page config and its typed API calls                   (generated)
+src/web/runtime/router.ts, navigation.tsx   the four URL shapes under /ui, pushState     (runtime)
+src/web/runtime/api.ts      fetch JSON, ApiError, resourceApi()                           (runtime)
+src/web/runtime/config.ts   ResourceConfig, displayOf(), homeUrl()                        (runtime)
+src/web/runtime/form.ts     coerce(), initialValues(), formBody(), fieldErrors()          (runtime)
+src/web/runtime/list-page.tsx, form-page.tsx, detail-page.tsx, data-table.tsx, states.tsx, pages.tsx  (runtime)
+test/ui-components.test.ts  renders every panel-frame-ui component the pages use        (generated)
+test/web-serve.test.ts, web-router.test.ts, web-api.test.ts, web-form.test.ts            (runtime)
+```
 
 ## Not yet
 
