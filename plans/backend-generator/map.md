@@ -1,0 +1,58 @@
+# Map: backend-generator
+
+## Destination
+
+A second generator, `src/backend/` (CLI `dist/backend/build.js`), turns the existing `ApiSpec` into an
+Express + zod + drizzle app that creates its own PGlite database from drizzle-kit migrations when it starts,
+with the same HTTP behaviour as v2, which stays in place untouched. `docs/adapter-manifest.md` maps every spec
+concept to its zod, drizzle, Express and (Phase 2) panel-frame-ui piece, and `targets/` holds eight sample
+projects with plain-word requests, five of them wired to the trial's specs and acceptance tests.
+
+**The bar.** `npm run accept:backend` generates all five example specs with the new generator (each passes
+strict `tsc` inside the CLI gate) and runs `trial/acceptance/*.test.mjs` against each app; it prints
+`27 passed, 0 failed` and exits 0. Ticket 08 runs it.
+
+## How to work this
+
+- See what is ready: `python3 scripts/flow-status.py backend-generator`. Take the lowest numbered READY ticket.
+- Claim: set `Status: claimed` in the ticket and save before starting.
+- Resolve: write the result under `## Answer`, set `Status: resolved`, then add one line to
+  Decisions so far below.
+- See the graph: `python3 scripts/flow-status.py backend-generator --mermaid` (coloured by status, drawn on demand).
+- Commands live in `commands.md` (frozen). Lessons live in `learnings.md` (append only).
+- Status lives only in the ticket files. This map never repeats it.
+
+## Decisions so far
+
+Facts the plan relies on, checked before planning:
+
+- Library versions current on the npm registry on 2026-11-30 and pinned in the plan: express 5.3.0, zod
+  4.6.7, drizzle-orm 0.45.4, drizzle-kit 0.31.11, @electric-sql/pglite 0.6.1, @types/express 5.0.6; the repo
+  already pins typescript 5.9.3 and @types/node 24.19.4 (`package-lock.json`). (docs: https://www.npmjs.com/package/drizzle-orm, read with `npm view`)
+- drizzle-orm 0.45.4's package exports include `./pglite/migrator`, and its peer range for
+  `@electric-sql/pglite` is `>=0.2.0`. (docs: `npm view drizzle-orm@0.45.4 exports peerDependencies`)
+- Spike in a scratch folder with exactly those versions on Node 22.23.5: `drizzle-kit generate --name init`
+  read a schema split over files that import each other with `.ts` extensions and wrote
+  `drizzle/0000_init.sql` (UNIQUE, CHECK, `FOREIGN KEY ... ON DELETE restrict`) in under 1 s, with no
+  database; `migrate(db, { migrationsFolder })` from `drizzle-orm/pglite/migrator` applied it to an in-memory
+  `new PGlite()` in about 1.7 s; Node ran the `.ts` files directly (type stripping) with Express 5.
+- Same spike: drizzle throws `DrizzleQueryError` with the Postgres code on `error.cause.code`: a bad FK on
+  insert is 23503, a duplicate is 23505, deleting a parent under `ON DELETE RESTRICT` is **23001** (not
+  23503), a failed CHECK is 23514. (docs: https://www.postgresql.org/docs/current/errcodes-appendix.html)
+- Same spike: strict `tsc` over the app fails inside `node_modules` (drizzle-orm's `gel`/`mysql2` types,
+  PGlite's Emscripten types) unless `skipLibCheck` is on; with it the app's own code passes.
+- Same spike: Express 5's default 404 and JSON-parse 400 answer with HTML, so the runtime must add a JSON
+  404 and an error handler. Express 5 passes a rejected promise from an async handler to `next(err)`.
+  (docs: https://expressjs.com/en/guide/error-handling.html)
+- `drizzle-kit generate` writes a journal with a `when` timestamp and a random snapshot id, so `drizzle/` is
+  not byte-for-byte deterministic. (spike)
+- Drizzle's PGlite setup: `drizzle({ client: new PGlite() })` from `drizzle-orm/pglite`.
+  (docs: https://orm.drizzle.team/docs/get-started/pglite-new)
+- `npm install` of the four runtime and four dev packages took about 12 s on a warm cache in the spike;
+  `node --test` with a glob that matches nothing exits 0.
+
+## Open questions
+
+- None blocking. Choices a person may want to overrule are in `spec.md` § Decisions: in-memory database by
+  default (`PGLITE_DATA_DIR` for a folder), 23503 → 400 and 23001 → 409 instead of "23503 → 409",
+  `null` for unset optional fields, books and contacts as their own targets, node:test instead of vitest.
