@@ -31,15 +31,15 @@ const INT_MAX = 2147483647;
 
 /**
  * The value `?<field>=<text>` matches, or undefined when the text is not a value of the field's type (then no
- * row matches, as in v2). Booleans are `true`/`false`; numbers are decimals written the way JSON writes them
- * back (`7.25`, not `7.250`); integers must also fit the column. A repeated key uses its first value.
+ * row matches, as in v2; text holding NUL, which Postgres cannot compare, matches nothing too). Booleans are
+ * `true`/`false`; numbers are decimals written the way JSON writes them back (`7.25`, not `7.250`); integers must also fit the column. A repeated key uses its first value.
  */
 export function parseFilter(raw: unknown, type: FilterType): string | number | boolean | undefined {
   const text = Array.isArray(raw) ? raw[0] : raw;
   if (typeof text !== "string") return undefined;
   switch (type) {
     case "string":
-      return text;
+      return text.includes("\0") ? undefined : text;
     case "boolean":
       return text === "true" ? true : text === "false" ? false : undefined;
     case "number":

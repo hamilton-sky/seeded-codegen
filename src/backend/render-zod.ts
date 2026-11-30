@@ -22,7 +22,8 @@ function fieldSchema(f: ModelField): string {
     `z.${zodType}({ error: (iss) => (iss.input === undefined ? ${q(`${n} is required`)} : ${q(`${n} ${wrong}`)}) })`;
   switch (f.type) {
     case "string": {
-      let s = typed("string", "must be a string");
+      // Postgres text cannot hold NUL: refuse it here with a 400 rather than fail in the database.
+      let s = typed("string", "must be a string") + `.refine((v) => !v.includes("\\u0000"), ${err(`${n} must not contain a NUL character`)})`;
       if (f.required) s += `.refine((v) => v.trim() !== "", ${err(`${n} must not be blank`)})`;
       if (f.format === "email") s += `.regex(${EMAIL}, ${err(`${n} must be an email`)})`;
       return s;

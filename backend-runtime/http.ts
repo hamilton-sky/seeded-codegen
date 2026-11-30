@@ -1,7 +1,7 @@
 // The app's HTTP error handling: every error leaves as JSON `{"error": "<message>"}`. Copied as is into every
 // generated app (src/server/http.ts). This is the first code a hostile request meets: no stack trace, SQL or
 // driver message ever goes into a response body.
-import type { ErrorRequestHandler, RequestHandler } from "express";
+import type { ErrorRequestHandler, RequestHandler, RequestParamHandler } from "express";
 import type { z } from "zod";
 
 /** An error whose message is safe to show the caller, with the HTTP status (400 to 599) to answer with. */
@@ -27,6 +27,16 @@ export function found<T>(row: T | undefined, what: string): T {
   return row;
 }
 
+/**
+ * `router.param("id", idParam("Author"))`: an id holding NUL cannot be a row (Postgres text cannot store NUL,
+ * and the query would fail), so it is that resource's 404 before any query runs.
+ */
+export function idParam(what: string): RequestParamHandler {
+  return (_req, _res, next, id: unknown) => {
+    next(typeof id === "string" && id.includes("\0") ? new HttpError(404, `${what} not found`) : undefined);
+  };
+}
+
 /** A request body as a plain object: no body (or no JSON content type) is `{}`; an array, null or a scalar is a 400. */
 function bodyObject(body: unknown): Record<string, unknown> {
   if (body === undefined) return {};
@@ -50,7 +60,7 @@ export function integerInput(body: unknown, key: string): number {
 }
 
 /** The Postgres error codes a caller can cause, and the status each one answers with. */
-const DB_STATUS: Record<string, number> = { "23505": 409, "23001": 409, "23503": 400, "23514": 400 };
+const DB_STATUS: Record<string, number> = { "23505": 409, "23001": 409, "23503": 400, "23514": 400, "22021": 400, "22P05": 400 };
 
 type DbError = { code?: unknown; detail?: unknown; table?: unknown; constraint?: unknown };
 
@@ -82,6 +92,9 @@ function dbMessage(e: DbError & { code: string }): string {
       const parent = ident(e.detail, /is not present in table "([^"]*)"/);
       return column ? `${fieldName(column)} does not match an existing row${parent ? ` in ${pathName(parent)}` : ""}` : "a reference does not match an existing row";
     }
+    case "22021":
+    case "22P05":
+      return "a text value holds a character the database cannot store";
     case "23001": {
       const child = ident(e.detail, /is still referenced from table "([^"]*)"/) ?? ident(e.table, /^(.*)$/);
       return child ? `the row still has ${pathName(child)}; delete them first` : "the row is still referenced by other rows";
@@ -110,8 +123,8 @@ const clientBodyStatus = (err: unknown): number | undefined => {
 
 /**
  * Mounted last. HttpError -> its status and message; a database error the caller caused (unique 23505 and
- * restrict 23001 -> 409, foreign key 23503 and check 23514 -> 400) -> that status with a message naming the
- * field or resource; a body that is not JSON -> 400; a body that cannot be read through the caller's fault ->
+ * restrict 23001 -> 409, foreign key 23503, check 23514 and text the database cannot store 22021/22P05 ->
+ * 400) -> that status with a message naming the field or resource; a body that is not JSON -> 400; a body that cannot be read through the caller's fault ->
  * its 4xx status; anything else -> logged and 500.
  */
 export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {

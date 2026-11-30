@@ -1,7 +1,7 @@
 # Emit one Express router per resource with v2's HTTP contract on the database
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 04
 Test first: yes
 Level: 3
@@ -81,15 +81,27 @@ Start commit: c586f79b9695f2720f7ff595f01a410299878766. Test-first commit: `test
 - `backend-runtime/http.ts` (Sensitive): `found(row, what)` (404), `validate(schema, body)`, `integerInput(body, key)`, and the database error mapping in `errorHandler`.
 - `backend-runtime/list.ts` (new, copied to `src/server/list.ts` by ticket 04's runtime loop): `pageParams`, `parseFilter`, `filterWhere`.
 - `src/backend/render-express.test.ts` (new): 19 tests.
-- `render-zod.ts`, `render-drizzle.ts`, `names.ts`: unchanged. Ticket 03's output needed no fix; strict tsc passed on all five examples, the kitchen fixture and a counter/CHECK probe spec.
+- Round 2: `render-zod.ts` (NUL refine on string fields), `backend-runtime/list.ts` (NUL filter text), `backend-runtime/http.ts` (`idParam`, 22021/22P05), `render-express.ts` (`router.param`, counter re-load, `strict: false`), `render-express.test.ts` (4 tests). `render-drizzle.ts`, `names.ts`: unchanged. Ticket 03's output needed no fix; strict tsc passed on all five examples, the kitchen fixture and a counter/CHECK probe spec.
 
 **Proof** (each run fresh after the last edit)
 
-- render-express.test: `npm run build --silent && node --test dist/backend/render-express.test.js` → `# tests 19`, `# pass 19`, `# fail 0`. It checks the routes of every router of the five examples against a fixed list (blog's author router has `GET /:id/posts`, app has `app.use("/authors", authorsRouter(db))`; inventory has `POST /:id/adjust` with one `db.update(schema.items)`, `between 0 and 2147483647`, `.returning()`, `HttpError(409` and no select in the handler). It also checks that no two per-resource files (`src/shared/*`, `src/db/*-schema.ts`, `src/server/*-router.ts`) of blog, or of a three-resource spec in the test (Club, Member, Event: every field type, optional, default, unique, min/max, email, immutable, restrict and cascade refs, nestedList, all six operations, filters, sort with and without caseInsensitive, paginate, counters with floor and ceiling), share a run of 6 or more identical trimmed non-blank lines.
-- Check block, second command: `npm run build --silent && node --test "dist/**/*.test.js"` → exit 0, `# tests 47`, `# pass 47`, `# fail 0`. The whole Test command is otherwise left to the conductor's gate.
+Round 2 (after the review): second test-first commit `test(backend-generator): 05 failing test` (3ce1f37, only `src/backend/render-express.test.ts`, 4 new tests) failed 4 of 23 for the right reason (no `idParam`, no re-load before 409, `express.json()` strict, no NUL refine). The numbers below are from round 2, run fresh after the last edit.
+
+- render-express.test: `npm run build --silent && node --test dist/backend/render-express.test.js` → `# tests 23`, `# pass 23`, `# fail 0`. It checks the routes of every router of the five examples against a fixed list (blog's author router has `GET /:id/posts`, app has `app.use("/authors", authorsRouter(db))`; inventory has `POST /:id/adjust` with one `db.update(schema.items)`, `between 0 and 2147483647`, `.returning()`, `HttpError(409` and no select in the handler). It also checks that no two per-resource files (`src/shared/*`, `src/db/*-schema.ts`, `src/server/*-router.ts`) of blog, or of a three-resource spec in the test (Club, Member, Event: every field type, optional, default, unique, min/max, email, immutable, restrict and cascade refs, nestedList, all six operations, filters, sort with and without caseInsensitive, paginate, counters with floor and ceiling), share a run of 6 or more identical trimmed non-blank lines.
+- Check block, second command: `npm run build --silent && node --test "dist/**/*.test.js"` → exit 0, `# tests 51`, `# pass 51`, `# fail 0`. The whole Test command is otherwise left to the conductor's gate.
 - All five targets (check block, third command, needs network): printed `all five targets passed`; per target todos 6/6, books 6/6, contacts 5/5, inventory 5/5, blog 5/5 = 27 tests, 0 failures.
-- Concurrent creates: the ticket's Acceptance line `npm run build --silent && node --test .../story_4_...test.mjs .../story_5_...test.mjs` → `# tests 34`, `# pass 34`, `# fail 0` (story 5 includes the 5 rounds of two concurrent creates giving 201 + 409). Also `edge_cases.test.mjs` + `happy_path.test.mjs` → `# tests 16`, `# pass 16`, `# fail 0` (6 concurrent creates → one 201, five 409; 10 concurrent `+1` counters → five 200, five 409, value 10).
+- Concurrent creates: the ticket's Acceptance line `npm run build --silent && node --test .../story_4_...test.mjs .../story_5_...test.mjs` → `# tests 34`, `# pass 34`, `# fail 0` (story 5 includes the 5 rounds of two concurrent creates giving 201 + 409). Round 1 also ran `edge_cases.test.mjs` + `happy_path.test.mjs` → `# tests 16`, `# pass 16`, `# fail 0` (6 concurrent creates → one 201, five 409; 10 concurrent `+1` counters → five 200, five 409, value 10).
 - Probes on a generated kitchen app: duplicate → 409 `name must be unique`; ghost ref → 400 `teamId does not match an existing row in teams`; delete with a restrict child → 409 `the row still has head-coaches; delete them first`; counter `by` of `1e20`, `-1e300`, `9007199254740993` → 409 (no 500); `offset=99999999999999999999` → 400; `PATCH {}` → 200 with the row; `POST /tags` with no body → 400 `label is required`; `[]` body → 400. A probe spec with a counter floor (-5) below the field's min (0) → 400 `onHand is out of range` (23514), value unchanged.
+
+**Review fixes** (round 1)
+
+1. major, NUL bytes → 500: fixed at each place a caller's text reaches Postgres, plus a mapping behind them.
+   - Ids: every router with an `/:id` route installs `router.param("id", idParam("<Name>"))` (new runtime helper in `backend-runtime/http.ts`): an id holding `\0` is that resource's 404 before any query. Probed on a fresh blog/inventory app: `GET /authors/x%00y` → 404 `Author not found`, `DELETE /posts/a%00` → 404, `GET /authors/a%00/posts` → 404, `POST /items/x%00/adjust` and `PATCH /items/x%00` → 404 `Item not found`.
+   - Bodies: every string field's zod schema (`render-zod.ts`) now refuses `\u0000` first: `POST /authors {"name":"a\u0000b"}` → 400 `name must not contain a NUL character`; a ref `authorId` with NUL → 400 naming `authorId`. (v2 answered 201, but Postgres text cannot store NUL, so 400 is the closest honest answer.)
+   - Filters: `parseFilter` treats string text holding NUL as a value that does not parse (no row matches, as v2's rule for unparseable values): `GET /posts?authorId=a%00` → 200 `[]`.
+   - Backstop: `errorHandler` maps 22021 and 22P05 to 400 `a text value holds a character the database cannot store`. Proved by removing the zod refine from a generated app's `author.ts` and posting the NUL name: 400 with that message, nothing logged. Neither server log had an error line during the probes.
+2. minor, counter on a row deleted mid-request: when the conditional UPDATE returns no row, the handler runs `load<Name>(id)` again, so a vanished row is 404 and only an existing row out of bounds is 409. Unit test `a counter whose row is gone by the UPDATE answers 404, not 409`; the inventory test's "one UPDATE, no select" checks still pass.
+3. minor, `null` body message: `renderApp` now mounts `express.json({ strict: false })`, so `null`, `5`, `"s"` and `[]` reach `bodyObject`: all four → 400 `the body must be a JSON object`; `{bad` still → 400 `the body is not valid JSON`; no body → 400 `name is required`.
 
 **Decisions**
 

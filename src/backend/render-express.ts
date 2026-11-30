@@ -38,6 +38,11 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const list = new Set<string>();
   const body: string[] = [];
 
+  const hasId = needsLoad || ops.has("delete");
+  if (hasId) {
+    http.add("idParam");
+    body.push(`  router.param("id", idParam(${q(T)}));`);
+  }
   if (needsLoad) {
     drizzle.add("eq");
     http.add("found");
@@ -160,7 +165,10 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         `  .set({ ${counter.field}: sql\`(\${next})::integer\` })`,
         `  .where(and(${byId("req.params.id")}, sql\`\${next} between ${floor} and ${ceiling}\`))`,
         `  .returning();`,
-        `if (!row) throw new HttpError(409, delta < 0 ? ${q(`${counter.field} cannot go below ${floor}`)} : ${q(`${counter.field} cannot go above ${ceiling}`)});`,
+        `if (!row) {`,
+        `  await ${load}(req.params.id);`,
+        `  throw new HttpError(409, delta < 0 ? ${q(`${counter.field} cannot go below ${floor}`)} : ${q(`${counter.field} cannot go above ${ceiling}`)});`,
+        `}`,
         `res.json(row);`,
       ]),
     );
@@ -200,7 +208,7 @@ export function renderApp(model: ApiModel): string {
     ``,
     `export function createApp(db: Db): express.Express {`,
     `  const app = express();`,
-    `  app.use(express.json());`,
+    `  app.use(express.json({ strict: false }));`,
     ...model.resources.map((r) => `  app.use(${q(`/${r.path}`)}, ${routerName(r)}(db));`),
     `  app.use(notFound);`,
     `  app.use(errorHandler);`,

@@ -10,3 +10,4 @@ ticket number. Never edit or delete another line. Keep it short; a human prunes 
 - (03) The spec schema allows a ref `field` of `id` and paths like `a--b`/`posts-`: generated-name checks live in render-drizzle's `checkNames`, not in `validateApiSpec`.
 - (04) `node --test test/` (a folder) fails on Node 22.23.5 ("Cannot find module .../test"); pass a quoted glob like `"test/**/*.test.ts"`. A blog generation takes about 12 s with a warm npm cache.
 - (05) Probe a generated app by hand: `(PORT=4791 npm start --silent > ../log 2>&1 &)` in the app, `sleep 4`, curl, then `pkill -f src/server/main.ts`. Copy an edited `backend-runtime/*.ts` straight into the app's `src/server/` to retry without regenerating (14 s).
+- (05) Postgres text cannot hold NUL (`%00` in a URL, `\u0000` in JSON): any caller text that reaches a query must be checked for it, or the driver raises 22021 and the app answers 500.
