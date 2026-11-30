@@ -73,3 +73,4 @@ Facts the plan relies on, checked before planning:
 - 08 — acceptance on 7cae348: accept:backend 27 passed, 0 failed; v2 todos CLI ok with src/http unchanged; gate and 64 unit tests pass; no code changed.
 - 08 (round 2) — no code change: removed the blank line before ## Answer that the floor guard read as a frozen-text edit; bar re-run green (27 passed, gate, 64 unit tests).
 - 09 — generated tests TRUNCATE every table before each test and count sample values per resource (unique boolean / small integer ranges now pass); unique fields also get PATCH/PUT duplicate 409 and keep-own 200 tests.
+- 10 — generated tests make each parent once per test (`shared<Name>()`, cleared in beforeEach), so a parent's unique boolean or one-value integer no longer fails child tests; PUT duplicate body takes other's unique values.

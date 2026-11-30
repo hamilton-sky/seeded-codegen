@@ -83,14 +83,29 @@ function block(title: string, body: string[]): string[] {
 const status = (call: string, code: number, why?: string): string =>
   why === undefined ? `assert.equal((await ${call}).status, ${code});` : `assert.equal((await ${call}).status, ${code}, ${q(why)});`;
 
-function helpers(r: ModelResource): string[] {
+function helpers(r: ModelResource, model: ApiModel): string[] {
   const values = [
     ...r.allFields.filter((f) => !f.isRef).map((f) => `${f.name}: ${sampleValue(f, r)}`),
-    ...r.allFields.filter((f) => f.isRef).map((f) => `${f.name}: (await make${f.isRef!.resource}()).id`),
+    ...r.allFields.filter((f) => f.isRef).map((f) => `${f.name}: (await shared${f.isRef!.resource}()).id`),
   ];
+  const isParent = model.resources.some((c) => c.allFields.some((f) => f.isRef?.resource === r.name));
+  const shared = isParent
+    ? [
+        ``,
+        `/** The ${r.name} this test's children refer to: made once per test, so its unique fields never run out of values. */`,
+        `async function shared${r.name}(): Promise<Row> {`,
+        `  let row = parents.get(${q(r.name)});`,
+        `  if (row === undefined) {`,
+        `    row = await make${r.name}();`,
+        `    parents.set(${q(r.name)}, row);`,
+        `  }`,
+        `  return row;`,
+        `}`,
+      ]
+    : [];
   return [
     ``,
-    `/** A valid ${r.name} body with values counted per test (see seq); its parents are created first. */`,
+    `/** A valid ${r.name} body with values counted per test (see seq); its parents are the test's shared ones. */`,
     `async function input${r.name}(): Promise<Record<string, unknown>> {`,
     `  const n = next(${q(r.name)});`,
     `  return { ${values.join(", ")} };`,
@@ -99,6 +114,7 @@ function helpers(r: ModelResource): string[] {
     `async function make${r.name}(): Promise<Row> {`,
     `  return post(${q(`/${r.path}`)}, await input${r.name}());`,
     `}`,
+    ...shared,
   ];
 }
 
@@ -187,6 +203,7 @@ function resourceTests(r: ModelResource): string[] {
           `const row = await make${T}();`,
           `const other = await make${T}();`,
           `const b = await input${T}();`,
+          ...r.allFields.filter((x) => x.unique && x !== f).map((x) => `b.${x.name} = other.${x.name};`),
           `b.${f.name} = row.${f.name};`,
           ...dropImmutable,
           status(`call("PUT", ${at("other.id")}, b)`, 409),
@@ -243,7 +260,7 @@ function refTests(c: ModelResource, model: ApiModel): string[] {
     const ref = f.isRef!;
     const p = model.resources.find((x) => x.name === ref.resource)!;
     const P = p.name;
-    const withParent = [`const parent = await make${P}();`, `const b = await input${c.name}();`, `b.${f.name} = parent.id;`, `const child = await post(${q(`/${c.path}`)}, b);`];
+    const withParent = [`const parent = await shared${P}();`, `const b = await input${c.name}();`, `b.${f.name} = parent.id;`, `const child = await post(${q(`/${c.path}`)}, b);`];
     const parentAt = `\`/${p.path}/\${parent.id}\``;
     out.push(
       ...block(`${c.name}: a${/^[aeiou]/.test(f.name) ? "n" : ""} ${f.name} naming a missing ${P} is 400`, [
@@ -340,6 +357,8 @@ export function renderTests(model: ApiModel): string {
     `let base: string;`,
     `/** Per resource, the input<Name>() calls since the test began: unique sample values come from it. */`,
     `const seq = new Map<string, number>();`,
+    `/** Per parent resource, the one row this test's children refer to (see shared<Name>()). */`,
+    `const parents = new Map<string, Row>();`,
     ``,
     `before(async () => {`,
     `  db = await openDb();`,
@@ -358,6 +377,7 @@ export function renderTests(model: ApiModel): string {
     `beforeEach(async () => {`,
     `  await db.$client.exec(${q(`TRUNCATE ${model.resources.map((r) => `"${tableSqlName(r.path)}"`).join(", ")}`)});`,
     `  seq.clear();`,
+    `  parents.clear();`,
     `});`,
     ``,
     `function next(name: string): number {`,
@@ -380,7 +400,7 @@ export function renderTests(model: ApiModel): string {
     `  assert.equal(typeof row.id, "string");`,
     `  return row;`,
     `}`,
-    ...model.resources.flatMap(helpers),
+    ...model.resources.flatMap((r) => helpers(r, model)),
     ``,
     `test("GET / is 404 with a JSON error", async () => {`,
     `  const r = await fetch(\`\${base}/\`);`,

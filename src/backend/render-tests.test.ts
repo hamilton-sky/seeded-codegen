@@ -30,7 +30,7 @@ function has(body: string, ...parts: string[]): void {
 
 test("blog: a restrict child makes deleting its parent 409", () => {
   const b = block(renderTests(load("blog")), "Post: deleting an Author that still has a Post (restrict) is 409");
-  has(b, "const parent = await makeAuthor();", "b.authorId = parent.id;", 'await post("/posts", b);', "call(\"DELETE\", `/authors/${parent.id}`)", "409");
+  has(b, "const parent = await sharedAuthor();", "b.authorId = parent.id;", 'await post("/posts", b);', "call(\"DELETE\", `/authors/${parent.id}`)", "409");
   has(b, "(await db.select().from(schema.authors)).some((x) => x.id === parent.id)");
 });
 
@@ -46,7 +46,7 @@ test("blog: a ref naming a missing parent is 400", () => {
 
 test("blog: per-resource basics only for declared operations", () => {
   const text = renderTests(load("blog"));
-  has(text, "async function makeAuthor(): Promise<Row>", "async function inputPost(): Promise<Record<string, unknown>>", "authorId: (await makeAuthor()).id");
+  has(text, "async function makeAuthor(): Promise<Row>", "async function inputPost(): Promise<Record<string, unknown>>", "authorId: (await sharedAuthor()).id");
   has(block(text, "Post: leaving out authorId is 400"), "delete b.authorId;", "400");
   has(block(text, "Post: a blank title is 400"), 'b.title = "   ";', "400");
   has(block(text, "Author: delete is 204, then 404"), "204", "404");
@@ -146,4 +146,37 @@ test("a unique integer that holds one value gets no test that needs two rows", (
   has(block(text, "One: a duplicate rank is 409"), "409");
   has(block(text, "One: PUT may keep the row's own rank"), "200");
   assert.ok(!text.includes("const other ="), "no test creates two rows");
+});
+
+test("a child test makes one parent, so a parent's unique boolean never runs out; PUT's duplicate body keeps other's unique values", () => {
+  const spec = {
+    resources: [
+      {
+        name: "Team",
+        path: "teams",
+        fields: [{ name: "name", type: "string" }, { name: "main", type: "boolean", unique: true }],
+        refs: [],
+        filters: [],
+        counters: [],
+        operations: ["create", "list", "get", "delete"],
+      },
+      {
+        name: "Member",
+        path: "members",
+        fields: [{ name: "email", type: "string", unique: true }, { name: "code", type: "string", unique: true }],
+        refs: [{ resource: "Team", field: "teamId", onDelete: "cascade", nestedList: true }],
+        filters: [],
+        counters: [],
+        operations: ["create", "list", "get", "update", "replace", "delete"],
+      },
+    ],
+  } as unknown as ApiSpec;
+  assert.deepEqual(validateApiSpec(spec), [], "the spec is valid");
+  const text = renderTests(buildApiModel(spec));
+  has(text, "const parents = new Map<string, Row>();", "parents.clear();", "async function sharedTeam(): Promise<Row>", 'parents.set("Team", row);', "teamId: (await sharedTeam()).id");
+  assert.ok(!text.includes("async function sharedMember("), "Member has no children, so no shared helper");
+  assert.ok(!/teamId: \(await makeTeam\(\)\)/.test(text), "input<Member>() does not make a new Team per call");
+  has(block(text, "Member: deleting a Team deletes its members (cascade)"), "const parent = await sharedTeam();");
+  has(block(text, "Member: GET /teams/:id/members lists the Team's members; an unknown Team is 404"), "const parent = await sharedTeam();");
+  has(block(text, "Member: a duplicate email in PUT is 409"), "b.code = other.code;", "b.email = row.email;", "call(\"PUT\", `/members/${other.id}`, b)");
 });
