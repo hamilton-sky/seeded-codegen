@@ -1,7 +1,7 @@
 # Generate each app's contract tests from the model
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 05
 Test first: yes
 Level: 2
@@ -104,3 +104,9 @@ Start commit: d8396246cd427bfc0b49e7956acd7bd4c1813382. Test-first commit: `test
 
 - 07/08: `generated tests passed` now means the full contract. A whole blog generation still takes about 12-15 s.
 - Generated test titles start with the resource name (`Item: adjust below the floor 0 ...`), so a failing gate names the rule that broke.
+
+## Review findings (round 1, floor guard)
+
+floor guard: the diff weakens the bar instead of meeting it
+suppress: src/backend/render-tests.ts: `// eslint-disable-next-line @typescript-eslint/no-explicit-any`,
+if a finding is intended, the ticket needs a line like: Floor: allow <category>
