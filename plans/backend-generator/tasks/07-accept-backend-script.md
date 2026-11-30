@@ -6,7 +6,8 @@ Blocked by: 01, 02, 05
 Test first: no
 Level: 2
 Acceptance: npm run build --silent && node --test plans/backend-generator/acceptance/story_6_prove_the_backend_against_the_trial_in_one_command.test.mjs
-Touches: trial/accept-backend.mjs, package.json, README.md
+Touches: trial/accept-backend.mjs, package.json, README.md, targets/README.md
+Floor: allow config
 
 One command for Phase 1's done-when (spec.md § Story 6). It is glue proven by running it, so it has no
 test of its own (`Test first: no`).
@@ -26,6 +27,10 @@ test of its own (`Test first: no`).
   `node dist/backend/build.js <spec.json> <outDir>` with its exit codes, `npm run accept:backend`, and links
   to `docs/adapter-manifest.md` and `targets/README.md` (both new, tickets 01 and 02). Update the "What we are building next" line only if
   it would now mislead.
+- `targets/README.md`: drop its last line, "Neither exists yet: ticket 07 of the backend-generator plan adds
+  them.", which this ticket makes false; point to `npm run accept:backend` instead if the section needs it.
+- The `Floor: allow config` line is there because adding the `accept:backend` script edits `package.json`,
+  which the floor guard counts as config. Only the `scripts` entry may change.
 
 ## Not in this ticket
 
@@ -37,6 +42,7 @@ test of its own (`Test first: no`).
 - `node trial/accept-backend.mjs todo` (after `npm run build`) prints `todo: 6 passed, 0 failed` and `6 passed, 0 failed`, and exits 0.
 - `node trial/accept-backend.mjs nosuch` exits 1 and names the known targets.
 - `package.json` has the `accept:backend` script, and `README.md` links to `docs/adapter-manifest.md` and `targets/README.md` (new in tickets 01 and 02).
+- `targets/README.md` no longer says the script does not exist yet.
 
 ```check
 # The conductor runs this block before review.
@@ -50,6 +56,8 @@ $ node -e 'const p=require("./package.json");if(!p.scripts["accept:backend"])pro
 prints script ok
 $ grep -c -E "adapter-manifest.md|targets/README.md" README.md
 exit 0
+$ grep -n "Neither exists yet" targets/README.md
+exit nonzero
 ```
 
 ## Reference

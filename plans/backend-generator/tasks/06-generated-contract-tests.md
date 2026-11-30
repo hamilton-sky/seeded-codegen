@@ -34,11 +34,16 @@ The app's `test/app.test.ts` (new in ticket 04) keeps the setup from ticket 04 (
 - The trial acceptance runs — ticket 07's script; these generated tests prove spec conformance only.
 - Changes to routers or runtime — ticket 05. If a generated test exposes a router bug, record it in the
   Answer and stop; do not widen this ticket.
+- Lint-suppression comments (`eslint-disable`, `@ts-ignore`, `@ts-expect-error`) in `render-tests.ts` or in
+  the text it emits. Generated apps have no eslint and are checked by strict `tsc`, so type the client's
+  body as `unknown` or a plain type instead; the floor guard rejects such comments and this ticket does not
+  allow them.
 
 ## Done when
 
 - `src/backend/render-tests.test.ts` (new) checks the rendered test text for blog (restrict test, nested-list test, missing-parent 400), inventory (counter floor 409, immutable `sku` 400) and contacts (limit over 100 is 400), and that rendering is deterministic.
 - All five example specs generate with the CLI, which runs these tests as its last gate step: each prints `ok:`.
+- `src/backend/render-tests.ts` holds no `eslint-disable`, `@ts-ignore` or `@ts-expect-error`.
 
 ```check
 # The conductor runs this block before review.
@@ -49,6 +54,8 @@ exit 0
 $ npm run build --silent && for s in todos books contacts inventory blog; do d=$(mktemp -d); node dist/backend/build.js examples/http/$s.spec.json $d/app || exit 1; done; echo "five apps gated"
 prints five apps gated
 needs network
+$ grep -n -E "eslint-disable|@ts-ignore|@ts-expect-error" src/backend/render-tests.ts
+exit nonzero
 ```
 
 ## Reference
