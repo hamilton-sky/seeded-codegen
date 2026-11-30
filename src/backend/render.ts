@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { ApiModel } from "../http/generate";
 import { kebab } from "./names";
 import { renderDrizzle, renderSchemaIndex } from "./render-drizzle";
-import { renderApp } from "./render-express";
+import { renderApp, renderRouter } from "./render-express";
 import { renderTests } from "./render-tests";
 import { renderZod } from "./render-zod";
 
@@ -65,6 +65,7 @@ export function renderBackend(model: ApiModel): Map<string, string> {
   for (const r of model.resources) {
     files.set(`src/shared/${kebab(r.name)}.ts`, renderZod(r, model));
     files.set(`src/db/${kebab(r.name)}-schema.ts`, renderDrizzle(r, model));
+    files.set(`src/server/${kebab(r.name)}-router.ts`, renderRouter(r, model));
   }
   files.set("src/db/schema.ts", renderSchemaIndex(model));
   files.set("src/server/app.ts", renderApp(model));

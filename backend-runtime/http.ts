@@ -2,6 +2,7 @@
 // generated app (src/server/http.ts). This is the first code a hostile request meets: no stack trace, SQL or
 // driver message ever goes into a response body.
 import type { ErrorRequestHandler, RequestHandler } from "express";
+import type { z } from "zod";
 
 /** An error whose message is safe to show the caller, with the HTTP status (400 to 599) to answer with. */
 export class HttpError extends Error {
@@ -20,6 +21,79 @@ export const notFound: RequestHandler = (_req, res) => {
   res.status(404).json({ error: "not found" });
 };
 
+/** The row a lookup found, or a 404 naming what was looked for. */
+export function found<T>(row: T | undefined, what: string): T {
+  if (row === undefined) throw new HttpError(404, `${what} not found`);
+  return row;
+}
+
+/** A request body as a plain object: no body (or no JSON content type) is `{}`; an array, null or a scalar is a 400. */
+function bodyObject(body: unknown): Record<string, unknown> {
+  if (body === undefined) return {};
+  if (typeof body !== "object" || body === null || Array.isArray(body)) throw new HttpError(400, "the body must be a JSON object");
+  return body as Record<string, unknown>;
+}
+
+/** Parses a request body with a zod schema; the first issue's message becomes a 400. */
+export function validate<T extends z.ZodType>(schema: T, body: unknown): z.output<T> {
+  const result = schema.safeParse(bodyObject(body));
+  if (!result.success) throw new HttpError(400, result.error.issues[0]?.message ?? "the body is not valid");
+  return result.data;
+}
+
+/** A counter's input: `body[key]` must be a whole number, else a 400. */
+export function integerInput(body: unknown, key: string): number {
+  const object = bodyObject(body);
+  const value = Object.hasOwn(object, key) ? object[key] : undefined;
+  if (typeof value !== "number" || !Number.isInteger(value)) throw new HttpError(400, `${key} must be an integer`);
+  return value;
+}
+
+/** The Postgres error codes a caller can cause, and the status each one answers with. */
+const DB_STATUS: Record<string, number> = { "23505": 409, "23001": 409, "23503": 400, "23514": 400 };
+
+type DbError = { code?: unknown; detail?: unknown; table?: unknown; constraint?: unknown };
+
+/** The driver error drizzle wraps (`error.cause`), or the error itself, when it carries a Postgres code we map. */
+function dbError(err: unknown): (DbError & { code: string }) | undefined {
+  if (typeof err !== "object" || err === null) return undefined;
+  const cause = (err as { cause?: unknown }).cause;
+  const inner = typeof cause === "object" && cause !== null && typeof (cause as DbError).code === "string" ? (cause as DbError) : (err as DbError);
+  return typeof inner.code === "string" && Object.hasOwn(DB_STATUS, inner.code) ? (inner as DbError & { code: string }) : undefined;
+}
+
+/** Only SQL identifiers are taken from the driver's error, never values or SQL text. */
+const ident = (v: unknown, re: RegExp): string | undefined => {
+  const m = typeof v === "string" ? re.exec(v) : null;
+  return m?.[1] !== undefined && /^[a-z][a-z0-9_]*$/.test(m[1]) ? m[1] : undefined;
+};
+/** `team_id` -> `teamId` (the generator's column names are the field names in snake case). */
+const fieldName = (column: string): string => column.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+/** `head_coaches` -> `head-coaches` (the generator's table names are the resource paths with `_` for `-`). */
+const pathName = (table: string): string => table.replace(/_/g, "-");
+
+/** A message for a mapped database error that names the field or resource when the error tells it. */
+function dbMessage(e: DbError & { code: string }): string {
+  const column = ident(e.detail, /^Key \(([^)]*)\)=/);
+  switch (e.code) {
+    case "23505":
+      return column ? `${fieldName(column)} must be unique` : "a value that must be unique is already taken";
+    case "23503": {
+      const parent = ident(e.detail, /is not present in table "([^"]*)"/);
+      return column ? `${fieldName(column)} does not match an existing row${parent ? ` in ${pathName(parent)}` : ""}` : "a reference does not match an existing row";
+    }
+    case "23001": {
+      const child = ident(e.detail, /is still referenced from table "([^"]*)"/) ?? ident(e.table, /^(.*)$/);
+      return child ? `the row still has ${pathName(child)}; delete them first` : "the row is still referenced by other rows";
+    }
+    default: {
+      const table = ident(e.table, /^(.*)$/);
+      const name = table ? ident(e.constraint, new RegExp(`^${table}_(.*)_(?:min|max)$`)) : undefined;
+      return name ? `${fieldName(name)} is out of range` : "a value is out of range";
+    }
+  }
+}
+
 /** express.json() marks a body it cannot parse with this type (and status 400). */
 const isJsonParseError = (err: unknown): boolean =>
   typeof err === "object" && err !== null && (err as { type?: unknown }).type === "entity.parse.failed";
@@ -35,8 +109,10 @@ const clientBodyStatus = (err: unknown): number | undefined => {
 };
 
 /**
- * Mounted last. HttpError -> its status and message; a body that is not JSON -> 400; a body that cannot be
- * read through the caller's fault -> its 4xx status; anything else -> logged and 500.
+ * Mounted last. HttpError -> its status and message; a database error the caller caused (unique 23505 and
+ * restrict 23001 -> 409, foreign key 23503 and check 23514 -> 400) -> that status with a message naming the
+ * field or resource; a body that is not JSON -> 400; a body that cannot be read through the caller's fault ->
+ * its 4xx status; anything else -> logged and 500.
  */
 export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
   if (res.headersSent) {
@@ -46,6 +122,11 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
   if (err instanceof HttpError) {
     if (err.status >= 500) console.error(err);
     res.status(err.status).json({ error: err.message });
+    return;
+  }
+  const db = dbError(err);
+  if (db) {
+    res.status(DB_STATUS[db.code]!).json({ error: dbMessage(db) });
     return;
   }
   if (isJsonParseError(err)) {

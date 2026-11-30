@@ -1,7 +1,7 @@
 # Emit one Express router per resource with v2's HTTP contract on the database
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 04
 Test first: yes
 Level: 3
@@ -70,3 +70,44 @@ needs network
 - `src/http/generate.ts` (read-only): v2's `renderResource` and the RUNTIME stamp — the behaviour to match
 - `trial/acceptance/*.test.mjs` (read-only): the behaviour that must pass
 - map.md § Decisions so far: error codes seen in the spike (23001 for restrict)
+## Answer
+
+Start commit: c586f79b9695f2720f7ff595f01a410299878766. Test-first commit: `test(backend-generator): 05 failing test` (415b4ed, only `src/backend/render-express.test.ts`); the build then failed with `src/backend/render-express.test.ts(8,21): error TS2305: Module '"./render-express"' has no exported member 'renderRouter'.`
+
+**Built**
+
+- `src/backend/render-express.ts`: new `renderRouter(r, model)` → `src/server/<kebab>-router.ts` exporting `<tableConst>Router(db: Db): express.Router` with only the declared routes; `renderApp` imports every router and mounts it at `/<path>` between `express.json()` and `notFound`.
+- `src/backend/render.ts`: adds `src/server/<kebab>-router.ts` per resource to the map.
+- `backend-runtime/http.ts` (Sensitive): `found(row, what)` (404), `validate(schema, body)`, `integerInput(body, key)`, and the database error mapping in `errorHandler`.
+- `backend-runtime/list.ts` (new, copied to `src/server/list.ts` by ticket 04's runtime loop): `pageParams`, `parseFilter`, `filterWhere`.
+- `src/backend/render-express.test.ts` (new): 19 tests.
+- `render-zod.ts`, `render-drizzle.ts`, `names.ts`: unchanged. Ticket 03's output needed no fix; strict tsc passed on all five examples, the kitchen fixture and a counter/CHECK probe spec.
+
+**Proof** (each run fresh after the last edit)
+
+- render-express.test: `npm run build --silent && node --test dist/backend/render-express.test.js` → `# tests 19`, `# pass 19`, `# fail 0`. It checks the routes of every router of the five examples against a fixed list (blog's author router has `GET /:id/posts`, app has `app.use("/authors", authorsRouter(db))`; inventory has `POST /:id/adjust` with one `db.update(schema.items)`, `between 0 and 2147483647`, `.returning()`, `HttpError(409` and no select in the handler). It also checks that no two per-resource files (`src/shared/*`, `src/db/*-schema.ts`, `src/server/*-router.ts`) of blog, or of a three-resource spec in the test (Club, Member, Event: every field type, optional, default, unique, min/max, email, immutable, restrict and cascade refs, nestedList, all six operations, filters, sort with and without caseInsensitive, paginate, counters with floor and ceiling), share a run of 6 or more identical trimmed non-blank lines.
+- Check block, second command: `npm run build --silent && node --test "dist/**/*.test.js"` → exit 0, `# tests 47`, `# pass 47`, `# fail 0`. The whole Test command is otherwise left to the conductor's gate.
+- All five targets (check block, third command, needs network): printed `all five targets passed`; per target todos 6/6, books 6/6, contacts 5/5, inventory 5/5, blog 5/5 = 27 tests, 0 failures.
+- Concurrent creates: the ticket's Acceptance line `npm run build --silent && node --test .../story_4_...test.mjs .../story_5_...test.mjs` → `# tests 34`, `# pass 34`, `# fail 0` (story 5 includes the 5 rounds of two concurrent creates giving 201 + 409). Also `edge_cases.test.mjs` + `happy_path.test.mjs` → `# tests 16`, `# pass 16`, `# fail 0` (6 concurrent creates → one 201, five 409; 10 concurrent `+1` counters → five 200, five 409, value 10).
+- Probes on a generated kitchen app: duplicate → 409 `name must be unique`; ghost ref → 400 `teamId does not match an existing row in teams`; delete with a restrict child → 409 `the row still has head-coaches; delete them first`; counter `by` of `1e20`, `-1e300`, `9007199254740993` → 409 (no 500); `offset=99999999999999999999` → 400; `PATCH {}` → 200 with the row; `POST /tags` with no body → 400 `label is required`; `[]` body → 400. A probe spec with a counter floor (-5) below the field's min (0) → 400 `onHand is out of range` (23514), value unchanged.
+
+**Decisions**
+
+- Routers reach tables through `import * as schema from "../db/schema.ts"` (`schema.players`), so a resource path can never clash with an imported helper (`found`, `validate`, `eq`, ...). Per-resource names are `load<Name>` and `<tableConst>Router`, both unique per resource, and they put the resource into most lines, which keeps shared runs short.
+- Every handler that takes an id runs `load<Name>(id)` first (404 before the body is read), as v2.
+- Replace sets `<optional>: null` for optional fields, but not for an optional **immutable** field: it keeps its value (v2 cleared it, which changes an immutable field). With nothing to clear, an empty replace body returns the row (drizzle refuses an empty `set`).
+- Counter: `UPDATE ... SET f = (f + delta::numeric)::integer WHERE id = ? AND f + delta::numeric between <floor> and <ceiling> RETURNING *`. Bounds are `counter.floor ?? field.min` and `counter.ceiling ?? field.max`, clamped to int32, so an unbounded counter gives 409 at the int32 edge instead of a 22003 500. `numeric` lets any JSON integer (`1e20`) be compared without overflow. The 409 message says below/above by the sign of delta. Input check is `Number.isInteger` as v2.
+- Filters: `parseFilter` keeps v2's text match for numbers (`String(Number(text)) === text`, so `7.25` matches and `7.250`, `` and `abc` match no row); integers must also fit int32; `true`/`false` only; a repeated key uses its first value (v2's `URLSearchParams.get`). Query keys are read with `Object.hasOwn` (a filter named `constructor` works). An unparseable value makes the whole WHERE `false`.
+- `pageParams` also refuses digits beyond `Number.MAX_SAFE_INTEGER` (400), which would otherwise reach Postgres's bigint OFFSET.
+- Database error messages are built only from identifiers the driver reports (`detail`'s `Key (<column>)=`, `is not present in table "<t>"`, `is still referenced from table "<t>"`, `table`, `constraint`), each matched against `^[a-z][a-z0-9_]*$`; values and SQL never reach the body. Columns turn back into field names (`on_hand` → `onHand`) and tables into paths (`head_coaches` → `head-coaches`). With no identifier, a fixed message.
+
+**Shortcuts taken**
+
+- A child with two refs to the same parent, both `nestedList`, gets two `GET /:id/<child path>` routes on the parent router; the first wins (v2 does the same). Worth a spec check once a target needs two refs to one parent.
+- The 23001 message names the child resource but not the parent (the driver's error names only the referencing table). Fine for callers; a generated constraint→message map would be the upgrade.
+- List + `$count` run as two queries without a transaction, so `total` can be off by a concurrent write. Upgrade with a transaction if exact totals under writes matter.
+
+**For later tickets**
+
+- 06: routers answer 404 `"<Name> not found"`; validation messages are the zod ones (`<f> is required`, ...); counters 400 `<input> must be an integer`, 409 `<f> cannot go below|above <n>`. Unset optional fields come back as `null`. `src/server/list.ts` now exists in every app.
+- 07: one generation still takes about 14 s with a warm cache.
