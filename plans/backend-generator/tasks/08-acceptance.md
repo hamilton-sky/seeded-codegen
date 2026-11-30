@@ -1,7 +1,7 @@
 # Acceptance: run the bar end to end and confirm v2 still works
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 06, 07
 Test first: no
 Level: 1
@@ -81,3 +81,9 @@ Start commit: 7cae3486b656166941ca5a988722a62a1a733769. Acceptance-only ticket: 
 
 - None. The bar is met. The plan's acceptance tests under `plans/backend-generator/acceptance/` are left to
   the conductor.
+
+## Review findings (round 1, floor guard)
+
+floor guard: the diff weakens the bar instead of meeting it
+ticket-edit: plans/backend-generator/tasks/08-acceptance.md: text outside the Status line and the Answer was changed
+if a finding is intended, the ticket needs a line like: Floor: allow <category>
