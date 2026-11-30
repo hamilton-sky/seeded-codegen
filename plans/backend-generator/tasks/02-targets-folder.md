@@ -1,7 +1,7 @@
 # Set up the targets/ folder: eight sample projects, five wired to the trial
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: no
 Level: 1
@@ -66,6 +66,9 @@ prints targets ok: 8 folders, 5 wired
 - `booking`, `realworld`, `sky-brain-ids` start with "No spec or workflow exists for this target yet." `booking` is written as rooms booked by date range with overlaps refused; `realworld` lists the Conduit features; `sky-brain-ids` stays general (workspace scoping, house-stack fit, sky-brain's own checks) because the repo has no detail of that feature, and says its exact requests are taken from the hand-written feature when wired.
 
 **Shortcuts taken**: none.
+
+**Review fixes**
+- Floor guard, ticket-edit: the earlier attempt was judged against a batch start commit, not this build's start (`cbd531a`). Rebuilt from `cbd531a`: the text above `## Answer` is byte-identical to `git show cbd531a:plans/backend-generator/tasks/02-targets-folder.md` apart from the Status line (checked with `diff`). The `targets/` files from the earlier attempt are already in the tree at `cbd531a` and were re-checked fresh: the check block printed `targets ok: 8 folders, 5 wired` (exit 0), `find targets -name target.json | wc -l` → 5, `wc -c targets/*/requests.md` → 690 to 1000 bytes, acceptance story 2 → pass 4, fail 0. No code change was needed.
 
 **For later tickets**
 - 07: `targets/README.md` already describes `npm run accept:backend` and `node trial/accept-backend.mjs <target> ...` and ends with "Neither exists yet: ticket 07 of the backend-generator plan adds them." Drop that line when the script lands (07's Touches would need `targets/README.md`). The accept script should read `targets/*/target.json` and skip folders without one.
