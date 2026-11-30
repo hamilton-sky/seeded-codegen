@@ -1,0 +1,36 @@
+{ "resources": [
+  { "name": "Team", "path": "teams",
+    "fields": [
+      { "name": "name", "type": "string", "unique": true },
+      { "name": "code", "type": "string", "immutable": true },
+      { "name": "founded", "type": "integer", "optional": true }
+    ],
+    "refs": [], "operations": ["create","list","get","replace","update","delete"], "filters": [], "counters": [] },
+  { "name": "Player", "path": "players",
+    "fields": [
+      { "name": "name", "type": "string" },
+      { "name": "email", "type": "string", "format": "email", "unique": true },
+      { "name": "nickname", "type": "string", "optional": true },
+      { "name": "age", "type": "integer", "min": 10, "max": 99 },
+      { "name": "rating", "type": "number", "min": 0, "max": 10, "default": 5 },
+      { "name": "active", "type": "boolean", "default": true },
+      { "name": "goals", "type": "integer", "default": 0 }
+    ],
+    "refs": [ { "resource": "Team", "field": "teamId", "onDelete": "cascade", "nestedList": true } ],
+    "operations": ["create","list","get","replace","update","delete"],
+    "filters": ["active", "rating", "teamId"],
+    "sort": { "field": "name", "caseInsensitive": true },
+    "counters": [ { "action": "score", "field": "goals", "input": "by", "floor": 0, "ceiling": 10 } ] },
+  { "name": "HeadCoach", "path": "head-coaches",
+    "fields": [ { "name": "name", "type": "string" } ],
+    "refs": [ { "resource": "Team", "field": "teamId", "onDelete": "restrict" } ],
+    "operations": ["create","list","get","delete"], "filters": [], "counters": [] },
+  { "name": "Note", "path": "notes",
+    "fields": [ { "name": "text", "type": "string" } ],
+    "refs": [], "operations": ["create","list","get"], "filters": [],
+    "paginate": { "defaultLimit": 2, "maxLimit": 100 }, "counters": [] },
+  { "name": "Tag", "path": "tags",
+    "fields": [ { "name": "label", "type": "string" } ],
+    "refs": [], "operations": ["create","list"], "filters": [],
+    "sort": { "field": "label" }, "counters": [] }
+] }

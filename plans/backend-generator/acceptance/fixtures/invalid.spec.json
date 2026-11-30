@@ -1,0 +1,3 @@
+{ "resources": [
+  { "name": "Thing", "path": "things", "fields": [ { "name": "title", "type": "string", "min": 1 } ], "refs": [ { "resource": "Ghost", "field": "ghostId", "onDelete": "restrict" } ], "operations": ["list"], "filters": [], "counters": [] }
+] }
