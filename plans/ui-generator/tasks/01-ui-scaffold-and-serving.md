@@ -266,3 +266,27 @@ ok 13 - --ui with a spec that has a resource whose path is "ui" exits 2 with a m
 # skipped 0
 # todo 0
 # duration_ms 33330.780385
+
+## Ask: architect
+
+Round 2 finding (acceptance tests): the finding's command is `npm run build --silent && node --test plans/ui-generator/acceptance/story_1_generate_a_whole_app_and_open_it_on_one_port.test.mjs`. I ran it fresh at `da61a9d`, and the result is 12 pass, 1 fail. The one failure is
+`not ok 1 - --ui <name> exits 0, prints a line starting "ok:" and writes the backend, the UI and the stepper site`,
+`error: 'the --ui app should hold ui-pages.json'`. The same test also checks for `stepper-site`.
+
+What I checked:
+- The test's demand is in spec.md. See § Happy path step 1 (line 183: the CLI writes "`ui-pages.json` and
+  `stepper-site/`") and § Story 4. So this is not a PO question: the spec already settles what the feature must do.
+- This ticket's "Not in this ticket" assigns that output elsewhere: "Stepper output (`stepper-site/`) and
+  `ui-pages.json` — tickets 04 and 02". Ticket 02 is blocked by 01, and ticket 04 is blocked by 02 and 03. So nothing ticket 01
+  is allowed to build can satisfy that one test. All twelve other tests pass, which covers everything this ticket owns.
+- Writing an empty `ui-pages.json` and an empty `stepper-site/` just to turn the test green would fake the result
+  and widen the ticket. I did not do it.
+
+Options I see. The plan has to change, and I cannot edit this ticket above its Answer:
+1. Map the Story 1 acceptance file to a later ticket (04, or 06 which is blocked by all of them), or have the gate treat
+   test 1 as owned by tickets 02/04, and resolve 01 on its own Done when. Every bullet there passed in round 1/2.
+2. Narrow ticket 01's `Acceptance:` line to the tests it owns (for example with `--test-name-pattern` excluding test 1).
+3. Widen ticket 01 to emit `ui-pages.json` (pulled from 02) and a `stepper-site/` (pulled from 04). I do not recommend
+   this, because those depend on the pages and on the stepper domain of ticket 03.
+
+No code was changed in this round. The build from `84e9a33` stands as it is.
