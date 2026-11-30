@@ -76,7 +76,7 @@ reference; sky-brain's Identities is one comparison from our own code.
 
 | Phase | Builds | Done when |
 | --- | --- | --- |
-| 0 | Adapter manifest: spec concept to library piece | Reviewed |
+| 0 | Adapter manifest: spec concept to library piece ([adapter-manifest.md](adapter-manifest.md)) | Reviewed |
 | 1 | Backend generator (Express, zod, drizzle, migrations) + the `targets/` folder | The 5 trial tasks pass their 27 HTTP acceptance tests |
 | 2 | UI generator (using our panel-frame-ui copy) + stepper page objects + stepper `http` domain | Stepper workflows pass in the browser and over HTTP |
 | 3 | Escape hatches (`*.custom.ts`, safe regeneration) | Regenerating keeps custom edits |

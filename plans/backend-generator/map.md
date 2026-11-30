@@ -56,3 +56,4 @@ Facts the plan relies on, checked before planning:
 - None blocking. Choices a person may want to overrule are in `spec.md` § Decisions: in-memory database by
   default (`PGLITE_DATA_DIR` for a folder), 23503 → 400 and 23001 → 409 instead of "23503 → 409",
   `null` for unset optional fields, books and contacts as their own targets, node:test instead of vitest.
+- 01 — docs/adapter-manifest.md is the agreed spec-concept → zod/drizzle/Express/panel-frame-ui map; error mapping 23505/23001 → 409, 23503/23514 → 400; linked from WHAT-WE-ARE-BUILDING (README link left to 07).
