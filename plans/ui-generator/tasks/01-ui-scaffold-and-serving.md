@@ -1,7 +1,7 @@
 # Add the --ui flag: vendored panel-frame-ui, the app shell, Vite build and static serving
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -214,6 +214,14 @@ Round 2 (floor guard fix) started at `f2cc2d4`; its failing test committed alone
   `node --test "test/**/*.test.ts"` → 23 pass, 0 fail, including `the built index.html runs panel-frame-ui's theme
   bootstrap inline, before paint`; `--ui shared` → exit 2; `npm run accept:backend` → `27 passed, 0 failed`;
   `pack.mjs --check` → `tarball matches cc558a47...92a5`; Story 1 acceptance still 12 pass, 1 fail (tickets 02/04).
+- Round 2, acceptance tests: answered by the plan repair `84fcdbf` (option 1 of the Ask below): the Story 1
+  acceptance file now maps to ticket 04, and this ticket has no `Acceptance:` line. No code change in round 3.
+  Proof re-run fresh at `84fcdbf` (round 3): `npm run build --silent && node --test "dist/**/*.test.js"` →
+  `# pass 107`, `# fail 0`; `--ui todo` → exit 0, `ok: 1 resources, UI "todo" built, strict tsc clean (server and
+  web), generated tests passed` (34 s), and in that app `node --test "test/**/*.test.ts"` → 23 pass, 0 fail,
+  including `GET / redirects to /ui/` and `an unknown path is 404 with a JSON error`; `--ui shared` → exit 2,
+  `out/check-ui-01/bad` not created; `npm run accept:backend` → `27 passed, 0 failed`, exit 0;
+  `pack.mjs --check` → `tarball matches cc558a47...92a5`, exit 0.
 
 ## Review findings (round 1, floor guard)
 
