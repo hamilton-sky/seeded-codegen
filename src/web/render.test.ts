@@ -7,7 +7,7 @@ import { buildApiModel, type ApiModel } from "../http/generate";
 import { renderBackend } from "../backend/render";
 import { renderApp } from "../backend/render-express";
 import { renderTests } from "../backend/render-tests";
-import { RESERVED_UI_NAMES, renderWeb, THEME_BOOTSTRAP, uiNameErrors, uiSpecErrors } from "./render";
+import { RESERVED_UI_NAMES, renderWeb, uiNameErrors, uiSpecErrors } from "./render";
 import { PFU_TARBALL_NAME } from "./vendor";
 
 const examples = join(__dirname, "..", "..", "examples", "http");
@@ -115,22 +115,30 @@ test("tsconfig.json is Phase 1's with src/web excluded; tsconfig.web.json is str
 
 test("vite.config.ts builds src/web for /ui/ into dist/web", () => {
   const text = file(renderWeb(load("todos"), "todo"), "vite.config.ts");
-  for (const part of [`root: "src/web"`, `base: "/ui/"`, `outDir: "../../dist/web"`, `import react from "@vitejs/plugin-react";`, "plugins: [react()]"]) {
+  for (const part of [`root: "src/web"`, `base: "/ui/"`, `outDir: "../../dist/web"`, `import react from "@vitejs/plugin-react";`, "plugins: [react(), themeBootstrap()]"]) {
     assert.ok(text.includes(part), `${part} in:\n${text}`);
   }
 });
 
-test("index.html runs the theme bootstrap inline before the app's module script", () => {
-  const html = file(renderWeb(load("todos"), "todo"), "src/web/index.html");
-  const bootstrap = html.indexOf(`<script>${THEME_BOOTSTRAP}</script>`);
-  const main = html.indexOf(`<script type="module" src="/main.tsx"></script>`);
-  assert.ok(bootstrap >= 0 && main > bootstrap, html);
-  assert.ok(bootstrap < html.indexOf("</head>"), "the bootstrap runs in <head>, before paint");
+test("vite build inlines the installed panel-frame-ui's theme bootstrap in index.html's <head>", () => {
+  const files = renderWeb(load("todos"), "todo");
+  const html = file(files, "src/web/index.html");
+  assert.ok(html.includes(`<script type="module" src="/main.tsx"></script>`), html);
   assert.ok(html.includes(`<div id="root"></div>`), html);
   assert.ok(html.includes("<title>todo</title>"), html);
-  assert.ok(THEME_BOOTSTRAP.includes(`"key":"panel-frame-theme"`), "the bootstrap reads the ThemeProvider's key");
-  // The app's component test compares it with the installed panel-frame-ui's getThemeBootstrapScript.
-  const t = file(renderWeb(load("todos"), "todo"), "test/ui-components.test.ts");
+  // No copy of the script in the generator: vite.config.ts asks the installed package for it at build time.
+  const vite = file(files, "vite.config.ts");
+  for (const part of [
+    `import { getThemeBootstrapScript } from "panel-frame-ui";`,
+    `getThemeBootstrapScript({ type: "localStorage", key: "panel-frame-theme" })`,
+    "transformIndexHtml",
+    `injectTo: "head"`,
+  ]) {
+    assert.ok(vite.includes(part), `${part} in:\n${vite}`);
+  }
+  // The app's component test checks the built dist/web/index.html holds it, in <head>, before paint.
+  const t = file(files, "test/ui-components.test.ts");
+  assert.ok(t.includes(`"../dist/web/index.html"`), t);
   assert.ok(t.includes("getThemeBootstrapScript({ type: \"localStorage\", key: \"panel-frame-theme\" })"), t);
 });
 
