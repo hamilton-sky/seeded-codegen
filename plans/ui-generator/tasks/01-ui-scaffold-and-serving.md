@@ -1,7 +1,7 @@
 # Add the --ui flag: vendored panel-frame-ui, the app shell, Vite build and static serving
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -196,3 +196,9 @@ Work started at commit `1ed3c0df890b968f7be4646a2f7b2f280230b837`; failing tests
 - Ticket 02/04: the Story 1 acceptance test "writes the backend, the UI and the stepper site" still needs
   `ui-pages.json` and `stepper-site/`.
 - The generated app test with `--ui` hits `fetch(base + "/")` only through `rootTests`; `POST /` tests are unchanged.
+
+## Review findings (round 1, floor guard)
+
+floor guard: the diff weakens the bar instead of meeting it
+empty-catch: src/web/render.ts: } catch {}
+if a finding is intended, the ticket needs a line like: Floor: allow <category>
