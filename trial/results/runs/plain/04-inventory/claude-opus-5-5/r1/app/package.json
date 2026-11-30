@@ -1,0 +1,13 @@
+{
+  "name": "inventory-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "In-memory inventory JSON API with stock adjustments",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

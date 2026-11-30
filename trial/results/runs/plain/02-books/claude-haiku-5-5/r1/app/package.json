@@ -1,0 +1,13 @@
+{
+  "name": "bookstore-catalog-api",
+  "version": "1.0.0",
+  "description": "In-memory JSON HTTP API for a bookstore catalog",
+  "main": "server.js",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js"
+  }
+}

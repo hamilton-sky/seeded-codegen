@@ -1,5 +1,7 @@
 # seeded-codegen (proof of concept)
 
+**What we are building next:** [docs/WHAT-WE-ARE-BUILDING.md](docs/WHAT-WE-ARE-BUILDING.md).
+
 The Shifting Front map-generation pattern applied to code: a spec (from a seed **or** from an AI model)
 goes through phases into a typed model, then the generator renders the code **and its tests** from that
 same model, and a gate accepts nothing that does not compile and pass.
@@ -37,3 +39,13 @@ Then `render(buildModel(spec))`.
 
 Generated tests prove the code matches the spec. They cannot prove the spec matches the request,
 so keep acceptance tests written from the request itself.
+
+## v2: HTTP CRUD APIs (`src/http/`)
+
+The model fills an `ApiSpec` (resources, typed fields with constraints, operations, filters, sort, paging,
+refs with restrict/cascade, counters). `node dist/http/build.js <spec.json> <outDir>` validates it (errors
+are written for the model to fix), renders a zero-dependency `server.ts` plus `app.test.ts` from the same model,
+and gates it with strict `tsc` and the generated tests. `examples/http/` holds hand-written specs.
+
+`trial/` compares this workflow with a plain AI coding agent on 5 tasks, judged by acceptance tests written
+from the requests. See [trial/REPORT.md](trial/REPORT.md).

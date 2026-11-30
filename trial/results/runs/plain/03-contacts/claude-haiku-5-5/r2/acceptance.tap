@@ -1,0 +1,40 @@
+TAP version 13
+# Subtest: create and validation
+ok 1 - create and validation
+  ---
+  duration_ms: 270.99909
+  type: 'test'
+  ...
+# Subtest: list is sorted case-insensitively with total
+ok 2 - list is sorted case-insensitively with total
+  ---
+  duration_ms: 8.653669
+  type: 'test'
+  ...
+# Subtest: paging with limit/offset and default 20
+ok 3 - paging with limit/offset and default 20
+  ---
+  duration_ms: 42.039411
+  type: 'test'
+  ...
+# Subtest: bad paging params are 400
+ok 4 - bad paging params are 400
+  ---
+  duration_ms: 6.566373
+  type: 'test'
+  ...
+# Subtest: get/delete/404
+ok 5 - get/delete/404
+  ---
+  duration_ms: 4.146815
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 537.68012

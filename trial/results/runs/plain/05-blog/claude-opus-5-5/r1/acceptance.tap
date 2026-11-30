@@ -1,0 +1,40 @@
+TAP version 13
+# Subtest: authors CRUD
+ok 1 - authors CRUD
+  ---
+  duration_ms: 255.24257
+  type: 'test'
+  ...
+# Subtest: post needs an existing author and required fields
+ok 2 - post needs an existing author and required fields
+  ---
+  duration_ms: 11.182166
+  type: 'test'
+  ...
+# Subtest: published filter and patch
+ok 3 - published filter and patch
+  ---
+  duration_ms: 9.315647
+  type: 'test'
+  ...
+# Subtest: author posts listing
+ok 4 - author posts listing
+  ---
+  duration_ms: 7.515629
+  type: 'test'
+  ...
+# Subtest: author deletion rules
+ok 5 - author deletion rules
+  ---
+  duration_ms: 5.861886
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 498.118639

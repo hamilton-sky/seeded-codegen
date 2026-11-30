@@ -1,0 +1,40 @@
+{
+  "resources": [
+    {
+      "name": "Book",
+      "path": "books",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "author",
+          "type": "string"
+        },
+        {
+          "name": "isbn",
+          "type": "string",
+          "unique": true
+        },
+        {
+          "name": "price",
+          "type": "number",
+          "min": 0
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "author"
+      ],
+      "counters": []
+    }
+  ]
+}

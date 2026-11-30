@@ -1,0 +1,46 @@
+TAP version 13
+# Subtest: create returns 201
+ok 1 - create returns 201
+  ---
+  duration_ms: 270.467979
+  type: 'test'
+  ...
+# Subtest: missing fields or negative price is 400
+ok 2 - missing fields or negative price is 400
+  ---
+  duration_ms: 22.237828
+  type: 'test'
+  ...
+# Subtest: duplicate isbn is 409
+ok 3 - duplicate isbn is 409
+  ---
+  duration_ms: 6.829851
+  type: 'test'
+  ...
+# Subtest: filter by author
+ok 4 - filter by author
+  ---
+  duration_ms: 7.155084
+  type: 'test'
+  ...
+# Subtest: patch partial, validates, keeps isbn unique
+ok 5 - patch partial, validates, keeps isbn unique
+  ---
+  duration_ms: 15.137321
+  type: 'test'
+  ...
+# Subtest: get/delete and 404s
+ok 6 - get/delete and 404s
+  ---
+  duration_ms: 7.474895
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 489.867235

@@ -1,0 +1,40 @@
+TAP version 13
+# Subtest: create, default quantity, validation
+ok 1 - create, default quantity, validation
+  ---
+  duration_ms: 279.379502
+  type: 'test'
+  ...
+# Subtest: duplicate sku is 409
+ok 2 - duplicate sku is 409
+  ---
+  duration_ms: 8.675522
+  type: 'test'
+  ...
+# Subtest: patch name/quantity; sku cannot change
+ok 3 - patch name/quantity; sku cannot change
+  ---
+  duration_ms: 9.562978
+  type: 'test'
+  ...
+# Subtest: adjust stock
+ok 4 - adjust stock
+  ---
+  duration_ms: 13.670931
+  type: 'test'
+  ...
+# Subtest: list/get/delete
+ok 5 - list/get/delete
+  ---
+  duration_ms: 7.748949
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 375.764667

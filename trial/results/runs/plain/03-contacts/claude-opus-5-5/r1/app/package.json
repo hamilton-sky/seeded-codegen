@@ -1,0 +1,13 @@
+{
+  "name": "contacts-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "In-memory contacts JSON API with paging",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
