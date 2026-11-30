@@ -1,7 +1,7 @@
 # Set up the targets/ folder: eight sample projects, five wired to the trial
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: no
 Level: 1
@@ -69,3 +69,9 @@ prints targets ok: 8 folders, 5 wired
 
 **For later tickets**
 - 07: `targets/README.md` already describes `npm run accept:backend` and `node trial/accept-backend.mjs <target> ...` and ends with "Neither exists yet: ticket 07 of the backend-generator plan adds them." Drop that line when the script lands (07's Touches would need `targets/README.md`). The accept script should read `targets/*/target.json` and skip folders without one.
+
+## Review findings (round 1, floor guard)
+
+floor guard: the diff weakens the bar instead of meeting it
+ticket-edit: plans/backend-generator/tasks/02-targets-folder.md: text outside the Status line and the Answer was changed
+if a finding is intended, the ticket needs a line like: Floor: allow <category>
