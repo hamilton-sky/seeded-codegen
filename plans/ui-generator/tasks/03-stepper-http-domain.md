@@ -1,7 +1,7 @@
 # Add the stepper http domain and the script that installs it into a stepper checkout
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: —
 Test first: yes
 Level: 3
