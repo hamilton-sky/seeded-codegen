@@ -1,0 +1,359 @@
+import { test } from "node:test";
+import { strict as assert } from "node:assert";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { validateApiSpec, type ApiSpec } from "../http/spec";
+import { buildApiModel, type ApiModel } from "../http/generate";
+import { kebab, tableConst } from "./names";
+import { renderApp, renderRouter } from "./render-express";
+import { renderBackend } from "./render";
+import { renderZod } from "./render-zod";
+
+const examples = join(__dirname, "..", "..", "examples", "http");
+
+function check(spec: ApiSpec): ApiModel {
+  assert.deepEqual(validateApiSpec(spec), [], "the spec is valid");
+  return buildApiModel(spec);
+}
+
+const load = (name: string): ApiModel => check(JSON.parse(readFileSync(join(examples, `${name}.spec.json`), "utf8")) as ApiSpec);
+
+function resource(model: ApiModel, name: string): ApiModel["resources"][number] {
+  const r = model.resources.find((x) => x.name === name);
+  assert.ok(r, `${name} is in the model`);
+  return r;
+}
+
+/** The routes a rendered router declares, as "METHOD path", sorted. */
+function routes(text: string): string[] {
+  return [...text.matchAll(/\brouter\.(get|post|put|patch|delete)\(\s*"([^"]*)"/g)].map((m) => `${m[1]!.toUpperCase()} ${m[2]}`).sort();
+}
+
+const CRUD = { create: "POST /", list: "GET /", get: "GET /:id", replace: "PUT /:id", update: "PATCH /:id", delete: "DELETE /:id" };
+
+const EXPECTED: Record<string, Record<string, string[]>> = {
+  todos: { Todo: [CRUD.create, CRUD.list, CRUD.get, CRUD.replace, CRUD.delete] },
+  books: { Book: [CRUD.create, CRUD.list, CRUD.get, CRUD.update, CRUD.delete] },
+  contacts: { Contact: [CRUD.create, CRUD.list, CRUD.get, CRUD.delete] },
+  inventory: { Item: [CRUD.create, CRUD.list, CRUD.get, CRUD.update, CRUD.delete, "POST /:id/adjust"] },
+  blog: {
+    Author: [CRUD.create, CRUD.list, CRUD.get, CRUD.delete, "GET /:id/posts"],
+    Post: [CRUD.create, CRUD.list, CRUD.get, CRUD.update, CRUD.delete],
+  },
+};
+
+for (const [name, byResource] of Object.entries(EXPECTED)) {
+  test(`${name}: each router declares only the declared routes`, () => {
+    const model = load(name);
+    assert.deepEqual(model.resources.map((r) => r.name).sort(), Object.keys(byResource).sort());
+    for (const r of model.resources) {
+      const text = renderRouter(r, model);
+      assert.deepEqual(routes(text), [...byResource[r.name]!].sort(), `${r.name} routes`);
+      assert.match(text, new RegExp(`export function ${tableConst(r.path)}Router\\(db: Db\\)`), `${r.name} exports its router factory`);
+    }
+  });
+
+  test(`${name}: renderBackend writes one router per resource and the app mounts each before the 404 handler`, () => {
+    const model = load(name);
+    const files = renderBackend(model);
+    const app = files.get("src/server/app.ts");
+    assert.ok(app !== undefined);
+    assert.equal(app, renderApp(model));
+    const notFoundAt = app.indexOf("app.use(notFound)");
+    assert.ok(notFoundAt > 0, app);
+    for (const r of model.resources) {
+      assert.equal(files.get(`src/server/${kebab(r.name)}-router.ts`), renderRouter(r, model), `${r.name} router file`);
+      const mount = `app.use(${JSON.stringify(`/${r.path}`)}, ${tableConst(r.path)}Router(db));`;
+      const at = app.indexOf(mount);
+      assert.ok(at > 0 && at < notFoundAt, `${mount} comes before the 404 handler:\n${app}`);
+      assert.ok(app.includes(`from "./${kebab(r.name)}-router.ts";`), `app imports the ${r.name} router`);
+    }
+    assert.ok(files.has("src/server/list.ts"), "the list runtime is copied");
+  });
+}
+
+test("blog: the author router answers /authors/:id/posts with that author's posts after a 404 check", () => {
+  const model = load("blog");
+  const text = renderRouter(resource(model, "Author"), model);
+  const handler = text.slice(text.indexOf(`router.get("/:id/posts"`));
+  assert.ok(handler.includes("await loadAuthor(req.params.id)"), handler);
+  assert.ok(handler.includes("eq(schema.posts.authorId, req.params.id)"), handler);
+  assert.ok(handler.includes("asc(schema.posts.createdAt), asc(schema.posts.id)"), handler);
+  assert.ok(renderApp(model).includes(`app.use("/authors", authorsRouter(db));`));
+});
+
+test("inventory: POST /:id/adjust is one conditional UPDATE within the bounds, 409 when no row comes back", () => {
+  const model = load("inventory");
+  const text = renderRouter(resource(model, "Item"), model);
+  const handler = text.slice(text.indexOf(`router.post("/:id/adjust"`));
+  assert.ok(handler.includes("await loadItem(req.params.id)"), "404 before the input is read");
+  assert.ok(handler.includes(`integerInput(req.body, "delta")`), handler);
+  assert.match(handler, /db\s*\.update\(schema\.items\)/, handler);
+  assert.ok(handler.includes("between 0 and 2147483647"), `quantity's min and the int32 ceiling bound the update:\n${handler}`);
+  assert.ok(handler.includes(".returning()"), handler);
+  assert.ok(handler.includes("HttpError(409"), handler);
+  assert.equal((handler.match(/db\s*\.update\(/g) ?? []).length, 1, "exactly one UPDATE");
+  assert.ok(!/db\s*\.select\(/.test(handler.slice(0, handler.indexOf("});"))), "no read-check-write");
+});
+
+test("contacts: list pages with pageParams and counts the same rows; sorted by lower(name), createdAt, id", () => {
+  const model = load("contacts");
+  const text = renderRouter(resource(model, "Contact"), model);
+  assert.ok(text.includes("pageParams(req.query, 20, 100)"), text);
+  assert.ok(text.includes("lower(${schema.contacts.name})"), text);
+  assert.ok(text.includes("asc(schema.contacts.createdAt), asc(schema.contacts.id)"), text);
+  assert.ok(text.includes("db.$count(schema.contacts"), text);
+});
+
+test("blog: list filters through parseFilter-backed filterWhere; todos replace clears nothing; books update keeps an empty body", () => {
+  const blog = load("blog");
+  const posts = renderRouter(resource(blog, "Post"), blog);
+  assert.ok(posts.includes(`filterWhere(req.query, { published: [schema.posts.published, "boolean"] })`), posts);
+  const books = load("books");
+  const book = renderRouter(resource(books, "Book"), books);
+  assert.ok(book.includes("Object.keys(body).length === 0"), "an empty PATCH returns the row unchanged");
+});
+
+/** A spec with three resources that uses every spec feature between them. */
+const EVERYTHING: ApiSpec = {
+  resources: [
+    {
+      name: "Club", path: "clubs",
+      fields: [
+        { name: "title", type: "string", unique: true },
+        { name: "slug", type: "string", immutable: true },
+        { name: "contact", type: "string", format: "email" },
+        { name: "motto", type: "string", optional: true },
+        { name: "founded", type: "integer", min: 1800, max: 2100, optional: true },
+        { name: "open", type: "boolean", default: true },
+      ],
+      refs: [], operations: ["create", "list", "get", "replace", "update", "delete"],
+      filters: ["open", "founded"], sort: { field: "title", caseInsensitive: true }, counters: [],
+    },
+    {
+      name: "Member", path: "club-members",
+      fields: [
+        { name: "fullName", type: "string" },
+        { name: "email", type: "string", format: "email", unique: true },
+        { name: "handicap", type: "number", min: 0, max: 54, default: 18 },
+        { name: "visits", type: "integer", default: 0, min: 0 },
+        { name: "badge", type: "string", optional: true, immutable: true },
+      ],
+      refs: [{ resource: "Club", field: "clubId", onDelete: "cascade", nestedList: true }],
+      operations: ["create", "list", "get", "replace", "update", "delete"],
+      filters: ["handicap", "clubId", "fullName"], sort: { field: "fullName" }, paginate: { defaultLimit: 10, maxLimit: 50 },
+      counters: [{ action: "check-in", field: "visits", input: "count", ceiling: 1000 }, { action: "undo", field: "visits", input: "by", floor: 0 }],
+    },
+    {
+      name: "Event", path: "events",
+      fields: [
+        { name: "label", type: "string" },
+        { name: "seats", type: "integer", min: 1, max: 500 },
+        { name: "price", type: "number", optional: true },
+        { name: "public", type: "boolean", default: false },
+      ],
+      refs: [{ resource: "Club", field: "hostId", onDelete: "restrict", nestedList: true }],
+      operations: ["create", "list", "get", "update", "delete"],
+      filters: ["public"], paginate: { defaultLimit: 5, maxLimit: 20 }, counters: [{ action: "book", field: "seats", input: "n" }],
+    },
+  ],
+};
+
+/** The longest run of identical non-blank lines (trimmed) two texts share. */
+function longestSharedRun(a: string, b: string): { length: number; lines: string[] } {
+  const lines = (t: string) => t.split("\n").map((l) => l.trim()).filter((l) => l !== "");
+  const x = lines(a);
+  const y = lines(b);
+  let best = { length: 0, end: 0 };
+  let prev = new Array<number>(y.length + 1).fill(0);
+  for (let i = 1; i <= x.length; i++) {
+    const cur = new Array<number>(y.length + 1).fill(0);
+    for (let j = 1; j <= y.length; j++) {
+      if (x[i - 1] === y[j - 1]) {
+        cur[j] = prev[j - 1]! + 1;
+        if (cur[j]! > best.length) best = { length: cur[j]!, end: i };
+      }
+    }
+    prev = cur;
+  }
+  return { length: best.length, lines: x.slice(best.end - best.length, best.end) };
+}
+
+test("longestSharedRun finds a shared run and ignores blank lines", () => {
+  assert.equal(longestSharedRun("a\nb\n\nc\nd\nx", "y\na\nb\nc\nd\n").length, 4);
+  assert.equal(longestSharedRun("a\nb", "c\nd").length, 0);
+});
+
+for (const [label, model] of [["blog", () => load("blog")], ["the three-resource spec", () => check(EVERYTHING)]] as const) {
+  test(`${label}: no two per-resource generated files share a run of 6 or more identical non-blank lines`, () => {
+    const files = [...renderBackend(model())].filter(([p]) => /^src\/shared\/[^/]+\.ts$/.test(p) || /^src\/db\/[^/]+-schema\.ts$/.test(p) || /^src\/server\/[^/]+-router\.ts$/.test(p));
+    assert.ok(files.length >= 6, `per-resource files: ${files.map(([p]) => p).join(", ")}`);
+    for (let i = 0; i < files.length; i++) {
+      for (let j = i + 1; j < files.length; j++) {
+        const run = longestSharedRun(files[i]![1], files[j]![1]);
+        assert.ok(run.length < 6, `${files[i]![0]} and ${files[j]![0]} share ${run.length} lines:\n${run.lines.join("\n")}`);
+      }
+    }
+  });
+}
+
+test("the three-resource spec: every feature shows up in the routers", () => {
+  const model = check(EVERYTHING);
+  const club = renderRouter(resource(model, "Club"), model);
+  assert.deepEqual(routes(club), [CRUD.create, CRUD.list, CRUD.get, CRUD.replace, CRUD.update, CRUD.delete, "GET /:id/club-members", "GET /:id/events"].sort());
+  assert.ok(club.includes("motto: null"), "replace clears the optional motto");
+  assert.ok(club.includes("founded: null"), "replace clears the optional founded");
+  const member = renderRouter(resource(model, "Member"), model);
+  assert.deepEqual(routes(member), [CRUD.create, CRUD.list, CRUD.get, CRUD.replace, CRUD.update, CRUD.delete, "POST /:id/check-in", "POST /:id/undo"].sort());
+  assert.ok(!member.includes("badge: null"), "replace keeps an immutable optional field");
+  assert.ok(member.includes("between 0 and 1000"), "check-in: field min 0, ceiling 1000");
+  assert.ok(member.includes("between 0 and 2147483647"), "undo: floor 0, int32 ceiling");
+  const event = renderRouter(resource(model, "Event"), model);
+  assert.ok(event.includes("between 1 and 500"), "book: the field's min and max bound the counter");
+});
+
+test("rendering a router twice gives the same text", () => {
+  const model = check(EVERYTHING);
+  for (const r of model.resources) assert.equal(renderRouter(r, model), renderRouter(r, model));
+});
+
+test("every router with an /:id route turns an id holding NUL into its 404 before any query", () => {
+  for (const name of Object.keys(EXPECTED)) {
+    const model = load(name);
+    for (const r of model.resources) {
+      const text = renderRouter(r, model);
+      const param = `router.param("id", idParam(${JSON.stringify(r.name)}));`;
+      const at = text.indexOf(param);
+      assert.ok(at > 0, `${name} ${r.name} installs ${param}:\n${text}`);
+      assert.ok(at < text.indexOf("router.post("), `${r.name}: the id check comes before the handlers`);
+    }
+  }
+});
+
+test("a counter whose row is gone by the UPDATE answers 404, not 409", () => {
+  const model = load("inventory");
+  const text = renderRouter(resource(model, "Item"), model);
+  const handler = text.slice(text.indexOf(`router.post("/:id/adjust"`));
+  const returning = handler.indexOf(".returning()");
+  const reload = handler.indexOf("await loadItem(req.params.id)", returning);
+  assert.ok(reload > returning && reload < handler.indexOf("HttpError(409"), `the row is looked up again before the 409:\n${handler}`);
+});
+
+test("the app parses any JSON body, so null or a scalar gets 'must be a JSON object'", () => {
+  assert.ok(renderApp(load("todos")).includes("app.use(express.json({ strict: false }));"));
+});
+
+test("every string field's schema refuses a NUL character with a 400 naming the field", () => {
+  const model = load("blog");
+  for (const r of model.resources) {
+    const text = renderZod(r, model);
+    for (const f of r.allFields.filter((x) => x.type === "string")) {
+      assert.ok(text.includes(`.refine((v) => !v.includes("\\u0000"), { error: ${JSON.stringify(`${f.name} must not contain a NUL character`)} })`), `${r.name}.${f.name}:\n${text}`);
+    }
+  }
+});
+
+test("the error handler answers 400, not 500, for a URL param the router cannot decode (GET /items/%ZZ)", () => {
+  // backend-runtime/http.ts is copied as is into every app; node strips its types, and it imports only types from express.
+  const http = require(join(__dirname, "..", "..", "backend-runtime", "http.ts")) as { errorHandler: (err: unknown, req: unknown, res: unknown, next: (e?: unknown) => void) => void };
+  // What express's router passes on for a broken percent-encoding: a URIError with status 400 and no expose flag.
+  const err = Object.assign(new URIError("Failed to decode param '%ZZ'"), { status: 400 });
+  const sent: { status?: number; body?: unknown } = {};
+  const res = { headersSent: false, status(s: number) { sent.status = s; return res; }, json(b: unknown) { sent.body = b; return res; } };
+  const logged: unknown[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => void logged.push(args);
+  try {
+    http.errorHandler(err, {}, res, (e) => assert.fail(`next was called with ${String(e)}`));
+  } finally {
+    console.error = original;
+  }
+  assert.deepEqual(sent, { status: 400, body: { error: "the URL is not valid" } });
+  assert.deepEqual(logged, [], "nothing is logged for a caller's bad URL");
+});
+
+/** Runs backend-runtime/http.ts's errorHandler on one error; returns what it sent and what it logged. */
+function handle(err: unknown): { sent: { status?: number; body?: unknown }; logged: unknown[] } {
+  const http = require(join(__dirname, "..", "..", "backend-runtime", "http.ts")) as { errorHandler: (err: unknown, req: unknown, res: unknown, next: (e?: unknown) => void) => void };
+  const sent: { status?: number; body?: unknown } = {};
+  const res = { headersSent: false, status(s: number) { sent.status = s; return res; }, json(b: unknown) { sent.body = b; return res; } };
+  const logged: unknown[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => void logged.push(args);
+  try {
+    http.errorHandler(err, {}, res, (e) => assert.fail(`next was called with ${String(e)}`));
+  } finally {
+    console.error = original;
+  }
+  return { sent, logged };
+}
+
+/** What drizzle throws for a failed query: the driver error (with the caller's params) on `cause`. */
+const drizzleError = (cause: Record<string, unknown>): Error =>
+  Object.assign(new Error("Failed query: insert into ... params: SECRET-PARAM"), { cause: Object.assign(new Error("driver message with SECRET-PARAM"), { params: ["SECRET-PARAM"], ...cause }) });
+
+test("the error handler answers 400 '<field> is too long', not 500, for a unique value too long to index (Postgres 54000)", () => {
+  const { sent, logged } = handle(drizzleError({ code: "54000", table: "items", constraint: "items_sku_unique", detail: 'Index row references tuple (0,1) in relation "items".' }));
+  assert.deepEqual(sent, { status: 400, body: { error: "sku is too long" } });
+  assert.deepEqual(logged, [], "nothing is logged, so the caller's params never reach the log");
+  // The larger variant (index_form_tuple) names no constraint: a fixed message.
+  const bare = handle(drizzleError({ code: "54000" }));
+  assert.deepEqual(bare.sent, { status: 400, body: { error: "a value is too long" } });
+  assert.deepEqual(bare.logged, []);
+});
+
+test("the error handler answers 400 with a fixed message for any Postgres data exception (22xxx) or program limit (54xxx), and still 500 for others", () => {
+  for (const code of ["22001", "22003", "22007", "22P02", "22008", "54001", "54011", "54023"]) {
+    const { sent, logged } = handle(drizzleError({ code, table: "items", constraint: "items_sku_unique" }));
+    assert.equal(sent.status, 400, code);
+    assert.ok(!JSON.stringify(sent.body).includes("SECRET"), `${code}: no value in the body`);
+    assert.deepEqual(logged, [], `${code}: nothing logged`);
+  }
+  assert.deepEqual(handle(drizzleError({ code: "22003" })).sent.body, { error: "a value is not valid for the database" });
+  assert.deepEqual(handle(drizzleError({ code: "54001" })).sent.body, { error: "a value is too large for the database" });
+  // A server-side fault (syntax error, undefined table) is not the caller's: 500 and logged.
+  for (const code of ["42601", "42P01", "XX000"]) {
+    const { sent, logged } = handle(drizzleError({ code }));
+    assert.deepEqual(sent, { status: 500, body: { error: "internal error" } }, code);
+    assert.equal(logged.length, 1, `${code}: logged`);
+  }
+});
+
+test("every unique string field's schema caps its length so the value fits the unique index (400 before the query)", () => {
+  const model = load("inventory");
+  const item = resource(model, "Item");
+  const text = renderZod(item, model);
+  for (const f of item.allFields.filter((x) => x.type === "string")) {
+    const cap = `.max(800, { error: ${JSON.stringify(`${f.name} must be at most 800 characters`)} })`;
+    assert.equal(text.includes(cap), f.unique === true, `${f.name} (unique: ${String(f.unique)}):\n${text}`);
+  }
+  assert.ok(item.allFields.some((f) => f.type === "string" && f.unique), "inventory has a unique string field");
+});
+
+/** Account with a Transfer that refers to it twice: fromId cascade, toId restrict (the round-3 review's spec). */
+const MIXED: ApiSpec = {
+  resources: [
+    { name: "Account", path: "accounts", fields: [{ name: "name", type: "string" }], refs: [], filters: [], counters: [], operations: ["create", "list", "get", "delete"] },
+    {
+      name: "Transfer", path: "transfers", fields: [{ name: "note", type: "string" }],
+      refs: [{ resource: "Account", field: "fromId", onDelete: "cascade" }, { resource: "Account", field: "toId", onDelete: "restrict" }],
+      filters: [], counters: [], operations: ["create", "list", "get", "delete"],
+    },
+  ],
+} as unknown as ApiSpec;
+
+test("DELETE checks restrict children before it deletes, so a cascade through another ref cannot turn the 409 into 204", () => {
+  const model = check(MIXED);
+  const text = renderRouter(resource(model, "Account"), model);
+  const handler = text.slice(text.indexOf('router.delete("/:id"'));
+  const guard = handler.indexOf("eq(schema.transfers.toId, req.params.id)");
+  assert.ok(guard > 0, `the restrict ref toId is checked:\n${handler}`);
+  assert.ok(guard < handler.indexOf("db.delete("), "the check runs before the delete");
+  assert.ok(handler.includes('throw new HttpError(409, "the row still has transfers; delete them first")'), handler);
+  assert.ok(!handler.includes("schema.transfers.fromId"), "the cascade ref is not checked");
+  assert.ok(/import \{[^}]*\bHttpError\b[^}]*\} from "\.\/http\.ts"/.test(text), "HttpError is imported");
+  const blog = load("blog");
+  assert.ok(renderRouter(resource(blog, "Author"), blog).includes("eq(schema.posts.authorId, req.params.id)"), "blog's restrict Post is checked too");
+  const transfer = renderRouter(resource(model, "Transfer"), model);
+  assert.ok(!transfer.includes("HttpError(409"), "a resource without restrict children gets no check");
+});

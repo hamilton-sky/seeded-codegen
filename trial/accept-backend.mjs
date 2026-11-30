@@ -1,0 +1,113 @@
+// Phase 1's done-when in one command: generate every wired target with the backend generator and run its
+// acceptance file against the app. No model call.
+// usage: node trial/accept-backend.mjs [<target> ...]   (after npm run build; npm run accept:backend does both)
+// Reads targets/<name>/target.json ({"spec": "<repo path>", "acceptance": "<repo path>"}), in name order.
+// Prints "<target>: <N> passed, <M> failed" per target and "<P> passed, <F> failed" last; exits 1 if any
+// generation or test failed, else 0.
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
+const targetsDir = join(repo, "targets");
+const outRoot = join(repo, "out", "accept-backend");
+const cli = join(repo, "dist", "backend", "build.js");
+const TIMEOUT = 15 * 60_000;
+
+if (!existsSync(cli)) {
+  console.error(`${cli} is missing: run npm run build first (npm run accept:backend does).`);
+  process.exit(1);
+}
+
+const known = readdirSync(targetsDir, { withFileTypes: true })
+  .filter((d) => d.isDirectory() && existsSync(join(targetsDir, d.name, "target.json")))
+  .map((d) => d.name)
+  .sort();
+
+const asked = process.argv.slice(2);
+const unknown = asked.filter((n) => !known.includes(n));
+if (unknown.length) {
+  console.error(`unknown target${unknown.length > 1 ? "s" : ""}: ${unknown.join(", ")}. Known: ${known.join(", ")}`);
+  process.exit(1);
+}
+const names = asked.length ? known.filter((n) => asked.includes(n)) : known;
+if (!names.length) {
+  console.error(`no target has a target.json under ${targetsDir}`);
+  process.exit(1);
+}
+
+/** target.json's spec and acceptance as absolute paths, or a message saying what is wrong with it. */
+function readTarget(name) {
+  const file = join(targetsDir, name, "target.json");
+  let t;
+  try {
+    t = JSON.parse(readFileSync(file, "utf8"));
+  } catch (e) {
+    return { error: `${file} is not valid JSON: ${e.message}` };
+  }
+  const paths = {};
+  for (const key of ["spec", "acceptance"]) {
+    const value = t?.[key];
+    if (typeof value !== "string" || value === "") return { error: `${file}: "${key}" must be a repo-relative path` };
+    paths[key] = join(repo, value);
+    if (!existsSync(paths[key])) return { error: `${file}: "${key}" names ${value}, which does not exist` };
+  }
+  return paths;
+}
+
+/** How many tests an acceptance file declares: a failed generation counts them all as not passed. */
+const testCount = (file) => Math.max(1, (readFileSync(file, "utf8").match(/^\s*test\(/gm) ?? []).length);
+
+// Under an outer `node --test`, NODE_TEST_CONTEXT makes the child report to that runner instead of printing TAP.
+const { NODE_TEST_CONTEXT: _outer, ...testEnv } = process.env;
+
+let passed = 0;
+let failed = 0;
+const report = (name, pass, fail) => {
+  passed += pass;
+  failed += fail;
+  console.log(`${name}: ${pass} passed, ${fail} failed`);
+};
+
+for (const name of names) {
+  const target = readTarget(name);
+  if (target.error) {
+    console.log(target.error);
+    report(name, 0, 1);
+    continue;
+  }
+  const out = join(outRoot, name);
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  const app = join(out, "app");
+
+  const gen = spawnSync(process.execPath, [cli, target.spec, app], { cwd: repo, encoding: "utf8", timeout: TIMEOUT, maxBuffer: 256 << 20 });
+  if (gen.status !== 0) {
+    console.log(`${name}: generation failed (${gen.error ? gen.error.message : `exit ${gen.status ?? gen.signal}`}):`);
+    console.log(`${gen.stdout ?? ""}${gen.stderr ?? ""}`.trimEnd());
+    report(name, 0, testCount(target.acceptance));
+    continue;
+  }
+
+  const acc = spawnSync(process.execPath, ["--test", "--test-reporter=tap", target.acceptance], {
+    cwd: repo,
+    env: { ...testEnv, APP_DIR: app },
+    encoding: "utf8",
+    timeout: TIMEOUT,
+    maxBuffer: 256 << 20,
+  });
+  const tap = `${acc.stdout ?? ""}${acc.stderr ?? ""}`;
+  const tapFile = join(out, "acceptance.tap");
+  writeFileSync(tapFile, tap);
+  const pass = Number(/^# pass (\d+)/m.exec(acc.stdout ?? "")?.[1] ?? 0);
+  let fail = Number(/^# fail (\d+)/m.exec(acc.stdout ?? "")?.[1] ?? 0);
+  // A run that ended badly without reporting a failure (a crash, a timeout), or that reported no test at all,
+  // still counts as one failure.
+  if ((acc.status !== 0 || pass === 0) && fail === 0) fail = 1;
+  if (fail > 0) console.log(`${name}: acceptance output in ${tapFile}${acc.error ? ` (${acc.error.message})` : ""}`);
+  report(name, pass, fail);
+}
+
+console.log(`${passed} passed, ${failed} failed`);
+process.exit(failed > 0 ? 1 : 0);
