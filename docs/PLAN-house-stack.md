@@ -39,8 +39,8 @@ flowchart LR
   IR --> A3[Express adapter]
   IR --> A4[panel-frame-ui adapter]
   A1 & A2 & A3 & A4 --> OUT[Generated files + generated tests]
-  OUT --> G[Gate: tsc, vitest, eslint, pnpm health, Playwright smoke]
-  G --> ACC[Independent acceptance: HTTP + browser, from the request]
+  OUT --> G[Gate: tsc, vitest, eslint, pnpm health]
+  G --> ACC[Independent acceptance: HTTP tests + stepper workflows, from the request]
 ```
 
 ### Spec v3 = v2 plus three things
@@ -62,7 +62,7 @@ flowchart TB
   S --> W1["web/&lt;Name&gt;List.tsx<br/>PageHeader, Card rows, Badge,<br/>EmptyState, Skeleton, Alert"]
   S --> W2["web/&lt;Name&gt;Form.tsx<br/>TextField, SelectField, Button,<br/>field errors from zod"]
   S --> W3["web/api-&lt;name&gt;.ts<br/>typed client from the zod types"]
-  S --> T["tests: vitest for schemas,<br/>API tests on pglite, Playwright smoke"]
+  S --> T["tests: vitest for schemas,<br/>API tests on pglite,<br/>stepper page objects + actions"]
 ```
 
 Key choices:
@@ -80,6 +80,40 @@ Key choices:
   there, so the result is visible instead of silently missing.
 - **Adapters are versioned.** Each adapter pins its library version (`panel-frame-ui@0.2.5`) and has a test
   that renders every component it uses. A library upgrade that changes props fails that test, not the user.
+
+### Browser checks with the stepper framework
+
+UI acceptance runs on [playwright-stepper-framework](https://github.com/hamilton-sky/playwright-stepper-framework),
+not hand-written Playwright. Its split between *what* (JSON workflows) and *how* (page objects and glue actions)
+matches the split this trial needs: acceptance must come from the request, never from the spec.
+
+```mermaid
+flowchart LR
+  R[Request] --> WF["Stepper JSON workflows<br/>(the what: written from the request,<br/>or drafted with run --task)"]
+  S[Spec v3] --> GEN[Generator]
+  GEN --> APP[Generated app]
+  GEN --> POM["poms/&lt;app&gt;/ page objects<br/>stepper/sites/&lt;app&gt;/ glue actions<br/>(the how: selectors only)"]
+  WF --> RUN[Stepper engine, healing off]
+  POM --> RUN
+  RUN --> APP
+  RUN --> REP[Report: every step proved it happened]
+```
+
+- **The generator also emits the "how".** It knows every page, field and button, so it writes the page objects
+  and glue actions per resource (`items_open_list`, `items_create`, `items_delete`) following
+  `docs/adding-your-app.md`. Page objects only find elements; every assertion lives in the request-based workflow,
+  so the check stays independent of the spec.
+- **Stable selectors.** Every generated control gets a label (panel-frame-ui `TextField` and `SelectField` take
+  `label`) and a `data-testid`, so page objects look up by label first.
+- **Self-healing off in the gate.** On generated code a broken selector is a generator bug, and healing would
+  hide it. Healing stays available for hand-written apps.
+- **Data checks need a Postgres domain.** The stepper's `db` domain is SQLite only, and its HTTP domain is only an
+  example in the docs. Add a `postgres` (or `http`) domain following `stepper/sites/db/`: session, preflight,
+  actions and config in one folder.
+- **Two languages.** The stepper is Python and the generator TypeScript; CI installs both, and the gate calls
+  `python stepper/main.py run <workflow> --ci`.
+- **Both arms use the same flows.** In Phase 4 the plain agent's app gets hand-mapped page objects so the same
+  request-based workflows judge both.
 
 ### Where the output goes
 
@@ -103,7 +137,7 @@ app. Once the output passes sky-brain's own gate there, point the same adapters 
 | --- | --- | --- |
 | 0. Inventory | Read panel-frame-ui's types and sky-brain's helpers (columns.ts, validate.ts, HttpError, a router, a page). Write the adapter manifest: spec concept to library piece. Decide table and checkbox. | Manifest reviewed by you |
 | 1. Backend adapters | zod, drizzle, Express emitters and the shared runtime. Gate: tsc, vitest, API tests on pglite, eslint, jscpd and knip. | The 5 trial tasks pass their 27 HTTP acceptance tests on the new backend |
-| 2. Web adapters | List, form, detail and delete-confirm pages with panel-frame-ui; typed client. Gate adds Playwright smoke and a screenshot per page. | Every page renders in light and dark, forms show zod errors, and a person signs off on the look |
+| 2. Web adapters + stepper gate | List, form, detail and delete-confirm pages with panel-frame-ui; typed client. The generator also emits stepper page objects and glue actions; add a `postgres` domain to the stepper. Gate runs request-based stepper workflows with healing off, plus a screenshot per page. | Every page renders in light and dark, forms show zod errors, the stepper flows pass, and a person signs off on the look |
 | 3. Escape hatches | Hooks, `*.custom.ts`, safe regeneration (custom files untouched; a spec change shows as a clean diff). | A spec change after a custom edit regenerates without losing the edit |
 | 4. Trial on a sky-brain-style feature | Three requests: re-generate an existing sky-brain feature (Identities: `Hats.tsx` plus its API) to compare with the hand-written one, and two new small features. Both workflows, cheap and smart model. | Report with the metrics below |
 
@@ -111,7 +145,7 @@ app. Once the output passes sky-brain's own gate there, point the same adapters 
 
 | Metric | How |
 | --- | --- |
-| Meets the request | HTTP acceptance tests plus Playwright acceptance flows written from the request only |
+| Meets the request | HTTP acceptance tests plus stepper JSON workflows written from the request only |
 | Fits the house stack | Passes sky-brain's own `tsc`, eslint, `pnpm health` and vitest with no edits |
 | Cleanup needed | Lines a reviewer changes before merging; compared with the hand-written Identities feature |
 | Model cost and time | As in the first trial |
