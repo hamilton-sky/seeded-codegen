@@ -1,7 +1,7 @@
 # Emit one Express router per resource with v2's HTTP contract on the database
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 04
 Test first: yes
 Level: 3
@@ -152,6 +152,43 @@ Inputs probed, with the results that held:
 - Filters: `published=yes` gives [], a repeated key uses its first value, and `published[a]` is ignored.
 - Counter: a delta of 1.5 or "5" gives 400. A delta of 1e300 or one past the floor gives 409, and the value is unchanged. An unknown id gives 404 before the body is read.
 - Nested list: an unknown parent gives 404.
+
+The only way through I found is finding 1.
+
+REVIEW: FAIL
+
+## Review findings (round 2, single review)
+
+Review of backend-generator 05 over c586f79..630b0ea. Using git log, END came out as 630b0eab, which is HEAD, so no later commits were left out. I read the ticket as it was at c586f79. I also read the round 1 `## Review findings` (lines 127 onward of the working copy). I did not read `## Answer`.
+
+To probe the change as a hostile caller I ran `npm run build` (it rewrites dist/). I generated the blog, inventory and contacts apps into /tmp/claude-0/-home-claude/091cf26a-39d2-543a-930e-0867d802dc71/scratchpad/r05b/{blog,inv,con} and ran them on ports 4891, 4892 and 4893. The servers are stopped. The generated folders, the run logs and big.json are still there.
+
+SPEC
+- render-express.test.ts checks the routers of the five example specs and that no two per-resource files share a run of 6 or more lines: MET (conductor)
+- All five example specs generate and pass their trial acceptance files (27 tests, 0 failures): MET (conductor)
+- Two concurrent creates with the same unique value give one 201 and one 409 (story 5 acceptance): MET (conductor)
+- scope: OK. map.md and learnings.md are the flow's own notes. Every other changed file is in the ticket's Touches list.
+- test first: OK. src/backend/render-express.test.ts is new and depends on renderRouter, which did not exist before this change. The conductor saw 415b4ed fail. The round 2 tests check for idParam, the reload before a 409, `strict: false` and the NUL refine, and all of these fail without the fix.
+
+QUALITY
+1. major backend-runtime/http.ts (errorHandler), reached through the new `/:id` routes in src/backend/render-express.ts: an id with broken percent-encoding gives a 500, and each request writes a full stack trace to the server log. Reproduced:
+   - `GET /items/%ZZ` gives `{"error":"internal error"} [500]`.
+   - `GET /authors/%ZZ` gives 500.
+   - `DELETE /posts/%E0%A4%A` gives 500.
+   - inv-run.log shows `URIError: Failed to decode param '%ZZ' ... statusCode: 400, status: 400`.
+
+   Express marks this as a 400 caused by the caller. errorHandler misses it because clientBodyStatus requires `expose: true`, which the router's URIError does not set. An unknown path such as `/nothing/%ZZ` still answers 404; the 500 only appears on the parameterised routes this ticket adds. This is the same class of bug as round 1 finding 1: anyone can break the contract with one request and flood the log.
+
+   Fix: in errorHandler, answer 400 (for example "the URL is not valid") for a URIError that carries status 400. Add a unit or acceptance check for `GET /<path>/%ZZ`.
+
+Inputs probed, with the results that held:
+- Ids: a NUL in the id (`%00` on GET, DELETE and the nested list) gives the resource's 404. An unknown id on a counter gives 404 before the body is read.
+- Bodies: `null`, `5`, `"x"` and `[]` give 400 "must be a JSON object". No body gives 400 "name is required". A 200 KB body gives 413. A NUL in a string field or a ref field gives a 400 that names the field.
+- Refs, deletes and uniqueness: a ref to a missing parent gives 400 naming the field and table. Deleting a parent with restrict children gives 409. A duplicate sku gives 409 "sku must be unique", no SQL in any message.
+- PATCH: changing immutable sku gives 400; `null` for a required field gives 400; integer above int32 gives 400; `{}` returns the row unchanged.
+- Counter input: deltas of 1e300, -1e300, 1e999, "1" or `__proto__` give 400 or 409, value unchanged. 20 concurrent `-1` adjusts on quantity 4 gave four 200s and sixteen 409s, ending at 0.
+- Filters: `published=yes`, an empty value, or a bare key gives []. A repeated key uses its first value.
+- Paging: `limit=101`, `-1`, repeated `limit`, `offset=1.5` and an over-large offset give 400. `limit=0` gives 200. The total counts filtered rows.
 
 The only way through I found is finding 1.
 
