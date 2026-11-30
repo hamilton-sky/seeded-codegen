@@ -11,6 +11,10 @@ const EMAIL = String.raw`/^[^\s@]+@[^\s@]+\.[^\s@]+$/`;
 const q = (s: string): string => JSON.stringify(s);
 const err = (message: string): string => `{ error: ${q(message)} }`;
 
+/** Postgres `integer` is 32-bit: a value outside this range would fail in the database instead of with a 400. */
+const INT_MIN = -2147483648;
+const INT_MAX = 2147483647;
+
 /** The base schema of one field: type, then the checks v2 runs, in v2's order. */
 function fieldSchema(f: ModelField): string {
   const n = f.name;
@@ -26,9 +30,15 @@ function fieldSchema(f: ModelField): string {
     case "number":
     case "integer": {
       let s = typed("number", "must be a number");
-      if (f.type === "integer") s += `.int(${err(`${n} must be an integer`)})`;
-      if (f.min !== undefined) s += `.min(${f.min}, ${err(`${n} must be at least ${f.min}`)})`;
-      if (f.max !== undefined) s += `.max(${f.max}, ${err(`${n} must be at most ${f.max}`)})`;
+      let min = f.min;
+      let max = f.max;
+      if (f.type === "integer") {
+        s += `.int(${err(`${n} must be an integer`)})`;
+        min = Math.max(min ?? INT_MIN, INT_MIN);
+        max = Math.min(max ?? INT_MAX, INT_MAX);
+      }
+      if (min !== undefined) s += `.min(${min}, ${err(`${n} must be at least ${min}`)})`;
+      if (max !== undefined) s += `.max(${max}, ${err(`${n} must be at most ${max}`)})`;
       return s;
     }
     case "boolean":

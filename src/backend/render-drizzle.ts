@@ -25,12 +25,13 @@ function checkNames(model: ApiModel): void {
   const consts = new Map<string, string>();
   for (const r of model.resources) {
     const c = tableConst(r.path);
+    if (!/^[A-Za-z_$][\w$]*$/.test(c)) throw new Error(`${r.name}: path "${r.path}" gives "${c}", which is not a valid table name; use single dashes between words and no dash at the end.`);
     if (TAKEN.has(c)) throw new Error(`${r.name}: path "${r.path}" gives the table name "${c}", which the generated schema cannot use; choose another path.`);
     const other = consts.get(c);
     if (other) throw new Error(`${r.name}: path "${r.path}" gives the table name "${c}", the same as ${other}; choose another path.`);
     consts.set(c, r.name);
     for (const f of r.allFields)
-      if (f.name === "createdAt") throw new Error(`${r.name}.createdAt is generated; remove it from fields.`);
+      if (f.name === "id" || f.name === "createdAt") throw new Error(`${r.name}.${f.name} is generated; rename the field or ref that uses it.`);
   }
 }
 

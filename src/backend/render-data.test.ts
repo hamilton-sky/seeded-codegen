@@ -139,3 +139,36 @@ test("a field named createdAt clashes with the generated column and is refused",
   const model = buildApiModel(spec);
   assert.throws(() => renderDrizzle(model.resources[0]!, model), /Note\.createdAt/);
 });
+
+test("a ref or field named id clashes with the generated primary key and is refused", () => {
+  const spec: ApiSpec = {
+    resources: [
+      { name: "Author", path: "authors", fields: [{ name: "name", type: "string" }], refs: [], operations: ["create"], filters: [], counters: [] },
+      { name: "Post", path: "posts", fields: [], refs: [{ resource: "Author", field: "id", onDelete: "restrict" }], operations: ["create"], filters: [], counters: [] },
+    ],
+  };
+  assert.deepEqual(validateApiSpec(spec), [], "the spec schema lets a ref be called id");
+  const model = buildApiModel(spec);
+  assert.throws(() => renderDrizzle(model.resources[1]!, model), /Post\.id is generated/);
+  assert.throws(() => renderSchemaIndex(model), /Post\.id is generated/);
+});
+
+test("a path that does not give a valid table name is refused", () => {
+  for (const path of ["a--b", "posts-"]) {
+    const spec: ApiSpec = { resources: [{ name: "Note", path, fields: [{ name: "title", type: "string" }], refs: [], operations: ["create"], filters: [], counters: [] }] };
+    assert.deepEqual(validateApiSpec(spec), [], `the spec schema allows the path ${path}`);
+    const model = buildApiModel(spec);
+    assert.throws(() => renderDrizzle(model.resources[0]!, model), (e: Error) => e.message.startsWith(`Note: path "${path}"`) && e.message.includes("not a valid table name"), path);
+  }
+});
+
+test("integer fields are held to Postgres integer's range unless the spec is tighter", () => {
+  const zod = renderZod(load("inventory").resources.find((r) => r.name === "Item")!, load("inventory"));
+  assert.ok(zod.includes(`.max(2147483647, { error: "quantity must be at most 2147483647" })`), zod);
+  assert.ok(!zod.includes("-2147483648"), "quantity's own min 0 is kept, not widened");
+  const spec: ApiSpec = { resources: [{ name: "Note", path: "notes", fields: [{ name: "rank", type: "integer", max: 10 }, { name: "score", type: "number" }], refs: [], operations: ["create"], filters: [], counters: [] }] };
+  const model = buildApiModel(spec);
+  const text = renderZod(model.resources[0]!, model);
+  assert.ok(text.includes(`.min(-2147483648, { error: "rank must be at least -2147483648" }).max(10, { error: "rank must be at most 10" })`), text);
+  assert.ok(!/score: .*2147483647/.test(text), "number fields are doublePrecision and get no integer bound");
+});

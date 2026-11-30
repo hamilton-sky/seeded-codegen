@@ -1,7 +1,7 @@
 # Emit the zod schema module and the drizzle table for each resource
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -82,12 +82,14 @@ Start commit: 8a1dfb2551b43013b1a43fd950ec5c8918cac70d. Test-first commit: `test
 - `src/backend/render-zod.ts` (new): `renderZod(r, model)`.
 - `src/backend/render-drizzle.ts` (new): `renderDrizzle(r, model)`, `renderSchemaIndex(model)`.
 - `backend-runtime/columns.ts` (new): `id()`, `createdAt()`.
-- `src/backend/render-data.test.ts` (new): 8 tests.
+- `src/backend/render-data.test.ts` (new): 11 tests (8 first round, 3 for the review findings).
 
 **Proof**
 
 - `npm run build --silent && node --test dist/backend/render-data.test.js` → `# tests 8`, `# pass 8`, `# fail 0`. The tests render all five `examples/http/*.spec.json` (each passes `validateApiSpec` with no errors) and assert: books `isbn: text("isbn").notNull().unique()` and ``check("books_price_min", sql`${t.price} >= 0`)``; inventory `quantity: integer("quantity").notNull().default(0)` and `sku: z.never({ error: "sku cannot be changed" }).optional()` in `updateItemSchema` (and `replaceItemSchema`); blog `authorId: text("author_id").notNull().references(() => authors.id, { onDelete: "restrict" })` and `import { authors } from "./author-schema.ts";` in the post file; contacts `phone: fields.phone.optional()` in all three schemas, `phone: text("phone")` without `.notNull()`, and `.regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, { error: "email must be an email" })`; rendering twice gives equal maps for all five specs. Also: zod files import only `zod`, every local import ends in `.ts`, schema index for blog is author then post.
 - All existing tests: left to the conductor's gate (I ran the check block once: `npm run build --silent && node --test "dist/**/*.test.js"` → `# tests 8`, `# fail 0`, exit 0; this ticket's test file is the only `*.test.js` under `dist/`).
+
+- Round 2 (review fixes), re-run fresh: `npm run build --silent && node --test dist/backend/render-data.test.js` → `# tests 11`, `# pass 11`, `# fail 0`. The three new tests failed before the fix (`Missing expected exception.`, `Missing expected exception: a--b`, and the missing `.max(2147483647, ...)`), then passed. `npm run build --silent && node --test "dist/**/*.test.js"` → exit 0 (the whole Test command is still the conductor's gate).
 
 **Decisions**
 
@@ -133,3 +135,9 @@ Notes: I did not see the ticket's `## Answer`. I ran a read-only `node -e` again
 LEVEL: 3
 
 REVIEW: FAIL
+
+**Review fixes** (round 1)
+
+1. major, ref named `id`: `checkNames` in `src/backend/render-drizzle.ts` now refuses any field in `allFields` (ref fields included) named `id` or `createdAt`, with `<Name>.<field> is generated; rename the field or ref that uses it.` New test: a `Post` ref with `field: "id"` passes `validateApiSpec` but `renderDrizzle` and `renderSchemaIndex` throw `Post.id is generated`.
+2. minor, invalid table const: `checkNames` now requires the table const to match `/^[A-Za-z_$][\w$]*$/` and throws `<Name>: path "<path>" gives "<const>", which is not a valid table name; ...`. New test covers `a--b` and `posts-` (both pass `validateApiSpec`).
+3. minor, int32 range: fixed here rather than deferred. `src/backend/render-zod.ts` clamps every `integer` field to Postgres `integer`'s range: the zod schema gets `.min(max(spec min, -2147483648))` and `.max(min(spec max, 2147483647))`, with v2-style messages (`quantity must be at most 2147483647`). A tighter spec bound is kept as is; `number` fields (doublePrecision) get no bound. The drizzle CHECKs still use only the spec's own min/max. New test asserts inventory `quantity` gets `.min(0, ...)` and `.max(2147483647, ...)`, and a field with only `max: 10` gets `.min(-2147483648, ...).max(10, ...)`. Ticket 05's counter (`delta` added to an integer column) can still overflow in the database; that is 05's to handle (map 22003 or bound the result).
