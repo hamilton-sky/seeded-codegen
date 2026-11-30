@@ -94,14 +94,14 @@ test("inventory: quantity is an integer column with default 0, sku is refused on
   assert.ok(db.includes(`    sku: text("sku").notNull().unique(),`), db);
   const zod = file(files, "src/shared/item.ts");
   assert.ok(zod.includes(`.int({ error: "quantity must be an integer" })`), zod);
-  const refused = `    sku: z.never({ error: "sku cannot be changed" }).optional(),`;
+  const refused = `  sku: z.never({ error: "sku cannot be changed" }).optional(),`;
   assert.ok(block(zod, "updateItemSchema").includes(refused), zod);
   assert.ok(block(zod, "replaceItemSchema").includes(refused), zod);
-  assert.ok(block(zod, "createItemSchema").includes(`    sku: fields.sku,`), zod);
+  assert.ok(block(zod, "createItemSchema").includes(`  sku: fields.sku,`), zod);
   // default: may be left out on create, required on replace, optional on update
-  assert.ok(block(zod, "createItemSchema").includes(`    quantity: fields.quantity.optional(),`), zod);
-  assert.ok(block(zod, "replaceItemSchema").includes(`    quantity: fields.quantity,`), zod);
-  assert.ok(block(zod, "updateItemSchema").includes(`    quantity: fields.quantity.optional(),`), zod);
+  assert.ok(block(zod, "createItemSchema").includes(`  quantity: fields.quantity.optional(),`), zod);
+  assert.ok(block(zod, "replaceItemSchema").includes(`  quantity: fields.quantity,`), zod);
+  assert.ok(block(zod, "updateItemSchema").includes(`  quantity: fields.quantity.optional(),`), zod);
 });
 
 test("blog: posts.author_id references authors.id with restrict, and posts imports the author table", () => {
@@ -112,15 +112,15 @@ test("blog: posts.author_id references authors.id with restrict, and posts impor
   assert.ok(db.includes(`    published: boolean("published").notNull().default(false),`), db);
   const zod = file(files, "src/shared/post.ts");
   assert.ok(zod.includes(`"authorId must not be blank"`), zod);
-  assert.ok(block(zod, "updatePostSchema").includes(`    authorId: fields.authorId.optional(),`), zod);
-  assert.ok(block(zod, "createPostSchema").includes(`    authorId: fields.authorId,`), zod);
+  assert.ok(block(zod, "updatePostSchema").includes(`  authorId: fields.authorId.optional(),`), zod);
+  assert.ok(block(zod, "createPostSchema").includes(`  authorId: fields.authorId,`), zod);
   assert.equal(file(files, "src/db/schema.ts").split("\n").filter((l) => l.startsWith("export ")).join("\n"), `export * from "./author-schema.ts";\nexport * from "./post-schema.ts";`);
 });
 
 test("contacts: phone is optional everywhere, email uses v2's regex", () => {
   const files = renderAll(load("contacts"));
   const zod = file(files, "src/shared/contact.ts");
-  for (const s of ["createContactSchema", "replaceContactSchema", "updateContactSchema"]) assert.ok(block(zod, s).includes(`    phone: fields.phone.optional(),`), `${s}\n${zod}`);
+  for (const s of ["createContactSchema", "replaceContactSchema", "updateContactSchema"]) assert.ok(block(zod, s).includes(`  phone: fields.phone.optional(),`), `${s}\n${zod}`);
   assert.ok(zod.includes(String.raw`.regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, { error: "email must be an email" })`), zod);
   assert.ok(!zod.includes("z.email("));
   // An optional string may be blank, as in v2.

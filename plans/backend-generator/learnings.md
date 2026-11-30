@@ -6,3 +6,4 @@ ticket number. Never edit or delete another line. Keep it short; a human prunes 
 
 - (01) The floor guard compares the ticket up to `## Answer` with the plan: a blank line added before `## Answer` counts as editing the ticket. Start `## Answer` right after the last existing line.
 - (01) Correction to the line above: the floor guard compares the text above `## Answer` with the ticket at the build's start commit (not the plan commit). Keep it byte-identical to `git show <start>:<ticket>` up to `## Answer`, blank line included, apart from Status; check with diff.
+- (03) `import assert from "node:assert/strict"` fails the repo build (commonjs, no esModuleInterop): use `import { strict as assert } from "node:assert"`. Read example specs from tests with `join(__dirname, "..", "..", "examples", "http")`.

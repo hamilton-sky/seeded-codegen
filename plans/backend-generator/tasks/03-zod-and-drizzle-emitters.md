@@ -1,7 +1,7 @@
 # Emit the zod schema module and the drizzle table for each resource
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -72,3 +72,38 @@ exit 0
 - `src/http/generate.ts` (read-only): `buildApiModel`, `ApiModel`, v2's `checkExpr` and messages
 - `src/http/spec.ts` (read-only): field and ref types
 - map.md § Decisions so far: the spike's drizzle-kit output
+## Answer
+
+Start commit: 8a1dfb2551b43013b1a43fd950ec5c8918cac70d. Test-first commit: `test(backend-generator): 03 failing test` (build failed: `Cannot find module './names'`, `'./render-zod'`, `'./render-drizzle'`; Test command exit 2).
+
+**Built**
+
+- `src/backend/names.ts` (new): `kebab`, `snake`, `tableConst`, `tableSqlName`.
+- `src/backend/render-zod.ts` (new): `renderZod(r, model)`.
+- `src/backend/render-drizzle.ts` (new): `renderDrizzle(r, model)`, `renderSchemaIndex(model)`.
+- `backend-runtime/columns.ts` (new): `id()`, `createdAt()`.
+- `src/backend/render-data.test.ts` (new): 8 tests.
+
+**Proof**
+
+- `npm run build --silent && node --test dist/backend/render-data.test.js` → `# tests 8`, `# pass 8`, `# fail 0`. The tests render all five `examples/http/*.spec.json` (each passes `validateApiSpec` with no errors) and assert: books `isbn: text("isbn").notNull().unique()` and ``check("books_price_min", sql`${t.price} >= 0`)``; inventory `quantity: integer("quantity").notNull().default(0)` and `sku: z.never({ error: "sku cannot be changed" }).optional()` in `updateItemSchema` (and `replaceItemSchema`); blog `authorId: text("author_id").notNull().references(() => authors.id, { onDelete: "restrict" })` and `import { authors } from "./author-schema.ts";` in the post file; contacts `phone: fields.phone.optional()` in all three schemas, `phone: text("phone")` without `.notNull()`, and `.regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, { error: "email must be an email" })`; rendering twice gives equal maps for all five specs. Also: zod files import only `zod`, every local import ends in `.ts`, schema index for blog is author then post.
+- All existing tests: left to the conductor's gate (I ran the check block once: `npm run build --silent && node --test "dist/**/*.test.js"` → `# tests 8`, `# fail 0`, exit 0; this ticket's test file is the only `*.test.js` under `dist/`).
+
+**Decisions**
+
+- zod field schemas are built once in a `const fields = { <name>: ... }` object and composed by each mode (`fields.x`, `fields.x.optional()`), so field names never become identifiers (a field called `z`, `delete` or `new` still compiles) and the three schemas stay short.
+- Messages follow v2: a missing key gives `<f> is required`, a wrong type `<f> must be a string` / `must be a number` / `must be true or false`, via zod 4's `{ error: (iss) => iss.input === undefined ? ... : ... }`. Checks use zod 4's `{ error: "..." }` params. Blank check (`.refine((v) => v.trim() !== "", ...)`) comes before the email regex, as v2 checks blank first; it only applies to required fields (and refs), so a `default` string may be blank, as in v2.
+- An immutable field in replace/update is `z.never({ error: "<f> cannot be changed" }).optional()`: may be left out, refused if sent.
+- `kebab`/`snake` put a separator before every capital (`HTTPLog` → `h-t-t-p-log`), which is ugly for acronyms but one-to-one, so two resources never write the same file. `tableConst` is camel case of the path (`blog-posts` → `blogPosts`); it is not one-to-one (`a-1` / `a1`), so `renderDrizzle`/`renderSchemaIndex` throw a message naming the resource when two tables get the same const, when the const is a JS reserved word or a name the schema file imports (`text`, `sql`, `check`, ...), or when a field is named `createdAt` (it would clash with the generated column; `validateApiSpec` only refuses `id`).
+- drizzle imports only the column builders a file uses (sorted), `check`/`sql` only when there is a min/max; the third `pgTable` argument is `(t) => [check(...)]` and is left out when there are no checks.
+- Ref columns: `text(...).notNull().references(() => <parent>.id, { onDelete })` with no `.unique()`/default; required and default fields `.notNull()`.
+
+**Shortcuts taken**
+
+- The rendered text is not type-checked here (no zod/drizzle in the repo); zod 4's `{ error }` params, `.int()` on `z.number()` and `z.never().optional()` are written from zod 4's documented API. Ticket 04's strict `tsc` is the first real check; fix there if it complains.
+- The reserved-word list is the ECMAScript one plus strict-mode words, written out by hand; enough for path names matching `^[a-z][a-z0-9-]*$`.
+
+**For later tickets**
+
+- 04: the per-resource files are `src/shared/<kebab>.ts` and `src/db/<kebab>-schema.ts` from `kebab(r.name)`; schema files import `./columns.ts`, so `backend-runtime/columns.ts` must land at `src/db/columns.ts`. Each schema file exports the table const `tableConst(r.path)` and the row type `<Name>`; each zod file exports `create|replace|update<Name>Schema` and `Create|Replace|Update<Name>`. `renderDrizzle`/`renderSchemaIndex` can throw (naming clashes): the CLI should report that like a spec error.
+- 05: an unset optional field is absent from the parsed body; for `PUT` the router must set it to `null` itself (the replace schema lets it be left out). The default field of create is left out of the parsed object, so the insert lets the database fill it. The first zod issue's message is the v2 message.
