@@ -5,7 +5,6 @@ Status: open
 Blocked by: —
 Test first: yes
 Level: 3
-Acceptance: npm run build --silent && node --test plans/ui-generator/acceptance/story_1_generate_a_whole_app_and_open_it_on_one_port.test.mjs
 Touches: vendor/panel-frame-ui/, web-runtime/, src/web/, src/backend/build.ts, src/backend/build.test.ts, src/backend/render.ts, src/backend/render.test.ts, src/backend/render-express.ts, src/backend/render-express.test.ts, src/backend/render-tests.ts, src/backend/render-tests.test.ts
 
 The pipeline for the UI, end to end, with only the app shell as UI (pages come in ticket 02). Level 3:
