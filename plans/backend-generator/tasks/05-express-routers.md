@@ -1,7 +1,7 @@
 # Emit one Express router per resource with v2's HTTP contract on the database
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 04
 Test first: yes
 Level: 3
@@ -195,6 +195,37 @@ Inputs probed, with the results that held:
 - Counter input: deltas of 1e300, -1e300, 1e999, "1" or `__proto__` give 400 or 409, value unchanged. 20 concurrent `-1` adjusts on quantity 4 gave four 200s and sixteen 409s, ending at 0.
 - Filters: `published=yes`, an empty value, or a bare key gives []. A repeated key uses its first value.
 - Paging: `limit=101`, `-1`, repeated `limit`, `offset=1.5` and an over-large offset give 400. `limit=0` gives 200. The total counts filtered rows.
+
+The only way through I found is finding 1.
+
+REVIEW: FAIL
+
+## Review findings (round 3, single review)
+
+Review of backend-generator 05 over c586f79..a87b12e. END is a87b12e, which is HEAD, so there are no later commits I left out. I read the ticket as it stood at c586f79 and the round 1 and round 2 `## Review findings` sections, and I did not read `## Answer`. To probe as a hostile caller I did two things:
+- I ran the repo's current `backend-runtime/http.ts` through an inline express app using the express 5.3.0 install in /tmp/claude-0/-home-claude/091cf26a-39d2-543a-930e-0867d802dc71/scratchpad/r05b/inv.
+- I ran the round 2 generated inventory app on port 4993 with an in-memory database. It is stopped now. It left one file: /tmp/claude-0/-home-claude/091cf26a-39d2-543a-930e-0867d802dc71/scratchpad/r05b/inv-err-r4.log.
+
+SPEC
+- render-express.test.ts checks the routers of the five example specs (only declared routes, blog `/authors/:id/posts`, inventory `POST /:id/adjust` with a conditional update) and that no per-resource files share a run of 6 or more lines: MET (conductor)
+- All five example specs generate and pass their trial acceptance files (27 tests, 0 failures): MET (conductor)
+- Two concurrent creates with the same unique value give one 201 and one 409 (story 5 acceptance): MET (conductor)
+- scope: OK. plans/backend-generator/map.md and learnings.md are the flow's own notes. Every other changed file is in Touches.
+- test first: OK. src/backend/render-express.test.ts is new and depends on renderRouter, which did not exist at the base. The conductor saw 415b4ed fail. The round 3 test feeds a URIError with status 400 into errorHandler and expects 400 with nothing logged. It would fail without the new isBadUrlParam branch.
+
+QUALITY
+1. major backend-runtime/http.ts (errorHandler), reached through the create, replace and update routes in src/backend/render-express.ts for any field with `unique`:
+   - Problem: a long value in a unique text field makes Postgres raise 54000 ("index row size ... exceeds btree version 4 maximum 2704"). The app answers `{"error":"internal error"}` [500] and logs the full driver error, including every param, which can be up to about 100 KB per request.
+   - Reproduced: `POST /items` with `sku` of 3,000, 20,000 and 90,000 random hex characters gave 500 each time. inv-err-r4.log shows `code: '54000'` three times.
+   - Why it matters: the spec gives callers no length limit, and v2 would answer 201. Anyone can break the contract and flood the log with one request. This is the same class of bug as the NUL (round 1) and %ZZ (round 2) findings.
+   - Fix: map 54000 to a 400 in DB_STATUS/dbMessage (for example "<field> is too long"). Better still, also give the zod schema of unique string fields a max length (about 2,000 bytes) so the 400 comes before the query. Add a test.
+2. minor backend-runtime/list.ts (parseFilter): a number filter written `-0` or `1e3` never matches, because `String(n) !== text`. This is deliberate and documented, but check it matches v2 if v2 compares parsed values.
+
+Inputs probed:
+- URL params: `GET /items/%ZZ`, `/items/%E0%A4%A` and `POST /items/%ZZ/adjust` now give 400 "the URL is not valid", so the round 2 finding is fixed. `/items/a%00` gives 404 "Item not found". `/nothing/%ZZ` gives 404.
+- Counter body: `null` gives 400 "the body must be a JSON object". `{"by":2}` is accepted.
+- Unique string field: a value over about 2.7 KB gives 500 (finding 1).
+- From reading the code: ids are text, so a non-UUID id gives 404. Counter bounds are clamped to int32, and the update is a single conditional statement. Filters and paging read only own keys and reject repeated or non-digit values. DB messages take only regex-checked identifiers from the driver's detail. FKs are only restrict or cascade, so a 23503 cannot come from a delete.
 
 The only way through I found is finding 1.
 
