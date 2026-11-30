@@ -8,6 +8,7 @@ Level: 2
 Builder: backend
 Acceptance: npm run build --silent && node --test plans/backend-generator/acceptance/story_3_generate_a_house_stack_backend_with_one_command.test.mjs
 Touches: src/backend/render-tests.ts, src/backend/render-tests.test.ts
+Floor: allow suppress (only `render-tests.test.ts` names the markers, in a regex that forbids them in `render-tests.ts` and its output; neither of those may hold one)
 
 Grow `renderTests(model)` in `src/backend/render-tests.ts` (new in ticket 04) into the generated app's own
 gate, as v2's `renderTests` in `src/http/generate.ts` does for v2: the CLI already runs `node --test test/`,
