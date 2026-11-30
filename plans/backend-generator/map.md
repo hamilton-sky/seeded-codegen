@@ -71,3 +71,4 @@ Facts the plan relies on, checked before planning:
 - 06 (round 3) — no code change: the test regex naming the suppression markers is allowed by the repaired plan's `Floor: allow suppress` line; floor guard clean with the plan read from 6dbdcad.
 - 07 (round 2) — targets/README.md no longer says the accept script does not exist; package.json's accept:backend is covered by the plan's Floor: allow config.
 - 08 — acceptance on 7cae348: accept:backend 27 passed, 0 failed; v2 todos CLI ok with src/http unchanged; gate and 64 unit tests pass; no code changed.
+- 08 (round 2) — no code change: removed the blank line before ## Answer that the floor guard read as a frozen-text edit; bar re-run green (27 passed, gate, 64 unit tests).

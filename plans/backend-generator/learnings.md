@@ -17,3 +17,4 @@ ticket number. Never edit or delete another line. Keep it short; a human prunes 
 - (07) A `node --test` child started from inside another `node --test` run inherits `NODE_TEST_CONTEXT` and prints no TAP summary (`# pass` is missing). Drop that variable from the child env before you parse its TAP.
 - (06) Run the floor guard yourself with the repaired plan as its fourth argument: `python3 scripts/floor-guard.py <feature> NN <start> <plan-repair-commit>`; without it the ticket and its Floor line are read at the start commit and plan repairs show as ticket edits.
 - (07) When the last plan repair is older than your start commit, run the floor guard without the fourth argument: with it, tickets resolved since that repair (here 06) show as ticket edits.
+- (08) When the ticket has no `## Answer` yet, do not leave a blank line before the one you append: the floor guard counts everything above `## Answer` (blank lines included) as frozen ticket text.

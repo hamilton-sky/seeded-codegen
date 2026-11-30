@@ -1,7 +1,7 @@
 # Acceptance: run the bar end to end and confirm v2 still works
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 06, 07
 Test first: no
 Level: 1
@@ -46,23 +46,23 @@ exit 0
 
 - map.md § Destination (the bar)
 - spec.md § Goal and the bar, § Migration and compatibility
-
 ## Answer
 
 Start commit: 7cae3486b656166941ca5a988722a62a1a733769. Acceptance-only ticket: no code changed.
+Round 2 started at 9550cda.
 
 **Built**
 
-- Nothing. Only this ticket's Status and Answer, and one line in `map.md`.
+- Nothing. Only this ticket's Status and Answer, and lines appended to `map.md` and `learnings.md`.
 
-**Proof** (all run fresh in this session, on a clean tree at 7cae348)
+**Proof** (all run fresh in round 2, on a clean tree at 9550cda)
 
 - `npm run accept:backend`: printed `blog: 5 passed, 0 failed`, `books: 6 passed, 0 failed`,
   `contacts: 5 passed, 0 failed`, `inventory: 5 passed, 0 failed`, `todo: 6 passed, 0 failed`, then
   `27 passed, 0 failed`, exit 0. Every generation passed the CLI's strict `tsc` step; the script counts a CLI
   exit 3 as failed, and nothing failed.
 - `npm run build --silent && node dist/http/build.js examples/http/todos.spec.json "$(mktemp -d)"`: printed
-  `ok: 1 resources, strict tsc clean, generated tests passed -> /tmp/tmp.WCVkJ9JjEV`, exit 0.
+  `ok: 1 resources, strict tsc clean, generated tests passed -> /tmp/tmp.tVK0FWx8cJ`, exit 0.
   `git diff --quiet HEAD -- src/http trial/run-seeded.mjs` exited 0.
 - `npm run gate`: `1000 seed specs + 1 model-filled specs: valid, deterministic, strict tsc clean, 1001
   generated test files passed`, exit 0.
@@ -76,6 +76,15 @@ Start commit: 7cae3486b656166941ca5a988722a62a1a733769. Acceptance-only ticket: 
 **Shortcuts taken**
 
 - none
+
+**Review fixes**
+
+- floor guard, ticket-edit "text outside the Status line and the Answer was changed": reproduced with
+  `python3 scripts/floor-guard.py backend-generator 08 7cae348` (exit 1). Cause: the ticket at 7cae348 ended
+  with the Reference list and had no `## Answer` heading; round 1 appended a blank line and then `## Answer`,
+  so the blank line fell before the Answer and counted as a change to the frozen text. Fix: removed that blank
+  line so `## Answer` follows the Reference list directly. Checked with the guard's own `frozen()` that the
+  ticket's frozen text now equals the one at 7cae348 (`True`).
 
 **For later tickets**
 
