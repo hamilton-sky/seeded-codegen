@@ -21,9 +21,13 @@ on real libraries: Express, zod and drizzle on the backend, and React 19 with `p
 still writes only the spec. The aim is correct, reviewable code across many different requests and
 projects, checked in `targets/`.
 
-The spec and typed model are language-neutral. TypeScript comes first because sky-brain is TypeScript;
-a Python backend (FastAPI, Pydantic, SQLAlchemy and Alembic) follows as a second set of adapters from the
-same spec, and the same React frontend talks to either.
+The spec and typed model are language-neutral, so one spec can produce **two backends**:
+
+- **TypeScript backend first**: Express, zod and drizzle (with migrations). Built in Phase 1.
+- **Python backend second**: FastAPI, Pydantic, SQLAlchemy and Alembic. Built in Phase 5.
+
+Each target picks which backend to generate. The UI is always React + panel-frame-ui and talks to either
+backend, because both expose the same HTTP API.
 
 ## The first library set (as sky-brain uses it)
 
