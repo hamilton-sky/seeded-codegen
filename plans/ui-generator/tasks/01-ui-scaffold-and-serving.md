@@ -1,7 +1,7 @@
 # Add the --ui flag: vendored panel-frame-ui, the app shell, Vite build and static serving
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -221,3 +221,48 @@ Round 2 (floor guard fix) started at `f2cc2d4`; its failing test committed alone
 floor guard: the diff weakens the bar instead of meeting it
 empty-catch: src/web/render.ts: } catch {}
 if a finding is intended, the ticket needs a line like: Floor: allow <category>
+
+## Review findings (round 2, acceptance tests)
+
+the acceptance tests this ticket's `Acceptance:` line maps to it fail: `npm run build --silent && node --test plans/ui-generator/acceptance/story_1_generate_a_whole_app_and_open_it_on_one_port.test.mjs`. the tester wrote them from spec.md, so make them pass; you cannot change them. if one asks for something spec.md does not say, add `## Ask: po` naming the test and the spec line, and stop. the last lines:
+
+  ...
+# Subtest: the app installs panel-frame-ui from the tarball the CLI copied into <outDir>/vendor/
+ok 9 - the app installs panel-frame-ui from the tarball the CLI copied into <outDir>/vendor/
+  ---
+  duration_ms: 1.641859
+  type: 'test'
+  ...
+# Subtest: PFU_TARBALL pointing at a changed copy: exit 2, a "- " line naming the expected and actual sha256, nothing written
+ok 10 - PFU_TARBALL pointing at a changed copy: exit 2, a "- " line naming the expected and actual sha256, nothing written
+  ---
+  duration_ms: 39.224886
+  type: 'test'
+  ...
+# Subtest: --ui with a name that is not ^[a-z][a-z0-9]*$ exits 2 with a message
+ok 11 - --ui with a name that is not ^[a-z][a-z0-9]*$ exits 2 with a message
+  ---
+  duration_ms: 58.956947
+  type: 'test'
+  ...
+# Subtest: --ui with a reserved stepper name exits 2 with a message
+ok 12 - --ui with a reserved stepper name exits 2 with a message
+  ---
+  duration_ms: 92.635142
+  type: 'test'
+  ...
+# Subtest: --ui with a spec that has a resource whose path is "ui" exits 2 with a message
+ok 13 - --ui with a spec that has a resource whose path is "ui" exits 2 with a message
+  ---
+  duration_ms: 33.977335
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 12
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 33330.780385
