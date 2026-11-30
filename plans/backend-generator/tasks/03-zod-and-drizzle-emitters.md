@@ -1,7 +1,7 @@
 # Emit the zod schema module and the drizzle table for each resource
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -107,3 +107,29 @@ Start commit: 8a1dfb2551b43013b1a43fd950ec5c8918cac70d. Test-first commit: `test
 
 - 04: the per-resource files are `src/shared/<kebab>.ts` and `src/db/<kebab>-schema.ts` from `kebab(r.name)`; schema files import `./columns.ts`, so `backend-runtime/columns.ts` must land at `src/db/columns.ts`. Each schema file exports the table const `tableConst(r.path)` and the row type `<Name>`; each zod file exports `create|replace|update<Name>Schema` and `Create|Replace|Update<Name>`. `renderDrizzle`/`renderSchemaIndex` can throw (naming clashes): the CLI should report that like a spec error.
 - 05: an unset optional field is absent from the parsed body; for `PUT` the router must set it to `null` itself (the replace schema lets it be left out). The default field of create is left out of the parsed object, so the insert lets the database fill it. The first zod issue's message is the v2 message.
+
+## Review findings (round 1, single review)
+
+SPEC
+- `src/backend/render-data.test.ts` renders the five examples through validateApiSpec, buildApiModel, renderZod, renderDrizzle and renderSchemaIndex, and asserts the listed facts: MET (conductor). The conductor ran `node --test dist/backend/render-data.test.js` and it passed. I also read the test myself. It asserts every listed point: books `isbn` `.unique()` and `books_price_min` `>= 0`; inventory `integer("quantity").notNull().default(0)` and `sku` as `z.never(...)` in update; blog `.references(() => authors.id, { onDelete: "restrict" })` and the `./author-schema.ts` import; contacts `phone` optional and v2's email regex; two renders give the same text. Rendering inventory from the existing dist gives the expected text.
+- All existing tests pass (`npm run build && node --test "dist/**/*.test.js"` exits 0): MET (conductor).
+- Acceptance tests: 66 of 74 fail. They call `dist/backend/build.js` (tickets 04 and later). None of them tests the ticket 03 renderers directly, so this does not count against the ticket.
+- scope: OK. The changes are names.ts, render-zod.ts, render-drizzle.ts, backend-runtime/columns.ts, render-data.test.ts and the flow's own map.md and learnings.md lines. `$END` is 195ab05, which is HEAD, so there are no later commits left out.
+- test first: OK. Commit 56ab169 adds only `src/backend/render-data.test.ts`. It imports modules that did not exist yet, so the build fails without the production change, and the conductor saw it fail.
+
+QUALITY
+Level 3 probe. Inputs I tried:
+- Spec inputs: resource name, path, field name, ref field, min/max and default values.
+- Request body (create, replace and update) sent through the generated zod schemas: unknown keys, `id`/`createdAt` in the body, null, missing keys, immutable keys, blank strings, non-integers, values outside the bounds.
+
+The body side holds. Unknown keys, including `id` and `createdAt`, are stripped. Immutable fields are `z.never().optional()` on replace and update. Blank required strings fail the refine check. Defaults and numbers are put into the generated text with JSON.stringify or as JSON numbers, so they cannot break out of the generated code. The field-name pattern `^[a-z][A-Za-z0-9]*$` rules out `__proto__`. The two findings below come from spec inputs.
+
+1. major /home/claude/seeded-codegen/src/backend/render-drizzle.ts: a ref whose `field` is `"id"` passes `validateApiSpec`. spec.ts refuses `id` only in `fields`, not in `refs[].field`. `checkNames` refuses only `createdAt`. I rendered a spec with this ref and got a table object with the key `id` twice: `id: id(),` and then `id: text("id").notNull().references(...)`. Under Node type stripping the second key wins: the table loses its primary key and its UUID default; the zod create schema requires `id` from the request body, so the caller picks the row's id. tsc would catch the duplicate key (TS1117), but only if ticket 04's type-check gates generation. Fix: in `checkNames`, refuse any field in `allFields` named `id` (or any other generated column name), as it already does for `createdAt`, and add a test like the existing createdAt one.
+2. minor /home/claude/seeded-codegen/src/backend/render-drizzle.ts and /home/claude/seeded-codegen/src/backend/names.ts: `tableConst` turns spec-valid paths into invalid identifiers. The path pattern `^[a-z][a-z0-9-]*$` allows `a--b` and `posts-`. I rendered `a--b` and got `export const a-B = pgTable(...)`, plus `import { a-B } ...` in the child file. Fix: in `checkNames`, require `/^[A-Za-z_$][\w$]*$/` for the table const and throw with the resource's name if it fails.
+3. minor /home/claude/seeded-codegen/src/backend/render-zod.ts: `integer` fields have no 32-bit bound, so a value like 3000000000 passes zod and then hits Postgres `integer` as error 22003. That error is not mapped, so the caller gets a 500. Fix: either add an int32 bound in zod or map 22003 to 400 in ticket 05; put it in followups.
+
+Notes: I did not see the ticket's `## Answer`. I ran a read-only `node -e` against the existing dist, and it left no files behind.
+
+LEVEL: 3
+
+REVIEW: FAIL
