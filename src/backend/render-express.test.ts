@@ -252,3 +252,22 @@ test("every string field's schema refuses a NUL character with a 400 naming the 
     }
   }
 });
+
+test("the error handler answers 400, not 500, for a URL param the router cannot decode (GET /items/%ZZ)", () => {
+  // backend-runtime/http.ts is copied as is into every app; node strips its types, and it imports only types from express.
+  const http = require(join(__dirname, "..", "..", "backend-runtime", "http.ts")) as { errorHandler: (err: unknown, req: unknown, res: unknown, next: (e?: unknown) => void) => void };
+  // What express's router passes on for a broken percent-encoding: a URIError with status 400 and no expose flag.
+  const err = Object.assign(new URIError("Failed to decode param '%ZZ'"), { status: 400 });
+  const sent: { status?: number; body?: unknown } = {};
+  const res = { headersSent: false, status(s: number) { sent.status = s; return res; }, json(b: unknown) { sent.body = b; return res; } };
+  const logged: unknown[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => void logged.push(args);
+  try {
+    http.errorHandler(err, {}, res, (e) => assert.fail(`next was called with ${String(e)}`));
+  } finally {
+    console.error = original;
+  }
+  assert.deepEqual(sent, { status: 400, body: { error: "the URL is not valid" } });
+  assert.deepEqual(logged, [], "nothing is logged for a caller's bad URL");
+});
