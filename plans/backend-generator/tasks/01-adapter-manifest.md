@@ -1,7 +1,7 @@
 # Write the adapter manifest: spec concept to zod, drizzle, Express and panel-frame-ui pieces
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: no
 Level: 1
@@ -84,6 +84,12 @@ exit 0
 **For later tickets**
 - 03/05: the manifest is the agreed map; if an emitter has to differ (e.g. the exact zod for immutable or the blank-string rule), update the manifest row in the same ticket only if its Touches allows, otherwise say so in the Answer.
 - 07: acceptance story 1 test 5 waits for the README link to `docs/adapter-manifest.md`.
+
+## Review findings (round 1, floor guard)
+
+floor guard: the diff weakens the bar instead of meeting it
+ticket-edit: plans/backend-generator/tasks/01-adapter-manifest.md: text outside the Status line and the Answer was changed
+if a finding is intended, the ticket needs a line like: Floor: allow <category>
 
 ## Review findings (round 1, floor guard)
 
