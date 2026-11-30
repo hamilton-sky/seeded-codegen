@@ -35,30 +35,6 @@ export function uiSpecErrors(model: ApiModel): string[] {
   return model.resources.filter((r) => r.path === "ui").map((r) => `${r.name}: path "ui" is where --ui serves the UI; choose another path.`);
 }
 
-/** What `getThemeBootstrapScript({ type: "localStorage", key: "panel-frame-theme" })` returns in panel-frame-ui at
- * e7c7820; the app's component test checks it against the installed package. */
-export const THEME_BOOTSTRAP = `(() => {
-  const config = {"initialTheme":"system","persistence":{"type":"localStorage","key":"panel-frame-theme"},"systemMode":"system"};
-  const valid = ["system", "light", "dark"];
-  let choice = config.initialTheme;
-  try {
-    if (config.persistence.type === "localStorage") {
-      const stored = localStorage.getItem(config.persistence.key);
-      if (stored && valid.includes(stored)) choice = stored;
-    } else if (config.persistence.type === "cookie") {
-      const prefix = encodeURIComponent(config.persistence.name) + "=";
-      const entry = document.cookie.split(";").map((item) => item.trim()).find((item) => item.startsWith(prefix));
-      const stored = entry ? decodeURIComponent(entry.slice(prefix.length)) : null;
-      if (stored && valid.includes(stored)) choice = stored;
-    }
-  } catch {}
-  let applied = choice;
-  if (choice === "system" && config.systemMode === "resolved") {
-    applied = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  }
-  document.documentElement.dataset.theme = applied;
-})();`;
-
 const q = (s: string): string => JSON.stringify(s);
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 const sorted = (o: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
@@ -99,12 +75,21 @@ const TSCONFIG_WEB = {
 
 const VITE_CONFIG = `${HEADER}
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { getThemeBootstrapScript } from "panel-frame-ui";
+import { defineConfig, type Plugin } from "vite";
+
+/** Inlines panel-frame-ui's theme bootstrap in index.html's <head>, so the stored theme applies before paint. */
+const themeBootstrap = (): Plugin => ({
+  name: "theme-bootstrap",
+  transformIndexHtml: () => [
+    { tag: "script", children: getThemeBootstrapScript({ type: "localStorage", key: "panel-frame-theme" }), injectTo: "head" },
+  ],
+});
 
 export default defineConfig({
   root: "src/web",
   base: "/ui/",
-  plugins: [react()],
+  plugins: [react(), themeBootstrap()],
   build: { outDir: "../../dist/web", emptyOutDir: true },
 });
 `;
@@ -116,7 +101,6 @@ function indexHtml(name: string): string {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>${name}</title>
-    <script>${THEME_BOOTSTRAP}</script>
   </head>
   <body>
     <div id="root"></div>
@@ -181,8 +165,8 @@ createRoot(root).render(
 
 /**
  * test/ui-components.test.ts: renders, with react-dom/server, each panel-frame-ui component the web code imports
- * with the props it passes, and checks the labels and data-testid values come out; and checks index.html inlines
- * the installed package's theme bootstrap. Plain .ts with createElement: Node's type stripping cannot run JSX.
+ * with the props it passes, and checks the labels and data-testid values come out; and checks the built index.html
+ * inlines the installed package's theme bootstrap. Plain .ts with createElement: Node's type stripping cannot run JSX.
  */
 function componentTest(model: ApiModel, name: string): string {
   return `${HEADER}
@@ -233,8 +217,8 @@ for (const c of PFU_COMPONENTS) {
   });
 }
 
-test("index.html runs panel-frame-ui's theme bootstrap inline, before paint", () => {
-  const html = readFileSync(new URL("../src/web/index.html", import.meta.url), "utf8");
+test("the built index.html runs panel-frame-ui's theme bootstrap inline, before paint", () => {
+  const html = readFileSync(new URL("../dist/web/index.html", import.meta.url), "utf8");
   const script = \`<script>\${getThemeBootstrapScript({ type: "localStorage", key: "panel-frame-theme" })}</script>\`;
   assert.ok(html.includes(script), \`index.html should hold:\\n\${script}\`);
   assert.ok(html.indexOf(script) < html.indexOf("</head>"));

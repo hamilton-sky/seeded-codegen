@@ -1,7 +1,7 @@
 # Add the --ui flag: vendored panel-frame-ui, the app shell, Vite build and static serving
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -109,6 +109,7 @@ needs the panel-frame-ui clone at /home/claude/upstream-pfu with its node_module
 ## Answer
 
 Work started at commit `1ed3c0df890b968f7be4646a2f7b2f280230b837`; failing tests committed alone as `8ba76ac`.
+Round 2 (floor guard fix) started at `f2cc2d4`; its failing test committed alone as `0bc3f87`.
 
 **Built**
 
@@ -120,8 +121,8 @@ Work started at commit `1ed3c0df890b968f7be4646a2f7b2f280230b837`; failing tests
 - `vendor/panel-frame-ui/panel-frame-ui-0.2.5-e7c7820.tgz` (new, 31275 bytes, sha256
   `cc558a474882f61f53e08477ecdc418335c15654ffdae9f4cedc2e03d4eb92a5`).
 - `src/web/vendor.ts` (new): `PFU_TARBALL_NAME`, `PFU_SHA256`, `REPO_PFU_TARBALL`, `readPfuTarball(path)`.
-- `src/web/render.ts` (new): `renderWeb(model, name)`, `uiNameErrors`, `uiSpecErrors`, `RESERVED_UI_NAMES`,
-  `THEME_BOOTSTRAP`. Renders `package.json`, `tsconfig.json` (Phase 1's + `exclude: ["src/web"]`),
+- `src/web/render.ts` (new): `renderWeb(model, name)`, `uiNameErrors`, `uiSpecErrors`, `RESERVED_UI_NAMES`.
+  Renders `package.json`, `tsconfig.json` (Phase 1's + `exclude: ["src/web"]`),
   `tsconfig.web.json`, `vite.config.ts`, `src/web/index.html`, `src/web/main.tsx`, `src/server/app.ts`
   (`renderApp(model, { ui: true })`), `test/app.test.ts` (`renderTests(model, { ui: true })`),
   `test/ui-components.test.ts`, and copies `web-runtime/server/*.ts` → `src/server/`, `web-runtime/test/*.ts` → `test/`.
@@ -165,11 +166,16 @@ Work started at commit `1ed3c0df890b968f7be4646a2f7b2f280230b837`; failing tests
 
 **Decisions**
 
-- The bootstrap script is inlined literally in the generated `src/web/index.html` (constant `THEME_BOOTSTRAP`,
-  copied from the e7c7820 output), and the app's `test/ui-components.test.ts` asserts it equals the installed
-  package's `getThemeBootstrapScript({ type: "localStorage", key: "panel-frame-theme" })`, so a drift fails the gate.
-  Rejected: a vite `transformIndexHtml` plugin importing panel-frame-ui in the config (the HTML source would not
-  hold the script).
+- The theme bootstrap (round 2, replacing round 1's copied constant): the generated `vite.config.ts` has a small
+  `themeBootstrap()` plugin whose `transformIndexHtml` injects `<script>` +
+  `getThemeBootstrapScript({ type: "localStorage", key: "panel-frame-theme" })` (imported from the installed
+  panel-frame-ui) into `<head>` (`injectTo: "head"`). So the served `dist/web/index.html` runs it inline in
+  `<head>`, before paint, and it can never drift from the package. The source `src/web/index.html` no longer holds
+  the script. The app's `test/ui-components.test.ts` checks the built `dist/web/index.html` holds it before `</head>`
+  (the gate runs `vite build` before the generated tests). Rejected: keeping a copy of upstream's script text in the
+  generator (it contains upstream's `catch {}`, which the floor guard rightly reads as an empty catch, and it drifts);
+  extracting and running `dist/theme-bootstrap.js` from the tarball at generation time (a tar reader and code
+  evaluation in the generator for one string).
 - `PFU_COMPONENTS` entries are `{ name, element, expect }`; the repo test treats a capitalised import from
   `panel-frame-ui` as a component (hooks `use*` and `getThemeBootstrapScript` are not).
 - The CLI now refuses unknown extra arguments with the usage line (exit 1); before, extra arguments were ignored.
@@ -183,8 +189,6 @@ Work started at commit `1ed3c0df890b968f7be4646a2f7b2f280230b837`; failing tests
 
 **Shortcuts taken**
 
-- `THEME_BOOTSTRAP` is a copied string: it stops working when the tarball changes version; the app's
-  component test catches that at the gate, then update the constant.
 - `pack.mjs --check` reads the pin from `src/web/vendor.ts` with a regex; it breaks if that line's shape changes.
 
 **For later tickets**
@@ -196,6 +200,21 @@ Work started at commit `1ed3c0df890b968f7be4646a2f7b2f280230b837`; failing tests
 - Ticket 02/04: the Story 1 acceptance test "writes the backend, the UI and the stepper site" still needs
   `ui-pages.json` and `stepper-site/`.
 - The generated app test with `--ui` hits `fetch(base + "/")` only through `rootTests`; `POST /` tests are unchanged.
+- The theme bootstrap is in the built HTML only (vite plugin in `vite.config.ts`), not in `src/web/index.html`.
+
+**Review fixes**
+
+- Round 1, floor guard, `empty-catch: src/web/render.ts: } catch {}`: the line was inside `THEME_BOOTSTRAP`, a
+  verbatim copy of panel-frame-ui's bootstrap output (upstream's own `catch {}` around `localStorage`), not a
+  catch in our code. Fixed by removing the copy: `THEME_BOOTSTRAP` is gone and `vite.config.ts` asks the installed
+  package for the script at build time (see Decisions). `grep -rn "catch" src/web web-runtime` now finds nothing.
+  Proof after the fix: `node --test dist/backend/build.test.js dist/backend/render-express.test.js
+  dist/backend/render-tests.test.js dist/backend/render.test.js dist/web/render.test.js` → `# pass 96`, `# fail 0`;
+  the check block's `node --test "dist/**/*.test.js"` → `# pass 107`, `# fail 0`; `--ui todo` → `ok: 1 resources,
+  UI "todo" built, strict tsc clean (server and web), generated tests passed` (17 s), and in that app
+  `node --test "test/**/*.test.ts"` → 23 pass, 0 fail, including `the built index.html runs panel-frame-ui's theme
+  bootstrap inline, before paint`; `--ui shared` → exit 2; `npm run accept:backend` → `27 passed, 0 failed`;
+  `pack.mjs --check` → `tarball matches cc558a47...92a5`; Story 1 acceptance still 12 pass, 1 fail (tickets 02/04).
 
 ## Review findings (round 1, floor guard)
 
