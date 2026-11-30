@@ -1,0 +1,29 @@
+{ "resources": [
+  { "name": "Team", "path": "teams",
+    "fields": [
+      { "name": "name", "type": "string", "unique": true },
+      { "name": "code", "type": "string", "immutable": true },
+      { "name": "notes", "type": "string", "optional": true },
+      { "name": "active", "type": "boolean", "default": true }
+    ],
+    "refs": [], "operations": ["create","list","get","update","delete"], "filters": ["active"],
+    "paginate": { "defaultLimit": 2, "maxLimit": 2 }, "counters": [] },
+  { "name": "Player", "path": "players",
+    "fields": [
+      { "name": "name", "type": "string" },
+      { "name": "email", "type": "string", "format": "email" },
+      { "name": "age", "type": "integer", "min": 10, "max": 99 },
+      { "name": "height", "type": "number" },
+      { "name": "goals", "type": "integer", "default": 0 }
+    ],
+    "refs": [ { "resource": "Team", "field": "teamId", "onDelete": "restrict", "nestedList": true } ],
+    "operations": ["create","list","get","replace","delete"],
+    "filters": ["name"],
+    "counters": [ { "action": "score", "field": "goals", "input": "by", "floor": 0 } ] },
+  { "name": "Memo", "path": "memos",
+    "fields": [ { "name": "text", "type": "string" } ],
+    "refs": [], "operations": ["create","list"], "filters": [], "counters": [] },
+  { "name": "Secret", "path": "secrets",
+    "fields": [ { "name": "label", "type": "string" } ],
+    "refs": [], "operations": ["create","get","delete"], "filters": [], "counters": [] }
+] }

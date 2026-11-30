@@ -1,0 +1,1 @@
+{ "resources": [ { "name": "Page", "path": "ui", "fields": [ { "name": "title", "type": "string" } ], "refs": [], "operations": ["create","list","get","delete"], "filters": [], "counters": [] } ] }
