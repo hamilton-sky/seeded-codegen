@@ -1,7 +1,7 @@
 # Write the adapter manifest: spec concept to zod, drizzle, Express and panel-frame-ui pieces
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: no
 Level: 1
@@ -55,6 +55,7 @@ exit 0
 - spec.md § Story 1, § Design, § Decisions, § Interfaces
 - `docs/PLAN-house-stack.md` (read-only): the library table and the "Spec concept | Component" table
 - `src/http/spec.ts` (read-only): every concept and its comment
+
 ## Answer
 
 **Built**
@@ -68,7 +69,7 @@ exit 0
 - 23001 / 23503 mapping and drizzle-orm 0.45.4 stated: same `manifest ok`; acceptance tests 3 (pinned versions) and 4 (error mapping) passed.
 - WHAT-WE-ARE-BUILDING links it: `grep -n "adapter-manifest.md" docs/WHAT-WE-ARE-BUILDING.md` → line 79, exit 0.
 - Acceptance story 1 (`npm run build --silent && node --test plans/backend-generator/acceptance/story_1_read_the_adapter_manifest.test.mjs`): pass 4, fail 1. Test 5 fails only on `README.md should link to docs/adapter-manifest.md`; README links are ticket 07's (this ticket's Not in this ticket).
-- Floor guard against the plan as written (`python3 scripts/floor-guard.py backend-generator 01 e5b1fe5 5fe1f93`): no finding for this ticket; the one finding left is `02-targets-folder.md`, which comes from ticket 02's own commits already in history, not from this ticket. With plan = e5b1fe5 (the ticket as the earlier attempt left it, blank line included) the guard flags this ticket, because removing that blank line is itself a change against that copy; the plan commit is the reference, so this is the intended state.
+- Floor guard (`python3 scripts/floor-guard.py backend-generator 01 e5b1fe5 e5b1fe5`): see Review fixes; the text above `## Answer` now diffs against `git show e5b1fe5:plans/backend-generator/tasks/01-adapter-manifest.md` only on the Status line.
 
 **Decisions**
 - panel-frame-ui column uses only components named in `docs/PLAN-house-stack.md` (component table, the library table's `TextField`, and "forms show zod errors" for min/max/email); everything else is "—" rather than an invented UI choice.
@@ -79,7 +80,7 @@ exit 0
 **Shortcuts taken**: none.
 
 **Review fixes**
-- Floor guard "ticket-edit: text outside the Status line and the Answer was changed": the earlier Answer was appended with a blank line before `## Answer`. The guard keeps every line up to `## Answer`, so that new blank line counted as an edit above the Answer (checked by comparing the guard's `frozen()` text at 5fe1f93 and f6c8e5a: the only difference was one trailing empty line). Fixed by starting `## Answer` directly after the last Reference line, with no added blank line. No other text above the Answer differs from the plan.
+- Floor guard "ticket-edit: text outside the Status line and the Answer was changed" (round 1): the previous round removed the blank line before `## Answer` on the theory that the guard compares with the plan commit 5fe1f93. It compares with this build's start commit e5b1fe5, where that blank line exists, so removing it was the edit. Fixed by restoring the one blank line before `## Answer`. Checked with `diff` of the text above `## Answer` here against `git show e5b1fe5:plans/backend-generator/tasks/01-adapter-manifest.md`: the only difference is `Status: open` → `Status: resolved`.
 
 **For later tickets**
 - 03/05: the manifest is the agreed map; if an emitter has to differ (e.g. the exact zod for immutable or the blank-string rule), update the manifest row in the same ticket only if its Touches allows, otherwise say so in the Answer.
