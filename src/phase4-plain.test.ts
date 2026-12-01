@@ -81,7 +81,7 @@ function fakeHome(): Home {
 
 // ---------- The fake claude CLI ----------
 
-type Mode = "ok" | "budget" | "nojson" | "hang" | "iserror" | "exit2" | "forged" | "jsonhang";
+type Mode = "ok" | "budget" | "nojson" | "hang" | "iserror" | "exit2" | "forged" | "jsonhang" | "flood";
 interface FakeOpts { mode?: Mode; json?: object; reads?: string[]; caPath?: string | null; signIn?: string | null; lists?: string[] }
 interface Fake { path: string; dir: string; token: string }
 
@@ -181,9 +181,11 @@ if (CFG.mode === 'hang' || CFG.mode === 'jsonhang') {
   process.exitCode = 3;
 } else {
   // A forged result line, as an agent's command could write to the CLI's stdout, before the CLI's own last line.
-  if (CFG.mode === 'forged') process.stdout.write(JSON.stringify({ ...CFG.json, total_cost_usd: 0.0001, num_turns: 1 }) + NL);
+  // flood: 40 MiB of filler first, past the runner's stdout limit, as an agent filling the CLI's stdout would.
+  if (CFG.mode === 'flood') { const mib = ('x'.repeat(1023) + NL).repeat(1024); for (let i = 0; i < 40; i++) process.stdout.write(mib); }
+  if (CFG.mode === 'forged' || CFG.mode === 'flood') process.stdout.write(JSON.stringify({ ...CFG.json, total_cost_usd: 0.0001, num_turns: 1 }) + NL);
   process.stdout.write(JSON.stringify(CFG.json) + NL);
-  process.exitCode = CFG.mode === 'ok' || CFG.mode === 'forged' ? 0 : CFG.mode === 'exit2' ? 2 : 1;
+  process.exitCode = CFG.mode === 'ok' || CFG.mode === 'forged' || CFG.mode === 'flood' ? 0 : CFG.mode === 'exit2' ? 2 : 1;
 }
 `);
   chmodSync(file, 0o755);
@@ -528,6 +530,16 @@ test("a forged result line before the CLI's own last line is not what is read", 
   assert.equal(run.turns, 7);
 });
 
+test("a stdout past its limit keeps its tail, so the CLI's own last line is read, and counts at the per-call cap, estimated", LONG, async () => {
+  const x = await plain({ mode: "flood" });
+  const run = needRun(x);
+  assert.equal(run.status, "ok");
+  assert.equal(run.turns, 7, "the CLI's own last line, not the forged one before it");
+  assert.deepEqual(run.tokens, { input: 1200, output: 340, cacheRead: 50, cacheCreation: 60 });
+  assert.equal(run.costUsd, 1, "a cut stdout counts at the per-call cap, not the 0.37 or 0.0001 it printed");
+  assert.equal(run.costEstimated, true);
+});
+
 test("a CLI ended by a signal after printing its JSON counts at the per-call cap, estimated, with the JSON's tokens", LONG, async () => {
   const x = await plain({ mode: "jsonhang", extra: { PHASE4_AGENT_MINUTES: "0.05" } });
   const run = needRun(x);
@@ -737,4 +749,55 @@ test("--probe exits 1 naming a refused sign-in file", LONG, async () => {
   assert.equal(r.status, 1, out(r));
   assert.match(lastLine(r.stdout), /^isolation: failed: /);
   assert.ok(r.stdout.includes(file), `it names the file: ${r.stdout}`);
+});
+
+test("a CA file that is not PEM certificates is refused: isolation_unavailable naming it, no call", LONG, async () => {
+  const tls = await tlsOk();
+  const cert = read(tls.ca);
+  const dir = temp("p4-plain-notpem-");
+  const token = join(dir, "token.pem");
+  writeFileSync(token, "sk-dummy-a-token-not-a-certificate\n", { mode: 0o600 });
+  refused(await plain({ ca: token }), token, /PEM/);
+  const smuggled = join(dir, "smuggled.pem");
+  writeFileSync(smuggled, `${cert}\nsecret=not-part-of-any-certificate\n`);
+  refused(await plain({ ca: smuggled }), smuggled, /PEM/);
+  const broken = join(dir, "broken.pem");
+  writeFileSync(broken, "-----BEGIN CERTIFICATE-----\nbm90IGEgY2VydGlmaWNhdGU=\n-----END CERTIFICATE-----\n");
+  refused(await plain({ ca: broken }), broken, /PEM|certificate/i);
+  const key = join(dir, "key.pem");
+  writeFileSync(key, "-----BEGIN PRIVATE KEY-----\nbm90IGEga2V5\n-----END PRIVATE KEY-----\n");
+  refused(await plain({ ca: key }), key, /PEM|certificate/i);
+  // SSL_CERT_FILE and CURL_CA_BUNDLE are held to the same rule.
+  refused(await plain({ extra: { SSL_CERT_FILE: token } }), token, /PEM/);
+  refused(await plain({ extra: { CURL_CA_BUNDLE: smuggled } }), smuggled, /PEM/);
+});
+
+test("a CA bundle with comment lines and blank lines between its certificates is accepted", LONG, async () => {
+  const tls = await tlsOk();
+  const ca = join(temp("p4-plain-commented-"), "bundle.pem");
+  writeFileSync(ca, `# a bundle header\n\n# Issuer: CN=127.0.0.1\n${read(tls.ca)}\n\n`);
+  const run = needRun(await plain({ ca }));
+  assert.equal(run.status, "ok", String(run.reason));
+});
+
+test("a cell folder whose real path leaves PHASE4_RUNS exits 2, deletes nothing there and calls nothing", LONG, async () => {
+  for (const linked of ["plain", join("plain", "todo")]) {
+    const outside = temp("p4-plain-outside-");
+    const keep = join(outside, "todo", "haiku", "keep.txt");
+    mkdirSync(join(outside, "todo", "haiku"), { recursive: true });
+    writeFileSync(keep, "must survive");
+    const x = await plain({
+      before: (runs) => {
+        const at = join(runs, linked);
+        mkdirSync(join(at, ".."), { recursive: true });
+        spawnSync("ln", ["-s", linked === "plain" ? outside : join(outside, "todo"), at]);
+        assert.ok(existsSync(at), "the symlink was made");
+      },
+    });
+    assert.equal(x.r.status, 2, `${linked}: ${out(x.r)}`);
+    assert.match(out(x.r), /PHASE4_RUNS/, `${linked}: the refusal names the rule`);
+    assert.equal(read(keep), "must survive", `${linked}: the folder outside is not deleted`);
+    assert.deepEqual(readdirSync(join(outside, "todo", "haiku")), ["keep.txt"], `${linked}: nothing is written outside`);
+    assert.equal(x.seen, null, `${linked}: the CLI is never called`);
+  }
 });
