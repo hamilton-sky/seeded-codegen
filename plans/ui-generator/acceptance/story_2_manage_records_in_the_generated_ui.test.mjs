@@ -50,9 +50,9 @@ test('while the list request is pending the page shows <p>-loading (aria-busy="t
     expect(tid('teams-loading')).to_have_count(1)
     expect(tid('teams-loading')).to_have_attribute('aria-busy', 'true')
     expect(tid('teams-table')).to_have_count(0)
-    page.unroute_all()
     for r in held:
         r.continue_()
+    page.unroute_all()
     expect(tid('teams-table')).to_be_visible()
     expect(tid('teams-loading')).to_have_count(0)
   `);
@@ -491,13 +491,16 @@ test('every page has a theme select labelled Theme with System, Light and Dark',
   await browse(app.base, `
     for path in ['/ui/teams', '/ui/teams/new', '/ui/teams/${team.id}', '/ui/teams/${team.id}/edit', '/ui/players', '/ui/memos']:
         go(path)
-        sel = tid('theme').locator('select')
-        expect(sel).to_have_count(1)
-        expect(sel).to_have_accessible_name('Theme')
+        control = tid('theme').get_by_role('combobox', name='Theme')
+        expect(control).to_have_count(1)
+        expect(control).to_be_visible()
         expect(tid('theme').get_by_text('Theme', exact=True)).to_be_visible()
-        texts = [t.strip() for t in sel.locator('option').all_inner_texts()]
-        if texts != ['System', 'Light', 'Dark']:
-            fail('%s: theme options should be System, Light, Dark; got %r' % (path, texts))
+        control.click()
+        opts = page.get_by_role('listbox', name='Theme').get_by_role('option')
+        expect(opts).to_have_count(3)
+        for i, name in enumerate(['System', 'Light', 'Dark']):
+            expect(opts.nth(i)).to_have_accessible_name(name)
+        page.keyboard.press('Escape')
   `);
 }));
 
