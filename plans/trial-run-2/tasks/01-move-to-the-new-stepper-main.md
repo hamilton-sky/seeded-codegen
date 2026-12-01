@@ -1,7 +1,7 @@
 # Move the checkout, the CI pin and the generated site to the new stepper main
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -185,3 +185,38 @@ Work started at b674c101cdc18c31305bcd15730fa9d6a78cb131. Test-only commit: 35b5
 - The local checkout is at 44b0d51 and CI pins the same commit. Ticket 09 records this commit; do not pull.
 - The stepper checkout shows `?? stepper/sites/db/` (stale, see Decisions). Any check that wants `git status
   --porcelain` empty there will see it; it predates this ticket's code and is not installed by anything here.
+
+## Review findings (round 1, single review)
+
+SPEC
+- Stepper checkout on main 491814f or later, and the ci.yml accept:ui pin on that same commit: MET (conductor). I confirmed it myself: HEAD is 44b0d51ef7767fe6a895d37802a374c22ef2058c, `merge-base --is-ancestor 491814f HEAD` exits 0, and the pin check prints `ci-pin-moved`. Whether the accept:ui job passes on the PR is for the conductor to read; `gh` GraphQL is blocked here.
+- Unit tests pass, the params test and old-layout refusal case included: MET (conductor)
+- `npm run accept:ui --silent` prints `6 workflows passed, 0 failed`: MET (conductor)
+- No `stepper/sites/http` under trial/ or src/, and no top-level `domain` in any workflow: MET (conductor)
+- `src/render-golden.test.json` changes only in the five resource_actions.py hashes: MET. I read the diff: exactly the five `stepper-site/stepper/sites/<t>/pages/resource_actions.py` lines changed.
+- Acceptance tests for what this ticket delivers (Story 2, old-layout refusal by accept-ui.mjs): NOT MET. The test prints `trial/accept-ui.mjs should refuse ... with exit 2: ... 1 !== 2`.
+- scope: OK. Everything outside the ticket's Touches list is flow bookkeeping: `plans/trial-run-2/map.md` and `learnings.md`. ci.yml changed only the pin and its comment. I re-checked that requirements.txt is unchanged between 0238d32 and 44b0d51, that the new main has `requires-python >=3.10`, and that CI uses 3.11.
+- test first: OK. Commit 35b5e81 adds the params test and the old-layout case. The params test fails without the template change, because nothing in the template declared `Param`.
+
+QUALITY
+1. major `trial/accept-ui.mjs` (`refuseIfOccupied()`, where it calls `fail()` at line ~50 and that calls `process.exit(1)`): the old-layout refusal exits 1, not the 2 the spec requires. Change: exit 2 for this refusal, for example by giving `fail` an exit-code argument or adding a usage-refusal variant. Add a unit case in `src/` with a fake old-layout STEPPER_DIR, asserting exit 2, a message naming 491814f, and nothing built. No unit test covers accept-ui's refusal today, which is how this got past the gate.
+2. minor `src/web/stepper-site/resource_actions.py`: `amount` is declared `number` where the ticket says `int`.
+   - Justified: `inventory_stock.json` uses `amount: 1.5` with `expect_error`, and `int` would refuse that.
+   - Left over: the code also accepts a numeric string such as "3", which `number` now refuses at validate time. `page` is the reverse: `int` accepts "2" but `_execute` refuses it.
+   - Change: either leave this and note it, or have `_execute` match the declared types.
+3. minor `src/web/stepper-site.test.ts`: `PARAM_TYPES` is a hand copy of the stepper's `TYPES` and can drift from it silently. Point the comment at `stepper/engine/params.py` as the source of truth, or check it against the checkout when one is present.
+
+Level 3 hostile-caller probe, input by input:
+- STEPPER_DIR (the old/new layout check): a missing or old checkout is refused before anything is installed in both scripts. Only the exit code is wrong, as above.
+- `HTTP_DOMAIN`: a constant, so not caller-controlled.
+- Workflow `extra` keys, now held to the declared params: misspelled keys are refused. A `{{name}}` reference bypasses the type check at validate time, but `_execute` still checks types at run time.
+- Removing the top-level `domain`: no effect on routing.
+- CI `ref`: a full SHA with `persist-credentials: false`, and no secrets.
+
+I found no way to skip a check, reach a secret or lose data.
+
+Side effects: none. I ran the acceptance subset with TMPDIR set to the scratchpad, and it cleaned up after itself. Both repos' `git status` are unchanged; the stepper checkout's `?? stepper/sites/db/` was already there.
+
+Files: /home/claude/seeded-codegen/trial/accept-ui.mjs, /home/claude/seeded-codegen/src/web/stepper-site/resource_actions.py, /home/claude/seeded-codegen/src/web/stepper-site.test.ts, /home/claude/seeded-codegen/plans/trial-run-2/acceptance/story_2_workflows_run_and_validate_on_the_new_stepper_main.test.mjs, /home/claude/seeded-codegen/plans/trial-run-2/spec.md (line 322)
+
+REVIEW: FAIL
