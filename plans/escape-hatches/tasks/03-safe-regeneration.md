@@ -1,7 +1,7 @@
 # Make regeneration safe: manifest, kept files, refusal, deletion and --force
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 02
 Test first: yes
 Level: 3
@@ -187,13 +187,9 @@ broken manifest; exit 4 for a first run into a used folder).
 - Stale deletions leave empty folders behind (they may be the person's). Harmless for tsc and the gate.
 
 **For later tickets**:
-- Acceptance story_3 test 8 (`no manifest, a folder holding only custom files ...: the run writes`) fails at the
-  gate, not in regeneration: its hand-written `src/server/note.custom.ts` declares `beforeCreate(input: any)` with
-  one parameter, and ticket 02's router calls `custom.beforeCreate(input, ctx)`, so tsc says
-  `note-router.ts(20,51): error TS2554: Expected 1 arguments, but got 2` (exit 3). The files were written and the
-  manifest too. Fixing it means the router calling hooks in a way a narrower export still compiles against
-  (`src/backend/render-express.ts`, not in this ticket's Touches) or a decision that the fixture is wrong; the
-  conductor or ticket 05 should decide.
+- Round 2 (below, **Review fixes**) changed how the router calls hooks: each is bound to its full § Interfaces type
+  first (`const beforeCreate: (...) => ... = custom.beforeCreate;`), so a hand-written hook with fewer parameters
+  compiles. Ticket 05's inventory `item.custom.ts` may declare narrower hooks. Actions were never affected.
 - A custom file left after its resource drops all hooks and actions still imports `./hooks.ts`, which the new
   spec no longer renders (and the run deletes when unedited), so the gate's tsc fails on it (exit 3). The spec
   accepts this (the acceptance test uses `expect: null`); the `note:` line names the file.
@@ -202,6 +198,41 @@ broken manifest; exit 4 for a first run into a used folder).
 
 Extra file: none beyond `Touches:` (the two acceptance files and `package.json` are in it, under `Floor: allow
 ticket-edit, config`).
+
+**Round 2 (after the plan repair widened `Touches:` with the router renderer).** Work restarted at
+`8065e13dcd071859f9b2f1a9d2afe5a3dac4f445`; the test-only commit for this round is `91c8188`
+(`src/backend/render-express.test.ts` only). At it the router test ran 37 pass, 7 fail, each failing on the
+missing `const <hook>: (...) => ... = custom.<hook>;` line.
+
+**Built (round 2)**: `src/backend/render-express.ts` renders every hook call (all five hooks, every route: POST /,
+PUT, PATCH, each counter, DELETE) as a local bound to the full § Interfaces type and a call through it, e.g.
+`const beforeCreate: (input: typeof body, ctx: HookContext) => Promise<typeof body> = custom.beforeCreate;` then
+`const input = await beforeCreate(body, ctx);`; `type Change` is imported from `./hooks.ts` when beforeUpdate is
+declared. `src/backend/render-express.test.ts`: the hook tests now pin the binding lines and the calls through
+them (no assertion removed), plus a new test rendering all five hooks that checks every binding, its count per
+route, and that no `custom.<x>(` direct call is left.
+
+**Review fixes**:
+- Round 1 (acceptance story_3 test 8, `... only custom files ...`): fixed by the router change above.
+  `npm run build --silent && node --test plans/escape-hatches/acceptance/story_3_regenerate_without_losing_hand_written_code.test.mjs`
+  -> `# tests 20`, `# pass 20`, `# fail 0`, exit 0.
+
+**Proof (round 2, all run after the last edit)**:
+- `npm run build --silent && node --test "dist/**/*.test.js"` -> `# tests 271`, `# pass 271`, `# fail 0`
+  (includes the golden test; `src/render-golden.test.json` unchanged since the base commit, so the five example
+  specs' router bytes did not move).
+- `npm run accept:regen --silent` -> exit 0, last line
+  `accept:regen: ok — custom edit kept, 8 generated files changed, app built and tested` (its spec declares a hook,
+  so the gate's tsc compiled the new bound calls against the generated stub).
+- The four earlier file-set acceptance files -> `# tests 45`, `# pass 45`, `# fail 0`, exit 0. `git diff
+  ae2103cc..` of the two earlier acceptance files: one changed line each, the skip list gaining
+  `'.codegen-manifest.json'`.
+
+**Decisions (round 2)**: the bound types use the route's locals (`typeof body`, `typeof row`) rather than
+importing the shared and db types, so the router gains no imports beyond `type Change`; the counter route has no
+body, so its beforeUpdate binding takes `Change<never>` (every `Change<X>` hook is assignable to it, and row and
+ctx types are still checked). afterUpdate binds `(row: typeof row, before: typeof row, ...)`, both the loaded row
+type, since a type query on the narrowed `updated` is not reliable.
 
 
 ## Review findings (round 1, acceptance tests)

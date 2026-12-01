@@ -34,6 +34,9 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   // Hooks and actions (src/server/<kebab>.custom.ts): a resource without them renders exactly as before.
   const custom = declaresCustom(r);
   const hook = (h: HookName): boolean => r.hooks?.includes(h) ?? false;
+  // A hook is called through a local bound to its full § Interfaces type: a hand-written hook with fewer parameters
+  // is assignable to that type (so it is still checked), but a direct call with every argument would not compile.
+  const bind = (h: HookName, type: string): string => `const ${h}: ${type} = custom.${h};`;
   const actions = r.actions ?? [];
   const needsLoad =
     ops.has("get") || ops.has("replace") || ops.has("update") || r.counters.length > 0 || nested.length > 0 || hook("beforeDelete") || actions.length > 0;
@@ -59,6 +62,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
 
   if (custom) {
     hooks.add("type HookContext");
+    if (hook("beforeUpdate")) hooks.add("type Change");
     body.push(`  const ctx: HookContext = { db };`);
   }
 
@@ -67,9 +71,13 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     body.push(
       ...handler("post", "/", [
         `const body = validate(create${T}Schema, req.body);`,
-        ...(hook("beforeCreate") ? [`const input = await custom.beforeCreate(body, ctx);`] : []),
+        ...(hook("beforeCreate")
+          ? [bind("beforeCreate", "(input: typeof body, ctx: HookContext) => Promise<typeof body>"), `const input = await beforeCreate(body, ctx);`]
+          : []),
         `const [row] = await db.insert(${table}).values(${hook("beforeCreate") ? "input" : "body"}).returning();`,
-        ...(hook("afterCreate") ? [`await custom.afterCreate(found(row, ${q(T)}), ctx);`] : []),
+        ...(hook("afterCreate")
+          ? [bind("afterCreate", "(row: NonNullable<typeof row>, ctx: HookContext) => Promise<void>"), `await afterCreate(found(row, ${q(T)}), ctx);`]
+          : []),
         `res.status(201).json(row);`,
       ]),
     );
@@ -112,11 +120,16 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     body.push(...handler("get", "/", lines));
   }
 
-  /** beforeUpdate, when declared, with the current row `row` and the change. */
-  const beforeUpdate = (change: string): string[] => (hook("beforeUpdate") ? [`await custom.beforeUpdate(row, ${change}, ctx);`] : []);
+  /** beforeUpdate, when declared, with the current row `row` and the change (`input`: the change's input type). */
+  const beforeUpdate = (change: string, input: string): string[] =>
+    hook("beforeUpdate")
+      ? [bind("beforeUpdate", `(row: typeof row, change: Change<${input}>, ctx: HookContext) => Promise<void>`), `await beforeUpdate(row, ${change}, ctx);`]
+      : [];
+  const afterUpdate = (stored: string): string[] =>
+    hook("afterUpdate") ? [bind("afterUpdate", "(row: typeof row, before: typeof row, ctx: HookContext) => Promise<void>"), `await afterUpdate(${stored}, row, ctx);`] : [];
   /** afterUpdate, when declared, with the stored row and the row before; then the response. */
   const answerUpdate = (stored: string): string[] =>
-    hook("afterUpdate") ? [`const stored = found(${stored}, ${q(T)});`, `await custom.afterUpdate(stored, row, ctx);`, `res.json(stored);`] : [`res.json(found(${stored}, ${q(T)}));`];
+    hook("afterUpdate") ? [`const stored = found(${stored}, ${q(T)});`, ...afterUpdate("stored"), `res.json(stored);`] : [`res.json(found(${stored}, ${q(T)}));`];
   const updateHooks = hook("beforeUpdate") || hook("afterUpdate");
 
   if (ops.has("get")) body.push(...handler("get", "/:id", [`res.json(await ${load}(req.params.id));`]));
@@ -128,7 +141,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       ? [
           `const row = await ${load}(req.params.id);`,
           `const body = validate(replace${T}Schema, req.body);`,
-          ...beforeUpdate(`{ op: "replace", input: body }`),
+          ...beforeUpdate(`{ op: "replace", input: body }`, "typeof body"),
           ...(cleared.length
             ? []
             : [`if (Object.keys(body).length === 0) {`, `  res.json(row);`, `  return;`, `}`]),
@@ -160,7 +173,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       ...handler("patch", "/:id", [
         `const row = await ${load}(req.params.id);`,
         `const body = validate(update${T}Schema, req.body);`,
-        ...beforeUpdate(`{ op: "update", input: body }`),
+        ...beforeUpdate(`{ op: "update", input: body }`, "typeof body"),
         `if (Object.keys(body).length === 0) {`,
         `  res.json(row);`,
         `  return;`,
@@ -188,7 +201,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       ...handler("delete", "/:id", [
         ...(hook("beforeDelete") ? [`const row = await ${load}(req.params.id);`] : []),
         ...guards,
-        ...(hook("beforeDelete") ? [`await custom.beforeDelete(row, ctx);`] : []),
+        ...(hook("beforeDelete") ? [bind("beforeDelete", "(row: typeof row, ctx: HookContext) => Promise<void>"), `await beforeDelete(row, ctx);`] : []),
         `found((await db.delete(${table}).where(${byId("req.params.id")}).returning({ id: ${col("id")} }))[0], ${q(T)});`,
         `res.status(204).end();`,
       ]),
@@ -218,7 +231,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       ...handler("post", `/:id/${counter.action}`, [
         updateHooks ? `const row = await ${load}(req.params.id);` : `await ${load}(req.params.id);`,
         `const delta = integerInput(req.body, ${q(counter.input)});`,
-        ...beforeUpdate(`{ op: "counter", action: ${q(counter.action)}, delta }`),
+        ...beforeUpdate(`{ op: "counter", action: ${q(counter.action)}, delta }`, "never"),
         `const next = sql\`\${${field}} + \${delta}::numeric\`;`,
         `const [${result}] = await db`,
         `  .update(${table})`,
@@ -229,7 +242,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         `  await ${load}(req.params.id);`,
         `  throw new HttpError(409, delta < 0 ? ${q(`${counter.field} cannot go below ${floor}`)} : ${q(`${counter.field} cannot go above ${ceiling}`)});`,
         `}`,
-        ...(hook("afterUpdate") ? [`await custom.afterUpdate(${result}, row, ctx);`] : []),
+        ...afterUpdate(result),
         `res.json(${result});`,
       ]),
     );
