@@ -1,7 +1,7 @@
 # Name everything in the requests, judge liveness on the API, and fix the UI contract
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 2
@@ -89,3 +89,84 @@ needs the network
 - `web-runtime/web/theme.css` (read-only)
 
 ## Answer
+
+Work started at b0c7ea7996d754587b026d99a42e0d97dfa892da. Test-only commit: 4c0cd70.
+
+**Built**
+
+- `src/phase4-requests.test.ts` (new): per wired target, reads `target.json`'s acceptance file and
+  `workflows/*.json` and collects body keys sent (`app.call(...)` object literals, nested and shorthand
+  included; `http_request` `json` keys at any depth), fields read (`.body.<name>`, `x.<name>` inside an
+  array callback `(x) => ...`, non-numeric parts of `http_assert_json`/`http_store` `path`), query
+  parameter names, literal path segments (even positions of `/<path>/<id>/<action>`, no `${...}`/`{{...}}`)
+  and statuses (`.status, NNN`, `http_assert_status.expected`). Fails with one line per missing name:
+  `<target>: requests.md does not name field \`delta\` in backticks (used in <files>)`. Two sample tests
+  pin the extraction and the message; each target also fails if the extraction found no field, segment or
+  status.
+- `src/acceptance-harness.test.ts` (new): five cases against stand-in apps run through `npm start`, each
+  in a child `node --input-type=module` that imports the harness; `TRIAL_HARNESS_START_MS` (2 s / 20 s)
+  shortens the wait.
+- `src/phase4-docs.test.ts`: new test "UI-CONTRACT.md writes no target's counter action, counter input or
+  custom action as code" (inline code spans and fenced blocks, names from each reference spec).
+- `trial/acceptance/harness.mjs`: `startApp(dir, readyPath)` refuses a missing or relative `readyPath`,
+  polls `GET <readyPath>` with `redirect: "manual"` until 2xx, and on timeout stops the app and throws
+  `app did not start in <s>s: GET <readyPath>: <last>` + `\n` + the app's log. `<last>` is
+  `redirect loop (302 to /todos)`, `302 to /login`, `302 with no Location`, `answered 503`, or the
+  connection error (`connect ECONNREFUSED ...`).
+- `trial/acceptance/01`–`05-*.test.mjs`: only the `startApp(APP_DIR, '/<list>')` line.
+- `targets/{todo,books,contacts,inventory,blog}/requests.md`: every name in backticks, the routes `/todos`
+  etc., statuses 201/200 in a general rule, `error` named, "A delete that succeeds answers 204 with no
+  body." Inventory: `POST /items/<id>/adjust` with `delta`, `POST /items/<id>/archive`, `archived`.
+  Contacts: `limit`, `offset`, a page's `items` and `total`.
+- `trial/phase4/UI-CONTRACT.md`: counter example `score`/`points` (`Score points`, **Score**); a paragraph
+  under "Where the browser lands" on in-page moves (no `window.location.assign(...)` / `location.href = ...`);
+  a Theme paragraph on light-only tokens and the dark values under `:root[data-theme="dark"]`, naming the 15
+  `--pf-*` properties from `web-runtime/web/theme.css`, plus a short CSS example.
+
+**Proof**
+
+- Unit tests: `npm run build --silent && node --test dist/phase4-requests.test.js dist/acceptance-harness.test.js dist/phase4-docs.test.js`
+  printed `# pass 20`, `# fail 0` (second check-block command). At the test-only commit the same files failed
+  for the right reasons: 5 targets missing names (`delta`, `/adjust`, statuses...), the contract's `adjust`,
+  and the harness cases timing out / no `readyPath` refusal. The whole Test command (first check-block
+  command): left to the conductor's gate.
+- `delta`: in a scratch copy (dist, targets, trial) with `` `delta` `` replaced by `delta` in
+  `targets/inventory/requests.md`, `node --test dist/phase4-requests.test.js` exited 1 with
+  `inventory: requests.md does not name field \`delta\` in backticks (used in targets/inventory/workflows/inventory_archive.json, trial/acceptance/04-inventory.test.mjs)`.
+- `npm run accept:backend --silent` printed `blog: 5`, `books: 6`, `contacts: 5`, `inventory: 5`,
+  `todo: 6 passed, 0 failed` and last `27 passed, 0 failed`.
+- Also run: the story 1 acceptance file, `# pass 18`, `# fail 0`.
+
+**Decisions**
+
+- Path segments in id position are skipped by position (even segments only), as the acceptance file's
+  test does: `/todos/nope` and `/items/nope/adjust` use literal ids.
+- A probe cut short by the deadline keeps the previous answer (each probe gets at least 1 s), so the
+  error reports the last real answer, not "aborted due to timeout". Found by the redirect-loop test.
+- On timeout the harness kills the app's process group before throwing; the old code left it running.
+- The timeout message gives the real wait (`60s` by default; `2s` under the tests' variable).
+- `delta` is named once in inventory's requests (no `{ "delta": ... }` example), so removing
+  `` `delta` `` alone fails the test.
+- The docs test checks fenced blocks as well as inline spans, as the acceptance test does.
+- `named()` for statuses: a whole number not inside another number (`201`, `(409)`, `201.` at a sentence
+  end all count).
+
+**Shortcuts taken**
+
+- The acceptance-file extraction is a small hand scanner (quotes, brackets, top-level commas), not a JS
+  parser. It handles the shapes the five files use; a body built outside `app.call(...)` (books' `book()`
+  defaults) or a multi-parameter callback (`(a, b) =>`) is not seen. Worth a parser (acorn) if a target's
+  acceptance file starts hiding names that way; the per-target "found no field/segment/status" guard
+  catches only a total miss.
+- Template literals holding a backtick inside `${...}` would confuse the scanner. None do.
+
+**For later tickets**
+
+- 06–08: `phase4-requests.test.js` holds the new targets as soon as they have `target.json` and
+  `workflows/`: name every body key, read field, query parameter, `/<segment>` (in backticks) and asserted
+  status in `requests.md`. A field read only via a variable that is not `.body.` or an array-callback
+  parameter is not collected. `phase4-docs.test.js` will fail if UI-CONTRACT.md writes one of their action
+  names (`cancel`, `place`, `close`, `reopen`) as code; it does not today. Their acceptance files must call
+  `startApp(APP_DIR, '/<first list>')`.
+- The contract test in `phase4-docs.test.ts` that bans target names now also bans the words `booking`,
+  `orders`, `projects` in UI-CONTRACT.md and HOUSE-STACK.md once those targets are wired.

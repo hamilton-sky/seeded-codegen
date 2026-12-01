@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp, APP_DIR } from './harness.mjs';
-let app; before(async () => { app = await startApp(APP_DIR); }); after(() => app?.stop());
+let app; before(async () => { app = await startApp(APP_DIR, '/todos'); }); after(() => app?.stop());
 
 test('create returns 201 with defaults', async () => {
   const r = await app.call('POST', '/todos', { title: 'milk' });

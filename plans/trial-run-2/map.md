@@ -127,6 +127,7 @@ fetched into the local checkout.
 - Spend for run 2 is the user's decision: $50 in all (brief, 2026-12-01 17:24 and 17:29 UTC).
 - 01 — stepper checkout fast-forwarded to main 44b0d51 and CI's accept:ui pinned to it; generated site declares typed params (`amount` is `number`, `present` bool) with `action_prefix` and `stepper.engine.glue` imports; http domain at `stepper/domains/http/`; workflows carry no top-level `domain`.
 - 02 — `src/web/stepper-tools.ts` validates (`validate --json`) and reads the book in a throw-away mkdtemp copy of the checkout; `trial/stepper.mjs validate|book` (`--site` or `--spec/--name`) use it, and `run` validates in its own install before any app (exit 2, install removed); a failed verdict names `step <i> of <n> "<description>"`.
+- 03 — requests name every field, query parameter, `/segment` and status (`src/phase4-requests.test.ts` holds every wired target); `startApp(dir, readyPath)` judges liveness on `GET <readyPath>` without following redirects (`TRIAL_HARNESS_START_MS` shortens it in tests); UI-CONTRACT counter example is `score`/`points`, with in-page moves and dark `--pf-*` values.
 
 ## Open questions
 
