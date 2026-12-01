@@ -84,3 +84,4 @@ Facts the plan relies on, read from the repository and the local stepper checkou
   generated apps (a new file in every app); generated tests for action routes (custom behaviour is unknown);
   copying `custom/` in `accept:backend` (its 27 tests do not touch archiving); transactions around hooks;
   separate tickets for docs and acceptance (folded into 05).
+- 01 — Option A (user's choice, 2026-12-01): the four copied runtime/template files (`web-runtime/web/config.ts`, `web-runtime/web/detail-page.tsx`, `src/web/stepper-site/base_page.py`, `src/web/stepper-site/resource_actions.py`) change once for every `--ui` app; no second detail page.
