@@ -21,3 +21,8 @@ What the run left for later: minor findings of passing reviews, the findings a l
 - 3. minor trial/accept-ui.mjs: cpSync copies symlinks inside custom/ as symlinks; the generator then refuses them with only a failed generation. Refuse symlinks in custom/ in readTarget with a clear message. (single review)
 - 4. minor trial/accept-ui.mjs: edited header comment lines run past the file's width; re-wrap. (single review)
 - 5. minor (from the author's For later tickets, architect-requested): spec.md § Risks wrongly says the generated tests never create archived items; they sample every non-unique boolean as true, hence inventory's beforeCreate. Possible later ticket: make a boolean with a default sample its default in the generated tests. (single review)
+
+## feature review (left for later)
+
+- 1. minor plans/escape-hatches/followups.md (ticket 06): entry 5 under 05 proposes defaulted-boolean sampling, which 06 already did; inventory's beforeCreate hook is no longer needed for the gate. Mark entry 5 done by 06; keeping beforeCreate is the product owner's call. (feature review)
+- 2. minor src/web/stepper-site/resource_actions.py (ticket 04): CustomAction reads alert_text once after wait_for_action on the expect_error path, which can race React disabling the button. Poll for the alert (pom._until(pom.alert_text) or DetailPage.wait_for_alert()) and use wait_for_values(stop_on_alert=True) before the alert check on the values path. (feature review)
