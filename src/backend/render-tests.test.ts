@@ -262,3 +262,71 @@ test("renderTests with ui: GET / redirects to /ui/, an unknown path is the JSON 
     has(block(ui, "a body that is not JSON is 400 with a JSON error"), 'method: "POST"', "assert.equal(r.status, 400);");
   }
 });
+
+// ---------- field options (spec.md § Interfaces, "The spec's field options") ----------
+
+const EVENT_FIELDS = [
+  { name: "name", type: "string" },
+  { name: "start", type: "string", format: "date" },
+  { name: "kind", type: "string", values: ["talk", "workshop", "panel"] },
+  { name: "end", type: "string", format: "date" },
+  { name: "level", type: "string", values: ["easy", "hard"], default: "hard" },
+];
+
+/** The sample object literal of input<T>() as a function of n (the generated text is plain JS there). */
+function sampler(text: string, T: string): (n: number) => Record<string, unknown> {
+  const m = new RegExp(`async function input${T}\\(\\): Promise<Record<string, unknown>> \\{\\n  const n = next\\("${T}"\\);\\n  return (\\{.*\\});\\n\\}`).exec(text);
+  assert.ok(m, `input${T}() in:\n${text}`);
+  assert.ok(!m[1]!.includes("await"), "the sample has no ref to resolve");
+  return new Function("n", `return ${m[1]};`) as (n: number) => Record<string, unknown>;
+}
+
+test("date samples: field i of row n is 2030-01-01 plus n x K + i days (K date fields), so a row's dates are in order and rows never overlap", () => {
+  const text = renderTests(inline({ name: "Event", path: "events", fields: EVENT_FIELDS, operations: ["create", "list", "get", "update", "delete"] }));
+  const sample = sampler(text, "Event");
+  assert.deepEqual([1, 2, 3].map((n) => [sample(n).start, sample(n).end]), [
+    ["2030-01-03", "2030-01-04"],
+    ["2030-01-05", "2030-01-06"],
+    ["2030-01-07", "2030-01-08"],
+  ]);
+  assert.equal(sample(400).start, "2032-03-11", "computed in days, across months and years (2030-01-01 + 800 days)");
+  const one = sampler(renderTests(inline({ name: "Day", path: "days", fields: [{ name: "on", type: "string", format: "date", unique: true }], operations: ["create"] })), "Day");
+  assert.deepEqual([1, 2].map((n) => one(n).on), ["2030-01-02", "2030-01-03"], "K = 1: one day per row, so a unique date differs per row");
+});
+
+test("values samples: the default, else the first value; a unique one cycles through the values", () => {
+  const sample = sampler(renderTests(inline({ name: "Event", path: "events", fields: EVENT_FIELDS, operations: ["create"] })), "Event");
+  for (const n of [1, 2, 3]) {
+    assert.equal(sample(n).kind, "talk", `row ${n}: the first value`);
+    assert.equal(sample(n).level, "hard", `row ${n}: the default`);
+  }
+  const unique = sampler(
+    renderTests(inline({ name: "Slot", path: "slots", fields: [{ name: "colour", type: "string", values: ["red", "green", "blue"], unique: true }], operations: ["create", "update"] })),
+    "Slot",
+  );
+  assert.deepEqual(new Set([1, 2, 3].map((n) => unique(n).colour)), new Set(["red", "green", "blue"]), "three rows, three values");
+  assert.notEqual(unique(1).colour, unique(2).colour);
+});
+
+test("a date field that is not a date is 400; a value outside the list is 400", () => {
+  const text = renderTests(inline({ name: "Event", path: "events", fields: EVENT_FIELDS, operations: ["create", "list", "get", "update", "delete"] }));
+  for (const f of ["start", "end"]) {
+    has(block(text, `Event: a ${f} that is not a date is 400`), "const b = await inputEvent();", `b.${f} = "not-a-date";`, `b.${f} = "2031-02-30";`, 'call("POST", "/events", b)', "400");
+  }
+  const kind = block(text, "Event: a kind outside its values is 400");
+  has(kind, "const b = await inputEvent();", 'call("POST", "/events", b)', "400");
+  const sent = /b\.kind = ("[^"]*");/.exec(kind);
+  assert.ok(sent, kind);
+  assert.ok(!["talk", "workshop", "panel"].includes(JSON.parse(sent[1]!) as string), `${sent[1]} is outside the values`);
+  has(block(text, "Event: a level outside its values is 400"), "400");
+  assert.ok(!text.includes("Event: a name that is not a date"), "a plain string gets no date test");
+  assert.ok(!text.includes("Event: a name outside its values"), "a plain string gets no values test");
+});
+
+test("a unique values field with two values gets the tests that need two rows; with one it gets none", () => {
+  const two = renderTests(inline({ name: "Pair", path: "pairs", fields: [{ name: "side", type: "string", values: ["left", "right"], unique: true }], operations: ["create", "update", "replace"] }));
+  has(block(two, "Pair: a duplicate side in PATCH is 409; a row may keep its own side"), "const other = await makePair();", "409");
+  const one = renderTests(inline({ name: "Solo", path: "solos", fields: [{ name: "side", type: "string", values: ["left"], unique: true }], operations: ["create", "update", "replace"] }));
+  has(block(one, "Solo: a duplicate side is 409"), "409");
+  assert.ok(!one.includes("const other ="), "no test creates two rows");
+});

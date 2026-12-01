@@ -443,3 +443,54 @@ test("the checks are the third argument only: the rest of the site does not chan
   const without = renderWeb(model, "todo");
   assert.deepEqual([...withChecks].filter(([p]) => !p.includes("_check_")), [...without]);
 });
+
+// ---------- field options (spec.md § Interfaces, "The spec's field options") ----------
+
+function optionsModel(fields: Record<string, unknown>[]): ApiModel {
+  const spec = {
+    resources: [{ name: "Event", path: "events", fields, refs: [], operations: ["create", "list", "get", "update", "delete"], filters: [], counters: [] }],
+  } as unknown as ApiSpec;
+  assert.deepEqual(validateHouseSpec(spec), []);
+  return buildApiModel(spec);
+}
+
+const EVENT_FIELDS = [
+  { name: "start", type: "string", format: "date" },
+  { name: "kind", type: "string", values: ["talk", "workshop"] },
+  { name: "name", type: "string" },
+  { name: "end", type: "string", format: "date" },
+  { name: "level", type: "string", values: ["easy", "hard"], default: "hard" },
+];
+
+test("field options: the form POM declares a date field as kind date and a values field as kind select", () => {
+  const pom = file(renderWeb(optionsModel(EVENT_FIELDS), "fieldopts"), "stepper-site/poms/fieldopts/pages/event_page.py");
+  for (const line of [
+    `        Field("start", "Start", "date", Locators.FIELD_START),`,
+    `        Field("kind", "Kind", "select", Locators.FIELD_KIND),`,
+    `        Field("name", "Name", "text", Locators.FIELD_NAME),`,
+    `        Field("level", "Level", "select", Locators.FIELD_LEVEL),`,
+  ]) assert.ok(pom.includes(line), `${line}\n${pom}`);
+});
+
+test("field options: set_value chooses a select's option with _choose (no wait), as for a ref; a date is filled like text", () => {
+  const base = file(renderWeb(optionsModel(EVENT_FIELDS), "fieldopts"), "stepper-site/poms/fieldopts/pages/base_page.py");
+  const method = /    async def set_value\(self, field: Field, value\) -> bool:\n([\s\S]*?)\n\n/.exec(base);
+  assert.ok(method, "FormPage.set_value");
+  assert.match(method[1]!, /        if field\.kind == "select":\n            return await self\._choose\(field\.locator, str\(value\)\)\n/);
+  assert.ok(!/kind == "date"/.test(method[1]!), "a date input is filled with YYYY-MM-DD, as text is");
+  assert.match(method[1]!, /if not await self\._interact\(field\.locator, "fill", value=str\(value\)\):/);
+});
+
+test("field options: the smoke workflow creates the row with ordered dates and the default or first value, and never edits a date or values field", () => {
+  const files = renderWeb(optionsModel(EVENT_FIELDS), "fieldopts");
+  const workflow = JSON.parse(file(files, "stepper-site/stepper/sites/fieldopts/workflows/fieldopts_smoke.json")) as { steps: Record<string, unknown>[] };
+  const create = workflow.steps.find((s) => s.action === "fieldopts_create")!;
+  assert.deepEqual((create.extra as Record<string, unknown>).values, { start: "2030-01-03", kind: "talk", name: "Name 1", end: "2030-01-04", level: "hard" });
+  const edits = workflow.steps.filter((s) => s.action === "fieldopts_edit");
+  assert.deepEqual(edits.map((s) => (s.extra as Record<string, unknown>).values), [{ name: "Name 2" }], "the edit changes the plain text field");
+
+  // With no plain text field, the edit takes a number rather than a date or a values field.
+  const counted = renderWeb(optionsModel([...EVENT_FIELDS.filter((f) => f.name !== "name"), { name: "seats", type: "integer" }]), "fieldopts");
+  const steps = (JSON.parse(file(counted, "stepper-site/stepper/sites/fieldopts/workflows/fieldopts_smoke.json")) as { steps: Record<string, unknown>[] }).steps;
+  assert.deepEqual(steps.filter((s) => s.action === "fieldopts_edit").map((s) => (s.extra as Record<string, unknown>).values), [{ seats: 2 }]);
+});

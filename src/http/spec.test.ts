@@ -217,3 +217,85 @@ test("one message per problem across checks and resources", () => {
   const s = { resources: [item({ hooks: ["beforeSave"] })], checks: [check({ name: "A" }), check({ name: "ok", description: "" })] } as unknown as ApiSpec;
   assert.equal(validateHouseSpec(s).length, 3, JSON.stringify(validateHouseSpec(s)));
 });
+
+// ---------- field options (spec.md § Interfaces, "The spec's field options") ----------
+
+/** A one-resource spec whose Event has `name` plus the given field, written as the model would send it. */
+const withField = (field: Record<string, unknown>): ApiSpec =>
+  spec({
+    name: "Event",
+    path: "events",
+    fields: [{ name: "name", type: "string" }, field],
+    refs: [],
+    operations: ["create", "list", "get", "update", "delete"],
+    filters: [],
+    counters: [],
+  } as unknown as Resource);
+
+test("format date and values are valid on string fields, with a fitting default", () => {
+  for (const field of [
+    { name: "start", type: "string", format: "date" },
+    { name: "start", type: "string", format: "date", default: "2031-02-28" },
+    { name: "start", type: "string", format: "date", unique: true },
+    { name: "kind", type: "string", values: ["talk"] },
+    { name: "kind", type: "string", values: ["talk", "workshop"], default: "workshop" },
+    { name: "kind", type: "string", values: ["talk", "workshop"], unique: true },
+    { name: "kind", type: "string", values: Array.from({ length: 50 }, (_, i) => `v${i}`) },
+    { name: "mail", type: "string", format: "email" },
+  ]) assert.deepEqual(validateHouseSpec(withField(field)), [], JSON.stringify(field));
+});
+
+test("validateApiSpec ignores values, valid or not", () => {
+  assert.deepEqual(validateApiSpec(withField({ name: "kind", type: "string", values: [] })), []);
+  assert.deepEqual(validateApiSpec(withField({ name: "kind", type: "string", values: "talk" })), []);
+  assert.deepEqual(validateApiSpec(withField({ name: "kind", type: "integer", values: ["1"] })), []);
+});
+
+test("a format other than email or date names the field and both formats", () => {
+  for (const format of ["phone", "Date", 7, null]) only(withField({ name: "start", type: "string", format }), "Event.start", "format", "email", "date");
+});
+
+test("format date on a field that is not a string is one message", () => {
+  only(withField({ name: "start", type: "integer", format: "date" }), "Event.start", "format", "string");
+});
+
+test("values only on a string field, and never together with format", () => {
+  only(withField({ name: "kind", type: "integer", values: ["1", "2"] }), "Event.kind", "values", "string");
+  only(withField({ name: "kind", type: "boolean", values: ["yes"] }), "Event.kind", "values", "string");
+  only(withField({ name: "kind", type: "string", format: "date", values: ["2031-01-01"] }), "Event.kind", "values", "format");
+});
+
+test("values holds 1 to 50 distinct, non-blank strings; any other shape is a message, not a crash", () => {
+  for (const values of [[], Array.from({ length: 51 }, (_, i) => `v${i}`), "talk", null, { talk: true }]) {
+    only(withField({ name: "kind", type: "string", values }), "Event.kind", "values", "1 to 50");
+  }
+  only(withField({ name: "kind", type: "string", values: ["talk", 7] }), "Event.kind", "values[1]", "string");
+  only(withField({ name: "kind", type: "string", values: ["talk", null] }), "Event.kind", "values[1]", "string");
+  only(withField({ name: "kind", type: "string", values: ["talk", "  "] }), "Event.kind", "values[1]", "blank");
+  only(withField({ name: "kind", type: "string", values: ["talk", "workshop", "talk"] }), "Event.kind", "values[2]", '"talk"', "twice");
+});
+
+test("a default must be one of the values", () => {
+  only(withField({ name: "kind", type: "string", values: ["talk", "workshop"], default: "party" }), "Event.kind", '"party"', "talk, workshop");
+});
+
+test("a default of a date field must be a date written YYYY-MM-DD", () => {
+  for (const d of ["tomorrow", "2031-02-30", "2031-2-1", "2031-02-01T10:00"]) only(withField({ name: "start", type: "string", format: "date", default: d }), "Event.start", "default", "YYYY-MM-DD");
+});
+
+test("a unique field with values needs at least two of them", () => {
+  only(withField({ name: "kind", type: "string", values: ["talk"], unique: true }), "Event.kind", "unique", "two");
+});
+
+test("field options: one message per problem across fields", () => {
+  const s = spec({
+    name: "Event",
+    path: "events",
+    fields: [{ name: "start", type: "string", format: "time" }, { name: "kind", type: "string", values: [] }, { name: "level", type: "string", values: ["a"], default: "b" }],
+    refs: [],
+    operations: ["create"],
+    filters: [],
+    counters: [],
+  } as unknown as Resource);
+  assert.equal(validateHouseSpec(s).length, 3, JSON.stringify(validateHouseSpec(s)));
+});

@@ -251,7 +251,7 @@ test("a valid spec without hooks is one call and ok, generated with --ui <target
   assert.match(lastLine(x.r.stdout), /^seeded todo haiku: ok retries=0 cost=0\.01 seconds=\d+(\.\d+)?$/);
 });
 
-test("the spec schema is API_SPEC_JSON_SCHEMA whose resources also allow hooks and actions; the module's own is unchanged", LONG, async () => {
+test("the spec schema is API_SPEC_JSON_SCHEMA whose resources also allow hooks and actions, and whose fields allow format date and values; the module's own is unchanged", LONG, async () => {
   const x = await seeded({ responses: [{ json: cliJson({ structured: todoSpec() }) }], steps: [{ exit: 0 }] });
   const schema = x.claude.calls()[0]!.schema;
   const mod = require(join(repo, "dist", "http", "spec.js"));
@@ -261,10 +261,19 @@ test("the spec schema is API_SPEC_JSON_SCHEMA whose resources also allow hooks a
   assert.equal(item.properties.actions.type, "array");
   assert.deepEqual(item.properties.actions.items.required, ["name"]);
   assert.deepEqual(Object.keys(item.properties.actions.items.properties).sort(), ["label", "name"]);
+  const field = item.properties.fields.items;
+  assert.equal(field.additionalProperties, false);
+  assert.deepEqual(field.properties.format, { enum: ["email", "date"] });
+  assert.deepEqual(field.properties.values, { type: "array", minItems: 1, maxItems: 50, items: { type: "string" } });
+  const moduleField = mod.API_SPEC_JSON_SCHEMA.properties.resources.items.properties.fields.items;
+  const { values: _v, ...fieldRest } = field.properties;
   const { hooks: _h, actions: _a, ...rest } = item.properties;
-  assert.deepEqual({ ...schema, properties: { resources: { ...schema.properties.resources, items: { ...item, properties: rest } } } },
+  const fields = { ...rest.fields, items: { ...field, properties: { ...fieldRest, format: moduleField.properties.format } } };
+  assert.deepEqual({ ...schema, properties: { resources: { ...schema.properties.resources, items: { ...item, properties: { ...rest, fields } } } } },
     JSON.parse(JSON.stringify(mod.API_SPEC_JSON_SCHEMA)), "everything else is the module's schema");
   assert.equal(mod.API_SPEC_JSON_SCHEMA.properties.resources.items.properties.hooks, undefined, "src/http/spec.ts is not changed");
+  assert.deepEqual(moduleField.properties.format, { enum: ["email"] }, "API_SPEC_JSON_SCHEMA still offers email only");
+  assert.equal(moduleField.properties.values, undefined, "API_SPEC_JSON_SCHEMA has no values");
   assert.equal(schema.properties.checks.type, "array", "the copy also allows checks");
   assert.equal(mod.API_SPEC_JSON_SCHEMA.properties.checks, undefined, "API_SPEC_JSON_SCHEMA does not");
 });
@@ -612,6 +621,7 @@ test("the spec prompt shows the Check types and the book chapters, read with the
   const x = await seeded({ target: "books", env: stepper.env, responses: [{ json: cliJson({ structured: todoSpec() }) }], steps: [{ exit: 0 }] });
   const prompt = x.claude.calls()[0]!.prompt ?? "";
   for (const part of ["export type Check = ", "export type CheckStep = ", "checks?: Check[]"]) assert.ok(prompt.includes(part), `the prompt shows ${part}`);
+  for (const part of ["values?: string[]", 'format?: "email" | "date"', "YYYY-MM-DD"]) assert.ok(prompt.includes(part), `the prompt shows the field options: ${part}`);
   assert.deepEqual(stepper.calls(), CHAPTERS("books").map((c) => ["stepper/main.py", "book", c]), "each chapter read once, in order");
   for (const c of CHAPTERS("books")) assert.ok(prompt.includes(`BOOK ${c}`) && prompt.includes(`the text of ${c}`), `the prompt shows the chapter ${c}`);
   assert.ok(prompt.includes("BOOK site/books installed=true"), "the site is installed under the target's name");
