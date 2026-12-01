@@ -102,3 +102,24 @@ named targets. It needs the network and reads:
 
 The screenshots land in `out/screenshots/<t>/<resource-path>-<page>-<theme>.png`, for a person to sign off
 the look.
+
+## CI
+
+`.github/workflows/ci.yml` runs on every pull request, on pushes to `main` and on demand (`workflow_dispatch`).
+A newer push to the same branch cancels the run in flight. Node comes from `.nvmrc`; every action is pinned
+to a commit SHA. No job uses a secret, and the paid model runs (`trial/phase4/`) are not part of CI.
+
+| Job | Runs | Locally |
+|---|---|---|
+| Build and unit tests (the fast, required one) | `npm ci`, `npm run build` (strict `tsc`), the unit tests, the 1,000-seed gate | `npm ci && npm run build && sudo node --test "dist/**/*.test.js" && node dist/gate.js 1000` (the Phase 4 isolation tests need root and Linux; CI runs the tests with `sudo`) |
+| `accept:backend` | generates every target and runs its acceptance file (needs the npm registry) | `npm run accept:backend` |
+| `accept:ui` | generates every target with its UI, runs its stepper workflows in Chromium, takes the screenshots | `npm run accept:ui`, with the three variables under v3 UI |
+| `accept:regen` | regenerates an app after a spec change and checks the hand-written code is kept | `npm run accept:regen` |
+
+`accept:ui` checks out `hamilton-sky/playwright-stepper-framework` pinned to commit `0238d32`, because the
+trial harness does not yet work with the stepper's newer `main`; move the pin in `ci.yml` when it does. It installs
+the stepper's pinned Python requirements without the model and AI-provider packages (healing is off and no AI
+key is used), and Playwright's Chromium. To run it by hand, make a venv from those requirements, run
+`python -m playwright install --with-deps chromium`, and set `STEPPER_DIR`, `STEPPER_PYTHON` and
+`BROWSER_EXECUTABLE_PATH`. On failure the jobs upload their logs as artifacts; `accept:ui` also uploads
+the screenshots on success.
