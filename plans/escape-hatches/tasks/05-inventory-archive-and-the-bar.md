@@ -1,7 +1,7 @@
 # Give inventory an archive requirement solved in a custom file, and run the bar
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 02, 03, 04
 Test first: no
 Level: 3
@@ -94,7 +94,6 @@ Work started at `e2f95f0b44b956534c4836b4597f6b250c0faaa7` (attempt note `6ca8a3
   adjust with `expect_error`, HTTP `POST /items/<id>/adjust` 409 with an error, HTTP quantity still 15 and still
   archived.
 - `targets/README.md`: optional `spec.json` and `custom/` in "What a target is", "target.json" and "How to run them".
-- `plans/escape-hatches/followups.md`: the entry the architect asked for (see Deviation).
 
 **Proof**
 - `npm run accept:ui --silent`: exit 0, last line `accept:ui: 6 workflows passed, 0 failed, 68 screenshots`
@@ -104,6 +103,9 @@ Work started at `e2f95f0b44b956534c4836b4597f6b250c0faaa7` (attempt note `6ca8a3
 - `npm run accept:regen --silent`: exit 0, last line `accept:regen: ok — custom edit kept, 8 generated files
   changed, app built and tested`.
 - `npm run build --silent && node --test "dist/**/*.test.js"`: `# tests 287`, `# pass 287`, `# fail 0`.
+- Round 2 (after the followups.md restore, no code change): all four re-run fresh with the same results
+  (accept:ui exit 0, `6 workflows passed, 0 failed, 68 screenshots`; backend `27 passed, 0 failed`; regen `ok`;
+  unit `# fail 0` of 287).
 - Informational, the ticket's Acceptance command (story 5): `# tests 6`, `# pass 6`, `# fail 0`.
 
 **Decisions**
@@ -118,10 +120,22 @@ Work started at `e2f95f0b44b956534c4836b4597f6b250c0faaa7` (attempt note `6ca8a3
 
 **Shortcuts taken**: none.
 
-**Extra file**: `plans/escape-hatches/followups.md` - the architect's answer asked for the entry there.
+**Review fixes**
+- Round 1, floor guard (ticket-edit: `plans/escape-hatches/followups.md`): agreed, workers may not edit it (the
+  conductor owns it). Restored it to its content at `e2f95f0` in a new commit (no history rewrite); the follow-up
+  text the architect asked for is now under **For later tickets** below for the conductor to carry over.
 
-**For later tickets**: none left in this feature. A later ticket could make a defaulted boolean sample its
-default in `src/backend/render-tests.ts` (followups.md), after which inventory's `beforeCreate` could go.
+**For later tickets**
+
+No ticket is left in this feature. For the conductor to carry into `plans/escape-hatches/followups.md` (the
+architect asked for these two entries; workers may not edit that file):
+- 1. spec.md § Risks says the inventory hook refuses only counters on archived items, "which the generated tests
+  never create". Wrong: `src/backend/render-tests.ts` `sampleValue` samples a non-unique boolean as `true`, so
+  every generated test item would be archived; the inventory spec therefore declares a `beforeCreate` that resets
+  `archived` to `false`. Correct the sentence.
+- 2. Possible later ticket: make a boolean with a `default` sample its default in the generated tests (moves
+  golden hashes for specs with defaulted booleans, so it needs its own ticket and a spec change); inventory's
+  `beforeCreate` could then go.
 
 ## Attempt note
 

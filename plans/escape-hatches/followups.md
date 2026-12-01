@@ -13,8 +13,3 @@ What the run left for later: minor findings of passing reviews, the findings a l
 - 2. minor src/backend/regen.ts (put): writeFileSync writes through a hard link; refuse nlink > 1 or write temp + rename. (single review)
 - 3. minor src/backend/regen.ts (customFilesOnDisk): readdir errors other than ENOENT/ENOTDIR escape as a raw stack trace; return a refusal or catch in build.ts. (single review)
 - 4. minor src/backend/regen.ts (applyRegen): reads .codegen-keep a second time; carry the keep set from planRegen in the plan. (single review)
-
-## 05-inventory-archive-and-the-bar (from the architect's answer)
-
-- 1. spec.md § Risks says the inventory hook refuses only counters on archived items, "which the generated tests never create". Wrong: `src/backend/render-tests.ts` `sampleValue` samples a non-unique boolean as `true`, so every generated test item would be archived; the inventory spec therefore declares a `beforeCreate` that resets `archived` to `false`. Correct the sentence.
-- 2. Possible later ticket: make a boolean with a `default` sample its default in the generated tests (moves golden hashes for specs with defaulted booleans, so it needs its own ticket and a spec change); inventory's `beforeCreate` could then go.
