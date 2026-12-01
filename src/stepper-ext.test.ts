@@ -196,8 +196,9 @@ test("usage and input errors exit 2", () => {
 
 /**
  * A stand-in for the stepper's Python: for `stepper/main.py run <wf> ... --ci-output <file>` it writes a
- * screenshot where the real stepper puts one for a workflow outside sites/<x>/ (stepper/sites/shared/artifacts/)
- * and a CI summary of one passed step.
+ * screenshot where the real stepper puts one for a workflow outside sites/<x>/ (stepper/sites/shared/artifacts/),
+ * the reports the real stepper writes (stepper/reports/<run>/, a file in reports/allure-results/, and
+ * reports/summary/all_tests_summary.json rewritten) and a CI summary of one passed step.
  */
 function fakePython(dir: string): string {
   const py = join(dir, "fake-python");
@@ -208,6 +209,14 @@ const args = process.argv.slice(2);
 const shots = path.join(process.cwd(), "stepper", "sites", "shared", "artifacts", "screenshots");
 fs.mkdirSync(shots, { recursive: true });
 fs.writeFileSync(path.join(shots, "shared-artifacts-probe.png"), "png");
+const reports = path.join(process.cwd(), "stepper", "reports");
+const run = path.join(reports, "2026-12-01_00-00-00_reports-probe_001", "logs");
+fs.mkdirSync(run, { recursive: true });
+fs.writeFileSync(path.join(run, "run.log"), "log");
+fs.mkdirSync(path.join(reports, "allure-results"), { recursive: true });
+fs.writeFileSync(path.join(reports, "allure-results", "reports-probe-result.json"), "{}");
+fs.mkdirSync(path.join(reports, "summary"), { recursive: true });
+fs.writeFileSync(path.join(reports, "summary", "all_tests_summary.json"), '{"rewritten": true}');
 const ci = args[args.indexOf("--ci-output") + 1];
 fs.writeFileSync(ci, JSON.stringify({ total_steps: 1, passed: 1, failed: 0, healed: 0, skipped: 0,
   steps: [{ action: "probe", status: "passed" }] }));
@@ -263,4 +272,36 @@ test("run refuses before installing anything when stepper/sites/shared/artifacts
   assert.deepEqual(tree(target), before, "nothing was written");
   assert.equal(read(join(target, "stepper/sites/shared/artifacts/theirs.png")), "theirs");
   assert.ok(!existsSync(manifest), "no manifest after a refusal");
+});
+
+test("run puts stepper/reports/ back as it was and keeps the run's reports under out/", () => {
+  noManifest();
+  const target = fakeStepper();
+  const reports = join(target, "stepper/reports");
+  mkdirSync(join(reports, "2026-11-30_10-00-00_theirs_001"), { recursive: true });
+  writeFileSync(join(reports, "2026-11-30_10-00-00_theirs_001/summary.json"), "theirs");
+  mkdirSync(join(reports, "allure-results"));
+  writeFileSync(join(reports, "allure-results/theirs-result.json"), "theirs");
+  mkdirSync(join(reports, "summary"));
+  writeFileSync(join(reports, "summary/all_tests_summary.json"), "their summary");
+  const before = tree(target);
+  const work = scratch();
+  const wf = join(work, "reports-probe.json");
+  writeFileSync(wf, JSON.stringify({ name: "probe", steps: [] }));
+  const kept = join(repo, "out", "stepper-run", "reports");
+  const keptRun = join(kept, "2026-12-01_00-00-00_reports-probe_001");
+  const keptAllure = join(kept, "allure-results", "reports-probe-result.json");
+  const keptSummary = join(kept, "summary", "all_tests_summary.json");
+  for (const p of [keptRun, keptAllure, keptSummary]) rmSync(p, { recursive: true, force: true });
+
+  const r = stepper(["run", fakeApp(work), wf], target, { STEPPER_PYTHON: fakePython(work) });
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(tree(target), before, "the run leaves the stepper as it was");
+  assert.equal(read(join(reports, "summary/all_tests_summary.json")), "their summary", "the summary got its old bytes back");
+  assert.equal(read(join(reports, "allure-results/theirs-result.json")), "theirs");
+  assert.equal(read(join(keptRun, "logs", "run.log")), "log", "the run's report folder moved to out/stepper-run/reports/");
+  assert.equal(read(keptAllure), "{}");
+  assert.equal(read(keptSummary), '{"rewritten": true}');
+  assert.ok(!existsSync(manifest));
+  for (const p of [keptRun, keptAllure, keptSummary]) rmSync(p, { recursive: true, force: true });
 });

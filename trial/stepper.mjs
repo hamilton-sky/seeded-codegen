@@ -18,6 +18,8 @@
 // .git, so the real checkout is never written.
 // run refuses when stepper/sites/shared/artifacts/ already exists in the target: workflows outside a sites/<x>/
 // folder write their screenshots there, and the run moves that folder to out/stepper-run/artifacts/shared/.
+// The stepper's own reports (stepper/reports/: a folder per run, allure-results/, summary/) are put back as they
+// were: what the run added moves to out/stepper-run/reports/, and a summary file it rewrote gets its old bytes.
 //
 // check: the unit suite before and after installing; "stepper check: ok" when the installed tests ran and
 // passed and no test fails after that did not fail before. Exit 0 ok, 1 not.
@@ -108,6 +110,16 @@ const pythonEnv = (extra = {}) => {
 const inside = (root, p) => {
   const rel = relative(root, p);
   return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+};
+
+/** True when `p` is a folder (not a symlink to one). */
+const isDir = (p) => {
+  try { return lstatSync(p).isDirectory(); } catch (e) { if (e.code === "ENOENT" || e.code === "ENOTDIR") return false; throw e; }
+};
+
+/** True when anything is at `p`, a dangling symlink included. */
+const lexists = (p) => {
+  try { lstatSync(p); return true; } catch (e) { if (e.code === "ENOENT" || e.code === "ENOTDIR") return false; throw e; }
 };
 
 /** The nearest existing ancestor of `p` (or `p`), resolved through symlinks. */
@@ -415,11 +427,25 @@ async function runWorkflows(args) {
   // else's, so an existing one is a refusal before anything is installed.
   const sharedDir = join(target, "stepper", "sites", "shared");
   const sharedArtifacts = join(sharedDir, "artifacts");
-  if (existsSync(sharedArtifacts)) {
+  if (lexists(sharedArtifacts)) {
     throw new UsageError(`refusing to start: ${sharedArtifacts} already exists, and this run would write its `
       + "screenshots there; move it away first");
   }
   const sharedExisted = existsSync(sharedDir);
+  // Each run also writes stepper/reports/<date>_<workflow>_NNN/, a file in reports/allure-results/, and rewrites
+  // reports/summary/all_tests_summary.json. What these folders held before is noted here; afterwards every new
+  // entry moves to out/stepper-run/reports/ and every file that was there before gets its old bytes back.
+  const reportsDir = join(target, "stepper", "reports");
+  const reportDirs = [reportsDir, join(reportsDir, "allure-results"), join(reportsDir, "summary")];
+  const reportsBefore = new Map();   // folder -> Set of entry names, for folders that existed
+  const summaryBefore = new Map();   // file in reports/summary/ -> its bytes
+  for (const dir of reportDirs) {
+    if (!isDir(dir)) continue;
+    reportsBefore.set(dir, new Set(readdirSync(dir)));
+    if (dir === reportDirs[2]) {
+      for (const f of readdirSync(dir)) if (lstatSync(join(dir, f)).isFile()) summaryBefore.set(join(dir, f), readFileSync(join(dir, f)));
+    }
+  }
   const manifest = install(target, srcs);
   const runDir = join(outDir, "stepper-run");
   // The stepper writes a run's screenshots to stepper/sites/<site>/artifacts/, <site> read off the workflow's path.
@@ -437,7 +463,34 @@ async function runWorkflows(args) {
     }
     if (!sharedExisted && existsSync(sharedDir) && readdirSync(sharedDir).length === 0) rmdirSync(sharedDir);
   };
-  cleanup = () => { keepArtifacts(); removeInstalled(); };
+  const keepReports = () => {
+    const keptReports = join(runDir, "reports");
+    const keep = (from) => {
+      cpSync(from, join(keptReports, relative(reportsDir, from)), { recursive: true, verbatimSymlinks: true });
+      rmSync(from, { recursive: true, force: true });
+    };
+    if (!reportsBefore.has(reportsDir)) {
+      if (isDir(reportsDir)) keep(reportsDir);
+      return;
+    }
+    for (const [dir, names] of reportsBefore) {
+      if (!isDir(dir)) continue;
+      for (const name of readdirSync(dir)) if (!names.has(name)) keep(join(dir, name));
+    }
+    for (const [file, bytes] of summaryBefore) {
+      let now = null;
+      try { now = readFileSync(file); } catch (e) { if (e.code !== "ENOENT") throw e; }
+      if (now && now.equals(bytes)) continue;
+      if (now) {
+        mkdirSync(join(keptReports, "summary"), { recursive: true });
+        writeFileSync(join(keptReports, relative(reportsDir, file)), now);
+      }
+      writeFileSync(file, bytes);
+    }
+  };
+  // Each step runs even when the one before it threw.
+  const tidy = () => { try { try { keepArtifacts(); } finally { keepReports(); } } finally { removeInstalled(); } };
+  cleanup = tidy;
   let passed = 0;
   let failed = 0;
   try {
@@ -469,8 +522,7 @@ async function runWorkflows(args) {
       else { passed++; console.log(`${label}: passed`); }
     }
   } finally {
-    keepArtifacts();
-    removeInstalled();
+    tidy();
   }
   console.log(`${passed} passed, ${failed} failed`);
   return failed ? 1 : 0;

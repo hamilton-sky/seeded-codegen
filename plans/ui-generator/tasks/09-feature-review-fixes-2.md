@@ -1,7 +1,7 @@
 # Fix the findings of the feature review, round 2
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: no
 Level: 2
@@ -31,3 +31,37 @@ The review of the whole feature (from commit b84f3c85386ad1cb82621d216475d834aa8
 > REVIEW: FAIL
 
 ## Answer
+
+Work started at commit `3a9253a17212c87ca6e2df90a359e91edd821c88`.
+
+**Built**
+
+- `trial/stepper.mjs` — `run` notes the entries of `<target>/stepper/reports/`, `reports/allure-results/` and `reports/summary/` (and the bytes of each file already in `summary/`) before installing. A new `keepReports` moves every entry that is new afterwards to `out/stepper-run/reports/<same relative path>`; when `reports/` did not exist before, the whole folder moves out. A file in `summary/` the run rewrote (the stepper rewrites `all_tests_summary.json` on every run) is copied to `out/stepper-run/reports/summary/` and gets its old bytes back. The `finally` and the SIGINT/SIGTERM cleanup both call one `tidy()`: `keepArtifacts`, then `keepReports`, then `removeInstalled`, each in a `finally` of the one before. The `shared/artifacts` refusal now uses `lstat` (`lexists`), so a dangling symlink there is refused too. Header comment says so.
+- `src/stepper-ext.test.ts` — `fakePython` also writes `stepper/reports/2026-12-01_00-00-00_reports-probe_001/logs/run.log`, `reports/allure-results/reports-probe-result.json` and rewrites `reports/summary/all_tests_summary.json`; so test 8 (no `reports/` before) now also asserts the whole `reports/` goes. New test 10: a target with someone else's run folder, allure result and summary; after `run`, `tree(target)` equals its before-state, the summary reads its old bytes, and the run's folder, allure file and rewritten summary are under `out/stepper-run/reports/`.
+
+**Proof**
+
+- Major 1: `npm run build && node --test dist/stepper-ext.test.js` → `# pass 10`, `# fail 0`. With `git show HEAD:trial/stepper.mjs` swapped in: `not ok 8`, `not ok 10`, pass 8 fail 2; restored (`cmp` equal) and re-run → 10 pass, 0 fail.
+- End to end: `STEPPER_DIR=<git clone of the stepper checkout, plus stepper/reports/summary/all_tests_summary.json = "theirs">` `node trial/accept-ui.mjs todo` → `accept:ui: 1 workflows passed, 0 failed, 12 screenshots` (44 s). Afterwards the clone's `stepper/reports/` holds only `summary/all_tests_summary.json`, still `theirs`; `git status --porcelain --ignored` shows only `!! stepper/reports/` (that pre-seeded file). The run's `2026-12-01_03-28-33_todo_lifecycle_001/` (logs, screenshots, videos, results.json), its allure result and the rewritten summary are under `out/stepper-run/reports/`.
+- commands.md's Test command passes: left to the conductor's gate.
+
+**Decisions**
+
+- Followed the finding's fix, plus `reports/summary/`: the finding names only the run folder and allure-results, but the stepper's `generate_cross_test_summary` (`stepper/engine/reporter/test_report_manager.py`) also writes `reports/summary/all_tests_summary.json` every run, creating it or rewriting it, so "removes exactly what it wrote" needs that file put back too. Only `summary/` gets byte backups: its one file is small, while `allure-results/` and run folders are only ever added to.
+- Copy then remove (as `keepArtifacts` does) rather than rename, so a checkout on another filesystem than `out/` works.
+
+**Shortcuts taken**
+
+- A new report folder is told apart by name only. The stepper names them `<date>_<time>_<workflow>_NNN` and never reuses one, so that holds; if a stepper version wrote into an existing folder, those files would stay.
+
+**Review fixes**
+
+- 1 (major): fixed as above.
+- 2 (minor, nav for a create-only resource): not done; recording that it is accepted is a `decisions.md` entry, which is a planning file, not this ticket's code; optional.
+- 3 (minor, immutable-on-edit test reads source): not done; optional.
+- 4 (minor, `limit=1.5` / `offset=-1` in contacts_address_book): not done; optional, and needs a full stepper run of the contacts target to prove.
+- 5 (minor, ticket 08): two of three done since they sit in the same function as the major — the dangling-symlink refusal (`lexists`) and the try/finally around `removeInstalled` (`tidy`). Not done: `--sandbox` leaving `out/stepper-sandbox` behind on the refusal; it is inside `out/`, not the user's checkout.
+
+**For later tickets**
+
+- The real checkout `/home/claude/playwright-stepper-framework` already holds 50+ report folders from earlier `accept:ui` runs of this feature (dated 2026-12-01) and a rewritten `reports/summary/all_tests_summary.json`, plus `stepper/sites/db/artifacts/` and `stepper/.pytest_cache/` of unknown origin. All git-ignored. This ticket did not delete anything there; a person should decide whether to clean it.
