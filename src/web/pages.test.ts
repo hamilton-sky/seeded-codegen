@@ -1,0 +1,268 @@
+import { test } from "node:test";
+import { strict as assert } from "node:assert";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { validateApiSpec, type ApiSpec } from "../http/spec";
+import { buildApiModel, type ApiModel } from "../http/generate";
+import { renderWeb } from "./render";
+
+const examples = join(__dirname, "..", "..", "examples", "http");
+
+function load(name: string): ApiModel {
+  const spec = JSON.parse(readFileSync(join(examples, `${name}.spec.json`), "utf8")) as ApiSpec;
+  assert.deepEqual(validateApiSpec(spec), [], `${name} spec is valid`);
+  return buildApiModel(spec);
+}
+
+function file(files: Map<string, string>, path: string): string {
+  const text = files.get(path);
+  assert.ok(text !== undefined, `${path} is rendered; files: ${[...files.keys()].join(", ")}`);
+  return text;
+}
+
+function has(text: string, ...parts: string[]): void {
+  for (const part of parts) assert.ok(text.includes(part), `expected ${JSON.stringify(part)} in:\n${text}`);
+}
+
+function hasNot(text: string, ...parts: string[]): void {
+  for (const part of parts) assert.ok(!text.includes(part), `did not expect ${JSON.stringify(part)} in:\n${text}`);
+}
+
+const EXAMPLES = ["todos", "books", "contacts", "inventory", "blog"];
+
+type Page = { resource: string; page: string; url: string };
+type Sample = { resource: string; body: Record<string, unknown>; refs: Record<string, string> };
+type UiPages = { pages: Page[]; samples: Sample[] };
+
+const uiPages = (files: Map<string, string>): UiPages => JSON.parse(file(files, "ui-pages.json")) as UiPages;
+
+test("blog: the author detail page gets a nested posts table and the post form an Author select", () => {
+  const files = renderWeb(load("blog"), "blog");
+  const author = file(files, "src/web/author.tsx");
+  has(author, `nested: [{ child: "posts", field: "authorId" }],`, `display: "name",`, `edit: null,`, `delete: true,`);
+  const post = file(files, "src/web/post.tsx");
+  has(
+    post,
+    `{ name: "authorId", label: "Author", kind: "ref", required: true, ref: "authors" },`,
+    `{ name: "body", label: "Body", kind: "textarea", required: true },`,
+    `{ name: "published", label: "Published", kind: "boolean", required: false, default: false },`,
+    `{ name: "title", label: "Title", kind: "text", required: true },`,
+    `filters: ["published"],`,
+    `edit: "PATCH",`,
+    `nested: [],`,
+  );
+});
+
+test("todos: the edit page sends PUT, checked with the replace schema", () => {
+  const todo = file(renderWeb(load("todos"), "todo"), "src/web/todo.tsx");
+  has(todo, `edit: "PUT",`, `replaceTodoSchema as editSchema`, `resourceApi<Row, Create, Edit>("todos", { edit: "PUT", paginate: null })`);
+  hasNot(todo, "updateTodoSchema");
+});
+
+test("contacts: no edit page, a pagination control, an email field and an optional phone", () => {
+  const contact = file(renderWeb(load("contacts"), "contacts"), "src/web/contact.tsx");
+  has(
+    contact,
+    `edit: null,`,
+    `editSchema: null,`,
+    `paginate: { defaultLimit: 20, maxLimit: 100 },`,
+    `{ name: "email", label: "Email", kind: "email", required: true },`,
+    `{ name: "phone", label: "Phone", kind: "text", required: false },`,
+  );
+  hasNot(contact, "replaceContactSchema", "updateContactSchema");
+});
+
+test("inventory: an adjust counter control and a read-only SKU on edit", () => {
+  const item = file(renderWeb(load("inventory"), "inventory"), "src/web/item.tsx");
+  has(
+    item,
+    `counters: [{ action: "adjust", label: "Adjust", input: "delta", inputLabel: "Adjust delta" }],`,
+    `{ name: "sku", label: "Sku", kind: "text", required: true, immutable: true },`,
+    `{ name: "quantity", label: "Quantity", kind: "integer", required: false, default: 0 },`,
+    `edit: "PATCH",`,
+  );
+});
+
+test("books: an author filter", () => {
+  const book = file(renderWeb(load("books"), "books"), "src/web/book.tsx");
+  has(book, `filters: ["author"],`, `{ name: "price", label: "Price", kind: "number", required: true },`);
+});
+
+for (const name of EXAMPLES) {
+  test(`${name}: one page file per resource, typed from the shared schemas and the drizzle row, wired in routes.tsx`, () => {
+    const model = load(name);
+    const files = renderWeb(model, "app");
+    const routes = file(files, "src/web/routes.tsx");
+    for (const r of model.resources) {
+      const kebab = r.name.replace(/(?!^)([A-Z])/g, "-$1").toLowerCase();
+      const camel = `${r.name[0]!.toLowerCase()}${r.name.slice(1)}`;
+      const text = file(files, `src/web/${kebab}.tsx`);
+      has(
+        text,
+        `import type { ${r.name} as Row } from "../db/${kebab}-schema.ts";`,
+        `create${r.name}Schema as createSchema`,
+        `type Create${r.name} as Create`,
+        `from "../shared/${kebab}.ts";`,
+        `export const ${camel}Resource: ResourceConfig = {`,
+        `path: ${JSON.stringify(r.path)},`,
+      );
+      // drizzle never enters the bundle: the db schema is imported for its type only.
+      assert.equal([...text.matchAll(/from "\.\.\/db\//g)].length, 1, text);
+      assert.match(text, /import type \{[^}]*\} from "\.\.\/db\//);
+      has(routes, `import { ${camel}Resource } from "./${kebab}.tsx";`);
+    }
+    // RESOURCES in model order: parents first.
+    has(routes, `export const RESOURCES: ResourceConfig[] = [${model.resources.map((r) => `${r.name[0]!.toLowerCase()}${r.name.slice(1)}Resource`).join(", ")}];`);
+    const main = file(files, "src/web/main.tsx");
+    has(main, `import { RESOURCES } from "./routes.tsx";`, "<Pages resources={RESOURCES} />");
+    hasNot(main, `<div id="app-content" />`);
+  });
+
+  test(`${name}: per-resource page files hold only data and typed calls: no JSX and no repeated blocks`, () => {
+    const files = renderWeb(load(name), "app");
+    const pages = [...files].filter(([p]) => /^src\/web\/[^/]+\.tsx$/.test(p) && !["src/web/main.tsx", "src/web/routes.tsx"].includes(p));
+    assert.ok(pages.length >= 1);
+    for (const [path, text] of pages) {
+      assert.doesNotMatch(text, /<[A-Z][A-Za-z]*[\s/>]/, `${path} renders no components itself`);
+      assert.ok(text.split("\n").length < 60, `${path} is short: everything shared lives in the runtime`);
+    }
+  });
+}
+
+test("a resource without get, replace/update or delete gets no such page or button", () => {
+  const spec: ApiSpec = {
+    resources: [{ name: "Memo", path: "memos", fields: [{ name: "text", type: "string" }], refs: [], operations: ["create", "list"], filters: [], counters: [] }],
+  };
+  const files = renderWeb(buildApiModel(spec), "memo");
+  has(file(files, "src/web/memo.tsx"), "list: true,", "get: false,", "edit: null,", "delete: false,", `{ name: "text", label: "Text", kind: "textarea", required: true },`);
+  assert.deepEqual(
+    uiPages(files).pages.map((p) => p.page),
+    ["list", "new", "new-invalid"],
+  );
+});
+
+test("labels: camelCase split and capitalised; a ref takes its parent's name", () => {
+  const spec: ApiSpec = {
+    resources: [
+      { name: "BlogAuthor", path: "blog-authors", fields: [{ name: "fullName", type: "string" }], refs: [], operations: ["create", "list", "get"], filters: [], counters: [] },
+      {
+        name: "Note",
+        path: "notes",
+        fields: [{ name: "dueDateText", type: "string", optional: true }],
+        refs: [{ resource: "BlogAuthor", field: "writerId", onDelete: "cascade" }],
+        operations: ["create", "list", "get", "replace", "update", "delete"],
+        filters: [],
+        counters: [{ action: "bump-up", field: "count", input: "byAmount" }],
+      },
+    ],
+  };
+  spec.resources[1]!.fields.push({ name: "count", type: "integer" });
+  assert.deepEqual(validateApiSpec(spec), []);
+  const files = renderWeb(buildApiModel(spec), "notes");
+  has(file(files, "src/web/blog-author.tsx"), `title: "Blog authors",`, `singular: "Blog author",`, `{ name: "fullName", label: "Full name", kind: "text", required: true },`);
+  const note = file(files, "src/web/note.tsx");
+  has(
+    note,
+    `{ name: "dueDateText", label: "Due date text", kind: "text", required: false },`,
+    `{ name: "writerId", label: "Blog author", kind: "ref", required: true, ref: "blog-authors" },`,
+    `counters: [{ action: "bump-up", label: "Bump up", input: "byAmount", inputLabel: "Bump up by amount" }],`,
+    // with both replace and update, the edit page sends PATCH
+    `edit: "PATCH",`,
+    `display: null,`,
+  );
+});
+
+test("ui-pages.json: every page URL pattern per resource, only the pages that exist", () => {
+  const blog = uiPages(renderWeb(load("blog"), "blog"));
+  assert.deepEqual(blog.pages, [
+    { resource: "authors", page: "list", url: "/ui/authors" },
+    { resource: "authors", page: "new", url: "/ui/authors/new" },
+    { resource: "authors", page: "new-invalid", url: "/ui/authors/new" },
+    { resource: "authors", page: "detail", url: "/ui/authors/:id" },
+    { resource: "authors", page: "delete", url: "/ui/authors/:id" },
+    { resource: "posts", page: "list", url: "/ui/posts" },
+    { resource: "posts", page: "new", url: "/ui/posts/new" },
+    { resource: "posts", page: "new-invalid", url: "/ui/posts/new" },
+    { resource: "posts", page: "detail", url: "/ui/posts/:id" },
+    { resource: "posts", page: "edit", url: "/ui/posts/:id/edit" },
+    { resource: "posts", page: "delete", url: "/ui/posts/:id" },
+  ]);
+  assert.deepEqual(blog.samples, [
+    { resource: "authors", body: { name: "Name 1" }, refs: {} },
+    { resource: "posts", body: { title: "Title 1", body: "Body 1", published: true }, refs: { authorId: "authors" } },
+  ]);
+  const todos = uiPages(renderWeb(load("todos"), "todo"));
+  assert.deepEqual(
+    todos.pages.map((p) => p.page),
+    ["list", "new", "new-invalid", "detail", "edit", "delete"],
+  );
+});
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+for (const name of EXAMPLES) {
+  test(`${name}: ui-pages.json has one valid sample body per resource, parents first`, () => {
+    const model = load(name);
+    const { samples } = uiPages(renderWeb(model, "app"));
+    assert.deepEqual(
+      samples.map((s) => s.resource),
+      model.resources.map((r) => r.path),
+    );
+    for (const r of model.resources) {
+      const s = samples.find((x) => x.resource === r.path)!;
+      for (const f of r.allFields) {
+        if (f.isRef) {
+          const parent = model.resources.find((p) => p.name === f.isRef!.resource)!;
+          assert.equal(s.refs[f.name], parent.path, `${r.name}.${f.name} is named in refs`);
+          assert.ok(samples.indexOf(samples.find((x) => x.resource === parent.path)!) < samples.indexOf(s), "parents first");
+          assert.ok(!(f.name in s.body), `${r.name}.${f.name} is filled from refs, not the body`);
+          continue;
+        }
+        const v = s.body[f.name];
+        if (f.required) assert.ok(v !== undefined, `${r.name}.${f.name} is required`);
+        if (v === undefined) continue;
+        if (f.type === "string") {
+          assert.equal(typeof v, "string");
+          assert.ok((v as string).trim() !== "");
+          if (f.format === "email") assert.match(v as string, EMAIL);
+        } else if (f.type === "boolean") {
+          assert.equal(typeof v, "boolean");
+        } else {
+          assert.equal(typeof v, "number");
+          if (f.type === "integer") assert.ok(Number.isInteger(v));
+          if (f.min !== undefined) assert.ok((v as number) >= f.min, `${r.name}.${f.name} >= min`);
+          if (f.max !== undefined) assert.ok((v as number) <= f.max, `${r.name}.${f.name} <= max`);
+        }
+      }
+    }
+  });
+}
+
+test("sample numbers stay within min and max, integers are whole, unique strings are distinct per resource", () => {
+  const spec: ApiSpec = {
+    resources: [
+      {
+        name: "Thing",
+        path: "things",
+        fields: [
+          { name: "low", type: "integer", min: 5, max: 7 },
+          { name: "ratio", type: "number", min: 0.5, max: 0.75 },
+          { name: "neg", type: "integer", max: -3 },
+          { name: "mail", type: "string", format: "email", unique: true },
+          { name: "on", type: "boolean", default: false },
+        ],
+        refs: [],
+        operations: ["create"],
+        filters: [],
+        counters: [],
+      },
+    ],
+  };
+  assert.deepEqual(validateApiSpec(spec), []);
+  const { samples, pages } = uiPages(renderWeb(buildApiModel(spec), "things"));
+  assert.deepEqual(samples[0]!.body, { low: 5, ratio: 0.5, neg: -3, mail: "user1@example.com", on: true });
+  assert.deepEqual(
+    pages.map((p) => p.page),
+    ["new", "new-invalid"],
+  );
+});

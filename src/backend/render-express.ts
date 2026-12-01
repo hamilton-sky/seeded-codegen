@@ -209,18 +209,26 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   return `${out.join("\n")}\n`;
 }
 
-export function renderApp(model: ApiModel): string {
+/**
+ * With `ui` (the CLI's `--ui`), `GET /` redirects to `/ui/` and the runtime's `web()` serves the built UI under
+ * `/ui`, before the 404 handler. Without it the text is the backend-only app.
+ */
+export function renderApp(model: ApiModel, options: { ui?: boolean } = {}): string {
+  const ui = options.ui === true;
   return `${[
     HEADER,
     `import express from "express";`,
     `import type { Db } from "../db/client.ts";`,
     `import { errorHandler, notFound } from "./http.ts";`,
     ...model.resources.map((r) => `import { ${routerName(r)} } from "./${kebab(r.name)}-router.ts";`),
+    ...(ui ? [`import { web } from "./web.ts";`] : []),
     ``,
     `export function createApp(db: Db): express.Express {`,
     `  const app = express();`,
     `  app.use(express.json({ strict: false }));`,
+    ...(ui ? [`  app.get("/", (_req, res) => {`, `    res.redirect("/ui/");`, `  });`] : []),
     ...model.resources.map((r) => `  app.use(${q(`/${r.path}`)}, ${routerName(r)}(db));`),
+    ...(ui ? [`  app.use("/ui", web());`] : []),
     `  app.use(notFound);`,
     `  app.use(errorHandler);`,
     `  return app;`,

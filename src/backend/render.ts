@@ -15,7 +15,7 @@ const RUNTIME_DIR = join(__dirname, "..", "..", "backend-runtime");
 /** Runtime files that belong to the database layer; every other runtime file goes to src/server/. */
 const DB_RUNTIME = new Set(["columns.ts", "client.ts"]);
 
-const PACKAGE = {
+export const PACKAGE = {
   name: "generated-backend",
   private: true,
   type: "module",
@@ -29,7 +29,7 @@ const PACKAGE = {
   devDependencies: { "@types/express": "5.0.6", "@types/node": "24.19.4", "drizzle-kit": "0.31.11", typescript: "5.9.3" },
 };
 
-const TSCONFIG = {
+export const TSCONFIG = {
   compilerOptions: {
     strict: true,
     noUncheckedIndexedAccess: true,

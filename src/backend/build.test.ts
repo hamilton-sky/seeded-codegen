@@ -2,15 +2,17 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { validateApiSpec, type ApiSpec } from "../http/spec";
+import { PFU_SHA256, PFU_TARBALL_NAME } from "../web/vendor";
 
 const cli = join(__dirname, "build.js");
 
-function run(args: string[]) {
-  const r = spawnSync(process.execPath, [cli, ...args], { encoding: "utf8" });
+function run(args: string[], env: NodeJS.ProcessEnv = process.env) {
+  const r = spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", env });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 
@@ -26,6 +28,85 @@ test("no arguments, or one, exits 1 with the usage line", () => {
     assert.equal(r.status, 1, r.stdout + r.stderr);
     assert.ok((r.stdout + r.stderr).includes("usage: build <spec.json> <outDir>"), r.stdout + r.stderr);
   }
+});
+
+const todos = join(__dirname, "..", "..", "examples", "http", "todos.spec.json");
+const repoTarball = join(__dirname, "..", "..", "vendor", "panel-frame-ui", PFU_TARBALL_NAME);
+
+/** The folder does not exist, or holds nothing. */
+function nothingWritten(dir: string): boolean {
+  return !existsSync(dir) || readdirSync(dir).length === 0;
+}
+
+test("--ui without a name, or an unknown argument, exits 1 with the usage line naming --ui", () => {
+  const d = scratch();
+  for (const extra of [["--ui"], ["--nope"], ["--ui", "todo", "more"]]) {
+    const out = join(d, "app");
+    const r = run([todos, out, ...extra]);
+    assert.equal(r.status, 1, `${extra.join(" ")}: ${r.stdout}${r.stderr}`);
+    assert.ok((r.stdout + r.stderr).includes("usage: build <spec.json> <outDir> [--ui <name>]"), r.stdout + r.stderr);
+    assert.ok(nothingWritten(out), extra.join(" "));
+  }
+});
+
+test("--ui with a name that is not ^[a-z][a-z0-9]*$ exits 2 with a - line and writes nothing", () => {
+  const d = scratch();
+  for (const name of ["Todo", "1todo", "to-do", "to_do", "todo app", ""]) {
+    const out = join(d, "app");
+    const r = run([todos, out, "--ui", name]);
+    assert.equal(r.status, 2, `${JSON.stringify(name)}: ${r.stdout}${r.stderr}`);
+    assert.match(r.stdout, /^- .*\^\[a-z\]\[a-z0-9\]\*\$/m, JSON.stringify(name));
+    assert.ok(nothingWritten(out), JSON.stringify(name));
+  }
+});
+
+test("--ui with a reserved stepper name exits 2 with a - line naming it and writes nothing", () => {
+  const d = scratch();
+  for (const name of ["shared", "http", "db", "mac", "ti", "pathly", "openlibrary", "saucedemo", "phptravels"]) {
+    const out = join(d, "app");
+    const r = run([todos, out, "--ui", name]);
+    assert.equal(r.status, 2, `${name}: ${r.stdout}${r.stderr}`);
+    assert.match(r.stdout, new RegExp(`^- .*"${name}".*reserved`, "m"), name);
+    assert.ok(nothingWritten(out), name);
+  }
+});
+
+test("--ui with a spec that has a resource whose path is ui exits 2 with a - line and writes nothing", () => {
+  const d = scratch();
+  const spec = join(d, "ui-path.json");
+  const page = { name: "Page", path: "ui", fields: [{ name: "title", type: "string" }], refs: [], operations: ["create", "list"], filters: [], counters: [] };
+  writeFileSync(spec, JSON.stringify({ resources: [page] }));
+  const out = join(d, "app");
+  const r = run([spec, out, "--ui", "pages"]);
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stdout, /^- Page: path "ui" /m);
+  assert.ok(nothingWritten(out));
+});
+
+test("PFU_TARBALL naming a copy with one byte changed exits 2 naming both sha256 and writes nothing", () => {
+  const d = scratch();
+  const bytes = readFileSync(repoTarball);
+  assert.equal(createHash("sha256").update(bytes).digest("hex"), PFU_SHA256, "the repo tarball is the pinned one");
+  const middle = bytes.length >> 1;
+  bytes[middle] = bytes[middle]! ^ 0xff;
+  const actual = createHash("sha256").update(bytes).digest("hex");
+  const changed = join(d, PFU_TARBALL_NAME);
+  writeFileSync(changed, bytes);
+  const out = join(d, "app");
+  const r = run([todos, out, "--ui", "todo"], { ...process.env, PFU_TARBALL: changed });
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  const line = r.stdout.split("\n").find((l) => l.startsWith("- ") && l.includes(PFU_SHA256) && l.includes(actual));
+  assert.ok(line, `a - line names ${PFU_SHA256} and ${actual}:\n${r.stdout}`);
+  assert.ok(nothingWritten(out));
+});
+
+test("PFU_TARBALL naming a missing file exits 2 with a - line and writes nothing", () => {
+  const d = scratch();
+  const out = join(d, "app");
+  const r = run([todos, out, "--ui", "todo"], { ...process.env, PFU_TARBALL: join(d, "missing.tgz") });
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stdout, /^- .*missing\.tgz/m);
+  assert.ok(nothingWritten(out));
 });
 
 test("a file that is not JSON exits 2 and writes nothing", () => {

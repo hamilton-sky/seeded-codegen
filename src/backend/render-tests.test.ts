@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { validateApiSpec, type ApiSpec } from "../http/spec";
@@ -214,4 +215,40 @@ test("a cascade test that needs a second parent is left out when the parent hold
   const text = renderTests(buildApiModel(spec));
   assert.ok(!text.includes("(cascade)"), "no cascade test: every Move's toId names the only Vault");
   has(block(text, "Move: deleting a Vault that still has a Move (restrict) is 409"), "409");
+});
+
+/** sha256 of renderTests(model) for each example spec, taken before the `ui` option existed (commit 1ed3c0d). */
+const TESTS_BEFORE_UI: Record<string, string> = {
+  todos: "91e55d610fdf730338afe371605e73b0333d7ff10e99d26413857334d23933a0",
+  books: "8522f54f24b86bc45e59dace68e299ae3289c6f987db8fbdd4a6e036891404a5",
+  contacts: "2a6e4f66c9d8358d0034a68e511aa67245dccb31567fde8de62c0da07b4cb38b",
+  inventory: "a4d1cebd9c6dcf28fada42a66b27c9afae17a90d9a8f59a323649b7ada798cea",
+  blog: "01a85eb76ae271e431c4a05dd507fe6c1f282e395a6022b58afdedda7064d2cd",
+};
+
+for (const [name, hash] of Object.entries(TESTS_BEFORE_UI)) {
+  test(`${name}: renderTests without ui is byte-identical to before the ui option`, () => {
+    const model = load(name);
+    assert.equal(createHash("sha256").update(renderTests(model)).digest("hex"), hash);
+    assert.equal(renderTests(model, {}), renderTests(model));
+    assert.equal(renderTests(model, { ui: false }), renderTests(model));
+  });
+}
+
+test("renderTests with ui: GET / redirects to /ui/, an unknown path is the JSON 404, every other block unchanged", () => {
+  for (const name of Object.keys(TESTS_BEFORE_UI)) {
+    const model = load(name);
+    const plain = renderTests(model);
+    const ui = renderTests(model, { ui: true });
+    assert.ok(!ui.includes('test("GET / is 404 with a JSON error"'), `${name}: no GET / is 404 block`);
+    const redirect = block(ui, "GET / redirects to /ui/");
+    has(redirect, "fetch(`${base}/`, { redirect: \"manual\" })", "assert.equal(r.status, 302);", 'assert.equal(r.headers.get("location"), "/ui/");');
+    const unknown = block(ui, "an unknown path is 404 with a JSON error");
+    has(unknown, "fetch(`${base}/no-such-route`)", "assert.equal(r.status, 404);", 'assert.equal(typeof body.error, "string");');
+    // Swapping the GET / block for the two new blocks gives back the text without ui.
+    const old = `${block(plain, "GET / is 404 with a JSON error")}\n});\n`;
+    const swapped = `${redirect}\n});\n\n${unknown}\n});\n`;
+    assert.equal(ui.replace(swapped, old), plain, `${name}: only the GET / block differs`);
+    has(block(ui, "a body that is not JSON is 400 with a JSON error"), 'method: "POST"', "assert.equal(r.status, 400);");
+  }
 });
