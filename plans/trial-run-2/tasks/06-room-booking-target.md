@@ -1,7 +1,7 @@
 # Add the spec's date and allowed-values options, then wire the room booking target
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 02, 03, 04, 05
 Test first: yes
 Level: 3
