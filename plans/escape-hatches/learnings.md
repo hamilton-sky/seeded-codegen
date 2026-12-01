@@ -4,3 +4,4 @@ Things a fresh worker would otherwise waste time rediscovering: a command that w
 trap, a quirk of the environment. Append one or two lines, newest last, tagged with your
 ticket number. Never edit or delete another line. Keep it short; a human prunes it.
 
+- (02) Never name a local `exports` in `src/**/*.ts`: the project compiles to CommonJS and it shadows the module object (`Cannot access 'exports' before initialization` at run time, tsc says nothing).

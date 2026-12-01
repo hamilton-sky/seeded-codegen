@@ -85,3 +85,4 @@ Facts the plan relies on, read from the repository and the local stepper checkou
   copying `custom/` in `accept:backend` (its 27 tests do not touch archiving); transactions around hooks;
   separate tickets for docs and acceptance (folded into 05).
 - 01 — Option A (user's choice, 2026-12-01): the four copied runtime/template files (`web-runtime/web/config.ts`, `web-runtime/web/detail-page.tsx`, `src/web/stepper-site/base_page.py`, `src/web/stepper-site/resource_actions.py`) change once for every `--ui` app; no second detail page.
+- 02 — `validateHouseSpec` (spec.ts) checks hooks/actions for build.js only; routers call `src/server/<kebab>.custom.ts` via `import * as custom` and `backend-runtime/optional/hooks.ts` (`HookContext`, `Change`, `actionRoute`), copied only when declared; stubs from `renderCustomStubs` written only when absent; golden hashes in `src/fixtures/render-golden.json`.

@@ -1,7 +1,7 @@
 # Add hooks and custom actions to the spec, the router, the runtime and the stubs
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -79,3 +79,80 @@ needs network
   byte-identical to before the ui option")
 
 ## Answer
+
+Work started at `23f1cce34685364514ad61b7324c7c33e9cbdf50`; the test-only commit is `f794c56`
+(`test(escape-hatches): 02 failing test`: at it, `npm run build` fails on the missing `validateHouseSpec`,
+`HOOK_NAMES`, `actionExportName`, `./render-custom` and the `hooks`/`actions` fields).
+
+**Built**:
+- `src/render-golden.test.ts` + `src/fixtures/render-golden.json` (new, first): sha256 of every file `renderBackend`
+  and `renderWeb(model, <stem>)` return for the five example specs, plus the schema hash, captured from the code
+  at `23f1cce` before any other change. Fails naming each path whose hash moved, that is new, or that is gone.
+- `src/http/spec.ts`: `HookName`, `CustomAction`, `HOOK_NAMES`, optional `hooks`/`actions` on the `Resource` type,
+  `actionExportName(name)` (camel case, used by validation, the router and the stub), and `validateHouseSpec`.
+  `API_SPEC_JSON_SCHEMA` and `validateApiSpec` untouched.
+- `backend-runtime/optional/hooks.ts` (new): `HookContext`, `Change<Input>`, and `actionRoute(load, handler, ctx)`
+  (load -> handler(row, req.body, ctx) -> `res.json`), shared by every router so nothing is duplicated.
+- `src/backend/render.ts`: copies it to `src/server/hooks.ts` only when some resource declares a non-empty
+  `hooks` or `actions`.
+- `src/backend/render-express.ts` `renderRouter`: for a resource with hooks or actions, `import * as custom from
+  "./<kebab>.custom.ts"`, `import { actionRoute?, type HookContext } from "./hooks.ts"`, one `const ctx: HookContext
+  = { db }`, the hook calls of § Story 2 (only the declared ones), and `router.post("/:id/<name>",
+  actionRoute(load<T>, custom.<camel>, ctx))` per action. A resource without them takes the old code path unchanged.
+- `src/backend/render-custom.ts` (new): `renderCustomStubs(model)`, plus `declaresCustom` and `customPath`.
+- `src/backend/build.ts`: `validateHouseSpec`; `shapeErrors` checks `hooks`/`actions` are arrays when present;
+  after the generated files, writes each stub only when the file does not exist (`flag: "wx"`) and prints
+  `wrote stub: <path>`.
+- `src/fixtures/hooks.spec.json` (new): Item with all five hooks, a counter and the `archive` action.
+- Tests: `src/http/spec.test.ts` (new), `src/backend/render-custom.test.ts` (new), and added cases in
+  `render-express.test.ts`, `render.test.ts`, `build.test.ts`.
+
+**Proof**:
+- Unit tests: `npm run build --silent && node --test "dist/**/*.test.js"` -> `# tests 243`, `# pass 243`,
+  `# fail 0` (run once because it is this ticket's check block; the conductor's gate is still the one that counts).
+  The golden test is unchanged since `f794c56`: `git diff --quiet f794c56 -- src/render-golden.test.ts
+  src/fixtures/render-golden.json` exits 0. Every § Edge cases row marked 02 that is about validation has a case
+  in `spec.test.ts` (unknown/duplicate/never-run hook; action clashing with a counter, a nestedList path, another
+  action, a hook export; not arrays) and the CLI side in `build.test.ts` (exit 2, one `- ` line per problem, no
+  folder). Router text tests cover each hook point (create, PATCH, PUT, counter, delete with and without
+  `beforeDelete`) and the action route. The runtime rows (HttpError 409, other error 500, 404 on unknown id for
+  an action and for `beforeDelete`) were run end to end by the ticket's Acceptance command: `node --test
+  .../story_1_*.test.mjs .../story_2_*.test.mjs` -> `# pass 31`, `# fail 0`.
+- Schema unchanged: the check's `node -e ... API_SPEC_JSON_SCHEMA` printed
+  `36a1ef3d4edfe8ddc99db23cd1a334249dbceb40efa55add529752d5aac2e1d6`; `git diff --name-only 23f1cce` lists
+  neither `src/http/build.ts` nor `trial/run-seeded.mjs`.
+- Fixture generates: `rm -rf out/check-eh-02 && npm run build --silent && node dist/backend/build.js
+  src/fixtures/hooks.spec.json out/check-eh-02 --ui hooks` printed `wrote stub: src/server/item.custom.ts` and
+  `ok: 1 resources, UI "hooks" built, strict tsc clean (server and web), generated tests passed -> ...`, exit 0.
+  A second run into the same folder after appending a line to the custom file printed no `wrote stub:`, `ok:`,
+  and the appended line was still there.
+
+**Decisions**:
+- Order inside DELETE with `beforeDelete`: load (404), then the restrict guards (409), then `beforeDelete`, then the
+  delete; a delete the database would refuse anyway never reaches the hook.
+- `beforeUpdate` runs on an empty PATCH/PUT body too (the body validated); `afterUpdate` only after a write, so an
+  empty-body PATCH that writes nothing does not call it. A counter that hits its bound (409) calls `beforeUpdate`
+  but not `afterUpdate`.
+- `afterCreate` gets `found(row, "<Name>")` so the stub can type it as the row, not `row | undefined`.
+- Two checks beyond § Story 1's list, because without them the spec would pass validation and fail the gate with
+  a tsc syntax error: an action whose export name is a reserved word (`delete`, `new`, ...) or has no valid name
+  (`a--b`, `archive-`), and two actions with one export name (`a1` and `a-1`). A non-object action, a non-string
+  name or label, and a non-string hook are messages, never crashes.
+- Hooks are emitted in `HOOK_NAMES` order in the stub whatever the spec's order, so the stub is stable.
+- The hook import is `import { type HookContext }` (inline `type`) rather than `import type`, so one line covers the
+  action case too; under the app's `verbatimModuleSyntax` it leaves an empty side-effect import of a types-only
+  file, which is harmless.
+
+**Shortcuts taken**: none.
+
+**For later tickets**:
+- 03: stubs are written by the loop in `build.ts` right after the generated files, guarded by `existsSync` and
+  `flag: "wx"`; `planRegen`/`applyRegen` should take over that loop. `renderCustomStubs`, `declaresCustom` and
+  `customPath` live in `src/backend/render-custom.ts`. `renderBackend` never returns a `*.custom.ts` path.
+- 04: `actionExportName` (spec.ts) is the camel-case rule; the action route is `POST /<path>/:id/<name>` with any
+  body, through `actionRoute` in the copied `src/server/hooks.ts`. `CustomAction.label` is validated only as a
+  string when present.
+- Any change to backend output for the example specs, or to `renderWeb` output other than the four files ticket 01
+  names, now fails `src/render-golden.test.ts`. Ticket 04 must update `src/fixtures/render-golden.json` for exactly
+  those four web paths (per spec) and nothing else.
+
