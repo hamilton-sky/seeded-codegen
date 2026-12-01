@@ -19,22 +19,31 @@
 //
 // --rejudge deletes only the named cells' results and judge output (never run.json) and judges them again, with no
 // model call; it refuses (exit 2) a cell with no run.json. No flag reruns an arm, and the driver never deletes a
-// run.json. --status is read-only. SIGINT/SIGTERM go to the children (the judge forwards to trial/stepper.mjs and
-// waits; an arm runner's process tree is killed), the driver waits for them, and an interrupted cell gets no result.
-// One driver at a time per PHASE4_RUNS (<PHASE4_RUNS>/driver.lock). Children's output is kept in <PHASE4_RUNS>/logs/.
+// run.json. --status is read-only. SIGINT/SIGTERM/SIGHUP go to the children (the judge gets SIGINT or SIGTERM, forwards
+// it to trial/stepper.mjs and waits; an arm runner's process tree is killed), the driver waits for them, and an
+// interrupted cell gets no result. One driver at a time per PHASE4_RUNS (<PHASE4_RUNS>/driver.lock). Children's output
+// is kept in <PHASE4_RUNS>/logs/.
+//
+// A driver can also die with no chance to stop its children (SIGKILL, the OOM killer); its arm runners run detached and
+// go on. So before each arm run the driver writes <PHASE4_RUNS>/running/<cell>.json (the cell, startedAt, the runner's
+// pid and the live pids of its tree with their start times, kept current while it runs) and removes it only once the
+// run is in the ledger. A driver that finds such a marker refuses to start (exit 2) while any of those processes lives,
+// since that run's spend is not known yet; once they are gone, a run.json gets its ledger line as any other does, and no
+// run.json means the run is counted at its cell cap, estimated, and the cell gets an arm_failed result (never re-run).
 //
 // Prints "<cell>: <reason>" per cell and, last, "phase4: <N> of 20 cells have a result". Exit 0 only when every cell
-// has a result; 2 for usage, an invalid ledger line or run.json, or an arm runner that refused (exit 2); 130/143 after
-// a signal; else 1.
+// has a result; 2 for usage, an invalid ledger line or run.json, an arm run of a dead driver still running, or an arm
+// runner that refused (exit 2); 130/143/129 after SIGINT/SIGTERM/SIGHUP; else 1.
 import { spawn } from "node:child_process";
 import {
-  appendFileSync, copyFileSync, createWriteStream, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync,
-  renameSync, rmSync, statSync, writeFileSync,
+  appendFileSync, copyFileSync, createWriteStream, existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync,
+  realpathSync, renameSync, rmSync, statSync, writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CELL_CAP, MODELS } from "./claude.mjs";
+import { notJudged, readTarget } from "./judge.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -50,14 +59,17 @@ const FIRST_TARGETS = ["todo", "books", "contacts", "inventory", "blog"];
 const ROWS = [["plain", "haiku"], ["seeded", "haiku"], ["plain", "opus"], ["seeded", "opus"]];
 const ARCHIVE_WORKFLOW = "inventory_archive";
 const CHECKS = ["acceptance", "workflows", "fits", "screenshots"];
-/** judge.mjs's DEPS (spec.md § Decisions, "Fits the stack"), for a cell with no app, which is not judged. */
-const DEPS = ["express", "zod", "drizzle-orm", "@electric-sql/pglite", "react", "panel-frame-ui"];
 /** A plain app's artifacts leave out these folders, wherever they are, and database files. */
 const SKIP_DIRS = new Set(["node_modules", "dist", "vendor"]);
 const DB_FILE = /\.(db|sqlite|sqlite3|db-journal|db-wal|db-shm)$/i;
 /** After the signal, how long an arm runner's tree gets before SIGKILL, and the judge (it waits for trial/stepper.mjs). */
 const ARM_GRACE_MS = 2000;
 const JUDGE_GRACE_MS = 3 * 60_000;
+/** How often a running arm run's marker is brought up to date with the live processes of its tree. */
+const MARKER_REFRESH_MS = 1000;
+/** The exit code after each signal the driver stops on, and the signal its children get for it. */
+const SIGNAL_EXIT = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 };
+const CHILD_SIGNAL = { SIGINT: "SIGINT", SIGTERM: "SIGTERM", SIGHUP: "SIGTERM" };
 /** The most of a child's output kept in memory (its log under <PHASE4_RUNS>/logs/ gets all of it). */
 const KEEP = 64 * 1024;
 const EPSILON = 1e-9;
@@ -218,7 +230,11 @@ const resultPath = (s, cell) => join(s.results, "runs", `${cell}.json`);
 
 /** A cell's run.json, or null when there is none; throws Usage when it cannot be counted (exit 2, never undercount). */
 function readRun(s, cell) {
-  const p = runPath(s, cell);
+  return readRunFile(runPath(s, cell));
+}
+
+/** The run.json at p, or null when there is none; throws Usage when it cannot be counted. */
+function readRunFile(p) {
   if (!existsSync(p)) return null;
   let run;
   try {
@@ -247,6 +263,27 @@ function readResult(s, cell) {
   return r;
 }
 
+/**
+ * Every run.json under PHASE4_RUNS, as the runners lay them out (<arm>/<target>/<model>/run.json), a cell the driver
+ * does not run included: [cell, path] pairs, the wired cells in the start order, then the rest by name.
+ */
+function allRunFiles(s) {
+  const found = [];
+  for (const arm of Object.keys(RUNNER)) {
+    const armDir = join(s.runs, arm);
+    if (!isFolder(armDir)) continue;
+    for (const t of readdirSync(armDir, { withFileTypes: true })) {
+      if (!t.isDirectory()) continue;
+      for (const m of readdirSync(join(armDir, t.name), { withFileTypes: true })) {
+        const p = join(armDir, t.name, m.name, "run.json");
+        if (m.isDirectory() && existsSync(p)) found.push([`${arm}-${m.name}-${t.name}`, p]);
+      }
+    }
+  }
+  const rank = (cell) => (ORDER.includes(cell) ? ORDER.indexOf(cell) : ORDER.length);
+  return found.sort(([a], [b]) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0));
+}
+
 function writeResult(s, result) {
   writeAtomic(resultPath(s, result.cell), JSON.stringify(result, null, 2) + "\n");
 }
@@ -265,8 +302,12 @@ class Ledger {
   constructor(path) {
     this.path = path;
     this.lines = [];
+    // A last line with no newline after it (a hand edit) gets one before the next line, so the two never join.
+    this.needsNewline = false;
     if (!existsSync(path)) return;
-    readFileSync(path, "utf8").split("\n").forEach((text, i) => {
+    const all = readFileSync(path, "utf8");
+    this.needsNewline = all !== "" && !all.endsWith("\n");
+    all.split("\n").forEach((text, i) => {
       if (text.trim() === "") return;
       const why = Ledger.problem(text);
       if (why) throw new Usage(`${path} line ${i + 1} is not valid (${why}): ${printable(text.slice(0, 300))}\nThe driver will not start: it could undercount the spend. Fix the line by hand.`);
@@ -293,7 +334,8 @@ class Ledger {
   append({ cell, startedAt, costUsd, costEstimated }) {
     const line = { cell, startedAt, costUsd, costEstimated, time: new Date().toISOString() };
     mkdirSync(dirname(this.path), { recursive: true });
-    appendFileSync(this.path, JSON.stringify(line) + "\n");
+    appendFileSync(this.path, (this.needsNewline ? "\n" : "") + JSON.stringify(line) + "\n");
+    this.needsNewline = false;
     this.lines.push(line);
   }
 }
@@ -327,6 +369,52 @@ function descendants(pid) {
   return found;
 }
 
+/**
+ * A process's state, process group and start time from /proc/<pid>/stat (fields 3, 5 and 22; the start time, in clock
+ * ticks since boot, with the pid names one process and never a later one given the same pid). Null when it cannot be
+ * read, for any reason: the process is gone, or /proc hides it (EACCES under hidepid).
+ */
+function procStat(pid) {
+  let stat;
+  try { stat = readFileSync(`/proc/${pid}/stat`, "utf8"); } catch { return null; }
+  const f = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+  return { state: f[0], pgrp: Number(f[2]), start: f[19] ?? null };
+}
+
+/** A zombie (Z) or a dead task (X) has stopped running, though kill(pid, 0) still finds it until it is reaped. */
+const isRunning = (st) => st !== null && st.state !== "Z" && st.state !== "X";
+
+/** The start time of a process that is still running, else null. */
+function procStart(pid) {
+  const st = procStat(pid);
+  return isRunning(st) ? st.start : null;
+}
+
+/** The running processes of process group pgid, read from /proc (kill(-pgid, 0) would count its zombies too). */
+function groupMembers(pgid) {
+  let names;
+  try { names = readdirSync("/proc"); } catch (e) { if (e.code === "ENOENT") return []; throw e; }
+  return names.filter((n) => /^\d+$/.test(n)).map(Number).filter((pid) => {
+    const st = procStat(pid);
+    return isRunning(st) && st.pgrp === pgid;
+  });
+}
+
+/** The pids of processes running `node <runner> <target> <model>`, read from /proc's command lines. */
+function runnerPids(arm, target, model) {
+  let names;
+  try { names = readdirSync("/proc"); } catch (e) { if (e.code === "ENOENT") return []; throw e; }
+  const found = [];
+  for (const n of names) {
+    if (!/^\d+$/.test(n)) continue;
+    let argv;
+    // Gone between readdir and read, or hidden: not a runner we can see, so not one we could wait for either.
+    try { argv = readFileSync(`/proc/${n}/cmdline`, "utf8").split("\0"); } catch { continue; }
+    if (argv[1] === RUNNER[arm] && argv[2] === target && argv[3] === model && isRunning(procStat(n))) found.push(Number(n));
+  }
+  return found;
+}
+
 /** Sends sig to each pid and to the process group it leads; one that is gone already is fine. */
 function signalAll(pids, sig) {
   for (const pid of pids) {
@@ -341,7 +429,8 @@ function signalAll(pids, sig) {
  * exits) and its tree SIGKILL only after JUDGE_GRACE_MS. An arm runner does not clean up after itself (its CLI runs
  * detached), so its whole tree, found while it is still alive, gets the signal and SIGKILL ARM_GRACE_MS later.
  */
-function stopChild(c, sig) {
+function stopChild(c, stop) {
+  const sig = CHILD_SIGNAL[stop];
   const tree = [c.proc.pid, ...descendants(c.proc.pid)];
   if (c.kind === "judge") {
     try { c.proc.kill(sig); } catch (e) { if (e.code !== "ESRCH") console.error(`driver: kill ${sig} the judge: ${e.message}`); }
@@ -370,9 +459,9 @@ function childEnv(s) {
 
 /**
  * Starts `node <args>` in its own process group, its output in logFile; resolves with { code, signal, output (the last
- * KEEP characters), error }. Nothing starts once the run is stopping.
+ * KEEP characters), error }. onSpawn(proc) is called as soon as it is spawned. Nothing starts once the run is stopping.
  */
-function startChild(args, { env, logFile, kind }) {
+function startChild(args, { env, logFile, kind, onSpawn }) {
   return new Promise((done) => {
     if (stopping) { done({ code: null, signal: null, output: "", error: "stopped by a signal", notStarted: true }); return; }
     mkdirSync(dirname(logFile), { recursive: true });
@@ -387,6 +476,7 @@ function startChild(args, { env, logFile, kind }) {
     let close;
     const c = { proc, kind, closed: new Promise((r) => { close = r; }) };
     children.add(c);
+    if (onSpawn && proc.pid !== undefined) onSpawn(proc);
     proc.stdout.on("data", take);
     proc.stderr.on("data", take);
     let finished = false;
@@ -404,6 +494,66 @@ function startChild(args, { env, logFile, kind }) {
 }
 
 const how = (r) => r.error ?? (r.code === null ? `was killed by ${r.signal}` : `exited ${r.code}`);
+
+// ── Markers of running arm runs ───────────────────────────────────────────────
+
+const markerDir = (s) => join(s.runs, "running");
+const markerPath = (s, cell) => join(markerDir(s), `${cell}.json`);
+const writeMarker = (s, m) => writeAtomic(markerPath(s, m.cell), JSON.stringify(m, null, 2) + "\n");
+
+/** Brings a marker's pids up to date: the live processes of its runner's tree (the dead ones dropped), with start times. */
+function trackTree(s, m) {
+  const live = m.pids.filter((x) => procStart(x.pid) === x.start);
+  for (const pid of descendants(m.pid)) {
+    if (live.some((x) => x.pid === pid)) continue;
+    const start = procStart(pid);
+    if (start !== null) live.push({ pid, start });
+  }
+  const same = live.length === m.pids.length && live.every((x, i) => x.pid === m.pids[i].pid && x.start === m.pids[i].start);
+  if (same) return;
+  m.pids = live;
+  try {
+    writeMarker(s, m);
+  } catch (e) {
+    console.error(`driver: could not update ${markerPath(s, m.cell)} (${e.message}); it still names the runner's group ${m.pid}`);
+  }
+}
+
+/** The markers in <PHASE4_RUNS>/running/; throws Usage for one that cannot be read, since it may stand for unrecorded spend. */
+function readMarkers(s) {
+  const dir = markerDir(s);
+  if (!isFolder(dir)) return [];
+  const out = [];
+  for (const name of readdirSync(dir).filter((n) => n.endsWith(".json")).sort()) {
+    const p = join(dir, name);
+    let m;
+    try { m = JSON.parse(readFileSync(p, "utf8")); } catch (e) {
+      throw new Usage(`${p} is not valid JSON (${e.message}). It marks an arm run whose spend may not be in the ledger: check that cell's run and the ledger, then remove the file by hand`);
+    }
+    const bad = !m || typeof m !== "object" || Array.isArray(m) ? "it is not an object"
+      : !PARTS.has(m.cell) || `${m.cell}.json` !== name ? "its cell is not a wired cell named like the file"
+        : typeof m.startedAt !== "string" || Number.isNaN(Date.parse(m.startedAt)) ? "startedAt is not an ISO time"
+          : !(m.pid === null || (Number.isInteger(m.pid) && m.pid > 0)) ? "pid is not a pid or null"
+            : !Array.isArray(m.pids) ? "pids is not a list" : null;
+    if (bad) throw new Usage(`${p}: ${bad}. It marks an arm run whose spend may not be in the ledger: check that cell's run and the ledger, then remove the file by hand`);
+    out.push({ path: p, m: { ...m, ...partsOf(m.cell) } });
+  }
+  return out;
+}
+
+/**
+ * What still runs of a marked arm run: its runner's process group, a recorded pid whose start time still matches, or,
+ * when the marker never got the runner's pid, a process running that cell's runner. Empty when all of it is gone.
+ */
+function markerAlive(m) {
+  const live = [];
+  if (m.pid !== null && groupMembers(m.pid).length) live.push(`process group ${m.pid}`);
+  for (const x of m.pids) {
+    if (x && Number.isInteger(x.pid) && typeof x.start === "string" && procStart(x.pid) === x.start) live.push(`pid ${x.pid}`);
+  }
+  if (m.pid === null) for (const pid of runnerPids(m.arm, m.target, m.model)) live.push(`runner pid ${pid}`);
+  return live;
+}
 
 // ── Results ───────────────────────────────────────────────────────────────────
 
@@ -426,30 +576,29 @@ function budgetStopResult(cell, reason) {
   });
 }
 
-/** The pages of the target's reference ui-pages.json, rendered as judge.mjs renders it (for a cell with no app). */
-function referencePages(target) {
-  const tj = JSON.parse(readFileSync(join(TARGETS_DIR, target, "target.json"), "utf8"));
-  const own = join(TARGETS_DIR, target, "spec.json");
-  const specFile = existsSync(own) ? own : join(REPO, tj.spec);
+/** A crashed arm run's result: no run.json, so it counts at its cell cap, estimated, and is not judged. */
+function armFailedResult(cell, { startedAt, seconds, reason }) {
+  const { arm, target } = partsOf(cell);
+  const cap = capOf(cell);
+  return bareResult(cell, {
+    status: "arm_failed", infra: true, calls: null, costUsd: cap, costEstimated: true, startedAt, seconds, reason,
+    outOfCoverage: outOfCoverage({ target, arm, status: "arm_failed", run: { app: null, custom: [] }, spec: null, workflows: null }),
+  });
+}
+
+/** The pages of the reference ui-pages.json rendered from specFile, as judge.mjs renders it (for a cell with no app). */
+function referencePages(specFile, name) {
   const require = createRequire(import.meta.url);
   const { buildApiModel } = require(join(REPO, "dist", "http", "generate.js"));
   const { renderWeb } = require(join(REPO, "dist", "web", "render.js"));
-  const files = renderWeb(buildApiModel(JSON.parse(readFileSync(specFile, "utf8"))), target);
+  const files = renderWeb(buildApiModel(JSON.parse(readFileSync(specFile, "utf8"))), name);
   return JSON.parse(files.get("ui-pages.json")).pages;
 }
 
-/** spec.md § Interfaces: a run.json whose app is null is not judged; every check fails "no app". */
+/** spec.md § Interfaces: a run.json whose app is null is not judged; every check fails "no app", as judge.mjs fails them. */
 function noAppChecks(target) {
-  const why = "no app";
-  const wfs = readdirSync(join(TARGETS_DIR, target, "workflows")).filter((f) => f.endsWith(".json")).sort().map((f) => f.replace(/\.json$/, ""));
-  const step = () => ({ ok: false, reason: why });
-  return {
-    infra: false, judgeSeconds: 0, reason: why,
-    acceptance: { ok: false, ran: false, pass: 0, fail: 0, reason: why },
-    workflows: { ok: false, ran: false, passed: 0, failed: wfs.length, results: wfs.map((w) => ({ workflow: w, passed: false, reason: why })), reason: why },
-    fits: { ok: false, ran: false, missingDeps: [...DEPS], typecheck: step(), test: step(), build: step(), reason: why },
-    screenshots: { ok: false, ran: false, taken: 0, expected: 2 * referencePages(target).length, files: [], reason: why },
-  };
+  const t = readTarget(target);
+  return { infra: false, judgeSeconds: 0, reason: "no app", ...notJudged(t, 2 * referencePages(t.spec, target).length, "no app") };
 }
 
 /** A parsed judge.json with the four checks, or null. */
@@ -468,16 +617,20 @@ function readSpec(p) {
 }
 
 /**
- * The driver's reason: a judge that crashed or could not run (infra) first, since only --rejudge fixes it, naming the
- * check that did not run; else the arm's reason when it did not end ok; else the judge's first failing check.
+ * The driver's reason (spec.md § Interfaces, and the ticket's order): the arm's reason when it did not end ok; else a
+ * judge that crashed or could not run (infra), naming the check that did not run; else the judge's reason, or its first
+ * failing check. When the arm did not end ok and the judge failed too, the judge's trouble follows the arm's reason,
+ * since only --rejudge fixes it and the result's reason must say so.
  */
 function reasonOf(run, judged, arm) {
-  if (judged.crash) return judged.crash;
-  if (judged.infra) {
-    const notRun = CHECKS.map((k) => judged[k]).find((c) => c && c.ran === false && c.reason);
-    return notRun ? notRun.reason : judged.reason || "the judge could not run";
+  const notRun = CHECKS.map((k) => judged[k]).find((c) => c && c.ran === false && c.reason);
+  const judgeTrouble = judged.crash ? judged.crash
+    : judged.infra ? (notRun ? notRun.reason : judged.reason || "the judge could not run") : null;
+  if (run.status !== "ok") {
+    const own = run.reason || `the ${arm} run ended ${run.status}`;
+    return judgeTrouble ? `${own}; ${judgeTrouble}` : own;
   }
-  if (run.status !== "ok") return run.reason || `the ${arm} run ended ${run.status}`;
+  if (judgeTrouble) return judgeTrouble;
   if (judged.reason) return judged.reason;
   const failing = CHECKS.map((k) => judged[k]).find((c) => c && !c.ok);
   return failing ? failing.reason || "a check failed" : "all checks passed";
@@ -565,19 +718,43 @@ function publish(s, result) {
 async function drive(s, opts) {
   const ledger = new Ledger(join(s.runs, "spend.jsonl"));
   const runs = new Map(CELLS.map((c) => [c, readRun(s, c)]));
+  // Every run.json under PHASE4_RUNS, read (and so checked) before anything is written.
+  const runFiles = allRunFiles(s).map(([cell, p]) => [cell, readRunFile(p)]);
+  // An arm run a dead driver left running: its spend is not known until it ends, so no decision can be made yet.
+  const markers = readMarkers(s);
+  const live = markers.map(({ m }) => [m, markerAlive(m)]).filter(([, l]) => l.length);
+  if (live.length) {
+    throw new Usage(`${live.map(([m, l]) => `${m.cell}: its arm run, started ${m.startedAt} by a driver that is gone, is still running (${l.join(", ")})`).join("\n")}
+Its spend is not known until it ends. Wait for it and run the driver again (it then counts and judges that run), or stop it (kill -TERM -<process group>); its marker is in ${markerDir(s)}.`);
+  }
   for (const cell of opts.rejudge ?? []) {
     if (!runs.get(cell)) throw new Usage(`--rejudge ${cell}: it has no run.json (${runPath(s, cell)}), so it cannot be judged again without a model call`);
   }
   // Before any decision: every run.json gets a ledger line (a run made by hand, or one whose driver died first).
-  for (const cell of ORDER) {
-    const run = runs.get(cell);
-    if (run && !ledger.has(cell, run.startedAt)) ledger.append({ cell, startedAt: run.startedAt, costUsd: run.costUsd, costEstimated: run.costEstimated });
+  for (const [cell, run] of runFiles) {
+    if (!ledger.has(cell, run.startedAt)) ledger.append({ cell, startedAt: run.startedAt, costUsd: run.costUsd, costEstimated: run.costEstimated });
+  }
+  // A marked run that is over: its run.json was counted just above; with none, it is counted at its cell cap and the
+  // cell gets arm_failed, so it is not paid for again. The marker goes only once that is written.
+  for (const { path, m } of markers) {
+    if (!runs.get(m.cell)) {
+      const cap = capOf(m.cell);
+      if (!ledger.has(m.cell, m.startedAt)) ledger.append({ cell: m.cell, startedAt: m.startedAt, costUsd: cap, costEstimated: true });
+      const res = readResult(s, m.cell);
+      if (!res || res.status === "budget_stop") {
+        publish(s, armFailedResult(m.cell, {
+          startedAt: m.startedAt, seconds: null,
+          reason: `the ${m.arm} runner started at ${m.startedAt} by a driver that is gone ended without writing run.json; counted at its cell cap ${usd(cap)}; see ${join(s.runs, "logs", `${m.cell}.arm.log`)}`,
+        }));
+      }
+    }
+    rmSync(path, { force: true });
   }
   for (const cell of opts.rejudge ?? []) {
     rmSync(resultPath(s, cell), { force: true });
     rmSync(judgeDir(s, cell), { recursive: true, force: true });
   }
-  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => onSignal(sig));
+  for (const sig of Object.keys(SIGNAL_EXIT)) process.on(sig, () => onSignal(sig));
 
   const selected = opts.rejudge ?? opts.only;
   const armCells = [];
@@ -600,7 +777,7 @@ async function drive(s, opts) {
   let judging = Promise.resolve();
   let failure = null;
   const keep = (e) => { failure ??= e; };
-  const queueJudge = (cell) => { judging = judging.then(() => (stopping ? null : judgeCell(cell))).catch(keep); };
+  const queueJudge = (cell) => { judging = judging.then(() => (stopping || failure ? null : judgeCell(cell))).catch(keep); };
 
   async function judgeCell(cell) {
     const { arm, target } = partsOf(cell);
@@ -639,14 +816,32 @@ async function drive(s, opts) {
     publish(s, merge(cell, run, judged));
   }
 
-  /** One arm run; resolves once its spend is in the ledger and the cell is queued for the judge (or written). */
+  /**
+   * One arm run; resolves once its spend is in the ledger and the cell is queued for the judge (or written). Its marker
+   * is written before the runner starts and removed only after that, so a driver that dies in between leaves it behind.
+   */
   async function runArm(cell) {
     const { arm, model, target } = partsOf(cell);
     const cap = capOf(cell);
     const startedAt = new Date().toISOString();
     const t0 = Date.now();
-    const r = await startChild([RUNNER[arm], target, model], { env, logFile: join(logs, `${cell}.arm.log`), kind: "arm" });
-    if (r.notStarted) return;
+    const marker = { cell, startedAt, pid: null, pids: [] };
+    const unmark = () => rmSync(markerPath(s, cell), { force: true });
+    writeMarker(s, marker);
+    let refresh = null;
+    const onSpawn = (proc) => {
+      marker.pid = proc.pid;
+      marker.pids = [{ pid: proc.pid, start: procStart(proc.pid) }];
+      try {
+        writeMarker(s, marker);
+      } catch (e) {
+        console.error(`driver: could not record ${cell}'s runner pid in ${markerPath(s, cell)} (${e.message}); a later driver finds it by its command line`);
+      }
+      refresh = setInterval(() => trackTree(s, marker), MARKER_REFRESH_MS);
+    };
+    const r = await startChild([RUNNER[arm], target, model], { env, logFile: join(logs, `${cell}.arm.log`), kind: "arm", onSpawn });
+    clearInterval(refresh);
+    if (r.notStarted) { unmark(); return; }
     const said = lastLine(r.output);
     if (said) console.log(said);
     let run = null;
@@ -660,6 +855,7 @@ async function drive(s, opts) {
     }
     if (run) {
       if (!ledger.has(cell, run.startedAt)) ledger.append({ cell, startedAt: run.startedAt, costUsd: run.costUsd, costEstimated: run.costEstimated });
+      unmark();
       if (!stopping) queueJudge(cell);
       return;
     }
@@ -667,25 +863,27 @@ async function drive(s, opts) {
       // The runners exit 2 only for usage or a refused PHASE4_RUNS, before any model call: nothing to count, and every
       // later cell would be refused the same way.
       refusal = `${cell}: the ${arm} runner refused (exit 2): ${said || "no output"}; see ${join(logs, `${cell}.arm.log`)}`;
+      unmark();
       return;
     }
     // No run.json: whatever it spent is unknown, so it counts at its cell cap.
     ledger.append({ cell, startedAt, costUsd: cap, costEstimated: true });
-    if (stopping) return; // interrupted: no result, so the next run redoes the cell
-    publish(s, bareResult(cell, {
-      status: "arm_failed", infra: true, calls: null, costUsd: cap, costEstimated: true, startedAt,
-      seconds: Math.round((Date.now() - t0) / 100) / 10,
+    if (stopping) { unmark(); return; } // interrupted: no result, so the next run redoes the cell
+    publish(s, armFailedResult(cell, {
+      startedAt, seconds: Math.round((Date.now() - t0) / 100) / 10,
       reason: unreadable
         ? `the ${arm} runner ${how(r)} and its run.json cannot be counted: ${unreadable.split("\n")[0]}; counted at its cell cap ${usd(cap)}`
         : `the ${arm} runner ${how(r)} without writing run.json: ${said || "no output"}; counted at its cell cap ${usd(cap)}; see ${join(logs, `${cell}.arm.log`)}`,
-      outOfCoverage: outOfCoverage({ target, arm, status: "arm_failed", run: { app: null, custom: [] }, spec: null, workflows: null }),
     }));
+    unmark();
   }
 
   for (const cell of judgeFirst) queueJudge(cell);
 
   const running = new Map(); // cell -> { cap, done }
-  for (let i = 0; i < armCells.length && !stopping && !refusal;) {
+  // A failure (a ledger line or a result that could not be written) stops new arm runs: the recorded spend is no longer
+  // known to be right, and the next driver accounts for this one's runs from their run.json files and markers.
+  for (let i = 0; i < armCells.length && !stopping && !refusal && !failure;) {
     const cell = armCells[i];
     const cap = capOf(cell);
     const recorded = ledger.sum();
@@ -717,29 +915,64 @@ async function drive(s, opts) {
   return refusal ? 2 : null;
 }
 
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
+/** Whether pid is a running process: kill(pid, 0) finds it and /proc does not show it as a zombie (unreadable: running). */
+const alive = (pid) => {
+  try { process.kill(pid, 0); } catch (e) { return e.code === "EPERM"; }
+  const st = procStat(pid);
+  return st === null || isRunning(st);
+};
+
+/** The pid a lock file holds: undefined when there is no file, null when it holds no pid. */
+function lockPid(p) {
+  let text;
+  try { text = readFileSync(p, "utf8"); } catch (e) { if (e.code === "ENOENT") return undefined; throw e; }
+  const pid = Number(text.trim());
+  return Number.isInteger(pid) && pid > 0 ? pid : null;
+}
 
 /**
  * One driver at a time per PHASE4_RUNS (<PHASE4_RUNS>/driver.lock holds its pid): two would start the same cells and
- * pay for them twice. A lock whose pid is gone is a driver that died, and is taken over. Returns the release.
+ * pay for them twice. The lock is published whole with link(), which fails when one exists, so no driver ever reads a
+ * lock without its pid. A lock whose pid is gone is a driver that died; to take it over, a driver moves it aside under
+ * a name of its own (of drivers racing for it, only one rename finds it) and checks that what it moved is the dead
+ * driver's lock: if another driver took the lock meanwhile, it is put back and this driver refuses. Returns the release.
  */
 function lock(s) {
   const p = join(s.runs, "driver.lock");
   mkdirSync(s.runs, { recursive: true });
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      writeFileSync(p, `${process.pid}\n`, { flag: "wx" });
-      return () => rmSync(p, { force: true });
-    } catch (e) {
-      if (e.code !== "EEXIST") throw e;
+  const mine = `${p}.${process.pid}.new`;
+  const aside = `${p}.${process.pid}.stale`;
+  const busy = (pid) => new Usage(`another driver (pid ${pid}) is running on ${s.runs}; wait for it to end, or remove ${p} if that pid is not a driver`);
+  writeFileSync(mine, `${process.pid}\n`);
+  try {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        linkSync(mine, p);
+        return () => { if (lockPid(p) === process.pid) rmSync(p, { force: true }); };
+      } catch (e) {
+        if (e.code !== "EEXIST") throw e;
+      }
+      const held = lockPid(p);
+      if (held === undefined) continue; // released meanwhile
+      if (held !== null && held !== process.pid && alive(held)) throw busy(held);
+      try {
+        renameSync(p, aside);
+      } catch (e) {
+        if (e.code === "ENOENT") continue; // another driver moved it first
+        throw e;
+      }
+      const moved = lockPid(aside);
+      if (moved !== held && moved !== null && moved !== undefined && moved !== process.pid && alive(moved)) {
+        try { linkSync(aside, p); } catch (e) { if (e.code !== "EEXIST") throw e; }
+        rmSync(aside, { force: true });
+        throw busy(moved);
+      }
+      rmSync(aside, { force: true });
     }
-    const pid = Number(readFileSync(p, "utf8").trim());
-    if (Number.isInteger(pid) && pid > 0 && pid !== process.pid && alive(pid)) {
-      throw new Usage(`another driver (pid ${pid}) is running on ${s.runs}; wait for it to end, or remove ${p} if that pid is not a driver`);
-    }
-    rmSync(p, { force: true });
+    throw new Usage(`could not take ${p}`);
+  } finally {
+    rmSync(mine, { force: true });
   }
-  throw new Usage(`could not take ${p}`);
 }
 
 function count(s) {
@@ -766,7 +999,7 @@ async function main(argv) {
   }
   const n = count(s);
   console.log(`phase4: ${n} of ${CELLS.length} cells have a result`);
-  if (stopping) return stopping === "SIGINT" ? 130 : 143;
+  if (stopping) return SIGNAL_EXIT[stopping];
   if (code !== null) return code;
   return n === CELLS.length ? 0 : 1;
 }

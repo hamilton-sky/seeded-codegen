@@ -1,7 +1,7 @@
 # Run all twenty cells resumably and generate the report's tables
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 02, 03, 04
 Test first: yes
 Level: 3
@@ -179,7 +179,9 @@ Start commit: `b3d96a9ed8f6ae042cf3c8267e1380c26ec1a9ba`. Test-only commit: `d9b
 - `node --test dist/phase4-driver.test.js` failed 17 of 17, because there was no `driver.mjs`.
 - `node --test dist/phase4-judge.test.js dist/phase4-seeded.test.js` failed 3 of 35: the judge's secrets case, the multi-line refusal, and the generator's environment.
 
-Since that commit, `src/phase4-driver.test.ts` has gained one case, the driver lock, and one fix, listed under Shortcuts taken.
+Round 1 fixes start at `4dde3a0`. Their test-only commit is `6f2226d` (`test(trial-all-targets): 05 failing test`). Seven new cases ran at that commit against the old driver:
+- Six failed for the reasons the findings give. The first SIGKILL case shows the blocker: the restart exited 1 instead of refusing, and started a second runner on the cell.
+- One passed: drivers started together on a dead driver's lock. The race in finding 3 did not show up in that run, so the case guards the property that counts (one start, one payment) rather than reproducing the race.
 
 **Built**
 
@@ -193,8 +195,16 @@ Since that commit, `src/phase4-driver.test.ts` has gained one case, the driver l
     - results atomically, by temp file then rename, and `all-runs.json` sorted by cell, rewritten after each cell.
   - The ledger:
     - it is read and checked first;
-    - next, every `run.json` is read;
-    - a catch-up line is appended for each one before any decision.
+    - next, every `run.json` under `PHASE4_RUNS` is read, as `<arm>/<target>/<model>/run.json`, including cells the driver does not run;
+    - a catch-up line is appended for each one before any decision;
+    - a ledger whose last line has no newline gets one before the next line.
+  - Running-arm markers (round 1):
+    - Before an arm run starts, the driver writes `<PHASE4_RUNS>/running/<cell>.json`. It holds `cell`, `startedAt`, the runner's `pid` (its process group) and `pids`: the live processes of the runner's tree, each with its `/proc` start time. `pids` is refreshed every second.
+    - The marker is removed only once the run is in the ledger, and its result is written or its judge queued.
+    - On startup, a marker any of whose processes still runs makes the driver exit 2, naming the cell and pids. Zombies do not count.
+    - A marker whose processes are all gone is handled by whether the cell has a `run.json`:
+      - With a `run.json`, the catch-up counts it.
+      - With none, the run is counted at the cell cap (estimated) and the cell gets `arm_failed`.
   - The `budget_stop` tail:
     - The first cell that still does not fit once nothing is running gets `budget stop: $X recorded + $0.00 reserved + $C cap > $L limit`.
     - Every later cell that needs an arm gets that line plus `an earlier cell in the start order, <cell>, did not fit`.
@@ -215,10 +225,14 @@ Since that commit, `src/phase4-driver.test.ts` has gained one case, the driver l
   - No call site passes `process.env` or a spread of it, and `NODE_TEST_CONTEXT` is not on the list.
   - On an exit 2, `workflows()` takes the first non-empty output line as the reason.
   - In `descendants()`, the per-pid `/proc/<pid>/stat` read is `catch { continue; }`.
+  - Round 1:
+    - It exports `DEPS`, `readTarget()` and `notJudged()`, and the driver uses them for a cell with no app.
+    - Its signal handlers and main run only when it is the entry point. The check compares real paths.
+    - The main is a promise chain, not a top-level await, since `require()` of the driver would otherwise fail.
 - `trial/phase4/run-seeded.mjs`: `GENERATOR_ENV` (the same allowlist) and `generatorEnv()` for the generator, gate included. The claude CLI calls keep `process.env`.
 - Tests:
-  - `src/phase4-driver.test.ts` (new): 18 cases, covering every item in the ticket's list.
-    - The fakes are one fake CLI for both arms, a fake build, a fake `PHASE4_STEPPER_MJS` and a fake python.
+  - `src/phase4-driver.test.ts` (new): 25 cases.
+    - The fakes are one fake CLI for both arms (with a `breakLedger` mode since round 1), a fake build, a fake `PHASE4_STEPPER_MJS` and a fake python.
     - Everything is written under temp folders.
     - The start-order case runs the real plain isolation.
   - `src/phase4-judge.test.ts`: two cases added, the secrets/env names and the three-line refusal.
@@ -226,19 +240,23 @@ Since that commit, `src/phase4-driver.test.ts` has gained one case, the driver l
 
 **Proof** (all run fresh after the last edit)
 
-- `npm run build --silent && node --test dist/phase4-driver.test.js` → `# tests 18`, `# pass 18`, `# fail 0`. It passed five runs in a row.
-- `npm run build --silent && node --test dist/phase4-judge.test.js dist/phase4-seeded.test.js` → `# tests 35`, `# pass 35`, `# fail 0` (twice).
-- `descendants()` was proven by reading `trial/phase4/judge.mjs` lines 190–193. The per-pid read is `try { stat = readFileSync(`/proc/${n}/stat`, "utf8"); } catch { continue; }` and contains no throw. The comment above it names ENOENT, ESRCH and EACCES under hidepid.
+- `npm run build --silent && node --test dist/phase4-driver.test.js` → `# tests 25`, `# pass 25`, `# fail 0`. Earlier in the round:
+  - the two SIGKILL cases passed 3 of 3 runs in a row;
+  - the seven round-1 cases passed together.
+- `npm run build --silent && node --test dist/phase4-judge.test.js dist/phase4-seeded.test.js` → `# tests 35`, `# pass 35`, `# fail 0`.
+- `descendants()` was proven by reading `trial/phase4/judge.mjs`. The per-pid read is `try { stat = readFileSync(`/proc/${n}/stat`, "utf8"); } catch { continue; }` and contains no throw.
 - `node trial/phase4/driver.mjs --status`, with `PHASE4_RUNS` and `PHASE4_RESULTS` unset:
-  - It printed 20 `<cell>: no result` lines, then `phase4: 0 of 20 cells have a result`, and exited 1.
+  - It printed `phase4: 0 of 20 cells have a result` last and exited 1.
   - It created neither `/home/claude/trial-phase4` nor `trial/results-phase4/`.
 - Also run, not required by Done when:
-  - The acceptance command, `node --test plans/trial-all-targets/acceptance/story_5_run_all_twenty_cells_resumably.test.mjs` → `# pass 22`, `# fail 0`.
-  - `python3 scripts/floor-guard.py trial-all-targets 05 b3d96a9…` → `floor guard: clean`.
+  - Acceptance: `story_5_run_all_twenty_cells_resumably`, `happy_path` and `goal_and_the_bar` gave 27 of 29.
+    - The 2 failures are the bar tests. They need the real trial's 20 results and `trial/REPORT-phase4.md`, which are ticket 06's.
+    - The driver edge cases of `edge_cases.test.mjs` (`--test-name-pattern` over the eight driver rows) gave 8 of 8.
+  - `python3 scripts/floor-guard.py trial-all-targets 05 b3d96a9…` → `floor guard: clean`. Also clean from `4dde3a0`.
 - Afterwards:
-  - The stepper checkout is at `0238d32` and `git status --porcelain` is empty.
-  - No `p4-` or `phase4` process is left running, and no scratch folder is left in /tmp.
-  - 15 `p4-seeded-*` temp folders from an interrupted run earlier in this session were removed.
+  - The stepper checkout is at `0238d32` and its `git status --porcelain` is empty.
+  - No `p4-`, runner, driver, judge or `srv.cjs` process is left running. This was checked after each SIGKILL run.
+  - No `/tmp/p4-*` folder is left.
 
 **Decisions**
 
@@ -250,22 +268,32 @@ Since that commit, `src/phase4-driver.test.ts` has gained one case, the driver l
   - It gets a ledger line at the cell cap, `costEstimated` true, as the spec says.
   - Its result has status `arm_failed` and `infra: true`, and the reason says the runner ended without writing run.json.
   - That result is not re-run automatically: `--status` counts it, and `report.mjs --check` fails it as infra. Ticket 06 deletes the result to retry.
-- The reason order is:
-  1. a crash or missing judge output;
-  2. for an infra judge result, the not-run check's own reason (for example the stepper's refusal), not acceptance's;
-  3. the arm's reason when it is not `ok`;
-  4. the judge's first failed check;
-  5. `all checks passed`.
-- A `budget_stop` result does not count as finished. A run under which the cell fits runs it like a cell with no result, and `--status` still counts it as a result.
+  - The same holds for a dead driver's marked run whose processes are all gone and which left no `run.json`.
+- A live marked run blocks every driver start on that runs folder, not only its own cell. Until it ends, its spend is unknown, so the recorded total that every decision uses would be too low.
+- Liveness comes from `/proc`:
+  - the runner's process group;
+  - a recorded pid whose start time still matches, so a reused pid does not count;
+  - for a marker written in the instant before the runner's pid was known, a process whose command line is that cell's runner.
+  - Zombies (`Z`, `X`) count as dead. A SIGKILLed tree's processes stay visible to `kill(pid, 0)` until they are reaped.
+    - The first run of the second SIGKILL case refused with the runner and CLI pids just after they were SIGKILLed and their output had stopped. That is most likely the zombie window.
+    - Reading the state from `/proc` made the case pass 3 of 3. The lock's `alive()` uses the same rule.
+- The reason order is the spec's:
+  1. the arm's reason when it did not end `ok`; a judge that crashed or could not run is then appended after `; `, so the reason still says so;
+  2. else the judge crash or the infra check's own reason;
+  3. else the judge's reason;
+  4. else `all checks passed`.
+- After a failure (a ledger line or a result that cannot be written), no further arm run starts and no queued judge runs. The running ones are awaited, then the driver exits 1 with the error. The cell's marker stays, so the next driver accounts for that run.
+- A budget_stop result does not count as finished. A run under which the cell fits runs it like a cell with no result, and `--status` still counts it as a result.
 - `--rejudge` limits the run to its own cells and cannot be combined with `--only`. A cell with no `run.json` exits 2 before anything is deleted. It deletes only `runs/<cell>.json` and that cell's `judge/` folder. The cell's screenshots and artifacts are written again when its result is published.
-- Runs are scanned for `run.json` once, at startup. The ledger catch-up happens there too, before any decision.
-- A driver lock, `<PHASE4_RUNS>/driver.lock` (holds a pid), is opened with `wx`.
-  - A lock left by a dead pid is taken over. A live one exits 2.
-  - It goes beyond the ticket's letter: two drivers on the same runs folder would start the same cells and pay twice.
+- The driver lock, `<PHASE4_RUNS>/driver.lock`:
+  - It is created whole with `link()` from a file that already holds the pid, so no driver ever reads an empty lock.
+  - A stale lock (dead pid) is moved aside under this driver's own name, then checked: if what was moved is a live driver's fresh lock, it is linked back and this driver refuses.
+  - Release removes the lock only while it holds this driver's pid.
 - Signals:
-  - The judge gets the same signal and has 3 minutes to stop `trial/stepper.mjs`, then SIGKILL.
+  - SIGINT, SIGTERM and SIGHUP stop the run, with exit codes 130, 143 and 129.
+  - The judge gets SIGINT, or SIGTERM for SIGTERM and SIGHUP, which it handles. It has 3 minutes to stop `trial/stepper.mjs`, then SIGKILL.
   - An arm runner's whole process tree gets the signal, then SIGKILL after 2 s.
-  - The driver waits for both. An interrupted cell gets no result, and the exit code is 130 or 143.
+  - The driver waits for both. An interrupted cell gets no result, and its marker is removed once its cap line is in the ledger.
 - Plain artifacts leave out `node_modules/`, `dist/` and `vendor/` at any depth. They also leave out PGlite data folders (those holding `PG_VERSION`), `.db`/`.sqlite`/`-wal`/`-shm`/`-journal` files, and symlinks.
 - In the report, a table cell escapes only `\`, `|`, `[`, `]` and `<` (as `&lt;`). `>` is left as it is, so `budget stop: ... > $25 limit` reads plainly.
 
@@ -276,14 +304,45 @@ Since that commit, `src/phase4-driver.test.ts` has gained one case, the driver l
   - Strict start order is still asserted by the `--jobs 1` case.
   - The cap invariant, two running at once, and the `budget_stop` reason are unchanged.
 - No real judge run through the driver. The driver's tests use the real `judge.mjs` with a fake stepper and a fake python, and ticket 04 already ran the real judge end to end.
+- The lock's stale takeover still has a window with three drivers.
+  - Suppose A holds a fresh lock, B moves it aside, and C links its own lock before B puts A's back. Then A and C both run.
+  - The running-arm markers are the second guard there: a cell one of them started blocks the other at its next start, though not if both started together.
+  - If concurrent starts become a real pattern, a kernel lock (`flock` held for the driver's life) would replace the takeover.
+- Marker liveness reads `/proc`, so it is Linux only, as the plain arm already is.
+  - Under `hidepid` a process whose stat cannot be read counts as gone. The process-group scan would then miss it too.
+  - That host would need the driver run as the runners' user.
+- A dead driver's judge (no spend) is not marked. A restart while an orphaned judge still runs can meet the stepper checkout's install and record an `infra` result, which `--rejudge` fixes.
+
+**Review fixes**
+
+1. blocker (SIGHUP/SIGKILL leaves detached runners; a restart pays twice and loses spend):
+   - SIGHUP is now handled like SIGTERM and exits 129.
+   - Each arm run has a marker (see Built), written before the spawn and kept until the run is in the ledger.
+   - A restart refuses (exit 2) while any marked process runs.
+   - Once they are gone, the restart counts the run:
+     - from its `run.json` (the orphan's real cost), and judges it;
+     - with none, at the cell cap, estimated, with an `arm_failed` result.
+   - New cases: `a driver killed by SIGKILL mid-run: the next driver refuses while its runner lives, then judges its run.json; one call, its spend recorded once`, and `a driver killed by SIGKILL whose runner died too: the restart counts the cell at its cap, estimated, gives it arm_failed and calls no model`. SIGHUP has its own case.
+2. major (arms keep starting after a ledger write fails): the start loop and the judge queue stop once `failure` is set. Case: `a ledger append that fails stops the driver from starting any further arm run; the cell's marker is kept` (the fake CLI turns `spend.jsonl` into a folder). At the test commit, the driver went on to start more cells after the failed write.
+3. minor (lock check-then-remove): the lock is created with `link()` and taken over by rename-aside-then-verify (see Decisions). Case: `drivers started together on a dead driver's lock: the cell is started once and paid for once`. The three-driver window is under Shortcuts taken.
+4. minor (append joins a line with no final newline): the ledger notes a missing final newline when it loads and writes one before the next line. This is covered by the `every run.json under PHASE4_RUNS …` case, which failed at the test commit with a joined line.
+5. minor (reason order): it now follows the ticket and spec, with the arm's reason first, and a judge crash or infra problem is appended after it. Case: `an arm that did not end ok gives its own reason first, even when the judge could not run (infra)`.
+6. minor:
+   - `noAppChecks` now builds on `judge.mjs`'s exported `notJudged()` and `readTarget()`, and the driver's copy of `DEPS` is gone.
+   - The catch-up reads every `<arm>/<target>/<model>/run.json` under `PHASE4_RUNS`. Case: `every run.json under PHASE4_RUNS gets a ledger line, a cell the driver does not run included; …`.
 
 **For later tickets**
 
 - Ticket 06:
   - Logs are in `<PHASE4_RUNS>/logs/<cell>.{arm,judge}.log`.
   - A leftover `<PHASE4_RUNS>/driver.lock` with a live pid blocks the run; one with a dead pid is taken over.
+  - A driver that exits 2 naming `… is still running (process group N …)` was started after an earlier driver died with an arm run going.
+    - Wait for that run to end, then start the driver again: it counts the run's spend and judges it.
+    - Or stop it with `kill -TERM -N`. That run is then counted at its cap and gets `arm_failed`.
+    - Do not delete `running/<cell>.json` by hand while that run is alive.
   - An `arm_failed` result needs a decision by hand: delete `runs/<cell>.json` to run the arm again. Its ledger line at the cap stays, by design.
   - An exit 2 from a runner stops the whole driver with its first output line.
+  - Run the real driver detached from the terminal (`setsid nohup … > <log> 2>&1`, or tmux). SIGHUP is handled, but a closed terminal can also fail the driver's own writes to it.
   - The per-cell table carries the reason column; the prose sections stay empty for 06 to write.
 
 ## Review findings (round 1, single review)

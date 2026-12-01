@@ -48,7 +48,7 @@ const STEPPER_MJS = resolve(process.env.PHASE4_STEPPER_MJS || join(REPO, "trial"
 const PYTHON = process.env.STEPPER_PYTHON || "/home/claude/.stepper-venv/bin/python";
 const BROWSER = process.env.BROWSER_EXECUTABLE_PATH || "/opt/pw-browsers/chromium";
 /** spec.md § Decisions, "Fits the stack": the house stack's dependencies. */
-const DEPS = ["express", "zod", "drizzle-orm", "@electric-sql/pglite", "react", "panel-frame-ui"];
+export const DEPS = ["express", "zod", "drizzle-orm", "@electric-sql/pglite", "react", "panel-frame-ui"];
 const MIN = 60_000;
 const INSTALL_MS = 15 * MIN;
 const BUILD_MS = 10 * MIN;
@@ -145,7 +145,7 @@ function wiredTargets() {
 }
 
 /** The target as trial/accept-ui.mjs's readTarget() reads it, plus its acceptance file. Throws Usage when unfit. */
-function readTarget(name) {
+export function readTarget(name) {
   const known = wiredTargets();
   if (!known.includes(name)) throw new Usage(`unknown target ${name}; known: ${known.join(", ")}`);
   const file = join(TARGETS, name, "target.json");
@@ -227,7 +227,10 @@ function stopChild(c) {
   c.closed.then(() => { clearTimeout(timer); killGroup(c.proc); });
 }
 
-for (const [sig, code] of [["SIGINT", 130], ["SIGTERM", 143]]) {
+/** True when this file is the process's entry point, not imported (the driver imports DEPS and notJudged). */
+const MAIN = Boolean(process.argv[1]) && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
+
+if (MAIN) for (const [sig, code] of [["SIGINT", 130], ["SIGTERM", 143]]) {
   process.on(sig, () => {
     if (stopping) return;
     stopping = true;
@@ -482,7 +485,7 @@ function missingDeps(pkg) {
 }
 
 /** Every check failed, not attempted, for the same reason (no package.json, an unreadable one, no reference). */
-function notJudged(target, expected, reason) {
+export function notJudged(target, expected, reason) {
   const step = { ok: false, reason };
   return {
     acceptance: { ok: false, ran: false, pass: 0, fail: 0, reason },
@@ -577,12 +580,16 @@ async function judge({ arm, target, app, out }) {
   return infra ? 1 : 0;
 }
 
-try {
-  const code = await judge(parseArgs(process.argv.slice(2)));
-  if (code !== null) process.exitCode = code;
-} catch (e) {
-  console.error(e instanceof Usage ? e.message : `error: ${e.stack ?? e.message}`);
-  process.exitCode = e instanceof Usage ? 2 : 1;
-} finally {
-  if (!stopping) for (const c of [...children]) killTree(c.proc);
+// A promise chain, not a top-level await: the driver imports this module, and require() refuses a module that has one.
+if (MAIN) {
+  Promise.resolve()
+    .then(() => judge(parseArgs(process.argv.slice(2))))
+    .then(
+      (code) => { if (code !== null) process.exitCode = code; },
+      (e) => {
+        console.error(e instanceof Usage ? e.message : `error: ${e.stack ?? e.message}`);
+        process.exitCode = e instanceof Usage ? 2 : 1;
+      },
+    )
+    .finally(() => { if (!stopping) for (const c of [...children]) killTree(c.proc); });
 }
