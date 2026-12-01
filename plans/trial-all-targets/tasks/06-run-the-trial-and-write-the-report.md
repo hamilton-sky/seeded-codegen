@@ -7,6 +7,7 @@ Test first: no
 Level: 3
 Acceptance: npm run build --silent && node --test plans/trial-all-targets/acceptance/story_6_read_the_phase_4_report.test.mjs
 Touches: trial/results-phase4/, trial/REPORT-phase4.md, README.md
+Floor: allow config, empty-catch, suppress (only trial/results-phase4/artifacts/, the agents' apps kept verbatim as evidence; user's answer 2026-12-01 16:56 UTC)
 
 Build spec.md § Story 6 and prove the bar (map.md). This ticket spends the trial's model budget (about $15 to
 $25, and the driver starts no new cell past $25 recorded; spec.md § Decisions, Limits) and takes a few hours; run it in the background and resume rather than
