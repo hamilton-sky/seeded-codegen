@@ -1,7 +1,7 @@
 # Write the shared stack brief and UI contract both arms get
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 2
@@ -81,3 +81,60 @@ prints # fail 0
   (read-only)
 
 ## Answer
+
+- **Built**
+  - `trial/phase4/HOUSE-STACK.md` (new): how the judge runs an app (`npm install` if needed, `npm run build`
+    once, then `npm start` serving the built UI, then HTTP, browser, screenshots, typecheck, test, dependency
+    check), the runtime (Node 22 running `.ts` directly, one server on `PORT`, API at `/<path>`, UI under
+    `/ui/`, `/` redirecting), backend (Express, zod `400` `{"error": ...}`, drizzle-orm on PGlite, drizzle-kit
+    migrations in `drizzle/` applied at start), UI (React 19 + Vite, `base` `/ui/`, `dist/web/`, panel-frame-ui
+    from `vendor/panel-frame-ui-0.2.5-e7c7820.tgz`), the full `--ui` `package.json` to copy, a script table,
+    the folder layout and a pre-finish checklist.
+  - `trial/phase4/UI-CONTRACT.md` (new): placeholders, base URL `<server>/ui`, the four routes, a table with
+    one row per `data-testid`, label/header/shown-value rules (`label()`, `fieldLabel()`, display value),
+    list (table structure, filters, pagination + `.pf-pagination-status`), form (control per `kind()`, field
+    error `#<path>-field-<field>-error` + `aria-invalid`, `<path>-form-error`), where the browser lands after
+    create / edit / delete / counter / action, the detail `<dl>`, the delete `<dialog>`, `aria-busy`, the
+    theme switch, and a short HTML example on a neutral resource.
+  - `src/phase4-docs.test.ts` (new): 6 tests.
+  - `docs/PLAN-house-stack.md`: the "hand-mapped page objects" sentence now names the shared UI contract and
+    links it.
+- **Proof**
+  - `npm run build --silent && node --test dist/phase4-docs.test.js`: `# tests 6`, `# pass 6`, `# fail 0`,
+    exit 0 (run fresh after the last edit).
+  - Removing one testid line: each of the 17 rows of the contract's testid table was deleted in turn (sed on
+    a copy, then the test); every one gave `# fail 1`, and the restored file `# fail 0`. Further one-off
+    mutations, each `# fail 1`: `5.3.0` -> `5.3.9`; every line with `@types/react-dom` removed; `vite build`
+    -> `vite bundle`; `npm start` -> `npm run serve`; "the Inventory app" appended to HOUSE-STACK.md;
+    `/ui/posts/new` and `` `todos-new` `` appended to UI-CONTRACT.md; a new
+    `f"[data-testid='{self.PATH}-acceptance-drift']"` in `base_page.py` (reported as missing
+    `<path>-acceptance-drift`; file restored with `git checkout`). The extraction (`renderStepperTestids`,
+    `stepperSiteTestids`, `placeholders`) reads `testid(\`...\`)` calls and `data-testid='...'` at test time;
+    no testid list is written in the test.
+  - Acceptance (ticket's line): `npm run build --silent && node --test
+    plans/trial-all-targets/acceptance/story_1_shared_instructions_for_both_arms.test.mjs`: `# pass 11`,
+    `# fail 0`.
+  - Read as an outsider: neither document names a repo file, the generator, the stepper or a target; both
+    say what to build and what is checked, and HOUSE-STACK.md ends with the commands to run before finishing.
+- **Decisions**
+  - Placeholders by position: the first interpolation of a testid is `<path>`; a later one is named by the
+    word before it (`filter`/`field` -> `<field>`, `counter`/`action` -> `<action>`, `row` -> `<id>`). An
+    interpolation after any other word fails the test with a message saying to add a placeholder, so a new
+    shape cannot slip through as a wrong string.
+  - The test checks that each testid has its own row in the contract's table (first cell), not just that it
+    appears somewhere: most testids also appear in the prose, so a whole-document search would not fail when
+    one table line is removed (measured: 14 of 17 removals still passed with the whole-document check).
+  - `<path>-row-<id>` is not a `data-testid='...'` in the Python (it is the `f"{p}-row-"` prefix rows are
+    matched by), so the extraction also takes any Python f-string made only of fields joined by dashed
+    words, a trailing dash standing for one more field. In today's `*.py` that matches exactly `{p}-row-`.
+  - HOUSE-STACK.md gives the `--ui` `package.json` as one JSON block (name `app`) plus a script table; the
+    `--ui` `typecheck` line also holds `PACKAGE`'s backend `tsc -p tsconfig.json`, so both packages pass
+    with one file. panel-frame-ui is checked by the basename of its `file:` version, not a hard-coded name.
+  - Number fields are documented as `<input type="text">`: a workflow types `1.5` into an integer field and
+    the page object reads the value back, which a `type="number"` input would not keep for text like
+    `12abc`.
+- **Shortcuts taken**: none.
+- **For later tickets**: tickets 02 and 03 read the two files as they are; neither contains a target name,
+  route or testid of a target, and the test fails if one is added. If the page objects gain a testid, add a
+  row `| \`<testid>\` | page | element |` to UI-CONTRACT.md's table. The test's `PLACEHOLDER_AFTER` map is the
+  one place to extend if a testid ever interpolates after a new word.

@@ -154,8 +154,9 @@ flowchart LR
   tables directly.
 - **Two languages.** The stepper is Python and the generator TypeScript; CI installs both, and the gate calls
   `python stepper/main.py run <workflow> --ci`.
-- **Both arms use the same flows.** In Phase 4 the plain agent's app gets hand-mapped page objects so the same
-  request-based workflows judge both.
+- **Both arms use the same flows.** In Phase 4 both arms get one shared UI contract,
+  [`trial/phase4/UI-CONTRACT.md`](../trial/phase4/UI-CONTRACT.md) (routes, `data-testid`s and page behaviour),
+  so the same generated page objects and request-based workflows judge both.
 
 ### Where the output goes: a folder of different targets
 

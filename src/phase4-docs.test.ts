@@ -65,13 +65,21 @@ function renderStepperTestids(): string[] {
   return [...source.matchAll(/\btestid\(`([^`]*)`\)/g)].map((m) => placeholders(splitTemplate(m[1]!, /\$\{/), `render-stepper.ts testid(\`${m[1]}\`)`));
 }
 
-/** Every `data-testid='...'` in src/web/stepper-site/*.py, its f-string fields turned into placeholders. */
+/**
+ * Every `data-testid='...'` in src/web/stepper-site/*.py, its f-string fields turned into placeholders; and every
+ * f-string that is only fields joined by dashed words (`f"{p}-row-"`, the prefix the rows' testids are matched
+ * by), a trailing dash standing for one more field.
+ */
 function stepperSiteTestids(): string[] {
   const dir = join(repo, "src", "web", "stepper-site");
   const found: string[] = [];
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".py")).sort()) {
     const source = readFileSync(join(dir, file), "utf8");
     for (const m of source.matchAll(/data-testid='([^']*)'/g)) found.push(placeholders(splitTemplate(m[1]!, /\{/), `${file} data-testid='${m[1]}'`));
+    for (const m of source.matchAll(/f"(\{[^{}"]*\}(?:-(?:[A-Za-z]+|\{[^{}"]*\}))+-?)"/g)) {
+      const template = m[1]!.endsWith("-") ? `${m[1]}{rest}` : m[1]!;
+      found.push(placeholders(splitTemplate(template, /\{/), `${file} f"${m[1]}"`));
+    }
   }
   return found;
 }
@@ -85,11 +93,14 @@ test("the extraction finds the testids of both sources and writes them with the 
   assert.ok(fromTs.some((id) => id.includes("<field>")) && fromTs.some((id) => id.includes("<action>")), `placeholders: ${fromTs.join(", ")}`);
 });
 
-test("every testid the stepper page objects use appears in UI-CONTRACT.md", () => {
-  const doc = uiContract();
+/** The first cell of every table row of the contract that is code: `| \`<path>-new\` | ...` gives `<path>-new`. */
+const tableRowNames = (doc: string): Set<string> => new Set(lines(doc).flatMap((l) => /^\|\s*`([^`]+)`\s*\|/.exec(l)?.[1] ?? []));
+
+test("every testid the stepper page objects use has its own row in UI-CONTRACT.md's testid table", () => {
+  const rows = tableRowNames(uiContract());
   const ids = [...new Set([...renderStepperTestids(), ...stepperSiteTestids()])].sort();
-  const missing = ids.filter((id) => !new RegExp(`(?<![\\w-])${esc(id)}(?![\\w-])`).test(doc));
-  assert.deepEqual(missing, [], "UI-CONTRACT.md should give each of these testids");
+  const missing = ids.filter((id) => !rows.has(id));
+  assert.deepEqual(missing, [], "UI-CONTRACT.md should give each of these testids a row of its own (| `<testid>` | page | element |)");
 });
 
 // ---------- The packages and scripts of a --ui app ----------

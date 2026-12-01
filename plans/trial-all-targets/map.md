@@ -167,6 +167,7 @@ Facts the plan relies on, read from the repository, the stepper checkout and thi
   prompt. docs: https://code.claude.com/docs/en/permissions
 - Claude Code docs: on Linux the sandbox "relies on" bubblewrap and socat, and "A `denyRead` entry doesn't
   stop the Read tool." docs: https://code.claude.com/docs/en/sandboxing
+- 01 — HOUSE-STACK.md and UI-CONTRACT.md written; src/phase4-docs.test.ts reads every testid (render-stepper.ts testid(), stepper-site data-testid and the `{p}-row-` prefix) and requires its own row in the contract's testid table, and checks PACKAGE and the --ui package.json versions/scripts and the target-specific rule at test time.
 
 ## Open questions
 
