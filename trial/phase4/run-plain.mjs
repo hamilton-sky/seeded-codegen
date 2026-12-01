@@ -79,6 +79,10 @@ class Unavailable extends Error {}
 const usage = (msg) => { throw new Usage(`${msg}\nusage: node trial/phase4/run-plain.mjs <target> <model> | --probe | --smoke`); };
 const inside = (p, root) => p === root || p.startsWith(root.endsWith(sep) ? root : root + sep);
 const round = (n, d) => Math.round(n * 10 ** d) / 10 ** d;
+/** Node's longest timer: a longer delay overflows and fires at once. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+/** Agent text on the terminal: every control character but newline shown as \xNN, so it cannot drive the terminal. */
+const printable = (t) => String(t).replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`);
 
 const CA_MAX_BYTES = 8 * 1024 * 1024;
 /**
@@ -148,6 +152,9 @@ function settings(env = process.env) {
     minutes = Number(env.PHASE4_AGENT_MINUTES);
     if (env.PHASE4_AGENT_MINUTES.trim() === "" || !Number.isFinite(minutes) || minutes <= 0) {
       usage(`PHASE4_AGENT_MINUTES must be a positive number of minutes, got ${JSON.stringify(env.PHASE4_AGENT_MINUTES)}`);
+    }
+    if (minutes * 60_000 > MAX_TIMER_MS) {
+      usage(`PHASE4_AGENT_MINUTES must be at most ${Math.floor(MAX_TIMER_MS / 60_000)} minutes (Node's longest timer), got ${JSON.stringify(env.PHASE4_AGENT_MINUTES)}`);
     }
   }
   const probeUrl = env.PHASE4_PROBE_URL || DEFAULT_PROBE_URL;
@@ -374,9 +381,14 @@ function wrapper(plan, unshare) {
     "exec 9<&-",
     `mount -o remount,ro ${q(STAGE)} || fail "cannot make the new root read-only"`,
     `cd ${q(STAGE)} && pivot_root . . && umount -l . && cd / || fail "cannot pivot into the new root"`,
+    // env and setpriv run as root: take them from the new root's read-only system folders by absolute path, so the
+    // caller's PATH, given back to the program, can never pick them.
+    `ENV=$(command -v env) && SETPRIV=$(command -v setpriv) || fail "no env or setpriv in the system folders"`,
+    `case "$ENV" in /*) ;; *) fail "env is not an absolute path: $ENV" ;; esac`,
+    `case "$SETPRIV" in /*) ;; *) fail "setpriv is not an absolute path: $SETPRIV" ;; esac`,
     `printf '%s\\n' ${q(WRAPPER_READY)} >&2`,
     `PATH=$P0`,
-    `exec env -u PWD -u OLDPWD -C ${q(plan.app)} setpriv --reuid ${NOBODY} --regid ${NOBODY} --clear-groups `
+    `exec "$ENV" -u PWD -u OLDPWD -C ${q(plan.app)} "$SETPRIV" --reuid ${NOBODY} --regid ${NOBODY} --clear-groups `
       + `--bounding-set=-all --inh-caps=-all --no-new-privs -- "$@"`,
   );
   return [unshare, "--mount", "--pid", "--fork", "--mount-proc", "--propagation", "private", "/bin/sh", "-c", L.join("\n"), "phase4-wrapper"];
@@ -553,6 +565,21 @@ function cliArgs({ prompt, modelId, cap, maxTurns = MAX_TURNS }) {
   ];
 }
 
+/**
+ * Whether the last non-empty line of stdout parses as a JSON object. The CLI's result is its last line; a forged line
+ * and then a fragment with no newline would spoil it and leave the forged one as the last that parses.
+ */
+function endsWithJsonObject(stdout) {
+  const text = String(stdout).trimEnd();
+  const last = text.slice(text.lastIndexOf("\n") + 1).trim();
+  try {
+    const v = JSON.parse(last);
+    return v !== null && typeof v === "object" && !Array.isArray(v);
+  } catch {
+    return false;
+  }
+}
+
 /** Runs the CLI in the wrapper; the result of runClaude plus `started` (the wrapper reached its exec). */
 async function callCli(plan, s, { prompt, modelId, cap, minutes, maxTurns }) {
   const r = await runClaude({
@@ -562,9 +589,10 @@ async function callCli(plan, s, { prompt, modelId, cap, minutes, maxTurns }) {
   const w = splitWrapper(r.stderr);
   // spec.md § Interfaces, "Cost of a run": a plain CLI that exited non-zero or was ended by a signal counts at its
   // per-call cap, whatever JSON it printed (an agent's command could have written that JSON); the budget stop, exit 1
-  // with subtype error_max_budget_usd, keeps the CLI's own cost. Tokens and turns are still read from the JSON.
+  // with subtype error_max_budget_usd, keeps the CLI's own cost. Tokens and turns are still read from the JSON. So does
+  // a call whose last non-empty stdout line is not a JSON object: the cost read from an earlier line may be forged.
   const budgetStop = r.exitCode === 1 && r.subtype === "error_max_budget_usd";
-  const clean = !r.timedOut && r.signal == null && (r.exitCode === 0 || budgetStop);
+  const clean = !r.timedOut && r.signal == null && (r.exitCode === 0 || budgetStop) && endsWithJsonObject(r.stdout);
   const cost = clean ? { costUsd: r.costUsd, costEstimated: r.costEstimated } : { costUsd: cap, costEstimated: true };
   return { ...r, ...cost, started: w.ready && !r.spawnError, stderrTail: lastLines(w.rest, 20) };
 }
@@ -685,7 +713,7 @@ async function runCell(target, model) {
   }
   run.seconds = round((Date.now() - t0) / 1000, 1);
   writeFileSync(join(cell, "run.json"), JSON.stringify(run, null, 2) + "\n");
-  if (run.status !== "ok" && run.reason) console.error(run.reason);
+  if (run.status !== "ok" && run.reason) console.error(printable(run.reason));
   console.log(`plain ${target} ${model}: ${run.status} cost=${run.costUsd} seconds=${run.seconds}`);
   return 0;
 }
@@ -708,7 +736,7 @@ async function probeCommand() {
     const plan = isolationPlan({ s, app: t.app, runsRoot: t.root });
     const r = await runProbe(plan, s);
     if (r.ok) { console.log("isolation: ok"); return 0; }
-    console.log(`isolation: failed: ${r.reason}`);
+    console.log(`isolation: failed: ${printable(r.reason)}`);
     return 1;
   } catch (e) {
     if (!(e instanceof Unavailable)) throw e;
@@ -731,7 +759,7 @@ async function smokeCommand() {
     const made = existsSync(join(t.app, SMOKE_FILE));
     if (r.started && made && !r.costEstimated) { console.log(`smoke: ok cost=${r.costUsd}`); return 0; }
     const o = r.started ? outcome(r, { cap: SMOKE_CAP, minutes: SMOKE_MINUTES }) : { status: "isolation_unavailable", reason: lastLines(r.stderrTail, 5) };
-    console.log(`smoke: failed: ${made ? "" : `no ${SMOKE_FILE}; `}${r.costEstimated ? "no cost in the JSON; " : ""}${o.status} ${o.reason}`);
+    console.log(`smoke: failed: ${made ? "" : `no ${SMOKE_FILE}; `}${r.costEstimated ? "no cost in the JSON; " : ""}${o.status} ${printable(o.reason)}`);
     return 1;
   } catch (e) {
     if (!(e instanceof Unavailable)) throw e;

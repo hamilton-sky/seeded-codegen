@@ -1,7 +1,7 @@
 # Run the plain arm in a folder it cannot see out of
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01
 Test first: yes
 Level: 3
@@ -147,6 +147,85 @@ needs the claude CLI signed in, a model and the network
 - `trial/run-plain.sh`, `trial/run-seeded.mjs` (CLI flags and JSON fields, read-only)
 
 ## Answer
+
+**Round 4 fixes** (auto, from cdf9a20, after review round 2 of the repaired plan; failing test 0d69580). This round
+fixes all four findings of the last `## Review findings`.
+
+- **Built:**
+  - `trial/phase4/run-plain.mjs`:
+    - `endsWithJsonObject(stdout)` is new. `callCli` now counts a call at its per-call cap, with `costEstimated:
+      true`, when the last non-empty line of stdout is not a JSON object. That is on top of the existing rules
+      (a timeout, a signal, a non-zero exit other than the budget stop). It reads only the text after the last
+      newline of the trimmed stdout, so a 32 MiB tail costs nothing to check.
+    - `settings()` refuses a `PHASE4_AGENT_MINUTES` above 35791 (Node's longest timer is 2^31-1 ms). That is a
+      usage error, exit 2, naming the variable, and it happens before anything is written. `--probe` and `--smoke`
+      read the same settings, so they refuse it too.
+    - The wrapper's last lines now look up `env` and `setpriv` with `command -v` under the system `PATH`
+      (`/usr/sbin:/usr/bin:/sbin:/bin`). That happens after `pivot_root`, so the lookup lands in the new root's
+      read-only system folders. Each result must be an absolute path, or the wrapper fails (exit 97, so
+      `isolation_unavailable`). The wrapper then restores the caller's `PATH` and runs `exec "$ENV" ...
+      "$SETPRIV" ... -- "$@"`. The program still gets the caller's `PATH`, exported exactly when it was before.
+      The probe and the CLI pass through this same line.
+    - `printable()` is new. It shows every control character except newline (C0, DEL and C1) as `\xNN`. It is
+      applied to the reason `runCell` prints on stderr, and to the failure lines of `--probe` and `--smoke`.
+      `run.json` keeps the text as it was, since JSON escapes it.
+  - `src/phase4-plain.test.ts`: 38 tests, up from 34.
+    - The fake has a new mode, `dangling`: a forged line, then `x` with no newline, then the CLI's own line, exit 0.
+      It also takes a `name`. It now refuses (exit 98, naming its uid) to run with anything but `-p` first, which
+      means it was run in place of a wrapper tool.
+    - The four new tests:
+      - dangling counts at the $1 cap, estimated;
+      - minutes `35792` and `1e9` exit 2 naming the variable, with no `run.json` and no call, while `35791` passes
+        `--probe`;
+      - a fake named `setpriv`, then one named `env`, sits in the first folder of the caller's `PATH`. It runs as
+        the CLI (`-p` first, uid 65534) and gets that `PATH`;
+      - a `result` holding OSC, CSI, CR, C1 CSI, TAB and NUL reaches stderr escaped, and is kept whole in `run.json`.
+
+    At 0d69580 all four failed against the old runner, each for its own reason:
+    - dangling: cost `0.0001 !== 1`;
+    - minutes: `TimeoutOverflowWarning`, then `timeout` and exit 0 instead of 2;
+    - PATH: `isolation_unavailable`, "fake-claude: run in place of a wrapper tool, as uid 0, argv
+      ["--reuid","65534",...]". Old `setpriv` lookup went through the caller's `PATH`, as root;
+    - control characters: the raw characters reached stderr (`doesNotMatch`).
+  - `trial/phase4/claude.mjs`: unchanged.
+- **Proof** (each run fresh, after the last edit):
+  - Done when 1: `npm run build --silent && node --test dist/phase4-plain.test.js` exited 0 and printed `# tests
+    38`, `# pass 38`, `# fail 0`.
+  - Done when 2: `node trial/phase4/run-plain.mjs --probe` printed `isolation: ok` and exited 0, using this host's
+    environment and proxy. The probe goes through the changed exec line (`"$ENV" ... "$SETPRIV"`), so this also
+    shows the system lookup works on this host. `/home/claude/trial-phase4` still does not exist.
+  - Done when 3: not re-run, as the conductor said. The wrapper's change is the lookup of two tools, which the
+    probe above and all 38 unit tests pass through. The last `--smoke`, in round 2, printed `smoke: ok
+    cost=0.00088038`. The new cost rule does not touch a real CLI result: the CLI ends its output with its JSON
+    line, and `--smoke` already required `!costEstimated`.
+  - Acceptance: `story_2_run_the_plain_arm_in_isolation.test.mjs` gave `# pass 14`, `# fail 0`. The plain cases of
+    `edge_cases.test.mjs` (`--test-name-pattern=plain`) gave `# pass 2`, `# fail 0`.
+- **Decisions:**
+  - Finding 1: I used the conductor's strict rule: in the plain arm, a last non-empty stdout line that is not a
+    JSON object means the cap, estimated. It applies only to cost. Status, tokens and turns still come from the
+    last line that parses, as for the other cap rules. `parseCliJson` in the shared `claude.mjs` is unchanged, so
+    the seeded runner (03) is not affected.
+  - Finding 3: I kept `PATH=$P0` and called the two tools by absolute path. The other way, `env PATH="$P0"
+    setpriv`, would have `env` look up `setpriv` through the new `PATH`, which is the same hole. It would also
+    export a `PATH` the caller never set: dash's default `PATH` is not exported (`env -i /bin/sh -c env` shows
+    none).
+  - Finding 4: I used `\xNN` rather than `?`, so a reason stays readable and shows what was there. Tab is escaped
+    too, because the finding says every control character except newline.
+- **Shortcuts taken:** none new. With a spoiled last line, tokens and turns may come from a forged line. Only the
+  cost is held to the cap, which is what the spend limit reads.
+- **Review fixes:**
+  - 1 (major, a spoiled last line): fixed with the strict rule. The dangling test holds it.
+  - 2 (minor, timer overflow): fixed. It is refused as a usage error, and the minutes test holds it.
+  - 3 (minor, wrapper tools through the caller's `PATH`): fixed. The `PATH` test holds it for both tools.
+  - 4 (minor, raw agent text on the terminal): fixed. The control-character test holds it.
+- **Spec clauses to carry** (not edited here, as the conductor said):
+  - spec.md § Interfaces, "Cost of a run": add "In the plain arm, a call whose last non-empty stdout line is not a
+    JSON object also counts at its per-call cap with `costEstimated: true`; status, tokens and turns are still
+    read from the last line that parses."
+  - Where spec.md describes `PHASE4_AGENT_MINUTES`, it could add that a value over 35791 minutes is a usage error
+    (exit 2).
+- **For later tickets:** 05 (driver): a `PHASE4_AGENT_MINUTES` over 35791 makes `run-plain.mjs` exit 2 before any
+  cell is written. 03 (seeded) shares `runClaude` and does not get the last-line rule unless it adds one.
 
 **Round 3 fixes** (auto, from 8c8e1da, after review round 1 of the repaired plan; failing test 5e2dfba). As the
 conductor asked, this round fixes findings 1, 4 and 5. Minors 2 and 3 are spec § Risks wording, and the conductor

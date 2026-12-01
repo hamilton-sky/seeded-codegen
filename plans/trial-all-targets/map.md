@@ -172,6 +172,7 @@ Facts the plan relies on, read from the repository, the stepper checkout and thi
 - 02 — round 1: the fake CLI in src/phase4-plain.test.ts records each error it meets in seen.json's `errors` map instead of swallowing it (floor guard's empty-catch findings).
 - 02 — round 2: the wrapper builds an allowlist root (system folders rbind ro=recursive, /dev ro with fresh /dev/shm, ro /proc, fresh tmpfs at /tmp, /var/tmp, /run and HOME), makes it read-only, pivot_roots into it and runs the CLI as uid/gid 65534; sign-in/CA files in the repo, STEPPER_DIR or PHASE4_RUNS, or a sign-in not named .oauth_token, are isolation_unavailable; a plain non-zero exit (not the budget stop) or a signal counts at the cap.
 - 02 — round 3: claude.mjs keeps a rolling 16 MiB tail of stdout (cut past 32 MiB) and a cut stdout counts at the per-call cap, estimated; a CA file must be PEM certificates (blank and # lines between, at most 8 MiB) or the run is isolation_unavailable; a cell whose real path leaves PHASE4_RUNS (a symlinked plain/ or <target>/) exits 2 before anything is deleted.
+- 02 — round 4: a plain call whose last non-empty stdout line is not a JSON object counts at its per-call cap, estimated; PHASE4_AGENT_MINUTES over 35791 is a usage error (exit 2); the wrapper runs env and setpriv by absolute path from the new root's system folders; reasons printed to the terminal show control characters as \xNN.
 
 ## Open questions
 
