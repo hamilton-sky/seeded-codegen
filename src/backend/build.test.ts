@@ -175,3 +175,27 @@ test("a spec whose generated names clash exits 2 with a - line and creates no ou
   assert.match(r.stdout, /^- Beta: path "a1" gives the table name "a1"/m);
   assert.equal(existsSync(out), false);
 });
+
+test("a spec whose hooks or actions are invalid exits 2 with one - line per problem and creates no output folder", () => {
+  const d = scratch();
+  const item = (extra: Record<string, unknown>) => ({
+    name: "Item", path: "items", fields: [{ name: "label", type: "string" }, { name: "quantity", type: "integer", default: 0 }],
+    refs: [], operations: ["create", "list", "get", "update", "delete"], filters: [], counters: [{ action: "adjust", field: "quantity", input: "delta" }], ...extra,
+  });
+  const cases: [Record<string, unknown>[], RegExp[]][] = [
+    [[item({ hooks: ["beforeSave"] })], [/^- Item: .*"beforeSave".*beforeCreate, afterCreate, beforeUpdate, afterUpdate, beforeDelete/m]],
+    [[item({ hooks: "beforeCreate" })], [/^- resources\[0\]\.hooks must be an array/m]],
+    [[item({ actions: { name: "archive" } })], [/^- resources\[0\]\.actions must be an array/m]],
+    [[item({ actions: [{ name: "adjust" }] }), { ...item({ hooks: ["afterSave"] }), name: "Box", path: "boxes" }], [/^- Item: .*adjust.*\/items\/:id\/adjust/m, /^- Box: .*afterSave/m]],
+  ];
+  for (const [resources, expected] of cases) {
+    const spec = join(d, "hooks.json");
+    writeFileSync(spec, JSON.stringify({ resources }));
+    const out = join(d, "app");
+    const r = run([spec, out]);
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.equal(r.stdout.split("\n").filter((l) => l.startsWith("- ")).length, expected.length, r.stdout);
+    for (const e of expected) assert.match(r.stdout, e);
+    assert.equal(existsSync(out), false);
+  }
+});
