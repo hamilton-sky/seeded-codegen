@@ -228,6 +228,66 @@ test("a generated path holding a folder or a symlink is refused, even with --for
   }
 });
 
+// ── Symlinked folders inside the app: nothing may be written or deleted through one ──────────────────────
+
+test("a listed stale path under a symlinked folder is refused, even with --force, and nothing outside is touched", () => {
+  const dir = generated();
+  const outside = join(scratch(), "outside");
+  put(outside, { "victim.txt": "victim\n", "other.txt": "other\n" });
+  symlinkSync(outside, join(dir, "link"));
+  const listed = readManifestFiles(dir);
+  writeManifest(dir, { ...listed, "link/victim.txt": sha("not the victim\n"), "link/other.txt": sha("other\n") });
+  const outsideBefore = snapshot(outside);
+  assertRefusedBoth(dir, NEXT, ["link/victim.txt", "link/other.txt"], "a stale path under a symlinked folder");
+  assert.match(message(planRegen(dir, NEXT, STUBS, true), "link/other.txt"), /symlink/);
+  assert.deepEqual(snapshot(outside), outsideBefore, "nothing outside the app deleted");
+});
+
+test("a generated path under a symlinked folder is refused, listed or new, even with --force", () => {
+  const dir = generated();
+  const outside = join(scratch(), "outside");
+  mkdirSync(outside, { recursive: true });
+  writeFileSync(join(outside, "note.ts"), read(dir, "src/shared/note.ts"));
+  rmSync(join(dir, "src/shared"), { recursive: true });
+  symlinkSync(outside, join(dir, "src/shared"));
+  const files = new Map([...NEXT, ["src/shared/new.ts", "// new\n"]]);
+  const outsideBefore = snapshot(outside);
+  assertRefusedBoth(dir, files, ["src/shared/note.ts", "src/shared/new.ts"], "a generated path under a symlinked folder");
+  assert.deepEqual(snapshot(outside), outsideBefore, "nothing outside the app written");
+});
+
+test("a stub under a symlinked folder is refused, even with --force", () => {
+  const dir = join(scratch(), "app");
+  const outside = join(scratch(), "outside");
+  mkdirSync(outside, { recursive: true });
+  mkdirSync(join(dir, "src"), { recursive: true });
+  symlinkSync(outside, join(dir, "src/server"));
+  assertRefusedBoth(dir, new Map([["package.json", "{}\n"]]), [STUB], "a stub under a symlinked folder");
+  assert.deepEqual(readdirSync(outside), [], "no stub written outside the app");
+});
+
+test("a file under a parent that is a file, not a folder, is refused", () => {
+  const dir = generated();
+  rmSync(join(dir, "src/shared"), { recursive: true });
+  writeFileSync(join(dir, "src/shared"), "a file\n");
+  assertRefusedBoth(dir, NEXT, ["src/shared/note.ts"], "a parent that is a file");
+});
+
+// ── A file changed between planning and applying ────────────────────────────────────────────────────────
+
+test("a file edited after planning is not overwritten or deleted: applyRegen throws naming it and writes nothing", () => {
+  for (const [path, why] of [["src/server/note-router.ts", "a write"], ["src/shared/tag.ts", "a delete"], ["src/shared/new.ts", "a new file"]] as const) {
+    const dir = generated();
+    const files = new Map([...NEXT, ["src/shared/new.ts", "// new\n"]]);
+    const plan = planRegen(dir, files, STUBS, false);
+    assert.deepEqual(plan.refused, []);
+    put(dir, { [path]: "// edited after planning\n" });
+    const before = snapshot(dir);
+    assert.throws(() => applyRegen(dir, plan, files, STUBS), new RegExp(path.replace(/[.]/g, "\\.")), `${why}: throws naming ${path}`);
+    assert.deepEqual(snapshot(dir), before, `${why}: nothing written or deleted`);
+  }
+});
+
 // ── Stale files (the spec no longer produces them) ──────────────────────────────────────────────────────
 
 test("an edited stale file is refused; --force deletes it", () => {
@@ -380,7 +440,7 @@ test("a second run of the same files changes nothing and refuses nothing", () =>
 test("empty input: no generated files and no manifest writes an empty manifest", () => {
   const dir = join(scratch(), "app");
   const plan = planRegen(dir, new Map(), new Map(), false);
-  assert.deepEqual(plan, { write: [], delete: [], refused: [], kept: [], refusals: [], stubs: [], notes: [] });
+  assert.deepEqual(plan, { write: [], delete: [], refused: [], kept: [], refusals: [], stubs: [], notes: [], seen: {} });
   applyRegen(dir, plan, new Map(), new Map());
   assert.equal(read(dir, MANIFEST_FILE), `{\n  "generator": "seeded-codegen",\n  "files": {}\n}\n`);
 });
