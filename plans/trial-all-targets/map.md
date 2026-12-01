@@ -179,3 +179,4 @@ Facts the plan relies on, read from the repository, the stepper checkout and thi
 ## Open questions
 
 - None. Spend is settled by the brief (below).
+- 04 — judge.mjs judges any app folder with the reference site rendered from the target's spec into <out>/reference/ (both arms), build first; trial/stepper.mjs run takes --site <dir>; infra (stepper refused or no totals line) still writes judge.json and exits 1; acceptance falls back to the printed ok/not ok lines when the file is killed without a TAP summary, and a timed-out child's whole process tree (/proc) is killed.
