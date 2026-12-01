@@ -133,3 +133,4 @@ fetched into the local checkout.
 ## Open questions
 
 - None. The floor allowance for ticket 09 and the CI pin are settled (Decisions so far).
+- 05 — driver `--validate` (and the same before any run that may start an arm, exit 2 on invalid/unrunnable) runs `trial/stepper.mjs validate --spec <ref> --name <t>` per target; lock re-checked before each arm start; null-pid marker reason; log-stream errors fail the run (`crash` now on judge results); `RULE_WORKFLOWS` exported, `outOfCoverage` → `ruleWorkflowPassed` + `stoppedAt` + `declared, failed at step i of n`; `report.mjs --compare` = run-2 shape + comparison tables, and the rule-target table with `Failing step` only there (non-compare output unchanged).

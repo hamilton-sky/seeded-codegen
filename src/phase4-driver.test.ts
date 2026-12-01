@@ -1152,23 +1152,6 @@ test("report: --check fails after a number, a link or a prose section is broken,
   assert.match(c.out, new RegExp(`${CELLS.length - 1} of ${CELLS.length}`));
 });
 
-test("report: the out-of-coverage table covers the rule targets with a Failing step column: stoppedAt's description, or — when null or absent", LONG, async () => {
-  const all = fixtureResults();
-  const inv = all.find((x) => x.cell === "seeded-haiku-inventory");
-  inv.outOfCoverage = { ...inv.outOfCoverage, handling: "declared, failed at step 11 of 15", stoppedAt: { step: 11, of: 15, description: "API: adjust an archived | is a conflict" } };
-  delete all.find((x) => x.cell === "plain-haiku-inventory").outOfCoverage.stoppedAt; // a result written before stoppedAt existed
-  const r = await prepared(all);
-  const c = await r.report(["--check"]);
-  assert.equal(c.status, 0, `stoppedAt is shown, not required:\n${c.out}`);
-  const b = linesOf(blockOf(r.text()));
-  assert.ok(b.includes("| Cell | Arm | Model | Handling | Failing step |"), b.join("\n"));
-  const row = (cell: string) => b.find((l) => l.startsWith(`| ${cell} |`) && l.split(" | ").length === 5);
-  assert.equal(row("seeded-haiku-inventory"), "| seeded-haiku-inventory | Seeded generator | Haiku 5.5 | declared, failed at step 11 of 15 | API: adjust an archived \\| is a conflict |");
-  assert.equal(row("plain-haiku-inventory"), "| plain-haiku-inventory | Plain agent | Haiku 5.5 | plain | — |");
-  const ruleCells = ORDER.filter((cell) => RULE_WORKFLOWS[partsOf(cell).target]);
-  assert.deepEqual(ORDER.filter((cell) => row(cell)), ruleCells, "a row per rule-target cell, and none for another target");
-});
-
 // ---------- The run-2 report: --compare ----------
 
 const RUN2_TITLE = "# Phase 4 trial report, run 2: the house stack, a plain agent against the seeded generator";
@@ -1208,7 +1191,7 @@ test("report --compare: --write gives the run-2 title and headings and adds the 
   const text = r.text();
   assert.equal(linesOf(text)[0], RUN2_TITLE);
   assert.deepEqual(linesOf(text.replace(blockOf(text), "")).filter((l) => l.startsWith("## ")), RUN2_HEADINGS);
-  assert.ok(text.indexOf("## Results") < text.indexOf(BEGIN) && text.indexOf(END) < text.indexOf("## Compared with run 1"), "the block sits under ## Results");
+  assert.ok(text.indexOf("## Results") < text.indexOf(BEGIN) && text.indexOf(END) < text.indexOf("\n## Compared with run 1\n"), "the block sits under ## Results");
 
   const block = blockOf(text);
   const cells = tableAfter(block, "Compared with run 1: per cell");
@@ -1252,6 +1235,33 @@ test("report --compare: --write gives the run-2 title and headings and adds the 
   const missing = await r.report(["--check", "--compare", join(r.root, "nowhere.json")]);
   assert.equal(missing.status, 2, missing.out);
   assert.match(missing.out, /nowhere\.json/);
+});
+
+test("report --compare: the out-of-coverage table covers the rule targets with a Failing step column, stoppedAt's description or — when null or absent; without --compare it stays inventory's four columns", LONG, async () => {
+  const all = fixtureResults();
+  const inv = all.find((x) => x.cell === "seeded-haiku-inventory");
+  inv.outOfCoverage = { ...inv.outOfCoverage, handling: "declared, failed at step 11 of 15", stoppedAt: { step: 11, of: 15, description: "API: adjust an archived | is a conflict" } };
+  delete all.find((x) => x.cell === "plain-haiku-inventory").outOfCoverage.stoppedAt; // a result written before stoppedAt existed
+  const r = reportSetup(all);
+  const run1 = run1File();
+  assert.equal((await r.report(["--write", "--compare", run1])).status, 0);
+  writeFileSync(r.reportPath, withRun2Prose(r.text()));
+  const c = await r.report(["--check", "--compare", run1]);
+  assert.equal(c.status, 0, `stoppedAt is shown, not required:\n${c.out}`);
+  const table = tableAfter(blockOf(r.text()), "Rule targets: out-of-coverage handling");
+  assert.equal(table[0], "| Cell | Arm | Model | Handling | Failing step |");
+  const row = (cell: string) => table.find((l) => l.startsWith(`| ${cell} |`));
+  assert.equal(row("seeded-haiku-inventory"), "| seeded-haiku-inventory | Seeded generator | Haiku 5.5 | declared, failed at step 11 of 15 | API: adjust an archived \\| is a conflict |");
+  assert.equal(row("plain-haiku-inventory"), "| plain-haiku-inventory | Plain agent | Haiku 5.5 | plain | — |");
+  assert.deepEqual(table.slice(2).map((l) => cols(l)[0]), ORDER.filter((cell) => RULE_WORKFLOWS[partsOf(cell).target]), "a row per rule-target cell, and none for another target");
+
+  const before = reportSetup(all);
+  assert.equal((await before.report(["--write"])).status, 0);
+  const inventory = tableAfter(blockOf(before.text()), "Inventory cells: out-of-coverage handling");
+  assert.deepEqual(inventory, ["| Cell | Arm | Model | Handling |", "| --- | --- | --- | --- |",
+    ...ORDER.filter((cell) => partsOf(cell).target === "inventory").map((cell) => `| ${cell} | ${cell.startsWith("plain") ? "Plain agent" : "Seeded generator"} | ${cell.includes("haiku") ? "Haiku 5.5" : "Opus 5.5"} | ${all.find((x) => x.cell === cell).outOfCoverage.handling} |`)],
+    "without --compare, run 1's table as it was");
+  assert.ok(!blockOf(before.text()).includes("Failing step"));
 });
 
 /** spec.md § Interfaces, the metrics table, written here on its own: path, and whether null is allowed per arm. */

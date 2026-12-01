@@ -1,13 +1,21 @@
 #!/usr/bin/env node
 // The phase 4 report's tables (spec.md Story 6), generated from <PHASE4_RESULTS>/all-runs.json, never typed by hand.
 //
-// usage: node trial/phase4/report.mjs --write | --check [--report <file>]
+// usage: node trial/phase4/report.mjs --write | --check [--report <file>] [--compare <run-1 all-runs.json>]
 //        (the report defaults to trial/REPORT-phase4.md, PHASE4_RESULTS to trial/results-phase4)
 //
 // --write replaces only the block between "<!-- phase4:tables:begin -->" and "<!-- phase4:tables:end -->" under
 // "## Results"; a missing report is created with the six headings and empty prose. The block holds three tables: per
 // arm and model, per cell (with the screenshots link, relative to the report's folder), and the inventory
 // out-of-coverage handling. A cost that includes one counted at its cap is marked "(est.)".
+//
+// --compare <file> (spec.md § Interfaces) makes it the run-2 report: run 2's title and nine headings (RUN2 below), prose
+// required under all but "## Results" and "## Reproduce", and two more tables in the block, run 1 (the file, run 1's
+// all-runs.json) against run 2 on the five old targets: per cell, and per arm and model in total. A cell the file
+// does not hold shows "—". The out-of-coverage table covers every rule target's cells (driver.mjs RULE_WORKFLOWS) and
+// adds "Failing step", outOfCoverage.stoppedAt's description (shown, not required: "—" when null or absent). A file
+// that cannot be read is exit 2. Without --compare the output is as before; the outOfCoverage.handling metric covers
+// every rule target either way.
 //
 // --check exits 1 naming each problem: the block differs from what --write would write; fewer than 20 results; a
 // metric missing or null where METRICS does not allow it ("<cell>: <field> missing"); a result with infra: true; a link
@@ -17,6 +25,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { RULE_WORKFLOWS } from "./driver.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const TARGETS_DIR = join(REPO, "targets");
@@ -30,7 +39,16 @@ const NEEDS_PROSE = ["## Verdict", "## Out-of-coverage handling (inventory)", "#
 const CLEANUP = "## Cleanup needed";
 const CLEANUP_WORDS = "estimated by reading";
 const TITLE = "# Phase 4 trial report: the house stack, a plain agent against the seeded generator";
-const USAGE = "usage: node trial/phase4/report.mjs --write | --check [--report <file>]";
+/** The report's shape: run 1's, and with --compare run 2's (spec.md § Interfaces). */
+const RUN1 = { title: TITLE, headings: HEADINGS, needsProse: NEEDS_PROSE };
+const RUN2_HEADINGS = ["## Verdict", "## Fixes since run 1", "## Results", "## Compared with run 1", "## Complex targets",
+  "## Out-of-coverage handling", "## Cleanup needed", "## What the numbers leave out", "## Reproduce"];
+const RUN2 = {
+  title: "# Phase 4 trial report, run 2: the house stack, a plain agent against the seeded generator",
+  headings: RUN2_HEADINGS,
+  needsProse: RUN2_HEADINGS.filter((h) => h !== "## Results" && h !== "## Reproduce"),
+};
+const USAGE = "usage: node trial/phase4/report.mjs --write | --check [--report <file>] [--compare <run-1 all-runs.json>]";
 /** spec.md Story 5's start order, which the tables follow. */
 const FIRST_TARGETS = ["todo", "books", "contacts", "inventory", "blog"];
 const ROWS = [["plain", "haiku"], ["seeded", "haiku"], ["plain", "opus"], ["seeded", "opus"]];
@@ -60,9 +78,11 @@ export const METRICS = Object.freeze([
   ...["judgeSeconds", "infra", "acceptance.ok", "acceptance.pass", "acceptance.fail", "workflows.ok", "workflows.passed",
     "workflows.failed", "fits.ok", "fits.missingDeps", "fits.build.ok", "fits.typecheck.ok", "fits.test.ok",
     "screenshots.taken", "screenshots.expected"].map((p) => metric(p, STOP)),
-  metric("outOfCoverage.handling", STOP, Object.freeze(["inventory"])),
+  metric("outOfCoverage.handling", STOP, Object.freeze(Object.keys(RULE_WORKFLOWS))),
 ]);
 const METRIC_PATHS = new Set(METRICS.map((m) => m.path));
+/** Fields the tables show but --check does not require: a result written before they existed shows "—". */
+const SHOWN_ONLY = new Set(["outOfCoverage.stoppedAt"]);
 
 /** { present, value } of a dotted path: a null on the way makes it present and null; an absent key, not present. */
 function lookup(r, path) {
@@ -77,7 +97,7 @@ function lookup(r, path) {
 
 /** A metric of a result, null when it is missing or null. Only metrics: the tables are built from them alone. */
 function get(r, path) {
-  if (!METRIC_PATHS.has(path)) throw new Error(`report.mjs builds its tables from METRICS only, and ${path} is not one`);
+  if (!METRIC_PATHS.has(path) && !SHOWN_ONLY.has(path)) throw new Error(`report.mjs builds its tables from METRICS only, and ${path} is not one`);
   const { value } = lookup(r, path);
   return value === undefined ? null : value;
 }
@@ -129,8 +149,8 @@ const linkTarget = (p) => (/[\s()<>]/.test(p) ? `<${p}>` : p);
 
 // ── The tables ────────────────────────────────────────────────────────────────
 
-/** The generated block, from the results and the report's place relative to PHASE4_RESULTS. */
-function tables(results, reportPath, resultsDir) {
+/** The generated block, from the results and the report's place relative to PHASE4_RESULTS; run1 is --compare's list. */
+function tables(results, reportPath, resultsDir, run1 = null) {
   const rel = relative(dirname(reportPath), resultsDir).split(sep).join("/") || ".";
   const ran = (r) => get(r, "status") !== "budget_stop";
   const byName = new Map(results.map((r, i) => [nameOf(r, i), r]));
@@ -180,10 +200,14 @@ function tables(results, reportPath, resultsDir) {
     ];
   });
 
-  const inventory = names.filter((c) => partsOf(c).target === "inventory").map((cell) => {
+  // Run 1's table (inventory, four columns) stays as it was; the run-2 report covers every rule target, with the step
+  // each rule workflow failed at.
+  const ruleCells = names.filter((c) => (run1 ? Object.hasOwn(RULE_WORKFLOWS, partsOf(c).target) : partsOf(c).target === "inventory"));
+  const outOfCoverage = ruleCells.map((cell) => {
     const r = byName.get(cell);
     const { arm, model } = partsOf(cell);
-    return [cell, ROW_NAMES[arm], ROW_NAMES[model], text(get(r, "outOfCoverage.handling"))];
+    const row = [cell, ROW_NAMES[arm], ROW_NAMES[model], text(get(r, "outOfCoverage.handling"))];
+    return run1 ? [...row, text(get(r, "outOfCoverage.stoppedAt")?.description)] : row;
   });
 
   return [
@@ -201,18 +225,68 @@ function tables(results, reportPath, resultsDir) {
     table(["Cell", "Status", "Acceptance", "Workflows", "Fits the stack", "Cost", "Time", "Output tokens", "Turns", "Retries",
       "Screenshots", "Reason"], cellRows),
     "",
-    "### Inventory cells: out-of-coverage handling",
+    ...(run1 ? comparison(results, run1, ran) : []),
+    run1 ? "### Rule targets: out-of-coverage handling" : "### Inventory cells: out-of-coverage handling",
     "",
-    table(["Cell", "Arm", "Model", "Handling"], inventory),
+    table(["Cell", "Arm", "Model", "Handling", ...(run1 ? ["Failing step"] : [])], outOfCoverage),
     "",
   ].join("\n");
+}
+
+/** --compare's two tables, run 1 against run 2 on the five old targets: per cell, and per arm and model in total. */
+function comparison(results, run1, ran) {
+  const byName = (list) => new Map(list.map((r, i) => [nameOf(r, i), r]));
+  const now = byName(results);
+  const before = byName(run1);
+  const passed = (r, p, f) => ratio(get(r, p), (get(r, p) ?? NaN) + (get(r, f) ?? NaN));
+  /** One run's acceptance, workflows, cost and time for a cell: "—" when that run has no result for it. */
+  const side = (r) => {
+    if (!r) return [DASH, DASH, DASH, DASH];
+    if (!ran(r)) return Array(4).fill("not run");
+    return [passed(r, "acceptance.pass", "acceptance.fail"), passed(r, "workflows.passed", "workflows.failed"),
+      money(get(r, "costUsd"), get(r, "costEstimated") === true), secs(get(r, "seconds"))];
+  };
+  const both = (a, b) => a.flatMap((x, i) => [x, b[i]]);
+  const cellRows = ORDER.filter((c) => FIRST_TARGETS.includes(partsOf(c).target))
+    .map((cell) => [cell, ...both(side(before.get(cell)), side(now.get(cell)))]);
+  /** One run's totals for an arm and model over the five old targets. */
+  const total = (list, arm, model) => {
+    const run = list.filter((r) => get(r, "arm") === arm && get(r, "model") === model && FIRST_TARGETS.includes(get(r, "target")) && ran(r));
+    const nums = (path) => run.map((r) => get(r, path)).filter(isNum);
+    const orNotRun = (v) => (run.length ? v : "not run");
+    return [
+      `${run.length} of ${FIRST_TARGETS.length}`,
+      ratio(sum(nums("acceptance.pass")), sum(nums("acceptance.pass")) + sum(nums("acceptance.fail"))),
+      ratio(sum(nums("workflows.passed")), sum(nums("workflows.passed")) + sum(nums("workflows.failed"))),
+      orNotRun(money(sum(nums("costUsd")), run.some((r) => get(r, "costEstimated") === true))),
+      orNotRun(`${whole(sum(nums("seconds")))} s`),
+    ];
+  };
+  const armRows = ROWS.map(([arm, model]) => [ROW_NAMES[arm], ROW_NAMES[model], ...both(total(run1, arm, model), total(results, arm, model))]);
+  const runs = (name) => [`${name}, run 1`, `${name}, run 2`];
+  return [
+    "### Compared with run 1: per cell",
+    "",
+    "Run 1 is the file given to --compare; a cell it holds no result for shows —.",
+    "",
+    table(["Cell", ...["Acceptance", "Workflows", "Cost", "Time"].flatMap(runs)], cellRows),
+    "",
+    "### Compared with run 1: per arm and model, the five old targets",
+    "",
+    table(["Arm", "Model", ...["Cells run", "Acceptance", "Workflows", "Total cost", "Total time"].flatMap(runs)], armRows),
+    "",
+  ];
 }
 
 // ── Reading and checking ──────────────────────────────────────────────────────
 
 /** all-runs.json as { results } or { error }. */
 function readAll(resultsDir) {
-  const p = join(resultsDir, "all-runs.json");
+  return readList(join(resultsDir, "all-runs.json"));
+}
+
+/** A list of results (an all-runs.json) as { results } or { error }. */
+function readList(p) {
   let all;
   try {
     all = JSON.parse(readFileSync(p, "utf8"));
@@ -272,23 +346,23 @@ function resultProblems(results, resultsDir) {
   return problems;
 }
 
-/** The problems with the report file: headings, prose, the block and its links. */
-function reportProblems(reportPath, expected) {
+/** The problems with the report file: headings, prose, the block and its links; shape is RUN1 or RUN2. */
+function reportProblems(reportPath, expected, { headings, needsProse }) {
   if (!existsSync(reportPath)) return [`the report ${reportPath} does not exist; create it with --write`];
   const textAll = readFileSync(reportPath, "utf8");
   const lines = textAll.split("\n");
   const problems = [];
   const { at, body } = sections(lines);
-  const order = at.map(([h]) => h).filter((h) => HEADINGS.includes(h));
-  for (const h of HEADINGS) if (!body.has(h)) problems.push(`the heading "${h}" is missing`);
-  const present = HEADINGS.filter((h) => body.has(h));
-  if (JSON.stringify([...new Set(order)]) !== JSON.stringify(present)) problems.push(`the headings are not in this order: ${HEADINGS.join(", ")}`);
-  for (const h of HEADINGS.filter((x) => body.has(x))) if (order.filter((x) => x === h).length > 1) problems.push(`the heading "${h}" appears more than once`);
+  const order = at.map(([h]) => h).filter((h) => headings.includes(h));
+  for (const h of headings) if (!body.has(h)) problems.push(`the heading "${h}" is missing`);
+  const present = headings.filter((h) => body.has(h));
+  if (JSON.stringify([...new Set(order)]) !== JSON.stringify(present)) problems.push(`the headings are not in this order: ${headings.join(", ")}`);
+  for (const h of headings.filter((x) => body.has(x))) if (order.filter((x) => x === h).length > 1) problems.push(`the heading "${h}" appears more than once`);
   const prose = (h) => {
     const s = body.get(h);
     return s ? lines.slice(s.start + 1, s.end).join("\n").replace(/<!--[\s\S]*?-->/g, "").trim() : "";
   };
-  for (const h of NEEDS_PROSE) if (body.has(h) && prose(h) === "") problems.push(`the prose under "${h}" is empty`);
+  for (const h of needsProse) if (body.has(h) && prose(h) === "") problems.push(`the prose under "${h}" is empty`);
   if (body.has(CLEANUP) && !prose(CLEANUP).includes(CLEANUP_WORDS)) {
     problems.push(`the text under "${CLEANUP}" does not say "${CLEANUP_WORDS}": its line counts are estimates, not measurements`);
   }
@@ -326,11 +400,11 @@ function writeAtomic(p, text) {
   renameSync(tmp, p);
 }
 
-function write(reportPath, block) {
+function write(reportPath, block, shape) {
   const wrapped = `${BEGIN}${block}${END}`;
   if (!existsSync(reportPath)) {
-    const parts = HEADINGS.flatMap((h) => (h === "## Results" ? [h, "", wrapped, ""] : [h, ""]));
-    writeAtomic(reportPath, [TITLE, "", ...parts].join("\n"));
+    const parts = shape.headings.flatMap((h) => (h === "## Results" ? [h, "", wrapped, ""] : [h, ""]));
+    writeAtomic(reportPath, [shape.title, "", ...parts].join("\n"));
     return;
   }
   const text = readFileSync(reportPath, "utf8");
@@ -350,6 +424,7 @@ function write(reportPath, block) {
 function parseArgs(argv) {
   let mode = null;
   let report = null;
+  let compare = null;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--write" || a === "--check") {
@@ -359,12 +434,16 @@ function parseArgs(argv) {
       if (report !== null) throw new Error(`--report given twice\n${USAGE}`);
       report = argv[++i];
       if (!report) throw new Error(`--report needs a file\n${USAGE}`);
+    } else if (a === "--compare") {
+      if (compare !== null) throw new Error(`--compare given twice\n${USAGE}`);
+      compare = argv[++i];
+      if (!compare) throw new Error(`--compare needs run 1's all-runs.json\n${USAGE}`);
     } else {
       throw new Error(`unknown argument ${JSON.stringify(a)}\n${USAGE}`);
     }
   }
   if (!mode) throw new Error(USAGE);
-  return { mode, reportPath: resolve(report ?? DEFAULT_REPORT) };
+  return { mode, reportPath: resolve(report ?? DEFAULT_REPORT), compare: compare === null ? null : resolve(compare) };
 }
 
 function main(argv) {
@@ -375,16 +454,23 @@ function main(argv) {
     console.error(e.message);
     return 2;
   }
+  let run1 = null;
+  if (opts.compare !== null) {
+    const r = readList(opts.compare);
+    if (r.error) { console.error(`report: --compare: ${r.error}`); return 2; }
+    run1 = r.results;
+  }
+  const shape = run1 ? RUN2 : RUN1;
   const resultsDir = resolve(process.env.PHASE4_RESULTS || DEFAULT_RESULTS);
   const all = readAll(resultsDir);
   if (opts.mode === "write") {
     if (all.error) { console.error(`report: ${all.error}`); return 1; }
-    write(opts.reportPath, tables(all.results, opts.reportPath, resultsDir));
+    write(opts.reportPath, tables(all.results, opts.reportPath, resultsDir, run1), shape);
     console.log(`report: wrote the tables for ${all.results.length} results into ${opts.reportPath}`);
     return 0;
   }
   const problems = all.error ? [all.error] : resultProblems(all.results, resultsDir);
-  problems.push(...reportProblems(opts.reportPath, all.error ? null : tables(all.results, opts.reportPath, resultsDir)));
+  problems.push(...reportProblems(opts.reportPath, all.error ? null : tables(all.results, opts.reportPath, resultsDir, run1), shape));
   if (problems.length) {
     for (const p of problems) console.log(`- ${p}`);
     console.log(`report: ${problems.length} problem(s)`);
