@@ -1,0 +1,89 @@
+{
+  "cell": "seeded-opus-books",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "books",
+  "status": "ok",
+  "reason": "all checks passed",
+  "infra": false,
+  "seconds": 24.9,
+  "judgeSeconds": 37,
+  "calls": 1,
+  "costUsd": 0.0872114,
+  "costEstimated": false,
+  "tokens": {
+    "input": 2,
+    "output": 173,
+    "cacheRead": 4957,
+    "cacheCreation": 10344
+  },
+  "turns": 2,
+  "retries": 0,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-01T16:11:31.677Z",
+  "spec": "/home/claude/trial-phase4/seeded/books/opus/spec.0.json",
+  "custom": [],
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 6,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "books_catalog",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 12,
+    "expected": 12,
+    "files": [
+      "screenshots/seeded-opus-books/books-list-light.png",
+      "screenshots/seeded-opus-books/books-list-dark.png",
+      "screenshots/seeded-opus-books/books-new-light.png",
+      "screenshots/seeded-opus-books/books-new-dark.png",
+      "screenshots/seeded-opus-books/books-new-invalid-light.png",
+      "screenshots/seeded-opus-books/books-new-invalid-dark.png",
+      "screenshots/seeded-opus-books/books-detail-light.png",
+      "screenshots/seeded-opus-books/books-detail-dark.png",
+      "screenshots/seeded-opus-books/books-edit-light.png",
+      "screenshots/seeded-opus-books/books-edit-dark.png",
+      "screenshots/seeded-opus-books/books-delete-light.png",
+      "screenshots/seeded-opus-books/books-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

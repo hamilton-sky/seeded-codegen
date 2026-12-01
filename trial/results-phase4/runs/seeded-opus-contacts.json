@@ -1,0 +1,92 @@
+{
+  "cell": "seeded-opus-contacts",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "contacts",
+  "status": "ok",
+  "reason": "all checks passed",
+  "infra": false,
+  "seconds": 41.5,
+  "judgeSeconds": 38,
+  "calls": 2,
+  "costUsd": 0.2880396,
+  "costEstimated": false,
+  "tokens": {
+    "input": 4,
+    "output": 1058,
+    "cacheRead": 8881,
+    "cacheCreation": 21558
+  },
+  "turns": 4,
+  "retries": 0,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-01T16:15:09.571Z",
+  "spec": "/home/claude/trial-phase4/seeded/contacts/opus/spec.0.json",
+  "custom": [
+    {
+      "path": "src/server/contact.custom.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 5,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "contacts_address_book",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 10,
+    "expected": 10,
+    "files": [
+      "screenshots/seeded-opus-contacts/contacts-list-light.png",
+      "screenshots/seeded-opus-contacts/contacts-list-dark.png",
+      "screenshots/seeded-opus-contacts/contacts-new-light.png",
+      "screenshots/seeded-opus-contacts/contacts-new-dark.png",
+      "screenshots/seeded-opus-contacts/contacts-new-invalid-light.png",
+      "screenshots/seeded-opus-contacts/contacts-new-invalid-dark.png",
+      "screenshots/seeded-opus-contacts/contacts-detail-light.png",
+      "screenshots/seeded-opus-contacts/contacts-detail-dark.png",
+      "screenshots/seeded-opus-contacts/contacts-delete-light.png",
+      "screenshots/seeded-opus-contacts/contacts-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

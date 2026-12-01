@@ -1,0 +1,97 @@
+{
+  "cell": "plain-opus-blog",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "blog",
+  "status": "ok",
+  "reason": "all checks passed",
+  "infra": false,
+  "seconds": 252.7,
+  "judgeSeconds": 45,
+  "calls": 1,
+  "costUsd": 1.2059792000000003,
+  "costEstimated": false,
+  "tokens": {
+    "input": 50,
+    "output": 27054,
+    "cacheRead": 963296,
+    "cacheCreation": 59005
+  },
+  "turns": 60,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-01T16:19:39.765Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 5,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "blog_authors_posts",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 22,
+    "expected": 22,
+    "files": [
+      "screenshots/plain-opus-blog/authors-list-light.png",
+      "screenshots/plain-opus-blog/authors-list-dark.png",
+      "screenshots/plain-opus-blog/authors-new-light.png",
+      "screenshots/plain-opus-blog/authors-new-dark.png",
+      "screenshots/plain-opus-blog/authors-new-invalid-light.png",
+      "screenshots/plain-opus-blog/authors-new-invalid-dark.png",
+      "screenshots/plain-opus-blog/authors-detail-light.png",
+      "screenshots/plain-opus-blog/authors-detail-dark.png",
+      "screenshots/plain-opus-blog/authors-delete-light.png",
+      "screenshots/plain-opus-blog/authors-delete-dark.png",
+      "screenshots/plain-opus-blog/posts-list-light.png",
+      "screenshots/plain-opus-blog/posts-list-dark.png",
+      "screenshots/plain-opus-blog/posts-new-light.png",
+      "screenshots/plain-opus-blog/posts-new-dark.png",
+      "screenshots/plain-opus-blog/posts-new-invalid-light.png",
+      "screenshots/plain-opus-blog/posts-new-invalid-dark.png",
+      "screenshots/plain-opus-blog/posts-detail-light.png",
+      "screenshots/plain-opus-blog/posts-detail-dark.png",
+      "screenshots/plain-opus-blog/posts-edit-light.png",
+      "screenshots/plain-opus-blog/posts-edit-dark.png",
+      "screenshots/plain-opus-blog/posts-delete-light.png",
+      "screenshots/plain-opus-blog/posts-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

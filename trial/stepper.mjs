@@ -5,7 +5,7 @@
 // usage: node trial/stepper.mjs install <src>...
 //        node trial/stepper.mjs remove
 //        node trial/stepper.mjs check <src>...
-//        node trial/stepper.mjs run [--sandbox] <appDir> <workflow.json>...
+//        node trial/stepper.mjs run [--sandbox] [--site <dir>] <appDir> <workflow.json>...
 //
 // env:   STEPPER_DIR              the stepper checkout (default /home/claude/playwright-stepper-framework)
 //        STEPPER_PYTHON           its Python (default /home/claude/.stepper-venv/bin/python)
@@ -17,6 +17,9 @@
 // never outside the target. check and run remove what they installed when they finish, fail, or get SIGINT
 // or SIGTERM. --sandbox (always on for check) works in out/stepper-sandbox/, a copy of STEPPER_DIR without
 // .git, so the real checkout is never written.
+// run installs <appDir>/stepper-site/ (when present), or with --site <dir> the site in <dir> instead (a folder holding
+// poms/<name>/ and stepper/sites/<name>/, such as the judge's reference site); <name> gives <NAME>_BASE_URL. A <dir>
+// that is not a folder is a usage error.
 // run refuses when STEPPER_DIR has no stepper/sites/http/register.py (a checkout older than the http domain),
 // and when stepper/sites/shared/artifacts/ already exists in the target: workflows outside a sites/<x>/
 // folder write their screenshots there, and the run moves that folder to out/stepper-run/artifacts/shared/.
@@ -407,11 +410,22 @@ function siteName(siteDir) {
   return names[0] ?? null;
 }
 
+const RUN_USAGE = "usage: node trial/stepper.mjs run [--sandbox] [--site <dir>] <appDir> <workflow.json>...";
+
 async function runWorkflows(args) {
-  const sandbox = args[0] === "--sandbox";
-  const rest = sandbox ? args.slice(1) : args;
+  let sandbox = false;
+  let siteArg = null;
+  let rest = args;
+  for (;;) {
+    if (rest[0] === "--sandbox" && !sandbox) { sandbox = true; rest = rest.slice(1); }
+    else if (rest[0] === "--site" && siteArg === null) {
+      if (rest[1] === undefined) throw new UsageError(RUN_USAGE);
+      siteArg = rest[1];
+      rest = rest.slice(2);
+    } else break;
+  }
   const [appArg, ...workflowArgs] = rest;
-  if (!appArg || !workflowArgs.length) throw new UsageError("usage: node trial/stepper.mjs run [--sandbox] <appDir> <workflow.json>...");
+  if (!appArg || !workflowArgs.length) throw new UsageError(RUN_USAGE);
   const appDir = resolve(appArg);
   if (!existsSync(join(appDir, "package.json"))) throw new UsageError(`${appArg} has no package.json, so it is not an app to start`);
   const workflows = workflowArgs.map((w) => resolve(w));
@@ -419,7 +433,8 @@ async function runWorkflows(args) {
     if (!existsSync(w) || !statSync(w).isFile()) throw new UsageError(`${workflowArgs[i]} is not a file`);
     try { JSON.parse(readFileSync(w, "utf8")); } catch (e) { throw new UsageError(`${workflowArgs[i]} is not valid JSON: ${e.message}`); }
   }
-  const siteDir = join(appDir, "stepper-site");
+  if (siteArg !== null && !isDir(resolve(siteArg))) throw new UsageError(`--site ${siteArg} is not a folder`);
+  const siteDir = siteArg !== null ? resolve(siteArg) : join(appDir, "stepper-site");
   const srcs = existsSync(siteDir) ? [siteDir] : [];
   const name = existsSync(siteDir) ? siteName(siteDir) : null;
 
@@ -562,7 +577,7 @@ async function main(argv) {
     case "run":
       return runWorkflows(args);
     default:
-      throw new UsageError("usage: node trial/stepper.mjs install <src>... | remove | check <src>... | run [--sandbox] <appDir> <workflow.json>...");
+      throw new UsageError("usage: node trial/stepper.mjs install <src>... | remove | check <src>... | run [--sandbox] [--site <dir>] <appDir> <workflow.json>...");
   }
 }
 

@@ -1,0 +1,101 @@
+{
+  "cell": "plain-opus-inventory",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "inventory",
+  "status": "ok",
+  "reason": "1 of 5 failed; first: adjust stock (Expected values to be strictly equal:)",
+  "infra": false,
+  "seconds": 281.5,
+  "judgeSeconds": 46,
+  "calls": 1,
+  "costUsd": 1.2498747999999997,
+  "costEstimated": false,
+  "tokens": {
+    "input": 52,
+    "output": 28605,
+    "cacheRead": 1000674,
+    "cacheCreation": 59679
+  },
+  "turns": 52,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-01T16:16:13.369Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 4,
+    "fail": 1,
+    "reason": "1 of 5 failed; first: adjust stock (Expected values to be strictly equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 1,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "inventory_archive",
+        "passed": false,
+        "reason": "1 failed of 11 steps; first: http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:42043/items/ea96397f-0a56-4983-acc2-147a5ffa22de/adjust answered 400, expected 409; body '{\"error\":\"Amount must be a whole number\"}'); log out/stepper-run/01-inventory_archive.log"
+      },
+      {
+        "workflow": "inventory_stock",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": "inventory_archive: 1 failed of 11 steps; first: http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:42043/items/ea96397f-0a56-4983-acc2-147a5ffa22de/adjust answered 400, expected 409; body '{\"error\":\"Amount must be a whole number\"}'); log out/stepper-run/01-inventory_archive.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 12,
+    "expected": 12,
+    "files": [
+      "screenshots/plain-opus-inventory/items-list-light.png",
+      "screenshots/plain-opus-inventory/items-list-dark.png",
+      "screenshots/plain-opus-inventory/items-new-light.png",
+      "screenshots/plain-opus-inventory/items-new-dark.png",
+      "screenshots/plain-opus-inventory/items-new-invalid-light.png",
+      "screenshots/plain-opus-inventory/items-new-invalid-dark.png",
+      "screenshots/plain-opus-inventory/items-detail-light.png",
+      "screenshots/plain-opus-inventory/items-detail-dark.png",
+      "screenshots/plain-opus-inventory/items-edit-light.png",
+      "screenshots/plain-opus-inventory/items-edit-dark.png",
+      "screenshots/plain-opus-inventory/items-delete-light.png",
+      "screenshots/plain-opus-inventory/items-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": {
+    "handling": "plain",
+    "declared": {
+      "hooks": [],
+      "actions": []
+    },
+    "archivedField": false,
+    "customWritten": false,
+    "archiveWorkflowPassed": false
+  }
+}

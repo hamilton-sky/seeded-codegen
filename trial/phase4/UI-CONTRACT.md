@@ -1,0 +1,223 @@
+# UI contract
+
+The app's UI is tested by browser page objects that were written before your app existed. They do not read
+your code. They open URLs, find elements by `data-testid`, labels and button text, and read what the page
+shows. Give every page exactly what this document lists and they can drive your app. Miss one `data-testid`,
+and every test that needs it fails.
+
+## The placeholders
+
+Every name below is written with placeholders. Fill them in from the requests:
+
+| Placeholder | What it is | Example |
+|---|---|---|
+| `<path>` | A resource's collection path, without the slash: the API serves it at `/<path>`. | `players` |
+| `<field>` | A field's JSON name, exactly as the API spells it, same case. | `fullName` |
+| `<id>` | A row's id, as the API returns it in `id`. | `3f2a…` |
+| `<action>` | The last segment of an action route, `POST /<path>/<id>/<action>`. | `promote` |
+
+So for a resource at `/players` with a field `fullName`, `<path>-field-<field>` is `players-field-fullName`.
+
+## Where the UI is
+
+The UI is served under `/ui` on the app's port. The page objects are given the base URL `<server>/ui`
+(for example `http://127.0.0.1:3000/ui`) and build every URL from it. Each route must work when it is
+opened directly, on a fresh page load, not only by clicking through the app.
+
+Each resource has four pages:
+
+| Route | Page |
+|---|---|
+| `/ui/<path>` | The list. Page `n` of a paginated list is `/ui/<path>?page=<n>`. |
+| `/ui/<path>/new` | The form for a new row. |
+| `/ui/<path>/<id>` | One row's detail page. |
+| `/ui/<path>/<id>/edit` | The form that edits that row. |
+
+`/ui/` itself shows the first resource's list. Only the pages a resource's operations allow need to exist:
+no detail page without "look one up", no edit page without "change", no Delete button without "delete".
+
+## Every data-testid
+
+These are the only `data-testid` values the page objects look for. Put each one on the element named here.
+
+| data-testid | Page | Element |
+|---|---|---|
+| `<path>-new` | list | The **New** button. It opens `/ui/<path>/new`. |
+| `<path>-table` | list, detail | The table of rows: a `<table>`, or an element holding one. |
+| `<path>-row-<id>` | list, detail | Each data row: a `<tr>` in the table's `<tbody>`. |
+| `<path>-empty` | list | The empty state, shown instead of the table when there are no rows. |
+| `<path>-filter-<field>` | list | One filter control, per filterable field. |
+| `<path>-pagination` | list | The element around the pagination controls. |
+| `<path>-alert` | every page | The error message when a request fails or is refused. |
+| `<path>-submit` | form | The submit button: **Create** on the new form, **Save** on the edit form. |
+| `<path>-field-<field>` | form | The control of one field (and its `id`, see below). |
+| `<path>-form-error` | form | The form's own error message, for a refusal that is not about one field. |
+| `<path>-detail` | detail | The `<dl>` of the row's labels and values. |
+| `<path>-edit` | detail | The **Edit** button. It opens `/ui/<path>/<id>/edit`. |
+| `<path>-delete` | detail | The **Delete** button. It opens the confirm dialog. |
+| `<path>-confirm-delete` | detail | The **Delete** button inside the confirm dialog. |
+| `<path>-counter-<action>-input` | detail | The number input of a counter action. |
+| `<path>-counter-<action>-button` | detail | The button that sends that counter action. |
+| `<path>-action-<action>` | detail | The button of an action that takes no input. |
+
+Two more names are read by plain selectors, not by `data-testid`:
+
+- `.pf-pagination-status`: inside `<path>-pagination`, the element whose text names the current page.
+- `[aria-busy="true"]`: anything still loading (see Loading below).
+
+## Labels, headers and shown values
+
+Labels come from the JSON field names, the same way everywhere: form labels, filter labels, table headers
+and the labels on the detail page.
+
+- A field's label is its name split into words and capitalised: dashes become spaces, a space goes before
+  each capital letter that is not the first character, everything is lowercased, then the first letter is
+  capitalised. `fullName` becomes `Full name`, `dueDate` becomes `Due date`, `sku` becomes `Sku`.
+- A field that holds another resource's id (a reference) is labelled with that resource's singular name,
+  capitalised the same way. A `teamId` that refers to a team is labelled `Team`.
+- A row is named elsewhere (in a reference's cell, in a reference's dropdown, on the detail page) by its
+  display value: its first required text field that is not a reference, in the order the requests give
+  the fields. A resource with no such field is named by its id.
+
+What a value looks like wherever it is shown, in a table cell or on the detail page:
+
+- a boolean: `Yes` or `No`;
+- a number: as the number is written, `2` and not `2.0`;
+- a reference: the referred row's display value;
+- an empty optional value: nothing;
+- text: the text.
+
+The page objects read an element's text with its whitespace collapsed and trimmed.
+
+Buttons carry these texts: **New**, **Apply**, **Next**, **Create**, **Save**, **Edit**, **Delete**. A counter
+button carries its action's label (`adjust` gives **Adjust**), and an action button its action's label.
+
+## The list page
+
+- While its rows load, the page shows something with `aria-busy="true"`. Then it shows exactly one of: the
+  table `<path>-table`, the empty state `<path>-empty`, or the alert `<path>-alert`.
+- The table has a `<thead>` with one `<th>` per column, holding the field's label, and a `<tbody>` with one
+  `<tr data-testid="<path>-row-<id>">` per row, its cells in the same order as the headers.
+- Show a column for every field except long text (see the controls below), unless long text is all the
+  resource has. Extra columns do no harm; a missing one fails.
+- The first column links to the row's detail page.
+- Filters, when the requests ask for them: one control per filterable field, `data-testid` and `id`
+  `<path>-filter-<field>`, labelled with the field's label. A boolean filter is a native `<select>` with the
+  options `Any`, `Yes` and `No`; any other filter is a text input. All filter controls sit in one `<form>`
+  whose submit button (`type="submit"`) reads **Apply**. The list changes on Apply, not while typing.
+  A filter matches the value exactly.
+- Pagination, when the requests ask for it: under the table, an element `<path>-pagination` holding a
+  **Previous** button, an element with the class `pf-pagination-status` whose text names the page
+  (`Page 2`), and a **Next** button as the last `<button>` inside it. Moving to another page changes that
+  text. panel-frame-ui's `Pagination` component renders exactly this.
+
+## The form pages
+
+- `/ui/<path>/new` shows one control per field and the submit button `<path>-submit`, **Create**.
+- `/ui/<path>/<id>/edit` shows the same controls filled with the row's values, and `<path>-submit`, **Save**.
+- Every control has `id="<path>-field-<field>"` and `data-testid="<path>-field-<field>"`, and a `<label>`
+  holding the field's label.
+
+The control each field gets:
+
+| Field | Control |
+|---|---|
+| text | `<input type="text">` |
+| an email address | `<input type="email">` |
+| long text: a text field named `body`, `content`, `description`, `notes`, `summary` or `text` | `<textarea>` |
+| a whole number or a number | `<input type="text">`, never `type="number"` |
+| a boolean | `<input type="checkbox">` |
+| a reference to a resource that has a list | a native `<select>`: an empty first option, then one option per row of that resource, its text the row's display value and its value the row's id. The options may load after the form opens. |
+| a reference to a resource that has no list | `<input type="text">` that takes the id |
+
+The page objects type a value, then read the control's `value` back and expect exactly what they typed. A
+number field must therefore keep text like `1.5` or `12abc` as typed, and let the check report it.
+
+A field that can never change (it is fixed once created) is shown on the edit page as plain text, not as a
+control, with the same `id` and `data-testid`. The page objects never try to change it.
+
+**Errors.** Submitting checks the values first; nothing is sent when they fail. A problem with one field
+shows its message in an element with `id="<path>-field-<field>-error"`, and the field's control gets
+`aria-invalid="true"`. A refusal from the server (`400`, `409`) and any problem that is not about one field
+shows its message, the `error` of the JSON answer, in `<path>-form-error`. After an error the browser stays
+on the form. panel-frame-ui's `TextField`, `TextArea`, `Checkbox` and `SelectField` render the field error
+and `aria-invalid` when given an `id` and an `error`, and its `Form` shows the form error you pass it.
+
+## Where the browser lands
+
+| After | The browser is at |
+|---|---|
+| a create | `/ui/<path>/<id>`, the new row's detail page. Without a detail page: `/ui/<path>`. |
+| an edit (Save) | `/ui/<path>/<id>`, the row's detail page, showing the new values. |
+| a delete | `/ui/<path>`, the list, without the row. Without a list: `/ui/`. |
+| a refused delete | still on `/ui/<path>/<id>`, the row still shown, the message in `<path>-alert`. |
+| a counter or an action | still on `/ui/<path>/<id>`, showing the row the server returned. |
+| a refused counter or action | still on `/ui/<path>/<id>`, the values unchanged, the message in `<path>-alert`. |
+
+## The detail page
+
+- The row is a `<dl data-testid="<path>-detail">`: one `<dt>` per label, each followed directly by the
+  `<dd>` with its value. The first pair is `Id` and the row's id, then one pair per field, labelled and
+  shown as above. panel-frame-ui's `DescriptionList` renders this.
+- An unknown id shows `<path>-alert` with the server's message and no `<path>-detail`.
+- **Edit** and **Delete** sit on the page when the resource allows them.
+- **Delete** opens a native `<dialog>` (open, visible) that holds the confirm button
+  `<path>-confirm-delete`, also reading **Delete**. Only that button deletes. panel-frame-ui's
+  `ConfirmDialog` renders the dialog; its confirm button takes no props, so set the `data-testid` on it after
+  render.
+- A counter action (one that changes a number by an amount the user types): a number input
+  `<path>-counter-<action>-input`, labelled with the action's label and the input's label in lowercase
+  (`adjust` with the input `amount` gives `Adjust amount`), and the button
+  `<path>-counter-<action>-button`. The button sends `POST /<path>/<id>/<action>` with the typed amount
+  under the input's JSON name, and the page then shows the row the server returned.
+- An action that takes no input: the button `<path>-action-<action>`, reading the action's label. It sends
+  `POST /<path>/<id>/<action>`, is disabled while the request runs, and is enabled again once the page
+  shows the row the server returned.
+- A child resource that the requests list on its parent's page: on the parent's detail page, a table of the
+  child rows that refer to this row, following the list table's rules with the child's `<path>`
+  (`<path>-table`, `<path>-row-<id>`), and without the column of the reference to this parent.
+
+## Loading
+
+While a page waits for a request, show an element with `aria-busy="true"` (for example around loading
+skeletons). Remove it once the page shows what it loaded. The page objects treat any `aria-busy="true"`
+anywhere on the page as "still loading", so never leave one behind.
+
+## Theme
+
+The screenshots are taken in a light and a dark theme. Before the page loads, they set
+`localStorage["panel-frame-theme"]` to `light` or `dark`, then wait until
+`document.documentElement.dataset.theme` (the `data-theme` attribute on `<html>`) has that value. Wrap the
+app in panel-frame-ui's `ThemeProvider` (it stores the theme under that key) and put
+`getThemeBootstrapScript({ type: "localStorage", key: "panel-frame-theme" })` inline in `index.html`'s
+`<head>`, so the stored theme applies before the first paint.
+
+## An example
+
+A list page for a resource at `/players` with the fields `fullName` (required text) and `active` (boolean),
+once its rows have loaded:
+
+```html
+<button data-testid="players-new">New</button>
+<table data-testid="players-table">
+  <thead><tr><th>Full name</th><th>Active</th></tr></thead>
+  <tbody>
+    <tr data-testid="players-row-3f2a9c">
+      <td><a href="/ui/players/3f2a9c">Ada Park</a></td>
+      <td>Yes</td>
+    </tr>
+  </tbody>
+</table>
+```
+
+The same row's detail page, at `/ui/players/3f2a9c`:
+
+```html
+<dl data-testid="players-detail">
+  <dt>Id</dt><dd>3f2a9c</dd>
+  <dt>Full name</dt><dd>Ada Park</dd>
+  <dt>Active</dt><dd>Yes</dd>
+</dl>
+<button data-testid="players-edit">Edit</button>
+<button data-testid="players-delete">Delete</button>
+```

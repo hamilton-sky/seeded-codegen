@@ -1,0 +1,112 @@
+{
+  "cell": "seeded-haiku-inventory",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "inventory",
+  "status": "ok",
+  "reason": "1 of 5 failed; first: adjust stock (Expected values to be strictly equal:)",
+  "infra": false,
+  "seconds": 55.5,
+  "judgeSeconds": 49,
+  "calls": 2,
+  "costUsd": 0.01062679,
+  "costEstimated": false,
+  "tokens": {
+    "input": 4,
+    "output": 5185,
+    "cacheRead": 10335,
+    "cacheCreation": 22105
+  },
+  "turns": 4,
+  "retries": 0,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-01T16:15:51.156Z",
+  "spec": "/home/claude/trial-phase4/seeded/inventory/haiku/spec.0.json",
+  "custom": [
+    {
+      "path": "src/server/item.custom.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 4,
+    "fail": 1,
+    "reason": "1 of 5 failed; first: adjust stock (Expected values to be strictly equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 1,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "inventory_archive",
+        "passed": false,
+        "reason": "1 failed of 8 steps; first: http_assert_json failed (http_assert_json FAILED: 'archived' is False, expected True); log out/stepper-run/01-inventory_archive.log"
+      },
+      {
+        "workflow": "inventory_stock",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": "inventory_archive: 1 failed of 8 steps; first: http_assert_json failed (http_assert_json FAILED: 'archived' is False, expected True); log out/stepper-run/01-inventory_archive.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 12,
+    "expected": 12,
+    "files": [
+      "screenshots/seeded-haiku-inventory/items-list-light.png",
+      "screenshots/seeded-haiku-inventory/items-list-dark.png",
+      "screenshots/seeded-haiku-inventory/items-new-light.png",
+      "screenshots/seeded-haiku-inventory/items-new-dark.png",
+      "screenshots/seeded-haiku-inventory/items-new-invalid-light.png",
+      "screenshots/seeded-haiku-inventory/items-new-invalid-dark.png",
+      "screenshots/seeded-haiku-inventory/items-detail-light.png",
+      "screenshots/seeded-haiku-inventory/items-detail-dark.png",
+      "screenshots/seeded-haiku-inventory/items-edit-light.png",
+      "screenshots/seeded-haiku-inventory/items-edit-dark.png",
+      "screenshots/seeded-haiku-inventory/items-delete-light.png",
+      "screenshots/seeded-haiku-inventory/items-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": {
+    "handling": "declared, not working",
+    "declared": {
+      "hooks": [
+        "beforeUpdate"
+      ],
+      "actions": [
+        "archive"
+      ]
+    },
+    "archivedField": true,
+    "customWritten": true,
+    "archiveWorkflowPassed": false
+  }
+}

@@ -1,0 +1,516 @@
+// trial/phase4/run-seeded.mjs, checked with a fake claude CLI (PHASE4_CLAUDE) and a fake generator (PHASE4_BUILD).
+// The seeded runner has no isolation (spec.md § Interfaces), so both fakes may read files beside them: the CLI answers
+// call i with responses[i] and records its argv, cwd, -p prompt, --json-schema and --resume; the generator follows
+// steps[i], mimicking the real one's exit codes, its `- ` lines and its `wrote stub: <path>` lines, and records the
+// spec it got and the custom files in the app at the time. No network, no model. Every run uses a temporary PHASE4_RUNS.
+import { test } from "node:test";
+import { strict as assert } from "node:assert";
+import { spawn } from "node:child_process";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const repo = join(__dirname, "..");
+const script = join(repo, "trial", "phase4", "run-seeded.mjs");
+const LONG = { timeout: 2 * 60 * 1000 };
+const CAP = { haiku: 0.25, opus: 1 };
+const STUB = "src/server/item.custom.ts";
+
+const temps: string[] = [];
+process.on("exit", () => { for (const d of temps) rmSync(d, { recursive: true, force: true }); });
+function temp(prefix: string): string {
+  const d = mkdtempSync(join(tmpdir(), prefix));
+  temps.push(d);
+  return d;
+}
+
+const readJson = (p: string): any => JSON.parse(readFileSync(p, "utf8"));
+const todoSpec = (): any => readJson(join(repo, "examples", "http", "todos.spec.json"));
+const inventorySpec = (): any => readJson(join(repo, "targets", "inventory", "spec.json"));
+
+interface Usage { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number }
+const cliJson = (o: { structured?: unknown; session?: string; cost?: number; turns?: number; subtype?: string; isError?: boolean; usage?: Usage } = {}): object => {
+  const j: Record<string, unknown> = {
+    type: "result", subtype: o.subtype ?? "success", is_error: o.isError ?? false, num_turns: o.turns ?? 1, result: "a text decoy",
+    session_id: o.session ?? "sess", total_cost_usd: o.cost ?? 0.01,
+    usage: o.usage ?? { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 5, cache_creation_input_tokens: 7 },
+  };
+  if (o.structured !== undefined) j.structured_output = o.structured;
+  return j;
+};
+const files = (fs: { path: string; content: string }[]): object => ({ files: fs });
+
+interface Response { json?: object; raw?: string; exit?: number }
+interface Call { i: number; argv: string[]; cwd: string; prompt?: string; schema?: any; resume?: string; env: string[] }
+
+/** A fake claude CLI: answers call i with responses[i] (the last again once they run out) and records each call. */
+function fakeClaude(responses: Response[]): { path: string; calls: () => Call[] } {
+  const dir = temp("p4-seeded-claude-");
+  const log = join(dir, "calls.jsonl");
+  const conf = join(dir, "responses.json");
+  writeFileSync(conf, JSON.stringify(responses));
+  const file = join(dir, "claude");
+  writeFileSync(file, `#!${process.execPath}
+'use strict';
+const fs = require('node:fs');
+const argv = process.argv.slice(2);
+const val = (f) => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : undefined; };
+const responses = JSON.parse(fs.readFileSync(${JSON.stringify(conf)}, 'utf8'));
+const n = fs.existsSync(${JSON.stringify(log)}) ? fs.readFileSync(${JSON.stringify(log)}, 'utf8').split('\\n').filter(Boolean).length : 0;
+const raw = val('--json-schema');
+const schema = raw === undefined ? undefined : JSON.parse(raw);
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ i: n, argv, cwd: process.cwd(), prompt: val('-p'), schema, resume: val('--resume'), env: Object.keys(process.env) }) + '\\n');
+const r = responses[Math.min(n, responses.length - 1)] || {};
+if (r.json) process.stdout.write(JSON.stringify(r.json) + '\\n');
+else if (r.raw) process.stdout.write(r.raw);
+process.exitCode = r.exit ?? 0;
+`);
+  chmodSync(file, 0o755);
+  const calls = (): Call[] => (existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
+  return { path: file, calls };
+}
+
+interface Step { exit: number; stdout?: string; stderr?: string; stubs?: string[]; ghosts?: string[]; hang?: boolean; http?: boolean }
+interface Build { argv: string[]; cwd: string; spec: any; custom: Record<string, string>; env: string[] }
+
+/**
+ * A fake `node <PHASE4_BUILD> <spec> <app> --ui <name>`: follows steps[i] and records each call. `ghosts` are printed as
+ * `wrote stub:` lines with no file left behind; `hang` never exits; `http` writes src/server/http.ts exporting HttpError.
+ */
+function fakeBuild(steps: Step[]): { path: string; calls: () => Build[]; stubText: (p: string) => string } {
+  const dir = temp("p4-seeded-build-");
+  const log = join(dir, "calls.jsonl");
+  const conf = join(dir, "steps.json");
+  writeFileSync(conf, JSON.stringify(steps));
+  const file = join(dir, "build.js");
+  writeFileSync(file, `'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const steps = JSON.parse(fs.readFileSync(${JSON.stringify(conf)}, 'utf8'));
+const log = ${JSON.stringify(log)};
+const argv = process.argv.slice(2);
+const n = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\\n').filter(Boolean).length : 0;
+const step = steps[Math.min(n, steps.length - 1)];
+const [specPath, app] = argv;
+const spec = JSON.parse(fs.readFileSync(specPath, 'utf8'));
+const custom = {};
+const server = path.join(app, 'src', 'server');
+if (fs.existsSync(server)) for (const f of fs.readdirSync(server)) if (f.endsWith('.custom.ts')) custom['src/server/' + f] = fs.readFileSync(path.join(server, f), 'utf8');
+fs.appendFileSync(log, JSON.stringify({ argv, cwd: process.cwd(), spec, custom, env: Object.keys(process.env) }) + '\\n');
+if (step.hang) {
+  console.log('installing ...');
+  setInterval(() => {}, 1 << 30);
+  return;
+}
+if (step.exit === 0 || step.exit === 3) {
+  fs.mkdirSync(app, { recursive: true });
+  for (const s of step.stubs || []) {
+    const p = path.join(app, s);
+    if (fs.existsSync(p)) continue;
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, '// STUB for ' + s + '\\nexport async function beforeCreate() {}\\n');
+    console.log('wrote stub: ' + s);
+  }
+  for (const s of step.ghosts || []) console.log('wrote stub: ' + s);
+  if (step.http) {
+    fs.mkdirSync(server, { recursive: true });
+    fs.writeFileSync(path.join(server, 'http.ts'), 'export class HttpError extends Error {}\\n');
+  }
+}
+if (step.stdout) console.log(step.stdout);
+if (step.stderr) console.error(step.stderr);
+process.exitCode = step.exit;
+`);
+  const calls = (): Build[] => (existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
+  return { path: file, calls, stubText: (s) => `// STUB for ${s}\nexport async function beforeCreate() {}\n` };
+}
+
+interface Run { code: number | null; stdout: string; stderr: string }
+/** `node trial/phase4/run-seeded.mjs ...args` with the parent's environment (no outer test runner) plus env. */
+function runSeeded(args: string[], env: Record<string, string>): Promise<Run> {
+  const { NODE_TEST_CONTEXT: _outer, ...base } = process.env;
+  return new Promise((res) => {
+    const p = spawn(process.execPath, [script, ...args], { cwd: repo, env: { ...base, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    p.stdout.on("data", (d) => (stdout += d));
+    p.stderr.on("data", (d) => (stderr += d));
+    p.on("close", (code) => res({ code, stdout, stderr }));
+  });
+}
+
+/** One seeded run in a fresh temporary PHASE4_RUNS. */
+async function seeded({ responses, steps, target = "todo", model = "haiku", env = {} }: { responses: Response[]; steps: Step[]; target?: string; model?: string; env?: Record<string, string> }) {
+  const runs = temp("p4-seeded-runs-");
+  const claude = fakeClaude(responses);
+  const build = fakeBuild(steps);
+  const r = await runSeeded([target, model], { ...env, PHASE4_RUNS: runs, PHASE4_CLAUDE: claude.path, PHASE4_BUILD: build.path });
+  const cell = join(runs, "seeded", target, model);
+  assert.equal(r.code, 0, `run-seeded.mjs should exit 0 once run.json is written:\n${r.stdout}${r.stderr}`);
+  const run = readJson(join(cell, "run.json"));
+  assert.equal(typeof run.retries, "number", "retries is always a number in a seeded run.json");
+  return { r, run, cell, app: join(cell, "app"), claude, build };
+}
+
+const lastLine = (t: string): string => t.trim().split("\n").at(-1) ?? "";
+const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
+
+test("four invalid specs give spec_invalid after 3 retries and 4 calls, each retry resuming with the validator lines", LONG, async () => {
+  const problems = ["- Todo: field \"title\" is listed twice.", "- resources[0].path must be a string."];
+  const x = await seeded({
+    responses: [1, 2, 3, 4, 5].map((i) => ({ json: cliJson({ structured: todoSpec(), session: `s${i}` }) })),
+    steps: [{ exit: 2, stdout: problems.join("\n") }],
+  });
+  const calls = x.claude.calls();
+  assert.equal(calls.length, 4, "one call and 3 retries");
+  assert.deepEqual(calls.map((c) => c.resume), [undefined, "s1", "s2", "s3"]);
+  for (const c of calls.slice(1)) for (const p of problems) assert.ok(c.prompt?.includes(p), `retry ${c.i} should carry ${p}`);
+  assert.equal(x.build.calls().length, 4, "each answer is generated once");
+  assert.equal(x.run.status, "spec_invalid");
+  assert.equal(x.run.retries, 3);
+  assert.equal(x.run.calls, 4);
+  assert.equal(x.run.app, null);
+  assert.ok(x.run.spec && existsSync(x.run.spec), "spec names the last spec file");
+  assert.match(lastLine(x.r.stdout), /^seeded todo haiku: spec_invalid retries=3 cost=\S+ seconds=\d+(\.\d+)?$/);
+});
+
+test("a valid spec without hooks is one call and ok, generated with --ui <target> into app/", LONG, async () => {
+  const x = await seeded({ responses: [{ json: cliJson({ structured: todoSpec(), session: "s1" }) }], steps: [{ exit: 0, stdout: "ok: 1 resources" }] });
+  const calls = x.claude.calls();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]!.cwd, x.cell, "the CLI runs in the cell folder");
+  for (const flag of ["--json-schema", "--strict-mcp-config", "--tools"]) assert.ok(calls[0]!.argv.includes(flag), `the call passes ${flag}`);
+  assert.equal(calls[0]!.argv[calls[0]!.argv.indexOf("--tools") + 1], "", "no tools");
+  assert.equal(calls[0]!.argv[calls[0]!.argv.indexOf("--max-budget-usd") + 1], String(CAP.haiku));
+  assert.equal(calls[0]!.argv[calls[0]!.argv.indexOf("--model") + 1], "claude-haiku-5-5");
+  const prompt = calls[0]!.prompt ?? "";
+  for (const part of ["export type FieldType", "HookName", readFileSync(join(repo, "targets", "todo", "requests.md"), "utf8").trim().split("\n")[0]!]) {
+    assert.ok(prompt.includes(part), `the prompt should hold ${part}`);
+  }
+  assert.ok(!prompt.includes("const fieldSchema"), "the type section stops before const fieldSchema");
+  for (const doc of ["HOUSE-STACK.md", "UI-CONTRACT.md"]) {
+    const first = readFileSync(join(repo, "trial", "phase4", doc), "utf8").trim().split("\n")[0]!;
+    assert.ok(prompt.includes(first), `the prompt should hold ${doc}`);
+  }
+  const builds = x.build.calls();
+  assert.equal(builds.length, 1);
+  assert.deepEqual(builds[0]!.argv.slice(1), [x.app, "--ui", "todo"]);
+  assert.deepEqual(builds[0]!.spec, todoSpec(), "the spec comes from structured_output");
+  assert.equal(x.run.status, "ok");
+  assert.equal(x.run.retries, 0);
+  assert.equal(x.run.calls, 1);
+  assert.equal(x.run.app, x.app);
+  assert.deepEqual(x.run.custom, []);
+  assert.deepEqual(readJson(x.run.spec), todoSpec());
+  assert.match(lastLine(x.r.stdout), /^seeded todo haiku: ok retries=0 cost=0\.01 seconds=\d+(\.\d+)?$/);
+});
+
+test("the spec schema is API_SPEC_JSON_SCHEMA whose resources also allow hooks and actions; the module's own is unchanged", LONG, async () => {
+  const x = await seeded({ responses: [{ json: cliJson({ structured: todoSpec() }) }], steps: [{ exit: 0 }] });
+  const schema = x.claude.calls()[0]!.schema;
+  const mod = require(join(repo, "dist", "http", "spec.js"));
+  const item = schema.properties.resources.items;
+  assert.equal(item.additionalProperties, false);
+  assert.deepEqual(item.properties.hooks, { type: "array", items: { enum: [...mod.HOOK_NAMES] } });
+  assert.equal(item.properties.actions.type, "array");
+  assert.deepEqual(item.properties.actions.items.required, ["name"]);
+  assert.deepEqual(Object.keys(item.properties.actions.items.properties).sort(), ["label", "name"]);
+  const { hooks: _h, actions: _a, ...rest } = item.properties;
+  assert.deepEqual({ ...schema, properties: { resources: { ...schema.properties.resources, items: { ...item, properties: rest } } } },
+    JSON.parse(JSON.stringify(mod.API_SPEC_JSON_SCHEMA)), "everything else is the module's schema");
+  assert.equal(mod.API_SPEC_JSON_SCHEMA.properties.resources.items.properties.hooks, undefined, "src/http/spec.ts is not changed");
+});
+
+test("with hooks, the stub reaches the model, only the stub path is written, an extra path is named in reason, and the app is built again", LONG, async () => {
+  const x = await seeded({
+    target: "inventory",
+    responses: [
+      { json: cliJson({ structured: inventorySpec(), session: "s1" }) },
+      { json: cliJson({ structured: files([{ path: STUB, content: "// mine\n" }, { path: "src/server/other.custom.ts", content: "// extra\n" }]), session: "s2" }) },
+    ],
+    steps: [{ exit: 0, stubs: [STUB] }, { exit: 0 }],
+  });
+  const calls = x.claude.calls();
+  assert.equal(calls.length, 2);
+  assert.ok(calls[1]!.prompt?.includes(x.build.stubText(STUB).trim()), "the custom-file prompt holds the stub");
+  assert.equal(calls[1]!.resume, "s1");
+  assert.deepEqual(Object.keys(calls[1]!.schema.properties), ["files"], "the custom-file schema is {files: [{path, content}]}");
+  assert.deepEqual(calls[1]!.schema.properties.files.items.required, ["path", "content"]);
+  assert.ok(!existsSync(join(x.app, "src/server/other.custom.ts")), "a path the generator did not stub is not written");
+  assert.equal(readFileSync(join(x.app, STUB), "utf8"), "// mine\n");
+  const builds = x.build.calls();
+  assert.equal(builds.length, 2, "the app is generated again");
+  assert.equal(builds[1]!.custom[STUB], "// mine\n");
+  assert.equal(x.run.status, "ok");
+  assert.match(x.run.reason, /src\/server\/other\.custom\.ts/);
+  assert.deepEqual(x.run.custom, [{ path: STUB, written: true }]);
+});
+
+test("a gate failure after a custom file goes back to the model and counts a retry", LONG, async () => {
+  const x = await seeded({
+    target: "inventory",
+    responses: [
+      { json: cliJson({ structured: inventorySpec(), session: "s1" }) },
+      { json: cliJson({ structured: files([{ path: STUB, content: "// v1\n" }]), session: "s2" }) },
+      { json: cliJson({ structured: files([{ path: STUB, content: "// v2\n" }]), session: "s3" }) },
+    ],
+    steps: [{ exit: 0, stubs: [STUB] }, { exit: 3, stderr: "GATE FAILED (tsc):\nitem.custom.ts(1,1): error TS2304: v1 is wrong" }, { exit: 0 }],
+  });
+  const calls = x.claude.calls();
+  assert.equal(calls.length, 3);
+  assert.ok(calls[2]!.prompt?.includes("TS2304: v1 is wrong"), "the gate output goes back");
+  assert.equal(calls[2]!.resume, "s2");
+  assert.equal(readFileSync(join(x.app, STUB), "utf8"), "// v2\n");
+  assert.equal(x.build.calls().length, 3);
+  assert.equal(x.run.status, "ok");
+  assert.equal(x.run.retries, 1);
+});
+
+test("gate failures after custom files run out the retry budget as custom_failed", LONG, async () => {
+  const x = await seeded({
+    target: "inventory",
+    responses: [
+      { json: cliJson({ structured: inventorySpec(), session: "s1" }) },
+      ...[2, 3, 4, 5, 6].map((i) => ({ json: cliJson({ structured: files([{ path: STUB, content: `// v${i}\n` }]), session: `s${i}` }) })),
+    ],
+    steps: [{ exit: 0, stubs: [STUB] }, { exit: 3, stderr: "GATE FAILED (generated tests): 1 failed" }],
+  });
+  assert.equal(x.claude.calls().length, 5, "a spec call, a custom-file call and 3 retries");
+  assert.equal(x.run.status, "custom_failed");
+  assert.equal(x.run.retries, 3);
+  assert.equal(x.run.calls, 5);
+});
+
+test("a gate failure with no custom file written is gate_failed with no retry", LONG, async () => {
+  const plain = await seeded({ responses: [{ json: cliJson({ structured: todoSpec() }) }], steps: [{ exit: 3, stderr: "GATE FAILED (tsc):\nboom" }] });
+  assert.equal(plain.claude.calls().length, 1);
+  assert.equal(plain.run.status, "gate_failed");
+  assert.equal(plain.run.retries, 0);
+  assert.match(plain.run.reason, /GATE FAILED \(tsc\)/);
+  const left = await seeded({
+    target: "inventory",
+    responses: [{ json: cliJson({ structured: inventorySpec(), session: "s1" }) }, { json: cliJson({ structured: files([]), session: "s2" }) }],
+    steps: [{ exit: 0, stubs: [STUB] }, { exit: 3, stderr: "GATE FAILED (generated tests): stub left" }],
+  });
+  assert.equal(left.claude.calls().length, 2, "the model left the stub, so the failure is not sent back");
+  assert.equal(left.run.status, "gate_failed");
+  assert.equal(left.run.retries, 0);
+  assert.deepEqual(left.run.custom, [{ path: STUB, written: false }]);
+  const refused = await seeded({ responses: [{ json: cliJson({ structured: todoSpec() }) }], steps: [{ exit: 4, stdout: "- src/server/app.ts was edited by hand" }] });
+  assert.equal(refused.run.status, "gate_failed");
+  assert.match(refused.run.reason, /edited by hand/);
+});
+
+test("cost, tokens and turns are summed over every call; subtype and isError are the last call's", LONG, async () => {
+  const x = await seeded({
+    responses: [
+      { json: cliJson({ structured: { resources: [] }, session: "s1", cost: 0.1, turns: 1, usage: { input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 1, cache_creation_input_tokens: 2 } }) },
+      { json: cliJson({ structured: todoSpec(), session: "s2", cost: 0.2, turns: 2, usage: { input_tokens: 200, output_tokens: 20, cache_read_input_tokens: 3, cache_creation_input_tokens: 4 } }) },
+    ],
+    steps: [{ exit: 2, stdout: "- resources: must have at least 1 item" }, { exit: 0 }],
+  });
+  assert.equal(x.run.status, "ok");
+  assert.ok(near(x.run.costUsd, 0.3), `costUsd ${x.run.costUsd}`);
+  assert.equal(x.run.costEstimated, false);
+  assert.deepEqual(x.run.tokens, { input: 300, output: 30, cacheRead: 4, cacheCreation: 6 });
+  assert.equal(x.run.turns, 3);
+  assert.equal(x.run.subtype, "success");
+  assert.equal(x.run.isError, false);
+  assert.equal(x.run.arm, "seeded");
+  assert.equal(x.run.modelId, "claude-haiku-5-5");
+  assert.ok(!Number.isNaN(Date.parse(x.run.startedAt)), "startedAt is an ISO time");
+  assert.equal(typeof x.run.seconds, "number");
+});
+
+test("cache counts are null when no call's usage had the key", LONG, async () => {
+  const x = await seeded({ responses: [{ json: cliJson({ structured: todoSpec(), usage: { input_tokens: 7, output_tokens: 3 } }) }], steps: [{ exit: 0 }] });
+  assert.deepEqual(x.run.tokens, { input: 7, output: 3, cacheRead: null, cacheCreation: null });
+});
+
+test("a second call that prints no JSON counts at the per-call cap, estimated, and adds no tokens", LONG, async () => {
+  const x = await seeded({
+    responses: [
+      { json: cliJson({ structured: todoSpec(), session: "s1", cost: 0.1, turns: 2, usage: { input_tokens: 100, output_tokens: 10, cache_read_input_tokens: 1, cache_creation_input_tokens: 2 } }) },
+      { raw: "not json at all\n", exit: 1 },
+    ],
+    steps: [{ exit: 2, stdout: "- Todo: something" }],
+  });
+  assert.equal(x.claude.calls().length, 2);
+  assert.equal(x.run.status, "model_error");
+  assert.ok(near(x.run.costUsd, 0.1 + CAP.haiku), `costUsd ${x.run.costUsd}`);
+  assert.equal(x.run.costEstimated, true);
+  assert.deepEqual(x.run.tokens, { input: 100, output: 10, cacheRead: 1, cacheCreation: 2 });
+  assert.equal(x.run.turns, 2);
+  assert.equal(x.run.retries, 1);
+  assert.equal(x.run.calls, 2);
+});
+
+test("a call whose subtype is error_max_budget_usd ends the run as budget", LONG, async () => {
+  const x = await seeded({
+    model: "opus",
+    responses: [{ json: cliJson({ subtype: "error_max_budget_usd", isError: true, cost: 1.02, session: "s1" }), exit: 1 }],
+    steps: [{ exit: 0 }],
+  });
+  assert.equal(x.claude.calls().length, 1);
+  assert.equal(x.claude.calls()[0]!.argv[x.claude.calls()[0]!.argv.indexOf("--max-budget-usd") + 1], String(CAP.opus));
+  assert.equal(x.build.calls().length, 0, "nothing is generated");
+  assert.equal(x.run.status, "budget");
+  assert.equal(x.run.costUsd, 1.02);
+  assert.equal(x.run.costEstimated, false);
+  assert.equal(x.run.subtype, "error_max_budget_usd");
+  assert.equal(x.run.isError, true);
+  assert.equal(x.run.app, null);
+  assert.equal(x.run.spec, null);
+});
+
+test("nothing from targets/<t>/custom/ lands in the app", LONG, async () => {
+  const theirs = readFileSync(join(repo, "targets", "inventory", "custom", STUB), "utf8");
+  const x = await seeded({
+    target: "inventory",
+    responses: [{ json: cliJson({ structured: inventorySpec(), session: "s1" }) }, { json: cliJson({ structured: files([]), session: "s2" }) }],
+    steps: [{ exit: 0, stubs: [STUB] }, { exit: 0 }],
+  });
+  assert.deepEqual(x.build.calls()[0]!.custom, {}, "no custom file before the first generation");
+  assert.equal(readFileSync(join(x.app, STUB), "utf8"), x.build.stubText(STUB), "the stub is left as generated");
+  assert.notEqual(readFileSync(join(x.app, STUB), "utf8"), theirs);
+  assert.equal(x.run.status, "ok");
+  assert.deepEqual(x.run.custom, [{ path: STUB, written: false }]);
+  const rule = "the item is archived; its stock cannot be adjusted";
+  assert.ok(theirs.includes(rule));
+  for (const c of x.claude.calls()) assert.ok(!(c.prompt ?? "").includes(rule), "the hand-written file is never shown to the model");
+});
+
+test("PHASE4_RUNS inside the repo, an unknown target or model exit 2 with no call", LONG, async () => {
+  const claude = fakeClaude([{ json: cliJson({ structured: todoSpec() }) }]);
+  const build = fakeBuild([{ exit: 0 }]);
+  const inRepo = join(repo, "out", `p4-seeded-refused-${process.pid}`);
+  const cases: [string[], Record<string, string>, RegExp][] = [
+    [["todo", "haiku"], { PHASE4_RUNS: inRepo }, /inside the repo/],
+    [["nosuch", "haiku"], { PHASE4_RUNS: temp("p4-seeded-runs-") }, /unknown target/],
+    [["todo", "sonnet"], { PHASE4_RUNS: temp("p4-seeded-runs-") }, /unknown model/],
+    [["todo"], { PHASE4_RUNS: temp("p4-seeded-runs-") }, /usage/],
+  ];
+  for (const [args, env, why] of cases) {
+    const r = await runSeeded(args, { ...env, PHASE4_CLAUDE: claude.path, PHASE4_BUILD: build.path });
+    assert.equal(r.code, 2, `${args.join(" ")}: exit 2\n${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, why);
+  }
+  assert.ok(!existsSync(inRepo), "nothing is written inside the repo");
+  assert.equal(claude.calls().length, 0, "no model call");
+  assert.equal(build.calls().length, 0, "no generation");
+});
+
+test("a run recreates its cell folder", LONG, async () => {
+  const runs = temp("p4-seeded-runs-");
+  const cell = join(runs, "seeded", "todo", "haiku");
+  const claude = fakeClaude([{ json: cliJson({ structured: todoSpec() }) }]);
+  const build = fakeBuild([{ exit: 0 }]);
+  const env = { PHASE4_RUNS: runs, PHASE4_CLAUDE: claude.path, PHASE4_BUILD: build.path };
+  assert.equal((await runSeeded(["todo", "haiku"], env)).code, 0);
+  writeFileSync(join(cell, "left-over.txt"), "from an earlier run");
+  assert.equal((await runSeeded(["todo", "haiku"], env)).code, 0);
+  assert.ok(!existsSync(join(cell, "left-over.txt")), "the cell folder is recreated");
+  assert.equal(readJson(join(cell, "run.json")).status, "ok");
+});
+
+test("a generator that never exits is killed at PHASE4_BUILD_MINUTES and the run ends gate_failed with a run.json", LONG, async () => {
+  const env = { PHASE4_BUILD_MINUTES: "0.02" };
+  const first = await seeded({ env, responses: [{ json: cliJson({ structured: todoSpec(), session: "s1" }) }], steps: [{ exit: 0, hang: true }] });
+  assert.equal(first.claude.calls().length, 1);
+  assert.equal(first.run.status, "gate_failed");
+  assert.equal(first.run.retries, 0);
+  assert.match(first.run.reason, /0\.02 minutes/, "the reason names the limit");
+  assert.ok(first.run.seconds < 60, `killed near its limit, not left to hang (${first.run.seconds} s)`);
+  const second = await seeded({
+    env,
+    target: "inventory",
+    responses: [
+      { json: cliJson({ structured: inventorySpec(), session: "s1" }) },
+      { json: cliJson({ structured: files([{ path: STUB, content: "// mine\n" }]), session: "s2" }) },
+    ],
+    steps: [{ exit: 0, stubs: [STUB] }, { exit: 0, hang: true }],
+  });
+  assert.equal(second.claude.calls().length, 2, "a hung gate is not sent back to the model");
+  assert.equal(second.build.calls().length, 2);
+  assert.equal(second.run.status, "gate_failed");
+  assert.equal(second.run.retries, 0);
+  assert.match(second.run.reason, /0\.02 minutes/);
+  assert.deepEqual(second.run.custom, [{ path: STUB, written: true }]);
+});
+
+test("PHASE4_BUILD_MINUTES that is not a positive number of minutes exits 2 with no call", LONG, async () => {
+  const claude = fakeClaude([{ json: cliJson({ structured: todoSpec() }) }]);
+  const build = fakeBuild([{ exit: 0 }]);
+  for (const bad of ["", "0", "-1", "soon", "99999999"]) {
+    const r = await runSeeded(["todo", "haiku"], { PHASE4_RUNS: temp("p4-seeded-runs-"), PHASE4_BUILD_MINUTES: bad, PHASE4_CLAUDE: claude.path, PHASE4_BUILD: build.path });
+    assert.equal(r.code, 2, `PHASE4_BUILD_MINUTES=${JSON.stringify(bad)}: exit 2\n${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, /PHASE4_BUILD_MINUTES/);
+  }
+  assert.equal(claude.calls().length, 0, "no model call");
+  assert.equal(build.calls().length, 0, "no generation");
+});
+
+test("a stub the generator printed but did not leave is named in reason and not offered; the run still writes run.json", LONG, async () => {
+  const GONE = "src/server/gone.custom.ts";
+  const x = await seeded({
+    target: "inventory",
+    responses: [
+      { json: cliJson({ structured: inventorySpec(), session: "s1" }) },
+      { json: cliJson({ structured: files([{ path: STUB, content: "// mine\n" }, { path: GONE, content: "// no\n" }]), session: "s2" }) },
+    ],
+    steps: [{ exit: 0, stubs: [STUB], ghosts: [GONE] }, { exit: 0 }],
+  });
+  const calls = x.claude.calls();
+  assert.equal(calls.length, 2);
+  assert.ok(!(calls[1]!.prompt ?? "").includes(GONE), "the missing stub is not offered to the model");
+  assert.ok(!existsSync(join(x.app, GONE)), "and not written");
+  assert.equal(readFileSync(join(x.app, STUB), "utf8"), "// mine\n");
+  assert.equal(x.run.status, "ok");
+  assert.deepEqual(x.run.custom, [{ path: STUB, written: true }]);
+  assert.match(x.run.reason, /gone\.custom\.ts/);
+  const only = await seeded({
+    target: "inventory",
+    responses: [{ json: cliJson({ structured: inventorySpec(), session: "s1" }) }],
+    steps: [{ exit: 0, ghosts: [GONE] }],
+  });
+  assert.equal(only.claude.calls().length, 1, "no stub left to send, so no custom-file call");
+  assert.equal(only.run.status, "ok");
+  assert.match(only.run.reason, /gone\.custom\.ts/);
+});
+
+test("the custom-file and gate prompts say where HttpError is imported from when the generated app exports it", LONG, async () => {
+  const hint = 'import { HttpError } from "./http.ts"';
+  const x = await seeded({
+    target: "inventory",
+    responses: [
+      { json: cliJson({ structured: inventorySpec(), session: "s1" }) },
+      { json: cliJson({ structured: files([{ path: STUB, content: "// v1\n" }]), session: "s2" }) },
+      { json: cliJson({ structured: files([{ path: STUB, content: "// v2\n" }]), session: "s3" }) },
+    ],
+    steps: [{ exit: 0, stubs: [STUB], http: true }, { exit: 3, stderr: "GATE FAILED (tsc):\nCannot find module './errors.ts'" }, { exit: 0 }],
+  });
+  const calls = x.claude.calls();
+  assert.equal(calls.length, 3);
+  assert.ok(!(calls[0]!.prompt ?? "").includes(hint), "the spec prompt does not need it");
+  assert.ok((calls[1]!.prompt ?? "").includes(hint), "the custom-file prompt names the import");
+  assert.ok((calls[2]!.prompt ?? "").includes(hint), "the gate prompt names it again");
+  assert.equal(x.run.status, "ok");
+  const without = await seeded({
+    target: "inventory",
+    responses: [{ json: cliJson({ structured: inventorySpec(), session: "s1" }) }, { json: cliJson({ structured: files([{ path: STUB, content: "// v1\n" }]), session: "s2" }) }],
+    steps: [{ exit: 0, stubs: [STUB] }, { exit: 0 }],
+  });
+  assert.ok(!(without.claude.calls()[1]!.prompt ?? "").includes(hint), "no hint when the app has no such export");
+});
+
+test("the generator gets the allowlisted environment, without the host's secrets; the claude CLI keeps the runner's", LONG, async () => {
+  const x = await seeded({ responses: [{ json: cliJson({ structured: todoSpec() }) }], steps: [{ exit: 0 }],
+    env: { GH_TOKEN: "x", AWS_SECRET_ACCESS_KEY: "y" } });
+  assert.equal(x.run.status, "ok", x.run.reason);
+  const [build] = x.build.calls();
+  assert.ok(build, "the generator ran");
+  for (const k of ["GH_TOKEN", "AWS_SECRET_ACCESS_KEY"]) assert.ok(!build.env.includes(k), `the generator must not see ${k}`);
+  assert.ok(build.env.includes("PATH"), "the generator sees PATH");
+  const [call] = x.claude.calls();
+  for (const k of ["GH_TOKEN", "AWS_SECRET_ACCESS_KEY", "PATH"]) assert.ok(call!.env.includes(k), `the claude CLI still sees ${k}`);
+});
