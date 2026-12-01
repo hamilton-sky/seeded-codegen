@@ -1,7 +1,7 @@
 # Make the acceptance tests pass, round 1
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: no
 Level: 2
@@ -84,3 +84,39 @@ If you are sure a test asks for something spec.md does not say, do not work arou
     # duration_ms 485390.74293
 
 ## Answer
+
+Work started at `d792c3920d66d0e0fd3b9b460f4d2b735277d9a9`.
+
+**Built**
+
+- `src/web/render.ts`: the generated `main.tsx` navigation is `RESOURCES.filter((r) => r.list).map(...)`, so a
+  resource without `list` gets no `nav-<p>` link; `resourceList` (the generated component test's RESOURCES) lists
+  only resources with `list`, each linking to `/ui/<p>`; the unused `ModelResource` alias removed.
+- `src/web/render.test.ts`: the main.tsx test also checks the filter; new test `navigation: a resource without a
+  list page gets no nav link, in main.tsx and the component test` (blog with `list` taken off authors).
+
+**Proof**
+
+- The one failing acceptance test at the start (fresh run at `d792c39`: 94 pass, 1 fail) was edge_cases
+  `not ok 6 - a resource without get, list, replace/update or delete has no such page or button, and no links to
+  it`: `get_by_test_id("nav-secrets")` expected count 0, got 1 (the nav linked a list-less resource to its new page).
+- `npm run build && node --test "plans/ui-generator/acceptance/*.test.mjs"`, fresh after the last edit:
+  `# tests 95`, `# pass 95`, `# fail 0`.
+- `node --test dist/web/render.test.js` after the build: `# pass 22`, `# fail 0`, including the new navigation test.
+- commands.md's Test command: left to the conductor's gate.
+
+**Decisions**
+
+- spec.md § Edge cases says for a resource without `list` "links to it are left out"; the nav link is the link to
+  the list page, so it goes, rather than pointing at the new page. `homeUrl` is unchanged: the form's back button
+  and post-save redirect still use the new page for such a resource. `/ui/` for a first resource without list still
+  shows its new page (pages.tsx, unchanged).
+
+**Shortcuts taken**
+
+- none
+
+**For later tickets**
+
+- A resource with `create` but no `list` is reachable in the UI only by URL (`/ui/<p>/new`) now; spec.md § UI's
+  "one link per resource" is read as "per resource with a list page".

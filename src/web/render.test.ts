@@ -182,6 +182,7 @@ test("main.tsx: the shell with one nav link per resource and the theme select in
   const text = file(renderWeb(model, "blog"), "src/web/main.tsx");
   for (const part of [
     "data-testid={`nav-${r.path}`}",
+    "RESOURCES.filter((r) => r.list).map(",
     "to={homeUrl(r)}",
     "<Link",
     `<div data-testid="theme">`,
@@ -194,6 +195,19 @@ test("main.tsx: the shell with one nav link per resource and the theme select in
   ]) {
     assert.ok(text.includes(part), `${part} in:\n${text}`);
   }
+});
+
+test("navigation: a resource without a list page gets no nav link, in main.tsx and the component test", () => {
+  const spec = JSON.parse(readFileSync(join(examples, "blog.spec.json"), "utf8")) as ApiSpec;
+  const authors = spec.resources.find((r) => r.path === "authors");
+  assert.ok(authors !== undefined);
+  authors.operations = authors.operations.filter((o) => o !== "list");
+  assert.deepEqual(validateApiSpec(spec), []);
+  const files = renderWeb(buildApiModel(spec), "blog");
+  assert.ok(file(files, "src/web/main.tsx").includes("navigation={RESOURCES.filter((r) => r.list).map("));
+  const t = file(files, "test/ui-components.test.ts");
+  assert.ok(t.includes(`{ path: "posts", label: "Posts", href: "/ui/posts" }`), t);
+  assert.ok(!t.includes(`path: "authors"`), t);
 });
 
 /** The names a file imports from "panel-frame-ui". */
