@@ -198,3 +198,36 @@ test("neither document names a target, a route or a testid built from a target's
   assert.deepEqual(targetSpecificProblems(houseStack()), [], "HOUSE-STACK.md");
   assert.deepEqual(targetSpecificProblems(uiContract()), [], "UI-CONTRACT.md");
 });
+
+// ---------- The contract's examples are no target's (spec.md § Story 1) ----------
+
+/** A wired target's reference spec: targets/<t>/spec.json when present, else target.json's spec. */
+function referenceSpec(t: string): { resources?: { counters?: { action: string; input: string }[]; actions?: { name: string }[] }[] } {
+  const own = join(repo, "targets", t, "spec.json");
+  const file = existsSync(own) ? own : join(repo, JSON.parse(read("targets", t, "target.json")).spec);
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+/** Every word the contract writes as code: inside inline code spans and fenced blocks. */
+function codeWords(text: string): Set<string> {
+  const fenced = [...text.matchAll(/```[^\n]*\n([\s\S]*?)```/g)].map((m) => m[1]!);
+  const inline = [...text.replace(/```[^\n]*\n[\s\S]*?```/g, "").matchAll(/`([^`\n]+)`/g)].map((m) => m[1]!);
+  return new Set([...inline, ...fenced].flatMap((s) => s.split(/[^A-Za-z0-9_]+/)).filter(Boolean));
+}
+
+test("UI-CONTRACT.md writes no target's counter action, counter input or custom action as code", () => {
+  const names = new Map<string, string>();
+  for (const t of wiredTargets()) {
+    for (const r of referenceSpec(t).resources ?? []) {
+      for (const c of r.counters ?? []) {
+        names.set(c.action, `${t}'s counter action`);
+        names.set(c.input, `${t}'s counter input`);
+      }
+      for (const a of r.actions ?? []) names.set(a.name, `${t}'s custom action`);
+    }
+  }
+  assert.ok(names.size > 0, "the wired targets' reference specs should declare at least one counter or custom action");
+  const words = codeWords(uiContract());
+  const hits = [...names].filter(([n]) => words.has(n)).map(([n, what]) => `\`${n}\` (${what})`);
+  assert.deepEqual(hits, [], `UI-CONTRACT.md writes these as code: ${hits.join(", ")}`);
+});
