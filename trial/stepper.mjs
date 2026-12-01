@@ -1,5 +1,6 @@
-// Installs stepper parts (the http domain in stepper-ext/, a generated app's stepper-site/) into a stepper
-// checkout, runs workflows or the stepper's unit suite there, and removes exactly what it installed.
+// Installs stepper parts (a generated app's stepper-site/) into a stepper checkout, runs workflows or the
+// stepper's unit suite there, and removes exactly what it installed. The http domain the workflows use ships with
+// the stepper itself (stepper/sites/http/, playwright-stepper-framework main since its PR #46).
 //
 // usage: node trial/stepper.mjs install <src>...
 //        node trial/stepper.mjs remove
@@ -16,7 +17,8 @@
 // never outside the target. check and run remove what they installed when they finish, fail, or get SIGINT
 // or SIGTERM. --sandbox (always on for check) works in out/stepper-sandbox/, a copy of STEPPER_DIR without
 // .git, so the real checkout is never written.
-// run refuses when stepper/sites/shared/artifacts/ already exists in the target: workflows outside a sites/<x>/
+// run refuses when STEPPER_DIR has no stepper/sites/http/register.py (a checkout older than the http domain),
+// and when stepper/sites/shared/artifacts/ already exists in the target: workflows outside a sites/<x>/
 // folder write their screenshots there, and the run moves that folder to out/stepper-run/artifacts/shared/.
 // The stepper's own reports (stepper/reports/: a folder per run, allure-results/, summary/) are put back as they
 // were: what the run added moves to out/stepper-run/reports/, and a summary file it rewrote gets its old bytes.
@@ -40,11 +42,11 @@ const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = join(repo, "out");
 const MANIFEST = join(outDir, "stepper-installed.json");
 const SANDBOX = join(outDir, "stepper-sandbox");
-const STEPPER_EXT = join(repo, "stepper-ext");
 const STEPPER_DIR = resolve(process.env.STEPPER_DIR || "/home/claude/playwright-stepper-framework");
 const PYTHON = process.env.STEPPER_PYTHON || "/home/claude/.stepper-venv/bin/python";
 const BROWSER = process.env.BROWSER_EXECUTABLE_PATH || "/opt/pw-browsers/chromium";
 const PARTS = ["poms", "stepper"];
+const HTTP_DOMAIN = join("stepper", "sites", "http", "register.py");
 const APP_START_MS = 60_000;
 const WORKFLOW_MS = 15 * 60_000;
 const SUITE_MS = 20 * 60_000;
@@ -418,9 +420,13 @@ async function runWorkflows(args) {
     try { JSON.parse(readFileSync(w, "utf8")); } catch (e) { throw new UsageError(`${workflowArgs[i]} is not valid JSON: ${e.message}`); }
   }
   const siteDir = join(appDir, "stepper-site");
-  const srcs = [STEPPER_EXT, ...(existsSync(siteDir) ? [siteDir] : [])];
+  const srcs = existsSync(siteDir) ? [siteDir] : [];
   const name = existsSync(siteDir) ? siteName(siteDir) : null;
 
+  if (!existsSync(join(STEPPER_DIR, HTTP_DOMAIN))) {
+    throw new UsageError(`${STEPPER_DIR} has no ${HTTP_DOMAIN}: the workflows need the stepper's http domain, `
+      + "so update the checkout to playwright-stepper-framework main");
+  }
   const target = sandbox ? makeSandbox() : STEPPER_DIR;
   // A workflow whose path has no sites/<x>/ in it (targets/<t>/workflows/) gets site "shared", so its screenshots
   // land in stepper/sites/shared/artifacts/. Only a folder this run created can be told apart from someone
@@ -448,6 +454,8 @@ async function runWorkflows(args) {
   }
   const manifest = install(target, srcs);
   const runDir = join(outDir, "stepper-run");
+  // The CI summary of each workflow is written by the stepper into runDir, which must exist before it starts.
+  mkdirSync(runDir, { recursive: true });
   // The stepper writes a run's screenshots to stepper/sites/<site>/artifacts/, <site> read off the workflow's path.
   // Under a site folder this install created, or under shared/ (refused above when it was there before), that is
   // this run's output: it moves to out/stepper-run/artifacts/ before remove, which otherwise finds the folder not

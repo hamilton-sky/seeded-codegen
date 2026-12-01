@@ -88,7 +88,7 @@ gate also runs the web `tsc` and `vite build`.
 
 `npm run accept:ui` builds the repo, generates every wired target with `--ui <t>` into
 `out/accept-ui/<t>/`, runs `targets/<t>/workflows/*.json` in the stepper checkout with healing off
-(installing the generated site and the `http` domain from `stepper-ext/`, and removing them again), and
+(installing the generated site and removing it again; the `http` domain ships with the stepper), and
 takes a full-page screenshot of every page in `ui-pages.json` in light and dark. It prints
 `<t>: <W> workflows passed, <F> failed, <S> screenshots` per target and an `accept:ui: ...` total line, and
 exits 1 on any failed workflow or missing screenshot. `node trial/accept-ui.mjs <target> ...` runs only the

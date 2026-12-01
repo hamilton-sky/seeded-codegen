@@ -1,7 +1,6 @@
-// The stepper http domain (stepper-ext/) and trial/stepper.mjs, checked without Python, a network or the real
-// stepper checkout: the domain's layout and imports read off its source, the sample workflow's shape, and
-// trial/stepper.mjs install/remove against a scratch folder standing in for STEPPER_DIR. The Python unit tests
-// (stepper-ext/stepper/tests/unit/test_http_domain.py) run under `node trial/stepper.mjs check stepper-ext`.
+// trial/stepper.mjs, checked without Python, a network or the real stepper checkout: install/remove of a scratch
+// site against a scratch folder standing in for STEPPER_DIR, and run's refusals and clean-up. The http domain the
+// workflows use is the stepper's own (stepper/sites/http/ in playwright-stepper-framework), tested there.
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
@@ -10,15 +9,13 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
 const repo = join(__dirname, "..");
-const ext = join(repo, "stepper-ext");
-const site = join(ext, "stepper", "sites", "http");
 const script = join(repo, "trial", "stepper.mjs");
 const manifest = join(repo, "out", "stepper-installed.json");
 
 const read = (p: string) => readFileSync(p, "utf8");
 
 function scratch(): string {
-  const d = mkdtempSync(join(tmpdir(), "stepper-ext-test-"));
+  const d = mkdtempSync(join(tmpdir(), "stepper-mjs-test-"));
   process.on("exit", () => rmSync(d, { recursive: true, force: true }));
   return d;
 }
@@ -43,95 +40,55 @@ function stepper(args: string[], stepperDir: string, extraEnv: NodeJS.ProcessEnv
   return { status: r.status, out: (r.stdout ?? "") + (r.stderr ?? "") };
 }
 
-/** A folder shaped like a stepper checkout, with files install must never touch. */
+/** A folder shaped like a stepper checkout with its http domain, and files install must never touch. */
 function fakeStepper(): string {
   const d = scratch();
-  for (const dir of ["stepper/sites/db/pages", "stepper/tests/unit", "poms/shared"]) mkdirSync(join(d, dir), { recursive: true });
+  for (const dir of ["stepper/sites/db/pages", "stepper/sites/http", "stepper/tests/unit", "poms/shared"]) {
+    mkdirSync(join(d, dir), { recursive: true });
+  }
   writeFileSync(join(d, "stepper/sites/db/register.py"), "# db\n");
+  writeFileSync(join(d, "stepper/sites/http/register.py"), "# the stepper's http domain\n");
   writeFileSync(join(d, "stepper/tests/unit/test_db_domain.py"), "# db tests\n");
   writeFileSync(join(d, "poms/shared/config.py"), "# config\n");
+  return d;
+}
+
+/** A source laid out like a generated app's stepper-site/: a POM, a site and a unit test, 4 files. */
+function fakeSite(): string {
+  const d = scratch();
+  for (const dir of ["poms/probe/pages", "stepper/sites/probe/pages", "stepper/tests/unit"]) mkdirSync(join(d, dir), { recursive: true });
+  writeFileSync(join(d, "poms/probe/pages/base_page.py"), "# pom\n");
+  writeFileSync(join(d, "stepper/sites/probe/register.py"), "# probe site\n");
+  writeFileSync(join(d, "stepper/sites/probe/pages/probe_page.py"), "# glue\n");
+  writeFileSync(join(d, "stepper/tests/unit/test_probe.py"), "# probe tests\n");
   return d;
 }
 
 const noManifest = () => assert.ok(!existsSync(manifest),
   `${manifest} records an install that was not removed; run node trial/stepper.mjs remove before this test`);
 
-test("the http domain is laid out as a stepper site, as stepper/sites/db/ is", () => {
-  for (const f of ["__init__.py", "config.py", "session.py", "register.py", "pages/__init__.py", "pages/http_page.py"]) {
-    assert.ok(existsSync(join(site, f)), `stepper-ext/stepper/sites/http/${f} is missing`);
-  }
-  assert.ok(existsSync(join(ext, "stepper/tests/unit/test_http_domain.py")), "the domain's unit tests are missing");
-
-  const page = read(join(site, "pages/http_page.py"));
-  assert.match(page, /class HttpPage\(PageModule\)/);
-  for (const name of ["http_request", "http_assert_status", "http_assert_json", "http_store"]) {
-    assert.match(page, new RegExp(`action_name\\s*=\\s*"${name}"`), `${name} is not an action`);
-  }
-  assert.match(page, /site\s*=\s*"http"/);
-  assert.match(page, /domain\s*=\s*"http"/);
-  assert.match(page, /stepper\.engine\.runner\.interpolation/, "{{name}} must reuse the stepper's interpolation");
-
-  const register = read(join(site, "register.py"));
-  assert.match(register, /^HTTP_DOMAIN\s*=\s*Domain\(/m);
-  assert.match(register, /register_domain\(HTTP_DOMAIN\)/);
-  assert.match(read(join(site, "session.py")), /class HttpSession\b/);
-  assert.match(read(join(site, "session.py")), /def http_preflight\b/);
-  const config = read(join(site, "config.py"));
-  assert.match(config, /def load_settings\b/);
-  assert.match(config, /load_config_data/);
-  for (const v of ["STEPPER_HTTP_BASE_URL", "STEPPER_HTTP_TIMEOUT"]) assert.ok(config.includes(v), `${v} is not read`);
-});
-
-test("the http domain imports only the standard library and the stepper", () => {
-  const stdlib = new Set(["__future__", "json", "logging", "math", "socket", "urllib", "http", "dataclasses",
-    "pathlib", "typing", "os", "re", "collections", "contextlib", "functools", "enum"]);
-  const own = new Set(["stepper", "poms"]);
-  const files = tree(site).filter((f) => f.endsWith(".py"));
-  assert.ok(files.length >= 6, `found ${files.length} Python files`);
-  for (const f of files) {
-    for (const m of read(join(site, f)).matchAll(/^\s*(?:from\s+([\w.]+)\s+import|import\s+([\w.]+))/gm)) {
-      const top = (m[1] ?? m[2] ?? "").split(".")[0]!;
-      assert.ok(stdlib.has(top) || own.has(top), `stepper/sites/http/${f} imports ${top}, which is not the standard library`);
-    }
-  }
-});
-
-test("the sample workflow creates a todo, checks it, deletes it and checks it is gone", () => {
-  const wf = JSON.parse(read(join(ext, "workflows/http_todo_smoke.json"))) as
-    { domain?: string; steps: { action: string; extra?: Record<string, unknown> }[] };
-  assert.equal(wf.domain, "http");
-  assert.ok(wf.steps.every((s) => s.action.startsWith("http_")), "every step is an http action");
-  const requests = wf.steps.filter((s) => s.action === "http_request").map((s) => s.extra?.method);
-  assert.deepEqual([...new Set(requests)].sort(), ["DELETE", "GET", "POST"]);
-  const stored = wf.steps.find((s) => s.extra?.store_as)?.extra?.store_as;
-  assert.equal(typeof stored, "string", "the created id is stored");
-  assert.ok(wf.steps.some((s) => s.action === "http_request" && String(s.extra?.path).includes(`{{${stored}}}`)),
-    "a later request uses the stored id");
-  const statuses = wf.steps.filter((s) => s.action === "http_assert_status").map((s) => s.extra?.expected);
-  assert.equal(statuses.at(-1), 404, "the last status check is the 404 after the delete");
-  assert.ok(!JSON.stringify(wf).match(/"(css|xpath|selector)"/), "no selectors in a flow");
-});
-
-test("install copies the domain into STEPPER_DIR and remove deletes exactly what it created", () => {
+test("install copies a site into STEPPER_DIR and remove deletes exactly what it created", () => {
   noManifest();
   const target = fakeStepper();
   const before = tree(target);
+  const src = fakeSite();
+  writeFileSync(join(src, "README.md"), "# not installed\n");
 
-  const ins = stepper(["install", "stepper-ext"], target);
+  const ins = stepper(["install", src], target);
   assert.equal(ins.status, 0, ins.out);
-  assert.match(ins.out, /installed 7 file\(s\)/);
+  assert.match(ins.out, /installed 4 file\(s\)/);
   const after = tree(target);
   for (const p of before) assert.ok(after.includes(p), `${p} went missing`);
   assert.equal(read(join(target, "stepper/sites/db/register.py")), "# db\n");
-  assert.equal(read(join(target, "stepper/sites/http/register.py")), read(join(site, "register.py")));
-  assert.ok(after.includes("stepper/tests/unit/test_http_domain.py"));
-  assert.ok(!after.some((p) => p.startsWith("workflows")), "the sample workflow is not installed");
+  assert.equal(read(join(target, "stepper/sites/probe/register.py")), "# probe site\n");
+  assert.ok(after.includes("stepper/tests/unit/test_probe.py"));
+  assert.ok(!after.includes("README.md"), "only poms/ and stepper/ are installed");
 
   const m = JSON.parse(read(manifest)) as { created: { type: string; path: string }[] };
   const created = m.created.map((c) => c.path + (c.type === "dir" ? "/" : "")).sort();
   assert.deepEqual(created, after.filter((p) => !before.includes(p)), "the manifest records every created path");
 
-  const again = stepper(["install", "stepper-ext"], target);
+  const again = stepper(["install", src], target);
   assert.equal(again.status, 2, again.out);
   assert.match(again.out, /not removed/);
 
@@ -145,35 +102,36 @@ test("install copies the domain into STEPPER_DIR and remove deletes exactly what
 test("install refuses before copying anything when a target file exists", () => {
   noManifest();
   const target = fakeStepper();
-  mkdirSync(join(target, "stepper/sites/http"));
-  writeFileSync(join(target, "stepper/sites/http/config.py"), "# someone else's\n");
+  mkdirSync(join(target, "stepper/sites/probe"));
+  writeFileSync(join(target, "stepper/sites/probe/register.py"), "# someone else's\n");
   const before = tree(target);
 
-  const r = stepper(["install", "stepper-ext"], target);
+  const r = stepper(["install", fakeSite()], target);
   assert.equal(r.status, 2, r.out);
   assert.match(r.out, /refusing to install/);
-  assert.match(r.out, /stepper\/sites\/http\/config\.py/);
+  assert.match(r.out, /stepper\/sites\/probe\/register\.py/);
   assert.deepEqual(tree(target), before, "nothing was written");
-  assert.equal(read(join(target, "stepper/sites/http/config.py")), "# someone else's\n");
+  assert.equal(read(join(target, "stepper/sites/probe/register.py")), "# someone else's\n");
   assert.ok(!existsSync(manifest), "no manifest after a refusal");
 });
 
 test("remove deletes nothing it did not create, even inside a folder it created", () => {
   noManifest();
   const target = fakeStepper();
-  assert.equal(stepper(["install", "stepper-ext"], target).status, 0);
-  writeFileSync(join(target, "stepper/sites/http/notes.txt"), "kept\n");
+  assert.equal(stepper(["install", fakeSite()], target).status, 0);
+  writeFileSync(join(target, "stepper/sites/probe/notes.txt"), "kept\n");
 
   const r = stepper(["remove"], target);
   assert.equal(r.status, 1, r.out);
-  assert.match(r.out, /stepper\/sites\/http\b/);
-  assert.equal(read(join(target, "stepper/sites/http/notes.txt")), "kept\n");
-  assert.ok(!existsSync(join(target, "stepper/sites/http/register.py")), "the installed files are gone");
+  assert.match(r.out, /stepper\/sites\/probe\b/);
+  assert.equal(read(join(target, "stepper/sites/probe/notes.txt")), "kept\n");
+  assert.ok(!existsSync(join(target, "stepper/sites/probe/register.py")), "the installed files are gone");
 
-  rmSync(join(target, "stepper/sites/http/notes.txt"));
+  rmSync(join(target, "stepper/sites/probe/notes.txt"));
   const done = stepper(["remove"], target);
   assert.equal(done.status, 0, done.out);
-  assert.ok(!existsSync(join(target, "stepper/sites/http")));
+  assert.ok(!existsSync(join(target, "stepper/sites/probe")));
+  assert.equal(read(join(target, "stepper/sites/http/register.py")), "# the stepper's http domain\n");
   assert.ok(!existsSync(manifest));
 });
 
@@ -184,8 +142,8 @@ test("usage and input errors exit 2", () => {
     [["install"], /usage/],
     [["install", "src"], /neither poms\/ nor stepper\//],
     [["install", "no-such-dir"], /not a directory/],
-    [["run", "stepper-ext"], /usage/],
-    [["run", "stepper-ext", "stepper-ext/workflows/http_todo_smoke.json"], /no package\.json/],
+    [["run", "trial"], /usage/],
+    [["run", "trial", "README.md"], /no package\.json/],
   ] as [string[], RegExp][]) {
     const r = stepper(args, target);
     assert.equal(r.status, 2, `${args.join(" ")}: ${r.out}`);
@@ -271,6 +229,22 @@ test("run refuses before installing anything when stepper/sites/shared/artifacts
   assert.match(r.out, /refusing to start: .*stepper\/sites\/shared\/artifacts already exists/);
   assert.deepEqual(tree(target), before, "nothing was written");
   assert.equal(read(join(target, "stepper/sites/shared/artifacts/theirs.png")), "theirs");
+  assert.ok(!existsSync(manifest), "no manifest after a refusal");
+});
+
+test("run refuses before installing anything when STEPPER_DIR has no http domain", () => {
+  noManifest();
+  const target = fakeStepper();
+  rmSync(join(target, "stepper/sites/http"), { recursive: true });
+  const before = tree(target);
+  const work = scratch();
+  const wf = join(work, "no-http-probe.json");
+  writeFileSync(wf, JSON.stringify({ name: "probe", steps: [] }));
+
+  const r = stepper(["run", fakeApp(work), wf], target, { STEPPER_PYTHON: fakePython(work) });
+  assert.equal(r.status, 2, r.out);
+  assert.match(r.out, /has no stepper\/sites\/http\/register\.py/);
+  assert.deepEqual(tree(target), before, "nothing was written");
   assert.ok(!existsSync(manifest), "no manifest after a refusal");
 });
 
