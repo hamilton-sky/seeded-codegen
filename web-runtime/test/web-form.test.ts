@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { z } from "zod";
 import type { FieldConfig, ResourceConfig } from "../src/web/runtime/config.ts";
 import { displayOf, homeUrl } from "../src/web/runtime/config.ts";
-import { coerce, fieldErrors, formBody, initialValues } from "../src/web/runtime/form.ts";
+import { coerce, fieldErrors, formBody, initialValues, readOnlyText } from "../src/web/runtime/form.ts";
 
 const FIELDS: FieldConfig[] = [
   { name: "name", label: "Name", kind: "text", required: true },
@@ -45,6 +45,17 @@ test("formBody: create sends every field with a value; an empty optional field i
 test("formBody: edit never sends an immutable field", () => {
   const values = { name: "Ada", code: "C1", notes: "n", age: "30", height: "1.5", goals: "2", active: true, teamId: "t1" };
   assert.deepEqual(formBody(FIELDS, values, "edit"), { name: "Ada", notes: "n", age: 30, height: 1.5, goals: 2, active: true, teamId: "t1" });
+});
+
+test("readOnlyText: an immutable field on edit shows its value as text; a ref by its parent's display value", () => {
+  assert.equal(readOnlyText(field("code"), "IMM-1"), "IMM-1");
+  assert.equal(readOnlyText(field("notes"), ""), "");
+  assert.equal(readOnlyText(field("active"), true), "Yes");
+  assert.equal(readOnlyText(field("active"), false), "No");
+  const teams = [{ id: "t1", label: "Rovers" }];
+  assert.equal(readOnlyText(field("teamId"), "t1", teams), "Rovers");
+  assert.equal(readOnlyText(field("teamId"), "t2", teams), "t2");
+  assert.equal(readOnlyText(field("teamId"), "t1"), "t1");
 });
 
 const schema = z.object({

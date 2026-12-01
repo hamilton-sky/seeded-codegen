@@ -94,6 +94,16 @@ test("pure runtime helpers are plain .ts without DOM or JSX, so the app's node -
   }
 });
 
+test("an immutable field on the edit page is shown as text with its testid, not as a read-only control", () => {
+  // The value is then part of the page's text, and no control on the page holds a value that cannot be changed.
+  const formPage = readFileSync(join(webRuntime, "web", "form-page.tsx"), "utf8");
+  assert.match(formPage, /\breadOnlyText\(/, "form-page.tsx renders read-only fields through readOnlyText");
+  assert.doesNotMatch(formPage, /\breadOnly=\{/, "no control gets readOnly");
+  assert.doesNotMatch(formPage, /\bdisabled=\{readOnly\}/, "no checkbox is disabled for being immutable");
+  const form = readFileSync(join(webRuntime, "web", "form.ts"), "utf8");
+  assert.match(form, /export function readOnlyText\(/);
+});
+
 test("uiSpecErrors: a resource whose page file would be main.tsx or routes.tsx is refused", () => {
   for (const name of ["Main", "Routes"]) {
     const spec = { resources: [{ name, path: "things", fields: [{ name: "title", type: "string" }], refs: [], operations: ["create"], filters: [], counters: [] }] } as unknown as ApiSpec;
