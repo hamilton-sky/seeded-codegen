@@ -1,7 +1,7 @@
 # Make regeneration safe: manifest, kept files, refusal, deletion and --force
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 02
 Test first: yes
 Level: 3
@@ -308,3 +308,18 @@ unrelated files: the run writes`). Not fixed: the fix is outside this ticket's `
   block 03 on it (03's code is otherwise complete: 270/270 unit tests, `accept:regen` ok, 19/20 of story_3);
   (3) decide the acceptance fixture is wrong (needs the tester/po; spec.md line 84 says tsc "checks the custom file
   against the signatures", which a one-parameter hook satisfies by assignability, so I read the test as right).
+
+## Review findings (round 1, single review)
+
+SPEC
+- The unit tests pass, with regen.test.ts covering the Edge cases rows marked 03 and the offline CLI paths in build.test.ts: MET
+- npm run accept:regen exits 0 and its last line starts accept:regen: ok: MET
+- The two earlier acceptance files each differ by exactly one added '.codegen-manifest.json' skip entry, and those file-set tests pass: MET
+- scope: OK
+- test first: OK
+
+QUALITY
+1. blocker src/backend/regen.ts: planRegen and applyRegen follow symlinked folders inside outDir, so a delete or write can land outside the app folder. safePath rejects .. and absolute paths and onDisk uses lstatSync, but only the last path part is checked; a symlinked folder earlier in the path is followed. Probe: app/link -> ../outside plus a manifest listing link/victim.txt (wrong hash) and link/other.txt (right hash); planRegen(force=true)+applyRegen deleted both outside files. Without --force an unedited stale listed file is deleted the same way. Writes and stubs under a symlinked src/ also land outside. Fix: lstat every folder from outDir to the path and refuse any that is not a real folder (or compare realpathSync of the parent with realpathSync(outDir)), for every write, delete and stub path, refusing even with --force. Add regen.test.ts cases for a symlinked folder in a listed stale path and in a generated path.
+2. minor src/backend/regen.ts: a file edited between planRegen hashing it and applyRegen writing it is overwritten without a refusal. Recheck the hash just before each write or delete, or accept the race and say so in a comment.
+
+REVIEW: FAIL
