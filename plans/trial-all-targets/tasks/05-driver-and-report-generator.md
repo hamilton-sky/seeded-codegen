@@ -1,7 +1,7 @@
 # Run all twenty cells resumably and generate the report's tables
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 02, 03, 04
 Test first: yes
 Level: 3
@@ -285,3 +285,25 @@ Since that commit, `src/phase4-driver.test.ts` has gained one case, the driver l
   - An `arm_failed` result needs a decision by hand: delete `runs/<cell>.json` to run the arm again. Its ledger line at the cap stays, by design.
   - An exit 2 from a runner stops the whole driver with its first output line.
   - The per-cell table carries the reason column; the prose sections stay empty for 06 to write.
+
+## Review findings (round 1, single review)
+
+SPEC
+- `npm run build --silent && node --test dist/phase4-driver.test.js` prints `# fail 0`: MET (conductor)
+- `npm run build --silent && node --test dist/phase4-judge.test.js dist/phase4-seeded.test.js` prints `# fail 0`: MET (conductor)
+- descendants() skips a pid whose /proc stat read fails with any error: MET
+- `node trial/phase4/driver.mjs --status` prints `phase4: 0 of 20 cells have a result` and exits 1: MET (conductor)
+- scope: OK
+- test first: OK
+
+QUALITY
+1. blocker trial/phase4/driver.mjs: a driver death other than SIGINT/SIGTERM (SIGHUP, SIGKILL, OOM) leaves detached arm runners running; on restart the stale lock is taken over, the cell has no run.json, a second runner starts and rmSyncs the same cell while the orphan writes into it. Reproduced with a fake CLI: two calls on one cell, one ledger line, the orphan's spend lost. Fix: handle SIGHUP like SIGTERM; before spawning an arm write a per-cell marker (runner pgid, startedAt); at startup refuse while a marker's pgid is alive; a marker with no run.json and no ledger line gets a ledger line at the cell cap, estimated. Add a test that SIGKILLs the driver during an arm run.
+2. major trial/phase4/driver.mjs arm loop (~688): when runArm throws (ledger.append ENOSPC/EACCES, publish throws) the loop keeps starting paid cells with a recorded spend that is too low and the reserve freed. Fix: stop starting arms once failure is set; add a test with an unwritable spend.jsonl.
+3. minor trial/phase4/driver.mjs lock(): stale-lock takeover is check-then-remove; two drivers after a crash can both run. Take the lock with rename of a temp file, or re-check the pid after a wx write.
+4. minor trial/phase4/driver.mjs Ledger.append: if spend.jsonl does not end in a newline the next append joins the line. Write a newline first when needed.
+5. minor trial/phase4/driver.mjs reasonOf: a judge crash/infra reason is put ahead of the arm's own reason when the arm did not end ok; the ticket's order is the arm's reason first. Follow it or say why in a comment.
+6. minor trial/phase4/driver.mjs: noAppChecks and DEPS copy the judge's no-app result and dependency list (export them from judge.mjs); the ledger catch-up only looks at the 20 wired cells while the spec says every run.json under PHASE4_RUNS.
+
+LEVEL: 3
+
+REVIEW: FAIL
