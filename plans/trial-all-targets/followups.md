@@ -12,3 +12,9 @@ What the run left for later: minor findings of passing reviews, the findings a l
 - 1. minor trial/phase4/run-seeded.mjs:183-184: stubPathProblem's doc comment sits above buildMinutes; move it above function stubPathProblem. (single review)
 - 2. minor trial/phase4/run-seeded.mjs:276: stubs parsed from r.stdout without checking stdoutCut; add a note when stdoutCut is set. (single review)
 - 3. minor trial/phase4/run-seeded.mjs:153-157: httpErrorHint works around render-custom.ts; fix the import in the generator later and record the extra prompt line in the comparison's fairness note. (single review)
+
+## 04-judge-any-app-folder (left for later)
+
+- 1. minor trial/phase4/judge.mjs workflows(): a stepper.mjs refusal reason takes the last output line, which for the multi-line "refusing to install" refusal is just a path; take the first line of the error instead. (single review)
+- 2. minor trial/phase4/judge.mjs descendants(): an error other than ENOENT/ESRCH reading /proc/<pid>/stat (e.g. EACCES under hidepid) is thrown inside a timeout callback and crashes the judge; skip that pid. (single review)
+- 3. minor trial/phase4/judge.mjs start(), startApp(): the app's npm scripts and npm start get the judge's whole process.env, and a double-forked daemon escapes killTree. Pass a filtered env. (single review)
