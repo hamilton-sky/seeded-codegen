@@ -475,7 +475,11 @@ test("--jobs 3: the caps of the running arm runs plus the recorded spend never p
   const r = await s.driver(["--jobs", "3", "--only", ...only]);
   assert.equal(lastLine(r.stdout), "phase4: 5 of 20 cells have a result", r.out);
   const calls = s.calls();
-  assert.deepEqual(calls.map((c) => c.cell), only.slice(0, 4), "four fit, in order");
+  // todo and books start together (2 x $1.25 fits), so which of them the fake logs first is a race;
+  // contacts and inventory each wait for an arm run to end, so from there the order is fixed.
+  const seen = calls.map((c) => c.cell);
+  assert.deepEqual([...seen.slice(0, 2)].sort(), only.slice(0, 2).sort(), "the first two start together");
+  assert.deepEqual(seen.slice(2), only.slice(2, 4), "then the next two fit, in order");
   for (const c of calls) {
     const running = calls.filter((x) => x.start <= c.start && x.end! > c.start);
     const spent = calls.filter((x) => x.end! <= c.start).length * 0.5;
@@ -535,6 +539,22 @@ test("SIGINT is forwarded: the model call is killed, the driver waits and exits 
   assert.equal(statSync(s.claude.beat).size, size, "the hanging call (a grandchild) is dead");
   assert.ok(!s.hasResult("seeded-haiku-todo"), "an interrupted cell gets no result, so the next run redoes it");
   assert.deepEqual(s.ledger().map((l) => [l.cell, l.costUsd, l.costEstimated]), [["seeded-haiku-todo", 1.25, true]], "its possible spend is counted");
+});
+
+test("one driver at a time per PHASE4_RUNS: a live driver's lock refuses (exit 2), a dead one's is taken over", LONG, async () => {
+  const s = await setup();
+  s.writeRun("plain-haiku-todo");
+  writeFileSync(join(s.runs, "driver.lock"), `${process.pid}\n`);
+  const r = await s.driver(["--only", "plain-haiku-todo"]);
+  assert.equal(r.status, 2, r.out);
+  assert.match(r.out, new RegExp(`another driver \\(pid ${process.pid}\\)`));
+  assert.ok(!s.hasResult("plain-haiku-todo"), "nothing was judged");
+  assert.equal(read(join(s.runs, "driver.lock")), `${process.pid}\n`, "the live driver's lock is left alone");
+  const dead = spawnSync(process.execPath, ["-e", "process.stdout.write(String(process.pid))"], { encoding: "utf8" }).stdout;
+  writeFileSync(join(s.runs, "driver.lock"), `${dead}\n`);
+  const ok = await s.driver(["--only", "plain-haiku-todo"]);
+  assert.ok(s.hasResult("plain-haiku-todo"), ok.out);
+  assert.ok(!existsSync(join(s.runs, "driver.lock")), "the lock is released at the end");
 });
 
 test("outOfCoverage gives each of its eight values from runs and judge results, and null outside inventory", () => {

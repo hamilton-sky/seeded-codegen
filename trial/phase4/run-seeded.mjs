@@ -30,6 +30,17 @@ const BUILD_MINUTES = 20;
 const MAX_TIMER_MS = 2 ** 31 - 1;
 /** The most of the generator's gate output sent back to the model: its head and its tail. */
 const GATE_KEEP = 16_000;
+/**
+ * spec.md § Interfaces, "Child environment": the only variables of ours the generator gets, each when it is set here.
+ * Its gate (npm install, tsc, the generated tests) runs the model's *.custom.ts, so the host's tokens must not reach it.
+ * The claude CLI calls are not limited by this: they sign in through the environment they have.
+ */
+const GENERATOR_ENV = [
+  "PATH", "HOME", "USER", "LANG", "LC_ALL", "TZ", "TERM", "TMPDIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy",
+  "https_proxy", "no_proxy", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "npm_config_cache",
+  "npm_config_https_proxy", "npm_config_noproxy", "NODE_OPTIONS",
+];
+const generatorEnv = () => Object.fromEntries(GENERATOR_ENV.filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]]));
 
 class Usage extends Error {}
 
@@ -270,7 +281,7 @@ async function runCell(target, model) {
   let generations = 0;
   /** `node <PHASE4_BUILD> <spec> <app> --ui <target>`, its output kept in build.<n>.log beside the spec. */
   async function generate(specFile) {
-    const r = await spawnGroup(process.execPath, [buildScript, specFile, app, "--ui", target], { cwd: cell, env: process.env, timeoutMs: buildLimit * 60_000 });
+    const r = await spawnGroup(process.execPath, [buildScript, specFile, app, "--ui", target], { cwd: cell, env: generatorEnv(), timeoutMs: buildLimit * 60_000 });
     const output = `${r.stdout}${r.stderr}`;
     writeFileSync(join(cell, `build.${generations++}.log`), output);
     const stubs = r.stdout.split("\n").map((l) => /^wrote stub: (.+)$/.exec(l.trimEnd())?.[1]).filter(Boolean);

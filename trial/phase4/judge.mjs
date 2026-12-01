@@ -23,7 +23,8 @@
 // (`npm start` on a free port, `trial/screenshots.py <out>/reference <base> <out>/screenshots`, light and dark);
 // the dependencies of spec.md § Decisions in package.json; `npm run typecheck`; `npm test`. An app with no
 // package.json is judged without starting anything: every check fails with "no package.json".
-// Every child runs in its own process group under its timeout and is killed on SIGINT/SIGTERM; trial/stepper.mjs
+// Every child gets the allowlisted environment of spec.md § Interfaces ("Child environment"; CHILD_ENV below), never
+// a copy of ours, and runs in its own process group under its timeout and is killed on SIGINT/SIGTERM; trial/stepper.mjs
 // gets SIGINT forwarded and is waited for, so it removes what it installed. Logs land in <out>/logs/.
 //
 // Writes <out>/judge.json (spec.md § Interfaces) and prints, last,
@@ -61,6 +62,27 @@ const FORWARD_GRACE_MS = 2 * MIN;
 /** The most of a child's output kept in memory (its log file gets all of it). */
 const KEEP = 1 << 20;
 const USAGE = "usage: node trial/phase4/judge.mjs --arm <plain|seeded> --target <t> --app <dir> --out <dir>";
+/**
+ * spec.md § Interfaces, "Child environment": the only variables of ours a child gets, each when it is set here. The
+ * app's scripts, `npm start`, the acceptance run and the screenshots run code a model wrote, so the host's tokens
+ * (GH_TOKEN, AWS_*, CLAUDE_*, ...) must never reach them; each call adds only its own variables (start()'s `add`).
+ */
+const CHILD_ENV = [
+  "PATH", "HOME", "USER", "LANG", "LC_ALL", "TZ", "TERM", "TMPDIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy",
+  "https_proxy", "no_proxy", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "npm_config_cache",
+  "npm_config_https_proxy", "npm_config_noproxy", "NODE_OPTIONS",
+];
+/** What the workflow run (trial/stepper.mjs) is passed on, when set here: it reads them for its own children. */
+const STEPPER_ENV = ["STEPPER_DIR", "STEPPER_PYTHON", "BROWSER_EXECUTABLE_PATH"];
+
+/** The allowlisted variables of ours that are set, plus `add` (never NODE_TEST_CONTEXT). */
+function childEnv(add = {}) {
+  const env = {};
+  for (const k of CHILD_ENV) if (process.env[k] !== undefined) env[k] = process.env[k];
+  Object.assign(env, add);
+  delete env.NODE_TEST_CONTEXT;
+  return env;
+}
 
 class Usage extends Error {}
 
@@ -166,8 +188,9 @@ function descendants(pid) {
   for (const n of names) {
     if (!/^\d+$/.test(n)) continue;
     let stat;
-    // A process can end between readdir and read; that one is simply no longer a descendant.
-    try { stat = readFileSync(`/proc/${n}/stat`, "utf8"); } catch (e) { if (e.code === "ENOENT" || e.code === "ESRCH") continue; throw e; }
+    // A pid whose stat cannot be read is skipped, whatever the error: it ended between readdir and read (ENOENT,
+    // ESRCH), or /proc hides it (EACCES under hidepid). This runs inside timeout callbacks, where a throw would crash.
+    try { stat = readFileSync(`/proc/${n}/stat`, "utf8"); } catch { continue; }
     const ppid = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1]);
     if (!kids.has(ppid)) kids.set(ppid, []);
     kids.get(ppid).push(Number(n));
@@ -219,16 +242,14 @@ for (const [sig, code] of [["SIGINT", 130], ["SIGTERM", 143]]) {
 }
 
 /**
- * Starts cmd in its own process group under timeoutMs; returns { child, done }, done resolving with { code, signal,
- * timedOut, output } (output: the last KEEP characters; logFile gets all of it). A command that cannot start
- * resolves with code null and why; after a signal nothing starts (child null).
+ * Starts cmd in its own process group under timeoutMs, with the allowlisted environment plus `add` (childEnv); returns
+ * { child, done }, done resolving with { code, signal, timedOut, output } (output: the last KEEP characters; logFile
+ * gets all of it). A command that cannot start resolves with code null and why; after a signal nothing starts.
  */
-function start(cmd, args, { cwd = REPO, env = process.env, timeoutMs, logFile, forward = false }) {
+function start(cmd, args, { cwd = REPO, add = {}, timeoutMs, logFile, forward = false }) {
   let child = null;
   const done = new Promise((done) => {
     if (stopping) { done({ code: null, signal: null, timedOut: false, output: "", error: "stopped by a signal" }); return; }
-    const childEnv = { ...env };
-    delete childEnv.NODE_TEST_CONTEXT;   // under an outer `node --test`, keep that runner's context out
     mkdirSync(dirname(logFile), { recursive: true });
     const log = createWriteStream(logFile);
     let output = "";
@@ -237,7 +258,7 @@ function start(cmd, args, { cwd = REPO, env = process.env, timeoutMs, logFile, f
       output += d;
       if (output.length > 2 * KEEP) output = output.slice(-KEEP);
     };
-    const proc = spawn(cmd, args, { cwd, env: childEnv, stdio: ["ignore", "pipe", "pipe"], detached: true });
+    const proc = spawn(cmd, args, { cwd, env: childEnv(add), stdio: ["ignore", "pipe", "pipe"], detached: true });
     let close;
     const c = { proc, forward, closed: new Promise((r) => { close = r; }) };
     child = c;
@@ -273,9 +294,8 @@ const freePort = () => new Promise((res, rej) => {
 /** `npm start` in appDir on a free port; resolves with { base, stop } once it answers HTTP, else throws why not. */
 async function startApp(appDir, logFile) {
   const port = await freePort();
-  const env = { ...process.env, PORT: String(port) };
   // The app runs until stopped; the limit only guards against a judge that never gets to stop it.
-  const { child, done } = start("npm", ["start", "--silent"], { cwd: appDir, env, timeoutMs: 24 * 60 * MIN, logFile });
+  const { child, done } = start("npm", ["start", "--silent"], { cwd: appDir, add: { PORT: String(port) }, timeoutMs: 24 * 60 * MIN, logFile });
   let exited = false;
   done.then(() => { exited = true; });
   const stopApp = () => { if (child) killTree(child.proc); };
@@ -354,7 +374,7 @@ function firstFailure(tap) {
 /** The acceptance file over HTTP, pass and fail from its TAP summary (cancelled tests count as failed). */
 async function acceptance(target, app, logs) {
   const r = await run(process.execPath, ["--test", "--test-reporter=tap", target.acceptance],
-    { env: { ...process.env, APP_DIR: app }, timeoutMs: ACCEPT_MS, logFile: join(logs, "acceptance.log") });
+    { add: { APP_DIR: app }, timeoutMs: ACCEPT_MS, logFile: join(logs, "acceptance.log") });
   const count = (k) => {
     const m = new RegExp(`^# ${k} (\\d+)$`, "m").exec(r.output);
     return m ? Number(m[1]) : null;
@@ -391,13 +411,16 @@ const workflowName = (p) => basename(p).replace(/\.json$/, "");
 async function workflows(target, app, siteDir, logs) {
   const names = target.workflows.map(workflowName);
   const logFile = join(logs, "stepper.log");
+  const passOn = Object.fromEntries(STEPPER_ENV.filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]]));
   const r = await run(process.execPath, [STEPPER_MJS, "run", "--site", siteDir, app, ...target.workflows],
-    { timeoutMs: WORKFLOWS_MS, logFile, forward: true });
+    { add: passOn, timeoutMs: WORKFLOWS_MS, logFile, forward: true });
   const totals = /^(\d+) passed, (\d+) failed$/m.exec(r.output);
   if (r.code === 2 || !totals || r.timedOut || stopping) {
-    const said = lastLines(r.output, 1);
+    // A refusal (exit 2) is its message, whose first line says what is wrong (the multi-line "refusing to install"
+    // lists paths under it); anything else is cut off, and its last line is the latest news.
+    const said = r.code === 2 ? r.output.split("\n").map((l) => l.trimEnd()).find(Boolean) ?? "" : lastLines(r.output, 1);
     const reason = r.code === 2
-      ? `trial/stepper.mjs could not run the workflows (exit 2): ${firstLine(said)}`
+      ? `trial/stepper.mjs could not run the workflows (exit 2): ${said}`
       : `trial/stepper.mjs ended without its "<P> passed, <F> failed" line (${how(r, WORKFLOWS_MS)})${said ? `: ${firstLine(said)}` : ""}`;
     return { infra: true, check: { ok: false, ran: false, passed: 0, failed: names.length,
       results: names.map((w) => ({ workflow: w, passed: false, reason })), reason } };
@@ -425,7 +448,7 @@ async function screenshots(app, refDir, shotsDir, pages, logs) {
     const server = await startApp(app, join(logs, "screenshots.app.log"));
     try {
       const py = await run(PYTHON, [SCREENSHOTS_PY, refDir, server.base, shotsDir], {
-        env: { ...process.env, BROWSER_EXECUTABLE_PATH: BROWSER, PYTHONDONTWRITEBYTECODE: "1" },
+        add: { BROWSER_EXECUTABLE_PATH: BROWSER, PYTHONDONTWRITEBYTECODE: "1" },
         timeoutMs: SHOTS_MS, logFile: join(logs, "screenshots.log"),
       });
       if (py.code !== 0 || py.timedOut) {
