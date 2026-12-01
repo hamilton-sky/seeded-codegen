@@ -10,3 +10,4 @@ ticket number. Never edit or delete another line. Keep it short; a human prunes 
 - (03) A hand-written hook may declare fewer parameters than its signature; never render a direct `custom.<hook>(a, b)` call (TS2554) — bind to the typed local first.
 - (03) In regen tests, `snapshot()` uses statSync and throws on a dangling symlink in the folder: snapshot around it (per entry, or the outside folder) instead.
 - (04) A hook bound as `(row: typeof row, ...) = custom.h` is TS2502 (the parameter names itself): generating `src/fixtures/hooks.spec.json` gates exit 3 at 8914d98; a gate that fails before `vite build` leaves no UI bundle, so every stepper UI step then fails at open.
+- (04) `node trial/stepper.mjs run --sandbox <app> <workflow>` needs the app generated with a passing gate (vite build happens after tsc); the hooks fixture run takes ~1-2 min.

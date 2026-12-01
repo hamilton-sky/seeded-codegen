@@ -441,10 +441,10 @@ function inOrder(text: string, ...parts: string[]): void {
  */
 const BIND = {
   beforeCreate: "const beforeCreate: (input: typeof body, ctx: HookContext) => Promise<typeof body> = custom.beforeCreate;",
-  afterCreate: "const afterCreate: (row: NonNullable<typeof row>, ctx: HookContext) => Promise<void> = custom.afterCreate;",
-  beforeUpdate: (input: string): string => `const beforeUpdate: (row: typeof row, change: Change<${input}>, ctx: HookContext) => Promise<void> = custom.beforeUpdate;`,
-  afterUpdate: "const afterUpdate: (row: typeof row, before: typeof row, ctx: HookContext) => Promise<void> = custom.afterUpdate;",
-  beforeDelete: "const beforeDelete: (row: typeof row, ctx: HookContext) => Promise<void> = custom.beforeDelete;",
+  afterCreate: "const afterCreate: (current: NonNullable<typeof row>, ctx: HookContext) => Promise<void> = custom.afterCreate;",
+  beforeUpdate: (input: string): string => `const beforeUpdate: (current: typeof row, change: Change<${input}>, ctx: HookContext) => Promise<void> = custom.beforeUpdate;`,
+  afterUpdate: "const afterUpdate: (current: typeof row, before: typeof row, ctx: HookContext) => Promise<void> = custom.afterUpdate;",
+  beforeDelete: "const beforeDelete: (current: typeof row, ctx: HookContext) => Promise<void> = custom.beforeDelete;",
 };
 
 test("a resource with hooks or actions imports its custom file and the hooks runtime, and builds one ctx", () => {

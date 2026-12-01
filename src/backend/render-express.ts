@@ -76,7 +76,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
           : []),
         `const [row] = await db.insert(${table}).values(${hook("beforeCreate") ? "input" : "body"}).returning();`,
         ...(hook("afterCreate")
-          ? [bind("afterCreate", "(row: NonNullable<typeof row>, ctx: HookContext) => Promise<void>"), `await afterCreate(found(row, ${q(T)}), ctx);`]
+          ? [bind("afterCreate", "(current: NonNullable<typeof row>, ctx: HookContext) => Promise<void>"), `await afterCreate(found(row, ${q(T)}), ctx);`]
           : []),
         `res.status(201).json(row);`,
       ]),
@@ -123,10 +123,10 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   /** beforeUpdate, when declared, with the current row `row` and the change (`input`: the change's input type). */
   const beforeUpdate = (change: string, input: string): string[] =>
     hook("beforeUpdate")
-      ? [bind("beforeUpdate", `(row: typeof row, change: Change<${input}>, ctx: HookContext) => Promise<void>`), `await beforeUpdate(row, ${change}, ctx);`]
+      ? [bind("beforeUpdate", `(current: typeof row, change: Change<${input}>, ctx: HookContext) => Promise<void>`), `await beforeUpdate(row, ${change}, ctx);`]
       : [];
   const afterUpdate = (stored: string): string[] =>
-    hook("afterUpdate") ? [bind("afterUpdate", "(row: typeof row, before: typeof row, ctx: HookContext) => Promise<void>"), `await afterUpdate(${stored}, row, ctx);`] : [];
+    hook("afterUpdate") ? [bind("afterUpdate", "(current: typeof row, before: typeof row, ctx: HookContext) => Promise<void>"), `await afterUpdate(${stored}, row, ctx);`] : [];
   /** afterUpdate, when declared, with the stored row and the row before; then the response. */
   const answerUpdate = (stored: string): string[] =>
     hook("afterUpdate") ? [`const stored = found(${stored}, ${q(T)});`, ...afterUpdate("stored"), `res.json(stored);`] : [`res.json(found(${stored}, ${q(T)}));`];
@@ -201,7 +201,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       ...handler("delete", "/:id", [
         ...(hook("beforeDelete") ? [`const row = await ${load}(req.params.id);`] : []),
         ...guards,
-        ...(hook("beforeDelete") ? [bind("beforeDelete", "(row: typeof row, ctx: HookContext) => Promise<void>"), `await beforeDelete(row, ctx);`] : []),
+        ...(hook("beforeDelete") ? [bind("beforeDelete", "(current: typeof row, ctx: HookContext) => Promise<void>"), `await beforeDelete(row, ctx);`] : []),
         `found((await db.delete(${table}).where(${byId("req.params.id")}).returning({ id: ${col("id")} }))[0], ${q(T)});`,
         `res.status(204).end();`,
       ]),

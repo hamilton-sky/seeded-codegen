@@ -1,7 +1,7 @@
 # Show each custom action as a detail-page button and drive it with <app>_action
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 02
 Test first: yes
 Level: 2
@@ -87,6 +87,51 @@ needs network, the stepper checkout, /home/claude/.stepper-venv and the browser 
   `/home/claude/playwright-stepper-framework/stepper/tests/unit/test_failure_propagation.py`
 
 ## Answer
+
+Work started at `8914d988cbf387c21e7383f757effcf7339cc666` (first attempt); this round resumed at `0f0af3c`
+(the plan repair that added the two `src/backend/render-express*` files to `Touches:`). The test-only commit is
+`b890f13`; the feature code is in `9c95af4`; this round adds the router fix. Option A (ticket 01's Answer).
+
+**Built**
+- `web-runtime/web/config.ts`, `web-runtime/web/detail-page.tsx`: optional `actions` on the resource config and
+  one `Button` per action in the `PageHeader` (`data-testid="<p>-action-<name>"`, disabled while busy,
+  `api.counter(id, name, {})` inside `act`).
+- `src/web/render-pages.ts`: `actions: [{ name, label }]` only when the resource has actions.
+- `src/web/render-stepper.ts`, `src/web/stepper-site/base_page.py`: `ACTION_<NAME>` Locators, `ACTIONS` tuple,
+  `Action`, `Resource.actions`, `DetailPage.click_action(action) -> bool` and `wait_for_action(action) -> bool`.
+- `src/web/stepper-site/resource_actions.py`: `CustomAction` (`<app>_action`), registered.
+- `src/fixtures/hooks-action.workflow.json`: create, `hooks_action archive` expecting `not implemented`, HTTP GET
+  shows the row unchanged.
+- `src/render-golden.test.json`: 20 hashes, the four ticket-01 paths for each of the five specs; `src/web/pages.test.ts`,
+  `src/web/stepper-site.test.ts`: the new unit tests (commit `b890f13`).
+- `src/backend/render-express.ts`: the four typed hook bindings name their first parameter `current` instead of
+  `row` (`afterCreate`, `beforeUpdate`, `afterUpdate`, `beforeDelete`), ending TS2502. `src/backend/render-express.test.ts`:
+  the four pinned `BIND` strings changed to the new text, no assertion removed (seen failing first: 7 tests failed
+  on the old renderer).
+
+**Proof**
+- `npm run build --silent && node --test "dist/**/*.test.js"`: `# tests 287`, `# pass 287`, `# fail 0`. The
+  golden diff (`git diff 8914d98 -- src/render-golden.test.json`) is only the four ticket-01 web paths per spec.
+- `rm -rf out/check-eh-04 && npm run build --silent && node dist/backend/build.js src/fixtures/hooks.spec.json
+  out/check-eh-04 --ui hooks` exited 0 (`ok: 1 resources, UI "hooks" built, strict tsc clean (server and web),
+  generated tests passed`), then `node trial/stepper.mjs check out/check-eh-04/stepper-site`: `before: 2174 passed,
+  3 failed`, `after: 2188 passed, 3 failed`, `stepper check: ok`.
+- `node trial/stepper.mjs run --sandbox out/check-eh-04 src/fixtures/hooks-action.workflow.json`:
+  `hooks-action.workflow: passed`, `1 passed, 0 failed`.
+- Informational: the story 4 acceptance file gave `# tests 13`, `# pass 13`, `# fail 0`.
+
+**Decisions**
+- `click_action` checks the button's css is present before its one `_interact`, so the description-driven
+  fuzzy fallback cannot click a different button when the action's button is missing.
+- `wait_for_action` waits for the button to be enabled again before checking `values`, so a page that already
+  met the values before the response cannot pass early.
+- Parameter renamed to `current` in all four bindings (`afterUpdate`'s second stays `before`).
+
+**Shortcuts taken**: none.
+
+**For later tickets**
+- 05: specs declaring `afterCreate`/`beforeUpdate`/`afterUpdate`/`beforeDelete` now pass the gate; the inventory
+  target can declare them. `<app>_action` takes `resource`, `id`, `action` and exactly one of `values` / `expect_error`.
 
 ## Attempt note
 
