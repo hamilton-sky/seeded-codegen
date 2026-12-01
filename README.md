@@ -111,7 +111,7 @@ to a commit SHA. No job uses a secret, and the paid model runs (`trial/phase4/`)
 
 | Job | Runs | Locally |
 |---|---|---|
-| Build and unit tests (the fast, required one) | `npm ci`, `npm run build` (strict `tsc`), the unit tests, the 1,000-seed gate | `npm ci && npm run build && node --test "dist/**/*.test.js" && node dist/gate.js 1000` |
+| Build and unit tests (the fast, required one) | `npm ci`, `npm run build` (strict `tsc`), the unit tests, the 1,000-seed gate | `npm ci && npm run build && sudo node --test "dist/**/*.test.js" && node dist/gate.js 1000` (the Phase 4 isolation tests need root and Linux; CI runs the tests with `sudo`) |
 | `accept:backend` | generates every target and runs its acceptance file (needs the npm registry) | `npm run accept:backend` |
 | `accept:ui` | generates every target with its UI, runs its stepper workflows in Chromium, takes the screenshots | `npm run accept:ui`, with the three variables under v3 UI |
 | `accept:regen` | regenerates an app after a spec change and checks the hand-written code is kept | `npm run accept:regen` |

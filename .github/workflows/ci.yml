@@ -35,8 +35,17 @@ jobs:
       # tsc is the typecheck: the repo has no separate lint or typecheck script.
       - name: Build and typecheck
         run: npm run build
+      # Run as root: src/phase4-plain.test.ts checks the Phase 4 runner's mount
+      # and pid namespace isolation (unshare, pivot_root), which needs root, as
+      # trial/phase4/commands.md says. The runner user has passwordless sudo.
+      # Built above as the normal user; only the test process is elevated.
       - name: Unit tests
-        run: node --test "dist/**/*.test.js"
+        run: sudo -E env "PATH=$PATH" node --test "dist/**/*.test.js"
+      # Root-run tests may leave root-owned files in the workspace; hand them
+      # back so the post-job cache and cleanup steps can read them.
+      - name: Restore workspace ownership
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
       - name: Generator gate (1000 seed specs)
         run: node dist/gate.js 1000
 
