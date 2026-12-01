@@ -56,6 +56,15 @@ class Counter:
 
 
 @dataclass(frozen=True)
+class Action:
+    """A custom action on the detail page: the button that sends `POST /<path>/<id>/<name>`."""
+    name: str
+    #: The button's text.
+    label: str
+    button: Locator
+
+
+@dataclass(frozen=True)
 class Resource:
     """What the glue needs to know about one resource: its pages and its fields."""
     path: str
@@ -69,6 +78,7 @@ class Resource:
     filters: tuple
     paginated: bool
     counters: tuple
+    actions: tuple = ()
 
 
 def _js_str(value: str) -> str:
@@ -341,9 +351,10 @@ class FormPage(BasePage):
 
 
 class DetailPage(BasePage):
-    """A row's detail page: its values, nested tables, counters, Edit and Delete."""
+    """A row's detail page: its values, nested tables, counters, custom actions, Edit and Delete."""
 
     COUNTERS: tuple = ()
+    ACTIONS: tuple = ()
 
     @property
     def url(self) -> str:
@@ -409,3 +420,19 @@ class DetailPage(BasePage):
         if not await self._interact(counter.input, "fill", value=str(amount)):
             return False
         return await self._interact(counter.button, "click")
+
+    async def click_action(self, action: Action) -> bool:
+        """Clicks a custom action's button (False when the page has no such button)."""
+        if not await self._exists(action.button.css):
+            return False
+        return await self._interact(action.button, "click")
+
+    async def wait_for_action(self, action: Action) -> bool:
+        """Waits until a clicked action's button is enabled again: the page then shows the action's outcome."""
+        css = action.button.css
+
+        async def idle():
+            return await self._eval(
+                f"(() => {{ const b = document.querySelector({_js_str(css)}); "
+                f"return b !== null && !b.disabled; }})()")
+        return bool(await self._until(idle))

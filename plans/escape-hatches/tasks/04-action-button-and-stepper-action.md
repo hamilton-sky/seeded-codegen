@@ -79,3 +79,73 @@ needs network, the stepper checkout, /home/claude/.stepper-venv and the browser 
   `/home/claude/playwright-stepper-framework/stepper/tests/unit/test_failure_propagation.py`
 
 ## Answer
+
+## Attempt note
+
+Work started at `8914d988cbf387c21e7383f757effcf7339cc666`. Test-only commit `b890f13`
+(`test(escape-hatches): 04 failing test`: `src/web/pages.test.ts`, `src/web/stepper-site.test.ts`,
+`src/render-golden.test.json`). At that commit the Test command gave 287 tests, 272 pass, 15 fail, all for the
+missing feature: the five golden web tests (the four ticket-01 paths moved), the three new page-config tests,
+the five "registers the actions" tests (no `<app>_action`) and the three new stepper tests. The code is in the
+commit after it. Not resolved, because one Done when is blocked by a bug in ticket 03's backend output, and fixing it
+needs files outside this ticket's `Touches:`.
+
+**What is built (option A, as ticket 01's Answer says):**
+- `web-runtime/web/config.ts`: `ActionConfig = { name; label }` and an optional `actions?: ActionConfig[]` on `ResourceConfig`.
+- `web-runtime/web/detail-page.tsx`: one `Button` per `resource.actions ?? []` in the `PageHeader` actions,
+  `data-testid="<p>-action-<name>"`, `disabled={busy}`, calling `resource.api.counter(id, a.name, {})` inside
+  `act(...)` and showing the returned row. Errors land in `<p>-alert` through `act`.
+- `src/web/render-pages.ts`: `actions: [{ name, label }]` in the page config, only when the resource has actions
+  (label defaults to `label(name)`).
+- `src/web/render-stepper.ts`: per action an `ACTION_<NAME>` Locator (`role="button"`, `name=<label>`, testid css,
+  a description), an `ACTIONS` tuple of `Action(...)`, `Action` in the import and `actions=<T>DetailPage.ACTIONS`
+  on `RESOURCE`, all only for a resource with `get` and actions. A resource without them renders as before.
+- `src/web/stepper-site/base_page.py`: `Action(name, label, button)`, `Resource.actions: tuple = ()`,
+  `DetailPage.ACTIONS`, `click_action(action) -> bool`, and `wait_for_action(action) -> bool`.
+  `click_action` checks the button's css is on the page, then makes one `_interact(action.button, "click")` and
+  returns its result. The presence check keeps the description-driven fuzzy fallback from clicking a different
+  button when the action's button is missing. `wait_for_action` waits until the button is enabled again. Without
+  it, a `values` check that the page already met before the response came back would pass early.
+- `src/web/stepper-site/resource_actions.py`: `CustomAction` (`<app>_action`). It validates resource, detail page,
+  id and action (an unknown action fails listing the known ones), and requires exactly one of `values` /
+  `expect_error`. Then `open_row`, `click_action`, `wait_for_action`. With `expect_error` it checks the alert and
+  that the row is shown as before. With values it fails on an alert, then calls `wait_for_values`. Every failure
+  names `<app>_action` and the `DetailPage.<method>()`. It is registered in `register()`.
+- `src/render-golden.test.json`: 20 hashes changed, exactly the four ticket-01 paths for each of the five specs.
+- `src/fixtures/hooks-action.workflow.json`: `hooks_create` an item, `hooks_action` `archive` with
+  `expect_error: "not implemented"`, then GET over HTTP (200, `archived` false, name and quantity unchanged).
+
+**Proof so far:**
+- `npm run build --silent && node --test "dist/**/*.test.js"`: `# tests 287`, `# pass 287`, `# fail 0`.
+- `rm -rf out/check-eh-04 && npm run build --silent && node dist/backend/build.js src/fixtures/hooks.spec.json
+  out/check-eh-04 --ui hooks` **exits 3**: `GATE FAILED (tsc)`, eight lines of `src/server/item-router.ts(..):
+  error TS2502: 'row' is referenced directly or indirectly in its own type annotation.` So the check block's
+  `&&` chain stops there.
+- Run alone on the files that run wrote, `node trial/stepper.mjs check out/check-eh-04/stepper-site` printed
+  `before: 2174 passed, 3 failed`, `after: 2188 passed, 3 failed`, `stepper check: ok`.
+- `node trial/stepper.mjs run --sandbox out/check-eh-04 src/fixtures/hooks-action.workflow.json` as generated:
+  `0 passed, 1 failed` (`hooks_create: open_new() did not show the new item form`). The gate stopped before
+  `vite build`, so the app has no UI bundle.
+- Diagnostic only, in the gitignored `out/check-eh-04`: renaming the parameter in those eight bindings
+  (`(row: typeof row` -> `(current: typeof row`), then `npm run typecheck` (clean) and `npx vite build`, then the
+  same `run` command printed `hooks-action.workflow: passed`, `1 passed, 0 failed`. The CI summary showed 7/7 steps
+  passed, 0 healed or skipped, `hooks_action` passed. So this ticket's code works once the router compiles.
+
+**Cause (not this ticket's code):** ticket 03's round fix binds each hook to a typed local in
+`src/backend/render-express.ts` (lines 79, 126, 129, 204). It renders the parameter as `row`:
+`const beforeUpdate: (row: typeof row, change: ..., ctx: HookContext) => ... = custom.beforeUpdate;`. Inside that
+function type, `typeof row` refers to the parameter itself, which is TS2502. Every spec whose resource declares
+`afterCreate`, `beforeUpdate`, `afterUpdate` or `beforeDelete` now fails the gate. That includes
+`src/fixtures/hooks.spec.json` and the inventory target in ticket 05. `beforeCreate` is unaffected because it
+binds `(input: typeof body, ...)`. `git diff 8914d98 -- src/backend backend-runtime` is empty, so this
+ticket's changes do not cause it.
+
+**Needed:** rename the parameter in the four rendered function types (for example `(current: typeof row, ...)`,
+`(current: NonNullable<typeof row>, ...)`, `(current: typeof row, before: typeof row, ...)`). That changes
+`src/backend/render-express.ts` and the strings `src/backend/render-express.test.ts` pins (lines 444-447). That is
+two files outside `Touches:` and ticket 03's code, more than the one Extra file allowed. Golden backend hashes
+are not affected (no example spec declares hooks).
+
+**Options:** (1) widen this ticket's `Touches:` with `src/backend/render-express.ts` and
+`src/backend/render-express.test.ts`; (2) send it back to ticket 03 (or add a new ticket) and block 04 on it. With
+the router fixed, 04's three Done when should pass as they are. Nothing else here is left to do.

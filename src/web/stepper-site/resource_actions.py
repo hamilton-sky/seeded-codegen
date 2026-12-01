@@ -619,6 +619,77 @@ class __App__ResourcePages(PageModule):
             except Exception as e:
                 return _failed(step, f"{action}: {e}")
 
+    class CustomAction(GlueAction):
+        """
+        Run a custom action on one row of a resource with its button on the row's page.
+
+        extra: resource, id, action, and exactly one of values ({label or name: value}) or
+        expect_error (true or text). Passes when the page then shows the values; with expect_error,
+        when it shows that error and the row as it was.
+        """
+
+        action_name = "__app___action"
+
+        async def _execute(self, page, step, resolver, context, behaviour=None):
+            action = self.action_name
+            try:
+                from poms.__app__.config import load_settings
+
+                resource, error = _resource(action, step)
+                if error:
+                    return _failed(step, error)
+                if resource.detail_page is None:
+                    return _failed(step, f"{action}: {resource.path} has no detail page")
+                row_id, error = _row_id(action, step)
+                if error:
+                    return _failed(step, error)
+                name = step.extra.get("action")
+                custom = next((a for a in resource.actions if a.name == name), None)
+                if custom is None:
+                    known = ", ".join(a.name for a in resource.actions) or "none"
+                    return _failed(step, f"{action}: {resource.path} has no action {name!r}; known actions: {known}")
+                expected_error = _expect_error(step)
+                if (step.extra.get("values") is None) == (expected_error is None):
+                    return _failed(step, f"{action}: set exactly one of extra.values or extra.expect_error")
+                pairs = []
+                if expected_error is None:
+                    pairs, error = _values(action, step, resource)
+                    if error:
+                        return _failed(step, error)
+
+                settings = load_settings()
+                driver = self._driver(page)
+                pom = self._build_pom(resource.detail_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
+                if not await pom.open_row(row_id):
+                    alert = await pom.alert_text()
+                    return _failed(step, f"{action}: DetailPage.open_row() did not show {resource.singular.lower()} {row_id}"
+                                         + (f"; the page shows: {alert}" if alert else ""))
+                before = await pom.values() or {}
+                if not await pom.click_action(custom):
+                    return _failed(step, f"{action}: DetailPage.click_action() did not act — the {custom.label} button "
+                                         f"({custom.name}) is missing or could not be clicked")
+                if not await pom.wait_for_action(custom):
+                    return _failed(step, f"{action}: DetailPage.wait_for_action() — the {custom.label} button did not "
+                                         f"come back after {custom.name}, so its outcome is not shown")
+                alert = await pom.alert_text()
+                if expected_error is not None:
+                    if alert and _error_matches(expected_error, alert):
+                        if not await pom.wait_for_values(before):
+                            return _failed(step, f"{action}: the error is shown but the row changed; the page shows "
+                                                 f"{await pom.values()}")
+                        return StepResult(step=step, status="passed", output={"error": alert})
+                    return _failed(step, f"{action}: expected {custom.name} to show an error containing "
+                                         f"{expected_error!r}; DetailPage.alert_text() shows {alert or 'no error'}")
+                if alert:
+                    return _failed(step, f"{action}: {custom.name} was refused: {alert}")
+                expected = {f.label: _shown(f, v) for f, v in pairs}
+                if not await pom.wait_for_values(expected):
+                    return _failed(step, f"{action}: DetailPage.wait_for_values() did not see {expected} after "
+                                         f"{custom.name}; the page shows {await pom.values()}")
+                return StepResult(step=step, status="passed")
+            except Exception as e:
+                return _failed(step, f"{action}: {e}")
+
     @classmethod
     def register(cls, registry) -> None:
         cls.register_actions(
@@ -631,4 +702,5 @@ class __App__ResourcePages(PageModule):
             cls.DeleteAction(),
             cls.CounterAction(),
             cls.AssertRowAction(),
+            cls.CustomAction(),
         )

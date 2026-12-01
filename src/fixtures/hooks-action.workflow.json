@@ -1,0 +1,68 @@
+{
+  "name": "hooks — a custom action from the UI",
+  "description": "Against the app generated from src/fixtures/hooks.spec.json with --ui hooks and the stub custom file: create an item in the UI, click its Archive button (the stub answers 501), and check over HTTP that the item is unchanged.",
+  "domain": "web",
+  "steps": [
+    {
+      "action": "hooks_create",
+      "description": "UI: add an item",
+      "extra": {
+        "resource": "items",
+        "values": {
+          "Name": "Crate",
+          "Quantity": 3
+        },
+        "store_id_as": "crate_id"
+      }
+    },
+    {
+      "action": "hooks_action",
+      "description": "UI: Archive is refused by the stub, and the page shows its message",
+      "extra": {
+        "resource": "items",
+        "id": "{{crate_id}}",
+        "action": "archive",
+        "expect_error": "not implemented"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the item after the refused action",
+      "extra": {
+        "method": "GET",
+        "path": "/items/{{crate_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: it is still there",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: not archived",
+      "extra": {
+        "path": "archived",
+        "equals": false
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: with its name",
+      "extra": {
+        "path": "name",
+        "equals": "Crate"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: and its quantity",
+      "extra": {
+        "path": "quantity",
+        "equals": 3
+      }
+    }
+  ]
+}

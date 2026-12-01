@@ -27,6 +27,9 @@ const has = (r: ModelResource, op: string): boolean => (r.operations as string[]
 const hasEdit = (r: ModelResource): boolean => has(r, "get") && editMethod(r) !== null;
 const hasDelete = (r: ModelResource): boolean => has(r, "get") && has(r, "delete");
 const parentOf = (f: ModelField, model: ApiModel): ModelResource => model.resources.find((p) => p.name === f.isRef!.resource)!;
+/** The custom actions shown on the detail page (none without one), each with its button label. */
+const actionsOf = (r: ModelResource): { name: string; label: string }[] =>
+  has(r, "get") ? (r.actions ?? []).map((a) => ({ name: a.name, label: a.label ?? label(a.name) })) : [];
 
 function template(file: string, name: string): string {
   const cap = `${name[0]!.toUpperCase()}${name.slice(1)}`;
@@ -60,6 +63,7 @@ function fieldTuple(f: ModelField, model: ApiModel, locatorName: string, filter 
 export function renderResourcePom(r: ModelResource, model: ApiModel, name: string): string {
   const p = r.path;
   const one = singular(r);
+  const actions = actionsOf(r);
   const out: string[] = [
     `"""`,
     `${name}/pages/${pomModule(r)}.py — the ${r.path} pages of ${name}.`,
@@ -71,6 +75,7 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
     `from __future__ import annotations`,
     ``,
     `from poms.${name}.pages.base_page import ${[
+      ...(actions.length ? ["Action"] : []),
       ...(has(r, "get") && r.counters.length ? ["Counter"] : []),
       ...(has(r, "get") ? ["DetailPage"] : []),
       "Field",
@@ -125,7 +130,7 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
     out.push(
       ``,
       `class ${r.name}DetailPage(DetailPage):`,
-      `    """A ${one}'s page: its values${r.counters.length ? ", counters" : ""}${hasEdit(r) ? ", Edit" : ""}${hasDelete(r) ? ", Delete" : ""}."""`,
+      `    """A ${one}'s page: its values${r.counters.length ? ", counters" : ""}${actions.length ? ", custom actions" : ""}${hasEdit(r) ? ", Edit" : ""}${hasDelete(r) ? ", Delete" : ""}."""`,
       ``,
       `    PATH = ${py(p)}`,
       ``,
@@ -146,6 +151,11 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
         `        COUNTER_${upper(c.action)}_BUTTON = ${locator({ role: "button", name: label(c.action), css: testid(`${p}-counter-${c.action}-button`), description: `the ${label(c.action)} button on a ${one}'s page` })}`,
       );
     }
+    for (const a of actions) {
+      lines.push(
+        `        ACTION_${upper(a.name)} = ${locator({ role: "button", name: a.label, css: testid(`${p}-action-${a.name}`), description: `the ${a.label} button on a ${one}'s page` })}`,
+      );
+    }
     out.push(...(lines.length ? lines : [`        pass`]), ``);
     out.push(
       `    COUNTERS = (`,
@@ -155,6 +165,9 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
       `    )`,
       ``,
     );
+    if (actions.length) {
+      out.push(`    ACTIONS = (`, ...actions.map((a) => `        Action(${py(a.name)}, ${py(a.label)}, Locators.ACTION_${upper(a.name)}),`), `    )`, ``);
+    }
   }
   out.push(
     ``,
@@ -170,6 +183,7 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
     `    filters=(${r.filters.map((f) => `${py(f)}, `).join("")}),`,
     `    paginated=${r.paginate ? "True" : "False"},`,
     `    counters=${has(r, "get") ? `${r.name}DetailPage.COUNTERS` : "()"},`,
+    ...(actions.length ? [`    actions=${r.name}DetailPage.ACTIONS,`] : []),
     `)`,
   );
   return `${out.join("\n")}\n`;

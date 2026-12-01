@@ -9,3 +9,4 @@ ticket number. Never edit or delete another line. Keep it short; a human prunes 
 - (03) `build.js` now refuses (exit 4) to regenerate into a folder from before this feature (no `.codegen-manifest.json`): use a fresh outDir; `npm run accept:regen` takes ~40 s with the network.
 - (03) A hand-written hook may declare fewer parameters than its signature; never render a direct `custom.<hook>(a, b)` call (TS2554) — bind to the typed local first.
 - (03) In regen tests, `snapshot()` uses statSync and throws on a dangling symlink in the folder: snapshot around it (per entry, or the outside folder) instead.
+- (04) A hook bound as `(row: typeof row, ...) = custom.h` is TS2502 (the parameter names itself): generating `src/fixtures/hooks.spec.json` gates exit 3 at 8914d98; a gate that fails before `vite build` leaves no UI bundle, so every stepper UI step then fails at open.

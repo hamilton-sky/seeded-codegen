@@ -23,6 +23,9 @@ export type FieldConfig = {
 
 export type CounterConfig = { action: string; label: string; input: string; inputLabel: string };
 
+/** A custom action (src/server/<n>.custom.ts): `POST /<path>/<id>/<name>`, a button on the detail page. */
+export type ActionConfig = { name: string; label: string };
+
 export type Row = { id: string } & Record<string, unknown>;
 export type Body = Record<string, unknown>;
 
@@ -43,6 +46,8 @@ export type ResourceConfig = {
   filters: string[];
   paginate: { defaultLimit: number; maxLimit: number } | null;
   counters: CounterConfig[];
+  /** The resource's custom actions; absent when it has none. */
+  actions?: ActionConfig[];
   /** Child resources listed on this resource's detail page, and the child's field that refers here. */
   nested: { child: string; field: string }[];
   createSchema: ZodType;
