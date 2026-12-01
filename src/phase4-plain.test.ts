@@ -656,7 +656,9 @@ test("by default the CLI's OAuth token is put back and the session-ingress token
   const onHost = existsSync(OAUTH_TOKEN);
   assert.deepEqual(seen.lists[REMOTE], onHost ? [".oauth_token"] : "ENOENT", `${REMOTE} inside shows the OAuth token (when the host has one) and nothing else`);
   assert.deepEqual(seen.lists["/home/claude/.claude"], onHost ? ["remote"] : "ENOENT", "nothing else of /home/claude/.claude");
-  assert.ok(Array.isArray(seen.lists["/home/claude"]) && (seen.lists["/home/claude"] as string[]).every((e) => e === ".claude"),
+  // /home/claude is there only when the host has the token to reach (a host without /home/claude has nothing to put back).
+  assert.ok(onHost ? Array.isArray(seen.lists["/home/claude"]) && (seen.lists["/home/claude"] as string[]).every((e) => e === ".claude")
+    : seen.lists["/home/claude"] === "ENOENT",
     `only the way to the token is in /home/claude: ${JSON.stringify(seen.lists["/home/claude"])}`);
   assert.ok(!Object.keys(seen.env).includes(SIGN_IN_VAR) && !Object.keys(seen.env).includes(INGRESS_VAR), "neither variable is passed");
 });
@@ -664,12 +666,12 @@ test("by default the CLI's OAuth token is put back and the session-ingress token
 test("--probe prints isolation: ok, makes its TLS request and writes nothing under PHASE4_RUNS", LONG, async () => {
   const tls = await httpsServer();
   const runs = join(temp("p4-plain-probe-"), "runs-not-created");
-  const r = await node(["--probe"], plainEnv({ runs, probeUrl: tls.url, ca: tls.ca, home: fakeHome().dir }));
+  const r = await node(["--probe"], plainEnv({ runs, claude: fakeClaude().path, probeUrl: tls.url, ca: tls.ca, home: fakeHome().dir }));
   assert.equal(r.status, 0, out(r));
   assert.equal(lastLine(r.stdout), "isolation: ok");
   assert.ok(tls.hits() >= 1);
   assert.ok(!existsSync(runs));
-  const bad = await node(["--probe"], plainEnv({ runs, probeUrl: tls.url, home: fakeHome().dir }));
+  const bad = await node(["--probe"], plainEnv({ runs, claude: fakeClaude().path, probeUrl: tls.url, home: fakeHome().dir }));
   assert.equal(bad.status, 1, out(bad));
   assert.ok(!out(bad).includes("isolation: ok"));
 });
@@ -829,7 +831,7 @@ test("a PHASE4_AGENT_MINUTES past Node's longest timer is a usage error: exit 2,
     assert.equal(x.run, null, `${m}: no run.json`);
   }
   const tls = await tlsOk();
-  const r = await node(["--probe"], plainEnv({ runs: runsRoot(), probeUrl: tls.url, ca: tls.ca, home: fakeHome().dir,
+  const r = await node(["--probe"], plainEnv({ runs: runsRoot(), claude: fakeClaude().path, probeUrl: tls.url, ca: tls.ca, home: fakeHome().dir,
     extra: { [SIGN_IN_VAR]: fakeSignIn().file, PHASE4_AGENT_MINUTES: "35791" } }));
   assert.equal(r.status, 0, `35791 minutes fits a timer: ${out(r)}`);
 });
