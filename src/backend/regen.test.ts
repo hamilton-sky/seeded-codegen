@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { applyRegen, KEEP_FILE, MANIFEST_FILE, manifestText, planRegen } from "./regen";
@@ -146,6 +146,100 @@ test("a manifest that is not JSON, not the shape, or unreadable is refused namin
     assert.deepEqual(plan.refused, [MANIFEST_FILE], `${why}: only the manifest is reported`);
     assert.match(message(plan, MANIFEST_FILE), reason, `${why}: the message says why`);
     assert.match(message(plan, MANIFEST_FILE), /fix it or remove it/, `${why}: the message says what to do`);
+  }
+});
+
+// ── The manifest and .codegen-keep themselves: never read or written through a symlink ──────────────────
+
+/** Plans with and without --force: only `name` refused (naming the symlink), applyRegen throws, the app untouched. */
+function assertLinkRefused(dir: string, name: string, what: string): void {
+  const files = readdirSync(dir).filter((n) => n !== name).sort();
+  const entry = (n: string): unknown => (statSync(join(dir, n)).isDirectory() ? snapshot(join(dir, n)) : sha(readFileSync(join(dir, n))));
+  const before = Object.fromEntries(files.map((n) => [n, entry(n)]));
+  for (const force of [false, true]) {
+    const plan = planRegen(dir, NEXT, STUBS, force);
+    assert.deepEqual(plan.refused, [name], `${what}${force ? " with --force" : ""}: only ${name} refused`);
+    assert.match(message(plan, name), /symlink/, `${what}: the message names the symlink`);
+    assert.match(message(plan, name), /fix it or remove it/, `${what}: the message says what to do`);
+    assert.throws(() => applyRegen(dir, plan, NEXT, STUBS), /refused/, `${what}: applyRegen must not run a refused plan`);
+  }
+  assert.ok(lstatSync(join(dir, name)).isSymbolicLink(), `${what}: the link itself left as it is`);
+  assert.deepEqual(Object.fromEntries(files.map((n) => [n, entry(n)])), before, `${what}: nothing in the app written or deleted`);
+}
+
+test("a dangling manifest symlink is refused, even with --force, and nothing is created where it points", () => {
+  const dir = generated();
+  const outside = join(scratch(), "outside");
+  mkdirSync(outside, { recursive: true });
+  rmSync(join(dir, MANIFEST_FILE));
+  symlinkSync(join(outside, "created.json"), join(dir, MANIFEST_FILE));
+  assertLinkRefused(dir, MANIFEST_FILE, "a dangling manifest symlink");
+  assert.deepEqual(readdirSync(outside), [], "nothing created outside the app");
+});
+
+test("a manifest symlink to another app's valid manifest is refused, even with --force, and that manifest is unchanged", () => {
+  const dir = generated();
+  const other = generated();
+  const otherBefore = snapshot(other);
+  rmSync(join(dir, MANIFEST_FILE));
+  symlinkSync(join(other, MANIFEST_FILE), join(dir, MANIFEST_FILE));
+  assertLinkRefused(dir, MANIFEST_FILE, "a manifest symlink to another app's");
+  assert.deepEqual(snapshot(other), otherBefore, "the other app untouched");
+});
+
+test("a .codegen-keep symlink is refused, dangling or not, even with --force", () => {
+  for (const dangling of [true, false]) {
+    const dir = generated();
+    const outside = join(scratch(), "outside");
+    mkdirSync(outside, { recursive: true });
+    if (!dangling) writeFileSync(join(outside, "keep"), "src/shared/note.ts\n");
+    const outsideBefore = snapshot(outside);
+    symlinkSync(join(outside, "keep"), join(dir, KEEP_FILE));
+    assertLinkRefused(dir, KEEP_FILE, `a ${dangling ? "dangling " : ""}.codegen-keep symlink`);
+    assert.deepEqual(snapshot(outside), outsideBefore, "nothing outside the app created or changed");
+  }
+});
+
+test("applyRegen writes the manifest without following a symlink put in its place after planning", () => {
+  const dir = generated();
+  const outside = join(scratch(), "outside");
+  mkdirSync(outside, { recursive: true });
+  const plan = planRegen(dir, NEXT, STUBS, false);
+  assert.deepEqual(plan.refused, []);
+  rmSync(join(dir, MANIFEST_FILE));
+  symlinkSync(join(outside, "created.json"), join(dir, MANIFEST_FILE));
+  applyRegen(dir, plan, NEXT, STUBS);
+  assert.deepEqual(readdirSync(outside), [], "nothing created outside the app");
+  assert.ok(lstatSync(join(dir, MANIFEST_FILE)).isFile(), "the manifest is a regular file in the app");
+  assert.deepEqual(readManifestFiles(dir), Object.fromEntries([...NEXT].map(([p, t]) => [p, sha(t)]).sort(([a], [b]) => (a! < b! ? -1 : 1))));
+  assert.deepEqual(readdirSync(dir).filter((n) => n.startsWith(MANIFEST_FILE)), [MANIFEST_FILE], "no temporary file left behind");
+});
+
+// ── An apply that stops halfway ─────────────────────────────────────────────────────────────────────────
+
+test("an apply that stops after writing says files were written, records them, and the same run again finishes", () => {
+  for (const first of [true, false]) {
+    const dir = first ? join(scratch(), "app") : generated();
+    const files = new Map([...(first ? OLD : NEXT), ["src/shared/new.ts", "// new\n"]]);
+    const stubs = new Map([...STUBS, ["src/server/other.custom.ts", "// other stub\n"]]);
+    if (!first) rmSync(join(dir, STUB));
+    const plan = planRegen(dir, files, stubs, false);
+    assert.deepEqual(plan.refused, []);
+    assert.deepEqual(plan.stubs, [STUB, "src/server/other.custom.ts"]);
+    put(dir, { [STUB]: "// mine, written after planning\n" });
+    assert.throws(() => applyRegen(dir, plan, files, stubs), (e: Error) => {
+      assert.match(e.message, new RegExp(STUB.replace(/[.]/g, "\\.")), "names the path that stopped it");
+      assert.match(e.message, /already written/, "says some files were written");
+      assert.match(e.message, /again/, "says how to finish");
+      return true;
+    });
+    assert.equal(read(dir, STUB), "// mine, written after planning\n", "the person's file kept");
+    const again = planRegen(dir, files, stubs, false);
+    assert.deepEqual(again.refused, [], `${first ? "first run" : "regeneration"}: the same run again refuses nothing`);
+    applyRegen(dir, again, files, stubs);
+    for (const [p, t] of files) assert.equal(read(dir, p), t);
+    assert.equal(read(dir, "src/server/other.custom.ts"), "// other stub\n");
+    assert.deepEqual(readManifestFiles(dir), Object.fromEntries([...files].map(([p, t]) => [p, sha(t)]).sort(([a], [b]) => (a! < b! ? -1 : 1))));
   }
 });
 
