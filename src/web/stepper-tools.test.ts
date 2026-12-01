@@ -8,8 +8,11 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { readBook, StepperUnavailable, UnknownChapter, validateWorkflows } from "./stepper-tools";
 
+/** Where the tests' own folders go: read once, as the tests point TMPDIR elsewhere while the code under test runs. */
+const SCRATCH_BASE = tmpdir();
+
 function scratch(): string {
-  const d = mkdtempSync(join(tmpdir(), "stepper-tools-test-"));
+  const d = mkdtempSync(join(SCRATCH_BASE, "stepper-tools-test-"));
   process.on("exit", () => rmSync(d, { recursive: true, force: true }));
   return d;
 }

@@ -1,7 +1,7 @@
 # Validate and read the book through the stepper's own CLI, and refuse an invalid workflow in `run`
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01
 Test first: yes
 Level: 3
@@ -82,3 +82,97 @@ needs the stepper checkout on main 491814f or later and /home/claude/.stepper-ve
 - `trial/phase4/judge.mjs` `renderReference()` (read-only here)
 
 ## Answer
+
+Work started at 6226143e93707a459823cec8544d6668fa55a904. Test-only commit: 7a390d8.
+
+**Built**
+
+- `src/web/stepper-tools.ts` (new): `validateWorkflows({ siteDir?, workflows, stepperDir?, python? })` ->
+  `{ reports: { path, ok, errors, warnings }[] }`, `readBook({ siteDir?, chapters, stepperDir?, python? })` ->
+  `{ chapter, text }[]`, and the classes `StepperUnavailable` and `UnknownChapter`. Also exported for `run` and for
+  ticket 04: `validateIn(dir, workflows, python)` (the same call and parser, in a folder as it is, no copy),
+  `parseValidateJson(stdout, paths)`, `checkCheckout(dir)`, `HTTP_DOMAIN`, `DEFAULT_STEPPER_DIR`, `DEFAULT_PYTHON`.
+  Each public call makes a `mkdtemp` copy of `STEPPER_DIR` under `os.tmpdir()` without `.git`, `__pycache__` and
+  `stepper/reports`, copies the site's `poms/` and `stepper/` files in (refusing symlinks and any file the checkout
+  already has), runs `python stepper/main.py validate --json <abs paths>` or `book <chapter>` (one call per chapter,
+  same copy) and removes the copy in a `finally`. A process `exit` hook also kills a live child and removes a live copy,
+  so a signal handler that calls `process.exit` (as `trial/stepper.mjs`'s do) leaves nothing behind.
+- `trial/stepper.mjs`: new subcommands `validate` and `book` (`--site <dir>` or `--spec <f> --name <n>`, in any
+  order; `--spec` checks the name with `uiNameErrors` and the spec with `validateApiSpec`, then renders `stepper-site/`
+  with the compiled `buildApiModel`/`renderWeb` into its own temp folder, removed afterwards). `run` calls
+  `refuseInvalid()` right after `install()` and before the first `startApp()`: any invalid workflow (or a validator
+  that cannot run) is a UsageError, exit 2, with `tidy()` removing the install. `judge()` takes the file's step count
+  and names `step <i> of <n> "<description>"`; "`<k> failed of <n> steps`" uses the file's count too. The compiled
+  modules are loaded lazily (`compiled()`), so `install`/`remove`/`check` still need no build. Header comment updated,
+  including that `check` fails `test_layout_pinned.py` on the new main and is unused.
+- `src/fixtures/bad-param.workflow.json` (new): one `hooks_create` step with `store_ide_as`.
+- `src/web/stepper-tools.test.ts` (new, 11 cases) and `src/stepper-mjs.test.ts` (7 new cases; the two existing
+  fake Pythons now answer `validate --json` with "all valid" through a shared `VALIDATE_ALL_OK` snippet, since `run`
+  now calls the validator first).
+
+**Proof** (all run after the last edit)
+
+- Unit tests: `npm run build --silent && node --test dist/web/stepper-tools.test.js dist/stepper-mjs.test.js` ->
+  `# tests 31, # pass 31, # fail 0` (11 stepper-tools cases, 20 stepper.mjs cases of which 7 new). At the test-only
+  commit 7a390d8 the build failed on the missing `./stepper-tools` module, and the emitted `dist/stepper-mjs.test.js`
+  failed exactly the 7 new cases (unknown subcommand `validate`/`book` exit 2; run not refusing; the old verdict
+  `1 failed of 2 steps; first: http_assert_status failed ...`), the 13 existing ones passing. The whole Test command:
+  left to the conductor's gate.
+- `node trial/stepper.mjs validate --spec targets/inventory/spec.json --name inventory .../inventory_archive.json
+  .../inventory_stock.json` on 44b0d51 -> `inventory_archive: valid`, `inventory_stock: valid`, `2 valid, 0 invalid`,
+  exit 0.
+- `node trial/stepper.mjs validate --spec src/fixtures/hooks.spec.json --name hooks src/fixtures/bad-param.workflow.json`
+  -> `bad-param.workflow: invalid` / `  steps[0].extra.store_ide_as unknown_param: hooks_create has no param
+  'store_ide_as' — did you mean 'store_id_as'?; fix: use 'store_id_as'; see block/hooks_create` / `0 valid, 1 invalid`,
+  exit 1.
+- `node trial/stepper.mjs book --spec targets/inventory/spec.json --name inventory site/inventory` -> `# Site: inventory`
+  and the block tables; `grep -c inventory_create` -> 1, exit 0.
+- Extra: `node --test plans/trial-run-2/acceptance/story_2_...test.mjs` (TMPDIR in the scratchpad) -> `# tests 18,
+  # pass 18, # fail 0`, including validate/book refusing an old layout, run refusing an invalid workflow before any app
+  with the install removed, and the `step 2 of 4` verdict against the real stepper. Afterwards: the stepper checkout
+  still 44b0d51 with only its pre-existing `?? stepper/sites/db/`, no `out/stepper-installed.json`, the TMPDIR empty.
+- Extra, `run` now validating first: `npm run accept:ui --silent` -> `accept:ui: 6 workflows passed, 0 failed,
+  68 screenshots`, exit 0; the stepper checkout's status unchanged afterwards.
+
+**Decisions**
+
+- Exit codes in `trial/stepper.mjs validate`/`book`: every error from stepper-tools (StepperUnavailable,
+  UnknownChapter, a site file colliding with the checkout, a missing workflow) becomes exit 2, because validate's 1
+  means "some workflow is invalid".
+- `run` refuses with exit 2 also when the validator itself cannot run (`refusing to run: could not validate the
+  workflows on <STEPPER_DIR>: ...`): a run that cannot be checked first is not started. The first line is as the spec
+  says; the lines after it list every invalid workflow with all its errors.
+- `run` validates with `validateIn()` in its own install (the real checkout, or the sandbox with `--sandbox`), as the
+  spec's Design says; the refusal line names `STEPPER_DIR` in both cases, as § Interfaces writes it.
+- `validateIn` cross-checks the exit code against the reports (exit 1 exactly when some report is not ok) and accepts
+  only 0 and 1; anything else, including a shape that is not `{ok, errors, warnings}`, is StepperUnavailable naming
+  the command, the folder and the last 10 output lines. A path given twice is sent once (the stepper keys its map by
+  path, and one unique path makes it print a single report) and its report is returned twice.
+- `readBook` refuses a chapter that is empty or starts with `-` (argparse would read it as an option, `--help` exits
+  0), and recognises an unknown chapter by the stepper's `error: no chapter ...` line on stderr with exit 1; the text is
+  stdout with its trailing newlines cut, so `book` prints the chapters joined by one blank line.
+- Validate prints an invalid workflow's warnings after its errors (as `  warning ...`), in addition to what § Interfaces
+  lists; a valid workflow prints only warnings.
+- An issue with an empty `path` (the stepper's `not_json`) prints as `  not_json: ...` rather than with a stray space.
+
+**Shortcuts taken**
+
+- Unknown-chapter detection matches the stepper's message text (`error: no chapter '...'`). If the stepper rewords it,
+  an unknown chapter becomes StepperUnavailable (still exit 2, still naming the output), not UnknownChapter. Worth a
+  structured signal only if the stepper grows a `book --json`.
+- Each call copies the whole checkout (about 9.5 MB without `.git`). Fine for a handful of calls per build; worth a
+  shared read-only copy only if ticket 04/05 start validating many times per second.
+
+**For later tickets**
+
+- 04: import `validateWorkflows`/`readBook`/`StepperUnavailable`/`UnknownChapter` from `src/web/stepper-tools.ts`
+  (same folder as `render.ts`). Both are async. A site to validate checks against must be a folder with `poms/` and/or
+  `stepper/` (the `stepper-site/` folder of `renderWeb`'s output written somewhere). `checkCheckout()` throws
+  StepperUnavailable for a missing or pre-491814f `STEPPER_DIR`. `src/phase4-driver.test.ts`'s and
+  `src/phase4-judge.test.ts`'s fake checkouts have no `stepper/main.py`; a seeded runner reading the book through these
+  functions needs a fake Python that answers `stepper/main.py book <chapter>` (see the fakes in
+  `src/web/stepper-tools.test.ts`).
+- 05: `node trial/stepper.mjs validate --spec <spec> --name <t> <wf>...` gives the per-target line to count; exit 1
+  means some invalid, 2 means it could not run.
+- Any test that drives the real `trial/stepper.mjs run` with a fake STEPPER_PYTHON must now answer
+  `stepper/main.py validate --json <paths>` first (one report for one path, a map by path for several).
