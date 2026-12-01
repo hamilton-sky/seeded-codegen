@@ -434,6 +434,19 @@ function inOrder(text: string, ...parts: string[]): void {
   }
 }
 
+/**
+ * Each hook export is first bound to its full § Interfaces function type, then called through that binding: a
+ * hand-written hook declared with fewer parameters is assignable to the signature, but calling the export
+ * directly with every argument would not compile (TS2554).
+ */
+const BIND = {
+  beforeCreate: "const beforeCreate: (input: typeof body, ctx: HookContext) => Promise<typeof body> = custom.beforeCreate;",
+  afterCreate: "const afterCreate: (row: NonNullable<typeof row>, ctx: HookContext) => Promise<void> = custom.afterCreate;",
+  beforeUpdate: (input: string): string => `const beforeUpdate: (row: typeof row, change: Change<${input}>, ctx: HookContext) => Promise<void> = custom.beforeUpdate;`,
+  afterUpdate: "const afterUpdate: (row: typeof row, before: typeof row, ctx: HookContext) => Promise<void> = custom.afterUpdate;",
+  beforeDelete: "const beforeDelete: (row: typeof row, ctx: HookContext) => Promise<void> = custom.beforeDelete;",
+};
+
 test("a resource with hooks or actions imports its custom file and the hooks runtime, and builds one ctx", () => {
   for (const extra of [{ hooks: ["afterCreate"] }, { actions: [{ name: "archive" }] }]) {
     const { text } = hooked(extra);
@@ -448,7 +461,7 @@ test("a resource with hooks or actions imports its custom file and the hooks run
 test("beforeCreate gets the parsed input and its result is inserted; afterCreate gets the stored row", () => {
   const { text } = hooked({ hooks: ["beforeCreate", "afterCreate"] });
   const post = route(text, "post", "/");
-  inOrder(post, "validate(createBookSchema, req.body)", "await custom.beforeCreate(", "ctx)", "db.insert(schema.books).values(", "await custom.afterCreate(", "res.status(201).json(");
+  inOrder(post, "const body = validate(createBookSchema, req.body);", BIND.beforeCreate, "const input = await beforeCreate(body, ctx);", "db.insert(schema.books).values(input)", BIND.afterCreate, `await afterCreate(found(row, "Book"), ctx);`, "res.status(201).json(");
   const only = route(hooked({ hooks: ["afterCreate"] }).text, "post", "/");
   assert.ok(!only.includes("beforeCreate"), "an undeclared hook is never called");
 });
@@ -456,18 +469,18 @@ test("beforeCreate gets the parsed input and its result is inserted; afterCreate
 test("PATCH and PUT call beforeUpdate with the change before the write and afterUpdate with the stored row and the row before", () => {
   const { text } = hooked({ hooks: ["beforeUpdate", "afterUpdate"] });
   const patch = route(text, "patch", "/:id");
-  inOrder(patch, "await loadBook(req.params.id)", "validate(updateBookSchema, req.body)", `await custom.beforeUpdate(row, { op: "update", input: body }, ctx);`, "db.update(", "await custom.afterUpdate(", ", row, ctx);");
+  inOrder(patch, "const row = await loadBook(req.params.id);", "const body = validate(updateBookSchema, req.body);", BIND.beforeUpdate("typeof body"), `await beforeUpdate(row, { op: "update", input: body }, ctx);`, "db.update(", "const stored = found(updated, \"Book\");", BIND.afterUpdate, "await afterUpdate(stored, row, ctx);");
   const put = route(text, "put", "/:id");
-  inOrder(put, "await loadBook(req.params.id)", "validate(replaceBookSchema, req.body)", `await custom.beforeUpdate(row, { op: "replace", input: body }, ctx);`, "db.update(", "await custom.afterUpdate(", ", row, ctx);");
+  inOrder(put, "const row = await loadBook(req.params.id);", "const body = validate(replaceBookSchema, req.body);", BIND.beforeUpdate("typeof body"), `await beforeUpdate(row, { op: "replace", input: body }, ctx);`, "db.update(", "const stored = found(replaced, \"Book\");", BIND.afterUpdate, "await afterUpdate(stored, row, ctx);");
   // beforeUpdate runs even for an empty PATCH body; afterUpdate only after a write.
-  assert.ok(patch.indexOf("custom.beforeUpdate") < patch.indexOf("Object.keys(body).length === 0"), patch);
-  assert.ok(patch.indexOf("custom.afterUpdate") > patch.indexOf("db.update("), patch);
+  assert.ok(patch.indexOf("await beforeUpdate(") < patch.indexOf("Object.keys(body).length === 0"), patch);
+  assert.ok(patch.indexOf("await afterUpdate(") > patch.indexOf("db.update("), patch);
 });
 
 test("a counter calls beforeUpdate with { op: \"counter\", action, delta } after the input is read and afterUpdate after the write", () => {
   const { text } = hooked({ hooks: ["beforeUpdate", "afterUpdate"] });
   const lend = route(text, "post", "/:id/lend");
-  inOrder(lend, "await loadBook(req.params.id)", `integerInput(req.body, "by")`, `await custom.beforeUpdate(row, { op: "counter", action: "lend", delta }, ctx);`, "db", ".update(schema.books)", "if (!", "await custom.afterUpdate(", ", row, ctx);", "res.json(");
+  inOrder(lend, "const row = await loadBook(req.params.id);", `integerInput(req.body, "by")`, BIND.beforeUpdate("never"), `await beforeUpdate(row, { op: "counter", action: "lend", delta }, ctx);`, "db", ".update(schema.books)", "if (!", BIND.afterUpdate, "await afterUpdate(updated, row, ctx);", "res.json(updated);");
   assert.equal((lend.match(/\.update\(/g) ?? []).length, 1, "still exactly one UPDATE");
 });
 
@@ -476,12 +489,13 @@ test("only declared update hooks are called", () => {
   assert.ok(!before.includes("afterUpdate"), before);
   const after = hooked({ hooks: ["afterUpdate"] }).text;
   assert.ok(!after.includes("beforeUpdate"), after);
-  assert.equal((after.match(/custom\.afterUpdate\(/g) ?? []).length, 3, "PATCH, PUT and the counter");
+  assert.equal(after.split(BIND.afterUpdate).length - 1, 3, "PATCH, PUT and the counter bind afterUpdate");
+  assert.equal((after.match(/await afterUpdate\(/g) ?? []).length, 3, "PATCH, PUT and the counter call it");
 });
 
 test("DELETE loads the row and calls beforeDelete before the delete only when beforeDelete is declared", () => {
   const del = route(hooked({ hooks: ["beforeDelete"] }).text, "delete", "/:id");
-  inOrder(del, "await loadBook(req.params.id)", "await custom.beforeDelete(row, ctx);", "db.delete(");
+  inOrder(del, "const row = await loadBook(req.params.id);", BIND.beforeDelete, "await beforeDelete(row, ctx);", "db.delete(");
   const plain = route(hooked({ hooks: ["afterCreate"] }).text, "delete", "/:id");
   assert.ok(!plain.includes("loadBook") && !plain.includes("custom."), plain);
 });
@@ -493,7 +507,7 @@ test("DELETE with beforeDelete on a resource with no other /:id route still defi
   const model = buildApiModel(spec);
   const text = renderRouter(resource(model, "Tag"), model);
   assert.ok(text.includes("const loadTag = async (id: string) =>"), text);
-  inOrder(route(text, "delete", "/:id"), "await loadTag(req.params.id)", "custom.beforeDelete(");
+  inOrder(route(text, "delete", "/:id"), "const row = await loadTag(req.params.id);", BIND.beforeDelete, "await beforeDelete(row, ctx);");
 });
 
 test("one POST /:id/<name> route per action, through the runtime's actionRoute with the loader", () => {
@@ -503,6 +517,26 @@ test("one POST /:id/<name> route per action, through the runtime's actionRoute w
   assert.ok(text.includes(`router.post("/:id/mark-done", actionRoute(loadBook, custom.markDone, ctx));`), text);
   assert.match(text, /import \{[^}]*\bactionRoute\b[^}]*\} from "\.\/hooks\.ts";/, text);
   assert.ok(!hooked({ hooks: ["afterCreate"] }).text.includes("actionRoute"), "no action, no actionRoute");
+});
+
+test("all five hooks: every call goes through a binding to its full signature, never straight to the export", () => {
+  const { text } = hooked({ hooks: [...HOOK_NAMES] });
+  assert.match(text, /import \{[^}]*\btype Change\b[^}]*\btype HookContext\b[^}]*\} from "\.\/hooks\.ts";/, text);
+  assert.ok(!/custom\.\w+\(/.test(text), `no hook export is called directly:\n${text}`);
+  inOrder(route(text, "post", "/"), BIND.beforeCreate, "const input = await beforeCreate(body, ctx);", BIND.afterCreate, `await afterCreate(found(row, "Book"), ctx);`);
+  for (const [method, path] of [["patch", "/:id"], ["put", "/:id"]] as const) {
+    inOrder(route(text, method, path), BIND.beforeUpdate("typeof body"), "await beforeUpdate(row, ", BIND.afterUpdate, "await afterUpdate(stored, row, ctx);");
+  }
+  inOrder(route(text, "post", "/:id/lend"), BIND.beforeUpdate("never"), "await beforeUpdate(row, ", BIND.afterUpdate, "await afterUpdate(updated, row, ctx);");
+  inOrder(route(text, "delete", "/:id"), BIND.beforeDelete, "await beforeDelete(row, ctx);");
+  // Each binding names the export it checks, once per route that calls it.
+  assert.equal(text.split("= custom.beforeCreate;").length - 1, 1);
+  assert.equal(text.split("= custom.afterCreate;").length - 1, 1);
+  assert.equal(text.split("= custom.beforeUpdate;").length - 1, 3);
+  assert.equal(text.split("= custom.afterUpdate;").length - 1, 3);
+  assert.equal(text.split("= custom.beforeDelete;").length - 1, 1);
+  // Without beforeUpdate, Change is not imported (it would be unused).
+  assert.ok(!hooked({ hooks: ["afterUpdate", "beforeDelete"] }).text.includes("Change"));
 });
 
 test("a router with hooks and actions renders the same twice", () => {
