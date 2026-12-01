@@ -209,3 +209,7 @@ that spec.md § Interfaces does not list. That is a security and spend call, so 
 
 Nothing in the code depends on which option is chosen beyond the list of files put back or variables passed. A
 next attempt starts from the committed runner.
+
+## Consulted (user)
+
+2026-12-01 12:17 UTC, the user chose **A**: reuse this session's sign-in. Put back, read-only, exactly the one file under `/home/claude` the CLI needs to sign in (the way the CA files are put back), and nothing else from `/home/claude`. Name that file in spec.md § Interfaces ("Reachable paths") and in this ticket, and keep everything else in the isolation as it is. B (a separate token) and C (a hide list) are not used. The ENV allowlist and the acceptance helpers stay unchanged.
