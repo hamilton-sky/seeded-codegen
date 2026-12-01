@@ -1,7 +1,7 @@
 # Generate the stepper page objects, glue actions and a smoke workflow for each app
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 02, 03
 Test first: yes
 Level: 2
@@ -171,3 +171,7 @@ it created to `out/stepper-run/artifacts/<site>/` before removing (also on SIGIN
 - Ticket 06: `trial/stepper.mjs run` now moves `stepper/sites/<site>/artifacts/` out of any site folder it
   installed. A workflow outside `sites/` (as targets' will be) writes to `stepper/sites/shared/artifacts/`, which is
   the stepper's own, gitignored folder.
+
+## Review findings (round 1, footprint check)
+
+the build changed paths outside the ticket's `Touches:` line (src/web/): trial/stepper.mjs. tickets run side by side because their Touches do not overlap, so change only what Touches names. if the ticket cannot be done inside it, say so in the Answer and stop: the plan has to change, not the footprint. one file the ticket truly needs (a test that pins the old behaviour, a generator) may be named in the Answer as `Extra file: <path> - <why>`, when it is the only one
