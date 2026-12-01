@@ -1,7 +1,7 @@
 # Validate and read the book through the stepper's own CLI, and refuse an invalid workflow in `run`
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: 01
 Test first: yes
 Level: 3

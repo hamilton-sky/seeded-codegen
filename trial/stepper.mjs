@@ -1,15 +1,11 @@
 // Installs stepper parts (a generated app's stepper-site/) into a stepper checkout, runs workflows or the
-// stepper's unit suite there, and removes exactly what it installed; validates workflows and reads the stepper's book
-// with a site installed in a throw-away copy. The http domain the workflows use ships with the stepper itself
-// (stepper/domains/http/, playwright-stepper-framework main since 491814f). validate, book and run need
-// `npm run build` first: they use the compiled dist/web/stepper-tools.js (and validate/book --spec the renderer).
+// stepper's unit suite there, and removes exactly what it installed. The http domain the workflows use ships with
+// the stepper itself (stepper/domains/http/, playwright-stepper-framework main since 491814f).
 //
 // usage: node trial/stepper.mjs install <src>...
 //        node trial/stepper.mjs remove
 //        node trial/stepper.mjs check <src>...
 //        node trial/stepper.mjs run [--sandbox] [--site <dir>] <appDir> <workflow.json>...
-//        node trial/stepper.mjs validate (--site <dir> | --spec <spec.json> --name <name>) <workflow.json>...
-//        node trial/stepper.mjs book     (--site <dir> | --spec <spec.json> --name <name>) <chapter>...
 //
 // env:   STEPPER_DIR              the stepper checkout (default /home/claude/playwright-stepper-framework)
 //        STEPPER_PYTHON           its Python (default /home/claude/.stepper-venv/bin/python)
@@ -31,35 +27,17 @@
 // were: what the run added moves to out/stepper-run/reports/, and a summary file it rewrote gets its old bytes.
 //
 // check: the unit suite before and after installing; "stepper check: ok" when the installed tests ran and
-// passed and no test fails after that did not fail before. Exit 0 ok, 1 not. Unused: on main 491814f or later every
-// install fails the stepper's own stepper/tests/unit/test_layout_pinned.py, which pins the set of components, so
-// check reports failures for any site. It is left as it was.
-// run:   installs, then validates every workflow there with the stepper's `validate --json` before starting any app.
-// Any invalid: exit 2, first line "refusing to run: <stem> does not validate on <STEPPER_DIR>: <path> <code>: <message>",
-// nothing started, the install removed. Then per workflow a fresh `npm start` of <appDir> on a free port,
-// `stepper/main.py run <workflow> --heal 0`, and a judgement of its CI summary: every step passed, none failed, healed
-// or skipped. Prints "<workflow>: passed" or "<workflow>: failed (<why>)" each and "<P> passed, <F> failed" last; exit
-// 1 when any failed. <why> names the first step that did not pass: `<k> failed of <n> steps; first: step <i> of <n>
-// "<description>" <action> <status> (<error>); log <file>`, <n> the workflow file's step count. Exit 2 on a usage or
-// input error.
-// validate: per workflow, in the order given, "<stem>: valid" and each warning as "  warning <path> <code>: <message>",
-// or "<stem>: invalid" and each error as "  <path> <code>: <message>[; fix: <fix>][; see <see>]" (then its warnings);
-// last "<V> valid, <I> invalid". Exit 0 when none is invalid, 1 otherwise.
-// book:  each chapter in turn, separated by a blank line.
-// validate and book work in their own mkdtemp copy of STEPPER_DIR (without .git, __pycache__, stepper/reports), with
-// the site copied in: --site <dir> (a folder holding poms/ and stepper/), or --spec/--name, the site rendered from that
-// spec with the compiled buildApiModel and renderWeb as the judge renders its reference. They never write STEPPER_DIR,
-// out/stepper-sandbox/ or the install manifest. Exit 2 on a usage error, an unknown chapter (the stepper's suggestion
-// passed on), a STEPPER_DIR without stepper/domains/http/register.py, or a stepper that could not run or gave no JSON
-// (the message names the command and its last output lines).
+// passed and no test fails after that did not fail before. Exit 0 ok, 1 not.
+// run:   per workflow a fresh `npm start` of <appDir> on a free port, `stepper/main.py run <workflow> --heal 0`,
+// and a judgement of its CI summary: every step passed, none failed, healed or skipped. Prints
+// "<workflow>: passed" or "<workflow>: failed (<why>)" each and "<P> passed, <F> failed" last; exit 1 when
+// any failed. Exit 2 on a usage or input error.
 import { spawn } from "node:child_process";
-import { createRequire } from "node:module";
 import {
   constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync,
-  mkdtempSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync,
+  rmdirSync, rmSync, statSync, unlinkSync, writeFileSync,
 } from "node:fs";
 import net from "node:net";
-import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -77,13 +55,6 @@ const WORKFLOW_MS = 15 * 60_000;
 const SUITE_MS = 20 * 60_000;
 
 class UsageError extends Error {}
-
-/** A compiled module of this repo (dist/), loaded on first use: install, remove and check need no build. */
-function compiled(rel) {
-  const file = join(repo, "dist", rel);
-  if (!existsSync(file)) throw new UsageError(`${relative(process.cwd(), file)} is missing; run npm run build first`);
-  return createRequire(import.meta.url)(file);
-}
 
 // ── Children and signals ──────────────────────────────────────────────────────
 
@@ -416,21 +387,18 @@ async function startApp(appDir, logFile) {
   return { base, stop };
 }
 
-/** The verdict on one CI summary: "" when every step passed, else why not. n is the workflow file's step count. */
-function judge(summary, code, n) {
+/** The verdict on one CI summary: "" when every step passed, else why not. */
+function judge(summary, code) {
   if (!summary) return `exit ${code}, no CI summary was written`;
   const { total_steps: total, passed, failed, healed, skipped } = summary;
   if (![total, passed, failed, healed, skipped].every(Number.isInteger)) return "the CI summary is missing its counts";
   if (total > 0 && passed === total && failed === 0 && healed === 0 && skipped === 0 && code === 0) return "";
   const counts = [failed && `${failed} failed`, healed && `${healed} healed`, skipped && `${skipped} skipped`]
     .filter(Boolean).join(", ");
-  const steps = Array.isArray(summary.steps) ? summary.steps : [];
-  const at = steps.findIndex((s) => s?.status !== "passed");
-  const first = steps[at];
-  const detail = first ? `; first: step ${at + 1} of ${n} "${String(first.description ?? "").split("\n")[0]}" ${first.action} ${first.status}`
-    + `${first.error ? ` (${String(first.error).split("\n")[0].slice(0, 300)})` : ""}` : "";
+  const first = (summary.steps ?? []).find((s) => s.status !== "passed");
+  const detail = first ? `; first: ${first.action} ${first.status}${first.error ? ` (${String(first.error).split("\n")[0].slice(0, 300)})` : ""}` : "";
   if (total === 0) return "the workflow has no steps";
-  return `${counts || `exit ${code}`} of ${n} steps${detail}`;
+  return `${counts || `exit ${code}`} of ${total} steps${detail}`;
 }
 
 /** The site NAME from appDir/stepper-site/poms/<name>/, or null when there is none. */
@@ -461,12 +429,9 @@ async function runWorkflows(args) {
   const appDir = resolve(appArg);
   if (!existsSync(join(appDir, "package.json"))) throw new UsageError(`${appArg} has no package.json, so it is not an app to start`);
   const workflows = workflowArgs.map((w) => resolve(w));
-  const stepCounts = new Map();   // workflow -> the file's step count
   for (const [i, w] of workflows.entries()) {
     if (!existsSync(w) || !statSync(w).isFile()) throw new UsageError(`${workflowArgs[i]} is not a file`);
-    let parsed;
-    try { parsed = JSON.parse(readFileSync(w, "utf8")); } catch (e) { throw new UsageError(`${workflowArgs[i]} is not valid JSON: ${e.message}`); }
-    stepCounts.set(w, Array.isArray(parsed?.steps) ? parsed.steps.length : 0);
+    try { JSON.parse(readFileSync(w, "utf8")); } catch (e) { throw new UsageError(`${workflowArgs[i]} is not valid JSON: ${e.message}`); }
   }
   if (siteArg !== null && !isDir(resolve(siteArg))) throw new UsageError(`--site ${siteArg} is not a folder`);
   const siteDir = siteArg !== null ? resolve(siteArg) : join(appDir, "stepper-site");
@@ -552,7 +517,6 @@ async function runWorkflows(args) {
   let passed = 0;
   let failed = 0;
   try {
-    await refuseInvalid(target, workflows);
     for (const [i, wf] of workflows.entries()) {
       const label = basename(wf).replace(/\.json$/, "");
       const stem = `${String(i + 1).padStart(2, "0")}-${label}`;
@@ -569,7 +533,7 @@ async function runWorkflows(args) {
           if (existsSync(ciFile)) {
             try { summary = JSON.parse(readFileSync(ciFile, "utf8")); } catch { summary = null; }
           }
-          why = r.timedOut ? `timed out after ${WORKFLOW_MS / 60_000} minutes` : judge(summary, r.code, stepCounts.get(wf));
+          why = r.timedOut ? `timed out after ${WORKFLOW_MS / 60_000} minutes` : judge(summary, r.code);
           if (why) why += `; log ${relative(process.cwd(), join(runDir, `${stem}.log`))}`;
         } finally {
           app.stop();
@@ -585,126 +549,6 @@ async function runWorkflows(args) {
   }
   console.log(`${passed} passed, ${failed} failed`);
   return failed ? 1 : 0;
-}
-
-/** One issue as validate prints it, without the indent. */
-const issueLine = (i) => `${i.path ? `${i.path} ` : ""}${i.code}: ${i.message}${i.fix ? `; fix: ${i.fix}` : ""}${i.see ? `; see ${i.see}` : ""}`;
-const stemOf = (wf) => basename(wf).replace(/\.json$/, "");
-
-/**
- * Validates the workflows in target, where run installed the site, with the stepper's own validator; throws a
- * UsageError (exit 2) naming the first invalid workflow and its first error, or that the validator could not run.
- */
-async function refuseInvalid(target, workflows) {
-  const { validateIn, StepperUnavailable } = compiled(join("web", "stepper-tools.js"));
-  let reports;
-  try {
-    reports = await validateIn(target, workflows, PYTHON);
-  } catch (e) {
-    if (e instanceof StepperUnavailable) throw new UsageError(`refusing to run: could not validate the workflows on ${STEPPER_DIR}: ${e.message}`);
-    throw e;
-  }
-  const bad = reports.filter((r) => !r.ok);
-  if (!bad.length) return;
-  const first = bad[0];
-  const lines = [`refusing to run: ${stemOf(first.path)} does not validate on ${STEPPER_DIR}: `
-    + `${first.errors[0] ? `${first.errors[0].path} ${first.errors[0].code}: ${first.errors[0].message}` : "no error was given"}`];
-  for (const r of bad) {
-    lines.push(`${stemOf(r.path)}: invalid`);
-    for (const i of r.errors) lines.push(`  ${issueLine(i)}`);
-  }
-  throw new UsageError(lines.join("\n"));
-}
-
-// ── validate / book ───────────────────────────────────────────────────────────
-
-const SITE_USAGE = "(--site <dir> | --spec <spec.json> --name <name>)";
-const VALIDATE_USAGE = `usage: node trial/stepper.mjs validate ${SITE_USAGE} <workflow.json>...`;
-const BOOK_USAGE = `usage: node trial/stepper.mjs book ${SITE_USAGE} <chapter>...`;
-
-/** The leading --site <dir> or --spec <f> --name <n> (in any order), then the rest; UsageError when not exactly one. */
-function siteOptions(args, usage) {
-  const o = {};
-  let rest = args;
-  for (;;) {
-    const flag = rest[0];
-    if (!["--site", "--spec", "--name"].includes(flag)) break;
-    const key = flag.slice(2);
-    if (rest[1] === undefined || o[key] !== undefined) throw new UsageError(usage);
-    o[key] = rest[1];
-    rest = rest.slice(2);
-  }
-  const bySite = o.site !== undefined;
-  const bySpec = o.spec !== undefined || o.name !== undefined;
-  if (bySite === bySpec || (bySpec && (o.spec === undefined || o.name === undefined)) || !rest.length) throw new UsageError(usage);
-  if (bySite && !isDir(resolve(o.site))) throw new UsageError(`--site ${o.site} is not a folder`);
-  return { ...o, rest };
-}
-
-/**
- * fn(siteDir) with the site the options name: --site as given, or --spec/--name rendered into a temp folder
- * (removed afterwards) with the compiled buildApiModel and renderWeb, as the judge renders its reference.
- */
-async function withSite(o, fn) {
-  if (o.site !== undefined) return fn(resolve(o.site));
-  const { validateApiSpec } = compiled(join("http", "spec.js"));
-  const { buildApiModel } = compiled(join("http", "generate.js"));
-  const { renderWeb, uiNameErrors } = compiled(join("web", "render.js"));
-  const nameProblems = uiNameErrors(o.name);
-  if (nameProblems.length) throw new UsageError(`--name: ${nameProblems.join(" ")}`);
-  let spec;
-  try { spec = JSON.parse(readFileSync(o.spec, "utf8")); } catch (e) { throw new UsageError(`--spec ${o.spec} cannot be read as JSON: ${e.message}`); }
-  const problems = validateApiSpec(spec);
-  if (problems.length) throw new UsageError(`--spec ${o.spec} is not a valid spec:\n  ${problems.join("\n  ")}`);
-  const dir = mkdtempSync(join(tmpdir(), "stepper-mjs-site-"));
-  cleanup = () => rmSync(dir, { recursive: true, force: true });
-  try {
-    for (const [rel, text] of renderWeb(buildApiModel(spec), o.name)) {
-      if (!rel.startsWith("stepper-site/")) continue;
-      const dest = join(dir, rel);
-      if (!inside(dir, dest)) throw new Error(`renderWeb returned ${rel}, outside the site folder`);
-      mkdirSync(dirname(dest), { recursive: true });
-      writeFileSync(dest, text);
-    }
-    const site = join(dir, "stepper-site");
-    for (const part of [join("poms", o.name), join("stepper", "sites", o.name)]) {
-      if (!isDir(join(site, part))) throw new Error(`renderWeb returned no stepper-site/${part}/`);
-    }
-    return await fn(site);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-    cleanup = null;
-  }
-}
-
-/** Runs a stepper-tools call; every error it throws is an exit 2 (validate's 1 means "some invalid"). */
-async function tool(fn) {
-  try { return await fn(); } catch (e) { throw e instanceof UsageError ? e : new UsageError(e.message); }
-}
-
-async function validate(args) {
-  const o = siteOptions(args, VALIDATE_USAGE);
-  const workflows = o.rest.map((w) => resolve(w));
-  for (const [i, w] of workflows.entries()) if (!existsSync(w) || !statSync(w).isFile()) throw new UsageError(`${o.rest[i]} is not a file`);
-  const { validateWorkflows } = compiled(join("web", "stepper-tools.js"));
-  const { reports } = await withSite(o, (siteDir) => tool(() => validateWorkflows({ siteDir, workflows, stepperDir: STEPPER_DIR, python: PYTHON })));
-  let invalid = 0;
-  for (const r of reports) {
-    console.log(`${stemOf(r.path)}: ${r.ok ? "valid" : "invalid"}`);
-    if (!r.ok) invalid++;
-    for (const i of r.errors) console.log(`  ${issueLine(i)}`);
-    for (const i of r.warnings) console.log(`  warning ${issueLine(i)}`);
-  }
-  console.log(`${reports.length - invalid} valid, ${invalid} invalid`);
-  return invalid ? 1 : 0;
-}
-
-async function book(args) {
-  const o = siteOptions(args, BOOK_USAGE);
-  const { readBook } = compiled(join("web", "stepper-tools.js"));
-  const chapters = await withSite(o, (siteDir) => tool(() => readBook({ siteDir, chapters: o.rest, stepperDir: STEPPER_DIR, python: PYTHON })));
-  console.log(chapters.map((c) => c.text).join("\n\n"));
-  return 0;
 }
 
 // ── main ──────────────────────────────────────────────────────────────────────
@@ -732,13 +576,8 @@ async function main(argv) {
       return check(args);
     case "run":
       return runWorkflows(args);
-    case "validate":
-      return validate(args);
-    case "book":
-      return book(args);
     default:
-      throw new UsageError("usage: node trial/stepper.mjs install <src>... | remove | check <src>... | run [--sandbox] [--site <dir>] <appDir> <workflow.json>... "
-        + `| validate ${SITE_USAGE} <workflow.json>... | book ${SITE_USAGE} <chapter>...`);
+      throw new UsageError("usage: node trial/stepper.mjs install <src>... | remove | check <src>... | run [--sandbox] [--site <dir>] <appDir> <workflow.json>...");
   }
 }
 
