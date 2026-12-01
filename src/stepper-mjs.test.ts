@@ -279,3 +279,99 @@ test("run puts stepper/reports/ back as it was and keeps the run's reports under
   assert.ok(!existsSync(manifest));
   for (const p of [keptRun, keptAllure, keptSummary]) rmSync(p, { recursive: true, force: true });
 });
+
+/** A site laid out like a reference stepper-site/: poms/<name>/ and stepper/sites/<name>/, 2 files. */
+function namedSite(dir: string, name: string): string {
+  mkdirSync(join(dir, "poms", name, "pages"), { recursive: true });
+  mkdirSync(join(dir, "stepper", "sites", name), { recursive: true });
+  writeFileSync(join(dir, "poms", name, "pages", "base_page.py"), `# ${name} pom\n`);
+  writeFileSync(join(dir, "stepper", "sites", name, "register.py"), `# ${name} site\n`);
+  return dir;
+}
+
+/**
+ * A stand-in for the stepper's Python that records, per workflow, which sites are installed under stepper/sites/
+ * and poms/, and every *_BASE_URL variable it got, then writes a CI summary of one passed step.
+ */
+function recordingPython(dir: string): { path: string; records: () => { sites: string[]; poms: string[]; urls: Record<string, string> }[] } {
+  const py = join(dir, "recording-python");
+  const log = join(dir, "records.jsonl");
+  writeFileSync(py, `#!${process.execPath}
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+const urls = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.endsWith("_BASE_URL")));
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ sites: fs.readdirSync("stepper/sites").sort(), poms: fs.readdirSync("poms").sort(), urls }) + "\\n");
+fs.writeFileSync(args[args.indexOf("--ci-output") + 1], JSON.stringify({ total_steps: 1, passed: 1, failed: 0, healed: 0, skipped: 0,
+  steps: [{ action: "probe", status: "passed" }] }));
+`);
+  chmodSync(py, 0o755);
+  const records = () => (existsSync(log) ? read(log).split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
+  return { path: py, records };
+}
+
+test("run --site <dir> installs the site from <dir>, not <appDir>/stepper-site/, and removes it after", () => {
+  noManifest();
+  const target = fakeStepper();
+  const before = tree(target);
+  const work = scratch();
+  const app = fakeApp(work);
+  namedSite(join(app, "stepper-site"), "own");
+  const given = namedSite(join(work, "reference-site"), "given");
+  const wf = join(work, "site-probe.json");
+  writeFileSync(wf, JSON.stringify({ name: "probe", steps: [] }));
+  const py = recordingPython(work);
+
+  const r = stepper(["run", "--site", given, app, wf], target, { STEPPER_PYTHON: py.path });
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /site-probe: passed/);
+  assert.match(r.out, /^1 passed, 0 failed$/m);
+  const [rec] = py.records();
+  assert.ok(rec, "the workflow ran");
+  assert.ok(rec.sites.includes("given") && rec.poms.includes("given"), `the --site folder was installed: ${JSON.stringify(rec)}`);
+  assert.ok(!rec.sites.includes("own") && !rec.poms.includes("own"), "the app's own stepper-site/ was not installed");
+  assert.ok(rec.sites.includes("http"), "the stepper's http domain is still there");
+  assert.match(rec.urls.GIVEN_BASE_URL ?? "", /^http:\/\/127\.0\.0\.1:\d+\/ui$/, "the base URL is named after the --site folder's site");
+  assert.equal(rec.urls.OWN_BASE_URL, undefined);
+  assert.deepEqual(tree(target), before, "what --site installed is removed");
+  assert.equal(read(join(target, "stepper/sites/http/register.py")), "# the stepper's http domain\n");
+  assert.ok(!existsSync(manifest));
+
+  // Without --site, as before: the app's own stepper-site/.
+  const own = stepper(["run", app, wf], target, { STEPPER_PYTHON: py.path });
+  assert.equal(own.status, 0, own.out);
+  const second = py.records()[1];
+  assert.ok(second?.sites.includes("own") && !second.sites.includes("given"), JSON.stringify(second));
+  assert.match(second?.urls.OWN_BASE_URL ?? "", /\/ui$/);
+  assert.deepEqual(tree(target), before);
+  assert.ok(!existsSync(manifest));
+});
+
+test("run --site with a folder that does not exist, or is not a folder, exits 2 before installing anything", () => {
+  noManifest();
+  const target = fakeStepper();
+  const before = tree(target);
+  const work = scratch();
+  const app = fakeApp(work);
+  const wf = join(work, "site-probe.json");
+  writeFileSync(wf, JSON.stringify({ name: "probe", steps: [] }));
+  const py = recordingPython(work);
+  for (const [args, msg] of [
+    [["run", "--site", join(work, "no-such-site"), app, wf], /no-such-site is not a folder/],
+    [["run", "--site", wf, app, wf], /site-probe\.json is not a folder/],
+    [["run", "--site"], /usage/],
+    [["run", "--site", join(work, "no-such-site")], /usage/],
+  ] as [string[], RegExp][]) {
+    const r = stepper(args, target, { STEPPER_PYTHON: py.path });
+    assert.equal(r.status, 2, `${args.join(" ")}: ${r.out}`);
+    assert.match(r.out, msg, args.join(" "));
+  }
+  assert.deepEqual(py.records(), [], "no workflow ran");
+  assert.deepEqual(tree(target), before, "nothing was written");
+  assert.ok(!existsSync(manifest));
+});
+
+test("the run usage line names --site", () => {
+  const r = stepper(["run"], fakeStepper());
+  assert.equal(r.status, 2, r.out);
+  assert.match(r.out, /usage: node trial\/stepper\.mjs run \[--sandbox\] \[--site <dir>\] <appDir> <workflow\.json>\.\.\./);
+});
