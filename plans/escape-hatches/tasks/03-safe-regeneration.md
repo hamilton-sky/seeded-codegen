@@ -7,7 +7,7 @@ Test first: yes
 Level: 3
 Builder: backend
 Acceptance: npm run build --silent && node --test plans/escape-hatches/acceptance/story_3_regenerate_without_losing_hand_written_code.test.mjs
-Touches: src/backend/regen.ts, src/backend/regen.test.ts, src/backend/build.ts, src/backend/build.test.ts, trial/accept-regen.mjs, package.json, plans/backend-generator/acceptance/story_3_generate_a_house_stack_backend_with_one_command.test.mjs, plans/ui-generator/acceptance/helpers.mjs
+Touches: src/backend/regen.ts, src/backend/regen.test.ts, src/backend/build.ts, src/backend/build.test.ts, trial/accept-regen.mjs, package.json, plans/backend-generator/acceptance/story_3_generate_a_house_stack_backend_with_one_command.test.mjs, plans/ui-generator/acceptance/helpers.mjs, src/backend/render-express.ts, src/backend/render-express.test.ts, src/render-golden.test.json
 Floor: allow ticket-edit, config
 Floor reason: two edits, both decided in the brief. ticket-edit: the CLI now also writes .codegen-manifest.json by design, so the two earlier acceptance checks (plans/backend-generator/acceptance/story_3_generate_a_house_stack_backend_with_one_command.test.mjs and plans/ui-generator/acceptance/helpers.mjs assertPhase1Files) each gain one '.codegen-manifest.json' skip entry and still pin every other file. config: package.json gains exactly one scripts entry, "accept:regen"; nothing else in package.json changes
 
@@ -59,6 +59,17 @@ regeneration can never silently lose a hand edit.
   nothing else: every other file is still compared exactly (and, in `assertPhase1Files`, by sha256), and no
   assertion, fixture or other test there changes. The second test in that story_3 file (`two generations of the
   same spec write identical files`) stays as it is: the manifest is deterministic, so it compares it too.
+- `src/backend/render-express.ts` (ticket 02's router renderer): a custom hook declared with fewer parameters
+  than its § Interfaces signature is assignable to it (spec.md § Story 2: the app's `tsc` checks the custom file
+  against the signatures), but the router today calls the export directly (`custom.beforeCreate(body, ctx)`),
+  which is TS2554 on such a hook and fails story_3's "only custom files" test at the gate. Render every hook
+  call (all five hooks, every route that calls one) by first binding the export to its full § Interfaces
+  function type and calling that, e.g. `const beforeCreate: (input: typeof body, ctx: HookContext) =>
+  Promise<typeof body> = custom.beforeCreate; const input = await beforeCreate(body, ctx);`, so return and
+  parameter types are still checked. Update `src/backend/render-express.test.ts` to pin the new lines (no
+  assertion weakened), with a case covering all five hooks if none does yet. `src/render-golden.test.json`
+  is in `Touches:` only to be read: the five example specs declare no hooks, so their router bytes and the
+  golden hashes must not change; a hash change there is a bug in this edit, not something to re-pin.
 
 ## Not in this ticket
 
