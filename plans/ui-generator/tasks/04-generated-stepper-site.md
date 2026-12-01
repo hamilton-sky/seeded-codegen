@@ -6,7 +6,7 @@ Blocked by: 02, 03
 Test first: yes
 Level: 2
 Acceptance: npm run build --silent && node --test plans/ui-generator/acceptance/story_1_generate_a_whole_app_and_open_it_on_one_port.test.mjs plans/ui-generator/acceptance/story_4_drive_the_generated_ui_from_stepper_actions.test.mjs
-Touches: src/web/, trial/stepper.mjs
+Touches: src/web/, trial/stepper.mjs, targets/
 
 The generator also writes the "how" for the stepper (spec.md § Story 4). With `--ui <name>`, `renderWeb`
 adds new files under `stepper-site/`, following the stepper's adding-your-app guide and its
@@ -79,6 +79,7 @@ needs network, the stepper checkout, /home/claude/.stepper-venv and the browser 
   `/home/claude/playwright-stepper-framework/stepper/tests/unit/test_action_descriptions.py`,
   `/home/claude/playwright-stepper-framework/stepper/tests/unit/test_page_module_conventions.py`
 - `src/web/render.ts`, `src/web/samples.ts` (new in tickets 01, 02)
+- `targets/` in `Touches:` is bookkeeping only: 04 and 05 were built as one batch, so resuming 04 from `016b5cc` puts 05's resolved commits (`targets/README.md`, `targets/*/workflows/*.json`) in 04's diff; 04 does not change `targets/`.
 
 ## Answer
 
