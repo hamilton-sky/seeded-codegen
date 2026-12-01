@@ -13,3 +13,11 @@ What the run left for later: minor findings of passing reviews, the findings a l
 - 2. minor src/backend/regen.ts (put): writeFileSync writes through a hard link; refuse nlink > 1 or write temp + rename. (single review)
 - 3. minor src/backend/regen.ts (customFilesOnDisk): readdir errors other than ENOENT/ENOTDIR escape as a raw stack trace; return a refusal or catch in build.ts. (single review)
 - 4. minor src/backend/regen.ts (applyRegen): reads .codegen-keep a second time; carry the keep set from planRegen in the plan. (single review)
+
+## 05-inventory-archive-and-the-bar (left for later)
+
+- 1. minor targets/inventory/custom/src/server/item.custom.ts: an archived item's quantity can still change with PATCH /items/:id {"quantity": N}; follows the spec ("Nothing else is refused") but sits oddly with "retired stock stays as it was". Put to the product owner as a follow-up. (single review)
+- 2. minor targets/inventory/custom/src/server/item.custom.ts (via generated item-router.ts): race between the archive check and the counter write (no transaction, by design in ticket 02). Follow-up: let counter routes carry a hook-supplied guard or a transaction. (single review)
+- 3. minor trial/accept-ui.mjs: cpSync copies symlinks inside custom/ as symlinks; the generator then refuses them with only a failed generation. Refuse symlinks in custom/ in readTarget with a clear message. (single review)
+- 4. minor trial/accept-ui.mjs: edited header comment lines run past the file's width; re-wrap. (single review)
+- 5. minor (from the author's For later tickets, architect-requested): spec.md § Risks wrongly says the generated tests never create archived items; they sample every non-unique boolean as true, hence inventory's beforeCreate. Possible later ticket: make a boolean with a default sample its default in the generated tests. (single review)
