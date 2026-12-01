@@ -25,3 +25,9 @@ What the run left for later: minor findings of passing reviews, the findings a l
 - 2. minor trial/phase4/driver.mjs runArm: a marker with a null pid (driver died before spawn) is counted at cap and arm_failed; the reason should say the runner may never have started and that deleting the result file lets the cell run again. (single review)
 - 3. minor trial/phase4/driver.mjs startChild: the log createWriteStream has no 'error' listener; add one and record it as the run's failure. (single review)
 - 4. minor trial/phase4/driver.mjs copyArtifacts/copyApp: the plain app (which could hold anything the agent wrote, including the readable sign-in token) is copied into PHASE4_RESULTS/artifacts; ticket 06 must scan artifacts for the sign-in token and other secrets before committing. (single review)
+
+## 06-run-the-trial-and-write-the-report (left for later)
+
+- 1. minor trial/REPORT-phase4.md Verdict line 10: "a quarter to a fifth of the cost and of the time with either model" does not hold for Opus time (40 s vs 233 s is about a sixth); say "a quarter to a sixth" or give the ratios separately. (single review)
+- 2. minor trial/REPORT-phase4.md: the generated table labels seeded-opus-inventory "declared, not working" while the prose says "implemented; fails only on the field name"; add a sentence that the table's label comes from the archive workflow alone, or make report.mjs's out-of-coverage label consider which step failed (follow-up). (single review)
+- 3. minor trial/REPORT-phase4.md line 95: the contacts redirect is cited as src/server/app.ts lines 12-15; in the committed artifact the handlers are lines 11-16. (single review)
