@@ -6,3 +6,9 @@ What the run left for later: minor findings of passing reviews, the findings a l
 
 - 1. minor plans/trial-all-targets/spec.md § Risks: a line written after the CLI's result but before it exits can set cost too (recorded with costEstimated false on exit 0); with no Yama and a readable CLI binary an agent can also ptrace it. Covered by the accepted dumpable-CLI follow-up; when carrying the § Risks wording, say this window can understate cost by up to one per-call cap per call; making the CLI non-dumpable would close it. (single review)
 - 2. minor trial/phase4/run-plain.mjs (smokeCommand line 756, and the Unavailable branches of probeCommand and smokeCommand): `smoke: failed: ${p.reason}` and e.message are printed without printable(); wrap them for consistency. (single review)
+
+## 03-seeded-arm-runner (left for later)
+
+- 1. minor trial/phase4/run-seeded.mjs:183-184: stubPathProblem's doc comment sits above buildMinutes; move it above function stubPathProblem. (single review)
+- 2. minor trial/phase4/run-seeded.mjs:276: stubs parsed from r.stdout without checking stdoutCut; add a note when stdoutCut is set. (single review)
+- 3. minor trial/phase4/run-seeded.mjs:153-157: httpErrorHint works around render-custom.ts; fix the import in the generator later and record the extra prompt line in the comparison's fairness note. (single review)
