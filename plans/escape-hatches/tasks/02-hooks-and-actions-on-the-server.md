@@ -1,7 +1,7 @@
 # Add hooks and custom actions to the spec, the router, the runtime and the stubs
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -156,3 +156,7 @@ Work started at `23f1cce34685364514ad61b7324c7c33e9cbdf50`; the test-only commit
   names, now fails `src/render-golden.test.ts`. Ticket 04 must update `src/fixtures/render-golden.json` for exactly
   those four web paths (per spec) and nothing else.
 
+
+## Review findings (round 1, test first)
+
+no commit between base and HEAD changes only test files. Commit the failing test alone first, then the code. A test commit does not count when earlier commits already changed production files. If the test and the code are in one commit (or the test commit sits on top of code that is already there), recover: revert that commit, commit the test files alone, then restore the production files in a later commit (git checkout <the old commit> -- <paths>). Do not rewrite history.
