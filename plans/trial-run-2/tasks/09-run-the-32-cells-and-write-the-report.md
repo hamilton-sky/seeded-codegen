@@ -2,7 +2,7 @@
 
 Type: task
 Status: open
-Blocked by: 01, 02, 03, 04, 05, 06, 07, 08
+Blocked by: 01, 02, 03, 04, 05, 06, 07, 08, 10
 Test first: no
 Level: 3
 Acceptance: npm run build --silent && node --test plans/trial-run-2/acceptance/story_9_run_2_and_its_report.test.mjs
@@ -53,8 +53,8 @@ no code: anything that would need a change to the harness stops the ticket (step
      - the followups the brief lists, including the judge refusal's first line, which was already fixed
        before this run (map.md).
    - **Compared with run 1.** Read from the generated table. Say what changed in the inputs: the requests
-     name everything, the contract is fixed, the seeded prompt shows types and the book, and the stepper
-     moved.
+     name everything, the contract is fixed, the seeded prompt shows types and the book, the house spec
+     gained `format: "date"` and `values` (ticket 10), and the stepper moved.
    - **Complex targets.** Per arm and model: what passed, and which seeded cells declared hooks or
      actions, wrote custom files, and passed the rule workflow. Quote `artifacts/`. Say how many seeded
      cells added `checks`, and that they were never scored.

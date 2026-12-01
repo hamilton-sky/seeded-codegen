@@ -270,6 +270,9 @@ In:
   - the driver validating every judge workflow before spending.
 - Spec `checks`, validated by the stepper and never used to score.
 - Three complex targets, wired like the five.
+- Two field options in the house spec, so the new targets' date and status rules can pass the generator's
+  own gate: `format: "date"` and `values` (§ Decisions, "New targets and the generator"; plan repair after
+  ticket 06).
 - Run 2 (32 cells, $50), its results and `trial/REPORT-phase4-run2.md`.
 
 Not in scope:
@@ -281,8 +284,8 @@ Not in scope:
 - The final trial with four new apps: a later phase.
 - Editing run 1's results or report: `trial/results-phase4/` and `trial/REPORT-phase4.md` stay as they
   are.
-- Growing the generator to fit the new targets: a rule the spec cannot say goes in a custom file, and the
-  report says so.
+- Growing the generator to fit the new targets beyond those two field options: a rule the spec cannot say
+  (across fields, rows or resources) goes in a custom file, and the report says so.
 - The open minors in `followups.md` that are not on the brief's list. Each stays in that file:
   - run-seeded's `stubPathProblem` doc comment sitting above the wrong function;
   - run-plain's `smoke` printing without `printable()`;
@@ -435,10 +438,26 @@ and validates there with the same parser.
 - **The book for the plain agent (brief, Unsure).** Not given. Both arms get the same documents as run 1
   plus the fixed contract. Only the seeded spec prompt gets the book chapters, for `checks`. The report
   says so.
-- **New targets and the generator (brief, Unsure).** No new spec feature. The three targets use fields,
-  refs, nested lists, hooks and actions, and their custom files carry what the spec cannot say:
-  date checks, overlap, enums, allowed moves, stock reservation, totals and closing rules. The report says
-  which seeded cells declared hooks or actions, and whether they worked.
+- **New targets and the generator (brief, Unsure; revised by a plan repair).** The plan first chose no new
+  spec feature: the custom files would carry date checks and enums too. Ticket 06 found that this cannot
+  pass: `build.js`'s gate runs the generated tests, which sample every string as `<field>-<n>`, so a hook
+  refusing a non-date `start` or a status outside the list fails the reference app's own build (exit 3),
+  and a seeded cell's the same way.
+  - Option A: a hand-owned generated test in the reference (`.codegen-keep`). This fixes the reference only,
+    and leaves every seeded cell measuring a generator limit.
+  - Option B: two field options, `format: "date"` and `values`, enforced by the generated zod schema and
+    obeyed by the generated samples.
+  - Option C: drop the date rule. This breaks § Interfaces.
+
+  Chosen: B, the conductor's recommendation after ticket 06 stopped, put to the user on a decision card.
+  It is the one generator growth in run 2 (ticket 10).
+  - The three targets otherwise use fields, refs, nested lists, hooks and actions.
+  - Their custom files carry what crosses fields, rows or resources: end after start, overlap, allowed
+    moves, stock reservation, totals and closing rules.
+  - The generated samples put a row's dates in order and keep rows' dates apart, so those hooks accept
+    them.
+
+  The report says which seeded cells declared hooks, actions or the new options, and whether they worked.
 - **`accept-backend.mjs` and `custom/`.** Option A: copy `custom/` whenever the spec it builds declares
   hooks or actions. Option B: always copy it. Chosen: A. Inventory's `target.json` spec declares none,
   and its `item.custom.ts` imports `./hooks.ts`, which is then not generated.
@@ -628,6 +647,29 @@ Common to all three:
 - `POST /projects/<id>/reopen` makes a `closed` project `open`. Reopening an `open` project is 409.
 - Rule workflow: `projects_workflow`.
 
+### The spec's field options (house stack only; `src/http/spec.ts`)
+
+```ts
+/** Strings only. date: a calendar date written YYYY-MM-DD. */
+format?: "email" | "date";
+/** Strings only: the field takes only one of these. */
+values?: string[];
+```
+
+- `validateHouseSpec` rules:
+  - `format` is `email` or `date`;
+  - `values` only on a string field, not with `format`, with 1 to 50 distinct non-blank strings;
+  - a `default` is one of the `values`, or is a date for `format: "date"`;
+  - a unique `values` field has at least two.
+- The generated zod schema answers 400 with `<field> must be a date written YYYY-MM-DD` (pattern and calendar)
+  or `<field> must be one of <a>, <b>, ...`.
+- The generated tests and `ui-pages.json` sample date field `i` of row `n` as 2030-01-01 plus `n × K + i`
+  days (`K` date fields on the resource), and a `values` field as its default or first value.
+- The UI renders a date input and a native select of the values. The generated stepper site chooses a
+  `values` field's option, as it does for a ref.
+- `API_SPEC_JSON_SCHEMA` is unchanged. `run-seeded.mjs`'s schema copy adds both options, and `specTypes()`
+  shows them.
+
 ### Acceptance harness
 
 `startApp(dir, readyPath)` (`trial/acceptance/harness.mjs`):
@@ -651,6 +693,9 @@ Common to all three:
 - The generated `resource_actions.py` changes for every app (params, `action_prefix`, imports from
   `stepper.engine.glue`). `src/render-golden.test.json` gets the five new hashes, and nothing else in it
   moves.
+- The field options (ticket 10) change three files that are copied as they are into every app:
+  `web-runtime/web/config.ts`, `web-runtime/web/form-page.tsx` and `src/web/stepper-site/base_page.py`.
+  Their hashes move in all five specs. No per-resource file moves, and the `schema` hash stays.
 
 ## Risks
 

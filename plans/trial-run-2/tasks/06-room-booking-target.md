@@ -2,7 +2,7 @@
 
 Type: task
 Status: open
-Blocked by: 02, 03, 05
+Blocked by: 02, 03, 05, 10
 Test first: no
 Level: 2
 Acceptance: npm run build --silent && node --test plans/trial-run-2/acceptance/story_6_room_booking_target.test.mjs
@@ -12,6 +12,10 @@ This ticket builds spec.md § Story 6. It is the first complex target, and it se
 tickets 07 and 08 copy. `Test first: no`: its tests are the target's own acceptance file and workflow,
 which `accept:backend` and `accept:ui` run (they need the network), not the unit Test command. The unit
 requests test (ticket 03) holds `requests.md` to them as soon as `target.json` and `workflows/` exist.
+
+Plan repair, after Attempt 1's Ask: the dates' format now lives in the spec (`format: "date"`, ticket 10), so the
+generated tests sample real, ordered dates and the gate passes. Resume from Attempt 1's files: take the three date
+format checks out of the custom file, and keep end after start, the status, the overlap and `cancel` there.
 
 - `targets/booking/requests.md`: rewrite the existing draft (drop "No spec or workflow exists ... later
   phase") with the rules of spec.md § Interfaces (booking) and the common rules. Write it in the user's
@@ -29,10 +33,11 @@ requests test (ticket 03) holds `requests.md` to them as soon as `target.json` a
   - room delete refused while it has bookings;
   - a delete answers 204.
 - `targets/booking/spec.json` (new): the reference spec. `Room` and `Booking` (ref `roomId`, restrict,
-  `nestedList`), with `start`, `end` and `status` as strings, `hooks: ["beforeCreate"]` on `Booking`, and
-  `actions: [{ "name": "cancel" }]`.
+  `nestedList`), with `start` and `end` as strings with `format: "date"` (ticket 10), `status` a plain string
+  with the default `active` (no `values`: requests.md says a status in the create body is ignored, and a list
+  would make an unknown one a 400), `hooks: ["beforeCreate"]` on `Booking`, and `actions: [{ "name": "cancel" }]`.
 - `targets/booking/custom/src/server/booking.custom.ts` (new), laid out as `targets/inventory/custom/`:
-  - date format and order;
+  - `end` after `start` (the format itself is the spec's `format: "date"`);
   - status forced to `active`;
   - overlap against the room's active bookings through `ctx.db`;
   - `cancel` writing `status` and refusing a cancelled booking.
@@ -52,7 +57,8 @@ requests test (ticket 03) holds `requests.md` to them as soon as `target.json` a
 ## Not in this ticket
 
 - Orders and projects: tickets 07 and 08.
-- A generator change to express dates, enums or overlap: out of scope; the custom file does it.
+- The `format: "date"` and `values` field options: ticket 10. Overlap and end after start stay in the custom
+  file (spec.md § Decisions).
 - The driver's `RULE_WORKFLOWS` entry: already there (ticket 05).
 
 ## Done when
