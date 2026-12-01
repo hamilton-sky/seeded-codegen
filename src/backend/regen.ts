@@ -1,0 +1,223 @@
+// Safe regeneration (spec.md § Story 3): decide, before anything is written, what a generation may write and
+// delete in an app folder that may hold a previous generation and the person's own work, and refuse when any
+// decision would lose a hand edit. planRegen only reads; applyRegen writes only a plan that refused nothing.
+//
+// The record is <outDir>/.codegen-manifest.json: every generated file the last run wrote, with its sha256. A file
+// the manifest does not list is never written or deleted; custom files (*.custom.ts) and paths in
+// <outDir>/.codegen-keep are skipped entirely. --force changes only the two "listed and edited" outcomes.
+import { createHash } from "node:crypto";
+import { lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+export const MANIFEST_FILE = ".codegen-manifest.json";
+export const KEEP_FILE = ".codegen-keep";
+const GENERATOR = "seeded-codegen";
+
+/** A generated file's content: text (written as UTF-8) or bytes (the vendored tarball). */
+export type Content = string | Uint8Array;
+
+export type Refusal = { path: string; message: string };
+
+export type RegenPlan = {
+  /** Generated paths to write: absent, or listed and unedited, or (with --force) listed and edited. */
+  write: string[];
+  /** Listed paths the spec no longer produces, to delete: unedited, or (with --force) edited. */
+  delete: string[];
+  /** Paths that stop the run; nothing may be written or deleted while this is not empty. */
+  refused: string[];
+  /** Generated or listed paths left as they are: in .codegen-keep, or already equal to the new output. */
+  kept: string[];
+  /** One message per refused path: what is wrong and what the person can do. */
+  refusals: Refusal[];
+  /** Stub paths to write: custom files that do not exist yet and are not kept. */
+  stubs: string[];
+  /** src/server/*.custom.ts files on disk that no resource declares hooks or actions for any more. */
+  notes: string[];
+};
+
+const sha256 = (content: Content): string => createHash("sha256").update(content).digest("hex");
+const isCustom = (path: string): boolean => path.endsWith(".custom.ts");
+const byPath = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** The manifest's text: generator and files, keys sorted, two-space JSON, trailing newline. */
+export function manifestText(files: Record<string, string>): string {
+  const sorted = Object.fromEntries(Object.entries(files).sort(([a], [b]) => byPath(a, b)));
+  return `${JSON.stringify({ generator: GENERATOR, files: sorted }, null, 2)}\n`;
+}
+
+/** A path the manifest may name: relative, inside the app, `/`-separated, no empty, `.` or `..` segment. */
+function safePath(path: string): boolean {
+  return path !== "" && !path.startsWith("/") && !path.includes("\\") && path.split("/").every((s) => s !== "" && s !== "." && s !== "..");
+}
+
+const errorText = (e: unknown): string => (e as NodeJS.ErrnoException).code ?? (e as Error).message;
+
+/** The previous manifest's files; null when there is none; an error saying why when it cannot be used. */
+export function readManifest(outDir: string): { files: Record<string, string> | null } | { error: string } {
+  let text: string;
+  try {
+    text = readFileSync(join(outDir, MANIFEST_FILE), "utf8");
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return { files: null };
+    return { error: `cannot be read (${errorText(e)})` };
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (e) {
+    return { error: `is not valid JSON (${(e as Error).message})` };
+  }
+  const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+  if (!isObject(value)) return { error: `is not a JSON object` };
+  if (value.generator !== GENERATOR) return { error: `has "generator" ${JSON.stringify(value.generator)}, not "${GENERATOR}"` };
+  if (!isObject(value.files)) return { error: `has no "files" object of path to sha256` };
+  const files: Record<string, string> = {};
+  for (const [path, hash] of Object.entries(value.files)) {
+    if (!safePath(path)) return { error: `lists ${JSON.stringify(path)}, which is not a relative path inside the app` };
+    if (typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash)) return { error: `lists ${path} with ${JSON.stringify(hash)}, not a sha256 hex string` };
+    files[path] = hash;
+  }
+  return { files };
+}
+
+/** The paths in .codegen-keep (one per line, trimmed; blank lines and # comments skipped); empty when absent. */
+export function readKeep(outDir: string): { keep: Set<string> } | { error: string } {
+  let text: string;
+  try {
+    text = readFileSync(join(outDir, KEEP_FILE), "utf8");
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return { keep: new Set() };
+    return { error: `cannot be read (${errorText(e)})` };
+  }
+  const lines = text.split(/\r?\n/).map((l) => l.trim());
+  return { keep: new Set(lines.filter((l) => l !== "" && !l.startsWith("#"))) };
+}
+
+type OnDisk = { kind: "absent" } | { kind: "file"; hash: string } | { kind: "other"; why: string };
+
+/** What is at outDir/path, without following a symlink. */
+function onDisk(outDir: string, path: string): OnDisk {
+  const file = join(outDir, path);
+  try {
+    const st = lstatSync(file);
+    if (!st.isFile()) return { kind: "other", why: st.isSymbolicLink() ? "is a symlink" : st.isDirectory() ? "is a folder" : "is not a regular file" };
+    return { kind: "file", hash: sha256(readFileSync(file)) };
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return { kind: "absent" };
+    return { kind: "other", why: `cannot be read (${errorText(e)})` };
+  }
+}
+
+/** The src/server/*.custom.ts files on disk. */
+function customFilesOnDisk(outDir: string): string[] {
+  try {
+    return readdirSync(join(outDir, "src", "server"), { withFileTypes: true })
+      .filter((e) => e.isFile() && isCustom(e.name))
+      .map((e) => `src/server/${e.name}`)
+      .sort(byPath);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT" || (e as NodeJS.ErrnoException).code === "ENOTDIR") return [];
+    throw e;
+  }
+}
+
+const KEEP_HINT = `list it in ${KEEP_FILE} to keep it as it is`;
+
+/**
+ * Decides per path what a generation of `files` (the rendered app, path -> content) into `outDir` does, given the
+ * previous manifest, .codegen-keep and what is on disk. `stubs` are the custom files the spec asks for (path ->
+ * stub text). Reads only; never writes.
+ */
+export function planRegen(outDir: string, files: ReadonlyMap<string, Content>, stubs: ReadonlyMap<string, string>, force: boolean): RegenPlan {
+  const plan: RegenPlan = { write: [], delete: [], refused: [], kept: [], refusals: [], stubs: [], notes: [] };
+  const refuse = (path: string, message: string): void => {
+    plan.refused.push(path);
+    plan.refusals.push({ path, message });
+  };
+
+  const manifest = readManifest(outDir);
+  const keepFile = readKeep(outDir);
+  if ("error" in manifest) {
+    refuse(MANIFEST_FILE, `${MANIFEST_FILE} ${manifest.error}: fix it or remove it (--force does not apply; without it, every file at a generated path is refused as a first run into a used folder)`);
+  }
+  if ("error" in keepFile) refuse(KEEP_FILE, `${KEEP_FILE} ${keepFile.error}: fix it or remove it (--force does not apply)`);
+  if ("error" in manifest || "error" in keepFile) return plan;
+  const listed = manifest.files;
+  const keep = keepFile.keep;
+  const skipped = (path: string): boolean => isCustom(path) || keep.has(path) || path === KEEP_FILE || path === MANIFEST_FILE;
+
+  for (const [path, content] of [...files].sort(([a], [b]) => byPath(a, b))) {
+    if (skipped(path)) {
+      if (keep.has(path)) plan.kept.push(path);
+      continue;
+    }
+    const disk = onDisk(outDir, path);
+    if (disk.kind === "absent") {
+      plan.write.push(path);
+    } else if (disk.kind === "other") {
+      refuse(path, `${path} ${disk.why}, where the generator writes a file: remove or rename it, or ${KEEP_HINT} (--force does not apply)`);
+    } else if (listed === null) {
+      refuse(path, `${path} exists and there is no ${MANIFEST_FILE}, so this is a first generation into a used folder: remove or rename it, ${KEEP_HINT}, or generate into a new folder (--force does not apply)`);
+    } else if (!(path in listed)) {
+      refuse(path, `${path} exists but ${MANIFEST_FILE} does not list it, so the generator did not write it: remove or rename it, or ${KEEP_HINT} (--force does not apply)`);
+    } else if (disk.hash === listed[path]) {
+      plan.write.push(path);
+    } else if (disk.hash === sha256(content)) {
+      plan.kept.push(path);
+    } else if (force) {
+      plan.write.push(path);
+    } else {
+      refuse(path, `${path} was edited since the last generation: pass --force to overwrite it, or ${KEEP_HINT}`);
+    }
+  }
+
+  for (const path of Object.keys(listed ?? {}).sort(byPath)) {
+    if (files.has(path)) continue;
+    if (skipped(path)) {
+      if (keep.has(path)) plan.kept.push(path);
+      continue;
+    }
+    const disk = onDisk(outDir, path);
+    if (disk.kind === "absent") continue;
+    if (disk.kind === "other") {
+      refuse(path, `${path} ${disk.why}, where the last generation wrote a file the spec no longer produces: remove or rename it, or ${KEEP_HINT} (--force does not apply)`);
+    } else if (disk.hash === listed![path] || force) {
+      plan.delete.push(path);
+    } else {
+      refuse(path, `${path} was edited since the last generation and the spec no longer produces it: pass --force to delete it, or ${KEEP_HINT}`);
+    }
+  }
+
+  for (const path of [...stubs.keys()].sort(byPath)) {
+    if (!keep.has(path) && onDisk(outDir, path).kind === "absent") plan.stubs.push(path);
+  }
+  plan.notes = customFilesOnDisk(outDir).filter((p) => !stubs.has(p));
+  return plan;
+}
+
+/**
+ * Carries out a plan that refused nothing: writes the files to write, deletes the stale ones, writes each planned
+ * stub only if it is still absent, and writes the new manifest (every generated path that is not skipped, with
+ * the sha256 of the bytes now on disk, which are the new output's). Throws on a plan with refusals.
+ */
+export function applyRegen(outDir: string, plan: RegenPlan, files: ReadonlyMap<string, Content>, stubs: ReadonlyMap<string, string>): void {
+  if (plan.refused.length) throw new Error(`applyRegen: the plan refused ${plan.refused.join(", ")}; nothing may be written`);
+  const put = (path: string, content: Content, flag?: string): void => {
+    const file = join(outDir, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, content, flag ? { flag } : undefined);
+  };
+  for (const path of plan.write) put(path, files.get(path)!);
+  for (const path of plan.delete) rmSync(join(outDir, path));
+  for (const path of plan.stubs) put(path, stubs.get(path)!, "wx");
+
+  const keepFile = readKeep(outDir);
+  if ("error" in keepFile) throw new Error(`applyRegen: ${KEEP_FILE} ${keepFile.error}`);
+  const listed: Record<string, string> = {};
+  for (const [path, content] of files) {
+    if (isCustom(path) || keepFile.keep.has(path) || path === KEEP_FILE || path === MANIFEST_FILE) continue;
+    listed[path] = sha256(content);
+  }
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(join(outDir, MANIFEST_FILE), manifestText(listed));
+}

@@ -1,7 +1,7 @@
 # Make regeneration safe: manifest, kept files, refusal, deletion and --force
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 02
 Test first: yes
 Level: 3
@@ -94,3 +94,101 @@ needs network, the stepper checkout, /home/claude/.stepper-venv and the browser 
   (script style: output lines, exit codes)
 
 ## Answer
+
+Work started at `ae2103cc481d4daf003c46c4b8866db1a36f6fb5`. The test-only commit is `ba15ed9`
+(`test(escape-hatches): 03 failing test`: `src/backend/regen.test.ts` and `src/backend/build.test.ts` only). At it
+`npm run build` fails with `TS2307: Cannot find module './regen'`, and the emitted `dist/backend/build.test.js`
+ran 13 pass, 4 fail: the four new CLI cases (usage line naming `--force`; exit 4 for an edited file; exit 4 for a
+broken manifest; exit 4 for a first run into a used folder).
+
+**Built**:
+- `src/backend/regen.ts` (new): `MANIFEST_FILE`, `KEEP_FILE`, `manifestText(files)`, `readManifest(outDir)`,
+  `readKeep(outDir)`, `planRegen(outDir, files, stubs, force)` -> `{ write, delete, refused, kept, refusals,
+  stubs, notes }` (the § Interfaces four plus `refusals` = one `{path, message}` per refused path, `stubs` = stub
+  paths to write, `notes` = orphaned `src/server/*.custom.ts`), and `applyRegen(outDir, plan, files, stubs)`,
+  which throws on a plan with refusals, writes, deletes, writes stubs with `flag: "wx"`, then writes the manifest.
+- `src/backend/build.ts`: `parseArgs` (`--ui <name>` and `--force` at most once each, any order after `<outDir>`;
+  usage `usage: build <spec.json> <outDir> [--ui <name>] [--force]`); after rendering and the tarball check the
+  rendered files plus `vendor/<tarball>` go through `planRegen`; refusals print `- <message>` lines and exit 4
+  with nothing written; else `applyRegen`, then `wrote stub:` and `note:` lines, then the gate as before. Ticket
+  02's stub loop is gone (now in `applyRegen`).
+- `src/backend/regen.test.ts` (new, 23 tests) and four new CLI tests in `src/backend/build.test.ts`.
+- `trial/accept-regen.mjs` (new) and the `accept:regen` script in `package.json` (the only package.json change).
+- The two earlier acceptance checks: one `'.codegen-manifest.json'` skip entry each (see Extra files below).
+
+**Proof**:
+- Unit tests: `npm run build --silent && node --test "dist/**/*.test.js"` -> `# tests 270`, `# pass 270`,
+  `# fail 0` (run because it is the check block's first line). `regen.test.ts` covers every § Edge cases row
+  marked 03: spec adds a hook with the custom file present (file untouched; the tsc half is the gate's and needs
+  the network), orphan custom file (`notes`, untouched), edited generated file (refused; `--force` writes), no
+  manifest + used folder (refused with and without `--force`, even equal bytes), no manifest + empty / only
+  custom, keep, unrelated (writes, manifest), unlisted file (refused with and without `--force`, both different
+  and equal bytes), spec drops a resource (unedited deleted, edited refused, `--force` deletes, gone from disk
+  dropped), `.codegen-keep` (never written or deleted with or without `--force`, never in the manifest, a kept
+  stub not written), broken manifest (not JSON, files an array, wrong generator, bad sha256, `../` path,
+  absolute path, a folder) refused with and without `--force`, `--force` with an edited custom file (untouched).
+  Every refusal helper checks both `force` values, one message per refused path, `applyRegen` throws, and the
+  folder snapshot is unchanged. CLI paths in `build.test.ts`: exit 4 naming the edited path, `--force` and
+  `.codegen-keep`, folder unchanged; exit 4 for a broken manifest with `[]`, `--force`, `--force --ui todo`,
+  `--ui todo --force`; exit 4 for a first run into a used folder with and without `--force`; usage line for `[]`,
+  one arg, `--force --force`, `--ui a --ui b`, `--force --ui`, a flag in the `<outDir>` slot.
+- `npm run accept:regen --silent` -> exit 0, last line
+  `accept:regen: ok — custom edit kept, 8 generated files changed, app built and tested` (36 s). The app then held
+  `drizzle/0001_productive_human_fly.sql` (the new migration) and the custom file ends with the `EDITED` line.
+- Earlier acceptance diff: `git diff` of the two files is one line each, the `listFiles` skip list gaining
+  `'.codegen-manifest.json'`. Their file-set tests: `npm run build --silent && node --test
+  plans/backend-generator/.../story_3_...mjs plans/ui-generator/acceptance/story_1_...mjs .../story_6_...mjs
+  .../edge_cases.test.mjs` -> `# tests 45`, `# pass 45`, `# fail 0`, exit 0.
+- Not a Done when, run to see where the feature stands: the 03 rows of `plans/escape-hatches/acceptance/
+  edge_cases.test.mjs` (8 tests by name pattern) -> 8 pass, 0 fail. The ticket's Acceptance command
+  (`story_3_...test.mjs`) -> 19 pass, 1 fail; see For later tickets.
+
+**Decisions**:
+- `planRegen` reads the manifest and `.codegen-keep` itself (pure over a folder). An unreadable `.codegen-keep`
+  (for example a folder) is refused like a broken manifest, even with `--force`: without it the run cannot know
+  which paths are the person's. Not in the spec's list; the safe reading of "never write a kept path".
+- The manifest shape check also rejects any listed path that is absolute, has a backslash, or an empty, `.` or
+  `..` segment: an unedited stale path is deleted, and with `--force` an edited one too, so an unchecked key could
+  delete a file outside the app.
+- A generated (or listed stale) path holding a folder, a symlink or something unreadable is refused, even with
+  `--force`: writing through a symlink would write outside the plan, and a folder would fail halfway through
+  `applyRegen`.
+- A custom file or kept path the manifest happens to list is skipped like any other (never deleted) and dropped
+  from the new manifest.
+- `kept` lists generated or listed paths left as they are because they are in `.codegen-keep` or already equal the
+  new output; custom files are not in it.
+- The manifest lists every generated path except custom files and kept paths: after a successful apply each such
+  file holds the new output, so its hash is the new content's.
+- Refusal lines carry the path first, then why and the way on (`--force` only for listed edited files, remove /
+  rename / `.codegen-keep` for unlisted and first-run clashes, plus "generate into a new folder" for first runs,
+  "fix it or remove it" for a broken manifest). Only `- ` lines are printed on exit 4, as on exit 2.
+- `note:` covers every `src/server/*.custom.ts` on disk with no stub in the new spec (a resource that lost its
+  hooks and actions, or was dropped).
+- `accept-regen.mjs` takes its "before" snapshot after appending the edit (the ticket lists record, then edit),
+  so a difference is one the regeneration made and the custom file is compared byte-for-byte separately. drizzle
+  changes allowed: added files under `drizzle/` and a rewritten `drizzle/meta/_journal.json`; any other drizzle
+  change fails the check.
+
+**Shortcuts taken**:
+- The manifest is written with a plain `writeFileSync`, not write-then-rename: a crash in that one call leaves a
+  truncated manifest, which the next run refuses ("not valid JSON") rather than misreads. Worth upgrading if runs
+  are ever killed mid-write in practice.
+- Stale deletions leave empty folders behind (they may be the person's). Harmless for tsc and the gate.
+
+**For later tickets**:
+- Acceptance story_3 test 8 (`no manifest, a folder holding only custom files ...: the run writes`) fails at the
+  gate, not in regeneration: its hand-written `src/server/note.custom.ts` declares `beforeCreate(input: any)` with
+  one parameter, and ticket 02's router calls `custom.beforeCreate(input, ctx)`, so tsc says
+  `note-router.ts(20,51): error TS2554: Expected 1 arguments, but got 2` (exit 3). The files were written and the
+  manifest too. Fixing it means the router calling hooks in a way a narrower export still compiles against
+  (`src/backend/render-express.ts`, not in this ticket's Touches) or a decision that the fixture is wrong; the
+  conductor or ticket 05 should decide.
+- A custom file left after its resource drops all hooks and actions still imports `./hooks.ts`, which the new
+  spec no longer renders (and the run deletes when unedited), so the gate's tsc fails on it (exit 3). The spec
+  accepts this (the acceptance test uses `expect: null`); the `note:` line names the file.
+- `planRegen`/`applyRegen` take `ReadonlyMap<string, string | Uint8Array>`; the CLI adds `vendor/<tarball>` to the
+  map before planning.
+
+Extra file: none beyond `Touches:` (the two acceptance files and `package.json` are in it, under `Floor: allow
+ticket-edit, config`).
+

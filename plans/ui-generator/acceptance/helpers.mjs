@@ -233,7 +233,7 @@ export const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
  */
 export function assertPhase1Files(dir, name) {
   const before = readJson(join(FIXTURES, `${name}-phase1-files.json`));
-  assert.deepEqual(listFiles(dir, ['drizzle', 'node_modules', 'package-lock.json']), Object.keys(before).sort(),
+  assert.deepEqual(listFiles(dir, ['drizzle', 'node_modules', 'package-lock.json', '.codegen-manifest.json']), Object.keys(before).sort(),
     'without --ui the CLI should write exactly the files it wrote before this feature');
   for (const [path, hash] of Object.entries(before)) {
     assert.equal(sha256(readFileSync(join(dir, path))), hash, `${path} should be byte-identical to what the CLI wrote before this feature`);

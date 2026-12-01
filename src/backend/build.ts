@@ -1,26 +1,41 @@
-// CLI: node dist/backend/build.js <spec.json> <outDir> [--ui <name>]
+// CLI: node dist/backend/build.js <spec.json> <outDir> [--ui <name>] [--force]
 // Validates the spec (printing model-readable errors and exiting 2 if invalid), renders the house-stack app,
 // then gates it in the app folder: npm install, drizzle-kit generate, strict tsc and the generated tests.
 // With --ui it also checks the name and the vendored panel-frame-ui tarball, renders the UI over the backend,
 // copies the tarball to <outDir>/vendor/, and the gate adds strict tsc for the web code and vite build.
+// Before writing, regen.ts plans against the previous run's .codegen-manifest.json and .codegen-keep; a plan that
+// would lose a hand edit, or that cannot be made safely, prints one "- " line per path and exits 4, writing nothing.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { buildApiModel } from "../http/generate";
 import { type ApiSpec, validateHouseSpec } from "../http/spec";
 import { renderWeb, uiNameErrors, uiSpecErrors } from "../web/render";
 import { PFU_TARBALL_NAME, readPfuTarball, REPO_PFU_TARBALL } from "../web/vendor";
 import { renderBackend } from "./render";
 import { renderCustomStubs } from "./render-custom";
+import { applyRegen, type Content, planRegen } from "./regen";
 
-const argv = process.argv.slice(2);
-const [specPath, outArg] = argv;
-const uiFlag = argv.length === 4 && argv[2] === "--ui";
-if (!specPath || !outArg || (argv.length !== 2 && !uiFlag)) {
-  console.error("usage: build <spec.json> <outDir> [--ui <name>]");
+/** <spec.json> <outDir>, then --ui <name> and --force at most once each, in any order; null when not that. */
+function parseArgs(argv: string[]): { specPath: string; outArg: string; ui?: string; force: boolean } | null {
+  const [specPath, outArg, ...rest] = argv;
+  if (!specPath || !outArg || specPath.startsWith("--") || outArg.startsWith("--")) return null;
+  let ui: string | undefined;
+  let force = false;
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === "--force" && !force) force = true;
+    else if (rest[i] === "--ui" && ui === undefined && i + 1 < rest.length) ui = rest[++i]!;
+    else return null;
+  }
+  return { specPath, outArg, ui, force };
+}
+
+const args = parseArgs(process.argv.slice(2));
+if (!args) {
+  console.error("usage: build <spec.json> <outDir> [--ui <name>] [--force]");
   process.exit(1);
 }
-const ui = uiFlag ? argv[3]! : undefined;
+const { specPath, outArg, ui, force } = args;
 if (ui !== undefined) {
   const errors = uiNameErrors(ui);
   if (errors.length) {
@@ -99,24 +114,19 @@ if (ui !== undefined) {
   tarball = read.bytes;
 }
 
-// Rendered files are overwritten; drizzle/ (migrations) and node_modules/ are left as they are.
-for (const [path, text] of files) {
-  const file = join(outDir, path);
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, text);
+// Every generated path, the vendored tarball included, goes through the plan; drizzle/ (migrations), node_modules/
+// and anything else the plan does not name are left as they are. A custom file is the person's: its stub is
+// written only when the file does not exist yet, never over it.
+const generated = new Map<string, Content>(files);
+if (tarball !== undefined) generated.set(`vendor/${PFU_TARBALL_NAME}`, tarball);
+const plan = planRegen(outDir, generated, stubs, force);
+if (plan.refused.length) {
+  console.log(plan.refusals.map((r) => `- ${r.message}`).join("\n"));
+  process.exit(4);
 }
-// A custom file is the person's: its stub is written only when the file does not exist yet, never over it.
-for (const [path, text] of stubs) {
-  const file = join(outDir, path);
-  if (existsSync(file)) continue;
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, text, { flag: "wx" });
-  console.log(`wrote stub: ${path}`);
-}
-if (tarball !== undefined) {
-  mkdirSync(join(outDir, "vendor"), { recursive: true });
-  writeFileSync(join(outDir, "vendor", PFU_TARBALL_NAME), tarball);
-}
+applyRegen(outDir, plan, generated, stubs);
+for (const path of plan.stubs) console.log(`wrote stub: ${path}`);
+for (const path of plan.notes) console.log(`note: ${path} is left as it is: no resource declares hooks or actions for it any more, so nothing imports it`);
 
 /** Runs one gate step in the app folder; on failure prints GATE FAILED with the step's output and exits 3. */
 function gate(step: string, command: string, args: string[], env: NodeJS.ProcessEnv = process.env): void {

@@ -6,3 +6,4 @@ ticket number. Never edit or delete another line. Keep it short; a human prunes 
 
 - (02) Never name a local `exports` in `src/**/*.ts`: the project compiles to CommonJS and it shadows the module object (`Cannot access 'exports' before initialization` at run time, tsc says nothing).
 - (02) A `Test first` commit counts only if every non-plan path in it, and in its whole diff from base, matches `*.test.*`/`tests/`: keep test data as `*.test.json`, never under `src/fixtures/`.
+- (03) `build.js` now refuses (exit 4) to regenerate into a folder from before this feature (no `.codegen-manifest.json`): use a fresh outDir; `npm run accept:regen` takes ~40 s with the network.
