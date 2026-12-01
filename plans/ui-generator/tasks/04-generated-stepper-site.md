@@ -1,7 +1,7 @@
 # Generate the stepper page objects, glue actions and a smoke workflow for each app
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 02, 03
 Test first: yes
 Level: 2
@@ -218,3 +218,7 @@ Work started at `191bf194a2fcc41b77333e9d6bf510384b6789ea`. No code change in th
 **For later tickets**
 
 - As in round 1.
+
+## Review findings (round 1, footprint check)
+
+the build changed paths outside the ticket's `Touches:` line (src/web/ trial/stepper.mjs): targets/README.md, targets/blog/workflows/blog_authors_posts.json, targets/books/workflows/books_catalog.json, targets/contacts/workflows/contacts_address_book.json, targets/inventory/workflows/inventory_stock.json, targets/todo/workflows/todo_lifecycle.json. tickets run side by side because their Touches do not overlap, so change only what Touches names. if the ticket cannot be done inside it, say so in the Answer and stop: the plan has to change, not the footprint. one file the ticket truly needs (a test that pins the old behaviour, a generator) may be named in the Answer as `Extra file: <path> - <why>`, when it is the only one
