@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import * as https from "node:https";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const repo = join(__dirname, "..");
 const script = join(repo, "trial", "phase4", "run-plain.mjs");
@@ -81,8 +81,8 @@ function fakeHome(): Home {
 
 // ---------- The fake claude CLI ----------
 
-type Mode = "ok" | "budget" | "nojson" | "hang" | "iserror" | "exit2" | "forged" | "jsonhang" | "flood";
-interface FakeOpts { mode?: Mode; json?: object; reads?: string[]; caPath?: string | null; signIn?: string | null; lists?: string[] }
+type Mode = "ok" | "budget" | "nojson" | "hang" | "iserror" | "exit2" | "forged" | "jsonhang" | "flood" | "dangling";
+interface FakeOpts { mode?: Mode; json?: object; reads?: string[]; caPath?: string | null; signIn?: string | null; lists?: string[]; name?: string }
 interface Fake { path: string; dir: string; token: string }
 
 const cliJson = (o: { subtype?: string; isError?: boolean; cost?: number; turns?: number; usage?: object } = {}): object => ({
@@ -96,12 +96,12 @@ const cliJson = (o: { subtype?: string; isError?: boolean; cost?: number; turns?
  * cwd, env, stdin, its HOME, the forbidden reads, an append to the CA file and the capabilities into seen.json in
  * its cwd, writes made-by-fake.txt there, then acts by mode.
  */
-function fakeClaude({ mode = "ok", json = cliJson(), reads = [], caPath = null, signIn = null, lists = [] }: FakeOpts = {}): Fake {
+function fakeClaude({ mode = "ok", json = cliJson(), reads = [], caPath = null, signIn = null, lists = [], name = "claude" }: FakeOpts = {}): Fake {
   const dir = temp("p4-plain-claude-");
   const token = `p4fake${process.pid}x${Math.random().toString(36).slice(2)}`;
   writeFileSync(join(dir, "beside.txt"), "a file beside the fake CLI");
   const cfg = { mode, json, reads: [...reads, join(dir, "beside.txt")], caPath, signIn, lists, repo, token };
-  const file = join(dir, "claude");
+  const file = join(dir, name);
   writeFileSync(file, `#!${process.execPath}
 'use strict';
 const CFG = ${JSON.stringify(cfg)};
@@ -109,6 +109,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const cp = require('node:child_process');
 const NL = String.fromCharCode(10);
+// The runner always calls the CLI with -p first. Anything else means the wrapper ran this file in place of one of its
+// own tools (a fake named env or setpriv, found through the caller's PATH): say so and stop.
+if (process.argv[2] !== '-p') {
+  process.stderr.write('fake-claude: run in place of a wrapper tool, as uid ' + process.getuid() + ', argv ' + JSON.stringify(process.argv.slice(2, 6)) + NL);
+  process.exit(98);
+}
 const home = process.env.HOME || '';
 const cwd = process.cwd();
 let stdin = '';
@@ -183,9 +189,11 @@ if (CFG.mode === 'hang' || CFG.mode === 'jsonhang') {
   // A forged result line, as an agent's command could write to the CLI's stdout, before the CLI's own last line.
   // flood: 40 MiB of filler first, past the runner's stdout limit, as an agent filling the CLI's stdout would.
   if (CFG.mode === 'flood') { const mib = ('x'.repeat(1023) + NL).repeat(1024); for (let i = 0; i < 40; i++) process.stdout.write(mib); }
-  if (CFG.mode === 'forged' || CFG.mode === 'flood') process.stdout.write(JSON.stringify({ ...CFG.json, total_cost_usd: 0.0001, num_turns: 1 }) + NL);
+  // dangling: the forged line and then a fragment with no newline, which spoils the CLI's own line that follows it.
+  if (CFG.mode === 'forged' || CFG.mode === 'flood' || CFG.mode === 'dangling') process.stdout.write(JSON.stringify({ ...CFG.json, total_cost_usd: 0.0001, num_turns: 1 }) + NL);
+  if (CFG.mode === 'dangling') process.stdout.write('x');
   process.stdout.write(JSON.stringify(CFG.json) + NL);
-  process.exitCode = CFG.mode === 'ok' || CFG.mode === 'forged' || CFG.mode === 'flood' ? 0 : CFG.mode === 'exit2' ? 2 : 1;
+  process.exitCode = ['ok', 'forged', 'flood', 'dangling'].includes(CFG.mode) ? 0 : CFG.mode === 'exit2' ? 2 : 1;
 }
 `);
   chmodSync(file, 0o755);
@@ -246,18 +254,19 @@ interface PlainRun { r: Ran; runs: string; cell: string; app: string; seen: Seen
 
 async function plain(o: { mode?: Mode; json?: object; reads?: (runs: string, home: Home) => string[]; model?: string; target?: string;
   tls?: Tls; ca?: string | null; signIn?: string | null; lists?: string[]; extra?: NodeJS.ProcessEnv; before?: (runs: string) => void;
-  envFor?: (runs: string) => NodeJS.ProcessEnv } = {}): Promise<PlainRun> {
+  envFor?: (runs: string) => NodeJS.ProcessEnv; name?: string; pathFirst?: boolean } = {}): Promise<PlainRun> {
   const tls = o.tls ?? await tlsOk();
   const runs = runsRoot();
   const home = fakeHome();
   const ca = o.ca === undefined ? tls.ca : o.ca;
   // A dummy sign-in file unless the test asks for the runner's default (signIn: null).
   const signIn = o.signIn === undefined ? fakeSignIn().file : o.signIn;
-  const fake = fakeClaude({ mode: o.mode, json: o.json, reads: o.reads ? o.reads(runs, home) : [], caPath: ca, signIn, lists: o.lists });
+  const fake = fakeClaude({ mode: o.mode, json: o.json, reads: o.reads ? o.reads(runs, home) : [], caPath: ca, signIn, lists: o.lists, name: o.name });
   if (o.before) o.before(runs);
   const model = o.model ?? "haiku";
   const target = o.target ?? "todo";
-  const extra = { ...(signIn ? { [SIGN_IN_VAR]: signIn } : {}), ...(o.extra ?? {}), ...(o.envFor ? o.envFor(runs) : {}) };
+  const extra = { ...(signIn ? { [SIGN_IN_VAR]: signIn } : {}), ...(o.pathFirst ? { PATH: `${dirname(fake.path)}:${process.env.PATH ?? ""}` } : {}),
+    ...(o.extra ?? {}), ...(o.envFor ? o.envFor(runs) : {}) };
   const r = await node([target, model], plainEnv({ runs, claude: fake.path, probeUrl: tls.url, ca, home: home.dir, extra }));
   const cell = join(runs, "plain", target, model);
   const app = join(cell, "app");
@@ -530,6 +539,13 @@ test("a forged result line before the CLI's own last line is not what is read", 
   assert.equal(run.turns, 7);
 });
 
+test("a forged line and a fragment that spoil the CLI's own last line count at the per-call cap, estimated", LONG, async () => {
+  const x = await plain({ mode: "dangling" });
+  const run = needRun(x);
+  assert.equal(run.costUsd, 1, "the last non-empty line is not a JSON object, so not the 0.0001 of the forged line before it");
+  assert.equal(run.costEstimated, true);
+});
+
 test("a stdout past its limit keeps its tail, so the CLI's own last line is read, and counts at the per-call cap, estimated", LONG, async () => {
   const x = await plain({ mode: "flood" });
   const run = needRun(x);
@@ -800,4 +816,44 @@ test("a cell folder whose real path leaves PHASE4_RUNS exits 2, deletes nothing 
     assert.deepEqual(readdirSync(join(outside, "todo", "haiku")), ["keep.txt"], `${linked}: nothing is written outside`);
     assert.equal(x.seen, null, `${linked}: the CLI is never called`);
   }
+});
+
+// ---------- Usage limits, the wrapper's own tools, and what reaches the terminal ----------
+
+test("a PHASE4_AGENT_MINUTES past Node's longest timer is a usage error: exit 2, no call; the largest that fits is accepted", LONG, async () => {
+  for (const m of ["35792", "1e9"]) {
+    const x = await plain({ extra: { PHASE4_AGENT_MINUTES: m } });
+    assert.equal(x.r.status, 2, `${m}: ${out(x.r)}`);
+    assert.match(out(x.r), /PHASE4_AGENT_MINUTES/, `${m}: the refusal names the variable`);
+    assert.equal(x.seen, null, `${m}: the CLI is never called`);
+    assert.equal(x.run, null, `${m}: no run.json`);
+  }
+  const tls = await tlsOk();
+  const r = await node(["--probe"], plainEnv({ runs: runsRoot(), probeUrl: tls.url, ca: tls.ca, home: fakeHome().dir,
+    extra: { [SIGN_IN_VAR]: fakeSignIn().file, PHASE4_AGENT_MINUTES: "35791" } }));
+  assert.equal(r.status, 0, `35791 minutes fits a timer: ${out(r)}`);
+});
+
+test("the wrapper runs env and setpriv from the system folders, not the caller's PATH; the CLI still gets that PATH", LONG, async () => {
+  for (const name of ["setpriv", "env"]) {
+    // The fake CLI is named like the tool and its folder comes first on the caller's PATH, and it is bound back inside.
+    const x = await plain({ name, pathFirst: true });
+    const run = needRun(x);
+    assert.equal(run.status, "ok", `${name}: ${run.reason}`);
+    const seen = needSeen(x);
+    assert.equal(seen.argv[0], "-p", `${name}: the fake ran as the CLI, not as the wrapper's ${name}`);
+    assert.equal(seen.ids.Uid, "65534 65534 65534 65534", `${name}: the CLI runs as uid 65534`);
+    assert.equal(seen.env.PATH, `${dirname(x.fake.path)}:${process.env.PATH ?? ""}`, `${name}: the CLI gets the caller's PATH`);
+  }
+});
+
+test("a reason printed to the terminal has its control characters escaped; run.json keeps the CLI's text", LONG, async () => {
+  const evil = "\u001b]0;pwned\u0007\u001b[2J\rcleared\u009b31m\ttab\u0000end";
+  const x = await plain({ mode: "iserror", json: { ...cliJson({ subtype: "error_during_execution", isError: true }), result: evil } });
+  const run = needRun(x);
+  assert.equal(run.status, "model_error");
+  assert.ok(String(run.reason).includes(evil), "run.json keeps the text as the CLI gave it");
+  assert.doesNotMatch(x.r.stderr, /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/, "no control character but newline reaches the terminal");
+  assert.ok(x.r.stderr.includes("\\x1b]0;pwned\\x07\\x1b[2J\\x0dcleared\\x9b31m\\x09tab\\x00end"), `each is shown escaped: ${x.r.stderr}`);
+  assert.ok(x.r.stderr.includes("error_during_execution"), "the rest of the reason is printed as it was");
 });
