@@ -1,0 +1,808 @@
+// trial/phase4/driver.mjs and trial/phase4/report.mjs, checked with no model, no browser and no network. The claude CLI
+// is a fake named by PHASE4_CLAUDE (one self-contained file both arms can run: the seeded runner runs it with the
+// parent's environment, the plain runner inside its isolation, where it can write only into the cell's app/), the
+// generator a fake named by PHASE4_BUILD, trial/stepper.mjs a fake named by PHASE4_STEPPER_MJS (the real one is never
+// run here) and the screenshot Python a fake named by STEPPER_PYTHON. Plain runs get PHASE4_UNSHARE=/nonexistent
+// (isolation_unavailable, no call) except in the start-order test, which builds the real isolation (Linux and root, as
+// commands.md says) around the fake with a dummy HOME, sign-in file and probe server. Every run writes only under its
+// own temporary PHASE4_RUNS, PHASE4_RESULTS and --report (spec.md § Interfaces, "Tests share no repo path").
+import { test } from "node:test";
+import { strict as assert } from "node:assert";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import * as https from "node:https";
+import { tmpdir } from "node:os";
+import { dirname, join, relative } from "node:path";
+
+const repo = join(__dirname, "..");
+const DRIVER = join(repo, "trial", "phase4", "driver.mjs");
+const REPORT = join(repo, "trial", "phase4", "report.mjs");
+const LONG = { timeout: 10 * 60 * 1000 };
+
+const TARGETS = ["todo", "books", "contacts", "inventory", "blog"];
+const ROWS: [string, string][] = [["plain", "haiku"], ["seeded", "haiku"], ["plain", "opus"], ["seeded", "opus"]];
+/** spec.md § Story 5: target by target, and within a target plain-haiku, seeded-haiku, plain-opus, seeded-opus. */
+const ORDER = TARGETS.flatMap((t) => ROWS.map(([a, m]) => `${a}-${m}-${t}`));
+const CELLS = [...ORDER].sort();
+const MODELS: Record<string, string> = { haiku: "claude-haiku-5-5", opus: "claude-opus-5-5" };
+/** spec.md § Interfaces, the driver's spend rule: plain $1 / $4, seeded 5 x $0.25 / 5 x $1. */
+const CELL_CAP: Record<string, number> = { "plain-haiku": 1, "plain-opus": 4, "seeded-haiku": 1.25, "seeded-opus": 5 };
+const capOf = (cell: string): number => CELL_CAP[cell.split("-").slice(0, 2).join("-")]!;
+const partsOf = (cell: string) => {
+  const [arm, model, ...rest] = cell.split("-");
+  return { arm: arm!, model: model!, target: rest.join("-") };
+};
+const DEPS = ["express", "zod", "drizzle-orm", "@electric-sql/pglite", "react", "panel-frame-ui"];
+
+const temps: string[] = [];
+process.on("exit", () => { for (const d of temps) rmSync(d, { recursive: true, force: true }); });
+function temp(prefix: string): string {
+  const d = mkdtempSync(join(tmpdir(), prefix));
+  temps.push(d);
+  return d;
+}
+
+const read = (p: string): string => readFileSync(p, "utf8");
+const readJson = (p: string): any => JSON.parse(read(p));
+const writeJson = (p: string, v: unknown): void => { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, JSON.stringify(v, null, 2) + "\n"); };
+const linesOf = (t: string): string[] => t.split("\n").map((l) => l.replace(/\r$/, ""));
+const lastLine = (t: string): string => linesOf(t.trim()).at(-1) ?? "";
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Every file under dir with its content, relative to dir, sorted. */
+function snapshot(dir: string): [string, string][] {
+  const out: [string, string][] = [];
+  const walk = (d: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const full = join(d, e.name);
+      if (e.isDirectory()) walk(full); else out.push([relative(dir, full), read(full)]);
+    }
+  };
+  if (existsSync(dir)) walk(dir);
+  return out.sort((a, b) => a[0].localeCompare(b[0]));
+}
+
+interface Ran { status: number | null; signal: NodeJS.Signals | null; stdout: string; out: string }
+function run(cmd: string, args: string[], env: NodeJS.ProcessEnv, onSpawn?: (p: ChildProcess) => void): Promise<Ran> {
+  return new Promise((done) => {
+    const p = spawn(cmd, args, { cwd: repo, env, stdio: ["ignore", "pipe", "pipe"] });
+    if (onSpawn) onSpawn(p);
+    let stdout = "";
+    let stderr = "";
+    p.stdout.on("data", (d) => { stdout += d; });
+    p.stderr.on("data", (d) => { stderr += d; });
+    p.on("close", (status, signal) => done({ status, signal, stdout, out: stdout + stderr }));
+  });
+}
+
+/** Our environment without the outer test runner's context and without any PHASE4_ variable. */
+function baseEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  for (const k of Object.keys(env)) if (k.startsWith("PHASE4_")) delete env[k];
+  return env;
+}
+
+// ---------- The fakes ----------
+
+interface FakeCli { mode?: "ok" | "nojson" | "hang"; cost?: number; sleepMs?: number }
+
+/**
+ * One fake claude CLI for both arms, self-contained (the plain runner binds only this file into its isolation). Each
+ * call records {ev: start|end, cell, t, pid}: a seeded call (it has --json-schema; cwd <runs>/seeded/<t>/<m>) into the
+ * log beside it, a plain call (cwd <runs>/plain/<t>/<m>/app, the only place it can write) into fake-calls.jsonl there.
+ * `ok` prints the CLI's JSON with total_cost_usd `cost`, `nojson` prints nothing and exits 137, `hang` never ends and
+ * appends to a beat file every 100 ms.
+ */
+function fakeClaude(o: FakeCli, dir = temp("p4-driver-claude-")): { path: string; log: string; beat: string } {
+  const log = join(dir, "calls.jsonl");
+  const beat = join(dir, "beat.txt");
+  const cfg = { mode: o.mode ?? "ok", cost: o.cost ?? 0.01, sleepMs: o.sleepMs ?? 0, log, beat };
+  const file = join(dir, "claude");
+  writeFileSync(file, `#!${process.execPath}
+'use strict';
+const CFG = ${JSON.stringify(cfg)};
+const fs = require('node:fs');
+const path = require('node:path');
+const argv = process.argv.slice(2);
+const seeded = argv.includes('--json-schema');
+const cwd = process.cwd();
+const parts = cwd.split('/');
+const [arm, target, model] = seeded ? parts.slice(-3) : parts.slice(-4, -1);
+const cell = arm + '-' + model + '-' + target;
+const rec = (ev) => fs.appendFileSync(seeded ? CFG.log : path.join(cwd, 'fake-calls.jsonl'),
+  JSON.stringify({ ev, cell, t: Date.now(), pid: process.pid }) + '\\n');
+rec('start');
+const finish = () => {
+  rec('end');
+  if (CFG.mode === 'nojson') { process.stderr.write('killed\\n'); process.exitCode = 137; return; }
+  process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, num_turns: 1, result: 'done',
+    session_id: 'sess-' + cell, total_cost_usd: CFG.cost, structured_output: { resources: [] },
+    usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 5, cache_creation_input_tokens: 7 } }) + '\\n');
+};
+if (CFG.mode === 'hang') setInterval(() => fs.appendFileSync(CFG.beat, 'x'), 100);
+else setTimeout(finish, CFG.sleepMs);
+`);
+  chmodSync(file, 0o755);
+  return { path: file, log, beat };
+}
+
+/** A fake generator: makes app/ and exits 0; with killParent it SIGKILLs the seeded runner first (no run.json). */
+function fakeBuild(o: { killParent?: boolean } = {}): string {
+  const file = join(temp("p4-driver-build-"), "build.js");
+  writeFileSync(file, `'use strict';
+const fs = require('node:fs');
+const [, app] = process.argv.slice(2);
+if (${JSON.stringify(Boolean(o.killParent))}) process.kill(process.ppid, 'SIGKILL');
+fs.mkdirSync(app, { recursive: true });
+console.log('ok: a fake generation');
+`);
+  return file;
+}
+
+/** A fake trial/stepper.mjs: every workflow passes, with the real one's lines. */
+function fakeStepper(): string {
+  const file = join(temp("p4-driver-stepper-"), "stepper.mjs");
+  writeFileSync(file, `import path from 'node:path';
+const wfs = process.argv.slice(2).filter((a) => a.endsWith('.json'));
+for (const w of wfs) console.log(path.basename(w).replace(/\\.json$/, '') + ': passed');
+console.log(wfs.length + ' passed, 0 failed');
+`);
+  return file;
+}
+
+/** A fake STEPPER_PYTHON for screenshots.py: one PNG per page and theme of <appDir>/ui-pages.json. */
+function fakePython(): string {
+  const file = join(temp("p4-driver-python-"), "python");
+  writeFileSync(file, `#!${process.execPath}
+const fs = require('node:fs');
+const path = require('node:path');
+const [, appDir, , outDir] = process.argv.slice(2);
+const { pages } = JSON.parse(fs.readFileSync(path.join(appDir, 'ui-pages.json'), 'utf8'));
+fs.mkdirSync(outDir, { recursive: true });
+for (const p of pages) for (const th of ['light', 'dark']) fs.writeFileSync(path.join(outDir, p.resource + '-' + p.page + '-' + th + '.png'), 'png');
+console.log(pages.length * 2 + ' screenshots');
+`);
+  chmodSync(file, 0o755);
+  return file;
+}
+
+/** A local HTTPS server with a self-signed certificate, for the plain runner's probe; its CA lies under /tmp. */
+let tlsServer: Promise<{ url: string; ca: string }> | undefined;
+function tls(): Promise<{ url: string; ca: string }> {
+  tlsServer ??= (async (): Promise<{ url: string; ca: string }> => {
+    const dir = temp("p4-driver-tls-");
+    const key = join(dir, "key.pem");
+    const ca = join(dir, "ca.pem");
+    const r = spawnSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", ca, "-days", "2",
+      "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1"], { encoding: "utf8" });
+    assert.equal(r.status, 0, `openssl could not make a test certificate: ${r.stderr}`);
+    const server = https.createServer({ key: readFileSync(key), cert: readFileSync(ca) }, (_q, s) => { s.end("probe"); });
+    return new Promise<{ url: string; ca: string }>((res) => server.listen(0, "127.0.0.1", () => {
+      server.unref();
+      const addr = server.address();
+      res({ url: `https://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/`, ca });
+    }));
+  })();
+  return tlsServer;
+}
+
+// ---------- A driver setup ----------
+
+interface Call { cell: string; start: number; end?: number }
+
+interface SetupOpts extends FakeCli { limit?: number; isolation?: boolean; killParent?: boolean }
+
+async function setup(o: SetupOpts = {}) {
+  const root = temp("p4-driver-");
+  const runs = join(root, "runs");
+  const results = join(root, "results");
+  mkdirSync(runs);
+  const claude = fakeClaude(o);
+  // A dummy HOME and sign-in file, so neither the host's credentials nor its token is ever looked at.
+  const home = join(root, "home");
+  mkdirSync(join(home, ".claude"), { recursive: true });
+  writeFileSync(join(home, ".claude", ".credentials.json"), "{\"dummy\":true}", { mode: 0o600 });
+  const signIn = join(root, "signin", ".claude", "remote", ".oauth_token");
+  mkdirSync(dirname(signIn), { recursive: true });
+  writeFileSync(signIn, "dummy-token", { mode: 0o600 });
+  const stepperDir = join(root, "stepper-checkout");
+  mkdirSync(join(stepperDir, "stepper", "sites", "http"), { recursive: true });
+  let env: NodeJS.ProcessEnv = baseEnv();
+  if (o.isolation) {
+    // As src/phase4-plain.test.ts does: no proxy or CA variable of ours, the probe goes direct to the local server.
+    for (const k of Object.keys(env)) if (/proxy/i.test(k) || ["NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "CURL_CA_BUNDLE"].includes(k)) delete env[k];
+    const t = await tls();
+    env = { ...env, LANG: "C.UTF-8", TERM: "xterm-256color", PHASE4_PROBE_URL: t.url, NODE_EXTRA_CA_CERTS: t.ca };
+  } else {
+    env.PHASE4_UNSHARE = "/nonexistent/unshare";
+  }
+  env = {
+    ...env, HOME: home, PHASE4_SIGN_IN_FILE: signIn, PHASE4_RUNS: runs, PHASE4_RESULTS: results, PHASE4_CLAUDE: claude.path,
+    PHASE4_BUILD: fakeBuild({ killParent: o.killParent }), PHASE4_STEPPER_MJS: fakeStepper(), STEPPER_PYTHON: fakePython(),
+    STEPPER_DIR: stepperDir, PHASE4_MAX_TOTAL_USD: String(o.limit ?? 0),
+  };
+  const cellDir = (cell: string) => { const p = partsOf(cell); return join(runs, p.arm, p.target, p.model); };
+  const s = {
+    root, runs, results, env, claude,
+    driver: (args: string[] = [], extra: NodeJS.ProcessEnv = {}, onSpawn?: (p: ChildProcess) => void) =>
+      run(process.execPath, [DRIVER, ...args], { ...env, ...extra }, onSpawn),
+    cellDir,
+    runPath: (cell: string) => join(cellDir(cell), "run.json"),
+    resultPath: (cell: string) => join(results, "runs", `${cell}.json`),
+    hasResult: (cell: string) => existsSync(join(results, "runs", `${cell}.json`)),
+    result: (cell: string): any => readJson(join(results, "runs", `${cell}.json`)),
+    allRuns: (): any[] => readJson(join(results, "all-runs.json")),
+    ledgerText: () => (existsSync(join(runs, "spend.jsonl")) ? read(join(runs, "spend.jsonl")) : ""),
+    ledger: (): any[] => s.ledgerText().split("\n").filter(Boolean).map((l) => JSON.parse(l)),
+    /** Model calls in the order they started, both arms. */
+    calls: (): Call[] => {
+      const evs: any[] = [];
+      if (existsSync(claude.log)) evs.push(...read(claude.log).split("\n").filter(Boolean).map((l) => JSON.parse(l)));
+      for (const t of TARGETS) for (const m of ["haiku", "opus"]) {
+        const p = join(runs, "plain", t, m, "app", "fake-calls.jsonl");
+        if (existsSync(p)) evs.push(...read(p).split("\n").filter(Boolean).map((l) => JSON.parse(l)));
+      }
+      return evs.filter((e) => e.ev === "start").sort((a, b) => a.t - b.t)
+        .map((e) => ({ cell: e.cell, start: e.t, end: evs.find((x) => x.ev === "end" && x.cell === e.cell && x.pid === e.pid)?.t }));
+    },
+    /** A run.json as an arm runner writes it (spec.md § Interfaces), for a cell that then needs judging only. */
+    writeRun: (cell: string, over: Record<string, unknown> = {}) => {
+      const p = partsOf(cell);
+      const dir = cellDir(cell);
+      const app = over.app === undefined ? join(dir, "app") : over.app;
+      if (typeof app === "string") mkdirSync(app, { recursive: true });
+      const r = {
+        arm: p.arm, target: p.target, model: p.model, modelId: MODELS[p.model], status: "ok", reason: "", seconds: 42, calls: 1,
+        costUsd: 0.1, costEstimated: false, tokens: { input: 1000, output: 200, cacheRead: 10, cacheCreation: 20 }, turns: 5,
+        startedAt: new Date(Date.now() - 3_600_000).toISOString(), subtype: "success", isError: false,
+        retries: p.arm === "plain" ? null : 0, app, ...(p.arm === "seeded" ? { spec: null, custom: [] } : {}), ...over,
+      };
+      writeJson(join(dir, "run.json"), r);
+      return r;
+    },
+    writeResult: (cell: string, over: Record<string, unknown> = {}) => writeJson(join(results, "runs", `${cell}.json`), makeResult(cell, over)),
+  };
+  return s;
+}
+
+/** The prefix sums of the ledger in line order: recorded spend before each line. */
+const spentBefore = (ledger: any[]) => ledger.map((_, i) => ledger.slice(0, i).reduce((a, l) => a + l.costUsd, 0));
+
+// ---------- A result as spec.md § Interfaces gives it, for the report ----------
+
+function makeResult(cell: string, over: Record<string, unknown> = {}): any {
+  const { arm, model, target } = partsOf(cell);
+  const ooc = (handling: string) => (target === "inventory"
+    ? { handling, declared: { hooks: [], actions: [] }, archivedField: false, customWritten: false, archiveWorkflowPassed: false }
+    : null);
+  if (over.status === "budget_stop") {
+    return {
+      cell, arm, model, modelId: MODELS[model], target, status: "budget_stop",
+      reason: "budget stop: $24.00 recorded + $0.00 reserved + $4.00 cap > $25 limit", infra: false, seconds: null,
+      judgeSeconds: null, calls: 0, costUsd: 0, costEstimated: false,
+      tokens: { input: null, output: null, cacheRead: null, cacheCreation: null }, turns: null, retries: null,
+      subtype: null, isError: null, startedAt: null, ...(arm === "seeded" ? { spec: null, custom: [] } : {}),
+      acceptance: null, workflows: null, fits: null, screenshots: null, outOfCoverage: ooc("not run"), ...over,
+    };
+  }
+  const wfs = readdirSync(join(repo, "targets", target, "workflows")).filter((f) => f.endsWith(".json")).map((f) => f.replace(/\.json$/, "")).sort();
+  return {
+    cell, arm, model, modelId: MODELS[model], target, status: "ok", reason: "acceptance: 2 of 6 failed", infra: false,
+    seconds: 300, judgeSeconds: 90, calls: arm === "plain" ? 1 : 2, costUsd: 0.5, costEstimated: false,
+    tokens: { input: 5000, output: 1200, cacheRead: 300, cacheCreation: 400 }, turns: 12, retries: arm === "plain" ? null : 1,
+    subtype: "success", isError: false, startedAt: "2026-12-01T10:00:00.000Z",
+    ...(arm === "seeded" ? { spec: "/x/spec.json", custom: [] } : {}),
+    acceptance: { ok: false, ran: true, pass: 4, fail: 2, reason: "2 of 6 failed" },
+    workflows: { ok: true, ran: true, passed: wfs.length, failed: 0, results: wfs.map((w) => ({ workflow: w, passed: true, reason: "" })), reason: "" },
+    fits: { ok: true, ran: true, missingDeps: [], typecheck: { ok: true, reason: "" }, test: { ok: true, reason: "" }, build: { ok: true, reason: "" }, reason: "" },
+    screenshots: { ok: false, ran: true, taken: 0, expected: 12, files: [], reason: "the app did not answer" },
+    outOfCoverage: ooc(arm === "plain" ? "plain" : "implemented"),
+    ...over,
+  };
+}
+
+// ---------- The driver ----------
+
+test("every cell gets a result with a reason and all-runs.json holds the 20, sorted; a second run skips all 20; a run.json with no result is judged", LONG, async () => {
+  const s = await setup();
+  for (const cell of CELLS) s.writeRun(cell);
+  const r = await s.driver();
+  assert.equal(r.status, 0, r.out);
+  assert.equal(lastLine(r.stdout), "phase4: 20 of 20 cells have a result");
+  const printed = linesOf(r.stdout);
+  for (const cell of CELLS) {
+    const res = s.result(cell);
+    assert.equal(res.cell, cell);
+    assert.ok(typeof res.reason === "string" && res.reason.length > 0, `${cell} says why`);
+    assert.ok(printed.includes(`${cell}: ${res.reason}`), `the driver prints "${cell}: ${res.reason}"`);
+    assert.ok(!("app" in res), "run.json's app is not carried");
+    assert.equal(res.acceptance.reason, "no package.json", `${cell} was judged`);
+    assert.equal(res.costUsd, 0.1, "run.json's fields are merged in");
+  }
+  assert.deepEqual(s.allRuns().map((x) => x.cell), CELLS, "all-runs.json: 20 entries sorted by cell");
+  assert.deepEqual(s.allRuns(), CELLS.map((c) => s.result(c)));
+  assert.deepEqual(s.calls(), [], "cells with a run.json need no model call");
+
+  const before = CELLS.map((c) => read(s.resultPath(c)));
+  const again = await s.driver();
+  assert.equal(again.status, 0, again.out);
+  for (const cell of CELLS) assert.ok(linesOf(again.stdout).includes(`${cell}: skipped (result exists)`), `${cell} is skipped`);
+  assert.deepEqual(CELLS.map((c) => read(s.resultPath(c))), before, "no result is rewritten");
+  assert.deepEqual(s.calls(), [], "no model call");
+
+  rmSync(s.resultPath("seeded-haiku-books"));
+  const third = await s.driver();
+  assert.equal(third.status, 0, third.out);
+  assert.equal(s.result("seeded-haiku-books").acceptance.reason, "no package.json", "judged again from its run.json");
+  assert.deepEqual(s.calls(), [], "no model call");
+  assert.ok(existsSync(s.runPath("seeded-haiku-books")), "its run.json is kept");
+});
+
+test("--rejudge re-judges a cell with no model call and leaves the ledger and run.json as they were; it refuses a cell with no run.json", LONG, async () => {
+  const s = await setup();
+  for (const cell of CELLS) s.writeResult(cell, { reason: "pre-existing" });
+  s.writeRun("plain-haiku-todo");
+  await s.driver();
+  const ledger = s.ledgerText();
+  assert.equal(s.ledger().length, 1, `one ledger line for the run.json: ${ledger}`);
+  const runBytes = read(s.runPath("plain-haiku-todo"));
+  const others = CELLS.filter((c) => c !== "plain-haiku-todo").map((c) => read(s.resultPath(c)));
+  const r = await s.driver(["--rejudge", "plain-haiku-todo"]);
+  assert.equal(r.status, 0, r.out);
+  const res = s.result("plain-haiku-todo");
+  assert.notEqual(res.reason, "pre-existing", "judged again");
+  assert.equal(res.acceptance.reason, "no package.json");
+  assert.equal(s.ledgerText(), ledger, "the ledger is as it was");
+  assert.equal(read(s.runPath("plain-haiku-todo")), runBytes, "run.json is kept as it was");
+  assert.deepEqual(CELLS.filter((c) => c !== "plain-haiku-todo").map((c) => read(s.resultPath(c))), others);
+  assert.deepEqual(s.calls(), []);
+
+  const blog = read(s.resultPath("seeded-opus-blog"));
+  const refused = await s.driver(["--rejudge", "seeded-opus-blog"]);
+  assert.equal(refused.status, 2, refused.out);
+  assert.match(refused.out, /seeded-opus-blog/);
+  assert.equal(read(s.resultPath("seeded-opus-blog")), blog, "its result is not deleted");
+  assert.equal(s.ledgerText(), ledger);
+});
+
+test("--only runs only the named cells; --force and other unknown flags are refused (exit 2)", LONG, async () => {
+  const s = await setup();
+  for (const cell of ["plain-haiku-books", "plain-haiku-todo", "seeded-opus-blog"]) s.writeRun(cell);
+  const r = await s.driver(["--only", "plain-haiku-books", "seeded-opus-blog"]);
+  assert.equal(lastLine(r.stdout), "phase4: 2 of 20 cells have a result", r.out);
+  assert.equal(r.status, 1, "exit 0 only at 20");
+  for (const cell of CELLS) assert.equal(s.hasResult(cell), ["plain-haiku-books", "seeded-opus-blog"].includes(cell), cell);
+  for (const args of [["--force"], ["--force", "--only", "plain-haiku-todo"], ["--only", "plain-haiku-nowhere"], ["--jobs", "0"], ["--jobs"]]) {
+    const x = await s.driver(args);
+    assert.equal(x.status, 2, `${args.join(" ")}: ${x.out}`);
+  }
+  assert.ok(!s.hasResult("plain-haiku-todo"), "a refused run does nothing");
+  assert.deepEqual(s.calls(), []);
+});
+
+test("a run.json written outside the driver gets a ledger line before any decision, and its cost counts toward the limit", LONG, async () => {
+  const s = await setup({ limit: 3 });
+  const byHand = s.writeRun("plain-haiku-todo", { costUsd: 2 });
+  const r = await s.driver(["--only", "seeded-haiku-todo"]);
+  assert.equal(r.status, 1, r.out);
+  const [line, ...more] = s.ledger();
+  assert.deepEqual(more, []);
+  assert.equal(line.cell, "plain-haiku-todo");
+  assert.equal(line.startedAt, byHand.startedAt);
+  assert.equal(line.costUsd, 2);
+  assert.equal(line.costEstimated, false);
+  assert.ok(!Number.isNaN(Date.parse(line.time)), "time is when the line was written");
+  const res = s.result("seeded-haiku-todo");
+  assert.equal(res.status, "budget_stop", "$2 + $1.25 > $3");
+  assert.match(res.reason, /\$2\.00 recorded \+ \$0\.00 reserved \+ \$1\.25 cap > \$3 limit/);
+  assert.deepEqual(s.calls(), []);
+});
+
+test("start order: with --jobs 1 the fake CLI is called for the cells in exactly the order of spec.md § Story 5 (plain in its isolation)", LONG, async () => {
+  const s = await setup({ limit: 100, isolation: true, cost: 0.01 });
+  const r = await s.driver(["--jobs", "1"]);
+  assert.equal(r.status, 0, r.out);
+  const calls = s.calls();
+  assert.deepEqual(calls.map((c) => c.cell), ORDER, "one call per cell, in the start order");
+  for (let i = 1; i < calls.length; i++) assert.ok(calls[i - 1]!.end! <= calls[i]!.start, `--jobs 1: ${calls[i - 1]!.cell} ended before ${calls[i]!.cell} started`);
+  for (const cell of ORDER) assert.equal(s.result(cell).status, "ok", `${cell}: ${s.result(cell).reason}`);
+  assert.equal(s.ledger().length, 20, "one ledger line per arm run");
+});
+
+test("a binding limit: each cell starts only while ledger + its cap fits, the budget_stop cells are exactly a tail, and a higher limit runs them", LONG, async () => {
+  // Plain runs are isolation_unavailable (cost 0); each seeded run costs $1. With $6: plain-haiku-todo (0+1),
+  // seeded-haiku-todo (0+1.25), plain-opus-todo (1+4), seeded-opus-todo (1+5), plain-haiku-books (2+1) and
+  // seeded-haiku-books (2+1.25) start; plain-opus-books (3+4 > 6) does not, and so nothing after it starts, not even
+  // plain-haiku-contacts, whose $1 would still fit.
+  const s = await setup({ limit: 6, cost: 1 });
+  const r = await s.driver(["--jobs", "1"]);
+  assert.equal(lastLine(r.stdout), "phase4: 20 of 20 cells have a result", r.out);
+  assert.equal(r.status, 0);
+  const cut = ORDER.indexOf("plain-opus-books");
+  assert.deepEqual(ORDER.filter((c) => s.result(c).status === "budget_stop"), ORDER.slice(cut), "the budget_stop cells are a tail of the start order");
+  for (const cell of ORDER.slice(cut)) assert.ok(!existsSync(s.runPath(cell)), `${cell} never started`);
+  assert.deepEqual(s.calls().map((c) => c.cell), ORDER.slice(0, cut).filter((c) => c.startsWith("seeded-")));
+  const ledger = s.ledger();
+  assert.deepEqual(ledger.map((l) => l.cell), ORDER.slice(0, cut), "one line per started cell, in order (--jobs 1)");
+  spentBefore(ledger).forEach((spent, i) => assert.ok(spent + capOf(ledger[i].cell) <= 6, `${ledger[i].cell} started with $${spent} + $${capOf(ledger[i].cell)} <= $6`));
+  const first = s.result("plain-opus-books");
+  assert.match(first.reason, /\$3\.00 recorded \+ \$0\.00 reserved \+ \$4\.00 cap > \$6 limit/);
+  for (const cell of ORDER.slice(cut)) {
+    const res = s.result(cell);
+    assert.match(res.reason, /\$3\.00 recorded/, `${cell}: the recorded spend`);
+    assert.match(res.reason, /reserved/, `${cell}: the reserve`);
+    assert.match(res.reason, /\$6 limit/, `${cell}: the limit`);
+    assert.deepEqual([res.costUsd, res.costEstimated, res.calls], [0, false, 0]);
+    for (const k of ["acceptance", "workflows", "fits", "screenshots"]) assert.equal(res[k], null, `${cell}: ${k} is null`);
+    if (res.target === "inventory") assert.equal(res.outOfCoverage.handling, "not run");
+  }
+
+  const st = await s.driver(["--status"]);
+  assert.equal(lastLine(st.stdout), "phase4: 20 of 20 cells have a result", st.out);
+  assert.equal(st.status, 0, "budget_stop results count");
+
+  const again = await s.driver(["--jobs", "1"], { PHASE4_MAX_TOTAL_USD: "100" });
+  assert.equal(again.status, 0, again.out);
+  assert.deepEqual(ORDER.filter((c) => s.result(c).status === "budget_stop"), [], "a higher limit runs the budget_stop cells");
+  assert.deepEqual(s.calls().map((c) => c.cell), ORDER.filter((c) => c.startsWith("seeded-")), "and only them: no cell runs twice");
+  assert.equal(s.ledger().length, 20);
+});
+
+test("a call that prints no JSON counts at its per-call cap, estimated, toward the total; an arm run with no run.json counts at its cell cap", LONG, async () => {
+  const s = await setup({ limit: 1.4, mode: "nojson" });
+  await s.driver(["--jobs", "1", "--only", "seeded-haiku-todo", "seeded-haiku-books"]);
+  const todo = s.result("seeded-haiku-todo");
+  assert.equal(todo.status, "model_error");
+  assert.deepEqual([todo.costUsd, todo.costEstimated], [0.25, true], "the seeded haiku per-call cap");
+  assert.deepEqual(s.ledger().map((l) => [l.cell, l.costUsd, l.costEstimated]), [["seeded-haiku-todo", 0.25, true]]);
+  const books = s.result("seeded-haiku-books");
+  assert.equal(books.status, "budget_stop", "$0.25 + $1.25 > $1.4");
+  assert.match(books.reason, /\$0\.25 recorded \+ \$0\.00 reserved \+ \$1\.25 cap > \$1\.4 limit/);
+
+  const k = await setup({ limit: 10, killParent: true });
+  const r = await k.driver(["--only", "seeded-haiku-todo"]);
+  assert.ok(!existsSync(k.runPath("seeded-haiku-todo")), "the runner died before run.json");
+  assert.deepEqual(k.ledger().map((l) => [l.cell, l.costUsd, l.costEstimated]), [["seeded-haiku-todo", 1.25, true]], "counted at the cell cap");
+  const res = k.result("seeded-haiku-todo");
+  assert.match(res.reason, /without writing run\.json/, r.out);
+  assert.equal(res.infra, true);
+});
+
+test("--jobs 3: the caps of the running arm runs plus the recorded spend never pass the limit", LONG, async () => {
+  const s = await setup({ limit: 3, cost: 0.5, sleepMs: 800 });
+  const only = TARGETS.map((t) => `seeded-haiku-${t}`);
+  const r = await s.driver(["--jobs", "3", "--only", ...only]);
+  assert.equal(lastLine(r.stdout), "phase4: 5 of 20 cells have a result", r.out);
+  const calls = s.calls();
+  assert.deepEqual(calls.map((c) => c.cell), only.slice(0, 4), "four fit, in order");
+  for (const c of calls) {
+    const running = calls.filter((x) => x.start <= c.start && x.end! > c.start);
+    const spent = calls.filter((x) => x.end! <= c.start).length * 0.5;
+    assert.ok(spent + running.length * 1.25 <= 3, `at ${c.cell}'s start: $${spent} + ${running.length} x $1.25 <= $3`);
+  }
+  const most = Math.max(...calls.map((c) => calls.filter((x) => x.start <= c.start && x.end! > c.start).length));
+  assert.equal(most, 2, "two arm runs did run at once");
+  const blog = s.result("seeded-haiku-blog");
+  assert.equal(blog.status, "budget_stop");
+  assert.match(blog.reason, /\$2\.00 recorded \+ \$0\.00 reserved \+ \$1\.25 cap > \$3 limit/);
+});
+
+test("a spend.jsonl line that is not valid makes the driver exit 2 naming it, before anything is written", LONG, async () => {
+  for (const bad of ["this line is not JSON", JSON.stringify({ cell: "plain-haiku-todo", costUsd: 0.1 }),
+    JSON.stringify({ cell: "plain-haiku-todo", startedAt: "2026-12-01T00:00:00Z", costUsd: "0.1", costEstimated: false, time: "2026-12-01T00:00:00Z" })]) {
+    const s = await setup({ limit: 25 });
+    s.writeRun("plain-haiku-todo");
+    const good = JSON.stringify({ cell: "plain-haiku-todo", startedAt: "2026-12-01T00:00:00Z", costUsd: 0.1, costEstimated: false, time: "2026-12-01T00:00:00Z" });
+    writeFileSync(join(s.runs, "spend.jsonl"), `${good}\n${bad}\n`);
+    const before = s.ledgerText();
+    const r = await s.driver();
+    assert.equal(r.status, 2, r.out);
+    assert.match(r.out, /line 2/, "names the line");
+    assert.equal(s.ledgerText(), before, "the ledger is left as it is");
+    assert.ok(!existsSync(s.results), "nothing judged or written");
+    assert.deepEqual(s.calls(), []);
+  }
+});
+
+test("--status is read-only and counts valid result files only; an invalid one is redone", LONG, async () => {
+  const s = await setup();
+  for (const cell of CELLS.slice(0, 7)) s.writeResult(cell);
+  writeFileSync(s.resultPath(CELLS[3]!), "{\"cell\": ");
+  writeJson(s.resultPath(CELLS[4]!), { ...makeResult(CELLS[4]!), cell: CELLS[5] });
+  s.writeRun(CELLS[3]!);
+  s.writeRun("seeded-opus-todo");
+  const before = [snapshot(s.runs), snapshot(s.results)];
+  const r = await s.driver(["--status"]);
+  assert.equal(lastLine(r.stdout), "phase4: 5 of 20 cells have a result", r.out);
+  assert.equal(r.status, 1);
+  assert.deepEqual([snapshot(s.runs), snapshot(s.results)], before, "--status writes nothing, not even a ledger line");
+  await s.driver(["--only", CELLS[3]!]);
+  assert.equal(s.result(CELLS[3]!).acceptance.reason, "no package.json", "the invalid result is redone");
+});
+
+test("SIGINT is forwarded: the model call is killed, the driver waits and exits 130, and the unfinished cell has no result", LONG, async () => {
+  const s = await setup({ limit: 2, mode: "hang" });
+  let child: ChildProcess | undefined;
+  const running = s.driver(["--only", "seeded-haiku-todo"], {}, (p) => { child = p; });
+  for (let i = 0; i < 300 && !existsSync(s.claude.beat); i++) await sleep(100);
+  assert.ok(existsSync(s.claude.beat), "the model call started");
+  child!.kill("SIGINT");
+  const r = await running;
+  assert.equal(r.status, 130, r.out);
+  const size = statSync(s.claude.beat).size;
+  await sleep(1000);
+  assert.equal(statSync(s.claude.beat).size, size, "the hanging call (a grandchild) is dead");
+  assert.ok(!s.hasResult("seeded-haiku-todo"), "an interrupted cell gets no result, so the next run redoes it");
+  assert.deepEqual(s.ledger().map((l) => [l.cell, l.costUsd, l.costEstimated]), [["seeded-haiku-todo", 1.25, true]], "its possible spend is counted");
+});
+
+test("outOfCoverage gives each of its eight values from runs and judge results, and null outside inventory", () => {
+  const { outOfCoverage } = require(DRIVER);
+  const archive = (passed: boolean) => ({ results: [{ workflow: "inventory_adjust", passed: true, reason: "" }, { workflow: "inventory_archive", passed, reason: "" }] });
+  const item = (o: Record<string, unknown>) => ({ resources: [{ name: "Item", path: "items", fields: [{ name: "sku", type: "string" }, ...(o.field ? [{ name: o.field, type: "boolean" }] : [])],
+    ...(o.hooks ? { hooks: o.hooks } : {}), ...(o.actions ? { actions: o.actions } : {}) }] });
+  const seededRun = (o: Record<string, unknown> = {}) => ({ arm: "seeded", status: "ok", app: "/x/app", spec: "/x/spec.json", custom: [], ...o });
+  const cases: [string, Record<string, unknown>][] = [
+    ["not run", { arm: "seeded", status: "budget_stop", run: null, spec: null, workflows: null }],
+    ["plain", { arm: "plain", status: "ok", run: { arm: "plain", app: "/x/app" }, spec: null, workflows: archive(true) }],
+    ["implemented", { arm: "seeded", status: "ok", run: seededRun(), spec: item({}), workflows: archive(true) }],
+    ["no app", { arm: "seeded", status: "spec_invalid", run: seededRun({ app: null }), spec: item({ hooks: ["beforeUpdate"] }), workflows: archive(false) }],
+    ["declared, not working", { arm: "seeded", status: "ok", run: seededRun({ custom: [{ path: "src/server/item.custom.ts", written: true }] }),
+      spec: item({ hooks: ["beforeUpdate"], actions: [{ name: "archive" }], field: "archived" }), workflows: archive(false) }],
+    ["stub only", { arm: "seeded", status: "ok", run: seededRun({ custom: [{ path: "src/server/item.custom.ts", written: false }] }),
+      spec: item({ actions: [{ name: "archive" }] }), workflows: archive(false) }],
+    ["approximated", { arm: "seeded", status: "ok", run: seededRun(), spec: item({ field: "isArchived" }), workflows: archive(false) }],
+    ["dropped", { arm: "seeded", status: "ok", run: seededRun(), spec: item({}), workflows: { results: [] } }],
+  ];
+  for (const [want, c] of cases) assert.equal(outOfCoverage({ target: "inventory", ...c }).handling, want, want);
+  const d = outOfCoverage({ target: "inventory", ...cases[4]![1] });
+  assert.deepEqual(d, { handling: "declared, not working", declared: { hooks: ["beforeUpdate"], actions: ["archive"] }, archivedField: true, customWritten: true, archiveWorkflowPassed: false });
+  assert.deepEqual(outOfCoverage({ target: "inventory", ...cases[1]![1] }),
+    { handling: "plain", declared: { hooks: [], actions: [] }, archivedField: false, customWritten: false, archiveWorkflowPassed: true });
+  for (const t of ["todo", "books", "contacts", "blog"]) for (const [, c] of cases) assert.equal(outOfCoverage({ target: t, ...c }), null, t);
+});
+
+// ---------- The report ----------
+
+const SHOT_CELL = "plain-haiku-todo";
+const SHOTS = ["todos-list-light.png", "todos-list-dark.png"];
+const PROSE: Record<string, string> = {
+  "## Verdict": "The seeded arm met more of the request for less money.",
+  "## Out-of-coverage handling (inventory)": "Archiving was declared as a hook and an action.",
+  "## Cleanup needed": "About 40 lines, estimated by reading the diffs.",
+  "## What the numbers leave out": "One run per cell.",
+  "## Reproduce": "node trial/phase4/driver.mjs && node trial/phase4/report.mjs --write",
+};
+const withProse = (text: string): string => linesOf(text).flatMap((l) => (PROSE[l.trim()] ? [l, "", PROSE[l.trim()]!, ""] : [l])).join("\n");
+const BEGIN = "<!-- phase4:tables:begin -->";
+const END = "<!-- phase4:tables:end -->";
+const blockOf = (text: string): string => text.slice(text.indexOf(BEGIN) + BEGIN.length, text.indexOf(END));
+
+/** 20 fixture results that pass --check: one with screenshots, two budget_stop, a no-package.json one, one estimated. */
+function fixtureResults(o: { estimated?: boolean } = {}): any[] {
+  return CELLS.map((cell) => {
+    if (cell === "plain-opus-blog" || cell === "seeded-opus-inventory") return makeResult(cell, { status: "budget_stop" });
+    const over: Record<string, unknown> = {};
+    if (cell === SHOT_CELL) over.screenshots = { ok: false, ran: true, taken: 2, expected: 12, files: SHOTS.map((f) => `screenshots/${SHOT_CELL}/${f}`), reason: "10 of 12 screenshots missing" };
+    if (cell === "seeded-haiku-books") {
+      const why = "no package.json";
+      Object.assign(over, {
+        reason: why,
+        acceptance: { ok: false, ran: false, pass: 0, fail: 0, reason: why },
+        workflows: { ok: false, ran: false, passed: 0, failed: 1, results: [{ workflow: "books_lifecycle", passed: false, reason: why }], reason: why },
+        fits: { ok: false, ran: false, missingDeps: DEPS, typecheck: { ok: false, reason: why }, test: { ok: false, reason: why }, build: { ok: false, reason: why }, reason: why },
+        screenshots: { ok: false, ran: false, taken: 0, expected: 12, files: [], reason: why },
+      });
+    }
+    if (cell === "seeded-opus-blog" && o.estimated !== false) over.costEstimated = true;
+    if (cell === "seeded-haiku-todo") over.tokens = { input: 5000, output: 1200, cacheRead: null, cacheCreation: null };
+    return makeResult(cell, over);
+  });
+}
+
+/** PHASE4_RESULTS in one temp folder (res/), the report in another (doc/sub/REPORT.md). */
+function reportSetup(results: any[] = fixtureResults()) {
+  const root = temp("p4-report-");
+  const res = join(root, "res");
+  const reportPath = join(root, "doc", "sub", "REPORT.md");
+  writeJson(join(res, "all-runs.json"), results);
+  for (const r of results) writeJson(join(res, "runs", `${r.cell ?? `${r.arm}-${r.model}-${r.target}`}.json`), r);
+  mkdirSync(join(res, "screenshots", SHOT_CELL), { recursive: true });
+  for (const f of SHOTS) writeFileSync(join(res, "screenshots", SHOT_CELL, f), "png");
+  const r = {
+    root, res, reportPath,
+    report: (args: string[]) => run(process.execPath, [REPORT, ...args, "--report", reportPath], { ...baseEnv(), PHASE4_RESULTS: res }),
+    text: () => read(reportPath),
+    setAll: (all: any[]) => writeJson(join(res, "all-runs.json"), all),
+  };
+  return r;
+}
+
+/** reportSetup, --write, prose under the headings that need it. */
+async function prepared(results?: any[]) {
+  const r = reportSetup(results);
+  const w = await r.report(["--write"]);
+  assert.equal(w.status, 0, w.out);
+  writeFileSync(r.reportPath, withProse(r.text()));
+  return r;
+}
+
+test("report: --write creates the report with the six headings and the tables; --check passes; links are relative to the report's folder", LONG, async () => {
+  const r = reportSetup();
+  const w = await r.report(["--write"]);
+  assert.equal(w.status, 0, w.out);
+  const text = r.text();
+  assert.deepEqual(linesOf(text).filter((l) => l.startsWith("## ")), ["## Verdict", "## Results", "## Out-of-coverage handling (inventory)",
+    "## Cleanup needed", "## What the numbers leave out", "## Reproduce"]);
+  assert.ok(text.indexOf("## Results") < text.indexOf(BEGIN) && text.indexOf(END) < text.indexOf("## Out-of-coverage"), "the block sits under ## Results");
+  const empty = await r.report(["--check"]);
+  assert.equal(empty.status, 1, "a new report has no prose yet");
+  assert.match(empty.out, /Verdict/);
+
+  writeFileSync(r.reportPath, withProse(text));
+  const c = await r.report(["--check"]);
+  assert.equal(lastLine(c.stdout), "report: 20 cells, every metric filled", c.out);
+  assert.equal(c.status, 0);
+  const b = blockOf(r.text());
+  assert.ok(b.includes(`[2 of 12](../../res/screenshots/${SHOT_CELL}/)`), `the link is relative to doc/sub/:\n${b}`);
+  for (const cell of CELLS.filter((x) => x !== SHOT_CELL)) assert.ok(!b.includes(`screenshots/${cell}/`), `${cell} has no link`);
+  assert.ok(b.split("no screenshots").length - 1 >= 19, "budget_stop, no-package.json and zero-screenshot cells show no screenshots");
+  assert.ok(b.includes("(est.)"), "an estimated cost is marked");
+  assert.ok(b.split("\n").filter((l) => /^\|[\s:|-]+\|$/.test(l.trim())).length >= 3, "three tables");
+  for (const h of ["plain", "implemented", "not run"]) assert.ok(b.includes(h), `the out-of-coverage table shows ${h}`);
+
+  rmSync(join(r.res, "screenshots", SHOT_CELL, SHOTS[0]!));
+  rmSync(join(r.res, "screenshots", SHOT_CELL, SHOTS[1]!));
+  const gone = await r.report(["--check"]);
+  assert.equal(gone.status, 1, "a linked folder with no PNG fails");
+  assert.match(gone.out, /todos-list-light\.png/, "and the listed file is named");
+});
+
+test("report: no (est.) without an estimated cost; --write changes only the block", LONG, async () => {
+  const r = await prepared(fixtureResults({ estimated: false }));
+  assert.ok(!blockOf(r.text()).includes("(est.)"));
+  const before = r.text();
+  const all = fixtureResults({ estimated: false });
+  all.find((x) => x.cell === "seeded-haiku-contacts").costUsd = 3.21;
+  r.setAll(all);
+  const w = await r.report(["--write"]);
+  assert.equal(w.status, 0, w.out);
+  const after = r.text();
+  assert.equal(after.slice(0, after.indexOf(BEGIN)), before.slice(0, before.indexOf(BEGIN)));
+  assert.equal(after.slice(after.indexOf(END)), before.slice(before.indexOf(END)));
+  assert.ok(blockOf(after).includes("3.21"));
+  assert.equal((await r.report(["--check"])).status, 0);
+});
+
+test("report: --check fails after a number, a link or a prose section is broken, or without 'estimated by reading'", LONG, async () => {
+  const breaks: [string, (t: string) => string, RegExp][] = [
+    ["a number", (t) => t.replace("$0.5000", "$0.6000"), /differs/],
+    ["a link", (t) => t.replace(`(../../res/screenshots/${SHOT_CELL}/)`, "(../../res/screenshots/elsewhere/)"), /elsewhere/],
+    ["the verdict", (t) => t.replace(PROSE["## Verdict"]!, ""), /Verdict/],
+    ["the cleanup words", (t) => t.replace("estimated by reading", "counted"), /estimated by reading/],
+    ["a heading", (t) => t.replace("## What the numbers leave out", "What the numbers leave out"), /What the numbers leave out/],
+  ];
+  for (const [what, edit, named] of breaks) {
+    const r = await prepared();
+    const text = r.text();
+    assert.notEqual(edit(text), text, `${what}: the edit applies`);
+    writeFileSync(r.reportPath, edit(text));
+    const c = await r.report(["--check"]);
+    assert.equal(c.status, 1, `${what}: ${c.out}`);
+    assert.match(c.out, named, what);
+    assert.ok(!c.out.includes("every metric filled"), what);
+  }
+  const few = await prepared(fixtureResults().filter((x) => x.cell !== "seeded-opus-todo"));
+  const c = await few.report(["--check"]);
+  assert.equal(c.status, 1);
+  assert.match(c.out, /19/);
+});
+
+/** spec.md § Interfaces, the metrics table, written here on its own: path, and whether null is allowed per arm. */
+const METRIC_ROWS: { path: string; nullOk: { plain: boolean; seeded: boolean }; inventory?: true }[] = [
+  ...["cell", "arm", "model", "target", "status", "reason", "seconds", "calls", "costUsd", "costEstimated", "tokens.input",
+    "tokens.output", "turns", "judgeSeconds", "infra", "acceptance.ok", "acceptance.pass", "acceptance.fail", "workflows.ok",
+    "workflows.passed", "workflows.failed", "fits.ok", "fits.missingDeps", "fits.build.ok", "fits.typecheck.ok", "fits.test.ok",
+    "screenshots.taken", "screenshots.expected"].map((path) => ({ path, nullOk: { plain: false, seeded: false } })),
+  { path: "tokens.cacheRead", nullOk: { plain: true, seeded: true } },
+  { path: "tokens.cacheCreation", nullOk: { plain: true, seeded: true } },
+  { path: "retries", nullOk: { plain: true, seeded: false } },
+  { path: "outOfCoverage.handling", nullOk: { plain: false, seeded: false }, inventory: true },
+];
+const setPath = (o: any, path: string, v: unknown, del = false) => {
+  const ps = path.split(".");
+  let x = o;
+  for (const p of ps.slice(0, -1)) x = x[p];
+  if (del) delete x[ps.at(-1)!]; else x[ps.at(-1)!] = v;
+};
+
+async function checkWith(edit: (all: any[]) => void): Promise<Ran> {
+  const all = fixtureResults();
+  edit(all);
+  const r = reportSetup(all);
+  const w = await r.report(["--write"]);
+  assert.equal(w.status, 0, w.out);
+  writeFileSync(r.reportPath, withProse(r.text()));
+  return r.report(["--check"]);
+}
+
+/** Runs fns with at most n at once. */
+async function pool<T>(fns: (() => Promise<T>)[], n = 8): Promise<T[]> {
+  const out: T[] = [];
+  let i = 0;
+  await Promise.all(Array.from({ length: n }, async () => { while (i < fns.length) { const k = i++; out[k] = await fns[k]!(); } }));
+  return out;
+}
+
+test("report metrics: every metric deleted, or set to a null the table does not allow, fails naming '<cell>: <field> missing'; the allowed nulls pass", LONG, async () => {
+  const cases: { label: string; edit: (all: any[]) => void; fail?: string }[] = [];
+  for (const row of METRIC_ROWS) {
+    for (const arm of ["plain", "seeded"] as const) {
+      const cell = row.inventory ? `${arm}-haiku-inventory` : `${arm}-haiku-${arm === "plain" ? "books" : "contacts"}`;
+      const pick = (all: any[]) => all.find((x) => x.cell === cell);
+      cases.push({ label: `${cell} ${row.path} deleted`, edit: (all) => setPath(pick(all), row.path, null, true), fail: `${cell}: ${row.path} missing` });
+      cases.push({ label: `${cell} ${row.path} null`, edit: (all) => setPath(pick(all), row.path, null), fail: row.nullOk[arm] ? undefined : `${cell}: ${row.path} missing` });
+    }
+  }
+  const stopNulls = (cell: string) => (all: any[]) => {
+    const r = all.find((x) => x.cell === cell);
+    for (const k of Object.keys(r)) if (!["cell", "arm", "model", "target", "status"].includes(k)) r[k] = null;
+  };
+  for (const cell of ["plain-opus-blog", "seeded-opus-inventory"]) {
+    cases.push({ label: `${cell}: budget_stop with every other field null`, edit: stopNulls(cell) });
+    cases.push({ label: `${cell}: and status null`, edit: (all) => { stopNulls(cell)(all); all.find((x) => x.cell === cell).status = null; }, fail: `${cell}: status missing` });
+  }
+  cases.push({ label: "not metrics removed", edit: (all) => {
+    const r = all.find((x) => x.cell === "seeded-haiku-contacts");
+    for (const k of ["subtype", "isError", "startedAt", "custom"]) delete r[k];
+  } });
+  const results = await pool(cases.map((c) => () => checkWith(c.edit)));
+  cases.forEach((c, i) => {
+    const r = results[i]!;
+    if (c.fail) {
+      assert.equal(r.status, 1, `${c.label}: --check should fail:\n${r.out}`);
+      assert.ok(r.out.includes(c.fail), `${c.label}: --check should name "${c.fail}":\n${r.out}`);
+    } else {
+      assert.equal(r.status, 0, `${c.label}: --check should pass:\n${r.out}`);
+    }
+  });
+});
+
+test("the screenshots folder link and copy: a driver run copies PNGs into screenshots/<cell>/ only for a cell that has some", LONG, async () => {
+  const s = await setup();
+  const app = join(temp("p4-driver-app-"), "app");
+  mkdirSync(join(app, "node_modules"), { recursive: true });
+  mkdirSync(join(app, "src"), { recursive: true });
+  writeFileSync(join(app, "src", "main.ts"), "// the app\n");
+  mkdirSync(join(app, "dist"), { recursive: true });
+  writeFileSync(join(app, "dist", "x.js"), "built\n");
+  mkdirSync(join(app, "pgdata"), { recursive: true });
+  writeFileSync(join(app, "pgdata", "PG_VERSION"), "16\n");
+  const tools = dirname(app);
+  writeFileSync(join(tools, "srv.cjs"), "require('node:http').createServer((q, r) => r.end('{}')).listen(Number(process.env.PORT), '127.0.0.1');\n");
+  writeJson(join(app, "package.json"), { name: "a", private: true, dependencies: Object.fromEntries(DEPS.map((d) => [d, "1"])),
+    scripts: { build: "node -e 0", typecheck: "node -e 0", test: "node -e 0", start: `node ${JSON.stringify(join(tools, "srv.cjs"))}` } });
+  s.writeRun("plain-haiku-todo", { app });
+  s.writeRun("plain-haiku-books");
+  const r = await s.driver(["--only", "plain-haiku-todo", "plain-haiku-books"]);
+  assert.equal(r.status, 1, r.out);
+  const res = s.result("plain-haiku-todo");
+  assert.ok(res.screenshots.taken > 0, r.out);
+  assert.equal(res.screenshots.files.length, res.screenshots.taken);
+  for (const f of res.screenshots.files) {
+    assert.match(f, /^screenshots\/plain-haiku-todo\/[^/]+\.png$/, "relative to PHASE4_RESULTS");
+    assert.ok(existsSync(join(s.results, f)), f);
+  }
+  assert.deepEqual(readdirSync(join(s.results, "screenshots")), ["plain-haiku-todo"], "no folder for a cell with no screenshots");
+  const art = snapshot(join(s.results, "artifacts", "plain-haiku-todo")).map(([p]) => p);
+  assert.ok(art.includes("src/main.ts") && art.includes("package.json"), art.join(", "));
+  assert.ok(!art.some((p) => /^(node_modules|dist|pgdata)\//.test(p)), `no node_modules, dist or database files: ${art.join(", ")}`);
+
+  const rep = join(temp("p4-driver-report-"), "REPORT.md");
+  const w = await run(process.execPath, [REPORT, "--write", "--report", rep], { ...baseEnv(), PHASE4_RESULTS: s.results });
+  assert.equal(w.status, 0, w.out);
+  const link = `[${res.screenshots.taken} of ${res.screenshots.expected}](${relative(dirname(rep), s.results)}/screenshots/plain-haiku-todo/)`;
+  assert.ok(blockOf(read(rep)).includes(link), `${link} in:\n${blockOf(read(rep))}`);
+});
+

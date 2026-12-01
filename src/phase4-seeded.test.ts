@@ -41,7 +41,7 @@ const cliJson = (o: { structured?: unknown; session?: string; cost?: number; tur
 const files = (fs: { path: string; content: string }[]): object => ({ files: fs });
 
 interface Response { json?: object; raw?: string; exit?: number }
-interface Call { i: number; argv: string[]; cwd: string; prompt?: string; schema?: any; resume?: string }
+interface Call { i: number; argv: string[]; cwd: string; prompt?: string; schema?: any; resume?: string; env: string[] }
 
 /** A fake claude CLI: answers call i with responses[i] (the last again once they run out) and records each call. */
 function fakeClaude(responses: Response[]): { path: string; calls: () => Call[] } {
@@ -59,7 +59,7 @@ const responses = JSON.parse(fs.readFileSync(${JSON.stringify(conf)}, 'utf8'));
 const n = fs.existsSync(${JSON.stringify(log)}) ? fs.readFileSync(${JSON.stringify(log)}, 'utf8').split('\\n').filter(Boolean).length : 0;
 const raw = val('--json-schema');
 const schema = raw === undefined ? undefined : JSON.parse(raw);
-fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ i: n, argv, cwd: process.cwd(), prompt: val('-p'), schema, resume: val('--resume') }) + '\\n');
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ i: n, argv, cwd: process.cwd(), prompt: val('-p'), schema, resume: val('--resume'), env: Object.keys(process.env) }) + '\\n');
 const r = responses[Math.min(n, responses.length - 1)] || {};
 if (r.json) process.stdout.write(JSON.stringify(r.json) + '\\n');
 else if (r.raw) process.stdout.write(r.raw);
@@ -71,7 +71,7 @@ process.exitCode = r.exit ?? 0;
 }
 
 interface Step { exit: number; stdout?: string; stderr?: string; stubs?: string[]; ghosts?: string[]; hang?: boolean; http?: boolean }
-interface Build { argv: string[]; cwd: string; spec: any; custom: Record<string, string> }
+interface Build { argv: string[]; cwd: string; spec: any; custom: Record<string, string>; env: string[] }
 
 /**
  * A fake `node <PHASE4_BUILD> <spec> <app> --ui <name>`: follows steps[i] and records each call. `ghosts` are printed as
@@ -96,7 +96,7 @@ const spec = JSON.parse(fs.readFileSync(specPath, 'utf8'));
 const custom = {};
 const server = path.join(app, 'src', 'server');
 if (fs.existsSync(server)) for (const f of fs.readdirSync(server)) if (f.endsWith('.custom.ts')) custom['src/server/' + f] = fs.readFileSync(path.join(server, f), 'utf8');
-fs.appendFileSync(log, JSON.stringify({ argv, cwd: process.cwd(), spec, custom }) + '\\n');
+fs.appendFileSync(log, JSON.stringify({ argv, cwd: process.cwd(), spec, custom, env: Object.keys(process.env) }) + '\\n');
 if (step.hang) {
   console.log('installing ...');
   setInterval(() => {}, 1 << 30);
@@ -501,4 +501,16 @@ test("the custom-file and gate prompts say where HttpError is imported from when
     steps: [{ exit: 0, stubs: [STUB] }, { exit: 0 }],
   });
   assert.ok(!(without.claude.calls()[1]!.prompt ?? "").includes(hint), "no hint when the app has no such export");
+});
+
+test("the generator gets the allowlisted environment, without the host's secrets; the claude CLI keeps the runner's", LONG, async () => {
+  const x = await seeded({ responses: [{ json: cliJson({ structured: todoSpec() }) }], steps: [{ exit: 0 }],
+    env: { GH_TOKEN: "x", AWS_SECRET_ACCESS_KEY: "y" } });
+  assert.equal(x.run.status, "ok", x.run.reason);
+  const [build] = x.build.calls();
+  assert.ok(build, "the generator ran");
+  for (const k of ["GH_TOKEN", "AWS_SECRET_ACCESS_KEY"]) assert.ok(!build.env.includes(k), `the generator must not see ${k}`);
+  assert.ok(build.env.includes("PATH"), "the generator sees PATH");
+  const [call] = x.claude.calls();
+  for (const k of ["GH_TOKEN", "AWS_SECRET_ACCESS_KEY", "PATH"]) assert.ok(call!.env.includes(k), `the claude CLI still sees ${k}`);
 });

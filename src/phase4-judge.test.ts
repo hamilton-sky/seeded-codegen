@@ -384,3 +384,77 @@ test("usage errors exit 2", LONG, async () => {
   assert.ok(!existsSync(join(a.app, "judged")), "nothing written inside the app");
   assert.deepEqual(a.events(), [], "nothing ran");
 });
+
+/** A fake trial/stepper.mjs or STEPPER_PYTHON that records the names in its environment beside its argv. */
+function envRecorder(kind: "stepper" | "python", log: string): string {
+  const dir = temp(`p4-judge-env-${kind}-`);
+  const file = join(dir, kind === "stepper" ? "stepper.mjs" : "python");
+  const rec = `fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ who: ${JSON.stringify(kind)}, argv: process.argv.slice(2), names: Object.keys(process.env) }) + "\\n");`;
+  if (kind === "stepper") {
+    writeFileSync(file, `import fs from "node:fs";
+import path from "node:path";
+${rec}
+const wfs = process.argv.slice(2).filter((a) => a.endsWith(".json"));
+for (const w of wfs) console.log(path.basename(w).replace(/\\.json$/, "") + ": passed");
+console.log(wfs.length + " passed, 0 failed");
+`);
+  } else {
+    writeFileSync(file, `#!${process.execPath}
+const fs = require("node:fs");
+const path = require("node:path");
+${rec}
+const [, appDir, , outDir] = process.argv.slice(2);
+const { pages } = JSON.parse(fs.readFileSync(path.join(appDir, "ui-pages.json"), "utf8"));
+fs.mkdirSync(outDir, { recursive: true });
+for (const p of pages) for (const th of ["light", "dark"]) fs.writeFileSync(path.join(outDir, p.resource + "-" + p.page + "-" + th + ".png"), "png");
+`);
+    chmodSync(file, 0o755);
+  }
+  return file;
+}
+
+test("no child of the judge sees the host's secrets: every one sees PATH, the started app PORT, and under acceptance APP_DIR", LONG, async () => {
+  const root = temp("p4-judge-env-");
+  const app = join(root, "app");
+  mkdirSync(join(app, "node_modules"), { recursive: true });
+  const seen = join(app, "env-seen.jsonl");
+  writeFileSync(join(root, "rec.cjs"), `require("node:fs").appendFileSync(${JSON.stringify(seen)}, JSON.stringify({ who: process.argv[2], names: Object.keys(process.env) }) + "\\n");
+if (process.argv[2] === "start") require("node:http").createServer((q, r) => { r.setHeader("content-type", "application/json"); r.end("{}"); }).listen(Number(process.env.PORT), "127.0.0.1");
+`);
+  const rec = (who: string) => `node ${JSON.stringify(join(root, "rec.cjs"))} ${who}`;
+  writeFileSync(join(app, "package.json"), JSON.stringify({ name: "envs", private: true, dependencies: Object.fromEntries(DEPS.map((d) => [d, "1.0.0"])),
+    scripts: { build: rec("build"), typecheck: rec("typecheck"), test: rec("test"), start: rec("start") } }, null, 2));
+  const outDir = join(temp("p4-judge-out-"), "out");
+  const r = await judge(["--arm", "plain", "--target", "todo", "--app", app, "--out", outDir], {
+    PHASE4_STEPPER_MJS: envRecorder("stepper", seen), STEPPER_PYTHON: envRecorder("python", seen), STEPPER_DIR: fakeStepperDir(),
+    GH_TOKEN: "x", AWS_SECRET_ACCESS_KEY: "y",
+  });
+  assert.equal(r.status, 0, r.out);
+  const records = lines(seen).map((l) => JSON.parse(l) as { who: string; names: string[] });
+  const who = new Set(records.map((x) => x.who));
+  for (const w of ["build", "typecheck", "test", "start", "stepper", "python"]) assert.ok(who.has(w), `${w} ran and recorded its environment: ${[...who].join(", ")}`);
+  for (const x of records) {
+    assert.ok(!x.names.includes("GH_TOKEN"), `${x.who} must not see GH_TOKEN`);
+    assert.ok(!x.names.includes("AWS_SECRET_ACCESS_KEY"), `${x.who} must not see AWS_SECRET_ACCESS_KEY`);
+    assert.ok(x.names.includes("PATH"), `${x.who} sees PATH`);
+  }
+  const starts = records.filter((x) => x.who === "start");
+  const underAcceptance = starts.filter((x) => x.names.includes("APP_DIR"));
+  const forScreenshots = starts.filter((x) => !x.names.includes("APP_DIR"));
+  assert.ok(underAcceptance.length > 0, "the acceptance run started the app");
+  assert.ok(forScreenshots.length > 0, "the judge started the app for the screenshots");
+  for (const x of starts) assert.ok(x.names.includes("PORT"), "the started app sees PORT");
+  const py = records.find((x) => x.who === "python")!;
+  for (const k of ["BROWSER_EXECUTABLE_PATH", "PYTHONDONTWRITEBYTECODE"]) assert.ok(py.names.includes(k), `the screenshots run sees ${k}`);
+});
+
+test("a refusal of several lines (trial/stepper.mjs exit 2) gives its first line as the workflows reason", LONG, async () => {
+  const a = fakeApp();
+  const refusal = "refusing to install: 2 path(s) already exist in /x/stepper-checkout:\n  poms/todo/pages/base_page.py\n  stepper/sites/todo/register.py";
+  const r = await runJudge("plain", "todo", a.app, { stepper: fakeStepper({ refuse: refusal }), python: fakePython() });
+  assert.equal(r.status, 1, r.out);
+  const j = r.judge();
+  assert.equal(j.infra, true);
+  assert.match(j.workflows.reason, /refusing to install: 2 path\(s\) already exist in \/x\/stepper-checkout:/);
+  assert.ok(!j.workflows.reason.includes("register.py"), `not the last path listed: ${j.workflows.reason}`);
+});
