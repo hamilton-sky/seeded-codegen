@@ -122,3 +122,40 @@ the ticket or spec.md fixes. Which one?
 
 Recommendation: option 1 (smallest, inside the footprint, consistent with the `archived` decision); spec.md
 § Risks' sentence about the generated tests should be corrected either way.
+
+## Consulted (architect)
+
+**Question:**
+
+The ticket's design cannot pass the gate as written (see the Attempt note), and each way out changes something
+the ticket or spec.md fixes. Which one?
+
+1. **Add a `beforeCreate` hook** to `targets/inventory/spec.json` (`"hooks": ["beforeCreate", "beforeUpdate"]`)
+   whose custom handler forces `archived: false` on create, so an item can only become archived through the
+   `archive` action (matches spec.md § Decisions: "`archived` ... set by the `archive` handler through
+   `ctx.db`"). Inside `Touches:`; proven to gate clean. Cost: the ticket's `"hooks": ["beforeUpdate"]` and Story
+   5's "a `beforeUpdate` hook" become two hooks (the story 5 acceptance test only checks `includes('beforeUpdate')`),
+   and a client sending `archived: true` on create is silently ignored rather than refused (a refusing
+   `beforeCreate` would fail the generated `makeItem`, which expects 201).
+2. **Change the generated test sample** in `src/backend/render-tests.ts` so a boolean with a `default` samples
+   its default (or `false`). Fixes the root assumption for any custom rule keyed on a boolean, but is outside
+   `Touches:`, changes generated tests for every example spec with a defaulted boolean (golden hashes in
+   `src/render-golden.test.json` move, which ticket 02/Story 1's byte-identical rule forbids), so it needs a
+   new ticket and a spec change.
+3. **Keep `beforeCreate` out and make `beforeUpdate` refuse less** — no variant works: the hook only sees the
+   row, and a sample-created row is indistinguishable from an archived one.
+
+Recommendation: option 1 (smallest, inside the footprint, consistent with the `archived` decision); spec.md
+§ Risks' sentence about the generated tests should be corrected either way.
+
+**Answer:**
+
+Go with option 1. In `targets/inventory/spec.json`, set `"hooks": ["beforeCreate", "beforeUpdate"]`. In `targets/inventory/custom/src/server/item.custom.ts`, add a `beforeCreate` that returns `{ ...input, archived: false }`. Its comment should say that `archived` is only ever set by the `archive` action, so a client value on create is ignored. Leave `beforeUpdate` and `archive` as they are.
+
+Then finish the rest of the ticket as planned: `requests.md`, `trial/accept-ui.mjs`, `inventory_archive.json` and `targets/README.md`. None of these may assert that a client's `archived: true` on create is refused.
+
+Do not touch `src/backend/render-tests.ts` or the golden hashes, because option 2 is out of this ticket.
+
+The ticket says `"hooks": ["beforeUpdate"]` and spec.md § Risks says the generated tests never create archived items. Both are wrong. `spec.md` is outside `Touches:`, so don't edit it. Write a short deviation note in the ticket. Add an entry to `plans/escape-hatches/followups.md` covering two things:
+- The § Risks sentence needs correcting: the generated tests sample a non-unique boolean as `true`, so the inventory spec needs a `beforeCreate` that resets `archived`.
+- There is a possible later ticket to make a defaulted boolean sample its default.
