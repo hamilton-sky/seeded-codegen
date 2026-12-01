@@ -10,8 +10,8 @@
 // order, or the names given. A target may also hold spec.json, the UI trial's spec, used instead of target.json's
 // "spec" when present (accept:backend keeps target.json's), and custom/, hand-written files laid out as in the
 // app (for example custom/src/server/item.custom.ts), copied into the app before it is generated. Before anything else it refuses to start when STEPPER_DIR already holds a path
-// trial/stepper.mjs would install (the http domain from stepper-ext/, poms/<t>/, stepper/sites/<t>/) or the run
-// would write (stepper/sites/shared/artifacts/).
+// trial/stepper.mjs would install (poms/<t>/, stepper/sites/<t>/) or the run would write
+// (stepper/sites/shared/artifacts/), and when it lacks the stepper's own http domain (stepper/sites/http/).
 // Per target: out/accept-ui/<t>/ is removed and recreated; targets/<t>/custom/ (when present) is copied into
 // out/accept-ui/<t>/app/; `node dist/backend/build.js <spec> out/accept-ui/<t>/app --ui <t>` (a failed generation counts every workflow of the target as failed);
 // `node trial/stepper.mjs run out/accept-ui/<t>/app targets/<t>/workflows/*.json` against STEPPER_DIR (it
@@ -35,7 +35,6 @@ const cli = join(repo, "dist", "backend", "build.js");
 const layoutCli = join(repo, "dist", "backend", "check-layout.js");
 const stepperMjs = join(repo, "trial", "stepper.mjs");
 const screenshotsPy = join(repo, "trial", "screenshots.py");
-const stepperExt = join(repo, "stepper-ext");
 const stepperRun = join(repo, "out", "stepper-run");
 const manifest = join(repo, "out", "stepper-installed.json");
 const STEPPER_DIR = resolve(process.env.STEPPER_DIR || "/home/claude/playwright-stepper-framework");
@@ -126,18 +125,6 @@ function run(cmd, args, { cwd = repo, env = process.env, timeoutMs, logFile, gro
 
 // ── Refuse before anything else ───────────────────────────────────────────────
 
-/** Every regular file under dir, relative to base (bytecode skipped, as trial/stepper.mjs does). */
-function filesUnder(dir, base) {
-  const found = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === "__pycache__" || entry.name.endsWith(".pyc")) continue;
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) found.push(...filesUnder(full, base));
-    else found.push(relative(base, full));
-  }
-  return found;
-}
-
 const present = (p) => {
   try { lstatSync(p); return true; } catch (e) { if (e.code === "ENOENT" || e.code === "ENOTDIR") return false; throw e; }
 };
@@ -145,8 +132,11 @@ const present = (p) => {
 function refuseIfOccupied() {
   if (!existsSync(STEPPER_DIR) || !statSync(STEPPER_DIR).isDirectory()) fail(`STEPPER_DIR ${STEPPER_DIR} is not a directory`);
   if (existsSync(manifest)) fail(`${manifest} records an install that was not removed; run node trial/stepper.mjs remove first`);
-  const paths = ["poms", "stepper"].filter((p) => existsSync(join(stepperExt, p)))
-    .flatMap((p) => filesUnder(join(stepperExt, p), stepperExt));
+  if (!existsSync(join(STEPPER_DIR, "stepper", "sites", "http", "register.py"))) {
+    fail(`${STEPPER_DIR} has no stepper/sites/http/: the workflows need the stepper's http domain, so update the `
+      + "checkout to playwright-stepper-framework main");
+  }
+  const paths = [];
   for (const t of names) paths.push(join("poms", t), join("stepper", "sites", t));
   // Where the run's screenshots land (the workflows' path has no sites/<x>/): trial/stepper.mjs refuses it too.
   paths.push(join("stepper", "sites", "shared", "artifacts"));
