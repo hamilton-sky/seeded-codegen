@@ -32,10 +32,14 @@ export const ENV_ALLOWLIST = [
 ];
 const CA_VARS = ["NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "CURL_CA_BUNDLE"];
 /**
- * Names the one file under /home/claude the CLI signs in with on this host (ticket 02, the user's answer A). Read by
- * the runner only, never passed inside: the file is put back read-only at that same path, as the CA files are.
+ * The one file under /home/claude the CLI signs in with on this host: its OAuth token, in the folder the CLI looks in
+ * (ticket 02, the user's answer A2; `--smoke` signs in with it alone). Put back read-only at that same path, as the
+ * CA files are. PHASE4_SIGN_IN_FILE names another file instead (tests point it at a dummy); it is read by the runner
+ * only and never passed inside. The default is skipped when the host has no such file; a file the variable names
+ * must be readable.
  */
-const SIGN_IN_VAR = "CLAUDE_SESSION_INGRESS_TOKEN_FILE";
+const SIGN_IN_VAR = "PHASE4_SIGN_IN_FILE";
+const DEFAULT_SIGN_IN = "/home/claude/.claude/remote/.oauth_token";
 /** Always hidden, besides PHASE4_RUNS, the repo, the stepper checkout and HOME. */
 const HIDDEN_ALWAYS = ["/home/claude", "/tmp", "/mnt"];
 
@@ -173,9 +177,10 @@ function isolationPlan({ s, app, runsRoot, env = process.env }) {
     else if (isHidden(real)) restore.set(real, real);
   }
   const secret = new Set(); // restored files written mode 600, in folders made mode 700
-  const signIn = env[SIGN_IN_VAR];
-  if (signIn !== undefined && signIn !== "") {
-    readableFile(signIn, `the sign-in file ${SIGN_IN_VAR} names,`);
+  const named = env[SIGN_IN_VAR] !== undefined && env[SIGN_IN_VAR] !== "";
+  const signIn = named ? env[SIGN_IN_VAR] : DEFAULT_SIGN_IN;
+  if (named || existsSync(signIn)) {
+    readableFile(signIn, named ? `the sign-in file ${SIGN_IN_VAR} names,` : "the sign-in file");
     const real = realpathSync(signIn);
     const at = isHidden(signIn) ? signIn : isHidden(real) ? real : null;
     if (at) { restore.set(at, at); secret.add(at); }

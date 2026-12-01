@@ -1,7 +1,7 @@
 # Run the plain arm in a folder it cannot see out of
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01
 Test first: yes
 Level: 3
@@ -137,6 +137,65 @@ needs the claude CLI signed in, a model and the network
 - `trial/run-plain.sh`, `trial/run-seeded.mjs` (CLI flags and JSON fields, read-only)
 
 ## Answer
+
+Attempt 3 (auto, from 0e7f815; failing test 53d48fe). The runner, the wrapper and the probe are the ones committed
+in attempts 1 and 2 (see the Attempt notes below). This attempt changes only which file under `/home/claude` is put
+back, following the user's answer A2.
+
+**The file that signs in: `/home/claude/.claude/remote/.oauth_token`, alone.** Put back read-only at that path,
+mode 600, in folders of mode 700. `.session_ingress_token` is not needed and is not put back (A3 was not used).
+These two are the only things inside the isolation from the real `HOME` or `/home/claude`:
+`$HOME/.claude/.credentials.json` (copied into the fresh `HOME`) and `/home/claude/.claude/remote/.oauth_token`.
+Please carry this into spec.md § Interfaces ("Reachable paths"), together with the runner-only variable
+`PHASE4_SIGN_IN_FILE` described under Decisions. I never printed, copied or logged either token file's contents.
+
+- **Built:**
+  - `trial/phase4/run-plain.mjs`: `DEFAULT_SIGN_IN = "/home/claude/.claude/remote/.oauth_token"` replaces the
+    attempt-2 hook on `CLAUDE_SESSION_INGRESS_TOKEN_FILE`. The runner no longer reads that variable, so the
+    session-ingress token cannot get in through it. `PHASE4_SIGN_IN_FILE` (read by the runner, never passed
+    inside) names another file instead. The put-back itself is unchanged from attempt 2: the file is opened before
+    the mounts, written after them under umask 077, bind-mounted read-only, and checked readable by the probe. The
+    probe's hidden-folder walk fails on anything else in `/home/claude`.
+  - `src/phase4-plain.test.ts`: the sign-in tests now use `PHASE4_SIGN_IN_FILE`, with a dummy `.oauth_token` under
+    the host `/tmp`. Every other test gets its own dummy too, so the unit tests never copy the host's real token into
+    a fake's isolation. There is one new test (no. 19). With the variable unset and `CLAUDE_SESSION_INGRESS_TOKEN_FILE`
+    naming the ingress token, it lists names only, never contents. Inside, `/home/claude/.claude/remote` holds
+    exactly `.oauth_token` (or is absent when the host has none), `/home/claude/.claude` holds only `remote`, and
+    `/home/claude` holds only `.claude`. Neither variable is passed. Under the old runner it failed with
+    `['.session_ingress_token']` against `['.oauth_token']`. Under the old runner, tests 17 and 18 also failed:
+    17 got `unreadable: ENOENT`, and 18 gave `ok` instead of `isolation_unavailable`.
+- **Proof** (each run fresh after the last edit):
+  - Done when 1: `npm run build --silent && node --test dist/phase4-plain.test.js` gave `# tests 20`, `# pass 20`,
+    `# fail 0`, exit 0.
+  - Done when 2: `node trial/phase4/run-plain.mjs --probe` printed `isolation: ok` and exited 0. That run used this
+    host's own environment, with `CLAUDE_SESSION_INGRESS_TOKEN_FILE` still set and now ignored. The TLS request went
+    to `https://registry.npmjs.org/` through the proxy.
+  - Done when 3: `node trial/phase4/run-plain.mjs --smoke` printed `smoke: ok cost=0.00087956` and exited 0.
+    Afterwards `/home/claude/trial-phase4` (the default `PHASE4_RUNS`) still did not exist.
+  - Before changing any code, I ran one approved experiment: `--smoke` on the committed runner with
+    `CLAUDE_SESSION_INGRESS_TOKEN_FILE=/home/claude/.claude/remote/.oauth_token`, which puts back `.oauth_token`
+    alone. It answered `smoke: ok cost=0.00087956`, which settled one file against two.
+  - Acceptance: `node --test plans/trial-all-targets/acceptance/story_2_run_the_plain_arm_in_isolation.test.mjs`
+    gave `# pass 14`, `# fail 0`.
+- **Decisions:**
+  - The path is a constant. The CLI binary hard-codes the folder (`var T="/home/claude/.claude/remote"`, then
+    `.oauth_token`, `.api_key`, `.session_ingress_token`), so the runner names the same path. That matches attempt
+    2's A2 option.
+  - `PHASE4_SIGN_IN_FILE` exists so tests can use a dummy. Without it, every unit and acceptance run would copy the
+    real token into a fake CLI's namespace. An empty value means the default, as with the other `PHASE4_*`
+    variables.
+  - When the variable is set, a missing or unreadable file is `isolation_unavailable`, naming the file (test 18).
+    The default file is put back only when it exists: on a host where the CLI signs in from
+    `~/.claude/.credentials.json` alone, the runner still works, and a CLI that cannot sign in shows up as
+    `Not logged in` at cost 0 in `--smoke` before any cell runs.
+- **Shortcuts taken:** the case where the default is absent (skipped) has no unit test, because testing it would
+  mean moving the host's real token. That needs a host without the file, or a second override knob, and it is not
+  worth one.
+- **For later tickets:** 05 and 06 should run `--smoke` before the first real cell, as spec.md says. A
+  `Not logged in` there means the host's `/home/claude/.claude/remote/.oauth_token` is gone or was refreshed
+  away. The runner copies the host's current file on every run. The acceptance tests' `plainEnv` drops `PHASE4_*`,
+  so acceptance runs put back the real `.oauth_token`, read-only, inside a fake CLI's isolation. The user approved
+  that file going into the sandbox, and the acceptance fake never reads it.
 
 ## Attempt note
 
