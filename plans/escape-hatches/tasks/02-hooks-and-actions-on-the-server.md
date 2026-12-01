@@ -1,7 +1,7 @@
 # Add hooks and custom actions to the spec, the router, the runtime and the stubs
 
 Type: task
-Status: open
+Status: claimed
 Blocked by: —
 Test first: yes
 Level: 3

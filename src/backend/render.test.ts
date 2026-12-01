@@ -95,19 +95,3 @@ test("app.ts mounts the runtime handlers; the generated test opens the database 
   const cfg = file(files, "drizzle.config.ts");
   assert.ok(cfg.includes(`"postgresql"`) && cfg.includes(`"./src/db/schema.ts"`) && cfg.includes(`"./drizzle"`), cfg);
 });
-
-test("backend-runtime/optional/hooks.ts is copied to src/server/hooks.ts only when a resource declares hooks or actions", () => {
-  const hooksRuntime = readFileSync(join(runtimeDir, "optional", "hooks.ts"), "utf8");
-  for (const name of ["todos", "books", "contacts", "inventory", "blog"]) assert.ok(!renderBackend(load(name)).has("src/server/hooks.ts"), name);
-  const base = { name: "Item", path: "items", fields: [{ name: "label", type: "string" }], refs: [], operations: ["create", "get", "delete"], filters: [], counters: [] };
-  const variants: Record<string, unknown>[] = [{ hooks: ["beforeCreate"] }, { actions: [{ name: "archive" }] }, { hooks: [], actions: [] }];
-  const copied = variants.map((extra) => renderBackend(buildApiModel({ resources: [{ ...base, ...extra }] } as unknown as ApiSpec)).get("src/server/hooks.ts"));
-  assert.equal(copied[0], hooksRuntime, "hooks: copied as is");
-  assert.equal(copied[1], hooksRuntime, "actions: copied as is");
-  assert.equal(copied[2], undefined, "empty arrays declare nothing");
-});
-
-test("renderBackend never returns a custom file: stubs come from renderCustomStubs", () => {
-  const spec = { resources: [{ name: "Item", path: "items", fields: [{ name: "label", type: "string" }], refs: [], operations: ["create", "get"], filters: [], counters: [], actions: [{ name: "archive" }] }] } as unknown as ApiSpec;
-  assert.ok(![...renderBackend(buildApiModel(spec)).keys()].some((p) => p.endsWith(".custom.ts")));
-});

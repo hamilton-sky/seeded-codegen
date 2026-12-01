@@ -4,14 +4,13 @@
 // With --ui it also checks the name and the vendored panel-frame-ui tarball, renders the UI over the backend,
 // copies the tarball to <outDir>/vendor/, and the gate adds strict tsc for the web code and vite build.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { buildApiModel } from "../http/generate";
-import { type ApiSpec, validateHouseSpec } from "../http/spec";
+import { type ApiSpec, validateApiSpec } from "../http/spec";
 import { renderWeb, uiNameErrors, uiSpecErrors } from "../web/render";
 import { PFU_TARBALL_NAME, readPfuTarball, REPO_PFU_TARBALL } from "../web/vendor";
 import { renderBackend } from "./render";
-import { renderCustomStubs } from "./render-custom";
 
 const argv = process.argv.slice(2);
 const [specPath, outArg] = argv;
@@ -37,7 +36,7 @@ try {
   process.exit(2);
 }
 
-/** validateHouseSpec assumes the schema's shape; check the parts it walks so a wrong shape is a message, not a crash. */
+/** validateApiSpec assumes the schema's shape; check the parts it walks so a wrong shape is a message, not a crash. */
 function shapeErrors(value: unknown): string[] {
   const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
   if (!isObject(value) || !Array.isArray(value.resources)) return [`The spec must be a JSON object with a "resources" array.`];
@@ -46,7 +45,6 @@ function shapeErrors(value: unknown): string[] {
     if (!isObject(r)) return errors.push(`resources[${i}] must be an object.`);
     for (const key of ["name", "path"]) if (typeof r[key] !== "string") errors.push(`resources[${i}].${key} must be a string.`);
     for (const key of ["fields", "refs", "operations", "filters", "counters"]) if (!Array.isArray(r[key])) errors.push(`resources[${i}].${key} must be an array.`);
-    for (const key of ["hooks", "actions"]) if (r[key] !== undefined && !Array.isArray(r[key])) errors.push(`resources[${i}].${key} must be an array when present.`);
     return undefined;
   });
   return errors;
@@ -61,11 +59,10 @@ function render(spec: ApiSpec): Map<string, string> {
 }
 
 let files: Map<string, string>;
-let stubs: Map<string, string>;
 let resourceCount: number;
 try {
   const errors = shapeErrors(spec);
-  if (!errors.length) errors.push(...validateHouseSpec(spec));
+  if (!errors.length) errors.push(...validateApiSpec(spec));
   if (errors.length) {
     console.log(errors.map((e) => `- ${e}`).join("\n"));
     process.exit(2);
@@ -80,7 +77,6 @@ try {
   }
   resourceCount = model.resources.length;
   files = render(spec);
-  stubs = renderCustomStubs(model);
 } catch (e) {
   // A spec the schema allows but the generator cannot turn into code (e.g. two paths giving one table name).
   console.log(`- ${(e as Error).message}`);
@@ -104,14 +100,6 @@ for (const [path, text] of files) {
   const file = join(outDir, path);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, text);
-}
-// A custom file is the person's: its stub is written only when the file does not exist yet, never over it.
-for (const [path, text] of stubs) {
-  const file = join(outDir, path);
-  if (existsSync(file)) continue;
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, text, { flag: "wx" });
-  console.log(`wrote stub: ${path}`);
 }
 if (tarball !== undefined) {
   mkdirSync(join(outDir, "vendor"), { recursive: true });
