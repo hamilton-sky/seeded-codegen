@@ -18,3 +18,10 @@ What the run left for later: minor findings of passing reviews, the findings a l
 - 1. minor trial/phase4/judge.mjs workflows(): a stepper.mjs refusal reason takes the last output line, which for the multi-line "refusing to install" refusal is just a path; take the first line of the error instead. (single review)
 - 2. minor trial/phase4/judge.mjs descendants(): an error other than ENOENT/ESRCH reading /proc/<pid>/stat (e.g. EACCES under hidepid) is thrown inside a timeout callback and crashes the judge; skip that pid. (single review)
 - 3. minor trial/phase4/judge.mjs start(), startApp(): the app's npm scripts and npm start get the judge's whole process.env, and a double-forked daemon escapes killTree. Pass a filtered env. (single review)
+
+## 05-driver-and-report-generator (left for later)
+
+- 1. minor trial/phase4/driver.mjs lock(): three drivers started together on a stale lock can both run; before each arm start check driver.lock still holds this driver's pid and stop starting arms if not. (single review)
+- 2. minor trial/phase4/driver.mjs runArm: a marker with a null pid (driver died before spawn) is counted at cap and arm_failed; the reason should say the runner may never have started and that deleting the result file lets the cell run again. (single review)
+- 3. minor trial/phase4/driver.mjs startChild: the log createWriteStream has no 'error' listener; add one and record it as the run's failure. (single review)
+- 4. minor trial/phase4/driver.mjs copyArtifacts/copyApp: the plain app (which could hold anything the agent wrote, including the readable sign-in token) is copied into PHASE4_RESULTS/artifacts; ticket 06 must scan artifacts for the sign-in token and other secrets before committing. (single review)
