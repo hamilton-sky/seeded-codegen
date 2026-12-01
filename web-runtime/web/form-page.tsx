@@ -2,18 +2,21 @@
 // with the server's own zod schema first and sends nothing when they fail; a 400 or 409 shows as the form error.
 // Copied as is into every --ui app (src/web/runtime/form-page.tsx).
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, Checkbox, Form, PageHeader, SelectField, TextArea, TextField } from "panel-frame-ui";
+import { Button, Checkbox, DescriptionList, Form, PageHeader, SelectField, TextArea, TextField } from "panel-frame-ui";
 import { errorText } from "./api.ts";
 import { homeUrl, type FieldConfig, type ResourceConfig } from "./config.ts";
 import { useRefOptions, type RefOptions } from "./data-table.tsx";
-import { fieldErrors, formBody, initialValues, type FormValues } from "./form.ts";
+import { fieldErrors, formBody, initialValues, readOnlyText, type FormValues } from "./form.ts";
 import { navigate } from "./navigation.tsx";
 import { routeUrl } from "./router.ts";
 import { ErrorAlert, Loading } from "./states.tsx";
 
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ok"; values: FormValues };
 
-/** One field's control: id and data-testid `<p>-field-<f>`, so panel-frame-ui puts its error at `#<p>-field-<f>-error`. */
+/**
+ * One field's control: id and data-testid `<p>-field-<f>`, so panel-frame-ui puts its error at `#<p>-field-<f>-error`.
+ * A field that cannot be changed (immutable, on edit) is shown as labelled text with that id and testid instead.
+ */
 function Control({
   path,
   field,
@@ -35,11 +38,28 @@ function Control({
   onChange: (value: string | boolean) => void;
 }) {
   const id = `${path}-field-${field.name}`;
+  if (readOnly) {
+    const text = readOnlyText(field, value, options?.[field.name]);
+    return (
+      <DescriptionList
+        items={[
+          {
+            label: field.label,
+            value: (
+              <span data-testid={id} id={id}>
+                {text}
+              </span>
+            ),
+          },
+        ]}
+      />
+    );
+  }
   const common = { "data-testid": id, error, id, label: field.label };
   // A select sits inside its <label>, so its name would also hold the chosen option: aria-label keeps it the label.
-  if (field.kind === "boolean") return <Checkbox {...common} checked={value === true} disabled={readOnly} onChange={(e) => onChange(e.target.checked)} />;
+  if (field.kind === "boolean") return <Checkbox {...common} checked={value === true} onChange={(e) => onChange(e.target.checked)} />;
   const text = typeof value === "string" ? value : "";
-  if (field.kind === "textarea") return <TextArea {...common} onChange={(e) => onChange(e.target.value)} readOnly={readOnly} value={text} />;
+  if (field.kind === "textarea") return <TextArea {...common} onChange={(e) => onChange(e.target.value)} value={text} />;
   if (field.kind === "ref" && parentListed) {
     return (
       <SelectField {...common} aria-label={field.label} onChange={(e) => onChange(e.target.value)} value={text}>
@@ -59,7 +79,6 @@ function Control({
       {...common}
       inputMode={inputMode}
       onChange={(e) => onChange(e.target.value)}
-      readOnly={readOnly}
       type={field.kind === "email" ? "email" : "text"}
       value={text}
     />

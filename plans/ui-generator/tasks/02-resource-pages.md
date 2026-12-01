@@ -97,6 +97,40 @@ no code change. The architect ruled both remaining Story 2 acceptance failures (
 said to finish at 23 of 25; all Done when re-proved fresh at `b92edc0` (below). The two test changes are for the
 tester, not this ticket (see **For later tickets**).
 
+Round 3 (from `1a4ce0e`, after the checkpoint's `## Review findings (round 1, checkpoint, acceptance tests)`):
+failing tests committed alone as `afbc04b`. Story 2 acceptance at the checkpoint was 22/25: tests 2 and 24 (both
+ruled test-side by the architect; the acceptance file is unchanged since `1ed3c0d`, so the tester's fix never
+landed) and a new one, test 18.
+
+**Review fixes (round 3)**
+
+- Test 18 (`edit with update sends PATCH and shows immutable fields read-only`): fixed. The test reads
+  `tid('teams-field-code').count()` once, without waiting; when the edit form had not loaded its row yet the count
+  was 0 and it fell back to `expect(body).to_contain_text('IMM-1')`, which a read-only `<input>` can never meet (an
+  input's value is not text). Now an immutable field on the edit page is shown as labelled text (a one-item
+  `DescriptionList`, value in `<span id/data-testid="<p>-field-<f>">`) instead of a `readOnly`/`disabled` control,
+  so both branches of the test hold whenever the form loads. New pure helper `readOnlyText` in
+  `web-runtime/web/form.ts` (booleans `Yes`/`No`, a ref by its parent's display value). This also fixes an
+  immutable ref, which was a `SelectField` with no read-only at all. `docs/adapter-manifest.md` `immutable` row says so.
+- Tests 2 and 24: not fixable in the UI (evidence in `## Ask: architect` above, unchanged); re-checked fresh at
+  this round's code: test 2 still `Route.continue_: Route is already handled!`, test 24 still the hidden native
+  `<select aria-hidden="true">` of `ThemeSelect`. Raised as `## Ask: po` at the end, as the finding says.
+
+**Proof (round 3)**, all run fresh after the last code change:
+
+- `npm run build --silent && node --test "dist/**/*.test.js"` → `# tests 183`, `# pass 183`, `# fail 0` (before the
+  fix, at `afbc04b`: `not ok 10 - an immutable field on the edit page is shown as text ...` in
+  `dist/web/render.test.js`). After the first try the new test's `readOnly=` check also matched `<Control
+  readOnly={...}>` (Control's own prop, which stays); narrowed to `readOnly={readOnly}`, i.e. handed to a
+  panel-frame-ui control, which the old code did and the new code does not.
+- `rm -rf out/check-ui-02`, then blog → `ok: 2 resources, UI "blog" built, strict tsc clean (server and web),
+  generated tests passed`; inventory → `ok: 1 resources, UI "inventory" built, ...`. In the inventory app
+  `node --test test/web-form.test.ts` → 8 pass, 0 fail, including the new `readOnlyText` test.
+- Manifest: 31 rows under `panel-frame-ui (Phase 2)`, none with `—`.
+- Story 2 acceptance: 23 pass, 2 fail (tests 2 and 24 only; test 18 passes).
+- Regression (ticket 04's smoke, inventory has the immutable `sku`): `node trial/stepper.mjs run --sandbox
+  out/check-ui-02/inventory .../inventory_smoke.json` → `inventory_smoke: passed`, `1 passed, 0 failed`.
+
 **Built**
 
 - `web-runtime/web/` (new, copied to `src/web/runtime/`): `router.ts` (pure: `BASE`, `matchRoute`, `routeUrl`,
@@ -305,3 +339,30 @@ ok 25 - with nothing chosen <html> has data-theme="system"; Dark and Light set i
 # skipped 0
 # todo 0
 # duration_ms 104522.713866
+
+## Ask: po
+
+The checkpoint finding says to make every Story 2 acceptance test pass or ask. Two cannot pass with the UI
+spec.md asks for, and the architect already ruled both test-side (`## Consulted (architect)` above), but the
+acceptance file has not changed since `1ed3c0d`, so they still fail and the ticket keeps coming back. Everything
+else passes (23 of 25), as does every Done when bullet.
+
+1. **Test 2** (`while the list request is pending the page shows <p>-loading ...`, line 38): every loading-state
+   assertion passes; it then calls `page.unroute_all()` before `r.continue_()`, and with the venv's playwright
+   1.56.0 `unroute_all()` releases the held request itself, so `continue_()` raises `Route is already handled!`.
+   spec.md Story 2 ("While the list request is pending the page shows
+   `<p>-loading` ... and no table") says nothing about this order; no page can change it.
+2. **Test 24** (`every page has a theme select labelled Theme with System, Light and Dark`, line 489) checks
+   `tid('theme').locator('select')`: a native `<select>` with accessible name `Theme` and exactly the options
+   `System, Light, Dark`. spec.md Story 2 line 96 says "a select inside the element `theme`, labelled `Theme`
+   (visible label and accessible name), with the options `System`, `Light` and `Dark`", and spec.md § Decisions
+   "The theme control" (line 317) chose (A) panel-frame-ui's `ThemeSelect`, which renders that select as a
+   custom combobox (`role="combobox"`, name `Theme`) plus a hidden native `<select aria-hidden="true">` with an
+   extra `Choose an option`. The test asks for a native select the spec's chosen component does not expose.
+
+Options: (a) the tester applies the architect's two changes to the acceptance file (continue each held route,
+then `unroute_all()`; check `get_by_role('combobox', name='Theme')` and its opened options); the ticket then
+resolves with no code change. (b) accept tests 2 and 24 as known failures for this ticket with this
+explanation. (c) for test 24 only, reverse spec.md § Decisions "The theme control" to a native `SelectField`
+labelled `Theme` driven by `useTheme()` (the architect rejected this as reversing a spec decision for a test
+reason; test 2 would still need (a) or (b)).

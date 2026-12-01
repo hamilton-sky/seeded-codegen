@@ -26,7 +26,7 @@ A "—" means the concept has no piece in that layer.
 | `unique` | — | `.unique()` (a `UNIQUE` constraint) | Postgres 23505 → 409 | A 409 shows as the form error `<p>-form-error` |
 | `min` / `max` | `.min(<min>)` / `.max(<max>)`: 400 outside the bounds | `check()` constraint on the bounds (Postgres 23514 → 400, a backstop) | — | `TextField` error from zod |
 | `format: "email"` | `z.string().regex()` with v2's regex `^[^\s@]+@[^\s@]+\.[^\s@]+$` (not `z.email()`) | — | — | `TextField` error from zod |
-| `immutable` | In the create schema only; sent to `PUT` or `PATCH` it is 400 | — | — | Shown read-only on the edit page and never sent there |
+| `immutable` | In the create schema only; sent to `PUT` or `PATCH` it is 400 | — | — | Shown as labelled text (`<p>-field-<f>`) on the edit page, not as a control, and never sent there |
 | ref `field` | A required `z.string()` | `text().notNull().references(() => <parent>.id, { onDelete })` | Postgres 23503 → 400 (no such parent) | `SelectField` of the parent's rows (loaded page by page up to `maxLimit`); the list's ref column and the detail page show the parent's display value (its first required string field, else its id) |
 | ref `onDelete: restrict` | — | `.references(..., { onDelete: "restrict" })` (`FOREIGN KEY ... ON DELETE RESTRICT`) | Postgres 23001 → 409 on deleting the parent | Deleting the parent: the 409 shows as an `Alert` (`<p>-alert`) and the row stays |
 | ref `onDelete: cascade` | — | `.references(..., { onDelete: "cascade" })` (`FOREIGN KEY ... ON DELETE CASCADE`) | — (the database deletes the children) | Deleting the parent: the same `ConfirmDialog`; the children are gone from the lists |

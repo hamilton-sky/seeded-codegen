@@ -98,7 +98,8 @@ test("an immutable field on the edit page is shown as text with its testid, not 
   // The value is then part of the page's text, and no control on the page holds a value that cannot be changed.
   const formPage = readFileSync(join(webRuntime, "web", "form-page.tsx"), "utf8");
   assert.match(formPage, /\breadOnlyText\(/, "form-page.tsx renders read-only fields through readOnlyText");
-  assert.doesNotMatch(formPage, /\breadOnly=\{/, "no control gets readOnly");
+  // Control's own readOnly prop says the field cannot be changed; no panel-frame-ui control may be handed it.
+  assert.doesNotMatch(formPage, /\breadOnly=\{readOnly\}/, "no control gets readOnly");
   assert.doesNotMatch(formPage, /\bdisabled=\{readOnly\}/, "no checkbox is disabled for being immutable");
   const form = readFileSync(join(webRuntime, "web", "form.ts"), "utf8");
   assert.match(form, /export function readOnlyText\(/);

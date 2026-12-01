@@ -32,6 +32,16 @@ export function initialValues(fields: FieldConfig[], row?: Body): FormValues {
 }
 
 /**
+ * What a field that cannot be changed (an immutable field on edit) shows as text: `Yes`/`No` for a boolean, a ref's
+ * parent by its display value when the parent's rows are loaded (else the id), any other value as it is.
+ */
+export function readOnlyText(field: FieldConfig, value: string | boolean, options?: { id: string; label: string }[]): string {
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (field.kind === "ref") return options?.find((o) => o.id === value)?.label ?? value;
+  return value;
+}
+
+/**
  * The body a form sends. An empty optional text or number is left out (on PUT that clears it); an empty required
  * text is sent blank so the check names it. On edit an immutable field is never sent.
  */
