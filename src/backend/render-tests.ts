@@ -3,6 +3,7 @@
 // so the CLI's gate proves each generated app matches its spec, as v2's renderTests does for v2.
 import type { ApiModel } from "../http/generate";
 import { tableConst, tableSqlName } from "./names";
+import { declaresCustom } from "./render-custom";
 
 type ModelResource = ApiModel["resources"][number];
 type ModelField = ModelResource["allFields"][number];
@@ -57,13 +58,16 @@ function holdsTwo(f: ModelField, r: ModelResource): boolean {
  * The expression of a field's sample value in `input<Name>()`, where `n` counts the calls for this resource since
  * the test began (every test starts on empty tables): strings and unique
  * values differ per call; numbers stay within min/max (and the counters' bounds); emails look like emails.
+ * On a resource with hand-written hooks or actions, a non-unique boolean with a default is sampled at its default:
+ * a flag such as `archived` is what the person's rules key on, and the sample rows must be the ordinary case.
  */
 function sampleValue(f: ModelField, r: ModelResource): string {
   switch (f.type) {
     case "string":
       return f.format === "email" ? "`user${n}@example.com`" : `\`${f.name}-\${n}\``;
     case "boolean":
-      return f.unique ? "n % 2 === 0" : "true";
+      if (f.unique) return "n % 2 === 0";
+      return declaresCustom(r) && typeof f.default === "boolean" ? String(f.default) : "true";
     default: {
       const { lo, hi } = sampleRange(f, r);
       const start = Math.min(Math.max(f.min ?? 1, lo), hi);

@@ -1,7 +1,7 @@
 # Make the acceptance tests pass, round 1
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: no
 Level: 2
@@ -84,3 +84,23 @@ If you are sure a test asks for something spec.md does not say, do not work arou
     # duration_ms 426268.834222
 
 ## Answer
+
+**Built**
+- `src/backend/render-tests.ts`: `sampleValue` samples a non-unique boolean that has a `default` at that default when its resource declares hooks or actions (`declaresCustom`). Every other boolean is still sampled as `true`.
+- `src/backend/render-tests.test.ts`: new test "a defaulted boolean is sampled at its default only on a resource with hooks or actions". It checks both halves: `archived: false` with hooks or actions, `archived: true` without them.
+
+**Cause of the failure**: in the happy path (step 4), the test regenerates with the person's `MY_RULES` in place, and `beforeUpdate` there refuses any change to an archived row. The generated gate test `Item: adjust within bounds returns the new quantity` created its row with `archived: true`, because every non-unique boolean was sampled as `true`. So the hook answered 409 and the gate exited 3. spec.md § Risks says the generated tests "never create" archived items, and the fix makes that true for resources that have custom code.
+
+**Proof**
+- `npm run build && node --test "plans/escape-hatches/acceptance/*.test.mjs"`: ran fresh after the change. Output `# tests 98`, `# pass 98`, `# fail 0`, exit 0. Before the change it was 97/1, with `not ok 28 - happy path ...` failing on `409 !== 200` in the generated `adjust within bounds` test. No test was ruled wrong.
+- commands.md's Test command passes: left to the conductor's gate. Tests my change touches, run after the last edit: `node --test dist/backend/render-tests.test.js dist/render-golden.test.js dist/backend/render-custom.test.js` gave `# pass 42`, `# fail 0`. The golden hashes still match, so the example specs' output did not change.
+
+**Decisions**
+- The fix applies only to resources that declare hooks or actions. Applying it to every defaulted boolean would change the generated tests of `examples/http/blog` (`published`) and `todos` (`completed`). spec.md puts "changing what existing specs generate" out of scope, and the golden test pins those files.
+- Only booleans are covered, not every defaulted field. A boolean flag is the case the spec names (`archived`). Number defaults interact with the counter sample ranges, and nothing requires changing them.
+- The inventory target's `beforeCreate` reset of `archived` (ticket 05) is still correct and was left as it is.
+
+**Shortcuts taken**
+- A hook that keys on a non-boolean field, or on a boolean with no default, can still refuse the generated sample requests and fail the gate. spec.md § Risks accepts that. This would be worth changing if real targets hit it, for example by letting the spec name sample values.
+
+**For later tickets**: none.
