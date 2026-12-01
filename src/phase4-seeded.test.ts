@@ -70,10 +70,13 @@ process.exitCode = r.exit ?? 0;
   return { path: file, calls };
 }
 
-interface Step { exit: number; stdout?: string; stderr?: string; stubs?: string[] }
+interface Step { exit: number; stdout?: string; stderr?: string; stubs?: string[]; ghosts?: string[]; hang?: boolean }
 interface Build { argv: string[]; cwd: string; spec: any; custom: Record<string, string> }
 
-/** A fake `node <PHASE4_BUILD> <spec> <app> --ui <name>`: follows steps[i] and records each call. */
+/**
+ * A fake `node <PHASE4_BUILD> <spec> <app> --ui <name>`: follows steps[i] and records each call. `ghosts` are printed as
+ * `wrote stub:` lines with no file left behind; `hang` never exits.
+ */
 function fakeBuild(steps: Step[]): { path: string; calls: () => Build[]; stubText: (p: string) => string } {
   const dir = temp("p4-seeded-build-");
   const log = join(dir, "calls.jsonl");
@@ -94,6 +97,11 @@ const custom = {};
 const server = path.join(app, 'src', 'server');
 if (fs.existsSync(server)) for (const f of fs.readdirSync(server)) if (f.endsWith('.custom.ts')) custom['src/server/' + f] = fs.readFileSync(path.join(server, f), 'utf8');
 fs.appendFileSync(log, JSON.stringify({ argv, cwd: process.cwd(), spec, custom }) + '\\n');
+if (step.hang) {
+  console.log('installing ...');
+  setInterval(() => {}, 1 << 30);
+  return;
+}
 if (step.exit === 0 || step.exit === 3) {
   fs.mkdirSync(app, { recursive: true });
   for (const s of step.stubs || []) {
@@ -103,6 +111,7 @@ if (step.exit === 0 || step.exit === 3) {
     fs.writeFileSync(p, '// STUB for ' + s + '\\nexport async function beforeCreate() {}\\n');
     console.log('wrote stub: ' + s);
   }
+  for (const s of step.ghosts || []) console.log('wrote stub: ' + s);
 }
 if (step.stdout) console.log(step.stdout);
 if (step.stderr) console.error(step.stderr);
@@ -127,11 +136,11 @@ function runSeeded(args: string[], env: Record<string, string>): Promise<Run> {
 }
 
 /** One seeded run in a fresh temporary PHASE4_RUNS. */
-async function seeded({ responses, steps, target = "todo", model = "haiku" }: { responses: Response[]; steps: Step[]; target?: string; model?: string }) {
+async function seeded({ responses, steps, target = "todo", model = "haiku", env = {} }: { responses: Response[]; steps: Step[]; target?: string; model?: string; env?: Record<string, string> }) {
   const runs = temp("p4-seeded-runs-");
   const claude = fakeClaude(responses);
   const build = fakeBuild(steps);
-  const r = await runSeeded([target, model], { PHASE4_RUNS: runs, PHASE4_CLAUDE: claude.path, PHASE4_BUILD: build.path });
+  const r = await runSeeded([target, model], { ...env, PHASE4_RUNS: runs, PHASE4_CLAUDE: claude.path, PHASE4_BUILD: build.path });
   const cell = join(runs, "seeded", target, model);
   assert.equal(r.code, 0, `run-seeded.mjs should exit 0 once run.json is written:\n${r.stdout}${r.stderr}`);
   const run = readJson(join(cell, "run.json"));
@@ -398,4 +407,69 @@ test("a run recreates its cell folder", LONG, async () => {
   assert.equal((await runSeeded(["todo", "haiku"], env)).code, 0);
   assert.ok(!existsSync(join(cell, "left-over.txt")), "the cell folder is recreated");
   assert.equal(readJson(join(cell, "run.json")).status, "ok");
+});
+
+test("a generator that never exits is killed at PHASE4_BUILD_MINUTES and the run ends gate_failed with a run.json", LONG, async () => {
+  const env = { PHASE4_BUILD_MINUTES: "0.02" };
+  const first = await seeded({ env, responses: [{ json: cliJson({ structured: todoSpec(), session: "s1" }) }], steps: [{ exit: 0, hang: true }] });
+  assert.equal(first.claude.calls().length, 1);
+  assert.equal(first.run.status, "gate_failed");
+  assert.equal(first.run.retries, 0);
+  assert.match(first.run.reason, /0\.02 minutes/, "the reason names the limit");
+  assert.ok(first.run.seconds < 60, `killed near its limit, not left to hang (${first.run.seconds} s)`);
+  const second = await seeded({
+    env,
+    target: "inventory",
+    responses: [
+      { json: cliJson({ structured: inventorySpec(), session: "s1" }) },
+      { json: cliJson({ structured: files([{ path: STUB, content: "// mine\n" }]), session: "s2" }) },
+    ],
+    steps: [{ exit: 0, stubs: [STUB] }, { exit: 0, hang: true }],
+  });
+  assert.equal(second.claude.calls().length, 2, "a hung gate is not sent back to the model");
+  assert.equal(second.build.calls().length, 2);
+  assert.equal(second.run.status, "gate_failed");
+  assert.equal(second.run.retries, 0);
+  assert.match(second.run.reason, /0\.02 minutes/);
+  assert.deepEqual(second.run.custom, [{ path: STUB, written: true }]);
+});
+
+test("PHASE4_BUILD_MINUTES that is not a positive number of minutes exits 2 with no call", LONG, async () => {
+  const claude = fakeClaude([{ json: cliJson({ structured: todoSpec() }) }]);
+  const build = fakeBuild([{ exit: 0 }]);
+  for (const bad of ["", "0", "-1", "soon", "99999999"]) {
+    const r = await runSeeded(["todo", "haiku"], { PHASE4_RUNS: temp("p4-seeded-runs-"), PHASE4_BUILD_MINUTES: bad, PHASE4_CLAUDE: claude.path, PHASE4_BUILD: build.path });
+    assert.equal(r.code, 2, `PHASE4_BUILD_MINUTES=${JSON.stringify(bad)}: exit 2\n${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, /PHASE4_BUILD_MINUTES/);
+  }
+  assert.equal(claude.calls().length, 0, "no model call");
+  assert.equal(build.calls().length, 0, "no generation");
+});
+
+test("a stub the generator printed but did not leave is named in reason and not offered; the run still writes run.json", LONG, async () => {
+  const GONE = "src/server/gone.custom.ts";
+  const x = await seeded({
+    target: "inventory",
+    responses: [
+      { json: cliJson({ structured: inventorySpec(), session: "s1" }) },
+      { json: cliJson({ structured: files([{ path: STUB, content: "// mine\n" }, { path: GONE, content: "// no\n" }]), session: "s2" }) },
+    ],
+    steps: [{ exit: 0, stubs: [STUB], ghosts: [GONE] }, { exit: 0 }],
+  });
+  const calls = x.claude.calls();
+  assert.equal(calls.length, 2);
+  assert.ok(!(calls[1]!.prompt ?? "").includes(GONE), "the missing stub is not offered to the model");
+  assert.ok(!existsSync(join(x.app, GONE)), "and not written");
+  assert.equal(readFileSync(join(x.app, STUB), "utf8"), "// mine\n");
+  assert.equal(x.run.status, "ok");
+  assert.deepEqual(x.run.custom, [{ path: STUB, written: true }]);
+  assert.match(x.run.reason, /gone\.custom\.ts/);
+  const only = await seeded({
+    target: "inventory",
+    responses: [{ json: cliJson({ structured: inventorySpec(), session: "s1" }) }],
+    steps: [{ exit: 0, ghosts: [GONE] }],
+  });
+  assert.equal(only.claude.calls().length, 1, "no stub left to send, so no custom-file call");
+  assert.equal(only.run.status, "ok");
+  assert.match(only.run.reason, /gone\.custom\.ts/);
 });
