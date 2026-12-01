@@ -124,7 +124,12 @@ if (plan.refused.length) {
   console.log(plan.refusals.map((r) => `- ${r.message}`).join("\n"));
   process.exit(4);
 }
-applyRegen(outDir, plan, generated, stubs);
+try {
+  applyRegen(outDir, plan, generated, stubs);
+} catch (e) {
+  console.log(`- ${(e as Error).message}`);
+  process.exit(4);
+}
 for (const path of plan.stubs) console.log(`wrote stub: ${path}`);
 for (const path of plan.notes) console.log(`note: ${path} is left as it is: no resource declares hooks or actions for it any more, so nothing imports it`);
 

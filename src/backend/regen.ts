@@ -33,6 +33,8 @@ export type RegenPlan = {
   stubs: string[];
   /** src/server/*.custom.ts files on disk that no resource declares hooks or actions for any more. */
   notes: string[];
+  /** Each path to write or delete -> the sha256 on disk when planned (null: absent); applyRegen rechecks it. */
+  seen: Record<string, string | null>;
 };
 
 const sha256 = (content: Content): string => createHash("sha256").update(content).digest("hex");
@@ -95,9 +97,28 @@ export function readKeep(outDir: string): { keep: Set<string> } | { error: strin
 
 type OnDisk = { kind: "absent" } | { kind: "file"; hash: string } | { kind: "other"; why: string };
 
-/** What is at outDir/path, without following a symlink. */
+/** Why a folder between outDir and path is not a real folder (a symlink, a file), or null when none is. */
+function parentProblem(outDir: string, path: string): string | null {
+  const parts = path.split("/").slice(0, -1);
+  for (let i = 1; i <= parts.length; i++) {
+    const folder = parts.slice(0, i).join("/");
+    try {
+      const st = lstatSync(join(outDir, folder));
+      if (st.isSymbolicLink()) return `is under ${folder}, which is a symlink`;
+      if (!st.isDirectory()) return `is under ${folder}, which is not a folder`;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
+      return `is under ${folder}, which cannot be read (${errorText(e)})`;
+    }
+  }
+  return null;
+}
+
+/** What is at outDir/path, following no symlink: neither the path itself nor any folder on the way to it. */
 function onDisk(outDir: string, path: string): OnDisk {
   const file = join(outDir, path);
+  const parent = parentProblem(outDir, path);
+  if (parent !== null) return { kind: "other", why: parent };
   try {
     const st = lstatSync(file);
     if (!st.isFile()) return { kind: "other", why: st.isSymbolicLink() ? "is a symlink" : st.isDirectory() ? "is a folder" : "is not a regular file" };
@@ -129,7 +150,7 @@ const KEEP_HINT = `list it in ${KEEP_FILE} to keep it as it is`;
  * stub text). Reads only; never writes.
  */
 export function planRegen(outDir: string, files: ReadonlyMap<string, Content>, stubs: ReadonlyMap<string, string>, force: boolean): RegenPlan {
-  const plan: RegenPlan = { write: [], delete: [], refused: [], kept: [], refusals: [], stubs: [], notes: [] };
+  const plan: RegenPlan = { write: [], delete: [], refused: [], kept: [], refusals: [], stubs: [], notes: [], seen: {} };
   const refuse = (path: string, message: string): void => {
     plan.refused.push(path);
     plan.refusals.push({ path, message });
@@ -152,6 +173,7 @@ export function planRegen(outDir: string, files: ReadonlyMap<string, Content>, s
       continue;
     }
     const disk = onDisk(outDir, path);
+    if (disk.kind !== "other") plan.seen[path] = disk.kind === "file" ? disk.hash : null;
     if (disk.kind === "absent") {
       plan.write.push(path);
     } else if (disk.kind === "other") {
@@ -179,6 +201,7 @@ export function planRegen(outDir: string, files: ReadonlyMap<string, Content>, s
     }
     const disk = onDisk(outDir, path);
     if (disk.kind === "absent") continue;
+    if (disk.kind === "file") plan.seen[path] = disk.hash;
     if (disk.kind === "other") {
       refuse(path, `${path} ${disk.why}, where the last generation wrote a file the spec no longer produces: remove or rename it, or ${KEEP_HINT} (--force does not apply)`);
     } else if (disk.hash === listed![path] || force) {
@@ -189,7 +212,10 @@ export function planRegen(outDir: string, files: ReadonlyMap<string, Content>, s
   }
 
   for (const path of [...stubs.keys()].sort(byPath)) {
-    if (!keep.has(path) && onDisk(outDir, path).kind === "absent") plan.stubs.push(path);
+    if (keep.has(path)) continue;
+    const parent = parentProblem(outDir, path);
+    if (parent !== null) refuse(path, `${path} ${parent}: the stub would be written outside the app; replace it with a real folder, or ${KEEP_HINT} (--force does not apply)`);
+    else if (onDisk(outDir, path).kind === "absent") plan.stubs.push(path);
   }
   plan.notes = customFilesOnDisk(outDir).filter((p) => !stubs.has(p));
   return plan;
@@ -198,18 +224,41 @@ export function planRegen(outDir: string, files: ReadonlyMap<string, Content>, s
 /**
  * Carries out a plan that refused nothing: writes the files to write, deletes the stale ones, writes each planned
  * stub only if it is still absent, and writes the new manifest (every generated path that is not skipped, with
- * the sha256 of the bytes now on disk, which are the new output's). Throws on a plan with refusals.
+ * the sha256 of the bytes now on disk, which are the new output's). Throws on a plan with refusals, and when a
+ * path to write or delete is no longer what planRegen saw (checked for every path first, then again just before
+ * each write or delete), so a file edited in between is never overwritten or deleted.
  */
 export function applyRegen(outDir: string, plan: RegenPlan, files: ReadonlyMap<string, Content>, stubs: ReadonlyMap<string, string>): void {
   if (plan.refused.length) throw new Error(`applyRegen: the plan refused ${plan.refused.join(", ")}; nothing may be written`);
+  const recheck = (path: string): void => {
+    if (!(path in plan.seen)) throw new Error(`applyRegen: the plan has no record of ${path} as it was when planned; plan again`);
+    const disk = onDisk(outDir, path);
+    const now = disk.kind === "file" ? disk.hash : disk.kind === "absent" ? null : undefined;
+    if (now !== plan.seen[path]) throw new Error(`applyRegen: ${path} changed since the plan was made; generate again`);
+  };
+  const recheckStub = (path: string): void => {
+    const parent = parentProblem(outDir, path);
+    if (parent !== null) throw new Error(`applyRegen: ${path} ${parent}; generate again`);
+  };
+  for (const path of [...plan.write, ...plan.delete]) recheck(path);
+  for (const path of plan.stubs) recheckStub(path);
   const put = (path: string, content: Content, flag?: string): void => {
     const file = join(outDir, path);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, content, flag ? { flag } : undefined);
   };
-  for (const path of plan.write) put(path, files.get(path)!);
-  for (const path of plan.delete) rmSync(join(outDir, path));
-  for (const path of plan.stubs) put(path, stubs.get(path)!, "wx");
+  for (const path of plan.write) {
+    recheck(path);
+    put(path, files.get(path)!);
+  }
+  for (const path of plan.delete) {
+    recheck(path);
+    rmSync(join(outDir, path));
+  }
+  for (const path of plan.stubs) {
+    recheckStub(path);
+    put(path, stubs.get(path)!, "wx");
+  }
 
   const keepFile = readKeep(outDir);
   if ("error" in keepFile) throw new Error(`applyRegen: ${KEEP_FILE} ${keepFile.error}`);

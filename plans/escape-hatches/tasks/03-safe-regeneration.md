@@ -1,7 +1,7 @@
 # Make regeneration safe: manifest, kept files, refusal, deletion and --force
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 02
 Test first: yes
 Level: 3
@@ -234,6 +234,48 @@ body, so its beforeUpdate binding takes `Change<never>` (every `Change<X>` hook 
 ctx types are still checked). afterUpdate binds `(row: typeof row, before: typeof row, ...)`, both the loaded row
 type, since a type query on the narrowed `updated` is not reliable.
 
+
+**Round 3 (quality review findings).** Work restarted at `cf2215c`; the test-only commit for this round is
+`d5c3fcd` (`src/backend/regen.test.ts` only). At it `dist/backend/regen.test.js` ran 23 pass, 5 fail: the three
+symlinked-folder cases (`got []` / `link/other.txt` not refused), the edited-after-planning case (`Missing
+expected exception`), and the empty-input shape test (no `seen` yet).
+
+**Built (round 3)**: `src/backend/regen.ts`: `parentProblem(outDir, path)` lstats every folder from `outDir` to
+the path and names the first that is a symlink, not a folder, or unreadable; `onDisk` runs it first, so a
+generated or listed path under such a folder is `other` and refused with or without `--force`, and a planned stub
+under one is refused too. `RegenPlan` gains `seen` (each path to write or delete -> its sha256 when planned, null
+when absent); `applyRegen` rechecks every write and delete path against it before touching anything, then again
+just before each write or delete, and rechecks each stub's folders before writing it; a mismatch throws naming
+the path. `src/backend/build.ts`: an `applyRegen` throw prints `- <message>` and exits 4 (it used to be an
+uncaught exception). `src/backend/regen.test.ts`: five new tests (stale listed path under a symlinked folder,
+the reviewer's probe, outside folder unchanged; generated path listed and new under a symlinked folder; stub under
+a symlinked `src/server`; a parent that is a file; a write, a delete and a new file edited after planning: throws,
+nothing written), and the empty-input test pins `seen: {}`.
+
+**Review fixes (round 3)**:
+1. blocker, symlinked folders: fixed as above. The reviewer's probe is the first new test: both `link/victim.txt`
+   (wrong hash) and `link/other.txt` (right hash) are refused with and without `--force`, the message names the
+   symlink, `applyRegen` throws, and the outside folder's snapshot is unchanged.
+2. minor, file edited between plan and apply: rechecked rather than accepted (see Built). The recheck narrows the
+   window to the gap between one `lstat`/hash and the write that follows it; that remainder is listed under
+   Shortcuts below, not as a code comment (the build guide keeps shortcuts in the Answer).
+
+**Proof (round 3, all run after the last edit)**:
+- `npm run build --silent && node --test "dist/**/*.test.js"` -> `# tests 276`, `# pass 276`, `# fail 0`;
+  `src/render-golden.test.json` unchanged.
+- `npm run accept:regen --silent` -> exit 0, last line
+  `accept:regen: ok — custom edit kept, 8 generated files changed, app built and tested`.
+- The four earlier file-set acceptance files -> `# tests 45`, `# pass 45`, `# fail 0`, exit 0; `git diff
+  ae2103cc.. --stat` of the two earlier acceptance files: 1 line changed in each.
+- Not a Done when: `story_3_regenerate_without_losing_hand_written_code.test.mjs` -> 20 pass, 0 fail.
+
+**Shortcuts taken (round 3)**: the recheck is check-then-act, not atomic: a file edited, or a folder swapped for
+a symlink, in the microseconds between a path's recheck and its write or delete still wins. Closing that needs
+`openat`-style folder handles, which Node does not offer; worth it only if something else writes into the app
+folder while a generation runs. If an apply stops halfway on a recheck, the files already written hold the new
+output and the old manifest stays, so the next run keeps them (equal to the new output) and goes on.
+
+Extra file: none (all of `src/backend/regen.ts`, `regen.test.ts` and `build.ts` are in `Touches:`).
 
 ## Review findings (round 1, acceptance tests)
 
