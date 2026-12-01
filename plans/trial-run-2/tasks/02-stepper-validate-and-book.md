@@ -1,7 +1,7 @@
 # Validate and read the book through the stepper's own CLI, and refuse an invalid workflow in `run`
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 01
 Test first: yes
 Level: 3
@@ -176,3 +176,7 @@ Work started at 6226143e93707a459823cec8544d6668fa55a904. Test-only commit: 7a39
   means some invalid, 2 means it could not run.
 - Any test that drives the real `trial/stepper.mjs run` with a fake STEPPER_PYTHON must now answer
   `stepper/main.py validate --json <paths>` first (one report for one path, a map by path for several).
+
+## Review findings (round 1, test first)
+
+no commit between base and HEAD changes only test files. Commit the failing test alone first, then the code. A test commit does not count when earlier commits already changed production files. If the test and the code are in one commit (or the test commit sits on top of code that is already there), recover: revert that commit, commit the test files alone, then restore the production files in a later commit (git checkout <the old commit> -- <paths>). Do not rewrite history.
