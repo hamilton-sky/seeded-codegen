@@ -1,0 +1,18 @@
+{
+  "name": "hooks — a misspelled param",
+  "description": "Against the site rendered from src/fixtures/hooks.spec.json with the name hooks: one hooks_create step that passes store_ide_as where store_id_as belongs, so the stepper's validate reports unknown_param.",
+  "steps": [
+    {
+      "action": "hooks_create",
+      "description": "UI: add an item",
+      "extra": {
+        "resource": "items",
+        "values": {
+          "Name": "Crate",
+          "Quantity": 3
+        },
+        "store_ide_as": "crate_id"
+      }
+    }
+  ]
+}

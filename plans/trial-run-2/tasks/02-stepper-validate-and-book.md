@@ -1,7 +1,7 @@
 # Validate and read the book through the stepper's own CLI, and refuse an invalid workflow in `run`
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 01
 Test first: yes
 Level: 3
@@ -83,7 +83,7 @@ needs the stepper checkout on main 491814f or later and /home/claude/.stepper-ve
 
 ## Answer
 
-Work started at 6226143e93707a459823cec8544d6668fa55a904. Test-only commit: 7a390d8.
+Work started at 6226143e93707a459823cec8544d6668fa55a904. Test-only commit: cac9590 (round 1 recovery; 7a390d8 did not count, see Review fixes).
 
 **Built**
 
@@ -117,7 +117,8 @@ Work started at 6226143e93707a459823cec8544d6668fa55a904. Test-only commit: 7a39
   commit 7a390d8 the build failed on the missing `./stepper-tools` module, and the emitted `dist/stepper-mjs.test.js`
   failed exactly the 7 new cases (unknown subcommand `validate`/`book` exit 2; run not refusing; the old verdict
   `1 failed of 2 steps; first: http_assert_status failed ...`), the 13 existing ones passing. The whole Test command:
-  left to the conductor's gate.
+  left to the conductor's gate. Re-run in round 1: the same 31/31/0 after the restore commit, and the red at cac9590
+  below.
 - `node trial/stepper.mjs validate --spec targets/inventory/spec.json --name inventory .../inventory_archive.json
   .../inventory_stock.json` on 44b0d51 -> `inventory_archive: valid`, `inventory_stock: valid`, `2 valid, 0 invalid`,
   exit 0.
@@ -162,6 +163,28 @@ Work started at 6226143e93707a459823cec8544d6668fa55a904. Test-only commit: 7a39
   structured signal only if the stepper grows a `book --json`.
 - Each call copies the whole checkout (about 9.5 MB without `.git`). Fine for a handful of calls per build; worth a
   shared read-only copy only if ticket 04/05 start validating many times per second.
+
+**Review fixes**
+
+- Round 1, test first ("no commit between base and HEAD changes only test files"): agreed, and reproduced from the
+  flow's own rule. `_candidates()` in `.feature-flow/feature_flow/verify/proof.py` counts a commit only when every path
+  outside the plan folder matches `floorguard.DELETED_TEST`
+  (`(^|/)(test_[^/]*\.py|[^/]*_test\.[a-z]+|[^/]*\.(test|spec)\.[a-z]+|tests?/|__tests__/)`). Applied to 7a390d8's
+  paths: `src/stepper-mjs.test.ts` True, `src/web/stepper-tools.test.ts` True, `src/fixtures/bad-param.workflow.json`
+  False, so 7a390d8 was not a test-only commit and no other commit was either. Recovered without rewriting history:
+  - ff151d9 reverts 7a390d8 and f01ba08 outside the plan folder (the two test files, the fixture, `stepper-tools.ts`,
+    `trial/stepper.mjs` back to base); `git diff --name-only 6226143 ff151d9` then lists only `plans/trial-run-2/`.
+  - cac9590 `test(trial-run-2): 02 failing test` adds only `src/stepper-mjs.test.ts` and `src/web/stepper-tools.test.ts`
+    (their f01ba08 versions); its diff from base is those two files plus the plan folder. The Test command there
+    (`rm -rf dist` first) exits 2 at the build: `error TS2307: Cannot find module './stepper-tools'`, the module under
+    test; the other TS errors in that file follow from the missing import. The emitted `dist/stepper-mjs.test.js`:
+    `# tests 20, # pass 13, # fail 7`, the 7 new cases, each on missing behaviour (`validate`/`book` print usage and
+    exit 2; `run` does not refuse; the old verdict line). The fixture case fails at its exit-code assert (2 !== 1)
+    before it reads the absent fixture.
+  - The next commit restores `src/web/stepper-tools.ts`, `trial/stepper.mjs` and `src/fixtures/bad-param.workflow.json`
+    from f01ba08 (`git diff f01ba08 -- . ':!plans'` empty). After it: unit tests 31/31/0; validate inventory
+    `2 valid, 0 invalid` exit 0; validate bad-param `unknown_param` exit 1; book `inventory_create` present, exit 0,
+    on the stepper checkout at 44b0d51 (its status unchanged).
 
 **For later tickets**
 
