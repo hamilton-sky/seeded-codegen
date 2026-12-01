@@ -1,7 +1,7 @@
 # Run the plain arm in a folder it cannot see out of
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01
 Test first: yes
 Level: 3
@@ -147,6 +147,84 @@ needs the claude CLI signed in, a model and the network
 - `trial/run-plain.sh`, `trial/run-seeded.mjs` (CLI flags and JSON fields, read-only)
 
 ## Answer
+
+**Round 3 fixes** (auto, from 8c8e1da, after review round 1 of the repaired plan; failing test 5e2dfba). As the
+conductor asked, this round fixes findings 1, 4 and 5. Minors 2 and 3 are spec § Risks wording, and the conductor
+carries them to follow-ups.
+
+- **Built:**
+  - `trial/phase4/claude.mjs`: `spawnGroup` no longer keeps the first 256 MiB of stdout and drops the rest. Once
+    stdout passes 32 MiB, it keeps the last 16 MiB (`STDOUT_KEEP`), the way stderr keeps its tail, and reports
+    `stdoutCut: true`. `runClaude` ignores the JSON's `total_cost_usd` when stdout was cut, so the call counts at its
+    per-call cap with `costEstimated: true`. Tokens, turns and status are still read from the last line that parses,
+    which is the CLI's own result. `runClaude` also returns `stdoutCut`.
+  - `trial/phase4/run-plain.mjs`:
+    - A new `notPemCertificates()` rule for CA files. Each CA file a variable names must be PEM certificates: at
+      least one `CERTIFICATE` block, every block parsing as a `crypto.X509Certificate`, nothing between blocks but
+      blank lines and `#` comment lines, and at most 8 MiB. It runs in `isolationPlan` after the repo,
+      `STEPPER_DIR` and `PHASE4_RUNS` refusal and before the put-back. A failure is `isolation_unavailable`, with a
+      reason that names the file, the rule and the line. Because `isolationPlan` is shared, `--probe` and `--smoke`
+      apply it too.
+    - `runCell` resolves the cell's path, `<runs>/plain/<target>/<model>`, through symlinks before `makeCell`
+      deletes or writes anything. It does so again for `app/` once that exists. If either real path is not inside
+      `realpath(PHASE4_RUNS)`, the run exits 2 with a message naming the path, its real path and `PHASE4_RUNS`. That
+      is the same exit as a refused `PHASE4_RUNS`.
+  - `src/phase4-plain.test.ts`: 34 tests, up from 30. The fake has a new `flood` mode: 40 MiB of filler, a forged
+    line, then the CLI's own line, exit 0. New tests:
+    - the stdout tail: status `ok`, turns 7 and the JSON's tokens, cost at the $1 cap, estimated;
+    - a CA file that is not PEM: a token file, a certificate followed by a `secret=` line, a `CERTIFICATE` block that
+      does not parse, and a `PRIVATE KEY` block, each refused naming the file with no call; the token and the
+      smuggled file are also refused through `SSL_CERT_FILE` and `CURL_CA_BUNDLE`;
+    - a bundle with `#` comments and blank lines around its certificate is still accepted (`ok`);
+    - a symlinked `plain/` and a symlinked `plain/todo/` pointing outside `PHASE4_RUNS`: exit 2 naming the rule,
+      the folder outside keeps its `keep.txt` and gets nothing new, and the CLI is never called.
+
+    At 5e2dfba, three of the four failed against the old code, each for the reason it targets. The stdout test got
+    cost 0.37 where 1 was expected. The PEM test got a TLS failure that did not name the file. The symlink test got
+    exit 0 where 2 was expected. The comment-bundle test passed, as intended: it guards against refusing too much.
+- **Proof** (each run fresh, after the last edit):
+  - Done when 1: `npm run build --silent && node --test dist/phase4-plain.test.js` gave `# tests 34`, `# pass 34`,
+    `# fail 0`, exit 0.
+  - Done when 2: `node trial/phase4/run-plain.mjs --probe` printed `isolation: ok` and exited 0. That run used this
+    host's environment, so it also shows that the host's CA bundle (121 certificates, no other lines) passes the
+    new PEM rule. `/home/claude/trial-phase4` still does not exist.
+  - Done when 3: not re-run. As the conductor said, `--smoke` is needed only when the wrapper changes, and
+    `wrapper()` is unchanged. The last run, in round 2, printed `smoke: ok cost=0.00088038`. This round changes two
+    things that `--smoke` also passes through. The PEM rule in `isolationPlan` is covered by the `--probe` above
+    with the same host CA. The stdout tail changes nothing for an answer under 32 MiB.
+  - Acceptance: `story_2_run_the_plain_arm_in_isolation.test.mjs` gave `# pass 14`, `# fail 0`. The two CA edge
+    cases in `edge_cases.test.mjs` gave `# pass 2`, `# fail 0`.
+- **Decisions:**
+  - I did both fixes the finding offers, the rolling tail and the cut counted at the cap. The tail keeps the CLI's
+    own last line, so status, tokens and turns are right. The cap covers the cost, because a cut stdout means
+    someone wrote far more than any CLI result, and its JSON cannot be trusted for spend.
+  - I keep 16 MiB, trimmed at 32 MiB, rather than 256 MiB. A rolling tail of 256 MiB would have to grow a string
+    to 512 MiB, which is about V8's limit. A CLI result line is kilobytes, so 16 MiB leaves plenty of room.
+  - On PEM, text between blocks may only be blank lines or `#` lines. Arbitrary text would let a certificate carry
+    a secret line along with it. The test bundle with comments shows that ordinary commented bundles still pass,
+    and system bundles such as Debian's are pure PEM. The rule applies to every CA variable, including a file in a
+    system folder, which keeps it simple. The 8 MiB cap keeps a huge named file from being read into memory.
+  - A cell outside `PHASE4_RUNS` is exit 2, not `isolation_unavailable`. `run.json` would itself land outside
+    `PHASE4_RUNS`, and the check runs before anything is written, as for a refused `PHASE4_RUNS`. It runs before
+    `rmSync`, because the old code would have deleted the folder behind the symlink.
+- **Shortcuts taken:**
+  - A dangling symlink at `plain/` or `<target>/` is not refused cleanly. `realPathOf` walks past a path that does
+    not exist, and `mkdirSync` then throws, so the runner exits 1 with the error. Nothing is deleted or written
+    outside in that case. A per-component `lstat` would close it, but nobody makes such a link by accident.
+  - The PEM rule does not stop a real certificate from being smuggled. It is public data, so there is nothing to
+    stop.
+- **Review fixes:**
+  - 1 (major, stdout cut at its first 256 MiB): fixed with a rolling tail and the cap for a cut stdout. The flood
+    test holds it.
+  - 2 (minor, spec § Risks: a dumpable CLI): not changed here, per the conductor; it goes to follow-ups.
+  - 3 (minor, spec § Risks: a shared network namespace): not changed here, per the conductor; it goes to
+    follow-ups.
+  - 4 (minor, a CA file may be any host file): fixed with the PEM rule. The not-PEM test holds it.
+  - 5 (minor, realpath(app) inside realpath(runs)): fixed before `makeCell` and after it. The symlink test holds it.
+- **For later tickets:** 03 (run-seeded) shares `runClaude`. A seeded call whose stdout passes 32 MiB now counts at
+  its per-call cap with `costEstimated: true`, and `stdoutCut` is on the result if the seeded runner wants to say
+  so. 05: a cell whose `plain/` or `<target>/` is a symlink out of `PHASE4_RUNS` exits 2, which the driver should
+  treat like a refused `PHASE4_RUNS`.
 
 **Round 2 fixes** (auto, from 6dd0f61, after review round 2 and the plan repair in 6dd0f61; failing test 7ef7085).
 

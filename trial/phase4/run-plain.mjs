@@ -15,6 +15,7 @@
 //        --probe and --smoke exit 0 when they pass, else 1.
 import { accessSync, constants, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync,
   rmSync, statSync, writeFileSync } from "node:fs";
+import { X509Certificate } from "node:crypto";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
@@ -78,6 +79,39 @@ class Unavailable extends Error {}
 const usage = (msg) => { throw new Usage(`${msg}\nusage: node trial/phase4/run-plain.mjs <target> <model> | --probe | --smoke`); };
 const inside = (p, root) => p === root || p.startsWith(root.endsWith(sep) ? root : root + sep);
 const round = (n, d) => Math.round(n * 10 ** d) / 10 ** d;
+
+const CA_MAX_BYTES = 8 * 1024 * 1024;
+/**
+ * Why a CA file is not PEM certificates, or null when it is: at most CA_MAX_BYTES, at least one CERTIFICATE block,
+ * every block parsing as an X.509 certificate, and between the blocks nothing but blank lines and `#` comment lines.
+ * A CA variable may then not carry another host file (a token, a key) inside the isolation.
+ */
+function notPemCertificates(p) {
+  const size = statSync(p).size;
+  if (size > CA_MAX_BYTES) return `it is ${size} bytes, more than a CA bundle's ${CA_MAX_BYTES}`;
+  const lines = readFileSync(p, "utf8").split("\n").map((l) => l.replace(/\r$/, ""));
+  let certs = 0;
+  let block = null; // { start, lines } while inside a certificate block
+  for (const [i, line] of lines.entries()) {
+    if (block) {
+      block.lines.push(line);
+      if (line !== "-----END CERTIFICATE-----") continue;
+      try {
+        new X509Certificate(block.lines.join("\n"));
+      } catch (e) {
+        return `the certificate at line ${block.start} does not parse: ${e.message}`;
+      }
+      certs++;
+      block = null;
+    } else if (line === "-----BEGIN CERTIFICATE-----") {
+      block = { start: i + 1, lines: [line] };
+    } else if (line.trim() !== "" && !line.startsWith("#")) {
+      return `line ${i + 1} is neither part of a certificate, a # comment nor blank`;
+    }
+  }
+  if (block) return `the certificate at line ${block.start} has no END line`;
+  return certs === 0 ? "it holds no certificate" : null;
+}
 
 /** The real path of p, or of its nearest existing ancestor with the rest appended (p need not exist). */
 function realPathOf(p) {
@@ -223,6 +257,8 @@ function isolationPlan({ s, app, runsRoot, env = process.env }) {
     readableFile(p, what);
     const real = realpathSync(p);
     refuseInside(p, real, what);
+    const notPem = notPemCertificates(real);
+    if (notPem) throw new Unavailable(`${what} ${p} is refused: a CA file must be PEM certificates, and ${notPem}`);
     putBack(p, real);
   }
   const signInNamed = env[SIGN_IN_VAR] !== undefined && env[SIGN_IN_VAR] !== "";
@@ -610,7 +646,14 @@ async function runCell(target, model) {
   const startedAt = new Date().toISOString();
   const t0 = Date.now();
   mkdirSync(s.runs, { recursive: true });
+  // The cell must really lie in PHASE4_RUNS: a symlinked plain/ or <target>/ would have makeCell delete and write
+  // outside it. Checked on the cell before anything is deleted, and on app/ once it exists.
+  const runsNow = realpathSync(s.runs);
+  const leaves = (p, real) => usage(`refusing the cell ${p}: its real path ${real} does not lie inside PHASE4_RUNS (${runsNow})`);
+  const cellPath = join(s.runs, "plain", target, model);
+  if (!inside(realPathOf(cellPath), runsNow)) leaves(cellPath, realPathOf(cellPath));
   const { cell, app } = makeCell(s.runs, target, model, inputs, prompt);
+  if (!inside(realpathSync(app), runsNow)) leaves(app, realpathSync(app));
 
   const run = {
     arm: "plain", target, model, modelId, status: "ok", reason: "", seconds: 0, calls: 0, costUsd: 0, costEstimated: false,

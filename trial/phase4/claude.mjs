@@ -1,7 +1,7 @@
 // The claude CLI, as both phase 4 arm runners call it: the model table, the budget caps (spec.md § Decisions,
 // Limits), and one function that runs the CLI in its own process group under a time limit and reads its JSON.
 // A call that left no `total_cost_usd` (killed on timeout, no parseable JSON) counts at its per-call cap, with
-// `costEstimated: true` (spec.md § Interfaces, "Cost of a run").
+// `costEstimated: true` (spec.md § Interfaces, "Cost of a run"); so does one whose stdout was cut at its limit.
 import { spawn } from "node:child_process";
 
 export const MODELS = Object.freeze({ haiku: "claude-haiku-5-5", opus: "claude-opus-5-5" });
@@ -25,7 +25,9 @@ export const CELL_CAP = Object.freeze({
 export const claudeCommand = (env = process.env) => env.PHASE4_CLAUDE || "claude";
 
 const STDERR_KEEP = 256 * 1024;
-const STDOUT_MAX = 256 * 1024 * 1024;
+// stdout keeps its last STDOUT_KEEP characters once it passes twice that, so the CLI's own last line survives
+// whatever was written before it; a cut stdout is reported, and runClaude counts it at the cap.
+const STDOUT_KEEP = 16 * 1024 * 1024;
 
 /** The last `n` lines of a text, without a trailing empty line. */
 export function lastLines(text, n = 20) {
@@ -36,12 +38,14 @@ export function lastLines(text, n = 20) {
 /**
  * Runs `cmd args` in its own process group with `cwd` and exactly `env`, stdin closed. After `timeoutMs` the
  * whole group gets SIGTERM, then SIGKILL 2 s later. Never throws: a command that cannot start comes back with
- * `spawnError`. Resolves with { exitCode, signal, stdout, stderr, seconds, timedOut, spawnError }.
+ * `spawnError`. Resolves with { exitCode, signal, stdout, stdoutCut, stderr, seconds, timedOut, spawnError }:
+ * stdout is its tail when it passed its limit, and then stdoutCut is true.
  */
 export function spawnGroup(cmd, args, { cwd, env, timeoutMs }) {
   return new Promise((resolve) => {
     const t0 = Date.now();
     let stdout = "";
+    let stdoutCut = false;
     let stderr = "";
     let timedOut = false;
     let done = false;
@@ -51,7 +55,7 @@ export function spawnGroup(cmd, args, { cwd, env, timeoutMs }) {
       if (done) return;
       done = true;
       for (const t of timers) clearTimeout(t);
-      resolve({ exitCode, signal, stdout, stderr, seconds: (Date.now() - t0) / 1000, timedOut, spawnError });
+      resolve({ exitCode, signal, stdout, stdoutCut, stderr, seconds: (Date.now() - t0) / 1000, timedOut, spawnError });
     };
     try {
       child = spawn(cmd, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
@@ -62,7 +66,10 @@ export function spawnGroup(cmd, args, { cwd, env, timeoutMs }) {
     const killGroup = (sig) => {
       try { process.kill(-child.pid, sig); } catch (e) { if (e.code !== "ESRCH") stderr += `\nphase4: kill ${sig} failed: ${e.message}\n`; }
     };
-    child.stdout.on("data", (d) => { if (stdout.length < STDOUT_MAX) stdout += d; });
+    child.stdout.on("data", (d) => {
+      stdout += d;
+      if (stdout.length > 2 * STDOUT_KEEP) { stdout = stdout.slice(-STDOUT_KEEP); stdoutCut = true; }
+    });
     child.stderr.on("data", (d) => { stderr += d; if (stderr.length > 2 * STDERR_KEEP) stderr = stderr.slice(-STDERR_KEEP); });
     child.on("error", (e) => finish(null, null, e.message));
     child.on("exit", (code, signal) => {
@@ -110,17 +117,18 @@ export function tokensOf(json) {
 
 /**
  * Runs the CLI once: `[...wrapper, claude, ...args]` in its own process group, `cwd`, exactly `env`, killed after
- * `timeoutMs`. `cap` is this call's per-call cap, its cost when the CLI left none. Never throws.
+ * `timeoutMs`. `cap` is this call's per-call cap, its cost when the CLI left none or its stdout was cut (the cost
+ * read from a cut stdout cannot be told from one an agent wrote). Never throws.
  * Resolves with costUsd, costEstimated, tokens {input, output, cacheRead, cacheCreation}, turns, subtype, isError,
  * sessionId, structuredOutput, result (all from the JSON, null when there is none), json (the parsed object or
- * null), seconds, timedOut, exitCode, signal, spawnError, stderr and stderrTail (its last 20 lines).
+ * null), seconds, timedOut, exitCode, signal, spawnError, stdout, stdoutCut, stderr and stderrTail (its last 20 lines).
  */
 export async function runClaude({ args, cwd, env, timeoutMs, cap, wrapper = [], claude = claudeCommand() }) {
   if (typeof cap !== "number" || !(cap >= 0)) throw new TypeError(`runClaude: cap must be a number, got ${cap}`);
   const argv = [...wrapper, claude, ...args];
   const r = await spawnGroup(argv[0], argv.slice(1), { cwd, env, timeoutMs });
   const json = parseCliJson(r.stdout);
-  const cost = json ? num(json.total_cost_usd) : null;
+  const cost = json && !r.stdoutCut ? num(json.total_cost_usd) : null;
   return {
     costUsd: cost ?? cap,
     costEstimated: cost === null,
@@ -138,6 +146,7 @@ export async function runClaude({ args, cwd, env, timeoutMs, cap, wrapper = [], 
     signal: r.signal,
     spawnError: r.spawnError,
     stdout: r.stdout,
+    stdoutCut: r.stdoutCut,
     stderr: r.stderr,
     stderrTail: lastLines(r.stderr, 20),
   };
