@@ -203,11 +203,15 @@ function columns(r: ModelResource, omit?: string): ModelField[] {
   return short.length ? short : shown;
 }
 
-/** A value for an edit that differs from `current`: a string's next sample, a number one up, a boolean flipped. */
+/**
+ * A value for an edit that differs from `current`: a string's next sample, a number one up, a boolean flipped. Never
+ * a date or a `values` field: their next sample would not be a valid change (another row's dates, the same value).
+ */
 function editValue(r: ModelResource, current: Record<string, Value>): [ModelField, Value] | null {
   const editable = r.allFields.filter((f) => !f.immutable && !f.isRef);
-  const text = editable.find((f) => f.type === "string" && f.format !== "email") ?? editable.find((f) => f.type === "string");
-  if (text) return [text, sampleValue(text, 2)];
+  const strings = editable.filter((f) => f.type === "string" && f.format !== "date" && !f.values);
+  const text = strings.find((f) => f.format !== "email") ?? strings[0];
+  if (text) return [text, sampleValue(text, 2, r)];
   const num = editable.find((f) => (f.type === "integer" || f.type === "number") && (f.max === undefined || Number(current[f.name]) + 1 <= f.max));
   if (num) return [num, Number(current[num.name]) + 1];
   const bool = editable.find((f) => f.type === "boolean");

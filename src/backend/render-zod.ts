@@ -8,6 +8,13 @@ type ModelField = ModelResource["allFields"][number];
 /** v2's email rule, written as a regex literal. */
 const EMAIL = String.raw`/^[^\s@]+@[^\s@]+\.[^\s@]+$/`;
 
+/**
+ * format "date": the YYYY-MM-DD pattern and a calendar check in one predicate. A date that is not on the calendar
+ * (2031-02-30) parses to another day or to NaN (`|| 0` reads 1970-01-01, itself a valid date), so it never reads back as
+ * itself; toISOString() never sees NaN, so it cannot throw.
+ */
+const DATE_CHECK = String.raw`(v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(Date.parse(v) || 0).toISOString().slice(0, 10) === v`;
+
 const q = (s: string): string => JSON.stringify(s);
 const err = (message: string): string => `{ error: ${q(message)} }`;
 
@@ -32,6 +39,8 @@ function fieldSchema(f: ModelField): string {
       if (f.unique) s += `.max(${UNIQUE_MAX}, ${err(`${n} must be at most ${UNIQUE_MAX} characters`)})`;
       if (f.required) s += `.refine((v) => v.trim() !== "", ${err(`${n} must not be blank`)})`;
       if (f.format === "email") s += `.regex(${EMAIL}, ${err(`${n} must be an email`)})`;
+      if (f.format === "date") s += `.refine(${DATE_CHECK}, ${err(`${n} must be a date written YYYY-MM-DD`)})`;
+      if (f.values) s += `.refine((v) => [${f.values.map(q).join(", ")}].includes(v), ${err(`${n} must be one of ${f.values.join(", ")}`)})`;
       return s;
     }
     case "number":

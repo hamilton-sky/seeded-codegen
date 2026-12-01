@@ -1,0 +1,19 @@
+{
+  "resources": [
+    {
+      "name": "Event",
+      "path": "events",
+      "fields": [
+        { "name": "name", "type": "string" },
+        { "name": "start", "type": "string", "format": "date" },
+        { "name": "end", "type": "string", "format": "date" },
+        { "name": "kind", "type": "string", "values": ["talk", "workshop", "panel"] },
+        { "name": "level", "type": "string", "values": ["easy", "medium", "hard"], "default": "medium" }
+      ],
+      "refs": [],
+      "operations": ["create", "list", "get", "update", "delete"],
+      "filters": [],
+      "counters": []
+    }
+  ]
+}

@@ -81,13 +81,17 @@ function wiredTargets() {
 
 /**
  * A deep copy of API_SPEC_JSON_SCHEMA whose resource object also allows `hooks` (array of HOOK_NAMES) and `actions`
- * (array of {name, label?}), and which allows `checks` (spec.md § Interfaces); validateHouseSpec checks the rest.
- * API_SPEC_JSON_SCHEMA itself is not changed.
+ * (array of {name, label?}), whose field object also allows `format: "date"` and `values` (spec.md § Interfaces, the
+ * field options), and which allows `checks`; validateHouseSpec checks the rest. API_SPEC_JSON_SCHEMA itself is not
+ * changed.
  */
 function specSchema() {
   const mod = createRequire(import.meta.url)(join(REPO, "dist", "http", "spec.js"));
   const schema = JSON.parse(JSON.stringify(mod.API_SPEC_JSON_SCHEMA));
   const item = schema.properties.resources.items;
+  const field = item.properties.fields.items;
+  field.properties.format = { enum: ["email", "date"] };
+  field.properties.values = { type: "array", minItems: 1, maxItems: 50, items: { type: "string" } };
   item.properties.hooks = { type: "array", items: { enum: [...mod.HOOK_NAMES] } };
   item.properties.actions = {
     type: "array",

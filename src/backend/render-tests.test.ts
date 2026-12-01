@@ -311,7 +311,7 @@ test("values samples: the default, else the first value; a unique one cycles thr
 test("a date field that is not a date is 400; a value outside the list is 400", () => {
   const text = renderTests(inline({ name: "Event", path: "events", fields: EVENT_FIELDS, operations: ["create", "list", "get", "update", "delete"] }));
   for (const f of ["start", "end"]) {
-    has(block(text, `Event: a ${f} that is not a date is 400`), "const b = await inputEvent();", `b.${f} = "not-a-date";`, `b.${f} = "2031-02-30";`, 'call("POST", "/events", b)', "400");
+    has(block(text, `Event: ${f === "end" ? "an" : "a"} ${f} that is not a date is 400`), "const b = await inputEvent();", `b.${f} = "not-a-date";`, `b.${f} = "2031-02-30";`, 'call("POST", "/events", b)', "400");
   }
   const kind = block(text, "Event: a kind outside its values is 400");
   has(kind, "const b = await inputEvent();", 'call("POST", "/events", b)', "400");

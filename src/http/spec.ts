@@ -15,8 +15,10 @@ export type Field = {
   /** Numbers only: inclusive bounds. */
   min?: number;
   max?: number;
-  /** Strings only. */
-  format?: "email";
+  /** Strings only. date: a calendar date written YYYY-MM-DD. */
+  format?: "email" | "date";
+  /** Strings only: the field takes only one of these. */
+  values?: string[];
   /** Set on create, never changed after: 400 if sent to replace or update. */
   immutable?: boolean;
 };
@@ -210,14 +212,66 @@ const RESERVED = new Set(
     "private protected public await arguments eval").split(" "),
 );
 
+/** A calendar date written YYYY-MM-DD (2031-02-30 is not one): the pattern, then the same day read back in UTC. */
+export function isDateString(value: unknown): boolean {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(Date.parse(value) || 0).toISOString().slice(0, 10) === value;
+}
+
 /**
- * validateApiSpec plus the house stack's checks of `hooks`, `actions` and `checks`, which validateApiSpec ignores. Called
- * only by src/backend/build.ts, so the v2 generator and the seeded trial behave as before. Messages are written for
- * the model to read and fix. Tolerates hooks/actions of the wrong shape (a message, never a crash).
+ * The house stack's field options, `format: "date"` and `values` (spec.md § Interfaces). Tolerates any shape (a
+ * message, never a crash); a format on a non-string field is validateApiSpec's message, not repeated here.
+ */
+function fieldOptionErrors(r: Resource): string[] {
+  const errors: string[] = [];
+  for (const f of r.fields) {
+    const at = `${r.name}.${f.name}`;
+    const raw = f as unknown as { format?: unknown; values?: unknown };
+    if (raw.format !== undefined && raw.format !== "email" && raw.format !== "date" && f.type === "string") {
+      errors.push(`${at}: format must be "email" or "date"; got ${JSON.stringify(raw.format)}.`);
+    }
+    if (f.type === "string" && raw.format === "date" && typeof f.default === "string" && !isDateString(f.default)) {
+      errors.push(`${at}: default must be a date written YYYY-MM-DD; got ${JSON.stringify(f.default)}.`);
+    }
+    if (raw.values === undefined) continue;
+    if (f.type !== "string") {
+      errors.push(`${at}: values only apply to string fields.`);
+      continue;
+    }
+    if (raw.format !== undefined) {
+      errors.push(`${at}: use either format or values, not both.`);
+      continue;
+    }
+    if (!Array.isArray(raw.values) || raw.values.length < 1 || raw.values.length > 50) {
+      errors.push(`${at}: values must be an array of 1 to 50 distinct, non-blank strings.`);
+      continue;
+    }
+    const seen = new Set<string>();
+    const before = errors.length;
+    raw.values.forEach((v: unknown, i: number) => {
+      if (typeof v !== "string") errors.push(`${at}: values[${i}] must be a string; got ${JSON.stringify(v)}.`);
+      else if (!v.trim()) errors.push(`${at}: values[${i}] is blank.`);
+      else if (seen.has(v)) errors.push(`${at}: values[${i}] ${JSON.stringify(v)} is listed twice.`);
+      else seen.add(v);
+    });
+    if (errors.length > before) continue;
+    if (typeof f.default === "string" && !seen.has(f.default)) {
+      errors.push(`${at}: default ${JSON.stringify(f.default)} is not one of the values: ${[...seen].join(", ")}.`);
+    }
+    if (f.unique && seen.size < 2) errors.push(`${at}: a unique field with values needs at least two values; it has one.`);
+  }
+  return errors;
+}
+
+/**
+ * validateApiSpec plus the house stack's checks of `hooks`, `actions`, `checks` and the field options (`format: "date"`,
+ * `values`), which validateApiSpec ignores. Called only by src/backend/build.ts, so the v2 generator and the seeded
+ * trial behave as before. Messages are written for the model to read and fix. Tolerates hooks/actions of the wrong
+ * shape (a message, never a crash).
  */
 export function validateHouseSpec(spec: ApiSpec): string[] {
   const errors = validateApiSpec(spec);
   for (const r of spec.resources) {
+    errors.push(...fieldOptionErrors(r));
     const raw = r as unknown as { hooks?: unknown; actions?: unknown };
     const hooks: unknown[] = raw.hooks === undefined ? [] : Array.isArray(raw.hooks) ? raw.hooks : (errors.push(`${r.name}: hooks must be an array of hook names.`), []);
     const actions: unknown[] = raw.actions === undefined ? [] : Array.isArray(raw.actions) ? raw.actions : (errors.push(`${r.name}: actions must be an array of { name, label? }.`), []);
