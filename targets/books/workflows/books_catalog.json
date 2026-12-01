@@ -1,7 +1,6 @@
 {
   "name": "books — add, list, filter by author, change and delete books; ISBN unique",
   "description": "Written from targets/books/requests.md only. Required fields, the price floor and the unique ISBN in the UI and over HTTP, the author filter, look up, change and delete.",
-  "domain": "web",
   "steps": [
     {
       "action": "books_create",

@@ -18,8 +18,9 @@ import logging
 import math
 
 from stepper.engine.interfaces import StepConfig, StepResult
-from stepper.engine.pages.base_page_module import PageModule
-from stepper.engine.pages.glue_action import GlueAction
+from stepper.engine.glue.base_page_module import PageModule
+from stepper.engine.glue.glue_action import GlueAction
+from stepper.engine.params import Param
 
 logger = logging.getLogger(__name__)
 
@@ -141,7 +142,7 @@ def _row_matches(cells: dict, expected: dict) -> bool:
 
 
 class __App__ResourcePages(PageModule):
-    site = "__app__"
+    action_prefix = "__app__"
 
     class OpenListAction(GlueAction):
         """
@@ -152,6 +153,11 @@ class __App__ResourcePages(PageModule):
         """
 
         action_name = "__app___open_list"
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("filters", "object", doc="Field label or name to value, one per filter of the list"),
+            Param("page", "int", default=1, doc="The 1-based page to show"),
+        )
 
         async def _execute(self, page, step, resolver, context, behaviour=None):
             action = self.action_name
@@ -226,6 +232,12 @@ class __App__ResourcePages(PageModule):
         """
 
         action_name = "__app___create"
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("values", "object", required=True, doc="Field label or name to value; a ref takes the parent's shown value"),
+            Param("store_id_as", "context_key", doc="Where to store the new row's id"),
+            Param("expect_error", "json", doc="true for any error, or text the error must contain"),
+        )
 
         async def _execute(self, page, step, resolver, context, behaviour=None):
             action = self.action_name
@@ -299,6 +311,12 @@ class __App__ResourcePages(PageModule):
         """
 
         action_name = "__app___edit"
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("id", "text", required=True, doc="The row's id, or {{name}} of a stored one"),
+            Param("values", "object", required=True, doc="Field label or name to value; a ref takes the parent's shown value"),
+            Param("expect_error", "json", doc="true for any error, or text the error must contain"),
+        )
 
         async def _execute(self, page, step, resolver, context, behaviour=None):
             action = self.action_name
@@ -363,6 +381,10 @@ class __App__ResourcePages(PageModule):
         """
 
         action_name = "__app___open_detail"
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("id", "text", required=True, doc="The row's id, or {{name}} of a stored one"),
+        )
 
         async def _execute(self, page, step, resolver, context, behaviour=None):
             action = self.action_name
@@ -400,6 +422,10 @@ class __App__ResourcePages(PageModule):
 
         action_name = "__app___assert_detail"
         read_only = True
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("values", "object", required=True, doc="Field label or name to value; a ref takes the parent's shown value"),
+        )
 
         async def _execute(self, page, step, resolver, context, behaviour=None):
             action = self.action_name
@@ -439,6 +465,11 @@ class __App__ResourcePages(PageModule):
         """
 
         action_name = "__app___delete"
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("id", "text", required=True, doc="The row's id, or {{name}} of a stored one"),
+            Param("expect_error", "json", doc="true for any error, or text the error must contain"),
+        )
 
         async def _execute(self, page, step, resolver, context, behaviour=None):
             action = self.action_name
@@ -507,6 +538,13 @@ class __App__ResourcePages(PageModule):
         """
 
         action_name = "__app___counter"
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("id", "text", required=True, doc="The row's id, or {{name}} of a stored one"),
+            Param("amount", "number", required=True, doc="A whole number; with expect_error, any number"),
+            Param("action", "text", doc="The counter, needed when the resource has more than one"),
+            Param("expect_error", "json", doc="true for any error, or text the error must contain"),
+        )
 
         async def _execute(self, page, step, resolver, context, behaviour=None):
             action = self.action_name
@@ -581,6 +619,11 @@ class __App__ResourcePages(PageModule):
 
         action_name = "__app___assert_row"
         read_only = True
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("values", "object", required=True, doc="Field label or name to value; a ref takes the parent's shown value"),
+            Param("present", "bool", default=True, doc="false: no row may have every value"),
+        )
 
         async def _execute(self, page, step, resolver, context, behaviour=None):
             action = self.action_name
@@ -629,6 +672,13 @@ class __App__ResourcePages(PageModule):
         """
 
         action_name = "__app___action"
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("id", "text", required=True, doc="The row's id, or {{name}} of a stored one"),
+            Param("action", "text", required=True, doc="The custom action's name"),
+            Param("values", "object", one_of="outcome", doc="Field label or name to value the row then shows"),
+            Param("expect_error", "json", one_of="outcome", doc="true for any error, or text the error must contain"),
+        )
 
         async def _execute(self, page, step, resolver, context, behaviour=None):
             action = self.action_name

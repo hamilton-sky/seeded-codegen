@@ -1,7 +1,7 @@
 # Move the checkout, the CI pin and the generated site to the new stepper main
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -96,3 +96,92 @@ prints no top-level domain
   stepper/bootstrap/discovery.py
 
 ## Answer
+
+Work started at b674c101cdc18c31305bcd15730fa9d6a78cb131. Test-only commit: 35b5e81.
+
+**Built**
+
+- Stepper checkout `/home/claude/playwright-stepper-framework`: `git fetch`, then `git merge --ff-only origin/main`,
+  0238d32 -> **44b0d51ef7767fe6a895d37802a374c22ef2058c** (main, contains 491814f). Before it: `git status
+  --porcelain` empty, no `out/stepper-installed.json`. Nothing committed there.
+- `.github/workflows/ci.yml`: accept:ui's stepper `ref` 0238d32... -> 44b0d51ef7767fe6a895d37802a374c22ef2058c, and
+  the comment now names 44b0d51 and why it is pinned. Nothing else in the file changed. Re-checked:
+  `git diff 0238d32 HEAD -- requirements.txt` is empty, `pyproject.toml` has `requires-python = ">=3.10"`, CI is 3.11.
+- `src/web/stepper-site/resource_actions.py`: imports `PageModule` / `GlueAction` from `stepper.engine.glue.*` and
+  `Param` from `stepper.engine.params`; `action_prefix = "__app__"`; a `params = (...)` tuple on all nine actions.
+- `src/web/stepper-site.test.ts`: the PageModule test now wants `action_prefix`, the `stepper.engine.glue` imports
+  and no `stepper.engine.pages`. Two new tests parse the template: every action declares exactly the `extra` keys
+  it reads (directly or through the module helpers `_resource`, `_values`, `_row_id`, `_expect_error`), with known
+  stepper types; and the check itself fails on a removed declaration and on an extra one.
+- `src/render-golden.test.json`: the five `resource_actions.py` hashes, nothing else.
+- `trial/stepper.mjs`: `HTTP_DOMAIN` = `stepper/domains/http/register.py`; the refusal says "update the checkout to
+  playwright-stepper-framework main 491814f or later"; header comments follow. `trial/accept-ui.mjs`
+  `refuseIfOccupied()` and its header: the same path and message.
+- Removed the top-level `"domain": "web"` line from the six `targets/*/workflows/*.json` and
+  `src/fixtures/hooks-action.workflow.json` (one deleted line each, nothing else).
+- `src/stepper-mjs.test.ts`, `src/phase4-judge.test.ts`, `src/phase4-driver.test.ts`: fake checkouts put the http
+  domain under `stepper/domains/http/`. `src/stepper-mjs.test.ts` has a new case: an old-layout checkout (db and
+  http under `stepper/sites/`, no `stepper/domains/`) is refused with exit 2, no workflow run, the tree unchanged,
+  no manifest, and the message names `stepper/domains/http/register.py` and "main 491814f or later". Its recording
+  fake Python also records `stepper/domains/`, so "the http domain is still there" checks the new place.
+- `README.md` (UI section: the http domain's path and the refusal; CI section: the pin sentence), `targets/README.md`
+  (accept:ui installs only the generated site; http ships with the stepper), `docs/PLAN-house-stack.md`
+  (`stepper/domains/db/`).
+
+**Proof** (all run after the last edit)
+
+- Checkout and pin: `git -C /home/claude/playwright-stepper-framework merge-base --is-ancestor 491814f HEAD` exit 0;
+  the ci-pin `sh -c` check printed `ci-pin-moved`. The accept:ui job on the PR is the conductor's to read.
+- Unit tests: `node --test dist/web/stepper-site.test.js dist/stepper-mjs.test.js dist/render-golden.test.js
+  dist/phase4-judge.test.js` -> `# tests 87, # pass 87, # fail 0`; `node --test dist/phase4-driver.test.js` ->
+  `# tests 25, # pass 25, # fail 0`. At the test-only commit the same files failed for the expected reasons
+  (no `action_prefix` / no `Param` import; "has no stepper/sites/http/register.py" against the new fake checkout;
+  the old-layout checkout was not refused, exit 1 instead of 2). The whole Test command: left to the
+  conductor's gate.
+- `npm run accept:ui --silent` -> `accept:ui: 6 workflows passed, 0 failed, 68 screenshots` (exit 0, 3m46s, on
+  44b0d51); afterwards no `out/stepper-installed.json` and the stepper checkout's status as before the run.
+- `grep -rlE "stepper/sites/http|\"sites\", \"http\"" trial/*.mjs trial/phase4 src` -> exit 1, no output. The
+  domain-key `node -e` check printed `no top-level domain`.
+- `git diff src/render-golden.test.json`: 5 lines out, 5 in, each a `stepper-site/stepper/sites/<stem>/pages/
+  resource_actions.py` hash.
+- Extra, not a Done when: in a `git archive` copy of the stepper (scratch, not the checkout) with the todo and
+  inventory sites rendered in, the stepper's `validate --json` passed inventory_stock, inventory_archive and
+  todo_lifecycle; a `store_id_ass` typo failed with `unknown_param` ("did you mean 'store_id_as'"); and the
+  stepper's own `pytest stepper/tests/unit/test_action_params_declared.py` passed 8/8 with the sites installed.
+
+**Decisions**
+
+- Params, read from the code, not the ticket's list:
+  - `amount` is `number`, not `int`: `CounterAction` takes any finite number with `expect_error`, and
+    `inventory_stock.json` sends `"amount": 1.5` with `expect_error: true`; `int` rejects 1.5, and the new main's
+    `run` checks params at plan time, so `int` would fail that workflow. A whole number without `expect_error` is
+    still the action's own check at run time.
+  - `AssertRowAction` also reads `present` (not in the ticket's list), declared `bool`, default `true`; the
+    workflows use it.
+  - `required=True` where the code always fails without the key: `resource` everywhere; `values` on create, edit,
+    assert_detail, assert_row; `id` on edit, open_detail, delete, counter, action; `amount` on counter; `action`
+    on the custom action. The custom action's `values` / `expect_error` share `one_of="outcome"` (it needs exactly
+    one; one_of enforces at least one, and the action still refuses both). Defaults: `page` 1, `present` true.
+- Params are written inline, one `Param(...)` per line in each class, rather than shared constants: the stepper's
+  own params test and the new TS test both read declarations inside `params = (...)`.
+- The old-layout test builds the old checkout as "the domains under `stepper/sites/`" (a loop over db and http),
+  which also keeps the literal old path out of `src/`, as the Done when's grep asks.
+- The stepper's `stepper/sites/db/` is left alone: after the fast-forward it shows as untracked (`?? stepper/sites/db/`,
+  only `__pycache__/*.pyc` and `artifacts/stepper.db` from earlier runs on the old layout, ignored by the old
+  `.gitignore`). It is not a component (no `register.py`, no `workflows/`), accept:ui ran fine with it, and the
+  ticket allows only the fast-forward in that repo.
+
+**Shortcuts taken**
+
+- The TS params test parses Python with regexes, as the stepper's own test does with `ast`: it sees
+  `extra.get("k")`, `extra["k"]` and `"k" in ...extra` with literal keys, in the class and in module-level helpers.
+  A dynamic read (`extra[name]`) would be missed. Worth upgrading only if the template starts reading keys
+  dynamically; the stepper's own `test_action_params_declared.py` passing on the installed site is the backstop.
+
+**For later tickets**
+
+- 02/05: the new main's `run` already validates params at plan time (`PlanValidator` -> `flowcheck.step_issues`),
+  so a misspelled key now fails a run there too, before ticket 02's own validation.
+- The local checkout is at 44b0d51 and CI pins the same commit. Ticket 09 records this commit; do not pull.
+- The stepper checkout shows `?? stepper/sites/db/` (stale, see Decisions). Any check that wants `git status
+  --porcelain` empty there will see it; it predates this ticket's code and is not installed by anything here.

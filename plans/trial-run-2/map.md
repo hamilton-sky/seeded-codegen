@@ -125,6 +125,7 @@ fetched into the local checkout.
   `Floor: allow config, empty-catch, suppress, skip`, limited to `trial/results-phase4-run2/artifacts/`.
   Run 2's PR merges only once CI is green.
 - Spend for run 2 is the user's decision: $50 in all (brief, 2026-12-01 17:24 and 17:29 UTC).
+- 01 — stepper checkout fast-forwarded to main 44b0d51 and CI's accept:ui pinned to it; generated site declares typed params (`amount` is `number`, `present` bool) with `action_prefix` and `stepper.engine.glue` imports; http domain at `stepper/domains/http/`; workflows carry no top-level `domain`.
 
 ## Open questions
 

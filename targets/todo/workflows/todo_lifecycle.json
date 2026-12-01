@@ -1,7 +1,6 @@
 {
   "name": "todo — add, see, look up, replace and delete a todo",
   "description": "Written from targets/todo/requests.md only. Every request bullet in the UI, each checked against the API, and one todo added over HTTP and seen in the UI.",
-  "domain": "web",
   "steps": [
     {
       "action": "todo_create",

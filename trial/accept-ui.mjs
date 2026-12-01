@@ -11,7 +11,8 @@
 // "spec" when present (accept:backend keeps target.json's), and custom/, hand-written files laid out as in the
 // app (for example custom/src/server/item.custom.ts), copied into the app before it is generated. Before anything else it refuses to start when STEPPER_DIR already holds a path
 // trial/stepper.mjs would install (poms/<t>/, stepper/sites/<t>/) or the run would write
-// (stepper/sites/shared/artifacts/), and when it lacks the stepper's own http domain (stepper/sites/http/).
+// (stepper/sites/shared/artifacts/), and when it lacks the stepper's own http domain (stepper/domains/http/, main
+// 491814f or later).
 // Per target: out/accept-ui/<t>/ is removed and recreated; targets/<t>/custom/ (when present) is copied into
 // out/accept-ui/<t>/app/; `node dist/backend/build.js <spec> out/accept-ui/<t>/app --ui <t>` (a failed generation counts every workflow of the target as failed);
 // `node trial/stepper.mjs run out/accept-ui/<t>/app targets/<t>/workflows/*.json` against STEPPER_DIR (it
@@ -132,9 +133,9 @@ const present = (p) => {
 function refuseIfOccupied() {
   if (!existsSync(STEPPER_DIR) || !statSync(STEPPER_DIR).isDirectory()) fail(`STEPPER_DIR ${STEPPER_DIR} is not a directory`);
   if (existsSync(manifest)) fail(`${manifest} records an install that was not removed; run node trial/stepper.mjs remove first`);
-  if (!existsSync(join(STEPPER_DIR, "stepper", "sites", "http", "register.py"))) {
-    fail(`${STEPPER_DIR} has no stepper/sites/http/: the workflows need the stepper's http domain, so update the `
-      + "checkout to playwright-stepper-framework main");
+  if (!existsSync(join(STEPPER_DIR, "stepper", "domains", "http", "register.py"))) {
+    fail(`${STEPPER_DIR} has no stepper/domains/http/register.py: the workflows need the stepper's http domain, so `
+      + "update the checkout to playwright-stepper-framework main 491814f or later");
   }
   const paths = [];
   for (const t of names) paths.push(join("poms", t), join("stepper", "sites", t));

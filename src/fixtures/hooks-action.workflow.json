@@ -1,7 +1,6 @@
 {
   "name": "hooks — a custom action from the UI",
   "description": "Against the app generated from src/fixtures/hooks.spec.json with --ui hooks and the stub custom file: create an item in the UI, click its Archive button (the stub answers 501), and check over HTTP that the item is unchanged.",
-  "domain": "web",
   "steps": [
     {
       "action": "hooks_create",

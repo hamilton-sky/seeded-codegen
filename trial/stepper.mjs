@@ -1,6 +1,6 @@
 // Installs stepper parts (a generated app's stepper-site/) into a stepper checkout, runs workflows or the
 // stepper's unit suite there, and removes exactly what it installed. The http domain the workflows use ships with
-// the stepper itself (stepper/sites/http/, playwright-stepper-framework main since its PR #46).
+// the stepper itself (stepper/domains/http/, playwright-stepper-framework main since 491814f).
 //
 // usage: node trial/stepper.mjs install <src>...
 //        node trial/stepper.mjs remove
@@ -20,7 +20,7 @@
 // run installs <appDir>/stepper-site/ (when present), or with --site <dir> the site in <dir> instead (a folder holding
 // poms/<name>/ and stepper/sites/<name>/, such as the judge's reference site); <name> gives <NAME>_BASE_URL. A <dir>
 // that is not a folder is a usage error.
-// run refuses when STEPPER_DIR has no stepper/sites/http/register.py (a checkout older than the http domain),
+// run refuses when STEPPER_DIR has no stepper/domains/http/register.py (a checkout older than main 491814f),
 // and when stepper/sites/shared/artifacts/ already exists in the target: workflows outside a sites/<x>/
 // folder write their screenshots there, and the run moves that folder to out/stepper-run/artifacts/shared/.
 // The stepper's own reports (stepper/reports/: a folder per run, allure-results/, summary/) are put back as they
@@ -49,7 +49,7 @@ const STEPPER_DIR = resolve(process.env.STEPPER_DIR || "/home/claude/playwright-
 const PYTHON = process.env.STEPPER_PYTHON || "/home/claude/.stepper-venv/bin/python";
 const BROWSER = process.env.BROWSER_EXECUTABLE_PATH || "/opt/pw-browsers/chromium";
 const PARTS = ["poms", "stepper"];
-const HTTP_DOMAIN = join("stepper", "sites", "http", "register.py");
+const HTTP_DOMAIN = join("stepper", "domains", "http", "register.py");
 const APP_START_MS = 60_000;
 const WORKFLOW_MS = 15 * 60_000;
 const SUITE_MS = 20 * 60_000;
@@ -440,7 +440,7 @@ async function runWorkflows(args) {
 
   if (!existsSync(join(STEPPER_DIR, HTTP_DOMAIN))) {
     throw new UsageError(`${STEPPER_DIR} has no ${HTTP_DOMAIN}: the workflows need the stepper's http domain, `
-      + "so update the checkout to playwright-stepper-framework main");
+      + "so update the checkout to playwright-stepper-framework main 491814f or later");
   }
   const target = sandbox ? makeSandbox() : STEPPER_DIR;
   // A workflow whose path has no sites/<x>/ in it (targets/<t>/workflows/) gets site "shared", so its screenshots

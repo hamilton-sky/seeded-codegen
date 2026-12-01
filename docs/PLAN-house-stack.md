@@ -148,7 +148,7 @@ flowchart LR
 - **Self-healing off in the gate.** On generated code a broken selector is a generator bug, and healing would
   hide it. Healing stays available for hand-written apps.
 - **Backend checks go through HTTP, not the database.** Add an `http` domain to the stepper following
-  `stepper/sites/db/` (session, preflight, actions and config in one folder): send a request, assert the status
+  `stepper/domains/db/` (session, preflight, actions and config in one folder): send a request, assert the status
   and JSON body. One workflow can mix both, for example create an item in the UI, then `GET /items/:id` and
   check the API returns it. If the API answers correctly, the database did its job; the stepper never reads
   tables directly.

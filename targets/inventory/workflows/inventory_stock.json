@@ -1,7 +1,6 @@
 {
   "name": "inventory — items with a unique, fixed SKU and stock that never goes below 0",
   "description": "Written from targets/inventory/requests.md only. Add, list, look up, change and delete items in the UI, a duplicate SKU, a SKU that cannot change, and stock adjusted up and down but never below 0, each checked over HTTP.",
-  "domain": "web",
   "steps": [
     {
       "action": "inventory_create",

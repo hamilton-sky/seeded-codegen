@@ -252,9 +252,12 @@ test("run refuses before installing anything when STEPPER_DIR has no http domain
 test("run refuses an old-layout checkout (http under stepper/sites/) before installing anything, naming main 491814f", () => {
   noManifest();
   const target = fakeStepper();
+  // Before 491814f the domains lived beside the sites, under stepper/sites/.
   rmSync(join(target, "stepper/domains"), { recursive: true });
-  mkdirSync(join(target, "stepper/sites/http"), { recursive: true });
-  writeFileSync(join(target, "stepper/sites/http/register.py"), "# the old layout's http domain\n");
+  for (const domain of ["db", "http"]) {
+    mkdirSync(join(target, "stepper", "sites", domain), { recursive: true });
+    writeFileSync(join(target, "stepper", "sites", domain, "register.py"), `# the old layout's ${domain} domain\n`);
+  }
   const before = tree(target);
   const work = scratch();
   const app = fakeApp(work);
@@ -269,7 +272,9 @@ test("run refuses an old-layout checkout (http under stepper/sites/) before inst
   assert.match(r.out, /update the checkout to (?:playwright-stepper-framework )?main 491814f or later/);
   assert.deepEqual(py.records(), [], "no workflow ran");
   assert.deepEqual(tree(target), before, "nothing was installed");
-  assert.equal(read(join(target, "stepper/sites/http/register.py")), "# the old layout's http domain\n");
+  for (const domain of ["db", "http"]) {
+    assert.equal(read(join(target, "stepper", "sites", domain, "register.py")), `# the old layout's ${domain} domain\n`);
+  }
   assert.ok(!existsSync(manifest), "no manifest after a refusal");
 });
 

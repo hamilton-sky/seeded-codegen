@@ -61,7 +61,8 @@ their acceptance files in `trial/acceptance/` and their stepper workflows in `ta
 file against the app. `node trial/accept-backend.mjs <target> ...` runs only the named targets.
 
 `npm run accept:ui` generates every wired target with its UI (`--ui <t>`), installs the generated stepper
-site and the `http` domain into the stepper checkout, and runs each workflow in `targets/<t>/workflows/`
+site into the stepper checkout (the `http` domain ships with the stepper, in `stepper/domains/http/`), and runs
+each workflow in `targets/<t>/workflows/`
 against a fresh app with healing off (added in ticket 06 of `plans/ui-generator/`). It builds from
 `targets/<t>/spec.json` when that file exists, else from `target.json`'s `spec`, and copies `targets/<t>/custom/`
 (when it exists) into the app folder before generating, so the generator keeps those files and the router calls

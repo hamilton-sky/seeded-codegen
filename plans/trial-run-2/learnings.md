@@ -4,3 +4,5 @@ Things a fresh worker would otherwise waste time rediscovering: a command that w
 trap, a quirk of the environment. Append one or two lines, newest last, tagged with your
 ticket number. Never edit or delete another line. Keep it short; a human prunes it.
 
+- (01) The new stepper main checks params at plan time in `run` too, so a declared `int` param refuses a float like `amount: 1.5`. Sanity-check a site against the real validator in a `git archive` copy of the checkout: `python stepper/main.py validate --json <wf>...` from inside it.
+- (01) After the fast-forward the stepper checkout shows `?? stepper/sites/db/` (old-layout `.pyc` and `artifacts/stepper.db`); harmless, not a component.
