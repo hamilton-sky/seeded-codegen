@@ -109,6 +109,8 @@ Build spec.md § Story 2. The prompt gives the agent the new `trial/phase4/HOUSE
 - Judging the app the agent built: ticket 04.
 - Running every cell and resuming: ticket 05.
 - Confining the plain app's code when the judge starts it: not done (spec.md § Risks).
+- A result line forged in the instant between the CLI's own result and its exit: not closed beyond the
+  last-line read and the cap rule (spec.md § Risks, a forged result line).
 
 ## Done when
 
@@ -133,6 +135,14 @@ needs the claude CLI signed in, a model and the network
 ## Reference
 
 - spec.md § Story 2, § Decisions (keeping the plain agent out, limits), § Interfaces, § Risks
+- spec.md § Interfaces, "What a CLI sees inside the isolation", as repaired after the user's answers (12:17
+  and 12:28 UTC) and review round 2: the root is an allowlist; the tree is read-only except `app/` and fresh
+  tmpfs at `HOME`, `/tmp`, `/var/tmp`, `/dev/shm` and `/run`; the CLI runs as uid 65534 with no capabilities;
+  the sign-in file `/home/claude/.claude/remote/.oauth_token` and the runner-only `PHASE4_SIGN_IN_FILE`; "What
+  is refused" for sign-in and CA files; what the probe fails on. Also "Cost of a run" (a plain CLI that exits
+  non-zero or is ended by a signal counts at its cap, except the budget stop), the ticket 02 rows of § Edge
+  cases, and § Risks (auth, a forged result line). Where a bullet above says otherwise (a list of hidden
+  folders, `setpriv` without `--reuid`, one file signing the CLI in), the spec wins.
 - map.md § Decisions so far (the namespace probe, the two Claude Code docs pages)
 - `trial/run-plain.sh`, `trial/run-seeded.mjs` (CLI flags and JSON fields, read-only)
 

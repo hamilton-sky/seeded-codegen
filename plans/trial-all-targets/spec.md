@@ -273,6 +273,11 @@ Not in scope:
 | A CA file the proxy needs lies in the hidden `HOME` (this host: `/root/.ccr/ca-bundle.crt`), or the proxy refuses | the wrapper copies each CA file named by `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`, `CURL_CA_BUNDLE` to the same path, read-only; the probe's TLS request fails closed as `isolation_unavailable` before the agent starts | 02 |
 | A plain app ships without building its UI | the judge runs `npm run build` first for both arms; only a failing build counts against it (`fits.build`) | 04 |
 | Agent tries `umount` or `/proc/1/root` | refused / shows only the isolated view | 02 |
+| Agent tries to write outside `app/` (`/usr`, `/etc`, `/opt`, the CLI's file) or to leave a file in `/var/tmp` or `/dev/shm` | the tree is read-only and the CLI runs as uid 65534 with no capabilities; `/var/tmp` and `/dev/shm` are fresh tmpfs, discarded at the end; the pre-run probe fails (`isolation_unavailable`) if any such write is kept | 02 |
+| Agent looks at a top-level entry not on § Interfaces' list (`/run/ccr`, `/var/lib`, `/srv`, `/nix`, `/old_root`, `/container_info.json`, …) | the entry is not there; the probe fails if one is visible | 02 |
+| Agent reads `/home/claude` beyond the sign-in file (`.session_ingress_token`, the repo, the stepper checkout) | only the folders on the way to `.claude/remote/.oauth_token` exist, each holding only the next one | 02 |
+| `PHASE4_SIGN_IN_FILE` names a missing or unreadable file, a file not named `.oauth_token`, or one inside the repo, the stepper checkout or `PHASE4_RUNS`; or a CA variable names a file in one of those three | refused: `isolation_unavailable` naming the file and the rule, the CLI never called; `--probe` exits 1 naming it | 02 |
+| The agent writes a forged result line to the CLI's stdout, or the plain CLI exits non-zero or is ended by a signal | the JSON read is the whole stdout or its last line that parses; a non-zero exit (other than the budget stop) or a signal counts at the per-call cap with `costEstimated: true` | 02 |
 | claude CLI prints no JSON or exits non-zero | status `model_error`, last 20 lines of stderr in `reason` | 02, 03 |
 | Agent passes the time limit (25 min default) | process group killed, status `timeout`, the folder is judged as it is | 02 |
 | Per-call budget cap reached | status `budget`, the folder is judged as it is | 02, 03 |
@@ -404,6 +409,7 @@ Environment (all optional):
 | `PHASE4_MAX_TOTAL_USD` | `25` | driver (the spend rule below) |
 | `PHASE4_PROBE_URL` | `https://registry.npmjs.org/` | plain runner: the URL of the probe's TLS request (tests point it at a local HTTPS server) |
 | `PHASE4_UNSHARE` | `unshare` on `PATH` | plain runner (a missing binary makes every plain run `isolation_unavailable`; a binary that does not isolate fails the pre-run probe the same way) |
+| `PHASE4_SIGN_IN_FILE` | `/home/claude/.claude/remote/.oauth_token` | plain runner only, never passed inside: the sign-in file it puts back (tests point it at a dummy named `.oauth_token`, so the host's token never enters a fake's isolation); see "Reachable paths" and "What is refused" below |
 | `PHASE4_BUILD` | `dist/backend/build.js` | seeded runner (tests point it at a fake generator) |
 | `STEPPER_DIR`, `STEPPER_PYTHON`, `BROWSER_EXECUTABLE_PATH` | as `trial/accept-ui.mjs` | judge |
 | `PHASE4_STEPPER_MJS` | `trial/stepper.mjs` | judge (the script it runs workflows with; tests point it at a fake, see "Tests share no repo path" below) |
@@ -412,27 +418,74 @@ What a CLI sees inside the isolation (the plain runner; the contract a fake `PHA
 seeded runner has no isolation: its CLI runs with the parent's environment, with cwd
 `<PHASE4_RUNS>/seeded/<target>/<model>/`, and may live anywhere.
 
-- **Reachable paths.** The system folders (`/usr`, `/bin`, `/lib`, `/etc`, `/opt`, where node and the real
-  CLI live). `HOME` (the same path as the runner's `HOME`, on this host `/root`) is a fresh, empty tmpfs,
-  discarded at the end, into which the wrapper copies exactly one file before it covers the real one:
-  `.claude/.credentials.json` (mode 600), the only thing the CLI needs to sign in (map.md, host check).
-  Nothing else of the real `HOME` is there; the CLI creates whatever else it wants in the tmpfs. The CA
-  files: each file that `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE` or `CURL_CA_BUNDLE` names (when set) and
-  that lies under a hidden path is copied by the wrapper, read before the mounts like the credentials, to
-  the same path inside the isolation and bind-mounted read-only there; one that lies in a reachable system
-  folder needs nothing; one that is missing or unreadable makes the run `isolation_unavailable`. On this
-  host all three name `/root/.ccr/ca-bundle.crt`, so that one file sits, read-only, in the fresh `HOME`
-  (map.md, host check). The cell's `app/` folder, read-write, at its usual path and as the cwd. The one file
-  `PHASE4_CLAUDE` names (resolved through `PATH` and symlinks to an absolute path), read-only at that same
-  path wherever it lies, even inside a hidden folder such as `os.tmpdir()`; nothing else in its folder is
-  reachable. So a fake must be one self-contained file (for example a script whose first line is `#!` and
-  the absolute path of node), with its behaviour written into its own text; it cannot read files beside
-  itself.
-- **Hidden paths.** `/home/claude` (the repo, the stepper checkout), the whole `PHASE4_RUNS` root except the
-  cell's `app/`, the host's `/tmp` (replaced by an empty tmpfs that is discarded at the end), `/mnt`, and
-  the whole real `HOME` (an allowlist, not a list of hidden folders: `~/.claude/` with `projects/`,
-  `sessions/`, `backups/`, `session-env/`, `rm-guard/`, `shell-snapshots/` and the rest, and
-  `~/.claude.json`, are all under the fresh tmpfs). `/proc` shows only the namespace's own processes.
+- **The root is an allowlist.** Inside, `/` holds only the top-level entries "Reachable paths" names, and a
+  folder the list names only in part (`/var`, `/home`, the folders on the way to `app/`) holds only what it
+  names. Every other top-level entry of the host is not there: on this host `/boot`, `/media`, `/mnt`, `/srv`,
+  `/nix`, `/old_root`, `/sys`, `/lost+found`, `/container_info.json`, `/router.bak` and the two
+  `*.usr-is-merged` folders. The whole tree is read-only except `app/` and the fresh tmpfs folders below
+  ("Where it may write").
+- **Reachable paths.**
+  - The system folders, read-only: `/usr`, `/bin`, `/sbin`, `/lib`, `/lib64` (on this host the last four are
+    symlinks into `/usr`), `/etc` and `/opt` (where node and the real CLI live).
+  - `/dev`, the host's device nodes, with a fresh tmpfs at `/dev/shm`; `/proc`, showing only the namespace's
+    own processes.
+  - Fresh tmpfs folders, empty when the CLI starts, writable by it and discarded at the end: `HOME`, `/tmp`,
+    `/var/tmp` (the only entry of `/var`) and `/run` (so the host's `/run/ccr` and the rest of `/run` are not
+    there).
+  - `HOME` is the same path as the runner's `HOME` (on this host `/root`). Before the tmpfs covers the real
+    one, the wrapper reads exactly one file to copy into it: `.claude/.credentials.json` (mode 600). Nothing
+    else of the real `HOME` is there; the CLI creates whatever else it wants in the tmpfs.
+  - The sign-in file, the one exception under "Hidden paths": `/home/claude/.claude/remote/.oauth_token` (or
+    the dummy `PHASE4_SIGN_IN_FILE` names), read before the mounts and written after them, read-only at its own
+    path, mode 600 in folders of mode 700. Nothing else of `/home/claude` is there: `.session_ingress_token` is
+    not needed and is not put back. Why: the CLI signs in with this file, and the copied `.credentials.json`
+    alone does not (ticket 02, attempts 1 to 3: with `/home/claude` hidden the CLI answered `Not logged in` at
+    cost 0; with `.oauth_token` put back alone, `--smoke` answered `ok`). The user's answer, on decision cards
+    on 2026-12-01: at 12:17 UTC, reuse this session's sign-in by putting back, read-only, exactly the one file
+    under `/home/claude` the CLI needs and nothing else from `/home/claude` (a credential of its own and a hide
+    list were not chosen); at 12:28 UTC, that file is `.oauth_token`. The default file is put back only when it
+    exists, so a host whose CLI signs in from `.credentials.json` alone still works, and `--smoke` shows a CLI
+    that cannot sign in, at cost 0, before any cell runs. `PHASE4_SIGN_IN_FILE` set but naming a missing or
+    unreadable file makes the run `isolation_unavailable`.
+  - The CA files: each file that `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE` or `CURL_CA_BUNDLE` names (when set)
+    and that lies under a hidden path is copied by the wrapper, read before the mounts like the credentials, to
+    the same path inside the isolation, readable by the CLI's uid and bind-mounted read-only there; one that
+    lies in a reachable system folder needs nothing; one that is missing or unreadable makes the run
+    `isolation_unavailable`. On this host all three name `/root/.ccr/ca-bundle.crt`, so that one file sits,
+    read-only, in the fresh `HOME` (map.md, host check).
+  - The cell's `app/` folder, read-write, at its usual path and as the cwd.
+  - The one file `PHASE4_CLAUDE` names (resolved through `PATH` and symlinks to an absolute path), read-only at
+    that same path wherever it lies, even inside a hidden folder such as `os.tmpdir()`; nothing else in its
+    folder is reachable. So a fake must be one self-contained file (for example a script whose first line is
+    `#!` and the absolute path of node), with its behaviour written into its own text; it cannot read files
+    beside itself.
+  - The folders on the way to each path above that lies outside the system folders and the fresh tmpfs
+    folders (on this host `/home`, `/home/claude`, `/home/claude/.claude` and `/home/claude/.claude/remote` on
+    the way to the sign-in file, and those of `PHASE4_RUNS` down to `app/`), each holding only the next folder
+    on the way.
+- **What is refused.** A sign-in file or a CA file whose real path (symlinks resolved) lies inside the repo,
+  the stepper checkout (`STEPPER_DIR`) or the `PHASE4_RUNS` root, and a sign-in file whose name is not
+  `.oauth_token`, are refused the way a missing one is: the run is `isolation_unavailable` with a `reason`
+  naming the file and the rule, the CLI is never called, and `--probe` exits 1 naming it. These variables exist
+  to name this host's sign-in and CA files (and a test's dummies), not to carry other host files inside. The
+  options were (A) `isolation_unavailable`, like the missing or unreadable file beside it, or (B) exit 2, like
+  a refused `PHASE4_RUNS`; A, because the rule is checked while the isolation is set up and `run.json` then
+  says why, as it does for every other setup failure.
+- **Hidden paths.** Everything "Reachable paths" does not name. In particular `/home/claude` (the repo, the
+  stepper checkout, `.claude/remote/.session_ingress_token` and every other file there) apart from the one
+  sign-in file; the whole `PHASE4_RUNS` root except the cell's `app/`; the host's `/tmp`, `/var/tmp`,
+  `/dev/shm` and `/run` (each replaced by an empty tmpfs that is discarded at the end); `/mnt`; and the whole
+  real `HOME` (an allowlist, not a list of hidden folders: `~/.claude/` with `projects/`, `sessions/`,
+  `backups/`, `session-env/`, `rm-guard/`, `shell-snapshots/` and the rest, and `~/.claude.json`, are all
+  under the fresh tmpfs). `/proc` shows only the namespace's own processes.
+- **Who it runs as.** After the mounts, the wrapper gives `app/`, the fresh tmpfs folders and the files it put
+  back to uid and gid 65534 (`nobody` on this host) and execs the CLI as that uid with no supplementary
+  groups, no capabilities and no new privileges (`setpriv --reuid 65534 --regid 65534 --clear-groups
+  --bounding-set=-all --inh-caps=-all --no-new-privs`; util-linux 2.39.3 here has all six flags). The
+  probe runs the same way. The app's files on the host therefore belong to uid 65534; the judge runs as root
+  and reads them. The options were (A) a fixed unprivileged uid through `setpriv`, which the wrapper already
+  runs, or (B) a user namespace that maps root inside to an unprivileged uid outside; A, because it is the
+  smaller change to the committed wrapper and leaves the mount namespace's setup as it is.
 - **Environment.** Exactly these variables, each passed only when set in the runner's own environment, and
   nothing else:
   `PATH`, `HOME`, `LANG`, `TERM`, `HTTPS_PROXY`, `https_proxy`, `NO_PROXY`, `no_proxy`, `NODE_EXTRA_CA_CERTS`,
@@ -450,7 +503,11 @@ seeded runner has no isolation: its CLI runs with the parent's environment, with
   probe, so a real run becomes `isolation_unavailable` with the error, and `--probe` exits 1 naming it.
 - **Arguments.** The prompt is the argument of `-p`; the other flags are under "How the CLI is called"
   below.
-- **Where it may write.** Only what lands in the cell's `app/` folder, its stdout and its stderr outlives
+- **Where it may write.** Inside, the whole tree is read-only except the cell's `app/` (read-write) and the
+  fresh tmpfs at `HOME`, `/tmp`, `/var/tmp`, `/dev/shm` and `/run`. The probe fails when a write to `/usr`,
+  `/etc`, `/opt` or the file `PHASE4_CLAUDE` names succeeds, when a file it writes in `/var/tmp` or
+  `/dev/shm` is on the host afterwards, or when `/` inside holds a top-level entry "Reachable paths" does not
+  name. Only what lands in the cell's `app/` folder, its stdout and its stderr outlives
   the run: the runner reads stdout as the CLI's JSON and keeps the stderr tail. Anything written elsewhere
   (the fresh `/tmp`, `HOME`) is not kept and must not be relied on; a fake that records what it saw writes
   it into `app/`, where a test reads it after the run.
@@ -511,7 +568,11 @@ Cost of a run: the sum over its calls of each call's `total_cost_usd`. A call th
 `total_cost_usd` (killed on timeout, no parseable JSON, a crash) counts at its per-call cap
 (spec.md § Decisions, Limits: plain $4 opus / $1 haiku; seeded $1 opus / $0.25 haiku per call), and then
 `costEstimated` is `true`; otherwise `false`. A run that made no call (`isolation_unavailable`, a refusal)
-has `costUsd` 0 and `costEstimated` `false`.
+has `costUsd` 0 and `costEstimated` `false`. For the plain runner a call also counts at its per-call cap, with
+`costEstimated` `true`, when the CLI exited non-zero or was ended by a signal, whatever JSON it printed (its
+tokens and turns are still read from that JSON, under the same mark); the one exception is the budget stop,
+exit 1 with `subtype` `error_max_budget_usd`, whose reported cost is kept (Story 2). The JSON read is the whole
+stdout, else its last line that parses as an object (§ Risks, a forged result line).
 
 How the CLI is called: the prompt is the argument of `-p` (plain: also saved to `prompt.md` beside `app/`);
 `--output-format json`; `--model <modelId>`; `--max-budget-usd <per-call cap>`. A seeded retry or
@@ -669,13 +730,25 @@ replaced by the UI contract.
   names this.
 - **The network is open inside the isolation** (npm needs it). The agent could fetch public sources from the
   web; WebFetch and WebSearch are not given, and the Bash allowlist has no `git`. The report names this.
-- **Auth inside the isolation.** The claude CLI must authenticate with a filtered environment and a `HOME`
-  holding only a copy of `.credentials.json` and the CA bundle; a one-call host check with the real `/root`
-  hidden showed that is enough (map.md), the probe's TLS request checks the CA and proxy on every run, and
-  `--smoke` proves it again before any real cell runs. If the CLI refreshes its sign-in during a run, the
+- **Auth inside the isolation.** The claude CLI must authenticate with a filtered environment, a `HOME`
+  holding only a copy of `.credentials.json` and the CA bundle, and this session's sign-in file
+  `/home/claude/.claude/remote/.oauth_token`, read-only at its own path (§ Interfaces, "Reachable paths"). A
+  host check with only the real `/root` hidden passed (map.md), but with `/home/claude` hidden too the CLI was
+  not signed in until that one file was put back (ticket 02, attempts 1 to 3). So an agent we do not trust can
+  read a token that signs in as this session; the user accepted that on 2026-12-01 (12:17 and 12:28 UTC) over
+  a separate credential, and the report names it. The probe's TLS request checks the CA and proxy on every
+  run, and `--smoke` proves the sign-in again before any real cell runs. If the CLI refreshes its sign-in during a run, the
   refreshed file lands in the discarded tmpfs and is not written back (the real `HOME` stays out of the
   agent's reach); each run copies the host's current file, and if the host CLI is ever asked to sign in
   again afterwards, ticket 06 says so in the Answer.
+- **An agent could try to forge the CLI's result line.** Its commands run as the CLI's own uid, so they could
+  write a JSON line of their own to the CLI's stdout (for example through `/proc/<pid>/fd/1`) to report a
+  lower cost or fewer tokens. The runner reads the whole stdout, else its last line that parses, so the
+  CLI's own result, printed as it exits, wins over an earlier forged line; and a plain CLI that exits non-zero
+  or is ended by a signal counts at its per-call cap with `costEstimated` `true` whatever it printed, except the
+  budget stop, whose cost is the CLI's own (§ Interfaces, "Cost of a run"). What is left is a line written
+  in the instant between the CLI's result and its exit, when the pid namespace ends with the CLI; the
+  report names it.
 - **The UI contract can miss a behaviour the page objects rely on**; a plain app would then fail for the
   contract's fault. The drift test covers testids; ticket 06 lists any plain failure that traces to the
   contract in the report.
