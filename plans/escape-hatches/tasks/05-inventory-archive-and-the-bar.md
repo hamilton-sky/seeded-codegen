@@ -1,7 +1,7 @@
 # Give inventory an archive requirement solved in a custom file, and run the bar
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 02, 03, 04
 Test first: no
 Level: 3
@@ -208,3 +208,9 @@ Do not touch `src/backend/render-tests.ts` or the golden hashes, because option 
 The ticket says `"hooks": ["beforeUpdate"]` and spec.md § Risks says the generated tests never create archived items. Both are wrong. `spec.md` is outside `Touches:`, so don't edit it. Write a short deviation note in the ticket. Add an entry to `plans/escape-hatches/followups.md` covering two things:
 - The § Risks sentence needs correcting: the generated tests sample a non-unique boolean as `true`, so the inventory spec needs a `beforeCreate` that resets `archived`.
 - There is a possible later ticket to make a defaulted boolean sample its default.
+
+## Review findings (round 1, floor guard)
+
+floor guard: the diff weakens the bar instead of meeting it
+ticket-edit: plans/escape-hatches/followups.md: only your own ticket, map.md and learnings.md may change
+if a finding is intended, the ticket needs a line like: Floor: allow <category>
