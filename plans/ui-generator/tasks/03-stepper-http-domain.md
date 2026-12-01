@@ -1,7 +1,7 @@
 # Add the stepper http domain and the script that installs it into a stepper checkout
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -115,6 +115,17 @@ Extra file: src/stepper-ext.test.ts - Test first needs a test the Test command (
 
 **Proof**
 
+Round 3 (after the plan repair `6ee753e` added `src/stepper-ext.test.ts` to `Touches:`; no code changed, all re-run fresh at `6ee753e`):
+
+- `node trial/stepper.mjs check stepper-ext`: `before: 2174 passed, 3 failed`, `after: 2262 passed, 3 failed`,
+  `stepper/tests/unit/test_http_domain.py: 86 passed`, `stepper check: ok`, exit 0.
+- `npm run build --silent && node dist/backend/build.js examples/http/todos.spec.json out/check-ui-03/todo &&
+  node trial/stepper.mjs run --sandbox out/check-ui-03/todo stepper-ext/workflows/http_todo_smoke.json`:
+  `ok: 1 resources, strict tsc clean, generated tests passed`, `http_todo_smoke: passed`, `1 passed, 0 failed`, exit 0.
+- `test -z "$(git -C /home/claude/playwright-stepper-framework status --porcelain)" && echo stepper clean`:
+  `stepper clean`.
+- `node --test dist/stepper-ext.test.js`: 7 pass, 0 fail. Story 3 acceptance: 11 pass, 0 fail.
+
 Round 2 (fresh, after restoring the production files):
 
 - `node trial/stepper.mjs check stepper-ext`: `before: 2174 passed, 3 failed`, `after: 2262 passed, 3 failed`,
@@ -188,6 +199,10 @@ Round 1:
   production files unchanged from `d638198`. The new tests need no Python, so the Test command keeps its
   commands.md promise (no network, no Python, no browser). They write `out/stepper-installed.json` while they
   run and remove it; they fail, naming it, if a real install is still recorded there.
+
+- Round 2, footprint (`src/stepper-ext.test.ts` outside `Touches:`): resolved by the plan repair `6ee753e`,
+  which adds it to `Touches:`. The `Extra file:` line above is now redundant but left as the record. Nothing
+  else outside `Touches:` changed.
 
 **For later tickets**
 
