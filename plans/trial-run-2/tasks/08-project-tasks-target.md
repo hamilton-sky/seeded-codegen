@@ -2,7 +2,7 @@
 
 Type: task
 Status: open
-Blocked by: 06, 10
+Blocked by: 06
 Test first: no
 Level: 2
 Acceptance: npm run build --silent && node --test plans/trial-run-2/acceptance/story_8_project_tasks_target.test.mjs
@@ -31,7 +31,7 @@ it, and for `accept-backend.mjs` copying `custom/`). `Test first: no`, for the r
 - `targets/projects/spec.json` (new): `Project` and `Task` at `/projects` and `/tasks`, with `projectId`
   restrict and `nestedList`. Hooks on `Task` (`beforeCreate`, `beforeUpdate`), and the actions `close`
   and `reopen` on `Project`. `Task.status` has `values: ["todo", "doing", "done"]` and the default `todo`
-  (ticket 10), so a status that is not one of the three is a 400 from the spec, on create and on `PATCH`.
+  (ticket 06), so a status that is not one of the three is a 400 from the spec, on create and on `PATCH`.
   `Project.status` stays a plain string with the default `open`; only the hooks and actions set it.
 - `targets/projects/custom/src/server/*.custom.ts`: the allowed moves (the three values are the spec's);
   the server-set fields; no
@@ -49,7 +49,7 @@ it, and for `accept-backend.mjs` copying `custom/`). `Test first: no`, for the r
 ## Not in this ticket
 
 - `accept-backend.mjs`: ticket 06 already made it copy `custom/`.
-- The `values` field option: ticket 10. A state-machine feature in the spec: out of scope; the custom file
+- The `values` field option: ticket 06. A state-machine feature in the spec: out of scope; the custom file
   holds the moves.
 
 ## Done when

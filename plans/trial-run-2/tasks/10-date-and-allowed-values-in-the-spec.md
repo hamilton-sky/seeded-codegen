@@ -1,8 +1,8 @@
 # Let the house spec say a field is a date or one of a list of values
 
 Type: task
-Status: open
-Blocked by: 04
+Status: parked (folded into 06)
+Blocked by: 04, 06
 Test first: yes
 Level: 3
 Touches: src/http/spec.ts, src/http/spec.test.ts, src/backend/render-zod.ts, src/backend/render-data.test.ts, src/backend/render-tests.ts, src/backend/render-tests.test.ts, src/web/render-pages.ts, src/web/pages.test.ts, src/web/samples.ts, src/web/render-stepper.ts, src/web/stepper-site/base_page.py, src/web/stepper-site.test.ts, src/web/render.test.ts, web-runtime/web/config.ts, web-runtime/web/form-page.tsx, src/render-golden.test.json, trial/phase4/run-seeded.mjs, src/phase4-seeded.test.ts, src/fixtures/field-options.spec.json, docs/adapter-manifest.md

@@ -450,7 +450,7 @@ and validates there with the same parser.
   - Option C: drop the date rule. This breaks § Interfaces.
 
   Chosen: B, the conductor's recommendation after ticket 06 stopped, put to the user on a decision card.
-  It is the one generator growth in run 2 (ticket 10).
+  It is the one generator growth in run 2 (ticket 06).
   - The three targets otherwise use fields, refs, nested lists, hooks and actions.
   - Their custom files carry what crosses fields, rows or resources: end after start, overlap, allowed
     moves, stock reservation, totals and closing rules.
@@ -693,7 +693,7 @@ values?: string[];
 - The generated `resource_actions.py` changes for every app (params, `action_prefix`, imports from
   `stepper.engine.glue`). `src/render-golden.test.json` gets the five new hashes, and nothing else in it
   moves.
-- The field options (ticket 10) change three files that are copied as they are into every app:
+- The field options (ticket 06) change three files that are copied as they are into every app:
   `web-runtime/web/config.ts`, `web-runtime/web/form-page.tsx` and `src/web/stepper-site/base_page.py`.
   Their hashes move in all five specs. No per-resource file moves, and the `schema` hash stays.
 
