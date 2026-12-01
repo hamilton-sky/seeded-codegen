@@ -111,6 +111,12 @@ Key choices:
 - **Escape hatches.** A spec can name hooks (`beforeCreate`, `afterUpdate`, a custom action). The generator
   imports `<name>.custom.ts` if it exists and never overwrites it. Requests the spec can't express go
   there, so the result is visible instead of silently missing.
+- **The generator owns the file layout, not the agent.** The agent writes the spec and code in `*.custom.ts`
+  files only. `build` writes every other file (package.json, tsconfigs, runtime, resources) and lists them with
+  their sha256 in `.codegen-manifest.json`. `check-layout <appDir>` fails (exit 5) on any file that is not
+  generated and unedited, custom, listed in `.codegen-keep`, or tool output (`node_modules/`, `dist/`,
+  `drizzle/`). The idea comes from zakaihamilton/zakamurai, where a template owns the starting files and code
+  checks where the agent may write.
 - **Adapters are versioned.** Each adapter pins its library version (a commit or tag of our panel-frame-ui copy) and has a test
   that renders every component it uses. A library upgrade that changes props fails that test, not the user.
 
@@ -166,7 +172,7 @@ not the destination.
 | 0. Inventory | Read panel-frame-ui's types and the library conventions. Write the adapter manifest: spec concept to library piece. Set up `targets/` with the first sample projects and their requests. | Manifest reviewed by you |
 | 1. Backend adapters | zod, drizzle, Express emitters and the shared runtime. Gate: tsc, vitest, API tests on pglite, eslint, jscpd and knip. | The 5 trial tasks pass their 27 HTTP acceptance tests on the new backend |
 | 2. Web adapters + stepper gate | List, form, detail and delete-confirm pages with panel-frame-ui; typed client. The generator also emits stepper page objects and glue actions; add an `http` domain to the stepper. Gate runs request-based stepper workflows with healing off, plus a screenshot per page. | Every page renders in light and dark, forms show zod errors, the stepper flows pass, and a person signs off on the look |
-| 3. Escape hatches | Hooks, `*.custom.ts`, safe regeneration (custom files untouched; a spec change shows as a clean diff). | A spec change after a custom edit regenerates without losing the edit |
+| 3. Escape hatches | Hooks, `*.custom.ts`, safe regeneration (custom files untouched; a spec change shows as a clean diff). Layout check: every file in the app is generated, custom or kept. | A spec change after a custom edit regenerates without losing the edit |
 | 4. Trial across all targets | Every project in `targets/`: RealWorld (compared with its public implementations and test suite), sky-brain Identities (compared with the hand-written version), and the other samples. Both workflows, cheap and smart model. | Report with the metrics below |
 | 5. Python backend | Second backend from the same spec: FastAPI routes, Pydantic models (in place of zod), SQLAlchemy tables and Alembic migrations (in place of drizzle). Same React frontend. | The **same** stepper workflows pass against the Python backend with no change |
 
