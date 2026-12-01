@@ -14,3 +14,11 @@ What the run left for later: minor findings of passing reviews, the findings a l
 - 3. minor stepper-ext/stepper/sites/http/session.py (HttpClient._read): answer.read() has no size cap and the timeout is per socket read; cap (e.g. 10 MB) and fail past it. (single review)
 - 4. minor stepper-ext/stepper/sites/http/pages/http_page.py (_int): str.isdigit() accepts Unicode digits like "²"; int() then raises. Use isascii() and isdigit(), or try/except. (single review)
 - 5. minor trial/stepper.mjs (run without --sandbox): the stepper run can write reports/screenshots/heal cache into the real checkout that remove does not touch; note it in the usage text. (single review)
+
+## 04-generated-stepper-site (left for later)
+
+- 1. minor plans/ui-generator/tasks/04-generated-stepper-site.md: `Not in this ticket` still rules out changing trial/stepper.mjs while Touches now includes it; plan owner should update that line. (single review)
+- 2. minor trial/stepper.mjs: in finally and the cleanup closure, `keepArtifacts(); removeInstalled();` is unguarded; if cpSync/rmSync throws, removeInstalled never runs and a non-sandbox run leaves installed files in the real checkout. Fix: try { keepArtifacts(); } finally { removeInstalled(); }. Artifacts from several runs also pile up in out/stepper-run/artifacts/<site>. (single review)
+- 3. minor src/web/render.ts (uiNameErrors): a --ui name that is a Python keyword (class, import, for, in, is, pass, ...) passes the regex and breaks `from poms.<name>...`. Reject Python keywords. (single review)
+- 4. minor src/web/render-stepper.ts: upper(f.name) maps fooBar and foobar to the same FIELD_FOOBAR/FILTER_FOOBAR, so one Locator replaces the other. Build from snake(f.name) or reject the collision. (single review)
+- 5. minor src/web/stepper-site/resource_actions.py: with no detail page, CreateAction stores found[-1]["id"], possibly an older row with the same values, searching only page 1; DeleteAction's gone-check reads only page 1. Compare against ids present before submitting, or document the limit. (single review)
