@@ -32,6 +32,7 @@ const targetsDir = join(repo, "targets");
 const outRoot = join(repo, "out", "accept-ui");
 const shotsRoot = join(repo, "out", "screenshots");
 const cli = join(repo, "dist", "backend", "build.js");
+const layoutCli = join(repo, "dist", "backend", "check-layout.js");
 const stepperMjs = join(repo, "trial", "stepper.mjs");
 const screenshotsPy = join(repo, "trial", "screenshots.py");
 const stepperExt = join(repo, "stepper-ext");
@@ -268,6 +269,13 @@ async function acceptTarget(name) {
   if (gen.code !== 0) {
     console.log(`${name}: generation failed (${gen.timedOut ? "timed out" : `exit ${gen.code ?? gen.signal}`}); see ${relative(repo, join(out, "generate.log"))}:`);
     console.log(gen.output.trimEnd().split("\n").slice(-20).join("\n"));
+    return { passed: 0, failed: total, shots: 0, shotsMissing: true };
+  }
+  // The generator owns the layout: every file must be generated and unedited, custom or kept.
+  const lay = await run(process.execPath, [layoutCli, app], { timeoutMs: GENERATE_MS, logFile: join(out, "layout.log") });
+  if (lay.code !== 0) {
+    console.log(`${name}: layout check failed (exit ${lay.code ?? lay.signal}):`);
+    console.log(lay.output.trimEnd());
     return { passed: 0, failed: total, shots: 0, shotsMissing: true };
   }
 

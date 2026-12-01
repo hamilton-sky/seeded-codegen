@@ -11,11 +11,12 @@
 //   package-lock.json (npm writes it) and *.tsbuildinfo.
 // Anything else is a stray file, and a manifest-listed file missing from disk is a problem too.
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { KEEP_FILE, MANIFEST_FILE, readKeep, readManifest } from "./regen";
 
-export const MANIFEST = ".codegen-manifest.json";
-export const KEEP = ".codegen-keep";
+export const MANIFEST = MANIFEST_FILE;
+export const KEEP = KEEP_FILE;
 
 /** Top-level folders tools write into; nothing under them is checked. */
 const IGNORED_DIRS = new Set(["node_modules", "dist", "drizzle", ".git"]);
@@ -29,41 +30,7 @@ export type LayoutProblem =
   | { kind: "missing"; path: string }
   | { kind: "stray"; path: string };
 
-export type Manifest = { generator: string; files: Record<string, string> };
-
-export const isCustom = (path: string): boolean => path.endsWith(".custom.ts");
-
-/** Reads the manifest; a missing or unusable one is a problem, never treated as empty. */
-export function readManifest(appDir: string): Manifest | LayoutProblem {
-  const file = join(appDir, MANIFEST);
-  if (!existsSync(file)) return { kind: "no-manifest" };
-  let value: unknown;
-  try {
-    value = JSON.parse(readFileSync(file, "utf8"));
-  } catch (e) {
-    return { kind: "bad-manifest", why: `not valid JSON: ${(e as Error).message}` };
-  }
-  const v = value as Partial<Manifest> | null;
-  const ok =
-    typeof v === "object" && v !== null && !Array.isArray(v) &&
-    typeof v.generator === "string" &&
-    typeof v.files === "object" && v.files !== null && !Array.isArray(v.files) &&
-    Object.values(v.files).every((h) => typeof h === "string" && /^[0-9a-f]{64}$/.test(h));
-  if (!ok) return { kind: "bad-manifest", why: `expected {"generator": string, "files": {"<path>": "<sha256 hex>"}}` };
-  return v as Manifest;
-}
-
-/** The paths in .codegen-keep: one app-relative path per line, `#` starts a comment, blank lines ignored. */
-export function readKeep(appDir: string): Set<string> {
-  const file = join(appDir, KEEP);
-  if (!existsSync(file)) return new Set();
-  return new Set(
-    readFileSync(file, "utf8")
-      .split(/\r?\n/)
-      .map((line) => line.replace(/#.*/, "").trim())
-      .filter(Boolean),
-  );
-}
+const isCustom = (path: string): boolean => path.endsWith(".custom.ts");
 
 /** Every file under appDir as an app-relative path with `/` separators, skipping the ignored folders and files. */
 export function listAppFiles(appDir: string): string[] {
@@ -73,7 +40,8 @@ export function listAppFiles(appDir: string): string[] {
       const full = join(dir, name);
       const rel = relative(appDir, full).split(sep).join("/");
       const top = !rel.includes("/");
-      if (statSync(full).isDirectory()) {
+      const st = lstatSync(full);
+      if (st.isDirectory()) {
         if (top && IGNORED_DIRS.has(name)) continue;
         walk(full);
       } else {
@@ -92,17 +60,21 @@ const sha256 = (bytes: Buffer): string => createHash("sha256").update(bytes).dig
 /** All layout problems of the app folder, in a stable order. An empty list means the layout is clean. */
 export function checkLayout(appDir: string): LayoutProblem[] {
   const manifest = readManifest(appDir);
-  if ("kind" in manifest) return [manifest];
-  const keep = readKeep(appDir);
+  if ("error" in manifest) return [{ kind: "bad-manifest", why: manifest.error }];
+  if (manifest.files === null) return [{ kind: "no-manifest" }];
+  const kept = readKeep(appDir);
+  if ("error" in kept) return [{ kind: "bad-manifest", why: `${KEEP_FILE} ${kept.error}` }];
+  const keep = kept.keep;
+  const files = manifest.files;
   const problems: LayoutProblem[] = [];
   const onDisk = new Set(listAppFiles(appDir));
   for (const path of onDisk) {
     if (path === MANIFEST || path === KEEP || isCustom(path) || keep.has(path)) continue;
-    const want = manifest.files[path];
+    const want = files[path];
     if (want === undefined) problems.push({ kind: "stray", path });
     else if (sha256(readFileSync(join(appDir, path))) !== want) problems.push({ kind: "edited", path });
   }
-  for (const path of Object.keys(manifest.files).sort()) {
+  for (const path of Object.keys(files).sort()) {
     if (!onDisk.has(path) && !keep.has(path)) problems.push({ kind: "missing", path });
   }
   return problems;
@@ -114,7 +86,7 @@ export function describe(problem: LayoutProblem): string {
     case "no-manifest":
       return `- ${MANIFEST} is missing: this folder was not written by the generator. Generate into it with build first.`;
     case "bad-manifest":
-      return `- ${MANIFEST} cannot be used (${problem.why}). Fix or remove it and generate again.`;
+      return `- ${MANIFEST} or ${KEEP} cannot be used: ${problem.why}. Fix or remove it and generate again.`;
     case "edited":
       return `- ${problem.path} is a generated file and was edited by hand. Change the spec instead, move the code to a *.custom.ts file, or list the path in ${KEEP} to own it.`;
     case "missing":
