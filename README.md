@@ -74,3 +74,30 @@ exits 1 on any failure. `node trial/accept-backend.mjs <target> ...` runs only t
 - [docs/adapter-manifest.md](docs/adapter-manifest.md): what each spec concept becomes in zod, drizzle,
   Express and (later) panel-frame-ui.
 - [targets/README.md](targets/README.md): the sample projects the generator is judged against.
+
+## v3 UI (`--ui`)
+
+```bash
+node dist/backend/build.js <spec.json> <outDir> --ui <name>
+```
+
+`--ui <name>` adds a React 19 + Vite UI on panel-frame-ui to the v3 backend, and a stepper site for the
+app (`stepper-site/poms/<name>/`, `stepper-site/stepper/sites/<name>/`). `npm start` serves everything on
+one port (`PORT`): the API routes as before, the built UI under `/ui/`, and `/` redirects to `/ui/`. The
+gate also runs the web `tsc` and `vite build`.
+
+`npm run accept:ui` builds the repo, generates every wired target with `--ui <t>` into
+`out/accept-ui/<t>/`, runs `targets/<t>/workflows/*.json` in the stepper checkout with healing off
+(installing the generated site and the `http` domain from `stepper-ext/`, and removing them again), and
+takes a full-page screenshot of every page in `ui-pages.json` in light and dark. It prints
+`<t>: <W> workflows passed, <F> failed, <S> screenshots` per target and an `accept:ui: ...` total line, and
+exits 1 on any failed workflow or missing screenshot. `node trial/accept-ui.mjs <target> ...` runs only the
+named targets. It needs the network and reads:
+
+- `STEPPER_DIR`: the stepper checkout (default `/home/claude/playwright-stepper-framework`); it refuses to
+  start when a path it would install is already there.
+- `STEPPER_PYTHON`: the stepper's Python, with playwright (default `/home/claude/.stepper-venv/bin/python`).
+- `BROWSER_EXECUTABLE_PATH`: the browser (default `/opt/pw-browsers/chromium`).
+
+The screenshots land in `out/screenshots/<t>/<resource-path>-<page>-<theme>.png`, for a person to sign off
+the look.

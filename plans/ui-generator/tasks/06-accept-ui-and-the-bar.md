@@ -1,7 +1,7 @@
 # Add npm run accept:ui with screenshots, and run the bar
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 02, 03, 04, 05
 Test first: no
 Level: 3
@@ -80,3 +80,57 @@ needs the stepper checkout
 - `targets/*/target.json`, `targets/*/workflows/` (ticket 05)
 
 ## Answer
+
+Work started at `825cb1c5b4961094084c9921f1802db0400ebd10`.
+
+**Built**
+- `trial/accept-ui.mjs` (new): targets with `target.json` + `workflows/`, name order or the names given;
+  refuses before anything else when `out/stepper-installed.json` exists or `STEPPER_DIR` holds any file of
+  `stepper-ext/{poms,stepper}` or `poms/<t>` / `stepper/sites/<t>` of a named target; per target removes and
+  recreates `out/accept-ui/<t>/`, generates `app` with `--ui <t>`, runs `node trial/stepper.mjs run app
+  targets/<t>/workflows/*.json` against the real `STEPPER_DIR` (its output indented, its logs and CI summaries
+  copied to `out/accept-ui/<t>/stepper-run/`), then one more `npm start` and `trial/screenshots.py`. Prints the
+  per-target and `accept:ui:` lines; exit 1 on a failed workflow or a missing screenshot. SIGINT/SIGTERM is
+  forwarded to `trial/stepper.mjs` (which removes what it installed) and awaited; generation, the app and the
+  browser run are killed by process group.
+- `trial/screenshots.py` (new): `<appDir> <baseUrl> <outDir>`; validates `ui-pages.json`, creates the samples
+  over HTTP parents first (refs filled with the parents' new ids), and per theme and page a fresh browser
+  context with `panel-frame-theme` set by an init script; waits for `<html data-theme>` to be that theme and
+  for the page's state (`list`: table or empty state; `new`/`edit`: submit; `new-invalid`: submit clicked, an
+  `aria-invalid` control or form error shown; `detail`: `<p>-detail`; `delete`: `<p>-delete` clicked,
+  `<p>-confirm-delete` shown), then a full-page PNG. Exit 1 naming each page not captured, 2 on bad input.
+- `package.json`: the `accept:ui` script only.
+- `README.md`: a "v3 UI (`--ui`)" section after the v3 backend one.
+
+**Proof**
+- `npm run accept:ui` (real checkout, 3 min 7 s): exit 0; per target `blog: 1 workflows passed, 0 failed,
+  22 screenshots`, `books: 1 … 12`, `contacts: 1 … 10`, `inventory: 1 … 12`, `todo: 1 … 12`; last line
+  `accept:ui: 5 workflows passed, 0 failed, 68 screenshots`. `trial/stepper.mjs` judged each CI summary
+  (every step passed, none failed, healed or skipped).
+- `npm run accept:backend`: `27 passed, 0 failed`, exit 0.
+- `npm run build --silent && node --test "dist/**/*.test.js"`: `# tests 182`, `# pass 182`, `# fail 0`.
+- `node trial/accept-ui.mjs nosuch`: `unknown target: nosuch. Known: blog, books, contacts, inventory, todo`, exit 1.
+- `test -z "$(git -C /home/claude/playwright-stepper-framework status --porcelain)" && echo stepper clean`:
+  `stepper clean` (before and after both bars); no `out/stepper-installed.json` left.
+- Acceptance line (`node --test plans/ui-generator/acceptance/story_5_…test.mjs`): 8 pass, 0 fail, including
+  the Ctrl-C and the refuse-to-start tests on a git copy of the checkout.
+
+**Decisions**
+- The refusal check lists paths itself rather than calling `trial/stepper.mjs` (whose `install` would write,
+  and which cannot know the generated site's files before generation): every `stepper-ext` file plus the two
+  site folders a generated site lives in. `trial/stepper.mjs run` still refuses per file at install time.
+- A small `startApp` is repeated from `trial/stepper.mjs` (that file is a script with top-level `main`, not a
+  module, and is out of scope).
+- A fresh browser context per screenshot, so the theme is in localStorage before the page's bootstrap runs;
+  the run waits for `data-theme` to match, so a shot never shows the wrong theme silently.
+- When `trial/stepper.mjs` exits non-zero without a totals line, or its counts do not add up to the
+  workflows given, every workflow it did not report passed counts as failed.
+
+**Shortcuts taken**
+- The stepper run's files are copied from `out/stepper-run/` by stem (`NN-<workflow>`); if
+  `trial/stepper.mjs` changes its file naming, the copies stop (the run still judges correctly).
+
+**For later tickets / the sign-off**
+- The dark screenshots look the same as the light ones: `<html data-theme="dark">` is set (the script waits
+  for it), but panel-frame-ui at `e7c7820` ships no dark rules in `styles.css`/`styles/*.css` (`grep dark`
+  finds none). That is an upstream look question for the person's sign-off, not a capture fault.
