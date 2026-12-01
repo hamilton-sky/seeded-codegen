@@ -1,7 +1,7 @@
 // renderWeb(model, name): the files a `--ui <name>` app adds to, or replaces in, renderBackend(model): the UI build
 // (package.json, both tsconfigs, vite.config.ts), the app shell (src/web/index.html, src/web/main.tsx), one page
 // file per resource and src/web/routes.tsx, ui-pages.json, app.ts and the app test in their `ui` variants, the web
-// runtime (web-runtime/, copied as is) and the component test.
+// runtime (web-runtime/, copied as is), the component test and the stepper site (stepper-site/, render-stepper.ts).
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiModel } from "../http/generate";
@@ -10,6 +10,7 @@ import { renderApp } from "../backend/render-express";
 import { renderTests } from "../backend/render-tests";
 import { kebab } from "../backend/names";
 import { RESERVED_PAGE_FILES, renderResourcePage, renderRoutes, titleOf } from "./render-pages";
+import { renderStepperSite } from "./render-stepper";
 import { uiPages } from "./samples";
 import { PFU_TARBALL_NAME } from "./vendor";
 
@@ -391,6 +392,7 @@ export function renderWeb(model: ApiModel, name: string): Map<string, string> {
   for (const r of model.resources) files.set(`src/web/${kebab(r.name)}.tsx`, renderResourcePage(r, model));
   files.set("ui-pages.json", json(uiPages(model)));
   files.set("test/ui-components.test.ts", componentTest(model, name));
+  for (const [path, text] of renderStepperSite(model, name)) files.set(path, text);
   for (const [from, to] of RUNTIME_FOLDERS) {
     for (const f of readdirSync(join(RUNTIME_DIR, from)).filter((n) => n.endsWith(".ts") || n.endsWith(".tsx")).sort()) {
       const path = `${to}/${f}`;

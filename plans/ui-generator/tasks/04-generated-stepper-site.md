@@ -1,7 +1,7 @@
 # Generate the stepper page objects, glue actions and a smoke workflow for each app
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 02, 03
 Test first: yes
 Level: 2
@@ -81,3 +81,93 @@ needs network, the stepper checkout, /home/claude/.stepper-venv and the browser 
 - `src/web/render.ts`, `src/web/samples.ts` (new in tickets 01, 02)
 
 ## Answer
+
+Work started at `016b5cc4c3fc43edfb8f0d7813df2f2af0b47251`; the failing test was committed alone as `72c93e3`
+(`test(ui-generator): 04 failing test`: 32 of 42 failing, every one on a missing `stepper-site/...` file).
+
+Extra file: trial/stepper.mjs - the Done when's `run` prints `1 passed, 0 failed` only if `remove` succeeds, and the
+stepper writes each run's screenshots to `stepper/sites/<site>/artifacts/`, `<site>` read off the workflow's path
+(`_extract_site` in `stepper/main.py`). The smoke workflow's path is `.../stepper/sites/<t>/workflows/...`, so the
+run wrote into the site folder install had created, and `remove` refused it ("a folder holds files install did not
+create"), so the count line was never printed. `run` now moves `stepper/sites/<site>/artifacts/` of a site folder
+it created to `out/stepper-run/artifacts/<site>/` before removing (also on SIGINT/SIGTERM). Nothing else changed.
+
+**Built**
+
+- `src/web/render-stepper.ts` (new): `renderStepperSite(model, name)` (every file under `stepper-site/`),
+  `renderResourcePom` (one POM module per resource), `renderSmokeWorkflow`, `pomModule`.
+- `src/web/stepper-site/` (new): the parts that are the same for every app, as real Python files with `__app__`,
+  `__App__`, `__APP__` filled in: `config.py` (`Settings` with `base_url`, `headless`, `slow_mo_ms`;
+  `load_settings()` via `load_config_data`; `<NAME>_BASE_URL`, `<NAME>_HEADLESS`, `<NAME>_SLOW_MO_MS`),
+  `base_page.py` (`BasePage(SharedBasePage)`, `ListPage`, `FormPage`, `DetailPage`, and the `Field`, `Counter`,
+  `Resource` descriptors), `resource_actions.py` (the glue: `<Name>ResourcePages(PageModule)`, `site = "<name>"`,
+  eight `GlueAction`s registered through `register_actions`; the resource-to-POM-module map is filled in).
+- Generated per app: `stepper-site/poms/<name>/{__init__.py, config.py, pages/__init__.py, pages/base_page.py,
+  pages/<resource>_page.py}` and `stepper-site/stepper/sites/<name>/{__init__.py, register.py, pages/__init__.py,
+  pages/resource_actions.py, workflows/<name>_smoke.json}`.
+- `src/web/render.ts`: `renderWeb` adds the stepper site's files. `src/web/render-pages.ts`: `kind` exported.
+- `src/web/stepper-site.test.ts` (new): 42 tests over the five example specs. After the test commit I fixed its
+  step walker only (it took a counter step's `extra.action` for a step); no assertion was loosened.
+- `trial/stepper.mjs`: the extra file above.
+
+**Proof**
+
+- The unit tests: `npm run build --silent && node --test dist/web/*.test.js dist/stepper-ext.test.js` → `# tests 93`,
+  `# pass 93`, `# fail 0` (`stepper-site.test.js` 42/42). The whole Test command is left to the conductor's gate.
+- `npm run build --silent && node dist/backend/build.js examples/http/blog.spec.json out/check-ui-04/blog --ui blog
+  && node trial/stepper.mjs check out/check-ui-04/blog/stepper-site` → `ok: 2 resources, UI "blog" built, ...`,
+  `before: 2174 passed, 3 failed`, `after: 2192 passed, 3 failed`, `stepper check: ok`, exit 0.
+- `node trial/stepper.mjs run --sandbox out/check-ui-04/blog .../blog/workflows/blog_smoke.json` →
+  `blog_smoke: passed`, `1 passed, 0 failed`, exit 0; CI summary `total_steps 16, passed 16, failed 0, healed 0,
+  skipped 0` (create, list, row, detail for authors; create, list, row, detail, edit for posts; the author's nested
+  list shows the post; delete post, then author).
+- Inventory (built fresh, then run) → `inventory_smoke: passed`, `1 passed, 0 failed`, exit 0; CI summary 9/9 passed
+  (create, list, row, detail, edit of `name`, counter `adjust`, delete; `sku` never edited).
+- `git -C /home/claude/playwright-stepper-framework status --porcelain` printed nothing; no `out/stepper-installed.json` left.
+- For information, the ticket's Acceptance files: Story 4 11 pass, 0 fail; Story 1 13 pass, 0 fail.
+  Every generated `.py` of the five examples and the shop fixture byte-compiles with `python -W error -m py_compile`.
+
+**Decisions**
+
+- Generic actions over generated ones: every resource has the same three pages, so the glue is one fixed module
+  and each resource's POM module declares only Locators, `FIELDS`/`FILTERS`/`COUNTERS` and a `RESOURCE` descriptor.
+  The glue picks the module by `extra.resource` (a path-to-module map, imported lazily with `importlib`).
+- Locators: `label=` for every field, filter and counter input; `role="button", name=` for New, Apply, Next, Create,
+  Save, Edit, Delete, the dialog's Delete and counter buttons; `css` is the `data-testid`. Apply and Next have no
+  testid of their own (panel-frame-ui's `FilterBar`/`Pagination` take no button props, and `web-runtime/` is
+  outside this ticket), so their css is anchored on one: `form:has([data-testid='<p>-filter-<f>'])
+  button[type='submit']` and `[data-testid='<p>-pagination'] button:last-of-type`.
+- Selects (ref parents, boolean filters) are chosen by option text through `SharedBasePage._select_option` with the
+  Locator's css, after reading the option's value; a ref waits for its options to load. Checkboxes are clicked
+  through `_interact` only when their state differs. Every set value is read back.
+- Each action checks the page after acting: create waits for the new row's URL and checks its detail page shows
+  the id and every value (a resource without a detail page: the list shows a row with them, its id read from the
+  row's testid); edit checks the detail page; delete checks the list no longer has the row (no list: reopening the
+  row shows an error); counter checks the field now shows before + amount; open_list with filters waits until every
+  row matches; open_detail checks the Id. `expect_error` is checked only after every interaction landed.
+- Text is read with `textContent` (whitespace collapsed), not `innerText`: panel-frame-ui's table headers are
+  uppercased by CSS, so `innerText` gave `NAME` for `Name`.
+- Smoke workflow: ref values are the parent's display value at that point (after any edit), or `{{<parent>_id}}`
+  when the parent has no list or no display field. The edit changes the first editable non-email string field
+  (else email, a number one up within max, a boolean flipped). A counter moves by 1 (by -1 if 1 would pass the
+  ceiling). After a child is created, a parent with `nestedList` is opened and the child's row asserted there.
+  A parent is deleted only if no restricting child is left undeleted.
+
+**Shortcuts taken**
+
+- A resource with neither `list` nor `get` cannot be created by `<name>_create`: the form returns to itself and
+  nothing on screen proves the row exists, so the step fails as "did not submit". None of the targets has one.
+  Upgrade: confirm through the API, or give the UI a success notice.
+- `open_list` with filters and a page > 1 clicks Next page-1 times (filters live in component state, not the URL).
+- Waits poll every 0.1 s for up to 10 s (`WAIT_S` in base_page.py); a slower app would need it raised.
+- `assert_row` reads the first `<p>-table` on screen; a page with two tables of one resource would need a scope.
+
+**For later tickets**
+
+- Ticket 05: actions and `extra` are as in spec.md § Interfaces. Values match labels or names case-insensitively;
+  booleans show as `Yes`/`No`; a ref takes the parent's shown value; `id` takes `{{name}}`; `store_id_as` stores
+  the new id. `<name>_assert_detail` and `<name>_assert_row` read what is on screen, so open the page first.
+  Number values compare as the page shows them (`1.7`, `2` for `2.0`).
+- Ticket 06: `trial/stepper.mjs run` now moves `stepper/sites/<site>/artifacts/` out of any site folder it
+  installed. A workflow outside `sites/` (as targets' will be) writes to `stepper/sites/shared/artifacts/`, which is
+  the stepper's own, gitignored folder.

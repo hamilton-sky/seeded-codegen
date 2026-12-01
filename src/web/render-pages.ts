@@ -36,7 +36,7 @@ export function editMethod(r: ModelResource): "PUT" | "PATCH" | null {
   return null;
 }
 
-function kind(f: ModelField): string {
+export function kind(f: ModelField): string {
   if (f.isRef) return "ref";
   switch (f.type) {
     case "string":

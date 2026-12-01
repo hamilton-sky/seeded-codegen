@@ -408,8 +408,20 @@ async function runWorkflows(args) {
   const name = existsSync(siteDir) ? siteName(siteDir) : null;
 
   const target = sandbox ? makeSandbox() : STEPPER_DIR;
-  install(target, srcs);
+  const manifest = install(target, srcs);
   const runDir = join(outDir, "stepper-run");
+  // The stepper writes a run's screenshots to stepper/sites/<site>/artifacts/, <site> read off the workflow's path.
+  // Under a site folder this install created, that is this run's output: it moves to out/stepper-run/artifacts/
+  // before remove, which otherwise finds the folder not empty.
+  const keepArtifacts = () => {
+    for (const c of manifest.created.filter((x) => x.type === "dir" && /^stepper[\\/]sites[\\/][^\\/]+$/.test(x.path))) {
+      const made = join(target, c.path, "artifacts");
+      if (!existsSync(made)) continue;
+      cpSync(made, join(runDir, "artifacts", basename(c.path)), { recursive: true });
+      rmSync(made, { recursive: true, force: true });
+    }
+  };
+  cleanup = () => { keepArtifacts(); removeInstalled(); };
   let passed = 0;
   let failed = 0;
   try {
@@ -441,6 +453,7 @@ async function runWorkflows(args) {
       else { passed++; console.log(`${label}: passed`); }
     }
   } finally {
+    keepArtifacts();
     removeInstalled();
   }
   console.log(`${passed} passed, ${failed} failed`);

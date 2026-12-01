@@ -50,14 +50,10 @@ function locatorCalls(text: string): string[] {
   return calls;
 }
 
-/** Steps of a workflow, however nested. */
+/** Steps of a workflow, with the sub-steps of any `extra.steps` (an action's own extra keys are not steps). */
 function steps(node: unknown): Record<string, unknown>[] {
-  if (Array.isArray(node)) return node.flatMap(steps);
-  if (node && typeof node === "object") {
-    const o = node as Record<string, unknown>;
-    return [...("action" in o ? [o] : []), ...Object.values(o).flatMap(steps)];
-  }
-  return [];
+  if (!Array.isArray(node)) return [];
+  return node.flatMap((s: Record<string, unknown>) => [s, ...steps((s.extra as Record<string, unknown> | undefined)?.steps)]);
 }
 
 /** Every key used anywhere in a JSON value. */
