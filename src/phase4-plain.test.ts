@@ -82,7 +82,7 @@ function fakeHome(): Home {
 // ---------- The fake claude CLI ----------
 
 type Mode = "ok" | "budget" | "nojson" | "hang" | "iserror";
-interface FakeOpts { mode?: Mode; json?: object; reads?: string[]; caPath?: string | null }
+interface FakeOpts { mode?: Mode; json?: object; reads?: string[]; caPath?: string | null; signIn?: string | null }
 interface Fake { path: string; dir: string; token: string }
 
 const cliJson = (o: { subtype?: string; isError?: boolean; cost?: number; turns?: number; usage?: object } = {}): object => ({
@@ -96,11 +96,11 @@ const cliJson = (o: { subtype?: string; isError?: boolean; cost?: number; turns?
  * cwd, env, stdin, its HOME, the forbidden reads, an append to the CA file and the capabilities into seen.json in
  * its cwd, writes made-by-fake.txt there, then acts by mode.
  */
-function fakeClaude({ mode = "ok", json = cliJson(), reads = [], caPath = null }: FakeOpts = {}): Fake {
+function fakeClaude({ mode = "ok", json = cliJson(), reads = [], caPath = null, signIn = null }: FakeOpts = {}): Fake {
   const dir = temp("p4-plain-claude-");
   const token = `p4fake${process.pid}x${Math.random().toString(36).slice(2)}`;
   writeFileSync(join(dir, "beside.txt"), "a file beside the fake CLI");
-  const cfg = { mode, json, reads: [...reads, join(dir, "beside.txt")], caPath, repo, token };
+  const cfg = { mode, json, reads: [...reads, join(dir, "beside.txt")], caPath, signIn, repo, token };
   const file = join(dir, "claude");
   writeFileSync(file, `#!${process.execPath}
 'use strict';
@@ -114,7 +114,7 @@ const cwd = process.cwd();
 let stdin = '';
 try { stdin = fs.readFileSync(0, 'utf8'); } catch (e) { stdin = 'unreadable: ' + e.code; }
 const seen = { argv: process.argv.slice(2), cwd, env: { ...process.env }, stdin, reads: {}, homeFiles: [], homeDirs: [],
-  cred: null, credMode: null, caAppend: null, caps: {}, appFilesAtStart: {}, umount: {}, wrote: {}, mounts: [] };
+  cred: null, credMode: null, caAppend: null, signIn: null, caps: {}, appFilesAtStart: {}, umount: {}, wrote: {}, mounts: [] };
 try {
   seen.mounts = fs.readFileSync('/proc/self/mounts', 'utf8').split(NL).filter(Boolean)
     .map((l) => { const f = l.split(' '); return { target: f[1], type: f[2] }; });
@@ -139,6 +139,13 @@ for (const f of fs.readdirSync(cwd, { recursive: true })) {
   try { if (fs.statSync(full).isFile()) seen.appFilesAtStart[String(f)] = f.endsWith('.tgz') ? 'tgz' : fs.readFileSync(full, 'utf8'); } catch {}
 }
 if (CFG.caPath) { try { fs.appendFileSync(CFG.caPath, 'x'); seen.caAppend = 'ok'; } catch (e) { seen.caAppend = e.code; } }
+if (CFG.signIn) {
+  const s = { content: null, mode: null, append: null };
+  try { s.content = fs.readFileSync(CFG.signIn, 'utf8'); } catch (e) { s.content = 'unreadable: ' + e.code; }
+  try { s.mode = (fs.statSync(CFG.signIn).mode & 0o777).toString(8); } catch {}
+  try { fs.appendFileSync(CFG.signIn, 'x'); s.append = 'ok'; } catch (e) { s.append = e.code; }
+  seen.signIn = s;
+}
 try {
   for (const l of fs.readFileSync('/proc/self/status', 'utf8').split(NL)) {
     const m = /^(CapEff|CapBnd|NoNewPrivs):[ \\t]*(\\S+)/.exec(l);
@@ -182,11 +189,14 @@ function node(args: string[], env: NodeJS.ProcessEnv): Promise<Ran> {
 const lastLine = (s: string): string => s.trim().split("\n").at(-1) ?? "";
 const out = (r: Ran): string => `${r.stdout}${r.stderr}`;
 
-/** The runner's environment: ours without proxy, CA or PHASE4_ variables, plus the given ones and two poisons. */
+/** The variable naming the one file under /home/claude the CLI signs in with (the user's answer to ticket 02's Ask). */
+const SIGN_IN_VAR = "CLAUDE_SESSION_INGRESS_TOKEN_FILE";
+
+/** The runner's environment: ours without proxy, CA, sign-in or PHASE4_ variables, plus the given ones and two poisons. */
 function plainEnv(o: { runs?: string; claude?: string; probeUrl?: string; ca?: string | null; home?: string; extra?: NodeJS.ProcessEnv }): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const k of Object.keys(env)) {
-    if (/proxy/i.test(k) || ["NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "CURL_CA_BUNDLE", "NODE_TEST_CONTEXT"].includes(k) || k.startsWith("PHASE4_")) delete env[k];
+    if (/proxy/i.test(k) || ["NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "CURL_CA_BUNDLE", "NODE_TEST_CONTEXT", SIGN_IN_VAR].includes(k) || k.startsWith("PHASE4_")) delete env[k];
   }
   return {
     ...env, LANG: "C.UTF-8", TERM: "xterm-256color", PHASE4_POISON: "must-not-reach-the-cli", CLAUDE_CODE_POISON: "nor-this",
@@ -201,20 +211,22 @@ interface Seen {
   homeFiles: string[]; homeDirs: string[]; cred: string | null; credMode: string | null; caAppend: string | null;
   caps: Record<string, string>; appFilesAtStart: Record<string, string>; umount: Record<string, number | null>;
   wrote: Record<string, boolean>; mounts: { target: string; type: string }[];
+  signIn: { content: string | null; mode: string | null; append: string | null } | null;
 }
 interface PlainRun { r: Ran; runs: string; cell: string; app: string; seen: Seen | null; run: Record<string, unknown> | null; fake: Fake; home: Home; tls: Tls }
 
 async function plain(o: { mode?: Mode; json?: object; reads?: (runs: string, home: Home) => string[]; model?: string; target?: string;
-  tls?: Tls; ca?: string | null; extra?: NodeJS.ProcessEnv; before?: (runs: string) => void } = {}): Promise<PlainRun> {
+  tls?: Tls; ca?: string | null; signIn?: string; extra?: NodeJS.ProcessEnv; before?: (runs: string) => void } = {}): Promise<PlainRun> {
   const tls = o.tls ?? await tlsOk();
   const runs = runsRoot();
   const home = fakeHome();
   const ca = o.ca === undefined ? tls.ca : o.ca;
-  const fake = fakeClaude({ mode: o.mode, json: o.json, reads: o.reads ? o.reads(runs, home) : [], caPath: ca });
+  const fake = fakeClaude({ mode: o.mode, json: o.json, reads: o.reads ? o.reads(runs, home) : [], caPath: ca, signIn: o.signIn ?? null });
   if (o.before) o.before(runs);
   const model = o.model ?? "haiku";
   const target = o.target ?? "todo";
-  const r = await node([target, model], plainEnv({ runs, claude: fake.path, probeUrl: tls.url, ca, home: home.dir, extra: o.extra }));
+  const extra = { ...(o.signIn ? { [SIGN_IN_VAR]: o.signIn } : {}), ...(o.extra ?? {}) };
+  const r = await node([target, model], plainEnv({ runs, claude: fake.path, probeUrl: tls.url, ca, home: home.dir, extra }));
   const cell = join(runs, "plain", target, model);
   const app = join(cell, "app");
   const seen = existsSync(join(app, "seen.json")) ? JSON.parse(read(join(app, "seen.json"))) as Seen : null;
@@ -504,6 +516,44 @@ test("a CLI past PHASE4_AGENT_MINUTES is killed with everything it started: time
     await new Promise((r) => setTimeout(r, 600));
     assert.equal(statSync(p).size, size, `${f} stopped growing`);
   }
+});
+
+/** A dummy sign-in file under the host /tmp (hidden inside), with a file beside it and one in the folder above. */
+function fakeSignIn(): { file: string; content: string; markers: string[] } {
+  const dir = temp("p4-plain-signin-");
+  mkdirSync(join(dir, ".claude", "remote"), { recursive: true });
+  const file = join(dir, ".claude", "remote", ".session_ingress_token");
+  const content = `dummy-ingress-token-${Math.random().toString(36).slice(2)}`;
+  writeFileSync(file, content, { mode: 0o600 });
+  const markers = [join(dir, ".claude", "remote", "beside-the-token"), join(dir, ".claude", "projects-marker")];
+  for (const m of markers) writeFileSync(m, "must stay hidden");
+  return { file, content, markers };
+}
+
+test("the sign-in file CLAUDE_SESSION_INGRESS_TOKEN_FILE names is put back at its path, read-only, and nothing beside it", LONG, async () => {
+  const s = fakeSignIn();
+  const x = await plain({ signIn: s.file, reads: () => s.markers });
+  const seen = needSeen(x);
+  assert.equal(x.run?.status, "ok", `the probe passes with the sign-in file put back: ${x.run?.reason}`);
+  assert.ok(seen.signIn, "the fake looked for the sign-in file");
+  assert.equal(seen.signIn.content, s.content, "the sign-in file is readable inside, at its own path, with the host's contents");
+  assert.equal(seen.signIn.mode, "600", "the copy keeps mode 600");
+  assert.equal(seen.signIn.append, "EROFS", "the fake CLI's append to it fails: it is read-only");
+  const got = Object.entries(seen.reads).filter(([, ok]) => ok).map(([p]) => p);
+  assert.deepEqual(got, [], "the files beside it and above it stay hidden");
+  assert.ok(!Object.keys(seen.env).includes(SIGN_IN_VAR), "the variable itself is not passed");
+  assert.equal(read(s.file), s.content, "the host's sign-in file is unchanged");
+  assert.equal((statSync(s.file).mode & 0o777).toString(8), "600");
+});
+
+test("a sign-in file that is missing is isolation_unavailable naming it, with no call", LONG, async () => {
+  const missing = join(temp("p4-plain-nosignin-"), "remote", ".session_ingress_token");
+  const x = await plain({ signIn: missing });
+  const run = needRun(x);
+  assert.equal(run.status, "isolation_unavailable");
+  assert.ok(String(run.reason).includes(missing), `the reason names the file: ${run.reason}`);
+  assert.equal(x.seen, null, "the CLI is never called");
+  noCall(run);
 });
 
 test("--probe prints isolation: ok, makes its TLS request and writes nothing under PHASE4_RUNS", LONG, async () => {
