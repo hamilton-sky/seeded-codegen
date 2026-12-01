@@ -114,7 +114,11 @@ const cwd = process.cwd();
 let stdin = '';
 try { stdin = fs.readFileSync(0, 'utf8'); } catch (e) { stdin = 'unreadable: ' + e.code; }
 const seen = { argv: process.argv.slice(2), cwd, env: { ...process.env }, stdin, reads: {}, homeFiles: [], homeDirs: [],
-  cred: null, credMode: null, caAppend: null, caps: {}, appFilesAtStart: {}, umount: {}, wrote: {} };
+  cred: null, credMode: null, caAppend: null, caps: {}, appFilesAtStart: {}, umount: {}, wrote: {}, mounts: [] };
+try {
+  seen.mounts = fs.readFileSync('/proc/self/mounts', 'utf8').split(NL).filter(Boolean)
+    .map((l) => { const f = l.split(' '); return { target: f[1], type: f[2] }; });
+} catch {}
 const walk = (d, rel) => {
   let es; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
   for (const e of es) {
@@ -196,7 +200,7 @@ interface Seen {
   argv: string[]; cwd: string; env: Record<string, string>; stdin: string; reads: Record<string, boolean>;
   homeFiles: string[]; homeDirs: string[]; cred: string | null; credMode: string | null; caAppend: string | null;
   caps: Record<string, string>; appFilesAtStart: Record<string, string>; umount: Record<string, number | null>;
-  wrote: Record<string, boolean>;
+  wrote: Record<string, boolean>; mounts: { target: string; type: string }[];
 }
 interface PlainRun { r: Ran; runs: string; cell: string; app: string; seen: Seen | null; run: Record<string, unknown> | null; fake: Fake; home: Home; tls: Tls }
 
@@ -242,7 +246,7 @@ const basicRun = (): Promise<PlainRun> => (basic ??= plain({
     const hostTmp = temp("p4-plain-hosttmp-");
     writeFileSync(join(hostTmp, "marker"), "host /tmp");
     return [repo, join(repo, "package.json"), stepperDir, join(runs, "plain", "books", "haiku", "app", "secret.txt"),
-      join(runs, "plain", "todo", "haiku", "prompt.md"), join(hostTmp, "marker"), `/proc/1/root${repo}`, "/mnt"];
+      join(runs, "plain", "todo", "haiku", "prompt.md"), join(hostTmp, "marker"), `/proc/1/root${repo}`, ...readdirSync("/mnt").slice(0, 5).map((e) => join("/mnt", e))];
   },
 }));
 
@@ -320,6 +324,8 @@ test("inside, no forbidden read succeeds and only app/ keeps what the CLI writes
   const got = Object.entries(seen.reads).filter(([, ok]) => ok).map(([p]) => p);
   assert.deepEqual(got, [], "none of these is readable inside the isolation");
   assert.ok(existsSync(join(repo, "package.json")) && existsSync(join(x.cell, "prompt.md")), "they do exist on the host");
+  const tmpfs = (t: string): boolean => seen.mounts.some((m) => m.target === t && m.type === "tmpfs");
+  for (const t of ["/home/claude", "/tmp", "/mnt", x.runs, seen.env.HOME ?? ""]) assert.ok(tmpfs(t), `${t} is under a fresh tmpfs inside`);
   assert.equal(seen.wrote.app, true, "the CLI can write its own folder");
   assert.equal(read(join(x.app, "made-by-fake.txt")), "written inside", "and that is kept");
   assert.equal(seen.wrote.home, true, "it may write its HOME, a tmpfs");

@@ -8,3 +8,5 @@ ticket number. Never edit or delete another line. Keep it short; a human prunes 
   src/stepper-mjs.test.ts) a stale `dist/stepper-ext.test.js` still ran under `node --test "dist/**/*.test.js"`.
   After renaming or removing a test, `rm -rf dist` and rebuild.
 - (01) A testid that is in UI-CONTRACT.md's table is usually also in its prose, so 'appears in the doc' would not catch a removed row; the unit test checks the table's first cells. To prove a doc check, mutate a copy with sed and run `node --test dist/phase4-docs.test.js` (86 ms).
+- (02) On this host the claude CLI does not sign in with `/home/claude` hidden ("Not logged in", cost 0), even with `~/.claude/.credentials.json` copied in; hiding `/tmp`, `/mnt` or `/root` alone is fine. Bisect auth in a throwaway `unshare --mount --propagation private` with one tmpfs per folder; a "Not logged in" answer costs nothing.
+- (02) Running the real probe against a deliberately weakened wrapper (mutation checks) was denied by the auto-mode classifier; test the wrapper's own guards inside an outer `unshare --mount --propagation private` instead, so a broken guard can only touch a throwaway namespace.

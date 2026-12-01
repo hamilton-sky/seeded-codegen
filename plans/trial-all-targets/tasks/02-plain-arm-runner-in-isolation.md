@@ -137,3 +137,75 @@ needs the claude CLI signed in, a model and the network
 - `trial/run-plain.sh`, `trial/run-seeded.mjs` (CLI flags and JSON fields, read-only)
 
 ## Answer
+
+## Attempt note
+
+Attempt 1 (auto, from 0e2906d5576b49bb7aea62fb1f7797527ccf2e95; failing test d5097be). Status left open: one Done
+when bullet fails, and fixing it needs a decision about credentials (see Ask: user below).
+
+- **Built** (committed with this note): `trial/phase4/claude.mjs` (`MODELS`, `CALL_CAP`, `CELL_CAP`,
+  `SEEDED_MAX_CALLS`, `spawnGroup`, `runClaude`, `parseCliJson`, `tokensOf`, `lastLines`),
+  `trial/phase4/run-plain.mjs` (`<target> <model>`, `--probe`, `--smoke`, the wrapper and the probe), and
+  `src/phase4-plain.test.ts` (17 tests). All of it stays inside `Touches:`.
+- **Done when 1 passes:** `npm run build --silent && node --test dist/phase4-plain.test.js` prints `# tests 17`,
+  `# pass 17`, `# fail 0` (run fresh after the last edit, about 10 s).
+- **Done when 2 passes:** `node trial/phase4/run-plain.mjs --probe` prints `isolation: ok` and exits 0 on this host
+  (`HOME=/root`, the three CA variables all `/root/.ccr/ca-bundle.crt`, the TLS request through the proxy).
+- **Done when 3 fails:** `node trial/phase4/run-plain.mjs --smoke` prints `smoke: failed: no smoke.txt; model_error
+  the CLI reported an error (subtype success, is_error true, exit 1): Not logged in · Please run /login; no
+  stderr`, exit 1, cost 0. Nothing was written under `PHASE4_RUNS` (`/home/claude/trial-phase4` still does not exist).
+- **Cause, narrowed down with a few tiny haiku calls (about $0.008 in all), each in a throwaway `unshare --mount`:**
+  the CLI with only the 14 allowlisted variables, the runner's exact flags (`--setting-sources ""`, `--settings`,
+  `--tools`, `--permission-mode dontAsk`, `--allowedTools`), the capability drop, and a fresh tmpfs `/root` holding
+  only `.claude/.credentials.json` and the CA bundle, answered `success`. Adding tmpfs mounts over the hidden
+  folders one at a time: `/mnt` gave `success`, `/tmp` gave `success`, and `/home/claude` gave `Not logged in`
+  (cost 0). So on this host the CLI's sign-in needs something under `/home/claude`, not just
+  `~/.claude/.credentials.json`. (That file holds only an `mcpOAuth` entry here.) The map's hidden-`HOME` check
+  ("That check did not hide `/home/claude`") never tested the two hides together. I did not find which file it is:
+  listing `/home/claude/.claude/` was refused as a credentials area, and I left it there. `CLAUDE_SESSION_INGRESS_TOKEN_FILE`
+  names a file under `/home/claude/.claude/remote/`, so that token is the likely one.
+- **Acceptance:** `node --test plans/trial-all-targets/acceptance/story_2_run_the_plain_arm_in_isolation.test.mjs`:
+  `# pass 14`, `# fail 0`.
+- **Also checked:** the wrapper refuses before any mount when `PHASE4_UNSHARE` does not isolate. A stand-in that
+  drops the namespace flags gave `phase4-wrapper: not PID 1 of a new pid namespace`, and one with only `--pid`
+  gave `not in a new mount namespace`. Both ran inside an outer throwaway `unshare --mount`, with exit 97 and
+  `isolation: failed`. I also wanted to show the probe catches a weakened wrapper by mutating a temporary copy
+  (no `/home/claude` hide, no `setpriv`, `HOME` not a tmpfs, CA not read-only), but the auto-mode classifier
+  denied those runs, so that check was not done.
+- **Wrapper decisions, for the next attempt:**
+  - A single `/bin/sh -c` script, with paths in single quotes. A path holding `'` or a control character is
+    refused.
+  - Guards run before any mount: `$$` must be 1, and the mount namespace must differ from the runner's. Then
+    `mount --make-rprivate /`.
+  - The descriptors are opened first. Then a tmpfs goes over each hidden folder: `/home/claude`, `/tmp`, `/mnt`,
+    `PHASE4_RUNS`, the repo and `STEPPER_DIR`. Nested ones are dropped. `HOME` comes last, created if missing.
+  - The credentials (mode 600) and the CA files are written back from the descriptors, and the CA files are bound
+    read-only. The CLI file and `app/` are bound back through `mount --no-canonicalize --bind /proc/self/fd/N`.
+  - Last comes `exec env -u PWD -u OLDPWD -C <app> setpriv ... -- <cli> ...`, because dash exports `PWD` after a
+    `cd`. A sentinel line on stderr tells "the wrapper failed" (`isolation_unavailable`, no call) apart from "the
+    CLI ran".
+  - The probe also checks capabilities, the environment allowlist, every entry of each hidden folder, and
+    `PHASE4_RUNS` showing only the folders on the way to `app/`.
+
+## Ask: user
+
+The plain agent cannot sign in on this host with the isolation the spec asks for. With `/home/claude` hidden,
+the claude CLI says `Not logged in` even though `~/.claude/.credentials.json` is copied in. Which file under
+`/home/claude` it needs could not be read here (see the Attempt note); the session-ingress token under
+`/home/claude/.claude/remote/` is the likely one. Making the run work means giving the isolated agent a credential
+that spec.md § Interfaces does not list. That is a security and spend call, so it is yours. Options:
+
+- **A. Put that one file back inside, read-only, the way the CA files are put back.** The isolation stays
+  otherwise unchanged and the acceptance tests stay as they are (the file is not under `HOME`). The cost: an
+  agent we do not trust can read a token that signs in as this session. spec.md § Interfaces ("Reachable paths")
+  and this ticket would name the file.
+- **B. Give the isolated CLI a credential of its own.** For example, a long-lived token from `claude setup-token`
+  passed as `CLAUDE_CODE_OAUTH_TOKEN`, or an `ANTHROPIC_API_KEY` with its own spend limit. The variable is added
+  to the allowlist, and the session's own token never enters. This needs a spec.md change (the allowlist) and an
+  acceptance-helper change (`ENV_ALLOWLIST` in `plans/trial-all-targets/acceptance/helpers.mjs`), and someone
+  has to make the token.
+- **C. Hide less of `/home/claude`** (the repo, the stepper checkout and other folders by name, rather than all of
+  it). Not recommended: it is a hide list rather than an allowlist, and it would still expose the same token as A.
+
+Nothing in the code depends on which option is chosen beyond the list of files put back or variables passed. A
+next attempt starts from the committed runner.
