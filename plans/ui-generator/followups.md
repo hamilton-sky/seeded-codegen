@@ -41,3 +41,10 @@ What the run left for later: minor findings of passing reviews, the findings a l
 - 1. minor trial/stepper.mjs (keepReports): a symlinked reports/, allure-results or summary is not recorded and run output through it stays. Refuse at start or record the link target. (single review)
 - 2. minor trial/stepper.mjs (summary restore): writeFileSync follows symlinks; if summary/ was deleted, ENOENT skips the remaining restores. lstat before writing and mkdirSync(dirname) before restoring. (single review)
 - 3. minor trial/stepper.mjs: --sandbox still creates out/stepper-sandbox before the shared/artifacts refusal. Check before makeSandbox() or remove the sandbox on refusal. (single review)
+
+## feature review (left for later)
+
+- 1. minor src/web/render.ts (ticket 07): the nav leaves out a resource that has create but no list, and decisions.md does not say whether that is accepted. Add one line to decisions.md, or give such a resource a "New <x>" link. (feature review)
+- 2. minor src/web/render.test.ts (ticket 02): the immutable-on-edit test only matches regexes against the source. Render the edit control in the generated component test, or record the gap. (feature review)
+- 3. minor targets/contacts/workflows/contacts_address_book.json (ticket 05): no step for limit=1.5 or offset=-1, each should get http_assert_status 400. Add both. (feature review)
+- 4. minor trial/stepper.mjs (ticket 09): followups under 09 still open (symlinked reports/, summary restore follows symlinks and stops on ENOENT, --sandbox creates out/stepper-sandbox before refusing). (feature review)
