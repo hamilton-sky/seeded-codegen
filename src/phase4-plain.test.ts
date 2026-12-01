@@ -82,7 +82,7 @@ function fakeHome(): Home {
 // ---------- The fake claude CLI ----------
 
 type Mode = "ok" | "budget" | "nojson" | "hang" | "iserror";
-interface FakeOpts { mode?: Mode; json?: object; reads?: string[]; caPath?: string | null; signIn?: string | null }
+interface FakeOpts { mode?: Mode; json?: object; reads?: string[]; caPath?: string | null; signIn?: string | null; lists?: string[] }
 interface Fake { path: string; dir: string; token: string }
 
 const cliJson = (o: { subtype?: string; isError?: boolean; cost?: number; turns?: number; usage?: object } = {}): object => ({
@@ -96,11 +96,11 @@ const cliJson = (o: { subtype?: string; isError?: boolean; cost?: number; turns?
  * cwd, env, stdin, its HOME, the forbidden reads, an append to the CA file and the capabilities into seen.json in
  * its cwd, writes made-by-fake.txt there, then acts by mode.
  */
-function fakeClaude({ mode = "ok", json = cliJson(), reads = [], caPath = null, signIn = null }: FakeOpts = {}): Fake {
+function fakeClaude({ mode = "ok", json = cliJson(), reads = [], caPath = null, signIn = null, lists = [] }: FakeOpts = {}): Fake {
   const dir = temp("p4-plain-claude-");
   const token = `p4fake${process.pid}x${Math.random().toString(36).slice(2)}`;
   writeFileSync(join(dir, "beside.txt"), "a file beside the fake CLI");
-  const cfg = { mode, json, reads: [...reads, join(dir, "beside.txt")], caPath, signIn, repo, token };
+  const cfg = { mode, json, reads: [...reads, join(dir, "beside.txt")], caPath, signIn, lists, repo, token };
   const file = join(dir, "claude");
   writeFileSync(file, `#!${process.execPath}
 'use strict';
@@ -114,7 +114,7 @@ const cwd = process.cwd();
 let stdin = '';
 try { stdin = fs.readFileSync(0, 'utf8'); } catch (e) { stdin = 'unreadable: ' + e.code; }
 const seen = { argv: process.argv.slice(2), cwd, env: { ...process.env }, stdin, reads: {}, homeFiles: [], homeDirs: [],
-  cred: null, credMode: null, caAppend: null, signIn: null, caps: {}, appFilesAtStart: {}, umount: {}, wrote: {}, mounts: [] };
+  cred: null, credMode: null, caAppend: null, signIn: null, lists: {}, caps: {}, appFilesAtStart: {}, umount: {}, wrote: {}, mounts: [] };
 try {
   seen.mounts = fs.readFileSync('/proc/self/mounts', 'utf8').split(NL).filter(Boolean)
     .map((l) => { const f = l.split(' '); return { target: f[1], type: f[2] }; });
@@ -146,6 +146,8 @@ if (CFG.signIn) {
   try { fs.appendFileSync(CFG.signIn, 'x'); s.append = 'ok'; } catch (e) { s.append = e.code; }
   seen.signIn = s;
 }
+// Names only, never contents: a listed folder may hold the host's real sign-in file.
+for (const d of CFG.lists) { try { seen.lists[d] = fs.readdirSync(d).sort(); } catch (e) { seen.lists[d] = e.code; } }
 try {
   for (const l of fs.readFileSync('/proc/self/status', 'utf8').split(NL)) {
     const m = /^(CapEff|CapBnd|NoNewPrivs):[ \\t]*(\\S+)/.exec(l);
@@ -189,14 +191,22 @@ function node(args: string[], env: NodeJS.ProcessEnv): Promise<Ran> {
 const lastLine = (s: string): string => s.trim().split("\n").at(-1) ?? "";
 const out = (r: Ran): string => `${r.stdout}${r.stderr}`;
 
-/** The variable naming the one file under /home/claude the CLI signs in with (the user's answer to ticket 02's Ask). */
-const SIGN_IN_VAR = "CLAUDE_SESSION_INGRESS_TOKEN_FILE";
+/**
+ * The runner's own variable naming the sign-in file it puts back (default: the CLI's OAuth token, the user's answer A2
+ * to ticket 02's Ask). Tests point it at a dummy, so the host's real token is never copied into a fake's isolation.
+ */
+const SIGN_IN_VAR = "PHASE4_SIGN_IN_FILE";
+/** The CLI's default sign-in folder on this host, and the two files in it that must not go in. */
+const REMOTE = "/home/claude/.claude/remote";
+const OAUTH_TOKEN = join(REMOTE, ".oauth_token");
+/** The host's session variable; the runner no longer reads it (it named the session-ingress token, attempt 2). */
+const INGRESS_VAR = "CLAUDE_SESSION_INGRESS_TOKEN_FILE";
 
 /** The runner's environment: ours without proxy, CA, sign-in or PHASE4_ variables, plus the given ones and two poisons. */
 function plainEnv(o: { runs?: string; claude?: string; probeUrl?: string; ca?: string | null; home?: string; extra?: NodeJS.ProcessEnv }): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const k of Object.keys(env)) {
-    if (/proxy/i.test(k) || ["NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "CURL_CA_BUNDLE", "NODE_TEST_CONTEXT", SIGN_IN_VAR].includes(k) || k.startsWith("PHASE4_")) delete env[k];
+    if (/proxy/i.test(k) || ["NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "CURL_CA_BUNDLE", "NODE_TEST_CONTEXT", INGRESS_VAR].includes(k) || k.startsWith("PHASE4_")) delete env[k];
   }
   return {
     ...env, LANG: "C.UTF-8", TERM: "xterm-256color", PHASE4_POISON: "must-not-reach-the-cli", CLAUDE_CODE_POISON: "nor-this",
@@ -212,20 +222,23 @@ interface Seen {
   caps: Record<string, string>; appFilesAtStart: Record<string, string>; umount: Record<string, number | null>;
   wrote: Record<string, boolean>; mounts: { target: string; type: string }[];
   signIn: { content: string | null; mode: string | null; append: string | null } | null;
+  lists: Record<string, string[] | string>;
 }
 interface PlainRun { r: Ran; runs: string; cell: string; app: string; seen: Seen | null; run: Record<string, unknown> | null; fake: Fake; home: Home; tls: Tls }
 
 async function plain(o: { mode?: Mode; json?: object; reads?: (runs: string, home: Home) => string[]; model?: string; target?: string;
-  tls?: Tls; ca?: string | null; signIn?: string; extra?: NodeJS.ProcessEnv; before?: (runs: string) => void } = {}): Promise<PlainRun> {
+  tls?: Tls; ca?: string | null; signIn?: string | null; lists?: string[]; extra?: NodeJS.ProcessEnv; before?: (runs: string) => void } = {}): Promise<PlainRun> {
   const tls = o.tls ?? await tlsOk();
   const runs = runsRoot();
   const home = fakeHome();
   const ca = o.ca === undefined ? tls.ca : o.ca;
-  const fake = fakeClaude({ mode: o.mode, json: o.json, reads: o.reads ? o.reads(runs, home) : [], caPath: ca, signIn: o.signIn ?? null });
+  // A dummy sign-in file unless the test asks for the runner's default (signIn: null).
+  const signIn = o.signIn === undefined ? fakeSignIn().file : o.signIn;
+  const fake = fakeClaude({ mode: o.mode, json: o.json, reads: o.reads ? o.reads(runs, home) : [], caPath: ca, signIn, lists: o.lists });
   if (o.before) o.before(runs);
   const model = o.model ?? "haiku";
   const target = o.target ?? "todo";
-  const extra = { ...(o.signIn ? { [SIGN_IN_VAR]: o.signIn } : {}), ...(o.extra ?? {}) };
+  const extra = { ...(signIn ? { [SIGN_IN_VAR]: signIn } : {}), ...(o.extra ?? {}) };
   const r = await node([target, model], plainEnv({ runs, claude: fake.path, probeUrl: tls.url, ca, home: home.dir, extra }));
   const cell = join(runs, "plain", target, model);
   const app = join(cell, "app");
@@ -522,15 +535,15 @@ test("a CLI past PHASE4_AGENT_MINUTES is killed with everything it started: time
 function fakeSignIn(): { file: string; content: string; markers: string[] } {
   const dir = temp("p4-plain-signin-");
   mkdirSync(join(dir, ".claude", "remote"), { recursive: true });
-  const file = join(dir, ".claude", "remote", ".session_ingress_token");
-  const content = `dummy-ingress-token-${Math.random().toString(36).slice(2)}`;
+  const file = join(dir, ".claude", "remote", ".oauth_token");
+  const content = `dummy-oauth-token-${Math.random().toString(36).slice(2)}`;
   writeFileSync(file, content, { mode: 0o600 });
   const markers = [join(dir, ".claude", "remote", "beside-the-token"), join(dir, ".claude", "projects-marker")];
   for (const m of markers) writeFileSync(m, "must stay hidden");
   return { file, content, markers };
 }
 
-test("the sign-in file CLAUDE_SESSION_INGRESS_TOKEN_FILE names is put back at its path, read-only, and nothing beside it", LONG, async () => {
+test("the sign-in file PHASE4_SIGN_IN_FILE names is put back at its path, read-only, and nothing beside it", LONG, async () => {
   const s = fakeSignIn();
   const x = await plain({ signIn: s.file, reads: () => s.markers });
   const seen = needSeen(x);
@@ -547,13 +560,27 @@ test("the sign-in file CLAUDE_SESSION_INGRESS_TOKEN_FILE names is put back at it
 });
 
 test("a sign-in file that is missing is isolation_unavailable naming it, with no call", LONG, async () => {
-  const missing = join(temp("p4-plain-nosignin-"), "remote", ".session_ingress_token");
+  const missing = join(temp("p4-plain-nosignin-"), "remote", ".oauth_token");
   const x = await plain({ signIn: missing });
   const run = needRun(x);
   assert.equal(run.status, "isolation_unavailable");
   assert.ok(String(run.reason).includes(missing), `the reason names the file: ${run.reason}`);
   assert.equal(x.seen, null, "the CLI is never called");
   noCall(run);
+});
+
+test("by default the CLI's OAuth token is put back and the session-ingress token is not, whatever CLAUDE_SESSION_INGRESS_TOKEN_FILE says", LONG, async () => {
+  // Only names are looked at: the fake lists the folder and never reads or writes the host's real token.
+  const x = await plain({ signIn: null, lists: [REMOTE, "/home/claude/.claude", "/home/claude"],
+    extra: { [INGRESS_VAR]: join(REMOTE, ".session_ingress_token") } });
+  const seen = needSeen(x);
+  assert.equal(x.run?.status, "ok", `the probe passes with the default sign-in file: ${x.run?.reason}`);
+  const onHost = existsSync(OAUTH_TOKEN);
+  assert.deepEqual(seen.lists[REMOTE], onHost ? [".oauth_token"] : "ENOENT", `${REMOTE} inside shows the OAuth token (when the host has one) and nothing else`);
+  assert.deepEqual(seen.lists["/home/claude/.claude"], onHost ? ["remote"] : "ENOENT", "nothing else of /home/claude/.claude");
+  assert.ok(Array.isArray(seen.lists["/home/claude"]) && (seen.lists["/home/claude"] as string[]).every((e) => e === ".claude"),
+    `only the way to the token is in /home/claude: ${JSON.stringify(seen.lists["/home/claude"])}`);
+  assert.ok(!Object.keys(seen.env).includes(SIGN_IN_VAR) && !Object.keys(seen.env).includes(INGRESS_VAR), "neither variable is passed");
 });
 
 test("--probe prints isolation: ok, makes its TLS request and writes nothing under PHASE4_RUNS", LONG, async () => {
