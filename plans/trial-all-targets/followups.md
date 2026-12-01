@@ -31,3 +31,8 @@ What the run left for later: minor findings of passing reviews, the findings a l
 - 1. minor trial/REPORT-phase4.md Verdict line 10: "a quarter to a fifth of the cost and of the time with either model" does not hold for Opus time (40 s vs 233 s is about a sixth); say "a quarter to a sixth" or give the ratios separately. (single review)
 - 2. minor trial/REPORT-phase4.md: the generated table labels seeded-opus-inventory "declared, not working" while the prose says "implemented; fails only on the field name"; add a sentence that the table's label comes from the archive workflow alone, or make report.mjs's out-of-coverage label consider which step failed (follow-up). (single review)
 - 3. minor trial/REPORT-phase4.md line 95: the contacts redirect is cited as src/server/app.ts lines 12-15; in the committed artifact the handlers are lines 11-16. (single review)
+
+## feature review (left for later)
+
+- 1. minor trial/phase4/UI-CONTRACT.md (ticket 01): the counter example "`adjust` with the input `amount` gives `Adjust amount`" names the inventory action and suggests the wrong input name (reference spec uses `delta`); change it to a neutral action/input (e.g. `restock` with `count`) when the tracked fix lands, and consider a docs test rejecting counter names taken from the reference specs. (feature review)
+- 2. minor plans/trial-all-targets/followups.md (ticket 04, item 3): out of date; judge.mjs now builds every child's environment from CHILD_ENV (ticket 05). Mark superseded. (feature review)
