@@ -1,7 +1,7 @@
 # Generate the stepper page objects, glue actions and a smoke workflow for each app
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 02, 03
 Test first: yes
 Level: 2
@@ -223,3 +223,46 @@ Work started at `191bf194a2fcc41b77333e9d6bf510384b6789ea`. No code change in th
 ## Review findings (round 1, footprint check)
 
 the build changed paths outside the ticket's `Touches:` line (src/web/ trial/stepper.mjs): targets/README.md, targets/blog/workflows/blog_authors_posts.json, targets/books/workflows/books_catalog.json, targets/contacts/workflows/contacts_address_book.json, targets/inventory/workflows/inventory_stock.json, targets/todo/workflows/todo_lifecycle.json. tickets run side by side because their Touches do not overlap, so change only what Touches names. if the ticket cannot be done inside it, say so in the Answer and stop: the plan has to change, not the footprint. one file the ticket truly needs (a test that pins the old behaviour, a generator) may be named in the Answer as `Extra file: <path> - <why>`, when it is the only one
+
+## Answer (round 3)
+
+Work started at `0f4102e92201c5fc515833db046df22f3b2a1c13`. No code change in this round.
+
+**Built**
+
+- Nothing new. The round-1 build (`72c93e3` failing test, `b84f3c8` implementation) stands.
+
+**Review fixes**
+
+- Footprint check (`targets/README.md`, `targets/*/workflows/*.json` outside `Touches: src/web/ trial/stepper.mjs`):
+  the plan repair `0f4102e` widened the ticket to `Touches: src/web/, trial/stepper.mjs, targets/`, as
+  bookkeeping. Those paths reach 04's diff only because 05 was built in the same batch:
+  `git log --oneline 016b5cc..HEAD -- targets/` lists one commit, `ff9906f` (ticket 05); no ticket-04 commit
+  touches `targets/`. `git diff 016b5cc HEAD --name-only` filtered for anything outside `src/web/`,
+  `trial/stepper.mjs`, `targets/` and `plans/` prints nothing. No file was edited to address this.
+
+**Proof** (all re-run fresh at `0f4102e`)
+
+- The unit tests: `npm run build --silent && node --test "dist/**/*.test.js"` → `# tests 182`, `# pass 182`,
+  `# fail 0`, exit 0.
+- `npm run build --silent && node dist/backend/build.js examples/http/blog.spec.json out/check-ui-04/blog --ui blog
+  && node trial/stepper.mjs check out/check-ui-04/blog/stepper-site` → `ok: 2 resources, UI "blog" built, ...`,
+  `before: 2174 passed, 3 failed`, `after: 2192 passed, 3 failed`, `stepper check: ok`, exit 0.
+- `node trial/stepper.mjs run --sandbox out/check-ui-04/blog .../blog/workflows/blog_smoke.json` →
+  `blog_smoke: passed`, `1 passed, 0 failed`, exit 0; CI summary 16 steps, 16 passed, 0 failed/healed/skipped.
+- Inventory, built fresh then run → `inventory_smoke: passed`, `1 passed, 0 failed`, exit 0; CI summary 9 steps,
+  9 passed, 0 failed/healed/skipped.
+- Afterwards `git -C /home/claude/playwright-stepper-framework status --porcelain` printed nothing and
+  `out/stepper-installed.json` does not exist.
+
+**Decisions**
+
+- None new.
+
+**Shortcuts taken**
+
+- None new; round 1's stand.
+
+**For later tickets**
+
+- As in round 1.
