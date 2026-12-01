@@ -35,3 +35,9 @@ What the run left for later: minor findings of passing reviews, the findings a l
 - 2. minor trial/stepper.mjs: with --sandbox a stray shared/artifacts gets copied into the sandbox, so run --sandbox refuses, after makeSandbox leaves out/stepper-sandbox behind. Skip the refusal in sandbox mode or remove it from the copy. (single review)
 - 3. minor trial/stepper.mjs: cpSync merges into out/stepper-run/artifacts/shared, mixing earlier runs' screenshots. Clear the destination at run start. (single review)
 - 4. minor trial/stepper.mjs: if cpSync throws in keepArtifacts, removeInstalled() is skipped. Wrap keepArtifacts in try/finally. (single review)
+
+## 09-feature-review-fixes-2 (left for later)
+
+- 1. minor trial/stepper.mjs (keepReports): a symlinked reports/, allure-results or summary is not recorded and run output through it stays. Refuse at start or record the link target. (single review)
+- 2. minor trial/stepper.mjs (summary restore): writeFileSync follows symlinks; if summary/ was deleted, ENOENT skips the remaining restores. lstat before writing and mkdirSync(dirname) before restoring. (single review)
+- 3. minor trial/stepper.mjs: --sandbox still creates out/stepper-sandbox before the shared/artifacts refusal. Check before makeSandbox() or remove the sandbox on refusal. (single review)
