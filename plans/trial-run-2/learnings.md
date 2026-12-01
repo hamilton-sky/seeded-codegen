@@ -6,3 +6,4 @@ ticket number. Never edit or delete another line. Keep it short; a human prunes 
 
 - (01) The new stepper main checks params at plan time in `run` too, so a declared `int` param refuses a float like `amount: 1.5`. Sanity-check a site against the real validator in a `git archive` copy of the checkout: `python stepper/main.py validate --json <wf>...` from inside it.
 - (01) After the fast-forward the stepper checkout shows `?? stepper/sites/db/` (old-layout `.pyc` and `artifacts/stepper.db`); harmless, not a component.
+- (01) `trial/accept-ui.mjs` refusals run before any build, so they are unit-testable with a fake STEPPER_DIR and no Python (see the old-layout case in `src/stepper-mjs.test.ts`); only the old-layout refusal exits 2, the others 1.

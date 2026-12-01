@@ -296,7 +296,10 @@ test("custom actions: <app>_action validates its input, uses click_action and na
 
 const TEMPLATE = join(__dirname, "..", "..", "src", "web", "stepper-site", "resource_actions.py");
 
-/** The datatypes stepper.engine.params.TYPES defines. */
+/**
+ * A copy of the datatype names in the stepper's TYPES, stepper/engine/params.py in the checkout (main 44b0d51),
+ * which is the source of truth: update this set when that file adds or renames a type.
+ */
 const PARAM_TYPES = new Set(["text", "int", "number", "bool", "text_list", "text_or_list", "url", "path", "context_key", "dot_path",
   "selector", "selector_list", "sql", "sql_params", "object", "text_or_object", "list", "json", "steps"]);
 

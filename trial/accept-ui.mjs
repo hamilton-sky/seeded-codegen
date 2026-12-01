@@ -12,7 +12,7 @@
 // app (for example custom/src/server/item.custom.ts), copied into the app before it is generated. Before anything else it refuses to start when STEPPER_DIR already holds a path
 // trial/stepper.mjs would install (poms/<t>/, stepper/sites/<t>/) or the run would write
 // (stepper/sites/shared/artifacts/), and when it lacks the stepper's own http domain (stepper/domains/http/, main
-// 491814f or later).
+// 491814f or later); that last refusal exits 2, as trial/stepper.mjs does.
 // Per target: out/accept-ui/<t>/ is removed and recreated; targets/<t>/custom/ (when present) is copied into
 // out/accept-ui/<t>/app/; `node dist/backend/build.js <spec> out/accept-ui/<t>/app --ui <t>` (a failed generation counts every workflow of the target as failed);
 // `node trial/stepper.mjs run out/accept-ui/<t>/app targets/<t>/workflows/*.json` against STEPPER_DIR (it
@@ -46,9 +46,9 @@ const STEPPER_MS = 60 * 60_000;
 const SHOTS_MS = 15 * 60_000;
 const APP_START_MS = 60_000;
 
-const fail = (message) => {
+const fail = (message, code = 1) => {
   console.error(message);
-  process.exit(1);
+  process.exit(code);
 };
 
 if (!existsSync(cli)) fail(`${cli} is missing: run npm run build first (npm run accept:ui does).`);
@@ -135,7 +135,7 @@ function refuseIfOccupied() {
   if (existsSync(manifest)) fail(`${manifest} records an install that was not removed; run node trial/stepper.mjs remove first`);
   if (!existsSync(join(STEPPER_DIR, "stepper", "domains", "http", "register.py"))) {
     fail(`${STEPPER_DIR} has no stepper/domains/http/register.py: the workflows need the stepper's http domain, so `
-      + "update the checkout to playwright-stepper-framework main 491814f or later");
+      + "update the checkout to playwright-stepper-framework main 491814f or later", 2);
   }
   const paths = [];
   for (const t of names) paths.push(join("poms", t), join("stepper", "sites", t));

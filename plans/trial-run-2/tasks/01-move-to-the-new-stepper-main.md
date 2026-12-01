@@ -1,7 +1,7 @@
 # Move the checkout, the CI pin and the generated site to the new stepper main
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -97,7 +97,8 @@ prints no top-level domain
 
 ## Answer
 
-Work started at b674c101cdc18c31305bcd15730fa9d6a78cb131. Test-only commit: 35b5e81.
+Work started at b674c101cdc18c31305bcd15730fa9d6a78cb131. Test-only commit: 35b5e81. Fix round 1 started at 4926d41;
+its test-only commit: 2800649.
 
 **Built**
 
@@ -185,6 +186,36 @@ Work started at b674c101cdc18c31305bcd15730fa9d6a78cb131. Test-only commit: 35b5
 - The local checkout is at 44b0d51 and CI pins the same commit. Ticket 09 records this commit; do not pull.
 - The stepper checkout shows `?? stepper/sites/db/` (stale, see Decisions). Any check that wants `git status
   --porcelain` empty there will see it; it predates this ticket's code and is not installed by anything here.
+
+**Review fixes** (round 1; all proof below run after the last edit)
+
+1. major, accept-ui's old-layout refusal exited 1. Reproduced first: the new unit case failed with `1 !== 2` at
+   2800649. `trial/accept-ui.mjs`: `fail(message, code = 1)`, and the missing-`stepper/domains/http/register.py`
+   refusal now calls it with 2 (header comment says so); its other refusals keep 1, the spec names only this one.
+   New case in `src/stepper-mjs.test.ts`, "accept-ui refuses an old-layout checkout with exit 2 before it builds
+   anything, naming main 491814f": a fake old-layout STEPPER_DIR (db and http under `stepper/sites/`, no
+   `stepper/domains/`), a recording fake Python; asserts exit 2, the message names `stepper/domains/http/register.py`
+   and "main 491814f or later", no target line printed, no workflow ran, the checkout's tree unchanged,
+   `out/accept-ui/todo/` untouched (same inode and mtime, or still absent), no manifest. Proof:
+   - `node --test dist/stepper-mjs.test.js dist/web/stepper-site.test.js dist/render-golden.test.js
+     dist/phase4-judge.test.js dist/phase4-driver.test.js` -> `# tests 113, # pass 113, # fail 0`.
+   - The acceptance case that failed the review, `node --test --test-name-pattern="refuses it before it builds
+     anything" plans/trial-run-2/acceptance/story_2_...test.mjs` -> `# pass 1, # fail 0`.
+   - `npm run accept:ui --silent` -> `accept:ui: 6 workflows passed, 0 failed, 68 screenshots`, exit 0 (3m49s);
+     afterwards no `out/stepper-installed.json`, stepper checkout status unchanged (`?? stepper/sites/db/` only).
+   - The check block's other commands re-run: `merge-base --is-ancestor` exit 0, `ci-pin-moved`, the sites/http
+     grep exit 1, `no top-level domain`; `src/render-golden.test.json` diff still 5 lines out, 5 in.
+2. minor, `amount` / `page` types: left as they are, noted here. `amount` stays `number` (the reviewer agrees
+   `int` would refuse `inventory_stock.json`'s 1.5). `_execute` still accepting a numeric string "3" is kept on
+   purpose: a `{{name}}` value skips the type check at validate time and arrives as text at run time, so dropping
+   that branch would break a stored-value amount. `page` declared `int` while `_execute` refuses "2": a workflow
+   writing `"page": "2"` validates and then fails at run with `extra.page must be a whole number from 1, got '2'`,
+   a clear message, and no workflow does it. Not changed because the template has no Python test in CI's unit
+   job to prove a logic change against; worth aligning (`int(number.strip())` on a string) when one exists.
+3. minor, `PARAM_TYPES` is a hand copy: its comment in `src/web/stepper-site.test.ts` now names
+   `stepper/engine/params.py` (main 44b0d51) as the source of truth and says to update the set when that file
+   changes. Re-checked by hand: the 19 names match the 19 `DataType(...)` entries in the checkout's TYPES.
+   No live comparison against the checkout: CI's unit job has none.
 
 ## Review findings (round 1, single review)
 
