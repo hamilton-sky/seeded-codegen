@@ -1,7 +1,7 @@
 # Run the twenty cells and write REPORT-phase4.md
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 01, 02, 03, 04, 05
 Test first: no
 Level: 3
@@ -171,3 +171,42 @@ Steps 1 to 3 (the probe, the clean start and the driver run) were done by the co
   - not use `amount` as its counter example.
 - `trial/phase4/run-seeded.mjs` should show the model `hooks.ts` (`Change`, `HookContext`) with the stub.
 - "Fits the stack" could check that pages import panel-frame-ui's components.
+
+## Review findings (round 1, floor guard)
+
+floor guard: the diff weakens the bar instead of meeting it
+suppress: trial/results-phase4/artifacts/plain-haiku-blog/src/web/api.ts: // eslint-disable-next-line react-hooks/exhaustive-deps
+empty-catch: trial/results-phase4/artifacts/plain-haiku-books/src/web/index.html: } catch (e) {}
+empty-catch: trial/results-phase4/artifacts/plain-haiku-contacts/src/web/index.html: } catch (e) {}
+empty-catch: trial/results-phase4/artifacts/plain-haiku-inventory/src/web/index.html: } catch (e) {}
+config: trial/results-phase4/artifacts/plain-haiku-blog/tsconfig.json
+config: trial/results-phase4/artifacts/plain-haiku-blog/tsconfig.web.json
+config: trial/results-phase4/artifacts/plain-haiku-books/tsconfig.json
+config: trial/results-phase4/artifacts/plain-haiku-books/tsconfig.web.json
+config: trial/results-phase4/artifacts/plain-haiku-contacts/tsconfig.json
+config: trial/results-phase4/artifacts/plain-haiku-contacts/tsconfig.web.json
+config: trial/results-phase4/artifacts/plain-haiku-inventory/tsconfig.json
+config: trial/results-phase4/artifacts/plain-haiku-inventory/tsconfig.web.json
+config: trial/results-phase4/artifacts/plain-haiku-todo/tsconfig.json
+config: trial/results-phase4/artifacts/plain-haiku-todo/tsconfig.web.json
+config: trial/results-phase4/artifacts/plain-opus-blog/tsconfig.json
+config: trial/results-phase4/artifacts/plain-opus-blog/tsconfig.web.json
+config: trial/results-phase4/artifacts/plain-opus-books/tsconfig.json
+config: trial/results-phase4/artifacts/plain-opus-books/tsconfig.web.json
+config: trial/results-phase4/artifacts/plain-opus-contacts/tsconfig.json
+config: trial/results-phase4/artifacts/plain-opus-contacts/tsconfig.web.json
+config: trial/results-phase4/artifacts/plain-opus-inventory/tsconfig.json
+config: trial/results-phase4/artifacts/plain-opus-inventory/tsconfig.web.json
+config: trial/results-phase4/artifacts/plain-opus-todo/tsconfig.json
+config: trial/results-phase4/artifacts/plain-opus-todo/tsconfig.web.json
+config: config: trial/results-phase4/artifacts/plain-haiku-blog/package.json
+config: config: trial/results-phase4/artifacts/plain-haiku-books/package.json
+config: config: trial/results-phase4/artifacts/plain-haiku-contacts/package.json
+config: config: trial/results-phase4/artifacts/plain-haiku-inventory/package.json
+config: config: trial/results-phase4/artifacts/plain-haiku-todo/package.json
+config: config: trial/results-phase4/artifacts/plain-opus-blog/package.json
+config: config: trial/results-phase4/artifacts/plain-opus-books/package.json
+config: config: trial/results-phase4/artifacts/plain-opus-contacts/package.json
+config: config: trial/results-phase4/artifacts/plain-opus-inventory/package.json
+config: config: trial/results-phase4/artifacts/plain-opus-todo/package.json
+if a finding is intended, the ticket needs a line like: Floor: allow <category>
