@@ -5,3 +5,4 @@ trap, a quirk of the environment. Append one or two lines, newest last, tagged w
 ticket number. Never edit or delete another line. Keep it short; a human prunes it.
 
 - (02) Never name a local `exports` in `src/**/*.ts`: the project compiles to CommonJS and it shadows the module object (`Cannot access 'exports' before initialization` at run time, tsc says nothing).
+- (02) A `Test first` commit counts only if every non-plan path in it, and in its whole diff from base, matches `*.test.*`/`tests/`: keep test data as `*.test.json`, never under `src/fixtures/`.

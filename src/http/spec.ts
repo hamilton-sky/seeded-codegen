@@ -47,9 +47,18 @@ export type Resource = {
   /** When set, list takes limit/offset and returns {items, total}; otherwise list returns an array. */
   paginate?: { defaultLimit: number; maxLimit: number };
   counters: Counter[];
+  /** House stack only: the hooks src/server/<kebab>.custom.ts exports and the router calls. */
+  hooks?: HookName[];
+  /** House stack only: POST /<path>/:id/<name>, handled by src/server/<kebab>.custom.ts. */
+  actions?: CustomAction[];
 };
 
 export type ApiSpec = { resources: Resource[] };
+
+export type HookName = "beforeCreate" | "afterCreate" | "beforeUpdate" | "afterUpdate" | "beforeDelete";
+/** A custom action: `name` matches ^[a-z][a-z0-9-]*$; `label` is the button text. */
+export type CustomAction = { name: string; label?: string };
+export const HOOK_NAMES: readonly HookName[] = ["beforeCreate", "afterCreate", "beforeUpdate", "afterUpdate", "beforeDelete"];
 
 const fieldSchema = {
   type: "object",
@@ -183,6 +192,85 @@ export function validateApiSpec(spec: ApiSpec): string[] {
       if (actions.has(c.action)) errors.push(`${r.name}: counter action "${c.action}" is declared twice.`);
       actions.add(c.action);
     }
+  }
+  return errors;
+}
+
+/** The custom file's export for an action: its name in camel case, `mark-done` -> `markDone`. */
+export const actionExportName = (name: string): string => name.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+
+/** Words an exported function cannot be named in an ES module. */
+const RESERVED = new Set(
+  ("break case catch class const continue debugger default delete do else enum export extends false finally for function if import in " +
+    "instanceof new null return super switch this throw true try typeof var void while with yield let static implements interface package " +
+    "private protected public await arguments eval").split(" "),
+);
+
+/**
+ * validateApiSpec plus the house stack's checks of `hooks` and `actions`, which validateApiSpec ignores. Called
+ * only by src/backend/build.ts, so the v2 generator and the seeded trial behave as before. Messages are written for
+ * the model to read and fix. Tolerates hooks/actions of the wrong shape (a message, never a crash).
+ */
+export function validateHouseSpec(spec: ApiSpec): string[] {
+  const errors = validateApiSpec(spec);
+  for (const r of spec.resources) {
+    const raw = r as unknown as { hooks?: unknown; actions?: unknown };
+    const hooks: unknown[] = raw.hooks === undefined ? [] : Array.isArray(raw.hooks) ? raw.hooks : (errors.push(`${r.name}: hooks must be an array of hook names.`), []);
+    const actions: unknown[] = raw.actions === undefined ? [] : Array.isArray(raw.actions) ? raw.actions : (errors.push(`${r.name}: actions must be an array of { name, label? }.`), []);
+
+    const seenHooks = new Set<string>();
+    const canUpdate = r.operations.includes("update") || r.operations.includes("replace") || r.counters.length > 0;
+    for (const h of hooks) {
+      if (typeof h !== "string" || !(HOOK_NAMES as readonly string[]).includes(h)) {
+        errors.push(`${r.name}: hook ${JSON.stringify(h)} is not a hook. Hooks: ${HOOK_NAMES.join(", ")}.`);
+        continue;
+      }
+      if (seenHooks.has(h)) {
+        errors.push(`${r.name}: hook "${h}" is listed twice.`);
+        continue;
+      }
+      seenHooks.add(h);
+      if ((h === "beforeUpdate" || h === "afterUpdate") && !canUpdate)
+        errors.push(`${r.name}: hook "${h}" would never run: the resource has no "update" or "replace" operation and no counter.`);
+      if (h === "beforeDelete" && !r.operations.includes("delete")) errors.push(`${r.name}: hook "${h}" would never run: the resource has no "delete" operation.`);
+    }
+
+    // The routes an action's POST /<path>/:id/<name> must not shadow.
+    const routes = new Map<string, string>();
+    for (const c of r.counters) routes.set(c.action, `the counter route POST /${r.path}/:id/${c.action}`);
+    for (const child of spec.resources)
+      for (const ref of child.refs) if (ref.resource === r.name && ref.nestedList) routes.set(child.path, `the nested list route GET /${r.path}/:id/${child.path}`);
+    const names = new Set<string>();
+    const exportNames = new Map<string, string>();
+    actions.forEach((a, i) => {
+      if (typeof a !== "object" || a === null || Array.isArray(a) || typeof (a as { name?: unknown }).name !== "string") {
+        errors.push(`${r.name}: actions[${i}] must be an object with a string "name" (and an optional string "label").`);
+        return;
+      }
+      const { name, label } = a as { name: string; label?: unknown };
+      if (label !== undefined && typeof label !== "string") errors.push(`${r.name}: action "${name}": label must be a string.`);
+      if (!/^[a-z][a-z0-9-]*$/.test(name)) {
+        errors.push(`${r.name}: action name ${JSON.stringify(name)} must match ^[a-z][a-z0-9-]*$ (lower-case letters, digits and dashes, starting with a letter).`);
+        return;
+      }
+      if (names.has(name)) {
+        errors.push(`${r.name}: action "${name}" is declared twice.`);
+        return;
+      }
+      names.add(name);
+      const route = routes.get(name);
+      if (route) errors.push(`${r.name}: action "${name}" clashes with ${route}; rename the action.`);
+      const exported = actionExportName(name);
+      if (!/^[a-z][A-Za-z0-9]*$/.test(exported)) {
+        errors.push(`${r.name}: action name ${JSON.stringify(name)} has no function name: use single dashes between words and no dash at the end.`);
+        return;
+      }
+      if ((HOOK_NAMES as readonly string[]).includes(exported)) errors.push(`${r.name}: action "${name}" would be exported as ${exported}, which is a hook name; rename the action.`);
+      else if (RESERVED.has(exported)) errors.push(`${r.name}: action "${name}" would be exported as ${exported}, which is a reserved word; rename the action.`);
+      const other = exportNames.get(exported);
+      if (other !== undefined) errors.push(`${r.name}: actions "${other}" and "${name}" would both be exported as ${exported}; rename one.`);
+      else exportNames.set(exported, name);
+    });
   }
   return errors;
 }

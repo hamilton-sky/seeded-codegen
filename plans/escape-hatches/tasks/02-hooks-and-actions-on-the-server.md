@@ -1,7 +1,7 @@
 # Add hooks and custom actions to the spec, the router, the runtime and the stubs
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -87,12 +87,16 @@ needs network
 
 ## Answer
 
-Work started at `23f1cce34685364514ad61b7324c7c33e9cbdf50`; the test-only commit is `f794c56`
-(`test(escape-hatches): 02 failing test`: at it, `npm run build` fails on the missing `validateHouseSpec`,
-`HOOK_NAMES`, `actionExportName`, `./render-custom` and the `hooks`/`actions` fields).
+Work started at `23f1cce34685364514ad61b7324c7c33e9cbdf50` (round 2 at `52a45cf9ef503adeb8e34314bb0306de471f1de9`).
+Commit order after the round 2 recovery: `76825de` backs out round 1 (every file outside the plan folder back to
+`23f1cce`); `fb5e2a4` (`test(escape-hatches): 02 failing test`) adds only test files (the `*.test.ts` files and
+`src/render-golden.test.json`; `git diff --name-only 23f1cce fb5e2a4` lists nothing else outside `plans/`); at it
+`npm run build` exits 2 on the missing `validateHouseSpec`, `HOOK_NAMES`, `actionExportName` and the
+`hooks`/`actions` fields; the next commit restores the production files from `2c81b28`. The round 1 commits
+`f794c56` and `2c81b28` stay in history.
 
 **Built**:
-- `src/render-golden.test.ts` + `src/fixtures/render-golden.json` (new, first): sha256 of every file `renderBackend`
+- `src/render-golden.test.ts` + `src/render-golden.test.json` (new, first): sha256 of every file `renderBackend`
   and `renderWeb(model, <stem>)` return for the five example specs, plus the schema hash, captured from the code
   at `23f1cce` before any other change. Fails naming each path whose hash moved, that is new, or that is gone.
 - `src/http/spec.ts`: `HookName`, `CustomAction`, `HOOK_NAMES`, optional `hooks`/`actions` on the `Resource` type,
@@ -117,8 +121,8 @@ Work started at `23f1cce34685364514ad61b7324c7c33e9cbdf50`; the test-only commit
 **Proof**:
 - Unit tests: `npm run build --silent && node --test "dist/**/*.test.js"` -> `# tests 243`, `# pass 243`,
   `# fail 0` (run once because it is this ticket's check block; the conductor's gate is still the one that counts).
-  The golden test is unchanged since `f794c56`: `git diff --quiet f794c56 -- src/render-golden.test.ts
-  src/fixtures/render-golden.json` exits 0. Every § Edge cases row marked 02 that is about validation has a case
+  The golden test is unchanged since its first commit `fb5e2a4`: `git diff --quiet fb5e2a4 -- src/render-golden.test.ts
+  src/render-golden.test.json` exits 0 (round 2 run: 243 pass, 0 fail; schema hash and generator check re-run, same output). Every § Edge cases row marked 02 that is about validation has a case
   in `spec.test.ts` (unknown/duplicate/never-run hook; action clashing with a counter, a nestedList path, another
   action, a hook export; not arrays) and the CLI side in `build.test.ts` (exit 2, one `- ` line per problem, no
   folder). Router text tests cover each hook point (create, PATCH, PUT, counter, delete with and without
@@ -163,6 +167,13 @@ Work started at `23f1cce34685364514ad61b7324c7c33e9cbdf50`; the test-only commit
   names, now fails `src/render-golden.test.ts`. Ticket 04 must update `src/render-golden.test.json` (new; moved from `src/fixtures/render-golden.json` in the repair) for exactly
   those four web paths (per spec) and nothing else.
 
+**Review fixes**:
+- Round 1, test first: the golden data moved from `src/fixtures/render-golden.json` to `src/render-golden.test.json`
+  (byte-identical content; the test's path and header comment point at it), and the commit order was recovered
+  without rewriting history: back-out commit, then the test-only commit `fb5e2a4`, then the code restored with
+  `git checkout 2c81b28 -- <paths>`. The test and production file contents are otherwise identical to round 1.
+  Not a literal `git mv`: the file was removed in the back-out and re-added at the new path in `fb5e2a4`, because a
+  rename inside the test commit would also list the old non-test path and disqualify it.
 
 ## Review findings (round 1, test first)
 

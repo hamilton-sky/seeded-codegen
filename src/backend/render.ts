@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiModel } from "../http/generate";
 import { kebab } from "./names";
+import { declaresCustom } from "./render-custom";
 import { renderDrizzle, renderSchemaIndex } from "./render-drizzle";
 import { renderApp, renderRouter } from "./render-express";
 import { renderTests } from "./render-tests";
@@ -74,6 +75,11 @@ export function renderBackend(model: ApiModel): Map<string, string> {
     const path = `${DB_RUNTIME.has(f) ? "src/db" : "src/server"}/${f}`;
     if (files.has(path)) throw new Error(`backend-runtime/${f} would overwrite the generated ${path}`);
     files.set(path, readFileSync(join(RUNTIME_DIR, f), "utf8"));
+  }
+  // The hooks runtime only when something uses it, so an app without hooks or actions is what it was before.
+  if (model.resources.some(declaresCustom)) {
+    if (files.has("src/server/hooks.ts")) throw new Error("backend-runtime/optional/hooks.ts would overwrite the generated src/server/hooks.ts");
+    files.set("src/server/hooks.ts", readFileSync(join(RUNTIME_DIR, "optional", "hooks.ts"), "utf8"));
   }
   return files;
 }
