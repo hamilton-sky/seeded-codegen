@@ -70,12 +70,12 @@ process.exitCode = r.exit ?? 0;
   return { path: file, calls };
 }
 
-interface Step { exit: number; stdout?: string; stderr?: string; stubs?: string[]; ghosts?: string[]; hang?: boolean }
+interface Step { exit: number; stdout?: string; stderr?: string; stubs?: string[]; ghosts?: string[]; hang?: boolean; http?: boolean }
 interface Build { argv: string[]; cwd: string; spec: any; custom: Record<string, string> }
 
 /**
  * A fake `node <PHASE4_BUILD> <spec> <app> --ui <name>`: follows steps[i] and records each call. `ghosts` are printed as
- * `wrote stub:` lines with no file left behind; `hang` never exits.
+ * `wrote stub:` lines with no file left behind; `hang` never exits; `http` writes src/server/http.ts exporting HttpError.
  */
 function fakeBuild(steps: Step[]): { path: string; calls: () => Build[]; stubText: (p: string) => string } {
   const dir = temp("p4-seeded-build-");
@@ -112,6 +112,10 @@ if (step.exit === 0 || step.exit === 3) {
     console.log('wrote stub: ' + s);
   }
   for (const s of step.ghosts || []) console.log('wrote stub: ' + s);
+  if (step.http) {
+    fs.mkdirSync(server, { recursive: true });
+    fs.writeFileSync(path.join(server, 'http.ts'), 'export class HttpError extends Error {}\\n');
+  }
 }
 if (step.stdout) console.log(step.stdout);
 if (step.stderr) console.error(step.stderr);
@@ -472,4 +476,29 @@ test("a stub the generator printed but did not leave is named in reason and not 
   assert.equal(only.claude.calls().length, 1, "no stub left to send, so no custom-file call");
   assert.equal(only.run.status, "ok");
   assert.match(only.run.reason, /gone\.custom\.ts/);
+});
+
+test("the custom-file and gate prompts say where HttpError is imported from when the generated app exports it", LONG, async () => {
+  const hint = 'import { HttpError } from "./http.ts"';
+  const x = await seeded({
+    target: "inventory",
+    responses: [
+      { json: cliJson({ structured: inventorySpec(), session: "s1" }) },
+      { json: cliJson({ structured: files([{ path: STUB, content: "// v1\n" }]), session: "s2" }) },
+      { json: cliJson({ structured: files([{ path: STUB, content: "// v2\n" }]), session: "s3" }) },
+    ],
+    steps: [{ exit: 0, stubs: [STUB], http: true }, { exit: 3, stderr: "GATE FAILED (tsc):\nCannot find module './errors.ts'" }, { exit: 0 }],
+  });
+  const calls = x.claude.calls();
+  assert.equal(calls.length, 3);
+  assert.ok(!(calls[0]!.prompt ?? "").includes(hint), "the spec prompt does not need it");
+  assert.ok((calls[1]!.prompt ?? "").includes(hint), "the custom-file prompt names the import");
+  assert.ok((calls[2]!.prompt ?? "").includes(hint), "the gate prompt names it again");
+  assert.equal(x.run.status, "ok");
+  const without = await seeded({
+    target: "inventory",
+    responses: [{ json: cliJson({ structured: inventorySpec(), session: "s1" }) }, { json: cliJson({ structured: files([{ path: STUB, content: "// v1\n" }]), session: "s2" }) }],
+    steps: [{ exit: 0, stubs: [STUB] }, { exit: 0 }],
+  });
+  assert.ok(!(without.claude.calls()[1]!.prompt ?? "").includes(hint), "no hint when the app has no such export");
 });
