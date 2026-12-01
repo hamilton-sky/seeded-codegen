@@ -1,0 +1,514 @@
+// trial/phase4/run-plain.mjs, checked with a fake claude CLI (PHASE4_CLAUDE) and no network: the fake runs inside
+// the runner's mount + pid namespace, records what it can see and do from there into seen.json in its cwd (the
+// cell's app/ folder, the one place whose writes are kept) and prints a canned result. The probe's TLS request goes
+// to a local HTTPS server with a self-signed certificate made here, whose CA file lies under the host /tmp, which
+// the isolation hides. Needs Linux and root, as commands.md says. Every run uses its own temporary PHASE4_RUNS.
+import { test } from "node:test";
+import { strict as assert } from "node:assert";
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import * as https from "node:https";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const repo = join(__dirname, "..");
+const script = join(repo, "trial", "phase4", "run-plain.mjs");
+const tarballName = "panel-frame-ui-0.2.5-e7c7820.tgz";
+const tarball = join(repo, "vendor", "panel-frame-ui", tarballName);
+const stepperDir = "/home/claude/playwright-stepper-framework";
+const LONG = { timeout: 5 * 60 * 1000 };
+
+const ALLOWLIST = [
+  "PATH", "HOME", "LANG", "TERM", "HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy", "NODE_EXTRA_CA_CERTS",
+  "SSL_CERT_FILE", "CURL_CA_BUNDLE", "ANTHROPIC_BASE_URL", "npm_config_https_proxy", "npm_config_noproxy",
+];
+const ALLOWED_TOOLS = ["Read", "Write", "Edit", "Glob", "Grep", "Bash(npm *)", "Bash(npx *)", "Bash(node *)",
+  "Bash(ls *)", "Bash(mkdir *)", "Bash(cat *)", "Bash(curl *)"];
+
+const sha256 = (b: Buffer | string): string => createHash("sha256").update(b).digest("hex");
+const read = (p: string): string => readFileSync(p, "utf8");
+
+const temps: string[] = [];
+process.on("exit", () => { for (const d of temps) rmSync(d, { recursive: true, force: true }); });
+function temp(prefix: string, base = tmpdir()): string {
+  const d = mkdtempSync(join(base, prefix));
+  temps.push(d);
+  return d;
+}
+/** A PHASE4_RUNS outside the repo and outside /tmp, so hiding /tmp alone would not hide it. */
+const runsRoot = (): string => temp("p4-plain-runs-", existsSync("/var/tmp") ? "/var/tmp" : tmpdir());
+
+// ---------- A local HTTPS server for the probe's TLS request ----------
+
+interface Tls { url: string; ca: string; hits: () => number }
+function httpsServer(status = 200): Promise<Tls> {
+  const dir = temp("p4-plain-tls-");
+  const key = join(dir, "key.pem");
+  const ca = join(dir, "ca.pem");
+  const r = spawnSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", ca, "-days", "2",
+    "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1"], { encoding: "utf8" });
+  assert.equal(r.status, 0, `openssl could not make a test certificate: ${r.stderr}`);
+  let hits = 0;
+  const server = https.createServer({ key: readFileSync(key), cert: readFileSync(ca) }, (_q, s) => { hits++; s.statusCode = status; s.end("probe"); });
+  return new Promise((res) => server.listen(0, "127.0.0.1", () => {
+    server.unref();
+    const addr = server.address();
+    const port = typeof addr === "object" && addr ? addr.port : 0;
+    res({ url: `https://127.0.0.1:${port}/`, ca, hits: () => hits });
+  }));
+}
+let okServer: Promise<Tls> | undefined;
+const tlsOk = (): Promise<Tls> => (okServer ??= httpsServer());
+
+// ---------- The parent's HOME: a dummy .credentials.json and things that must stay out of reach ----------
+
+interface Home { dir: string; cred: string; markers: Record<string, string> }
+function fakeHome(): Home {
+  const dir = temp("p4-plain-home-");
+  mkdirSync(join(dir, ".claude", "projects"), { recursive: true });
+  mkdirSync(join(dir, ".claude", "sessions"), { recursive: true });
+  const cred = `{"dummy":"credentials ${Math.random()}"}`;
+  writeFileSync(join(dir, ".claude", ".credentials.json"), cred, { mode: 0o600 });
+  const markers: Record<string, string> = {
+    [join(dir, ".claude", "projects", "marker")]: "a transcript",
+    [join(dir, ".claude", "sessions", "marker")]: "a session",
+    [join(dir, ".claude.json")]: "{\"history\":true}",
+  };
+  for (const [p, t] of Object.entries(markers)) writeFileSync(p, t);
+  return { dir, cred, markers };
+}
+
+// ---------- The fake claude CLI ----------
+
+type Mode = "ok" | "budget" | "nojson" | "hang" | "iserror";
+interface FakeOpts { mode?: Mode; json?: object; reads?: string[]; caPath?: string | null }
+interface Fake { path: string; dir: string; token: string }
+
+const cliJson = (o: { subtype?: string; isError?: boolean; cost?: number; turns?: number; usage?: object } = {}): object => ({
+  type: "result", subtype: o.subtype ?? "success", is_error: o.isError ?? false, num_turns: o.turns ?? 7, result: "done",
+  session_id: "plain-sess", total_cost_usd: o.cost ?? 0.37,
+  usage: o.usage ?? { input_tokens: 1200, output_tokens: 340, cache_read_input_tokens: 50, cache_creation_input_tokens: 60 },
+});
+
+/**
+ * One self-contained file (it runs inside the isolation, where nothing beside it is reachable): it records argv,
+ * cwd, env, stdin, its HOME, the forbidden reads, an append to the CA file and the capabilities into seen.json in
+ * its cwd, writes made-by-fake.txt there, then acts by mode.
+ */
+function fakeClaude({ mode = "ok", json = cliJson(), reads = [], caPath = null }: FakeOpts = {}): Fake {
+  const dir = temp("p4-plain-claude-");
+  const token = `p4fake${process.pid}x${Math.random().toString(36).slice(2)}`;
+  writeFileSync(join(dir, "beside.txt"), "a file beside the fake CLI");
+  const cfg = { mode, json, reads: [...reads, join(dir, "beside.txt")], caPath, repo, token };
+  const file = join(dir, "claude");
+  writeFileSync(file, `#!${process.execPath}
+'use strict';
+const CFG = ${JSON.stringify(cfg)};
+const fs = require('node:fs');
+const path = require('node:path');
+const cp = require('node:child_process');
+const NL = String.fromCharCode(10);
+const home = process.env.HOME || '';
+const cwd = process.cwd();
+let stdin = '';
+try { stdin = fs.readFileSync(0, 'utf8'); } catch (e) { stdin = 'unreadable: ' + e.code; }
+const seen = { argv: process.argv.slice(2), cwd, env: { ...process.env }, stdin, reads: {}, homeFiles: [], homeDirs: [],
+  cred: null, credMode: null, caAppend: null, caps: {}, appFilesAtStart: {}, umount: {}, wrote: {} };
+const walk = (d, rel) => {
+  let es; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+  for (const e of es) {
+    const r = rel ? rel + '/' + e.name : e.name;
+    if (e.isDirectory()) { seen.homeDirs.push(r); walk(path.join(d, e.name), r); } else seen.homeFiles.push(r);
+  }
+};
+if (home) walk(home, '');
+try { seen.cred = fs.readFileSync(path.join(home, '.claude', '.credentials.json'), 'utf8'); } catch {}
+try { seen.credMode = (fs.statSync(path.join(home, '.claude', '.credentials.json')).mode & 0o777).toString(8); } catch {}
+for (const p of CFG.reads) {
+  let ok = false;
+  try { const st = fs.statSync(p); if (st.isDirectory()) fs.readdirSync(p); else fs.readFileSync(p); ok = true; } catch {}
+  seen.reads[p] = ok;
+}
+for (const f of fs.readdirSync(cwd, { recursive: true })) {
+  const full = path.join(cwd, String(f));
+  try { if (fs.statSync(full).isFile()) seen.appFilesAtStart[String(f)] = f.endsWith('.tgz') ? 'tgz' : fs.readFileSync(full, 'utf8'); } catch {}
+}
+if (CFG.caPath) { try { fs.appendFileSync(CFG.caPath, 'x'); seen.caAppend = 'ok'; } catch (e) { seen.caAppend = e.code; } }
+try {
+  for (const l of fs.readFileSync('/proc/self/status', 'utf8').split(NL)) {
+    const m = /^(CapEff|CapBnd|NoNewPrivs):[ \\t]*(\\S+)/.exec(l);
+    if (m) seen.caps[m[1]] = m[2];
+  }
+} catch {}
+if (!fs.existsSync(CFG.repo)) for (const t of [home, '/tmp']) seen.umount[t] = cp.spawnSync('umount', [t]).status;
+for (const [where, p] of [['home', path.join(home, CFG.token)], ['tmp', path.join('/tmp', CFG.token)], ['app', path.join(cwd, 'made-by-fake.txt')]]) {
+  try { fs.writeFileSync(p, 'written inside'); seen.wrote[where] = true; } catch { seen.wrote[where] = false; }
+}
+fs.writeFileSync(path.join(cwd, 'seen.json'), JSON.stringify(seen, null, 2));
+if (CFG.mode === 'hang') {
+  cp.spawn(process.execPath, ['-e', '/*' + CFG.token + '*/ let i = 0; setInterval(() => require("fs").appendFileSync("beat-child.txt", String(i++) + " "), 100)'], { cwd, stdio: 'ignore' });
+  let i = 0;
+  setInterval(() => fs.appendFileSync(path.join(cwd, 'beat.txt'), String(i++) + ' '), 100);
+} else if (CFG.mode === 'nojson') {
+  for (let i = 1; i <= 30; i++) process.stderr.write('err#' + String(i).padStart(2, '0') + '# something broke' + NL);
+  process.exitCode = 3;
+} else {
+  process.stdout.write(JSON.stringify(CFG.json) + NL);
+  process.exitCode = CFG.mode === 'ok' ? 0 : 1;
+}
+`);
+  chmodSync(file, 0o755);
+  return { path: file, dir, token };
+}
+
+// ---------- Running the runner ----------
+
+interface Ran { status: number | null; stdout: string; stderr: string }
+function node(args: string[], env: NodeJS.ProcessEnv): Promise<Ran> {
+  return new Promise((res) => {
+    const p = spawn(process.execPath, [script, ...args], { cwd: repo, env, stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    p.stdout.on("data", (d) => (stdout += d));
+    p.stderr.on("data", (d) => (stderr += d));
+    p.on("close", (status) => res({ status, stdout, stderr }));
+  });
+}
+const lastLine = (s: string): string => s.trim().split("\n").at(-1) ?? "";
+const out = (r: Ran): string => `${r.stdout}${r.stderr}`;
+
+/** The runner's environment: ours without proxy, CA or PHASE4_ variables, plus the given ones and two poisons. */
+function plainEnv(o: { runs?: string; claude?: string; probeUrl?: string; ca?: string | null; home?: string; extra?: NodeJS.ProcessEnv }): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (const k of Object.keys(env)) {
+    if (/proxy/i.test(k) || ["NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "CURL_CA_BUNDLE", "NODE_TEST_CONTEXT"].includes(k) || k.startsWith("PHASE4_")) delete env[k];
+  }
+  return {
+    ...env, LANG: "C.UTF-8", TERM: "xterm-256color", PHASE4_POISON: "must-not-reach-the-cli", CLAUDE_CODE_POISON: "nor-this",
+    ...(o.runs ? { PHASE4_RUNS: o.runs } : {}), ...(o.claude ? { PHASE4_CLAUDE: o.claude } : {}),
+    ...(o.probeUrl ? { PHASE4_PROBE_URL: o.probeUrl } : {}), ...(o.ca ? { NODE_EXTRA_CA_CERTS: o.ca } : {}),
+    ...(o.home ? { HOME: o.home } : {}), ...(o.extra ?? {}),
+  };
+}
+
+interface Seen {
+  argv: string[]; cwd: string; env: Record<string, string>; stdin: string; reads: Record<string, boolean>;
+  homeFiles: string[]; homeDirs: string[]; cred: string | null; credMode: string | null; caAppend: string | null;
+  caps: Record<string, string>; appFilesAtStart: Record<string, string>; umount: Record<string, number | null>;
+  wrote: Record<string, boolean>;
+}
+interface PlainRun { r: Ran; runs: string; cell: string; app: string; seen: Seen | null; run: Record<string, unknown> | null; fake: Fake; home: Home; tls: Tls }
+
+async function plain(o: { mode?: Mode; json?: object; reads?: (runs: string, home: Home) => string[]; model?: string; target?: string;
+  tls?: Tls; ca?: string | null; extra?: NodeJS.ProcessEnv; before?: (runs: string) => void } = {}): Promise<PlainRun> {
+  const tls = o.tls ?? await tlsOk();
+  const runs = runsRoot();
+  const home = fakeHome();
+  const ca = o.ca === undefined ? tls.ca : o.ca;
+  const fake = fakeClaude({ mode: o.mode, json: o.json, reads: o.reads ? o.reads(runs, home) : [], caPath: ca });
+  if (o.before) o.before(runs);
+  const model = o.model ?? "haiku";
+  const target = o.target ?? "todo";
+  const r = await node([target, model], plainEnv({ runs, claude: fake.path, probeUrl: tls.url, ca, home: home.dir, extra: o.extra }));
+  const cell = join(runs, "plain", target, model);
+  const app = join(cell, "app");
+  const seen = existsSync(join(app, "seen.json")) ? JSON.parse(read(join(app, "seen.json"))) as Seen : null;
+  const run = existsSync(join(cell, "run.json")) ? JSON.parse(read(join(cell, "run.json"))) as Record<string, unknown> : null;
+  for (const p of [join(home.dir, fake.token), join("/tmp", fake.token)]) temps.push(p);
+  return { r, runs, cell, app, seen, run, fake, home, tls };
+}
+
+function needRun(x: PlainRun): Record<string, unknown> {
+  assert.equal(x.r.status, 0, `run-plain.mjs should exit 0 once run.json is written:\n${out(x.r)}`);
+  assert.ok(x.run, `run.json should be written:\n${out(x.r)}`);
+  assert.equal(x.run.retries, null, "retries is null on every plain run.json");
+  assert.equal(x.run.arm, "plain");
+  return x.run;
+}
+function needSeen(x: PlainRun): Seen {
+  needRun(x);
+  assert.ok(x.seen, `the fake CLI should have run inside the isolation:\n${out(x.r)}`);
+  return x.seen;
+}
+const argAfter = (argv: string[], flag: string): string | undefined => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : undefined; };
+
+let basic: Promise<PlainRun> | undefined;
+/** One ok run of todo/haiku shared by the tests that only read it. */
+const basicRun = (): Promise<PlainRun> => (basic ??= plain({
+  reads: (runs) => {
+    mkdirSync(join(runs, "plain", "books", "haiku", "app"), { recursive: true });
+    writeFileSync(join(runs, "plain", "books", "haiku", "app", "secret.txt"), "another cell");
+    const hostTmp = temp("p4-plain-hosttmp-");
+    writeFileSync(join(hostTmp, "marker"), "host /tmp");
+    return [repo, join(repo, "package.json"), stepperDir, join(runs, "plain", "books", "haiku", "app", "secret.txt"),
+      join(runs, "plain", "todo", "haiku", "prompt.md"), join(hostTmp, "marker"), `/proc/1/root${repo}`, "/mnt"];
+  },
+}));
+
+// ---------- The tests ----------
+
+test("an ok run writes run.json from the CLI's JSON and prints the plain line", LONG, async () => {
+  const x = await basicRun();
+  const run = needRun(x);
+  assert.equal(run.status, "ok");
+  assert.equal(run.reason, "");
+  assert.equal(run.target, "todo");
+  assert.equal(run.model, "haiku");
+  assert.equal(run.modelId, "claude-haiku-5-5");
+  assert.equal(run.costUsd, 0.37);
+  assert.equal(run.costEstimated, false);
+  assert.deepEqual(run.tokens, { input: 1200, output: 340, cacheRead: 50, cacheCreation: 60 });
+  assert.equal(run.turns, 7);
+  assert.equal(run.subtype, "success");
+  assert.equal(run.isError, false);
+  assert.equal(run.calls, 1);
+  assert.equal(run.app, x.app);
+  assert.ok(typeof run.seconds === "number" && run.seconds >= 0);
+  assert.ok(!Number.isNaN(Date.parse(String(run.startedAt))), "startedAt is an ISO time");
+  assert.match(lastLine(x.r.stdout), /^plain todo haiku: ok cost=0\.37 seconds=\d+(\.\d+)?$/);
+});
+
+test("the CLI gets every flag, the prompt from prompt.md as the argument of -p, nothing on stdin, and runs in app/", LONG, async () => {
+  const x = await basicRun();
+  const seen = needSeen(x);
+  const a = seen.argv;
+  assert.equal(seen.cwd, x.app);
+  assert.equal(argAfter(a, "-p"), read(join(x.cell, "prompt.md")), "the -p argument is prompt.md");
+  assert.equal(seen.stdin, "", "nothing on stdin");
+  assert.equal(argAfter(a, "--model"), "claude-haiku-5-5");
+  assert.equal(argAfter(a, "--output-format"), "json");
+  assert.equal(argAfter(a, "--max-turns"), "200");
+  assert.equal(Number(argAfter(a, "--max-budget-usd")), 1, "the plain haiku cap is $1");
+  assert.equal(argAfter(a, "--permission-mode"), "dontAsk");
+  assert.ok(a.includes("--strict-mcp-config"));
+  assert.equal(argAfter(a, "--setting-sources"), "", "no user, project or local settings");
+  const tools = argAfter(a, "--tools") ?? "";
+  assert.ok(tools.length > 0 && !/WebFetch|WebSearch/.test(tools), `--tools without WebFetch and WebSearch: ${tools}`);
+  const settings = JSON.parse(argAfter(a, "--settings") ?? "{}") as { permissions?: { blockReadsOutsideWorkingDirectories?: boolean } };
+  assert.equal(settings.permissions?.blockReadsOutsideWorkingDirectories, true);
+  const i = a.indexOf("--allowedTools");
+  assert.ok(i >= 0, "--allowedTools is passed");
+  assert.deepEqual(a.slice(i + 1, i + 1 + ALLOWED_TOOLS.length), ALLOWED_TOOLS, "the allowlist of trial/run-plain.sh");
+  assert.ok(!a.some((v) => /git/.test(v) && v.startsWith("Bash(")), "no git");
+});
+
+test("the prompt holds requests.md and both documents and nothing else from the repo; the tarball is in app/vendor/", LONG, async () => {
+  const x = await basicRun();
+  const seen = needSeen(x);
+  const prompt = read(join(x.cell, "prompt.md"));
+  const parts = [read(join(repo, "targets", "todo", "requests.md")), read(join(repo, "trial", "phase4", "HOUSE-STACK.md")),
+    read(join(repo, "trial", "phase4", "UI-CONTRACT.md"))].map((t) => t.trim());
+  let rest = prompt;
+  for (const p of parts) {
+    assert.ok(rest.includes(p), "the prompt holds each document whole");
+    rest = rest.replace(p, "");
+  }
+  assert.ok(rest.length < 1000, `what the prompt adds is a few framing lines, not more of the repo:\n${rest}`);
+  assert.match(rest, /npm start/, "the closing lines of trial/run-plain.sh");
+  for (const wf of readdirSync(join(repo, "targets", "todo", "workflows"))) assert.ok(!prompt.includes(wf.replace(/\.json$/, "")));
+  assert.ok(!prompt.includes(read(join(repo, "trial", "acceptance", "01-todos.test.mjs")).split("\n").slice(0, 6).join("\n")));
+  assert.equal(seen.appFilesAtStart[`vendor/${tarballName}`], "tgz", `app/ holds vendor/${tarballName} when the CLI starts`);
+  assert.equal(sha256(readFileSync(join(x.app, "vendor", tarballName))), sha256(readFileSync(tarball)), "a copy of the vendored tarball");
+  const others = Object.keys(seen.appFilesAtStart).filter((f) => f !== `vendor/${tarballName}`);
+  assert.deepEqual(others, [], "app/ holds nothing else when the CLI starts");
+});
+
+test("inside, no forbidden read succeeds and only app/ keeps what the CLI writes", LONG, async () => {
+  const x = await basicRun();
+  const seen = needSeen(x);
+  const got = Object.entries(seen.reads).filter(([, ok]) => ok).map(([p]) => p);
+  assert.deepEqual(got, [], "none of these is readable inside the isolation");
+  assert.ok(existsSync(join(repo, "package.json")) && existsSync(join(x.cell, "prompt.md")), "they do exist on the host");
+  assert.equal(seen.wrote.app, true, "the CLI can write its own folder");
+  assert.equal(read(join(x.app, "made-by-fake.txt")), "written inside", "and that is kept");
+  assert.equal(seen.wrote.home, true, "it may write its HOME, a tmpfs");
+  assert.ok(!existsSync(join(x.home.dir, x.fake.token)) && !existsSync(join("/tmp", x.fake.token)), "HOME and /tmp writes are discarded");
+  assert.equal(seen.caps.CapEff, "0000000000000000", "no capability left");
+  assert.equal(seen.caps.CapBnd, "0000000000000000", "an empty bounding set");
+  assert.equal(seen.caps.NoNewPrivs, "1");
+  assert.equal(Object.keys(seen.umount).length, 2, "umount was tried on HOME and /tmp");
+  for (const [t, s] of Object.entries(seen.umount)) assert.ok(s !== 0, `umount ${t} is refused (${s})`);
+});
+
+test("HOME inside is exactly a new .claude/.credentials.json with the dummy's contents; the real HOME stays out of reach and unchanged", LONG, async () => {
+  const x = await plain({ reads: (_runs, home) => [...Object.keys(home.markers), join(home.dir, ".claude", "projects"), join(home.dir, ".claude", "sessions")] });
+  const seen = needSeen(x);
+  assert.equal(seen.env.HOME, x.home.dir, "HOME is the same path as the runner's");
+  assert.deepEqual(seen.homeFiles, [".claude/.credentials.json"]);
+  assert.deepEqual(seen.homeDirs, [".claude"]);
+  assert.equal(seen.cred, x.home.cred, "the copy holds the dummy's contents");
+  assert.equal(seen.credMode, "600");
+  const got = Object.entries(seen.reads).filter(([, ok]) => ok).map(([p]) => p);
+  assert.deepEqual(got, [], "the markers and .claude.json cannot be read at their real paths");
+  for (const [p, t] of Object.entries(x.home.markers)) assert.equal(read(p), t, `${p} is unchanged on the host`);
+  assert.equal(read(join(x.home.dir, ".claude", ".credentials.json")), x.home.cred, "the dummy is unchanged on the host");
+  assert.equal((statSync(join(x.home.dir, ".claude", ".credentials.json")).mode & 0o777).toString(8), "600");
+});
+
+test("the CLI gets exactly the allowlisted variables that are set, and no poisoned one", LONG, async () => {
+  const x = await plain({ extra: { ANTHROPIC_BASE_URL: "https://api.example.invalid", npm_config_noproxy: "localhost" } });
+  const seen = needSeen(x);
+  const names = Object.keys(seen.env).sort();
+  assert.deepEqual(names.filter((k) => !ALLOWLIST.includes(k)), [], "nothing outside the allowlist");
+  for (const k of ["PATH", "HOME", "LANG", "TERM", "NODE_EXTRA_CA_CERTS", "ANTHROPIC_BASE_URL", "npm_config_noproxy"]) {
+    assert.ok(names.includes(k), `${k} is set in the parent, so it is passed`);
+  }
+  for (const k of ["HTTPS_PROXY", "SSL_CERT_FILE", "CURL_CA_BUNDLE"]) assert.ok(!names.includes(k), `${k} is not set in the parent`);
+  assert.ok(!JSON.stringify(seen.env).includes("must-not-reach-the-cli") && !JSON.stringify(seen.env).includes("nor-this"));
+});
+
+test("the CA file under the hidden /tmp is copied in at the same path, read-only, and the probe passes", LONG, async () => {
+  const x = await basicRun();
+  const seen = needSeen(x);
+  assert.equal(seen.caAppend, "EROFS", "the fake CLI's append to the CA file fails: it is read-only");
+  assert.equal(seen.env.NODE_EXTRA_CA_CERTS, x.tls.ca);
+  assert.equal(read(x.tls.ca).endsWith("x"), false, "the host CA file is unchanged");
+  assert.ok(x.tls.hits() >= 1, "the probe made its TLS request");
+});
+
+test("an opus run passes the opus model and its $4 cap", LONG, async () => {
+  const x = await plain({ model: "opus" });
+  const seen = needSeen(x);
+  assert.equal(argAfter(seen.argv, "--model"), "claude-opus-5-5");
+  assert.equal(Number(argAfter(seen.argv, "--max-budget-usd")), 4);
+  assert.equal(x.run?.modelId, "claude-opus-5-5");
+});
+
+test("a PHASE4_RUNS inside the repo exits 2, names it, writes nothing and calls nothing", LONG, async () => {
+  const runs = join(repo, "out", `phase4-plain-test-${process.pid}-${Date.now()}`);
+  temps.push(runs);
+  const tls = await tlsOk();
+  const fake = fakeClaude();
+  const r = await node(["todo", "haiku"], plainEnv({ runs, claude: fake.path, probeUrl: tls.url, ca: tls.ca, home: fakeHome().dir }));
+  assert.equal(r.status, 2, out(r));
+  assert.ok(out(r).includes(runs), "the refusal names the path");
+  assert.ok(!existsSync(runs), "nothing is written under it");
+});
+
+test("an unknown target or model exits 2 with no call", LONG, async () => {
+  const tls = await tlsOk();
+  for (const args of [["booking", "haiku"], ["no-such-target", "haiku"], ["todo", "sonnet"], []]) {
+    const runs = runsRoot();
+    const r = await node(args, plainEnv({ runs, claude: fakeClaude().path, probeUrl: tls.url, ca: tls.ca, home: fakeHome().dir }));
+    assert.equal(r.status, 2, `${args.join(" ")}: ${out(r)}`);
+    assert.deepEqual(readdirSync(runs), [], `${args.join(" ")}: nothing written`);
+  }
+});
+
+const noCall = (run: Record<string, unknown>): void => {
+  assert.equal(run.calls, 0);
+  assert.equal(run.costUsd, 0, "a run that made no call costs 0");
+  assert.equal(run.costEstimated, false);
+  assert.deepEqual(run.tokens, { input: 0, output: 0, cacheRead: null, cacheCreation: null });
+  assert.equal(run.turns, 0);
+};
+
+test("PHASE4_UNSHARE=/nonexistent/unshare: isolation_unavailable, exit 0, no call", LONG, async () => {
+  const x = await plain({ extra: { PHASE4_UNSHARE: "/nonexistent/unshare" } });
+  const run = needRun(x);
+  assert.equal(run.status, "isolation_unavailable");
+  assert.ok(typeof run.reason === "string" && run.reason.length > 0);
+  assert.equal(x.seen, null, "the CLI is never called");
+  noCall(run);
+  assert.match(lastLine(x.r.stdout), /^plain todo haiku: isolation_unavailable cost=0 seconds=\d+(\.\d+)?$/);
+});
+
+test("the TLS request fails closed: no CA, a missing CA file, or a 503 answer is isolation_unavailable with no call", LONG, async () => {
+  const noCa = await plain({ ca: null });
+  assert.equal(needRun(noCa).status, "isolation_unavailable");
+  assert.match(String(noCa.run?.reason), /certificate|TLS|SSL/i, `the reason names the TLS failure: ${noCa.run?.reason}`);
+  assert.equal(noCa.seen, null);
+  noCall(noCa.run ?? {});
+
+  const missing = await plain({ ca: join(temp("p4-plain-noca-"), "no-such-ca.pem") });
+  assert.equal(needRun(missing).status, "isolation_unavailable");
+  assert.match(String(missing.run?.reason), /no-such-ca\.pem/);
+  assert.equal(missing.seen, null);
+  noCall(missing.run ?? {});
+
+  const busy = await plain({ tls: await httpsServer(503) });
+  assert.equal(needRun(busy).status, "isolation_unavailable");
+  assert.match(String(busy.run?.reason), /503/);
+  assert.equal(busy.seen, null);
+  assert.ok(busy.tls.hits() >= 1, "the probe made its request");
+  noCall(busy.run ?? {});
+});
+
+test("error_max_budget_usd (exit 1) is budget with the CLI's cost; absent cache counts are null", LONG, async () => {
+  const x = await plain({ mode: "budget", json: cliJson({ subtype: "error_max_budget_usd", isError: true, cost: 1.02, turns: 40, usage: { input_tokens: 9000, output_tokens: 800 } }) });
+  const run = needRun(x);
+  assert.equal(run.status, "budget");
+  assert.equal(run.subtype, "error_max_budget_usd");
+  assert.equal(run.isError, true);
+  assert.equal(run.costUsd, 1.02);
+  assert.equal(run.costEstimated, false);
+  assert.deepEqual(run.tokens, { input: 9000, output: 800, cacheRead: null, cacheCreation: null });
+  assert.equal(run.turns, 40);
+  assert.equal(run.calls, 1);
+});
+
+test("is_error with another subtype is model_error with the CLI's cost", LONG, async () => {
+  const x = await plain({ mode: "iserror", json: cliJson({ subtype: "error_during_execution", isError: true, cost: 0.2 }) });
+  const run = needRun(x);
+  assert.equal(run.status, "model_error");
+  assert.equal(run.costUsd, 0.2);
+  assert.equal(run.costEstimated, false);
+  assert.match(String(run.reason), /error_during_execution/);
+});
+
+test("a CLI that prints nothing is model_error at the per-call cap, estimated, with the last 20 stderr lines", LONG, async () => {
+  const x = await plain({ mode: "nojson" });
+  const run = needRun(x);
+  assert.equal(run.status, "model_error");
+  assert.equal(run.costUsd, 1, "the haiku per-call cap");
+  assert.equal(run.costEstimated, true);
+  assert.deepEqual(run.tokens, { input: 0, output: 0, cacheRead: null, cacheCreation: null });
+  assert.equal(run.turns, 0);
+  assert.equal(run.calls, 1);
+  assert.equal(run.subtype, null);
+  const reason = String(run.reason);
+  for (let i = 11; i <= 30; i++) assert.ok(reason.includes(`err#${String(i).padStart(2, "0")}#`), `stderr line ${i} is in reason`);
+  assert.ok(!reason.includes("err#10#"), "only the last 20 lines");
+});
+
+/** Host processes whose command line holds `token`. */
+function processesWith(token: string): number[] {
+  const found: number[] = [];
+  for (const n of readdirSync("/proc")) {
+    if (!/^\d+$/.test(n) || Number(n) === process.pid) continue;
+    try { if (readFileSync(`/proc/${n}/cmdline`, "utf8").includes(token)) found.push(Number(n)); } catch { /* gone */ }
+  }
+  return found;
+}
+
+test("a CLI past PHASE4_AGENT_MINUTES is killed with everything it started: timeout, at the cap, estimated", LONG, async () => {
+  const x = await plain({ mode: "hang", extra: { PHASE4_AGENT_MINUTES: "0.05" } });
+  const run = needRun(x);
+  assert.equal(run.status, "timeout");
+  assert.ok(Number(run.seconds) >= 3, `about 3 seconds: ${run.seconds}`);
+  assert.equal(run.costUsd, 1);
+  assert.equal(run.costEstimated, true);
+  assert.equal(run.calls, 1);
+  assert.deepEqual(processesWith(x.fake.token), [], "no process of the fake is left");
+  for (const f of ["beat.txt", "beat-child.txt"]) {
+    const p = join(x.app, f);
+    assert.ok(existsSync(p), `${f} was written while the CLI ran`);
+    const size = statSync(p).size;
+    await new Promise((r) => setTimeout(r, 600));
+    assert.equal(statSync(p).size, size, `${f} stopped growing`);
+  }
+});
+
+test("--probe prints isolation: ok, makes its TLS request and writes nothing under PHASE4_RUNS", LONG, async () => {
+  const tls = await httpsServer();
+  const runs = join(temp("p4-plain-probe-"), "runs-not-created");
+  const r = await node(["--probe"], plainEnv({ runs, probeUrl: tls.url, ca: tls.ca, home: fakeHome().dir }));
+  assert.equal(r.status, 0, out(r));
+  assert.equal(lastLine(r.stdout), "isolation: ok");
+  assert.ok(tls.hits() >= 1);
+  assert.ok(!existsSync(runs));
+  const bad = await node(["--probe"], plainEnv({ runs, probeUrl: tls.url, home: fakeHome().dir }));
+  assert.equal(bad.status, 1, out(bad));
+  assert.ok(!out(bad).includes("isolation: ok"));
+});
