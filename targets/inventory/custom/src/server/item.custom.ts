@@ -3,9 +3,17 @@
 // an item can be archived, and an archived item's stock cannot be adjusted.
 import { eq } from "drizzle-orm";
 import { items, type Item } from "../db/item-schema.ts";
-import type { UpdateItem } from "../shared/item.ts";
+import type { CreateItem, UpdateItem } from "../shared/item.ts";
 import { HttpError } from "./http.ts";
 import type { Change, HookContext } from "./hooks.ts";
+
+/**
+ * Runs on POST /items before the insert. `archived` is only ever set by the archive action, so a client value on
+ * create is ignored: every new item starts not archived.
+ */
+export async function beforeCreate(input: CreateItem, _ctx: HookContext): Promise<CreateItem> {
+  return { ...input, archived: false };
+}
 
 /**
  * Runs on PATCH /items/:id, POST /items/:id/adjust before anything is written. Refuses a stock adjustment of an

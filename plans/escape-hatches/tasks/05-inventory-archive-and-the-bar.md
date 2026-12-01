@@ -1,7 +1,7 @@
 # Give inventory an archive requirement solved in a custom file, and run the bar
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 02, 03, 04
 Test first: no
 Level: 3
@@ -73,6 +73,55 @@ prints # fail 0
 - `trial/accept-ui.mjs` (`acceptTarget`)
 
 ## Answer
+
+Work started at `e2f95f0b44b956534c4836b4597f6b250c0faaa7` (attempt note `6ca8a3d`, architect's answer
+`71932dc`); this round followed the architect's option 1.
+
+**Built**
+- `targets/inventory/requests.md`: one bullet in the person's words: an item can be archived, then says it is
+  archived, and an archived item's stock adjustment is refused as a conflict (409) with the quantity unchanged.
+- `targets/inventory/spec.json` (new, committed in the first attempt): the old spec plus immutable boolean
+  `archived` default `false`, `"hooks": ["beforeCreate", "beforeUpdate"]`, `"actions": [{ "name": "archive" }]`.
+- `targets/inventory/custom/src/server/item.custom.ts` (new): `beforeCreate` returns `{ ...input, archived: false }`
+  (comment: `archived` is only ever set by the archive action, so a client value on create is ignored);
+  `beforeUpdate` and `archive` as in the first attempt.
+- `trial/accept-ui.mjs`: `readTarget` uses `targets/<t>/spec.json` when it exists (target.json's `spec` checks
+  apply only otherwise) and returns `custom` (`targets/<t>/custom/` or null; a non-folder is a target error);
+  `acceptTarget` copies `custom/` into `out/accept-ui/<t>/app/` with `cpSync` before `build.js`; header comment
+  updated. A target with neither file runs exactly as before.
+- `targets/inventory/workflows/inventory_archive.json` (new, 15 steps): UI create (quantity 10, Archived `No`),
+  UI adjust +5, `inventory_action archive` showing Archived `Yes` and Quantity 15, HTTP GET `archived` true, UI
+  adjust with `expect_error`, HTTP `POST /items/<id>/adjust` 409 with an error, HTTP quantity still 15 and still
+  archived.
+- `targets/README.md`: optional `spec.json` and `custom/` in "What a target is", "target.json" and "How to run them".
+- `plans/escape-hatches/followups.md`: the entry the architect asked for (see Deviation).
+
+**Proof**
+- `npm run accept:ui --silent`: exit 0, last line `accept:ui: 6 workflows passed, 0 failed, 68 screenshots`
+  (`inventory_archive: passed`, `inventory_stock: passed`; the archive CI summary: 15 steps, 15 passed, 0 healed,
+  0 skipped). The generate log has no `wrote stub:` line, so the committed custom file was used.
+- `npm run accept:backend --silent`: exit 0, `27 passed, 0 failed`.
+- `npm run accept:regen --silent`: exit 0, last line `accept:regen: ok — custom edit kept, 8 generated files
+  changed, app built and tested`.
+- `npm run build --silent && node --test "dist/**/*.test.js"`: `# tests 287`, `# pass 287`, `# fail 0`.
+- Informational, the ticket's Acceptance command (story 5): `# tests 6`, `# pass 6`, `# fail 0`.
+
+**Decisions**
+- Deviation (architect's answer, option 1): `"hooks"` is `["beforeCreate", "beforeUpdate"]`, not the ticket's
+  `["beforeUpdate"]`. The generated tests sample a non-unique boolean as `true`, so without `beforeCreate` every
+  generated test item is archived and the gate fails (`adjust within bounds` gets the hook's 409). spec.md
+  § Risks' "which the generated tests never create" is therefore wrong; spec.md is outside `Touches:` and is not
+  edited. Nothing here asserts that a client's `archived: true` on create is refused (it is ignored).
+- The archive workflow checks the UI's `expect_error` with `true`, not the hook's message text: requests.md
+  states only that it is refused as a conflict.
+- accept:ui still requires a readable `target.json` (it is how a target is found) even when `spec.json` exists.
+
+**Shortcuts taken**: none.
+
+**Extra file**: `plans/escape-hatches/followups.md` - the architect's answer asked for the entry there.
+
+**For later tickets**: none left in this feature. A later ticket could make a defaulted boolean sample its
+default in `src/backend/render-tests.ts` (followups.md), after which inventory's `beforeCreate` could go.
 
 ## Attempt note
 

@@ -11,3 +11,4 @@ ticket number. Never edit or delete another line. Keep it short; a human prunes 
 - (03) In regen tests, `snapshot()` uses statSync and throws on a dangling symlink in the folder: snapshot around it (per entry, or the outside folder) instead.
 - (04) A hook bound as `(row: typeof row, ...) = custom.h` is TS2502 (the parameter names itself): generating `src/fixtures/hooks.spec.json` gates exit 3 at 8914d98; a gate that fails before `vite build` leaves no UI bundle, so every stepper UI step then fails at open.
 - (04) `node trial/stepper.mjs run --sandbox <app> <workflow>` needs the app generated with a passing gate (vite build happens after tsc); the hooks fixture run takes ~1-2 min.
+- (05) The generated tests sample every non-unique boolean as `true`: a custom hook keyed on a boolean must account for test rows having it set (inventory resets `archived` in `beforeCreate`). `node trial/accept-ui.mjs inventory` runs one target in ~1 min.

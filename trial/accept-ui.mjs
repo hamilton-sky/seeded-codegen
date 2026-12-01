@@ -7,11 +7,13 @@
 //      BROWSER_EXECUTABLE_PATH  the browser (default /opt/pw-browsers/chromium)
 //
 // Targets are targets/<t>/ with a target.json ({"spec": "<repo path>", ...}) and a workflows/ folder, in name
-// order, or the names given. Before anything else it refuses to start when STEPPER_DIR already holds a path
+// order, or the names given. A target may also hold spec.json, the UI trial's spec, used instead of target.json's
+// "spec" when present (accept:backend keeps target.json's), and custom/, hand-written files laid out as in the
+// app (for example custom/src/server/item.custom.ts), copied into the app before it is generated. Before anything else it refuses to start when STEPPER_DIR already holds a path
 // trial/stepper.mjs would install (the http domain from stepper-ext/, poms/<t>/, stepper/sites/<t>/) or the run
 // would write (stepper/sites/shared/artifacts/).
-// Per target: out/accept-ui/<t>/ is removed and recreated; `node dist/backend/build.js <spec>
-// out/accept-ui/<t>/app --ui <t>` (a failed generation counts every workflow of the target as failed);
+// Per target: out/accept-ui/<t>/ is removed and recreated; targets/<t>/custom/ (when present) is copied into
+// out/accept-ui/<t>/app/; `node dist/backend/build.js <spec> out/accept-ui/<t>/app --ui <t>` (a failed generation counts every workflow of the target as failed);
 // `node trial/stepper.mjs run out/accept-ui/<t>/app targets/<t>/workflows/*.json` against STEPPER_DIR (it
 // installs, runs with --heal 0, judges every step and removes what it installed); then one more `npm start` of
 // the app and trial/screenshots.py into out/screenshots/<t>/. Logs and CI summaries land in out/accept-ui/<t>/.
@@ -20,7 +22,7 @@
 // expected screenshot is missing, else 0. SIGINT/SIGTERM stop the children; trial/stepper.mjs removes what it
 // installed before this exits.
 import { spawn } from "node:child_process";
-import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -157,7 +159,10 @@ refuseIfOccupied();
 
 // ── One target ────────────────────────────────────────────────────────────────
 
-/** target.json's spec as an absolute path and the workflows, or a message saying what is wrong. */
+/**
+ * The spec as an absolute path (targets/<t>/spec.json when it exists, else target.json's), the custom/ folder
+ * (or null) and the workflows, or a message saying what is wrong.
+ */
 function readTarget(name) {
   const file = join(targetsDir, name, "target.json");
   let t;
@@ -168,11 +173,18 @@ function readTarget(name) {
   }
   const wfDir = join(targetsDir, name, "workflows");
   const workflows = readdirSync(wfDir).filter((f) => f.endsWith(".json")).sort().map((f) => join(wfDir, f));
-  if (typeof t?.spec !== "string" || t.spec === "") return { error: `${file}: "spec" must be a repo-relative path`, workflows };
-  const spec = join(repo, t.spec);
-  if (!existsSync(spec)) return { error: `${file}: "spec" names ${t.spec}, which does not exist`, workflows };
+  const uiSpec = join(targetsDir, name, "spec.json");
+  const customDir = join(targetsDir, name, "custom");
+  const custom = existsSync(customDir) ? customDir : null;
+  let spec = uiSpec;
+  if (!existsSync(uiSpec)) {
+    if (typeof t?.spec !== "string" || t.spec === "") return { error: `${file}: "spec" must be a repo-relative path`, workflows };
+    spec = join(repo, t.spec);
+    if (!existsSync(spec)) return { error: `${file}: "spec" names ${t.spec}, which does not exist`, workflows };
+  }
+  if (custom && !statSync(custom).isDirectory()) return { error: `${custom} is not a folder`, workflows };
   if (!workflows.length) return { error: `${wfDir} holds no workflow`, workflows };
-  return { spec, workflows };
+  return { spec, custom, workflows };
 }
 
 const freePort = () => new Promise((res, rej) => {
@@ -249,6 +261,7 @@ async function acceptTarget(name) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   const app = join(out, "app");
+  if (target.custom) cpSync(target.custom, app, { recursive: true });
 
   const gen = await run(process.execPath, [cli, target.spec, app, "--ui", name],
     { timeoutMs: GENERATE_MS, logFile: join(out, "generate.log"), group: true });

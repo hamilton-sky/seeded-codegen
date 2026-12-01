@@ -1,0 +1,147 @@
+{
+  "name": "inventory — an archived item's stock can no longer be adjusted",
+  "description": "Written from targets/inventory/requests.md only. Add an item in the UI and adjust its stock, archive it, see that it says it is archived in the UI and over HTTP, then an adjustment in the UI and over HTTP is refused as a conflict and the quantity stays as it was.",
+  "domain": "web",
+  "steps": [
+    {
+      "action": "inventory_create",
+      "description": "UI: add an item",
+      "extra": {
+        "resource": "items",
+        "values": {
+          "SKU": "WASHER-M6",
+          "Name": "Washer M6",
+          "Quantity": 10
+        },
+        "store_id_as": "washer_id"
+      }
+    },
+    {
+      "action": "inventory_assert_detail",
+      "description": "UI: a new item is not archived",
+      "extra": {
+        "resource": "items",
+        "values": {
+          "SKU": "WASHER-M6",
+          "Quantity": 10,
+          "Archived": "No"
+        }
+      }
+    },
+    {
+      "action": "inventory_counter",
+      "description": "UI: adjust its stock up by 5 while it is not archived",
+      "extra": {
+        "resource": "items",
+        "id": "{{washer_id}}",
+        "amount": 5
+      }
+    },
+    {
+      "action": "inventory_assert_detail",
+      "description": "UI: the adjusted item holds 15",
+      "extra": {
+        "resource": "items",
+        "values": {
+          "Quantity": 15
+        }
+      }
+    },
+    {
+      "action": "inventory_action",
+      "description": "UI: archive the item",
+      "extra": {
+        "resource": "items",
+        "id": "{{washer_id}}",
+        "action": "archive",
+        "values": {
+          "Archived": "Yes",
+          "Quantity": 15
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look the archived item up",
+      "extra": {
+        "method": "GET",
+        "path": "/items/{{washer_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: it is found",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it says it is archived",
+      "extra": {
+        "path": "archived",
+        "equals": true
+      }
+    },
+    {
+      "action": "inventory_counter",
+      "description": "UI: adjusting an archived item's stock is refused as a conflict",
+      "extra": {
+        "resource": "items",
+        "id": "{{washer_id}}",
+        "amount": 1,
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: adjust the archived item's stock over HTTP",
+      "extra": {
+        "method": "POST",
+        "path": "/items/{{washer_id}}/adjust",
+        "json": {
+          "delta": -1
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: is a conflict",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: with an error message",
+      "extra": {
+        "path": "error",
+        "exists": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the item after the refused adjustments",
+      "extra": {
+        "method": "GET",
+        "path": "/items/{{washer_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the quantity stayed as it was",
+      "extra": {
+        "path": "quantity",
+        "equals": 15
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: and it is still archived",
+      "extra": {
+        "path": "archived",
+        "equals": true
+      }
+    }
+  ]
+}

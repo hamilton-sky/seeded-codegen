@@ -13,6 +13,11 @@ A target is a sample project with:
   browser, through the generated `<t>_` actions, and over HTTP, through the stepper `http` domain's `http_`
   actions. They mix both: something done in the UI is checked against the API, and something created over
   HTTP is looked for in the UI.
+- Optionally, a `spec.json`: the spec the UI trial builds the target from, when the request asks for more
+  than `target.json`'s spec holds. `npm run accept:ui` prefers it; `npm run accept:backend` keeps
+  `target.json`'s.
+- Optionally, `custom/`: hand-written files for what a spec cannot express, laid out as in the generated app
+  (for example `custom/src/server/item.custom.ts`, the hooks and custom actions of `Item`).
 
 The acceptance file and the workflows are written from the request, never from the spec, so they check what
 was asked for.
@@ -28,6 +33,10 @@ was asked for.
 
 Both paths are relative to the repo root. They point at the existing files; nothing is copied here, so there
 is one copy of each.
+
+`target.json` has exactly these two keys. A target whose UI trial needs a different spec does not add a key:
+it holds that spec as `targets/<t>/spec.json`, which `npm run accept:ui` uses instead of `spec` (`inventory`
+does, for archiving). `npm run accept:backend` always uses `spec`.
 
 ## The targets
 
@@ -53,4 +62,7 @@ file against the app. `node trial/accept-backend.mjs <target> ...` runs only the
 
 `npm run accept:ui` generates every wired target with its UI (`--ui <t>`), installs the generated stepper
 site and the `http` domain into the stepper checkout, and runs each workflow in `targets/<t>/workflows/`
-against a fresh app with healing off (added in ticket 06 of `plans/ui-generator/`).
+against a fresh app with healing off (added in ticket 06 of `plans/ui-generator/`). It builds from
+`targets/<t>/spec.json` when that file exists, else from `target.json`'s `spec`, and copies `targets/<t>/custom/`
+(when it exists) into the app folder before generating, so the generator keeps those files and the router calls
+them. A target with neither is generated exactly as before.
