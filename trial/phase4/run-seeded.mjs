@@ -8,6 +8,7 @@
 // model too. One budget of 3 retries covers both. targets/<t>/custom/ is never copied in: the model writes its own.
 //
 // usage: node trial/phase4/run-seeded.mjs <target> <model>   (model: haiku | opus)
+// env:   PHASE4_BUILD_MINUTES (default 20): the generator, gate included, is killed with its process group after this.
 // exit:  0 when run.json was written (whatever its status), 2 usage or a refused PHASE4_RUNS, 1 otherwise.
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -23,6 +24,10 @@ const DEFAULT_BUILD = join(REPO, "dist", "backend", "build.js");
 const MAX_RETRIES = 3;
 /** spec.md § Decisions, Limits: 10 minutes per seeded call. */
 const CALL_MINUTES = 10;
+/** The generator's limit by default: a real todo generation, npm install and gate included, took about 80 s. */
+const BUILD_MINUTES = 20;
+/** Node's longest timer. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
 /** The most of the generator's gate output sent back to the model: its head and its tail. */
 const GATE_KEEP = 16_000;
 
@@ -140,19 +145,30 @@ ${problems}
 
 Return the corrected ApiSpec, whole, as your structured output.`;
 
-function customPrompt(stubs) {
+/**
+ * Where HttpError comes from, read from the generated app: a stub with hooks but no actions tells the model to throw
+ * HttpError without importing it (src/backend/render-custom.ts), and a model left to guess imports a module that does
+ * not exist. Empty when the app's src/server/http.ts does not export it.
+ */
+function httpErrorHint(app) {
+  const file = join(app, "src", "server", "http.ts");
+  if (!existsSync(file) || !/^export class HttpError\b/m.test(readFileSync(file, "utf8"))) return "";
+  return `\n\nHttpError, which the stub's comments mention, is exported by the generated src/server/http.ts: \`import { HttpError } from "./http.ts";\` in a file under src/server/.`;
+}
+
+function customPrompt(stubs, hint) {
   const shown = stubs.map((s) => `### ${s.path}\n\`\`\`ts\n${s.text.trimEnd()}\n\`\`\``).join("\n\n");
   return `The generator accepted the spec and wrote the app. For the hooks and actions the spec declares, it wrote ${stubs.length === 1 ? "this stub" : "these stubs"}:
 
 ${shown}
 
-Return the full contents of ${stubs.length === 1 ? "this file" : "each of these files"} as your structured output, \`{files: [{path, content}]}\`, with \`path\` exactly as above (${stubs.map((s) => s.path).join(", ")}). Implement every hook and action the stub declares so the request's rules hold, keeping its exports and signatures; the modules it imports are generated. Only these paths are written; any other is ignored.`;
+Return the full contents of ${stubs.length === 1 ? "this file" : "each of these files"} as your structured output, \`{files: [{path, content}]}\`, with \`path\` exactly as above (${stubs.map((s) => s.path).join(", ")}). Implement every hook and action the stub declares so the request's rules hold, keeping its exports and signatures; the modules it imports are generated. Only these paths are written; any other is ignored.${hint}`;
 }
 
-const gatePrompt = (output, stubs) => `The app failed the generator's gate with your custom files:
+const gatePrompt = (output, stubs, hint) => `The app failed the generator's gate with your custom files:
 ${output}
 
-Return the corrected full contents of the custom files as your structured output, \`{files: [{path, content}]}\`, with the paths ${stubs.map((s) => s.path).join(", ")}.`;
+Return the corrected full contents of the custom files as your structured output, \`{files: [{path, content}]}\`, with the paths ${stubs.map((s) => s.path).join(", ")}.${hint}`;
 
 /** The generator's output for the model: from its GATE FAILED line, at most GATE_KEEP characters (head and tail). */
 function gateOutput(text) {
@@ -165,6 +181,16 @@ function gateOutput(text) {
 // ---------- The run ----------
 
 /** A stub path the generator printed: relative, normalised and inside app/; else why not. */
+/** PHASE4_BUILD_MINUTES as a positive number of minutes Node can time, else a usage error. */
+function buildMinutes(env = process.env) {
+  const raw = env.PHASE4_BUILD_MINUTES;
+  if (raw === undefined) return BUILD_MINUTES;
+  const minutes = Number(raw);
+  if (raw.trim() === "" || !Number.isFinite(minutes) || minutes <= 0) usage(`PHASE4_BUILD_MINUTES must be a positive number of minutes, got ${JSON.stringify(raw)}`);
+  if (minutes * 60_000 > MAX_TIMER_MS) usage(`PHASE4_BUILD_MINUTES must be at most ${Math.floor(MAX_TIMER_MS / 60_000)} minutes (Node's longest timer), got ${JSON.stringify(raw)}`);
+  return minutes;
+}
+
 function stubPathProblem(p, app) {
   if (!p || isAbsolute(p) || normalize(p) !== p || p.split("/").includes("..")) return `"${p}" is not a plain relative path`;
   if (!inside(resolve(app, p), app)) return `"${p}" leaves the app folder`;
@@ -180,6 +206,7 @@ async function runCell(target, model) {
   const repoReal = realpathSync(REPO);
   if (inside(runsReal, repoReal)) usage(`refusing PHASE4_RUNS ${runs}: its real path ${runsReal} is inside the repo ${repoReal}`);
   const buildScript = process.env.PHASE4_BUILD ? resolve(process.env.PHASE4_BUILD) : DEFAULT_BUILD;
+  const buildLimit = buildMinutes();
 
   const schema = JSON.stringify(specSchema());
   const files = JSON.stringify(FILES_SCHEMA);
@@ -243,13 +270,14 @@ async function runCell(target, model) {
   let generations = 0;
   /** `node <PHASE4_BUILD> <spec> <app> --ui <target>`, its output kept in build.<n>.log beside the spec. */
   async function generate(specFile) {
-    const r = await spawnGroup(process.execPath, [buildScript, specFile, app, "--ui", target], { cwd: cell, env: process.env });
+    const r = await spawnGroup(process.execPath, [buildScript, specFile, app, "--ui", target], { cwd: cell, env: process.env, timeoutMs: buildLimit * 60_000 });
     const output = `${r.stdout}${r.stderr}`;
     writeFileSync(join(cell, `build.${generations++}.log`), output);
     const stubs = r.stdout.split("\n").map((l) => /^wrote stub: (.+)$/.exec(l.trimEnd())?.[1]).filter(Boolean);
     const problems = output.split("\n").filter((l) => l.startsWith("- ")).join("\n");
-    const how = r.spawnError ?? (r.exitCode === null ? `killed by ${r.signal}` : `exit ${r.exitCode}`);
-    return { code: r.exitCode, how, output, stubs, problems };
+    const how = r.timedOut ? `it passed ${buildLimit} minutes and was killed with its process group`
+      : r.spawnError ?? (r.exitCode === null ? `killed by ${r.signal}` : `exit ${r.exitCode}`);
+    return { code: r.exitCode, timedOut: r.timedOut, how, output, stubs, problems };
   }
   const failed = (b) => `the generator failed (${b.how}):\n${lastLines(b.output.trim() || "(no output)", 20)}`;
 
@@ -264,6 +292,7 @@ async function runCell(target, model) {
     writeFileSync(specFile, JSON.stringify(c.answer, null, 2) + "\n");
     run.spec = specFile;
     const b = await generate(specFile);
+    if (b.timedOut) { outcome = end("gate_failed", failed(b)); break; }
     if (b.code === 2) {
       const problems = b.problems || b.output.trim();
       if (run.retries >= MAX_RETRIES) { outcome = end("spec_invalid", `the spec was still invalid after ${MAX_RETRIES} retries:\n${problems}`); break; }
@@ -275,7 +304,14 @@ async function runCell(target, model) {
     for (const p of b.stubs) {
       const problem = stubPathProblem(p, app);
       if (problem) { notes.push(`stub ${problem}; not offered to the model`); continue; }
-      stubs.push({ path: p, text: readFileSync(join(app, p), "utf8") });
+      let text;
+      try {
+        text = readFileSync(join(app, p), "utf8");
+      } catch (e) {
+        notes.push(`stub "${p}" was printed but could not be read (${e.code ?? e.message}); not offered to the model`);
+        continue;
+      }
+      stubs.push({ path: p, text });
     }
     break;
   }
@@ -283,7 +319,8 @@ async function runCell(target, model) {
   // The custom files: the stubs to the model, its files written over them, the app generated again.
   if (!outcome && stubs.length) {
     run.custom = stubs.map((s) => ({ path: s.path, written: false }));
-    prompt = customPrompt(stubs);
+    const hint = httpErrorHint(app);
+    prompt = customPrompt(stubs, hint);
     for (;;) {
       const c = await call(prompt, files);
       if (c.done) { outcome = c.done; break; }
@@ -301,11 +338,12 @@ async function runCell(target, model) {
         entry.written = true;
       }
       const b = await generate(run.spec);
+      if (b.timedOut) { outcome = end("gate_failed", failed(b)); break; }
       if (b.code === 0) break;
       if (b.code === 3 && run.custom.some((e) => e.written)) {
         if (run.retries >= MAX_RETRIES) { outcome = end("custom_failed", `the gate still failed after ${MAX_RETRIES} retries: ${failed(b)}`); break; }
         run.retries++;
-        prompt = gatePrompt(gateOutput(b.output), stubs);
+        prompt = gatePrompt(gateOutput(b.output), stubs, hint);
         continue;
       }
       outcome = end("gate_failed", failed(b));

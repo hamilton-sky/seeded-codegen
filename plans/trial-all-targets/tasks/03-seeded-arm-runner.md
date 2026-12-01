@@ -1,7 +1,7 @@
 # Run the seeded arm: a house-stack spec, its custom files, and the generator
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 02
 Test first: yes
 Level: 3
@@ -139,3 +139,43 @@ QUALITY
 LEVEL: 3
 
 REVIEW: FAIL
+
+## Answer (round 1 fixes)
+
+Work started at 87b5731660b8f24ffefc6808b8ab437a3b77d306. This round's test-only commits are 4fb6de2 (findings 1 and 2) and 4ff1ebc (the HttpError hint, below).
+
+**Built**
+
+- `trial/phase4/run-seeded.mjs`: the generator runs under a time limit, `PHASE4_BUILD_MINUTES` (default 20, a positive number of minutes up to Node's longest timer, else exit 2 with no call). When the limit passes, `spawnGroup` kills its process group, the run ends `gate_failed` and `run.json` is written, with a reason that names the limit (`the generator failed (it passed <n> minutes and was killed with its process group)`). A hung gate is never sent back to the model. A stub the generator printed but that cannot be read is skipped and named in `reason`, as a bad path is. The custom-file and gate prompts now say where `HttpError` comes from (`import { HttpError } from "./http.ts";`) when the generated `src/server/http.ts` exports it.
+- `src/phase4-seeded.test.ts`: 4 new tests, 18 in all. A fake generator that never exits, on the first generation and on the second (after a custom file). Five bad `PHASE4_BUILD_MINUTES` values exit 2 with no call. A printed stub with no file, beside a real stub and on its own. The HttpError hint is in the custom-file and gate prompts when the app exports it, and absent when it does not. The fake generator got three step options: `hang`, `ghosts` and `http`.
+- `plans/trial-all-targets/map.md`: the 03 line moved under Decisions so far, plus one line for this round.
+
+**Proof**
+
+- `npm run build --silent && node --test dist/phase4-seeded.test.js` printed `# tests 18`, `# pass 18`, `# fail 0`, run after the last code edit. Each test-only commit failed first for the right reason. At 4fb6de2: the hang test timed out after 120000 ms (the run hung until its fake generator was killed by hand), `PHASE4_BUILD_MINUTES=""` exited 0, and the ghost-stub run exited 1 with `ENOENT ... gone.custom.ts` at `run-seeded.mjs:278`. At 4ff1ebc: `the custom-file prompt names the import`.
+- `npm run build --silent && PHASE4_RUNS=/tmp/phase4-check-03 node trial/phase4/run-seeded.mjs todo haiku` printed `seeded todo haiku: ok retries=1 cost=0.00913291 seconds=49.7`, exit 0. Its `run.json` showed `calls: 3`, `custom: [{"path":"src/server/todo.custom.ts","written":true}]` and `costEstimated: false`. `build.1.log` was a real tsc gate failure that went back to the model, and `build.2.log` ended `ok: 1 resources, UI "todo" built, strict tsc clean (server and web), generated tests passed`. The model's custom file imported `HttpError` from `./http.ts`. The scratch folder was deleted afterwards.
+  The first real run this round, before the hint, printed `seeded todo haiku: custom_failed retries=3 cost=0.02216369 seconds=79.6`. Haiku declared `beforeCreate`/`beforeUpdate` for todo and imported `HttpError` from `./hooks.ts`, then `./errors.ts` three times. A hooks-only stub tells the model to throw `HttpError` but does not import it (`src/backend/render-custom.ts:100` imports it only when there are actions), and the gate's `Cannot find module` gives no clue where it is. Real spend this round: about $0.031.
+- Also run, not required: `node --test plans/trial-all-targets/acceptance/story_3_run_the_seeded_arm_on_the_house_stack.test.mjs` passed 12 of 12.
+
+**Decisions**
+
+- The generator's limit is 20 minutes by default. A real todo generation took 50 to 80 s, npm install and gate included, so 20 minutes is generous and still frees the driver's reserve. `PHASE4_BUILD_MINUTES` mirrors `PHASE4_AGENT_MINUTES`, with the same validation, because a test cannot wait 20 minutes. spec.md § Interfaces does not list it yet; a later edit of the spec should add the row `PHASE4_BUILD_MINUTES | 20 | seeded runner`.
+- A timeout is `gate_failed` whatever the exit code the killed group left, and it is not retried: a hung gate is not something the model's next answer is shown, and the retry budget is for validator messages and gate failures.
+- The HttpError hint is read from the generated app (`^export class HttpError` in `src/server/http.ts`), not hard-coded, so it disappears if the generator moves the class. It names an import the stub already talks about. It adds no rule and nothing from `targets/<t>/custom/`. The proper fix is in the generator's stub (import `HttpError` whenever a hook is declared), which is outside this ticket.
+
+**Shortcuts taken**
+
+- The generator's limit is one limit per generation, not per gate step. A slow npm install and a slow test share it. Splitting them needs the generator's cooperation.
+
+**Review fixes**
+
+1. major, generator with no time limit: fixed as above. The limit is passed to `spawnGroup` as `timeoutMs`, `timedOut` ends the run as `gate_failed` naming the limit, and the test uses a fake `PHASE4_BUILD` that never exits on its first or its second run.
+2. minor, unreadable printed stub: the read is in a `try`. On failure it records `stub "<p>" was printed but could not be read (<code>); not offered to the model` in `reason` and skips that stub. When no stub is left, there is no custom-file call. Covered by the ghost-stub test.
+3. minor, § Risks: not recorded in `followups.md`, because this builder may not change it. The floor guard (`.feature-flow/feature_flow/verify/floorguard.py`, lines 300-325) passes only the ticket, `map.md`, `learnings.md` and `decisions.md` under the plans folder, and fails anything else as `ticket-edit`. So this is the follow-up for the conductor to carry into `followups.md` or spec.md § Risks:
+   "The seeded generator's gate runs the model's `*.custom.ts` unconfined (tsc, then `node --test` imports it as the build user, with the network), and the gate's output goes back to the model in the next prompt. A custom file can therefore read any file the build user can (including the CLI's sign-in files) and send it out, or echo it into the gate output and so into the transcript. Confining the gate (the plain runner's namespace wrapper around `node <PHASE4_BUILD>`) would close it."
+4. minor, map.md entry under Open questions: moved under Decisions so far, after the 02 entries. Relative to 87b5731 the map diff is now additions only.
+
+**For later tickets**
+
+- 04/05/06: the seeded runner reads `PHASE4_BUILD_MINUTES` (default 20). A cell killed there is `gate_failed`, and its reason says `it passed <n> minutes`.
+- 06: the HttpError gap in hooks-only stubs is a generator issue (`src/backend/render-custom.ts:100`). It is worth a cleanup ticket: without the runner's hint, haiku lost a todo cell to it.
