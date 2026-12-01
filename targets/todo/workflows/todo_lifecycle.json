@@ -1,0 +1,379 @@
+{
+  "name": "todo — add, see, look up, replace and delete a todo",
+  "description": "Written from targets/todo/requests.md only. Every request bullet in the UI, each checked against the API, and one todo added over HTTP and seen in the UI.",
+  "domain": "web",
+  "steps": [
+    {
+      "action": "todo_create",
+      "description": "UI: a todo needs a title — a blank one is refused on the form",
+      "extra": {
+        "resource": "todos",
+        "values": {
+          "Title": ""
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the refused todo was not added",
+      "extra": {
+        "method": "GET",
+        "path": "/todos"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the list answers",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: no todo exists yet",
+      "extra": {
+        "path": "",
+        "length": 0
+      }
+    },
+    {
+      "action": "todo_create",
+      "description": "UI: add a todo by its title alone",
+      "extra": {
+        "resource": "todos",
+        "values": {
+          "Title": "Buy milk"
+        },
+        "store_id_as": "milk_id"
+      }
+    },
+    {
+      "action": "todo_assert_detail",
+      "description": "UI: a new todo is not completed",
+      "extra": {
+        "resource": "todos",
+        "values": {
+          "Title": "Buy milk",
+          "Completed": false
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look the todo up by the id the server picked",
+      "extra": {
+        "method": "GET",
+        "path": "/todos/{{milk_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: it is found",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it has that id",
+      "extra": {
+        "path": "id",
+        "equals": "{{milk_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: its title is the one given",
+      "extra": {
+        "path": "title",
+        "equals": "Buy milk"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it is not completed",
+      "extra": {
+        "path": "completed",
+        "equals": false
+      }
+    },
+    {
+      "action": "todo_create",
+      "description": "UI: add a todo that is completed from the start",
+      "extra": {
+        "resource": "todos",
+        "values": {
+          "Title": "Water plants",
+          "Completed": true
+        },
+        "store_id_as": "plants_id"
+      }
+    },
+    {
+      "action": "todo_assert_detail",
+      "description": "UI: it says completed",
+      "extra": {
+        "resource": "todos",
+        "values": {
+          "Title": "Water plants",
+          "Completed": true
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add a todo over HTTP",
+      "extra": {
+        "method": "POST",
+        "path": "/todos",
+        "json": {
+          "title": "Call the plumber"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: it was added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "plumber_id"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: not completed unless said so",
+      "extra": {
+        "path": "completed",
+        "equals": false
+      }
+    },
+    {
+      "action": "todo_open_list",
+      "description": "UI: see all todos",
+      "extra": {
+        "resource": "todos"
+      }
+    },
+    {
+      "action": "todo_assert_row",
+      "description": "UI: the todo added in the UI is listed",
+      "extra": {
+        "resource": "todos",
+        "values": {
+          "Title": "Buy milk"
+        }
+      }
+    },
+    {
+      "action": "todo_assert_row",
+      "description": "UI: the todo added over HTTP is listed too",
+      "extra": {
+        "resource": "todos",
+        "values": {
+          "Title": "Call the plumber",
+          "Completed": false
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: list all todos",
+      "extra": {
+        "method": "GET",
+        "path": "/todos"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: all three are there",
+      "extra": {
+        "path": "",
+        "length": 3
+      }
+    },
+    {
+      "action": "todo_open_detail",
+      "description": "UI: look one todo up",
+      "extra": {
+        "resource": "todos",
+        "id": "{{plumber_id}}"
+      }
+    },
+    {
+      "action": "todo_assert_detail",
+      "description": "UI: it is the plumber todo",
+      "extra": {
+        "resource": "todos",
+        "values": {
+          "Title": "Call the plumber"
+        }
+      }
+    },
+    {
+      "action": "todo_edit",
+      "description": "UI: replace the title and the completed state",
+      "extra": {
+        "resource": "todos",
+        "id": "{{milk_id}}",
+        "values": {
+          "Title": "Buy oat milk",
+          "Completed": true
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the replaced todo",
+      "extra": {
+        "method": "GET",
+        "path": "/todos/{{milk_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: has the new title",
+      "extra": {
+        "path": "title",
+        "equals": "Buy oat milk"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: and is completed",
+      "extra": {
+        "path": "completed",
+        "equals": true
+      }
+    },
+    {
+      "action": "todo_edit",
+      "description": "UI: a replaced title cannot be blank either",
+      "extra": {
+        "resource": "todos",
+        "id": "{{milk_id}}",
+        "values": {
+          "Title": "  "
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a replace must give both title and completed",
+      "extra": {
+        "method": "PUT",
+        "path": "/todos/{{milk_id}}",
+        "json": {
+          "title": "Only a title"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: giving only one is bad input",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: with an error message",
+      "extra": {
+        "path": "error",
+        "exists": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the todo after the refused replace",
+      "extra": {
+        "method": "GET",
+        "path": "/todos/{{milk_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: kept its title",
+      "extra": {
+        "path": "title",
+        "equals": "Buy oat milk"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a todo without a title",
+      "extra": {
+        "method": "POST",
+        "path": "/todos",
+        "json": {
+          "completed": true
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: is bad input",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: with an error message",
+      "extra": {
+        "path": "error",
+        "exists": true
+      }
+    },
+    {
+      "action": "todo_delete",
+      "description": "UI: delete a todo",
+      "extra": {
+        "resource": "todos",
+        "id": "{{plants_id}}"
+      }
+    },
+    {
+      "action": "todo_assert_row",
+      "description": "UI: the deleted todo is no longer listed",
+      "extra": {
+        "resource": "todos",
+        "values": {
+          "Title": "Water plants"
+        },
+        "present": false
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look up the deleted todo",
+      "extra": {
+        "method": "GET",
+        "path": "/todos/{{plants_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: it is gone (not found)",
+      "extra": {
+        "expected": 404
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the 404 is a JSON error message",
+      "extra": {
+        "path": "error",
+        "exists": true
+      }
+    }
+  ]
+}

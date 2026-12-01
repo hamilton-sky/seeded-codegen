@@ -1,0 +1,647 @@
+{
+  "name": "contacts — add, look up, delete; email check; sorted, paged list",
+  "description": "Written from targets/contacts/requests.md only. Name and email rules in the UI and over HTTP, an optional phone, look up and delete, and the list sorted by name without regard to case, in pages of 20 by default, never more than 100, with the total.",
+  "domain": "web",
+  "steps": [
+    {
+      "action": "contacts_create",
+      "description": "UI: the name can't be blank",
+      "extra": {
+        "resource": "contacts",
+        "values": {
+          "Name": " ",
+          "Email": "nobody@example.com"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "contacts_create",
+      "description": "UI: the email must look like an email address",
+      "extra": {
+        "resource": "contacts",
+        "values": {
+          "Name": "Bob Stone",
+          "Email": "bob-at-example"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "contacts_create",
+      "description": "UI: add a contact with a phone number",
+      "extra": {
+        "resource": "contacts",
+        "values": {
+          "Name": "Bob Stone",
+          "Email": "bob@example.com",
+          "Phone": "+44 20 7946 0000"
+        },
+        "store_id_as": "bob_id"
+      }
+    },
+    {
+      "action": "contacts_assert_detail",
+      "description": "UI: the contact shows its phone",
+      "extra": {
+        "resource": "contacts",
+        "values": {
+          "Name": "Bob Stone",
+          "Email": "bob@example.com",
+          "Phone": "+44 20 7946 0000"
+        }
+      }
+    },
+    {
+      "action": "contacts_create",
+      "description": "UI: add a contact without a phone (it is optional)",
+      "extra": {
+        "resource": "contacts",
+        "values": {
+          "Name": "alice Wong",
+          "Email": "alice@example.com"
+        },
+        "store_id_as": "alice_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look up the contact without a phone",
+      "extra": {
+        "method": "GET",
+        "path": "/contacts/{{alice_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: it is found",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: with its email",
+      "extra": {
+        "path": "email",
+        "equals": "alice@example.com"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: an email without a dot after the @",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Carol",
+          "email": "carol@example"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: is bad input",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: with an error message",
+      "extra": {
+        "path": "error",
+        "exists": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a contact without a name",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "email": "carol@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: is bad input",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 01",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 01",
+          "email": "member01@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 02",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 02",
+          "email": "member02@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 03",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 03",
+          "email": "member03@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 04",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 04",
+          "email": "member04@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 05",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 05",
+          "email": "member05@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 06",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 06",
+          "email": "member06@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 07",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 07",
+          "email": "member07@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 08",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 08",
+          "email": "member08@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 09",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 09",
+          "email": "member09@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 10",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 10",
+          "email": "member10@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 11",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 11",
+          "email": "member11@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 12",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 12",
+          "email": "member12@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 13",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 13",
+          "email": "member13@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 14",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 14",
+          "email": "member14@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 15",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 15",
+          "email": "member15@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 16",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 16",
+          "email": "member16@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 17",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 17",
+          "email": "member17@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 18",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 18",
+          "email": "member18@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add contact Member 19",
+      "extra": {
+        "method": "POST",
+        "path": "/contacts",
+        "json": {
+          "name": "Member 19",
+          "email": "member19@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the list with nothing said about pages",
+      "extra": {
+        "method": "GET",
+        "path": "/contacts"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: it answers",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it counts every contact",
+      "extra": {
+        "path": "total",
+        "equals": 21
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: and holds 20 of them by default",
+      "extra": {
+        "path": "items",
+        "length": 20
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: sorted by name, upper or lower case alike: alice before Bob",
+      "extra": {
+        "path": "items.0.name",
+        "equals": "alice Wong"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: then Bob",
+      "extra": {
+        "path": "items.1.name",
+        "equals": "Bob Stone"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the second page of 20",
+      "extra": {
+        "method": "GET",
+        "path": "/contacts?limit=20&offset=20"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: holds the one contact left",
+      "extra": {
+        "path": "items",
+        "length": 1
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the last name from A to Z",
+      "extra": {
+        "path": "items.0.name",
+        "equals": "Member 19"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: and still tells the total",
+      "extra": {
+        "path": "total",
+        "equals": 21
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: 5 contacts, skipping 2",
+      "extra": {
+        "method": "GET",
+        "path": "/contacts?limit=5&offset=2"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: five of them",
+      "extra": {
+        "path": "items",
+        "length": 5
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: starting with the third name",
+      "extra": {
+        "path": "items.0.name",
+        "equals": "Member 01"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a page size over 100",
+      "extra": {
+        "method": "GET",
+        "path": "/contacts?limit=101"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: is bad input",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a negative page size",
+      "extra": {
+        "method": "GET",
+        "path": "/contacts?limit=-1"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: is bad input",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a skip that isn't a whole number",
+      "extra": {
+        "method": "GET",
+        "path": "/contacts?offset=1.5"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: is bad input",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a page size of exactly 100",
+      "extra": {
+        "method": "GET",
+        "path": "/contacts?limit=100"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: is allowed",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: and holds every contact",
+      "extra": {
+        "path": "items",
+        "length": 21
+      }
+    },
+    {
+      "action": "contacts_open_list",
+      "description": "UI: the first page of the list",
+      "extra": {
+        "resource": "contacts"
+      }
+    },
+    {
+      "action": "contacts_assert_row",
+      "description": "UI: alice is on it",
+      "extra": {
+        "resource": "contacts",
+        "values": {
+          "Name": "alice Wong"
+        }
+      }
+    },
+    {
+      "action": "contacts_assert_row",
+      "description": "UI: the 21st name is not on page 1",
+      "extra": {
+        "resource": "contacts",
+        "values": {
+          "Name": "Member 19"
+        },
+        "present": false
+      }
+    },
+    {
+      "action": "contacts_open_list",
+      "description": "UI: page 2 of the list",
+      "extra": {
+        "resource": "contacts",
+        "page": 2
+      }
+    },
+    {
+      "action": "contacts_assert_row",
+      "description": "UI: the 21st name, added over HTTP, is there",
+      "extra": {
+        "resource": "contacts",
+        "values": {
+          "Name": "Member 19",
+          "Email": "member19@example.com"
+        }
+      }
+    },
+    {
+      "action": "contacts_open_detail",
+      "description": "UI: look one contact up",
+      "extra": {
+        "resource": "contacts",
+        "id": "{{bob_id}}"
+      }
+    },
+    {
+      "action": "contacts_assert_detail",
+      "description": "UI: it is Bob",
+      "extra": {
+        "resource": "contacts",
+        "values": {
+          "Name": "Bob Stone"
+        }
+      }
+    },
+    {
+      "action": "contacts_delete",
+      "description": "UI: delete a contact",
+      "extra": {
+        "resource": "contacts",
+        "id": "{{bob_id}}"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look up the deleted contact",
+      "extra": {
+        "method": "GET",
+        "path": "/contacts/{{bob_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: not found",
+      "extra": {
+        "expected": 404
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: as a JSON error message",
+      "extra": {
+        "path": "error",
+        "exists": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the list after the delete",
+      "extra": {
+        "method": "GET",
+        "path": "/contacts"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: one contact fewer",
+      "extra": {
+        "path": "total",
+        "equals": 20
+      }
+    }
+  ]
+}

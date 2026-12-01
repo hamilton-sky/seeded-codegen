@@ -1,7 +1,7 @@
 # Write the stepper workflows for the five targets from their requests only
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: no
 Level: 1
@@ -57,3 +57,80 @@ prints workflows ok
 - `/home/claude/playwright-stepper-framework/stepper/sites/db/workflows/db_web_mixed.json` (workflow shape, read-only)
 
 ## Answer
+
+Work started at `b84f3c85386ad1cb82621d216475d834aa85b22d`.
+
+**Built**
+
+- `targets/todo/workflows/todo_lifecycle.json` (44 steps), `targets/books/workflows/books_catalog.json` (47),
+  `targets/contacts/workflows/contacts_address_book.json` (59, 19 of them bulk `http_request` creates),
+  `targets/inventory/workflows/inventory_stock.json` (46), `targets/blog/workflows/blog_authors_posts.json` (59).
+  Each has `"domain": "web"`, starts from an empty app, uses its own values, and mixes `<t>_` UI steps with
+  `http_` checks both ways (UI then API in every workflow; created over HTTP then seen in the UI in every one).
+- `targets/README.md`: wired targets now also have `workflows/`, written from the request; `npm run accept:ui`
+  runs them (ticket 06). The subfolder table and `target.json` (`spec`, `acceptance`) are unchanged.
+
+**Proof**
+
+- The check block: `node -e '...'` (as in Done when) → `workflows ok: 5`, exit 0.
+- Request bullets to steps (for the reviewer):
+  - todo: title required / not blank (`todo_create` blank with `expect_error`, then the list is empty over HTTP;
+    POST without title → 400; edit to a blank title refused); not completed unless said (UI detail `No`, API
+    `completed` false, also for a todo POSTed over HTTP); id the server picked (GET by the stored id, `id`
+    equals it); see all and look up (list in UI and API, `todo_open_detail`); replace both (UI edit, API
+    agrees; PUT with only `title` → 400 and the title is kept); delete (UI, gone from the list, API 404 with
+    `error`).
+  - books: all fields required, price a number 0 or more (UI blank title and -1 refused; API without price and
+    with -0.5 → 400); unique ISBN (UI duplicate refused, API duplicate → 409; edit to a taken ISBN refused and
+    the ISBN kept); list all (UI rows, API length 3); by one author named exactly (UI filter, other author's
+    book absent; API `?author=` exact → 2, inexact → 0); look up, change (UI edit, API agrees), delete (API 404).
+  - contacts: name required not blank, email that looks like one (UI refusals; API `carol@example` and a
+    missing name → 400); phone optional (one with, one without); add, look up, delete (UI, API 404, total
+    drops); sorted A to Z ignoring case (`items.0.name` = `alice Wong` before `Bob Stone`); pages: default 20
+    (`items` length 20, `total` 21), skip (`limit=5&offset=2`, `limit=20&offset=20`), never more than 100
+    (`limit=101` → 400, `limit=100` → all 21), bad limit / skip (`limit=-1`, `offset=1.5` → 400); UI page 2
+    shows the 21st name, page 1 does not.
+  - inventory: SKU and name required, quantity whole and 0 or more, starts at 0 (UI refusals for blank SKU,
+    blank name, -1 and 1.5; detail and API show 0); duplicate SKU (UI refused, API 409); add, list, look up,
+    change name and quantity (UI edit, API agrees), delete (API 404); SKU never changes (PATCH `sku` → 400,
+    SKU kept); adjust up and down by whole numbers (`inventory_counter` +5, -4, -11 to exactly 0, API agrees);
+    below 0 refused, quantity unchanged (`expect_error`, then `http_assert_json` quantity 11).
+  - blog: author name required (UI refusal); add, list, look up, delete authors; post title, body and author
+    required (three UI refusals); not published unless said (UI `No`, API false); author must exist (API
+    POST with an unknown author → 400); add, look up, change parts (UI title only, rest unchanged; PATCH
+    `published` only, title kept), delete posts; all posts or only published (UI filter `Published: Yes`,
+    API `?published=true` → 1); one author's posts (Ada's page lists both; API `/authors/<id>/posts` → 2,
+    an author with none → 0, unknown author → 404); restricted delete (UI delete with `expect_error`, API
+    DELETE → 409, author still 200; after her posts are deleted the delete passes and she is 404; an author
+    who never had posts deletes with 204).
+  - General rules: every 404 and 400 checked carries `error` (`http_assert_json ... exists: true`).
+
+**Decisions**
+
+- Values in UI steps use the request's words as labels (`Title`, `ISBN`, `SKU`, `Published`, `Author`); the site
+  matches labels and names case-insensitively (spec.md § Interfaces). JSON keys over HTTP are the request's
+  words in lower case (`isbn`, `sku`, `price`, `quantity`, `completed`, `published`).
+- Status codes the request does not spell out follow the HTTP conventions the `http_` checks already use:
+  201 for a create, 204 for a delete, 200 for a read or change.
+- One workflow per target: each covers all of its request in one fresh app, which keeps the ids it stores in reach.
+
+**Shortcuts taken**
+
+- Not covered by a step: inventory's "an adjustment that isn't a whole number is bad input". The UI's counter
+  action takes whole numbers only and the request does not name the adjustment's URL, so checking it over HTTP
+  would mean reading the spec. Upgrade: if the requests ever name the endpoint, add a `http_request` with
+  `2.5`.
+- Names the request does not give, and where they come from: the post's author key over HTTP (`authorId`,
+  in `http_assert_json` and in the unknown-author POST) is spec.md § Decisions' own example ("`authorId` →
+  Author"); the nested list path `/authors/<id>/posts` and the edit methods (`PUT` to replace a todo,
+  `PATCH` to change an item or post part) follow "replace" and "change parts" in the requests. I wrote ticket
+  04 before this one and had seen the blog and inventory specs there; nothing here was looked up for this ticket.
+- Not run here (ticket 06 runs them); a step a request implies but the generated app answers differently will
+  show up there first.
+
+**For later tickets**
+
+- Ticket 06: the workflows sit outside `stepper/sites/`, so the stepper writes their screenshots to
+  `stepper/sites/shared/artifacts/screenshots/` (gitignored in the stepper). `contacts_address_book` needs 21
+  contacts for page 2, created over HTTP. Every step is meant to act: none has `when`, and `expect_error`
+  steps pass only when the error shows.

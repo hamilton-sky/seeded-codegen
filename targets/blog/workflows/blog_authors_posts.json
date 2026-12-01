@@ -1,0 +1,559 @@
+{
+  "name": "blog — authors and their posts, published filter, restricted delete",
+  "description": "Written from targets/blog/requests.md only. Authors and posts in the UI, an author's posts on the author's page and over HTTP, the published filter, partial changes, and an author with posts that cannot be deleted until the posts are gone.",
+  "domain": "web",
+  "steps": [
+    {
+      "action": "blog_create",
+      "description": "UI: an author's name is required",
+      "extra": {
+        "resource": "authors",
+        "values": {
+          "Name": ""
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "blog_create",
+      "description": "UI: add an author",
+      "extra": {
+        "resource": "authors",
+        "values": {
+          "Name": "Ada Lovelace"
+        },
+        "store_id_as": "ada_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add another author over HTTP",
+      "extra": {
+        "method": "POST",
+        "path": "/authors",
+        "json": {
+          "name": "Grace Hopper"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: she was added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep her id",
+      "extra": {
+        "path": "id",
+        "store_as": "grace_id"
+      }
+    },
+    {
+      "action": "blog_open_list",
+      "description": "UI: list all authors",
+      "extra": {
+        "resource": "authors"
+      }
+    },
+    {
+      "action": "blog_assert_row",
+      "description": "UI: the author added over HTTP is listed",
+      "extra": {
+        "resource": "authors",
+        "values": {
+          "Name": "Grace Hopper"
+        }
+      }
+    },
+    {
+      "action": "blog_create",
+      "description": "UI: a post needs a title",
+      "extra": {
+        "resource": "posts",
+        "values": {
+          "Title": "",
+          "Body": "Notes on the engine.",
+          "Author": "Ada Lovelace"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "blog_create",
+      "description": "UI: a post needs a body",
+      "extra": {
+        "resource": "posts",
+        "values": {
+          "Title": "Notes",
+          "Body": "",
+          "Author": "Ada Lovelace"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "blog_create",
+      "description": "UI: a post needs an author",
+      "extra": {
+        "resource": "posts",
+        "values": {
+          "Title": "Notes",
+          "Body": "Notes on the engine."
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "blog_create",
+      "description": "UI: add a post by Ada, not saying whether it is published",
+      "extra": {
+        "resource": "posts",
+        "values": {
+          "Title": "Notes on the Engine",
+          "Body": "The engine weaves algebraic patterns.",
+          "Author": "Ada Lovelace"
+        },
+        "store_id_as": "notes_id"
+      }
+    },
+    {
+      "action": "blog_assert_detail",
+      "description": "UI: the post is not published and belongs to Ada",
+      "extra": {
+        "resource": "posts",
+        "values": {
+          "Title": "Notes on the Engine",
+          "Published": false,
+          "Author": "Ada Lovelace"
+        }
+      }
+    },
+    {
+      "action": "blog_create",
+      "description": "UI: add a published post by Ada",
+      "extra": {
+        "resource": "posts",
+        "values": {
+          "Title": "On Bernoulli Numbers",
+          "Body": "Note G.",
+          "Published": true,
+          "Author": "Ada Lovelace"
+        },
+        "store_id_as": "bernoulli_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look up the first post",
+      "extra": {
+        "method": "GET",
+        "path": "/posts/{{notes_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: it is found",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: not published unless said so",
+      "extra": {
+        "path": "published",
+        "equals": false
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it belongs to Ada",
+      "extra": {
+        "path": "authorId",
+        "equals": "{{ada_id}}"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a post naming an author who does not exist",
+      "extra": {
+        "method": "POST",
+        "path": "/posts",
+        "json": {
+          "title": "Ghost",
+          "body": "Boo.",
+          "authorId": "no-such-author"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: is bad input",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: with an error message",
+      "extra": {
+        "path": "error",
+        "exists": true
+      }
+    },
+    {
+      "action": "blog_open_list",
+      "description": "UI: list all posts",
+      "extra": {
+        "resource": "posts"
+      }
+    },
+    {
+      "action": "blog_assert_row",
+      "description": "UI: the unpublished post is listed",
+      "extra": {
+        "resource": "posts",
+        "values": {
+          "Title": "Notes on the Engine"
+        }
+      }
+    },
+    {
+      "action": "blog_open_list",
+      "description": "UI: only the published posts",
+      "extra": {
+        "resource": "posts",
+        "filters": {
+          "Published": "Yes"
+        }
+      }
+    },
+    {
+      "action": "blog_assert_row",
+      "description": "UI: the published post is listed",
+      "extra": {
+        "resource": "posts",
+        "values": {
+          "Title": "On Bernoulli Numbers"
+        }
+      }
+    },
+    {
+      "action": "blog_assert_row",
+      "description": "UI: the unpublished one is not",
+      "extra": {
+        "resource": "posts",
+        "values": {
+          "Title": "Notes on the Engine"
+        },
+        "present": false
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: only the published posts",
+      "extra": {
+        "method": "GET",
+        "path": "/posts?published=true"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: just the one",
+      "extra": {
+        "path": "",
+        "length": 1
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the published one",
+      "extra": {
+        "path": "0.title",
+        "equals": "On Bernoulli Numbers"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: all posts",
+      "extra": {
+        "method": "GET",
+        "path": "/posts"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: both",
+      "extra": {
+        "path": "",
+        "length": 2
+      }
+    },
+    {
+      "action": "blog_open_detail",
+      "description": "UI: open Ada's page",
+      "extra": {
+        "resource": "authors",
+        "id": "{{ada_id}}"
+      }
+    },
+    {
+      "action": "blog_assert_row",
+      "description": "UI: her page lists her first post",
+      "extra": {
+        "resource": "posts",
+        "values": {
+          "Title": "Notes on the Engine"
+        }
+      }
+    },
+    {
+      "action": "blog_assert_row",
+      "description": "UI: and her second",
+      "extra": {
+        "resource": "posts",
+        "values": {
+          "Title": "On Bernoulli Numbers"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Ada's posts",
+      "extra": {
+        "method": "GET",
+        "path": "/authors/{{ada_id}}/posts"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: they answer",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: both of them",
+      "extra": {
+        "path": "",
+        "length": 2
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Grace's posts",
+      "extra": {
+        "method": "GET",
+        "path": "/authors/{{grace_id}}/posts"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: she has none",
+      "extra": {
+        "path": "",
+        "length": 0
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the posts of an author who doesn't exist",
+      "extra": {
+        "method": "GET",
+        "path": "/authors/no-such-author/posts"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: not found",
+      "extra": {
+        "expected": 404
+      }
+    },
+    {
+      "action": "blog_edit",
+      "description": "UI: change part of a post — its title only",
+      "extra": {
+        "resource": "posts",
+        "id": "{{notes_id}}",
+        "values": {
+          "Title": "Sketch of the Analytical Engine"
+        }
+      }
+    },
+    {
+      "action": "blog_assert_detail",
+      "description": "UI: the rest of the post is unchanged",
+      "extra": {
+        "resource": "posts",
+        "values": {
+          "Title": "Sketch of the Analytical Engine",
+          "Body": "The engine weaves algebraic patterns.",
+          "Published": false
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: publish it, sending only that part",
+      "extra": {
+        "method": "PATCH",
+        "path": "/posts/{{notes_id}}",
+        "json": {
+          "published": true
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the change is accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the title is kept",
+      "extra": {
+        "path": "title",
+        "equals": "Sketch of the Analytical Engine"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: and it is now published",
+      "extra": {
+        "path": "published",
+        "equals": true
+      }
+    },
+    {
+      "action": "blog_delete",
+      "description": "UI: deleting an author who still has posts is refused",
+      "extra": {
+        "resource": "authors",
+        "id": "{{ada_id}}",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the same delete over HTTP",
+      "extra": {
+        "method": "DELETE",
+        "path": "/authors/{{ada_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: is a conflict",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: with an error message",
+      "extra": {
+        "path": "error",
+        "exists": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Ada after the refused deletes",
+      "extra": {
+        "method": "GET",
+        "path": "/authors/{{ada_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: she is still there",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "blog_delete",
+      "description": "UI: delete her first post",
+      "extra": {
+        "resource": "posts",
+        "id": "{{notes_id}}"
+      }
+    },
+    {
+      "action": "blog_delete",
+      "description": "UI: delete her second post",
+      "extra": {
+        "resource": "posts",
+        "id": "{{bernoulli_id}}"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look up a deleted post",
+      "extra": {
+        "method": "GET",
+        "path": "/posts/{{notes_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: not found",
+      "extra": {
+        "expected": 404
+      }
+    },
+    {
+      "action": "blog_delete",
+      "description": "UI: an author with no posts can be deleted",
+      "extra": {
+        "resource": "authors",
+        "id": "{{ada_id}}"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look up the deleted author",
+      "extra": {
+        "method": "GET",
+        "path": "/authors/{{ada_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: not found",
+      "extra": {
+        "expected": 404
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: as a JSON error message",
+      "extra": {
+        "path": "error",
+        "exists": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: delete the author who never had posts",
+      "extra": {
+        "method": "DELETE",
+        "path": "/authors/{{grace_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: it is accepted",
+      "extra": {
+        "expected": 204
+      }
+    }
+  ]
+}

@@ -9,8 +9,13 @@ A target is a sample project with:
 
 - `requests.md`: what the person asks for, in plain words, as a user would say it. No spec and no code.
 - Once it is wired, a `target.json` that names the target's spec and its acceptance file.
+- Once it is wired, `workflows/`: stepper workflows (`<t>_<what>.json`) that judge the generated app in a
+  browser, through the generated `<t>_` actions, and over HTTP, through the stepper `http` domain's `http_`
+  actions. They mix both: something done in the UI is checked against the API, and something created over
+  HTTP is looked for in the UI.
 
-The acceptance file is written from the request, never from the spec, so it checks what was asked for.
+The acceptance file and the workflows are written from the request, never from the spec, so they check what
+was asked for.
 
 ## target.json
 
@@ -37,11 +42,15 @@ is one copy of each.
 | `realworld` | The public RealWorld (Conduit) API, judged by its official API test suite | No: a later phase |
 | `sky-brain-ids` | sky-brain's Identities feature, compared with the hand-written version | No: a later phase |
 
-The five wired targets are the trial's five tasks (`trial/tasks/`), with their specs in `examples/http/` and
-their acceptance files in `trial/acceptance/`. `booking`, `realworld` and `sky-brain-ids` have only a
+The five wired targets are the trial's five tasks (`trial/tasks/`), with their specs in `examples/http/`,
+their acceptance files in `trial/acceptance/` and their stepper workflows in `targets/<t>/workflows/`. `booking`, `realworld` and `sky-brain-ids` have only a
 `requests.md` for now; their specs and stepper workflows come in later phases.
 
 ## How to run them
 
 `npm run accept:backend` generates every wired target with the backend generator and runs its acceptance
 file against the app. `node trial/accept-backend.mjs <target> ...` runs only the named targets.
+
+`npm run accept:ui` generates every wired target with its UI (`--ui <t>`), installs the generated stepper
+site and the `http` domain into the stepper checkout, and runs each workflow in `targets/<t>/workflows/`
+against a fresh app with healing off (added in ticket 06 of `plans/ui-generator/`).

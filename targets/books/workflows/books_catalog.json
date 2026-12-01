@@ -1,0 +1,449 @@
+{
+  "name": "books — add, list, filter by author, change and delete books; ISBN unique",
+  "description": "Written from targets/books/requests.md only. Required fields, the price floor and the unique ISBN in the UI and over HTTP, the author filter, look up, change and delete.",
+  "domain": "web",
+  "steps": [
+    {
+      "action": "books_create",
+      "description": "UI: every field is required — a blank title is refused",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "",
+          "Author": "Ursula K. Le Guin",
+          "ISBN": "978-0-00-000001-1",
+          "Price": 9.5
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "books_create",
+      "description": "UI: the price cannot be below 0",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "The Dispossessed",
+          "Author": "Ursula K. Le Guin",
+          "ISBN": "978-0-00-000001-1",
+          "Price": -1
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "books_create",
+      "description": "UI: add a book",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "The Dispossessed",
+          "Author": "Ursula K. Le Guin",
+          "ISBN": "978-0-00-000001-1",
+          "Price": 9.5
+        },
+        "store_id_as": "dispossessed_id"
+      }
+    },
+    {
+      "action": "books_assert_detail",
+      "description": "UI: the book shows what was given",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "The Dispossessed",
+          "Author": "Ursula K. Le Guin",
+          "ISBN": "978-0-00-000001-1",
+          "Price": 9.5
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look the book up by its id",
+      "extra": {
+        "method": "GET",
+        "path": "/books/{{dispossessed_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: it is found",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: with its ISBN",
+      "extra": {
+        "path": "isbn",
+        "equals": "978-0-00-000001-1"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: and its price as a number",
+      "extra": {
+        "path": "price",
+        "equals": 9.5
+      }
+    },
+    {
+      "action": "books_create",
+      "description": "UI: a second book with a taken ISBN is refused as a conflict",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "A Copy",
+          "Author": "Someone Else",
+          "ISBN": "978-0-00-000001-1",
+          "Price": 1
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the same duplicate ISBN over HTTP",
+      "extra": {
+        "method": "POST",
+        "path": "/books",
+        "json": {
+          "title": "A Copy",
+          "author": "Someone Else",
+          "isbn": "978-0-00-000001-1",
+          "price": 1
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: is a conflict",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: with an error message",
+      "extra": {
+        "path": "error",
+        "exists": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a book without a price",
+      "extra": {
+        "method": "POST",
+        "path": "/books",
+        "json": {
+          "title": "No Price",
+          "author": "Someone Else",
+          "isbn": "978-0-00-000009-9"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: is bad input",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a negative price",
+      "extra": {
+        "method": "POST",
+        "path": "/books",
+        "json": {
+          "title": "Negative",
+          "author": "Someone Else",
+          "isbn": "978-0-00-000009-9",
+          "price": -0.5
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: is bad input",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add a second book by the same author over HTTP",
+      "extra": {
+        "method": "POST",
+        "path": "/books",
+        "json": {
+          "title": "The Left Hand of Darkness",
+          "author": "Ursula K. Le Guin",
+          "isbn": "978-0-00-000002-2",
+          "price": 0
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: it was added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "left_hand_id"
+      }
+    },
+    {
+      "action": "books_create",
+      "description": "UI: add a book by another author",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Kindred",
+          "Author": "Octavia E. Butler",
+          "ISBN": "978-0-00-000003-3",
+          "Price": 12
+        },
+        "store_id_as": "kindred_id"
+      }
+    },
+    {
+      "action": "books_open_list",
+      "description": "UI: list all books",
+      "extra": {
+        "resource": "books"
+      }
+    },
+    {
+      "action": "books_assert_row",
+      "description": "UI: the book added over HTTP is listed",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "The Left Hand of Darkness",
+          "Price": 0
+        }
+      }
+    },
+    {
+      "action": "books_assert_row",
+      "description": "UI: and the other author's book",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Kindred"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: list all books",
+      "extra": {
+        "method": "GET",
+        "path": "/books"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: three books, the refused ones not among them",
+      "extra": {
+        "path": "",
+        "length": 3
+      }
+    },
+    {
+      "action": "books_open_list",
+      "description": "UI: only the books by one author, named exactly",
+      "extra": {
+        "resource": "books",
+        "filters": {
+          "Author": "Octavia E. Butler"
+        }
+      }
+    },
+    {
+      "action": "books_assert_row",
+      "description": "UI: her book is listed",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Kindred"
+        }
+      }
+    },
+    {
+      "action": "books_assert_row",
+      "description": "UI: the other author's books are not",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "The Dispossessed"
+        },
+        "present": false
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the books by Ursula K. Le Guin",
+      "extra": {
+        "method": "GET",
+        "path": "/books?author=Ursula%20K.%20Le%20Guin"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the filtered list answers",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: both of hers",
+      "extra": {
+        "path": "",
+        "length": 2
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: an author named inexactly",
+      "extra": {
+        "method": "GET",
+        "path": "/books?author=Ursula"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: matches nothing",
+      "extra": {
+        "path": "",
+        "length": 0
+      }
+    },
+    {
+      "action": "books_edit",
+      "description": "UI: change a book's details",
+      "extra": {
+        "resource": "books",
+        "id": "{{kindred_id}}",
+        "values": {
+          "Title": "Kindred (25th anniversary)",
+          "Price": 14.25
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the changed book",
+      "extra": {
+        "method": "GET",
+        "path": "/books/{{kindred_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: has its new title",
+      "extra": {
+        "path": "title",
+        "equals": "Kindred (25th anniversary)"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: and its new price",
+      "extra": {
+        "path": "price",
+        "equals": 14.25
+      }
+    },
+    {
+      "action": "books_edit",
+      "description": "UI: a change may not take an ISBN another book has",
+      "extra": {
+        "resource": "books",
+        "id": "{{kindred_id}}",
+        "values": {
+          "ISBN": "978-0-00-000002-2"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "books_edit",
+      "description": "UI: a change follows the same rules — no negative price",
+      "extra": {
+        "resource": "books",
+        "id": "{{kindred_id}}",
+        "values": {
+          "Price": -3
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the book after the refused changes",
+      "extra": {
+        "method": "GET",
+        "path": "/books/{{kindred_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: kept its ISBN",
+      "extra": {
+        "path": "isbn",
+        "equals": "978-0-00-000003-3"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: and its price",
+      "extra": {
+        "path": "price",
+        "equals": 14.25
+      }
+    },
+    {
+      "action": "books_delete",
+      "description": "UI: delete a book",
+      "extra": {
+        "resource": "books",
+        "id": "{{dispossessed_id}}"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look up the deleted book",
+      "extra": {
+        "method": "GET",
+        "path": "/books/{{dispossessed_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: not found",
+      "extra": {
+        "expected": 404
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: as a JSON error message",
+      "extra": {
+        "path": "error",
+        "exists": true
+      }
+    }
+  ]
+}

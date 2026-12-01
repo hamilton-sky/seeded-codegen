@@ -1,0 +1,428 @@
+{
+  "name": "inventory — items with a unique, fixed SKU and stock that never goes below 0",
+  "description": "Written from targets/inventory/requests.md only. Add, list, look up, change and delete items in the UI, a duplicate SKU, a SKU that cannot change, and stock adjusted up and down but never below 0, each checked over HTTP.",
+  "domain": "web",
+  "steps": [
+    {
+      "action": "inventory_create",
+      "description": "UI: the SKU is required",
+      "extra": {
+        "resource": "items",
+        "values": {
+          "SKU": "",
+          "Name": "Bolt M6"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "inventory_create",
+      "description": "UI: the name is required",
+      "extra": {
+        "resource": "items",
+        "values": {
+          "SKU": "BOLT-M6",
+          "Name": ""
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "inventory_create",
+      "description": "UI: the quantity can't be below 0",
+      "extra": {
+        "resource": "items",
+        "values": {
+          "SKU": "BOLT-M6",
+          "Name": "Bolt M6",
+          "Quantity": -1
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "inventory_create",
+      "description": "UI: the quantity must be a whole number",
+      "extra": {
+        "resource": "items",
+        "values": {
+          "SKU": "BOLT-M6",
+          "Name": "Bolt M6",
+          "Quantity": "1.5"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "inventory_create",
+      "description": "UI: add an item without a quantity",
+      "extra": {
+        "resource": "items",
+        "values": {
+          "SKU": "BOLT-M6",
+          "Name": "Bolt M6"
+        },
+        "store_id_as": "bolt_id"
+      }
+    },
+    {
+      "action": "inventory_assert_detail",
+      "description": "UI: its quantity starts at 0",
+      "extra": {
+        "resource": "items",
+        "values": {
+          "SKU": "BOLT-M6",
+          "Name": "Bolt M6",
+          "Quantity": 0
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look the item up",
+      "extra": {
+        "method": "GET",
+        "path": "/items/{{bolt_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: it is found",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: with quantity 0",
+      "extra": {
+        "path": "quantity",
+        "equals": 0
+      }
+    },
+    {
+      "action": "inventory_create",
+      "description": "UI: a second item with the same SKU is refused as a conflict",
+      "extra": {
+        "resource": "items",
+        "values": {
+          "SKU": "BOLT-M6",
+          "Name": "Another bolt"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the same duplicate SKU over HTTP",
+      "extra": {
+        "method": "POST",
+        "path": "/items",
+        "json": {
+          "sku": "BOLT-M6",
+          "name": "Another bolt"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: is a conflict",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: with an error message",
+      "extra": {
+        "path": "error",
+        "exists": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add an item with a quantity over HTTP",
+      "extra": {
+        "method": "POST",
+        "path": "/items",
+        "json": {
+          "sku": "NUT-M6",
+          "name": "Nut M6",
+          "quantity": 40
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: it was added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "nut_id"
+      }
+    },
+    {
+      "action": "inventory_open_list",
+      "description": "UI: list all items",
+      "extra": {
+        "resource": "items"
+      }
+    },
+    {
+      "action": "inventory_assert_row",
+      "description": "UI: the item added in the UI is listed",
+      "extra": {
+        "resource": "items",
+        "values": {
+          "SKU": "BOLT-M6",
+          "Quantity": 0
+        }
+      }
+    },
+    {
+      "action": "inventory_assert_row",
+      "description": "UI: the item added over HTTP is listed",
+      "extra": {
+        "resource": "items",
+        "values": {
+          "SKU": "NUT-M6",
+          "Quantity": 40
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: list all items",
+      "extra": {
+        "method": "GET",
+        "path": "/items"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: two items, the duplicates not among them",
+      "extra": {
+        "path": "",
+        "length": 2
+      }
+    },
+    {
+      "action": "inventory_edit",
+      "description": "UI: change an item's name and quantity",
+      "extra": {
+        "resource": "items",
+        "id": "{{bolt_id}}",
+        "values": {
+          "Name": "Hex bolt M6",
+          "Quantity": 10
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the changed item",
+      "extra": {
+        "method": "GET",
+        "path": "/items/{{bolt_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: has its new name",
+      "extra": {
+        "path": "name",
+        "equals": "Hex bolt M6"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: and its new quantity",
+      "extra": {
+        "path": "quantity",
+        "equals": 10
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: and the same SKU",
+      "extra": {
+        "path": "sku",
+        "equals": "BOLT-M6"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: try to change the SKU",
+      "extra": {
+        "method": "PATCH",
+        "path": "/items/{{bolt_id}}",
+        "json": {
+          "sku": "BOLT-M8"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: changing the SKU is bad input",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: with an error message",
+      "extra": {
+        "path": "error",
+        "exists": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the item after the refused change",
+      "extra": {
+        "method": "GET",
+        "path": "/items/{{bolt_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: kept its SKU",
+      "extra": {
+        "path": "sku",
+        "equals": "BOLT-M6"
+      }
+    },
+    {
+      "action": "inventory_counter",
+      "description": "UI: adjust the stock up by 5",
+      "extra": {
+        "resource": "items",
+        "id": "{{bolt_id}}",
+        "amount": 5
+      }
+    },
+    {
+      "action": "inventory_assert_detail",
+      "description": "UI: the updated item is shown",
+      "extra": {
+        "resource": "items",
+        "values": {
+          "Quantity": 15
+        }
+      }
+    },
+    {
+      "action": "inventory_counter",
+      "description": "UI: adjust the stock down by 4",
+      "extra": {
+        "resource": "items",
+        "id": "{{bolt_id}}",
+        "amount": -4
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the adjusted item",
+      "extra": {
+        "method": "GET",
+        "path": "/items/{{bolt_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: holds 11",
+      "extra": {
+        "path": "quantity",
+        "equals": 11
+      }
+    },
+    {
+      "action": "inventory_counter",
+      "description": "UI: an adjustment below 0 is refused as a conflict",
+      "extra": {
+        "resource": "items",
+        "id": "{{bolt_id}}",
+        "amount": -12,
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the item after the refused adjustment",
+      "extra": {
+        "method": "GET",
+        "path": "/items/{{bolt_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the quantity stayed as it was",
+      "extra": {
+        "path": "quantity",
+        "equals": 11
+      }
+    },
+    {
+      "action": "inventory_counter",
+      "description": "UI: adjusting down to exactly 0 is allowed",
+      "extra": {
+        "resource": "items",
+        "id": "{{bolt_id}}",
+        "amount": -11
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the emptied item",
+      "extra": {
+        "method": "GET",
+        "path": "/items/{{bolt_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: holds 0",
+      "extra": {
+        "path": "quantity",
+        "equals": 0
+      }
+    },
+    {
+      "action": "inventory_delete",
+      "description": "UI: delete an item",
+      "extra": {
+        "resource": "items",
+        "id": "{{nut_id}}"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look up the deleted item",
+      "extra": {
+        "method": "GET",
+        "path": "/items/{{nut_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: not found",
+      "extra": {
+        "expected": 404
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: as a JSON error message",
+      "extra": {
+        "path": "error",
+        "exists": true
+      }
+    }
+  ]
+}
