@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
@@ -275,6 +275,38 @@ test("run refuses an old-layout checkout (http under stepper/sites/) before inst
   for (const domain of ["db", "http"]) {
     assert.equal(read(join(target, "stepper", "sites", domain, "register.py")), `# the old layout's ${domain} domain\n`);
   }
+  assert.ok(!existsSync(manifest), "no manifest after a refusal");
+});
+
+test("accept-ui refuses an old-layout checkout with exit 2 before it builds anything, naming main 491814f", () => {
+  noManifest();
+  const target = fakeStepper();
+  // Before 491814f the domains lived beside the sites, under stepper/sites/.
+  rmSync(join(target, "stepper/domains"), { recursive: true });
+  for (const domain of ["db", "http"]) {
+    mkdirSync(join(target, "stepper", "sites", domain), { recursive: true });
+    writeFileSync(join(target, "stepper", "sites", domain, "register.py"), `# the old layout's ${domain} domain\n`);
+  }
+  const before = tree(target);
+  const py = recordingPython(scratch());
+  // accept-ui removes and recreates out/accept-ui/<t>/ first thing per target, so the same folder (or still none)
+  // afterwards means nothing was built.
+  const todoOut = join(repo, "out", "accept-ui", "todo");
+  const stamp = () => existsSync(todoOut) ? `${statSync(todoOut).ino}:${statSync(todoOut).mtimeMs}` : "absent";
+  const outBefore = stamp();
+
+  const env: NodeJS.ProcessEnv = { ...process.env, STEPPER_DIR: target, STEPPER_PYTHON: py.path };
+  delete env.NODE_TEST_CONTEXT;
+  const r = spawnSync(process.execPath, [join(repo, "trial", "accept-ui.mjs"), "todo"],
+    { encoding: "utf8", env, cwd: repo, timeout: 60_000 });
+  const out = (r.stdout ?? "") + (r.stderr ?? "");
+  assert.equal(r.status, 2, out);
+  assert.match(out, /has no stepper\/domains\/http\/register\.py/);
+  assert.match(out, /update the checkout to (?:playwright-stepper-framework )?main 491814f or later/);
+  assert.doesNotMatch(out, /workflows passed/, "no target was run");
+  assert.deepEqual(py.records(), [], "no workflow ran");
+  assert.deepEqual(tree(target), before, "nothing was installed");
+  assert.equal(stamp(), outBefore, "out/accept-ui/todo/ was not touched");
   assert.ok(!existsSync(manifest), "no manifest after a refusal");
 });
 
