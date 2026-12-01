@@ -1,7 +1,7 @@
 # Run the plain arm in a folder it cannot see out of
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 01
 Test first: yes
 Level: 3
@@ -373,3 +373,21 @@ empty-catch: src/phase4-plain.test.ts: try { if (fs.statSync(full).isFile()) see
 empty-catch: src/phase4-plain.test.ts: try { s.mode = (fs.statSync(CFG.signIn).mode & 0o777).toString(8); } catch {}
 empty-catch: src/phase4-plain.test.ts: } catch {}
 if a finding is intended, the ticket needs a line like: Floor: allow <category>
+
+## Review findings (round 2, single review)
+
+SPEC
+- `npm run build --silent && node --test dist/phase4-plain.test.js` prints `# fail 0`: MET (conductor)
+- `node trial/phase4/run-plain.mjs --probe` prints `isolation: ok`: MET (conductor)
+- `node trial/phase4/run-plain.mjs --smoke` prints `smoke: ok`: MET (conductor; not re-run, paid)
+- scope: OK
+- test first: OK
+
+QUALITY
+1. blocker trial/phase4/run-plain.mjs (wrapper(), line 251): setpriv drops capabilities but keeps uid 0, and / is ext4 rw with root-owned 755 system dirs, so the agent can rewrite /opt/node22/bin/node, the real CLI, /etc or /usr on the host and escape; /var/tmp and /dev/shm also keep writes across cells. Breaks Story 2 (app/, stdout, stderr are the only kept writes). Fix: make the rest of the tree read-only inside the wrapper (recursive ro bind remount of /, then bind app/ back rw), fresh tmpfs over /var/tmp, /dev/shm and /run, and preferably run the CLI as a non-root uid (setpriv --reuid/--regid/--clear-groups). Add probe and fake checks that writes to /usr, /etc, /opt, the CLI path, /var/tmp and /dev/shm fail.
+2. major trial/phase4/run-plain.mjs (HIDDEN_ALWAYS, line 44): a fixed hide list leaves /run (incl. /run/ccr), /var, /srv, /nix, /old_root, /container_info.json, /router.bak visible; spec says a CLI sees only the § Interfaces reachable paths. Fix: build the inside root as an allowlist (fresh tmpfs root with only the spec's system folders bound read-only) or hide every top-level entry not on the list; probe fails on any top-level entry not on it.
+3. major trial/phase4/run-plain.mjs (isolationPlan, lines 171-187): PHASE4_SIGN_IN_FILE (not in spec) puts any readable host file inside; the probe treats restored files as kept. Same for the CA variables. Fix: refuse a sign-in or CA file inside the repo, the stepper checkout or PHASE4_RUNS, and require the sign-in file to be named .oauth_token (or drop the variable).
+4. major plans/trial-all-targets/spec.md: not updated for the user's answer (handled by the conductor's plan repair, not the builder).
+5. minor trial/phase4/run-plain.mjs (callCli/parseCliJson): the agent, as the same uid as PID 1, could likely write a fake JSON line to /proc/1/fd/1 and forge cost/tokens; fix with a non-root uid for the CLI (finding 1) or treat a non-zero exit or signal as costEstimated at the cap.
+
+REVIEW: FAIL
