@@ -141,3 +141,79 @@ test("actionExportName is the camel case of the action name", () => {
   assert.equal(actionExportName("mark-done"), "markDone");
   assert.equal(actionExportName("fail-http-2"), "failHttp2");
 });
+
+// ---------- checks (spec.md § Interfaces, "The spec's checks") ----------
+
+const NAME_RULE = "name must match ^[a-z][a-z0-9_]{0,40}$";
+const check = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+  name: "smoke",
+  description: "A todo added in the UI can be looked up over HTTP.",
+  steps: [
+    { action: "todo_create", description: "UI: add a todo", extra: { resource: "todos", values: { Title: "Buy milk" }, store_id_as: "milk_id" } },
+    { action: "http_request", description: "API: look it up", extra: { method: "GET", path: "/todos/{{milk_id}}" } },
+    { action: "http_assert_status", description: "API: it is there", extra: { expected: 200 } },
+  ],
+  ...extra,
+});
+const withChecks = (checks: unknown): ApiSpec => ({ resources: [item()], checks } as unknown as ApiSpec);
+
+test("a spec without checks, with no checks and with well-formed checks is valid", () => {
+  assert.deepEqual(validateHouseSpec(spec(item())), []);
+  assert.deepEqual(validateHouseSpec(withChecks([])), []);
+  assert.deepEqual(validateHouseSpec(withChecks([check(), check({ name: "again_2" })])), []);
+  assert.deepEqual(validateHouseSpec(withChecks([check({ steps: [{ action: "http_request", description: "no extra at all" }] })])), [], "extra is optional");
+  assert.deepEqual(validateHouseSpec(withChecks([check({ name: `a${"b".repeat(40)}` })])), [], "a 41-character name");
+});
+
+test("validateApiSpec ignores checks", () => {
+  assert.deepEqual(validateApiSpec(withChecks("nope")), []);
+  assert.deepEqual(validateApiSpec(withChecks([check({ name: "../x" })])), []);
+});
+
+test("a check name that is not ^[a-z][a-z0-9_]{0,40}$ is refused with exactly that rule", () => {
+  for (const name of ["../x", "A B", "1abc", "a-b", "", `a${"b".repeat(41)}`, 7, undefined]) {
+    assert.deepEqual(validateHouseSpec(withChecks([check({ name })])), [`checks[0]: ${NAME_RULE}`], JSON.stringify(name));
+  }
+});
+
+test("check names are unique", () => {
+  only(withChecks([check(), check({ name: "other" }), check()]), "checks[2]", "smoke", "checks[0]");
+});
+
+test("a check's description is a non-empty string", () => {
+  for (const description of ["", "   ", 7, undefined, null]) only(withChecks([check({ description })]), "checks[0]", "smoke", "description");
+});
+
+test("a check holds 1 to 50 steps", () => {
+  const step = { action: "http_request", description: "list", extra: { method: "GET", path: "/todos" } };
+  assert.deepEqual(validateHouseSpec(withChecks([check({ steps: Array(50).fill(step) })])), []);
+  for (const steps of [[], Array(51).fill(step), "steps", undefined]) only(withChecks([check({ steps })]), "checks[0]", "smoke", "steps", "1 to 50");
+});
+
+test("each step has a string action and description, an object extra when present, and no other key", () => {
+  const cases: [unknown, string[]][] = [
+    ["a step", ["steps[0]", "object"]],
+    [null, ["steps[0]", "object"]],
+    [{ description: "no action" }, ["steps[0]", "action"]],
+    [{ action: 7, description: "a number action" }, ["steps[0]", "action"]],
+    [{ action: "http_request" }, ["steps[0]", "description"]],
+    [{ action: "http_request", description: "extra is a list", extra: [] }, ["steps[0]", "extra"]],
+    [{ action: "http_request", description: "extra is a string", extra: "GET /todos" }, ["steps[0]", "extra"]],
+    [{ action: "http_request", description: "extra is null", extra: null }, ["steps[0]", "extra"]],
+    [{ action: "http_request", description: "a css key", extra: { method: "GET", path: "/todos" }, element: { css: ".x" } }, ["steps[0]", "element"]],
+  ];
+  for (const [s, parts] of cases) only(withChecks([check({ steps: [s] })]), "checks[0]", "smoke", ...parts);
+});
+
+test("checks that are not an array, or a check that is not an object, are a message, not a crash", () => {
+  only(withChecks({ name: "smoke" }), "checks", "array");
+  only(withChecks("smoke"), "checks", "array");
+  only(withChecks([7]), "checks[0]", "object");
+  only(withChecks([null]), "checks[0]", "object");
+  only(withChecks([[]]), "checks[0]", "object");
+});
+
+test("one message per problem across checks and resources", () => {
+  const s = { resources: [item({ hooks: ["beforeSave"] })], checks: [check({ name: "A" }), check({ name: "ok", description: "" })] } as unknown as ApiSpec;
+  assert.equal(validateHouseSpec(s).length, 3, JSON.stringify(validateHouseSpec(s)));
+});

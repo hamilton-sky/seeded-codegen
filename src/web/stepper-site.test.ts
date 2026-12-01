@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { validateApiSpec, type ApiSpec } from "../http/spec";
+import { validateApiSpec, validateHouseSpec, type ApiSpec, type Check } from "../http/spec";
 import { buildApiModel, type ApiModel } from "../http/generate";
 import { renderWeb } from "./render";
 
@@ -400,4 +400,46 @@ test("resource_actions.py params check: fails on a key read but not declared, an
   assert.deepEqual(paramProblems(unread), ["OpenDetailAction declares colour but never reads it"]);
   const undeclaredAll = text.replace(/^        params = \(/m, "        not_params = (");
   assert.ok(paramProblems(undeclaredAll).some((p) => / declares no params$/.test(p)), "an action without params is a problem");
+});
+
+// ---------- Spec checks (spec.md § Interfaces, "The spec's checks") ----------
+
+const SMOKE_CHECK: Check = {
+  name: "smoke",
+  description: "A todo added in the UI can be looked up over HTTP.",
+  steps: [
+    { action: "todo_create", description: "UI: add a todo", extra: { resource: "todos", values: { Title: "Buy milk" }, store_id_as: "milk_id" } },
+    { action: "http_request", description: "API: look it up", extra: { method: "GET", path: "/todos/{{milk_id}}" } },
+    { action: "http_assert_status", description: "API: it is there" },
+  ],
+};
+
+test("renderWeb writes each check as stepper-site/stepper/sites/<ui>/workflows/<ui>_check_<name>.json", () => {
+  const other: Check = { name: "list_2", description: "The list answers.", steps: [{ action: "http_request", description: "list", extra: { method: "GET", path: "/todos" } }] };
+  const spec = { ...(JSON.parse(readFileSync(join(examples, "todos.spec.json"), "utf8")) as ApiSpec), checks: [SMOKE_CHECK, other] };
+  assert.deepEqual(validateHouseSpec(spec), [], "the spec with checks is valid");
+  const files = renderWeb(load("todos"), "todo", spec.checks);
+  const dir = "stepper-site/stepper/sites/todo/workflows";
+  const text = file(files, `${dir}/todo_check_smoke.json`);
+  assert.ok(text.endsWith("}\n"), "one trailing newline");
+  assert.deepEqual(JSON.parse(text), { name: "todo — check: smoke", description: SMOKE_CHECK.description, steps: SMOKE_CHECK.steps });
+  assert.ok(!("extra" in JSON.parse(text).steps[2]), "a step without extra is written without one");
+  assert.deepEqual(JSON.parse(file(files, `${dir}/todo_check_list_2.json`)), { name: "todo — check: list_2", description: other.description, steps: other.steps });
+  assert.deepEqual([...files.keys()].filter((p) => p.includes("_check_")).sort(), [`${dir}/todo_check_list_2.json`, `${dir}/todo_check_smoke.json`]);
+});
+
+test("without checks, or with none, renderWeb writes no check and the same files", () => {
+  for (const [example, name] of EXAMPLES) {
+    const model = load(example);
+    const plain = renderWeb(model, name);
+    assert.deepEqual([...plain.keys()].filter((p) => p.includes("_check_")), [], `${example}: no check file`);
+    assert.deepEqual([...renderWeb(model, name, [])], [...plain], `${example}: an empty checks list changes nothing`);
+  }
+});
+
+test("the checks are the third argument only: the rest of the site does not change with them", () => {
+  const model = load("todos");
+  const withChecks = renderWeb(model, "todo", [SMOKE_CHECK]);
+  const without = renderWeb(model, "todo");
+  assert.deepEqual([...withChecks].filter(([p]) => !p.includes("_check_")), [...without]);
 });

@@ -2,11 +2,13 @@
 // The seeded runner has no isolation (spec.md § Interfaces), so both fakes may read files beside them: the CLI answers
 // call i with responses[i] and records its argv, cwd, -p prompt, --json-schema and --resume; the generator follows
 // steps[i], mimicking the real one's exit codes, its `- ` lines and its `wrote stub: <path>` lines, and records the
-// spec it got and the custom files in the app at the time. No network, no model. Every run uses a temporary PHASE4_RUNS.
+// spec it got and the custom files in the app at the time. The stepper the runner reads its book from is a fake too: a
+// checkout holding only stepper/domains/http/register.py and a STEPPER_PYTHON that answers `stepper/main.py book
+// <chapter>` (CI's unit job has no stepper). No network, no model. Every run uses a temporary PHASE4_RUNS.
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { spawn } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -70,12 +72,13 @@ process.exitCode = r.exit ?? 0;
   return { path: file, calls };
 }
 
-interface Step { exit: number; stdout?: string; stderr?: string; stubs?: string[]; ghosts?: string[]; hang?: boolean; http?: boolean }
+interface Step { exit: number; stdout?: string; stderr?: string; stubs?: string[]; ghosts?: string[]; hang?: boolean; http?: boolean; files?: Record<string, string>; junkMb?: number }
 interface Build { argv: string[]; cwd: string; spec: any; custom: Record<string, string>; env: string[] }
 
 /**
  * A fake `node <PHASE4_BUILD> <spec> <app> --ui <name>`: follows steps[i] and records each call. `ghosts` are printed as
- * `wrote stub:` lines with no file left behind; `hang` never exits; `http` writes src/server/http.ts exporting HttpError.
+ * `wrote stub:` lines with no file left behind; `hang` never exits; `http` writes src/server/http.ts exporting HttpError;
+ * `files` are written into the app (over a stub too) after the stubs; `junkMb` MB of other output come first on stdout.
  */
 function fakeBuild(steps: Step[]): { path: string; calls: () => Build[]; stubText: (p: string) => string } {
   const dir = temp("p4-seeded-build-");
@@ -102,6 +105,12 @@ if (step.hang) {
   setInterval(() => {}, 1 << 30);
   return;
 }
+const junk = Buffer.from('x'.repeat(1024 * 1024 - 1) + '\\n');
+for (let i = 0; i < (step.junkMb || 0); i++) {
+  for (let off = 0; off < junk.length;) {
+    try { off += fs.writeSync(1, junk, off); } catch (e) { if (e.code !== 'EAGAIN') throw e; }
+  }
+}
 if (step.exit === 0 || step.exit === 3) {
   fs.mkdirSync(app, { recursive: true });
   for (const s of step.stubs || []) {
@@ -116,6 +125,10 @@ if (step.exit === 0 || step.exit === 3) {
     fs.mkdirSync(server, { recursive: true });
     fs.writeFileSync(path.join(server, 'http.ts'), 'export class HttpError extends Error {}\\n');
   }
+  for (const [rel, text] of Object.entries(step.files || {})) {
+    fs.mkdirSync(path.dirname(path.join(app, rel)), { recursive: true });
+    fs.writeFileSync(path.join(app, rel), text);
+  }
 }
 if (step.stdout) console.log(step.stdout);
 if (step.stderr) console.error(step.stderr);
@@ -125,12 +138,45 @@ process.exitCode = step.exit;
   return { path: file, calls, stubText: (s) => `// STUB for ${s}\nexport async function beforeCreate() {}\n` };
 }
 
+/**
+ * A fake stepper: a checkout with only stepper/domains/http/register.py, and a STEPPER_PYTHON that answers
+ * `stepper/main.py book <chapter>` with `BOOK <chapter>` (and, for `site/<x>`, whether stepper/sites/<x>/register.py is
+ * installed where it runs) and records each call. With `fail`, it exits 1 on every call.
+ */
+function fakeStepper({ fail = false }: { fail?: boolean } = {}): { env: Record<string, string>; calls: () => string[][] } {
+  const root = temp("p4-seeded-stepper-");
+  const dir = join(root, "checkout");
+  mkdirSync(join(dir, "stepper", "domains", "http"), { recursive: true });
+  writeFileSync(join(dir, "stepper", "domains", "http", "register.py"), "def register(registry):\n    pass\n");
+  const log = join(root, "calls.jsonl");
+  const python = join(root, "python");
+  writeFileSync(python, `#!${process.execPath}
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const argv = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(argv) + '\\n');
+if (${JSON.stringify(fail)} || argv[0] !== 'stepper/main.py' || argv[1] !== 'book' || argv.length !== 3) { console.error('no book here'); process.exit(1); }
+const chapter = argv[2];
+const site = chapter.startsWith('site/') ? ' installed=' + fs.existsSync(path.join(process.cwd(), 'stepper', 'sites', chapter.slice(5), 'register.py')) : '';
+console.log('BOOK ' + chapter + site + '\\nthe text of ' + chapter);
+`);
+  chmodSync(python, 0o755);
+  const calls = (): string[][] => (existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
+  return { env: { STEPPER_DIR: dir, STEPPER_PYTHON: python }, calls };
+}
+let sharedStepper: ReturnType<typeof fakeStepper> | undefined;
+
 interface Run { code: number | null; stdout: string; stderr: string }
-/** `node trial/phase4/run-seeded.mjs ...args` with the parent's environment (no outer test runner) plus env. */
+/**
+ * `node trial/phase4/run-seeded.mjs ...args` with the parent's environment (no outer test runner), a shared fake
+ * stepper, then env.
+ */
 function runSeeded(args: string[], env: Record<string, string>): Promise<Run> {
   const { NODE_TEST_CONTEXT: _outer, ...base } = process.env;
+  sharedStepper ??= fakeStepper();
   return new Promise((res) => {
-    const p = spawn(process.execPath, [script, ...args], { cwd: repo, env: { ...base, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+    const p = spawn(process.execPath, [script, ...args], { cwd: repo, env: { ...base, ...sharedStepper!.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     p.stdout.on("data", (d) => (stdout += d));
@@ -219,6 +265,8 @@ test("the spec schema is API_SPEC_JSON_SCHEMA whose resources also allow hooks a
   assert.deepEqual({ ...schema, properties: { resources: { ...schema.properties.resources, items: { ...item, properties: rest } } } },
     JSON.parse(JSON.stringify(mod.API_SPEC_JSON_SCHEMA)), "everything else is the module's schema");
   assert.equal(mod.API_SPEC_JSON_SCHEMA.properties.resources.items.properties.hooks, undefined, "src/http/spec.ts is not changed");
+  assert.equal(schema.properties.checks.type, "array", "the copy also allows checks");
+  assert.equal(mod.API_SPEC_JSON_SCHEMA.properties.checks, undefined, "API_SPEC_JSON_SCHEMA does not");
 });
 
 test("with hooks, the stub reaches the model, only the stub path is written, an extra path is named in reason, and the app is built again", LONG, async () => {
@@ -478,8 +526,37 @@ test("a stub the generator printed but did not leave is named in reason and not 
   assert.match(only.run.reason, /gone\.custom\.ts/);
 });
 
-test("the custom-file and gate prompts say where HttpError is imported from when the generated app exports it", LONG, async () => {
-  const hint = 'import { HttpError } from "./http.ts"';
+/** A generated app as the fake generator lays it out: each file carries a marker, so a prompt shows what it read. */
+const APP: Record<string, string> = {
+  "src/server/hooks.ts": "// HOOKS-MARK\nexport type HookContext = { db: unknown };\nexport type Change<I> = { op: \"update\"; input: I };\nexport function actionRoute(): void {}\n",
+  "src/server/http.ts": "// HTTP-REST-MARK\nexport class HttpError extends Error {\n  constructor(public status: number, message: string) { super(message); }\n}\nexport const NOT_SHOWN = 1;\n",
+  "src/db/item-schema.ts": "// ITEM-SCHEMA-MARK v1\n",
+  "src/db/tag-schema.ts": "// TAG-SCHEMA-MARK\n",
+  "src/db/schema.ts": "// SCHEMA-INDEX-MARK\n",
+  "src/shared/item.ts": "// SHARED-ITEM-MARK\n",
+  "src/shared/tag.ts": "// SHARED-TAG-MARK\n",
+  [STUB]: [
+    'import type { Item } from "../db/item-schema.ts";',
+    'import type { CreateItem } from "../shared/item.ts";',
+    'import { HttpError } from "./http.ts";',
+    'import type { HookContext } from "./hooks.ts";',
+    "// STUB-MARK",
+    "export async function beforeCreate(input: CreateItem, _ctx: HookContext): Promise<CreateItem> { return input; }",
+    "",
+  ].join("\n"),
+};
+
+/** Where `text` first appears in `prompt`, which must be after the stub and after the heading `path`. */
+function shownAfterStub(prompt: string, path: string, text: string): void {
+  const stub = prompt.indexOf("STUB-MARK");
+  const at = prompt.indexOf(text);
+  assert.ok(stub >= 0, "the prompt shows the stub");
+  assert.ok(at > stub, `the prompt shows ${JSON.stringify(text)} after the stub`);
+  const heading = prompt.lastIndexOf(path, at);
+  assert.ok(heading > stub, `${JSON.stringify(text)} is under a heading naming ${path}`);
+}
+
+test("the custom-file and gate prompts show hooks.ts, HttpError's export line, the stubs' imports and every schema, read from the app each time", LONG, async () => {
   const x = await seeded({
     target: "inventory",
     responses: [
@@ -487,20 +564,118 @@ test("the custom-file and gate prompts say where HttpError is imported from when
       { json: cliJson({ structured: files([{ path: STUB, content: "// v1\n" }]), session: "s2" }) },
       { json: cliJson({ structured: files([{ path: STUB, content: "// v2\n" }]), session: "s3" }) },
     ],
-    steps: [{ exit: 0, stubs: [STUB], http: true }, { exit: 3, stderr: "GATE FAILED (tsc):\nCannot find module './errors.ts'" }, { exit: 0 }],
+    steps: [
+      { exit: 0, stubs: [STUB], files: APP },
+      { exit: 3, stderr: "GATE FAILED (tsc):\nitem.custom.ts(1,1): error TS2304: v1 is wrong", files: { "src/db/item-schema.ts": "// ITEM-SCHEMA-MARK v2\n" } },
+      { exit: 0 },
+    ],
   });
   const calls = x.claude.calls();
   assert.equal(calls.length, 3);
-  assert.ok(!(calls[0]!.prompt ?? "").includes(hint), "the spec prompt does not need it");
-  assert.ok((calls[1]!.prompt ?? "").includes(hint), "the custom-file prompt names the import");
-  assert.ok((calls[2]!.prompt ?? "").includes(hint), "the gate prompt names it again");
+  const custom = calls[1]!.prompt ?? "";
+  const gate = calls[2]!.prompt ?? "";
+  shownAfterStub(custom, "src/server/hooks.ts", APP["src/server/hooks.ts"]!.trim());
+  shownAfterStub(custom, "src/server/http.ts", "export class HttpError extends Error {");
+  shownAfterStub(custom, "src/db/item-schema.ts", "// ITEM-SCHEMA-MARK v1");
+  shownAfterStub(custom, "src/shared/item.ts", "// SHARED-ITEM-MARK");
+  shownAfterStub(custom, "src/db/tag-schema.ts", "// TAG-SCHEMA-MARK");
+  assert.equal(custom.split("ITEM-SCHEMA-MARK").length, 2, "an imported schema is shown once");
+  for (const [mark, why] of [["HTTP-REST-MARK", "only HttpError's export line of http.ts"], ["NOT_SHOWN", "only HttpError's export line of http.ts"],
+    ["SCHEMA-INDEX-MARK", "src/db/schema.ts is not a resource's schema"], ["SHARED-TAG-MARK", "a module no stub imports"]] as [string, string][]) {
+    assert.ok(!custom.includes(mark), `the custom-file prompt does not show ${mark}: ${why}`);
+  }
+  assert.ok(!custom.includes("which the stub's comments mention, is exported by the generated"), "httpErrorHint's line is gone");
+  assert.ok(gate.includes("TS2304: v1 is wrong"), "the gate output goes back");
+  const failure = gate.indexOf("TS2304");
+  for (const text of [APP["src/server/hooks.ts"]!.trim(), "export class HttpError extends Error {", "// SHARED-ITEM-MARK", "// TAG-SCHEMA-MARK"]) {
+    assert.ok(gate.indexOf(text) > failure, `the gate prompt shows ${JSON.stringify(text)} too`);
+  }
+  assert.ok(gate.includes("// ITEM-SCHEMA-MARK v2") && !gate.includes("// ITEM-SCHEMA-MARK v1"), "the gate prompt reads the app again");
   assert.equal(x.run.status, "ok");
-  const without = await seeded({
+  assert.doesNotMatch(readFileSync(script, "utf8"), /httpErrorHint/);
+});
+
+test("an app without hooks.ts, http.ts or schemas still gets the custom-file prompt, with the stub", LONG, async () => {
+  const x = await seeded({
     target: "inventory",
     responses: [{ json: cliJson({ structured: inventorySpec(), session: "s1" }) }, { json: cliJson({ structured: files([{ path: STUB, content: "// v1\n" }]), session: "s2" }) }],
     steps: [{ exit: 0, stubs: [STUB] }, { exit: 0 }],
   });
-  assert.ok(!(without.claude.calls()[1]!.prompt ?? "").includes(hint), "no hint when the app has no such export");
+  assert.ok((x.claude.calls()[1]!.prompt ?? "").includes(x.build.stubText(STUB).trim()));
+  assert.equal(x.run.status, "ok");
+});
+
+const CHAPTERS = (t: string): string[] => ["rules", `site/${t}`, "block/http_request", "block/http_assert_status", "block/http_assert_json", "block/http_store"];
+
+test("the spec prompt shows the Check types and the book chapters, read with the target's site installed; the schema allows checks", LONG, async () => {
+  const stepper = fakeStepper();
+  const x = await seeded({ target: "books", env: stepper.env, responses: [{ json: cliJson({ structured: todoSpec() }) }], steps: [{ exit: 0 }] });
+  const prompt = x.claude.calls()[0]!.prompt ?? "";
+  for (const part of ["export type Check = ", "export type CheckStep = ", "checks?: Check[]"]) assert.ok(prompt.includes(part), `the prompt shows ${part}`);
+  assert.deepEqual(stepper.calls(), CHAPTERS("books").map((c) => ["stepper/main.py", "book", c]), "each chapter read once, in order");
+  for (const c of CHAPTERS("books")) assert.ok(prompt.includes(`BOOK ${c}`) && prompt.includes(`the text of ${c}`), `the prompt shows the chapter ${c}`);
+  assert.ok(prompt.includes("BOOK site/books installed=true"), "the site is installed under the target's name");
+  assert.match(prompt, /Self-checks \(optional\)/);
+  assert.match(prompt, /never used to judge/i, "the prompt says the checks never judge the app");
+  const schema = x.claude.calls()[0]!.schema;
+  const checks = schema.properties.checks;
+  assert.equal(checks.type, "array");
+  assert.deepEqual(checks.items.required, ["name", "description", "steps"]);
+  assert.equal(checks.items.additionalProperties, false);
+  assert.equal(checks.items.properties.name.pattern, "^[a-z][a-z0-9_]{0,40}$");
+  assert.equal(checks.items.properties.steps.minItems, 1);
+  assert.equal(checks.items.properties.steps.maxItems, 50);
+  assert.deepEqual(checks.items.properties.steps.items.required, ["action", "description"]);
+  assert.deepEqual(Object.keys(checks.items.properties.steps.items.properties).sort(), ["action", "description", "extra"]);
+  assert.equal(checks.items.properties.steps.items.additionalProperties, false);
+  assert.ok(!(schema.required as string[]).includes("checks"), "checks are optional");
+});
+
+test("a validator line about a check goes back to the model under the shared retry budget", LONG, async () => {
+  const line = `- checks[0] "smoke": steps[0].extra.store_ide_as unknown_param: todo_create has no param 'store_ide_as'; fix: use 'store_id_as'; see book block/todo_create`;
+  const x = await seeded({
+    target: "inventory",
+    responses: [
+      { json: cliJson({ structured: inventorySpec(), session: "s1" }) },
+      { json: cliJson({ structured: inventorySpec(), session: "s2" }) },
+      ...[3, 4, 5, 6].map((i) => ({ json: cliJson({ structured: files([{ path: STUB, content: `// v${i}\n` }]), session: `s${i}` }) })),
+    ],
+    steps: [{ exit: 2, stdout: line }, { exit: 0, stubs: [STUB] }, { exit: 3, stderr: "GATE FAILED (tsc): still wrong" }],
+  });
+  const calls = x.claude.calls();
+  assert.ok(calls[1]!.prompt?.includes(line), "the check's line goes back to the model");
+  assert.equal(calls[1]!.resume, "s1");
+  assert.equal(calls.length, 5, "the spec, its retry, the custom file and 2 gate retries: one budget of 3");
+  assert.equal(x.run.status, "custom_failed");
+  assert.equal(x.run.retries, 3);
+});
+
+test("a book that cannot be read: exit 2 before any model call or generation, and no cell folder", LONG, async () => {
+  const claude = fakeClaude([{ json: cliJson({ structured: todoSpec() }) }]);
+  const build = fakeBuild([{ exit: 0 }]);
+  const failing = fakeStepper({ fail: true });
+  for (const [what, env] of [
+    ["a missing STEPPER_DIR", { STEPPER_DIR: join(temp("p4-seeded-nostepper-"), "missing") }],
+    ["a Python that cannot read it", failing.env],
+  ] as const) {
+    const runs = temp("p4-seeded-runs-");
+    const r = await runSeeded(["todo", "haiku"], { ...env, PHASE4_RUNS: runs, PHASE4_CLAUDE: claude.path, PHASE4_BUILD: build.path });
+    assert.equal(r.code, 2, `${what}: exit 2\n${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, /book/, `${what}: the refusal names the book`);
+    assert.ok(!existsSync(join(runs, "seeded")), `${what}: no cell folder`);
+  }
+  assert.equal(failing.calls().length, 1, "the failing Python was asked once");
+  assert.equal(claude.calls().length, 0, "no model call");
+  assert.equal(build.calls().length, 0, "no generation");
+});
+
+test("a generator stdout cut to its tail puts a note in reason that stub paths may be missing", LONG, async () => {
+  const x = await seeded({ responses: [{ json: cliJson({ structured: todoSpec() }) }], steps: [{ exit: 0, junkMb: 33, stdout: "ok: 1 resources" }] });
+  assert.equal(x.run.status, "ok");
+  assert.match(x.run.reason, /build\.0\.log/);
+  assert.match(x.run.reason, /stub paths .*may be missing/);
+  const plain = await seeded({ responses: [{ json: cliJson({ structured: todoSpec() }) }], steps: [{ exit: 0, stdout: "ok: 1 resources" }] });
+  assert.equal(plain.run.reason, "", "an uncut stdout adds no note");
 });
 
 test("the generator gets the allowlisted environment, without the host's secrets; the claude CLI keeps the runner's", LONG, async () => {
@@ -511,6 +686,7 @@ test("the generator gets the allowlisted environment, without the host's secrets
   assert.ok(build, "the generator ran");
   for (const k of ["GH_TOKEN", "AWS_SECRET_ACCESS_KEY"]) assert.ok(!build.env.includes(k), `the generator must not see ${k}`);
   assert.ok(build.env.includes("PATH"), "the generator sees PATH");
+  for (const k of ["STEPPER_DIR", "STEPPER_PYTHON"]) assert.ok(build.env.includes(k), `the generator sees ${k}, to validate checks`);
   const [call] = x.claude.calls();
   for (const k of ["GH_TOKEN", "AWS_SECRET_ACCESS_KEY", "PATH"]) assert.ok(call!.env.includes(k), `the claude CLI still sees ${k}`);
 });

@@ -157,12 +157,16 @@ console.log(wfs.length + ' passed, 0 failed');
   return file;
 }
 
-/** A fake STEPPER_PYTHON for screenshots.py: one PNG per page and theme of <appDir>/ui-pages.json. */
+/**
+ * A fake STEPPER_PYTHON for screenshots.py: one PNG per page and theme of <appDir>/ui-pages.json. It also answers the
+ * seeded runner's `stepper/main.py book <chapter>` with a line of text.
+ */
 function fakePython(): string {
   const file = join(temp("p4-driver-python-"), "python");
   writeFileSync(file, `#!${process.execPath}
 const fs = require('node:fs');
 const path = require('node:path');
+if (process.argv[2] === 'stepper/main.py' && process.argv[3] === 'book') { console.log('the book chapter ' + process.argv[4]); process.exit(0); }
 const [, appDir, , outDir] = process.argv.slice(2);
 const { pages } = JSON.parse(fs.readFileSync(path.join(appDir, 'ui-pages.json'), 'utf8'));
 fs.mkdirSync(outDir, { recursive: true });
@@ -214,6 +218,7 @@ async function setup(o: SetupOpts = {}) {
   writeFileSync(signIn, "dummy-token", { mode: 0o600 });
   const stepperDir = join(root, "stepper-checkout");
   mkdirSync(join(stepperDir, "stepper", "domains", "http"), { recursive: true });
+  writeFileSync(join(stepperDir, "stepper", "domains", "http", "register.py"), "");
   let env: NodeJS.ProcessEnv = baseEnv();
   if (o.isolation) {
     // As src/phase4-plain.test.ts does: no proxy or CA variable of ours, the probe goes direct to the local server.
