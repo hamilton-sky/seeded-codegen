@@ -112,3 +112,4 @@ Facts the plan relies on, checked before planning (2026-11-30):
 04 — (round 2) no code change: plan repair put trial/stepper.mjs in Touches; all Done when re-proved at 191bf19 (182/182 unit, check ok, blog 16/16 and inventory 9/9 smoke steps).
 04 — (round 3) no code change: plan repair put targets/ in Touches (05's batch commit ff9906f, not 04's); all Done when re-proved at 0f4102e (182/182 unit, check ok, blog 16/16 and inventory 9/9 smoke steps).
 06 — trial/accept-ui.mjs + trial/screenshots.py (STEPPER_PYTHON, one browser context per shot, waits for data-theme); bar run: accept:ui 5 workflows passed, 0 failed, 68 screenshots; accept:backend 27/27; unit 182/182; stepper clean.
+02 — (round 4) no code change: the po chose option (a), tests 2 and 24 of Story 2 are test-side and go to the tester; all Done when re-proved at 5f730e7 (183/183 unit, blog and inventory ok:, manifest 0 —, acceptance 23/25).

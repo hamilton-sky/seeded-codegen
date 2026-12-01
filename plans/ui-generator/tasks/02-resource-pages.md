@@ -1,7 +1,7 @@
 # Generate the list, form, detail and delete pages on a small UI runtime
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01
 Test first: yes
 Level: 2
@@ -101,6 +101,23 @@ Round 3 (from `1a4ce0e`, after the checkpoint's `## Review findings (round 1, ch
 failing tests committed alone as `afbc04b`. Story 2 acceptance at the checkpoint was 22/25: tests 2 and 24 (both
 ruled test-side by the architect; the acceptance file is unchanged since `1ed3c0d`, so the tester's fix never
 landed) and a new one, test 18.
+
+Round 4 (from `5f730e7`, after the product owner's answer under `## Consulted (po)` at the end): no code change.
+The po chose option (a): both remaining failures are test-side, no page code changes, the tester changes the
+acceptance file once this ticket is resolved, and the ticket resolves with tests 2 and 24 left failing. The
+acceptance file is still unchanged since `1ed3c0d`. All Done when re-proved fresh at `5f730e7`:
+
+- `npm run build --silent && node --test "dist/**/*.test.js"` → exit 0, `# tests 183`, `# pass 183`, `# fail 0`.
+  `node --test dist/web/pages.test.js` alone → 24 pass, 0 fail, including `blog: the author detail page gets a
+  nested posts table and the post form an Author select`, `todos: the edit page sends PUT ...`, `contacts: no edit
+  page, a pagination control ...`, `inventory: an adjust counter control and a read-only SKU on edit`, `books: an
+  author filter`.
+- `rm -rf out/check-ui-02`, then blog → `ok: 2 resources, UI "blog" built, strict tsc clean (server and web),
+  generated tests passed`; inventory → `ok: 1 resources, UI "inventory" built, strict tsc clean (server and web),
+  generated tests passed`.
+- Manifest: a script reading the `panel-frame-ui (Phase 2)` column found 31 rows, 0 with `—`.
+- For information, Story 2 acceptance: `# tests 25`, `# pass 23`, `# fail 2` (exactly tests 2 and 24, as ruled by
+  the architect and the po). Tester's changes are under **For later tickets** below.
 
 **Review fixes (round 3)**
 
