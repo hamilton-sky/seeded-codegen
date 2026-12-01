@@ -73,3 +73,52 @@ prints # fail 0
 - `trial/accept-ui.mjs` (`acceptTarget`)
 
 ## Answer
+
+## Attempt note
+
+Work started at `e2f95f0b44b956534c4836b4597f6b250c0faaa7`. Committed so far, exactly as the ticket prescribes:
+`targets/inventory/spec.json` (the old spec plus immutable boolean `archived` default `false`,
+`"hooks": ["beforeUpdate"]`, `"actions": [{ "name": "archive" }]`) and
+`targets/inventory/custom/src/server/item.custom.ts` (`archive` sets `archived` true through `ctx.db` and
+returns the stored row; `beforeUpdate` throws `HttpError(409, "the item is archived; its stock cannot be
+adjusted")` for a counter change on an archived row, nothing else). Not started: `requests.md`,
+`trial/accept-ui.mjs`, `inventory_archive.json`, `targets/README.md`.
+
+**Blocked: the generated tests create archived items, so the gate fails (exit 3).** The ticket and spec.md
+§ Risks assume "the inventory hook refuses only counters on archived items, which the generated tests never
+create". That is false: `src/backend/render-tests.ts` `sampleValue` gives every non-unique boolean the sample
+`true`, so the generated `inputItem()` is `{ sku, name, quantity: 0, archived: true }` and every item the
+generated tests make is archived. Reproduce:
+`mkdir -p out/check-eh-05/app && cp -r targets/inventory/custom/. out/check-eh-05/app/ && node dist/backend/build.js targets/inventory/spec.json out/check-eh-05/app --ui inventory`
+-> exit 3, `GATE FAILED (generated tests)`, `# pass 71`, `# fail 1`:
+`not ok 17 - Item: adjust within bounds returns the new quantity` with
+`{"error":"the item is archived; its stock cannot be adjusted"}` (409, expected 200). accept:ui would then count
+both inventory workflows as failed (a failed generation fails every workflow of the target).
+
+Checked (scratchpad only, nothing committed): the same spec with `"hooks": ["beforeCreate", "beforeUpdate"]`
+and a custom `beforeCreate` returning `{ ...input, archived: false }` gates clean
+(`ok: 1 resources, UI "inventory" built, strict tsc clean (server and web), generated tests passed`). No
+generated test compares the created row with its input, so overriding the sample breaks nothing there.
+
+## Ask: architect
+
+The ticket's design cannot pass the gate as written (see the Attempt note), and each way out changes something
+the ticket or spec.md fixes. Which one?
+
+1. **Add a `beforeCreate` hook** to `targets/inventory/spec.json` (`"hooks": ["beforeCreate", "beforeUpdate"]`)
+   whose custom handler forces `archived: false` on create, so an item can only become archived through the
+   `archive` action (matches spec.md § Decisions: "`archived` ... set by the `archive` handler through
+   `ctx.db`"). Inside `Touches:`; proven to gate clean. Cost: the ticket's `"hooks": ["beforeUpdate"]` and Story
+   5's "a `beforeUpdate` hook" become two hooks (the story 5 acceptance test only checks `includes('beforeUpdate')`),
+   and a client sending `archived: true` on create is silently ignored rather than refused (a refusing
+   `beforeCreate` would fail the generated `makeItem`, which expects 201).
+2. **Change the generated test sample** in `src/backend/render-tests.ts` so a boolean with a `default` samples
+   its default (or `false`). Fixes the root assumption for any custom rule keyed on a boolean, but is outside
+   `Touches:`, changes generated tests for every example spec with a defaulted boolean (golden hashes in
+   `src/render-golden.test.json` move, which ticket 02/Story 1's byte-identical rule forbids), so it needs a
+   new ticket and a spec change.
+3. **Keep `beforeCreate` out and make `beforeUpdate` refuse less** — no variant works: the hook only sees the
+   row, and a sample-created row is indistinguishable from an archived one.
+
+Recommendation: option 1 (smallest, inside the footprint, consistent with the `archived` decision); spec.md
+§ Risks' sentence about the generated tests should be corrected either way.
