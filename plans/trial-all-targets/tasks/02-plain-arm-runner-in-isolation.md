@@ -1,7 +1,7 @@
 # Run the plain arm in a folder it cannot see out of
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 01
 Test first: yes
 Level: 3
@@ -333,3 +333,15 @@ Whichever you choose, the run needs explicit approval to use that file, so the c
 ## Consulted (user)
 
 2026-12-01 12:28 UTC, the user chose **A2** on the card "Put this session's OAuth sign-in file into the trial sandbox, read-only?" (option "Yes, put .oauth_token in": "The sandbox gets /home/claude/.claude/remote/.oauth_token read-only, plus the session-ingress token only if that alone doesn't sign in."). Put back `/home/claude/.claude/remote/.oauth_token`, read-only, at its path, the same way the CA files are. Keep `.session_ingress_token` only if `.oauth_token` alone does not sign in (that is A3, approved by the same answer). Nothing else from `/home/claude` goes in. B is not used. The env allowlist and the acceptance helpers stay unchanged.
+
+## Review findings (round 1, floor guard)
+
+floor guard: the diff weakens the bar instead of meeting it
+empty-catch: src/phase4-plain.test.ts: } catch {}
+empty-catch: src/phase4-plain.test.ts: try { seen.cred = fs.readFileSync(path.join(home, '.claude', '.credentials.json'), 'utf8'); } catch 
+empty-catch: src/phase4-plain.test.ts: try { seen.credMode = (fs.statSync(path.join(home, '.claude', '.credentials.json')).mode & 0o777).to
+empty-catch: src/phase4-plain.test.ts: try { const st = fs.statSync(p); if (st.isDirectory()) fs.readdirSync(p); else fs.readFileSync(p); o
+empty-catch: src/phase4-plain.test.ts: try { if (fs.statSync(full).isFile()) seen.appFilesAtStart[String(f)] = f.endsWith('.tgz') ? 'tgz' :
+empty-catch: src/phase4-plain.test.ts: try { s.mode = (fs.statSync(CFG.signIn).mode & 0o777).toString(8); } catch {}
+empty-catch: src/phase4-plain.test.ts: } catch {}
+if a finding is intended, the ticket needs a line like: Floor: allow <category>
