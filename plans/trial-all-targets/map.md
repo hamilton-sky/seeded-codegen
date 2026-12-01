@@ -169,6 +169,7 @@ Facts the plan relies on, read from the repository, the stepper checkout and thi
   stop the Read tool." docs: https://code.claude.com/docs/en/sandboxing
 - 01 — HOUSE-STACK.md and UI-CONTRACT.md written; src/phase4-docs.test.ts reads every testid (render-stepper.ts testid(), stepper-site data-testid and the `{p}-row-` prefix) and requires its own row in the contract's testid table, and checks PACKAGE and the --ui package.json versions/scripts and the target-specific rule at test time.
 - 02 — run-plain.mjs runs the claude CLI in an unshare mount+pid namespace (tmpfs over /home/claude, /tmp, /mnt, PHASE4_RUNS, repo, stepper, a fresh HOME; app/ and the CLI bound back; setpriv drops all caps) after an in-wrapper probe; the CLI signs in from a copy of ~/.claude/.credentials.json plus /home/claude/.claude/remote/.oauth_token put back read-only at its path (the user's answer A2; .session_ingress_token stays out); PHASE4_SIGN_IN_FILE (runner-only) points tests at a dummy.
+- 02 — round 1: the fake CLI in src/phase4-plain.test.ts records each error it meets in seen.json's `errors` map instead of swallowing it (floor guard's empty-catch findings).
 
 ## Open questions
 

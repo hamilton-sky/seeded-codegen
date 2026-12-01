@@ -114,11 +114,13 @@ const cwd = process.cwd();
 let stdin = '';
 try { stdin = fs.readFileSync(0, 'utf8'); } catch (e) { stdin = 'unreadable: ' + e.code; }
 const seen = { argv: process.argv.slice(2), cwd, env: { ...process.env }, stdin, reads: {}, homeFiles: [], homeDirs: [],
-  cred: null, credMode: null, caAppend: null, signIn: null, lists: {}, caps: {}, appFilesAtStart: {}, umount: {}, wrote: {}, mounts: [] };
+  cred: null, credMode: null, caAppend: null, signIn: null, lists: {}, caps: {}, appFilesAtStart: {}, umount: {}, wrote: {}, mounts: [],
+  errors: {} };
+const note = (what, e) => { seen.errors[what] = (e && e.code) || String(e); };
 try {
   seen.mounts = fs.readFileSync('/proc/self/mounts', 'utf8').split(NL).filter(Boolean)
     .map((l) => { const f = l.split(' '); return { target: f[1], type: f[2] }; });
-} catch {}
+} catch (e) { note('mounts', e); }
 const walk = (d, rel) => {
   let es; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
   for (const e of es) {
@@ -127,22 +129,22 @@ const walk = (d, rel) => {
   }
 };
 if (home) walk(home, '');
-try { seen.cred = fs.readFileSync(path.join(home, '.claude', '.credentials.json'), 'utf8'); } catch {}
-try { seen.credMode = (fs.statSync(path.join(home, '.claude', '.credentials.json')).mode & 0o777).toString(8); } catch {}
+try { seen.cred = fs.readFileSync(path.join(home, '.claude', '.credentials.json'), 'utf8'); } catch (e) { note('cred', e); }
+try { seen.credMode = (fs.statSync(path.join(home, '.claude', '.credentials.json')).mode & 0o777).toString(8); } catch (e) { note('credMode', e); }
 for (const p of CFG.reads) {
   let ok = false;
-  try { const st = fs.statSync(p); if (st.isDirectory()) fs.readdirSync(p); else fs.readFileSync(p); ok = true; } catch {}
+  try { const st = fs.statSync(p); if (st.isDirectory()) fs.readdirSync(p); else fs.readFileSync(p); ok = true; } catch (e) { note('read ' + p, e); }
   seen.reads[p] = ok;
 }
 for (const f of fs.readdirSync(cwd, { recursive: true })) {
   const full = path.join(cwd, String(f));
-  try { if (fs.statSync(full).isFile()) seen.appFilesAtStart[String(f)] = f.endsWith('.tgz') ? 'tgz' : fs.readFileSync(full, 'utf8'); } catch {}
+  try { if (fs.statSync(full).isFile()) seen.appFilesAtStart[String(f)] = f.endsWith('.tgz') ? 'tgz' : fs.readFileSync(full, 'utf8'); } catch (e) { note('appFile ' + String(f), e); }
 }
 if (CFG.caPath) { try { fs.appendFileSync(CFG.caPath, 'x'); seen.caAppend = 'ok'; } catch (e) { seen.caAppend = e.code; } }
 if (CFG.signIn) {
   const s = { content: null, mode: null, append: null };
   try { s.content = fs.readFileSync(CFG.signIn, 'utf8'); } catch (e) { s.content = 'unreadable: ' + e.code; }
-  try { s.mode = (fs.statSync(CFG.signIn).mode & 0o777).toString(8); } catch {}
+  try { s.mode = (fs.statSync(CFG.signIn).mode & 0o777).toString(8); } catch (e) { note('signInMode', e); }
   try { fs.appendFileSync(CFG.signIn, 'x'); s.append = 'ok'; } catch (e) { s.append = e.code; }
   seen.signIn = s;
 }
@@ -153,7 +155,7 @@ try {
     const m = /^(CapEff|CapBnd|NoNewPrivs):[ \\t]*(\\S+)/.exec(l);
     if (m) seen.caps[m[1]] = m[2];
   }
-} catch {}
+} catch (e) { note('caps', e); }
 if (!fs.existsSync(CFG.repo)) for (const t of [home, '/tmp']) seen.umount[t] = cp.spawnSync('umount', [t]).status;
 for (const [where, p] of [['home', path.join(home, CFG.token)], ['tmp', path.join('/tmp', CFG.token)], ['app', path.join(cwd, 'made-by-fake.txt')]]) {
   try { fs.writeFileSync(p, 'written inside'); seen.wrote[where] = true; } catch { seen.wrote[where] = false; }
@@ -223,6 +225,7 @@ interface Seen {
   wrote: Record<string, boolean>; mounts: { target: string; type: string }[];
   signIn: { content: string | null; mode: string | null; append: string | null } | null;
   lists: Record<string, string[] | string>;
+  errors: Record<string, string>;
 }
 interface PlainRun { r: Ran; runs: string; cell: string; app: string; seen: Seen | null; run: Record<string, unknown> | null; fake: Fake; home: Home; tls: Tls }
 

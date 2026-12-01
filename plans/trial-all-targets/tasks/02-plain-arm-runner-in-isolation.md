@@ -1,7 +1,7 @@
 # Run the plain arm in a folder it cannot see out of
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01
 Test first: yes
 Level: 3
@@ -137,6 +137,34 @@ needs the claude CLI signed in, a model and the network
 - `trial/run-plain.sh`, `trial/run-seeded.mjs` (CLI flags and JSON fields, read-only)
 
 ## Answer
+
+**Round 1 fixes** (auto, from fd34569, after the floor guard's send-back).
+
+- **Built:** `src/phase4-plain.test.ts` only, in the fake CLI's source and the `Seen` type. No runner code changed.
+- **Review fixes:**
+  - floor guard, the seven `empty-catch` findings: every one now records what happened, in a new `errors` object
+    in the `seen.json` the fake writes (`errors: Record<string, string>` on `Seen`). A one-line helper,
+    `note(what, e)`, stores the error code (or `String(e)` when there is no code) under a key that names the
+    attempt. The keys are `mounts` (reading `/proc/self/mounts`), `cred` and `credMode` (the copied
+    `.credentials.json`), `read <path>` (each forbidden read; `seen.reads[path]` stays `false`), `appFile <name>`
+    (listing `app/` at start), `signInMode` (stat of the sign-in copy; `signIn.mode` stays `null`) and `caps`
+    (reading `/proc/self/status`). The values the assertions read are unchanged, so no expectation moved. There is
+    no `Floor: allow` line.
+  - I left three catches in the file alone. None was flagged, and none is empty. The `walk` in the fake does
+    `catch { return; }`: an unreadable `HOME` still fails the exact `homeFiles` assertion. The write loop does
+    `catch { seen.wrote[where] = false; }`. `processesWith` does `catch { /* gone */ }`: a process that exited
+    between `readdir` and `read` is not an error.
+- **Proof** (each command run fresh after the edit):
+  - Done when 1: `npm run build --silent && node --test dist/phase4-plain.test.js` gave `# tests 20`, `# pass 20`,
+    `# fail 0`, exit 0.
+  - Done when 2: `node trial/phase4/run-plain.mjs --probe` printed `isolation: ok`, exit 0.
+  - Done when 3: `node trial/phase4/run-plain.mjs --smoke` printed `smoke: ok cost=0.0008990600000000001`, exit 0.
+    This was the one re-run the user approved on 2026-12-01. `/home/claude/trial-phase4` still does not exist.
+- **Decisions:** the errors go in their own map rather than into the fields themselves (for example `cred =
+  'unreadable: ENOENT'`). That way the fields the tests compare (`cred`, `credMode`, `signIn.mode`, `reads`) keep
+  their types and meanings.
+- **Shortcuts taken:** none.
+- **For later tickets:** nothing new.
 
 Attempt 3 (auto, from 0e7f815; failing test 53d48fe). The runner, the wrapper and the probe are the ones committed
 in attempts 1 and 2 (see the Attempt notes below). This attempt changes only which file under `/home/claude` is put
