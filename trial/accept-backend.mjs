@@ -1,11 +1,13 @@
 // Phase 1's done-when in one command: generate every wired target with the backend generator and run its
 // acceptance file against the app. No model call.
 // usage: node trial/accept-backend.mjs [<target> ...]   (after npm run build; npm run accept:backend does both)
-// Reads targets/<name>/target.json ({"spec": "<repo path>", "acceptance": "<repo path>"}), in name order.
+// Reads targets/<name>/target.json ({"spec": "<repo path>", "acceptance": "<repo path>"}), in name order. When that
+// spec declares hooks or custom actions, targets/<name>/custom/ (hand-written files laid out as in the app) is copied
+// into the app folder before generating, so the generator keeps them; otherwise it is not.
 // Prints "<target>: <N> passed, <M> failed" per target and "<P> passed, <F> failed" last; exits 1 if any
 // generation or test failed, else 0.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -57,6 +59,18 @@ function readTarget(name) {
   return paths;
 }
 
+/** Whether a spec file declares hooks or custom actions on any resource (unreadable: false; the generator says why). */
+function declaresCustom(specFile) {
+  let spec;
+  try {
+    spec = JSON.parse(readFileSync(specFile, "utf8"));
+  } catch {
+    return false;
+  }
+  const resources = Array.isArray(spec?.resources) ? spec.resources : [];
+  return resources.some((r) => (Array.isArray(r?.hooks) && r.hooks.length > 0) || (Array.isArray(r?.actions) && r.actions.length > 0));
+}
+
 /** How many tests an acceptance file declares: a failed generation counts them all as not passed. */
 const testCount = (file) => Math.max(1, (readFileSync(file, "utf8").match(/^\s*test\(/gm) ?? []).length);
 
@@ -82,6 +96,8 @@ for (const name of names) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   const app = join(out, "app");
+  const custom = join(targetsDir, name, "custom");
+  if (existsSync(custom) && declaresCustom(target.spec)) cpSync(custom, app, { recursive: true });
 
   const gen = spawnSync(process.execPath, [cli, target.spec, app], { cwd: repo, encoding: "utf8", timeout: TIMEOUT, maxBuffer: 256 << 20 });
   if (gen.status !== 0) {
