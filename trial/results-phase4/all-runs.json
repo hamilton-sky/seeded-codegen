@@ -1,0 +1,1893 @@
+[
+  {
+    "cell": "plain-haiku-blog",
+    "arm": "plain",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "blog",
+    "status": "ok",
+    "reason": "1 of 5 failed; first: author deletion rules (Expected values to be strictly equal:)",
+    "infra": false,
+    "seconds": 251.5,
+    "judgeSeconds": 36,
+    "calls": 1,
+    "costUsd": 0.054474970000000004,
+    "costEstimated": false,
+    "tokens": {
+      "input": 28,
+      "output": 63904,
+      "cacheRead": 676877,
+      "cacheCreation": 78757
+    },
+    "turns": 39,
+    "retries": null,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:17:47.465Z",
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 4,
+      "fail": 1,
+      "reason": "1 of 5 failed; first: author deletion rules (Expected values to be strictly equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "blog_authors_posts",
+          "passed": false,
+          "reason": "1 failed of 11 steps; first: blog_create failed (blog_create: Page.evaluate: Execution context was destroyed, most likely because of a navigation); log out/stepper-run/01-blog_authors_posts.log"
+        }
+      ],
+      "reason": "blog_authors_posts: 1 failed of 11 steps; first: blog_create failed (blog_create: Page.evaluate: Execution context was destroyed, most likely because of a navigation); log out/stepper-run/01-blog_authors_posts.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": false,
+        "reason": "exit 2\n    Argument of type 'PgColumn<{ name: \"id\"; tableName: \"posts\"; dataType: \"string\"; columnType: \"PgText\"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: true; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [...]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>' is not assignable to parameter of type 'Aliased<string | string[]>'.\n      Type 'PgColumn<{ name: \"id\"; tableName: \"posts\"; dataType: \"string\"; columnType: \"PgText\"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: true; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [...]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>' is missing the following properties from type 'Aliased<string | string[]>': sql, fieldAlias\n  Overload 3 of 3, '(left: never, right: unknown): SQL<unknown>', gave the following error.\n    Argument of type 'PgColumn<{ name: \"id\"; tableName: \"posts\"; dataType: \"string\"; columnType: \"PgText\"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: true; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [...]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>' is not assignable to parameter of type 'never'.\nsrc/server/posts.ts(69,36): error TS2345: Argument of type 'string | string[]' is not assignable to parameter of type 'string'.\n  Type 'string[]' is not assignable to type 'string'.\nsrc/server/posts.ts(71,34): error TS2769: No overload matches this call.\n  Overload 1 of 3, '(left: PgColumn<{ name: \"id\"; tableName: \"posts\"; dataType: \"string\"; columnType: \"PgText\"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: true; isAutoincrement: false; ... 4 more ...; generated: undefined; }, {}, {}>, right: string | SQLWrapper): SQL<...>', gave the following error.\n    Argument of type 'string | string[]' is not assignable to parameter of type 'string | SQLWrapper'.\n      Type 'string[]' is not assignable to type 'string | SQLWrapper'.\n  Overload 2 of 3, '(left: Aliased<string | string[]>, right: string | string[] | SQLWrapper): SQL<unknown>', gave the following error.\n    Argument of type 'PgColumn<{ name: \"id\"; tableName: \"posts\"; dataType: \"string\"; columnType: \"PgText\"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: true; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [...]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>' is not assignable to parameter of type 'Aliased<string | string[]>'.\n      Type 'PgColumn<{ name: \"id\"; tableName: \"posts\"; dataType: \"string\"; columnType: \"PgText\"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: true; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [...]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>' is missing the following properties from type 'Aliased<string | string[]>': sql, fieldAlias\n  Overload 3 of 3, '(left: never, right: unknown): SQL<unknown>', gave the following error.\n    Argument of type 'PgColumn<{ name: \"id\"; tableName: \"posts\"; dataType: \"string\"; columnType: \"PgText\"; data: string; driverParam: string; notNull: true; hasDefault: false; isPrimaryKey: true; isAutoincrement: false; hasRuntimeDefault: false; enumValues: [...]; baseColumn: never; identity: undefined; generated: undefined; }, {}, {}>' is not assignable to parameter of type 'never'."
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "typecheck: exit 2"
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 22,
+      "expected": 22,
+      "files": [
+        "screenshots/plain-haiku-blog/authors-list-light.png",
+        "screenshots/plain-haiku-blog/authors-list-dark.png",
+        "screenshots/plain-haiku-blog/authors-new-light.png",
+        "screenshots/plain-haiku-blog/authors-new-dark.png",
+        "screenshots/plain-haiku-blog/authors-new-invalid-light.png",
+        "screenshots/plain-haiku-blog/authors-new-invalid-dark.png",
+        "screenshots/plain-haiku-blog/authors-detail-light.png",
+        "screenshots/plain-haiku-blog/authors-detail-dark.png",
+        "screenshots/plain-haiku-blog/authors-delete-light.png",
+        "screenshots/plain-haiku-blog/authors-delete-dark.png",
+        "screenshots/plain-haiku-blog/posts-list-light.png",
+        "screenshots/plain-haiku-blog/posts-list-dark.png",
+        "screenshots/plain-haiku-blog/posts-new-light.png",
+        "screenshots/plain-haiku-blog/posts-new-dark.png",
+        "screenshots/plain-haiku-blog/posts-new-invalid-light.png",
+        "screenshots/plain-haiku-blog/posts-new-invalid-dark.png",
+        "screenshots/plain-haiku-blog/posts-detail-light.png",
+        "screenshots/plain-haiku-blog/posts-detail-dark.png",
+        "screenshots/plain-haiku-blog/posts-edit-light.png",
+        "screenshots/plain-haiku-blog/posts-edit-dark.png",
+        "screenshots/plain-haiku-blog/posts-delete-light.png",
+        "screenshots/plain-haiku-blog/posts-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "plain-haiku-books",
+    "arm": "plain",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "books",
+    "status": "ok",
+    "reason": "1 of 6 failed; first: get/delete and 404s (Expected values to be strictly equal:)",
+    "infra": false,
+    "seconds": 153.4,
+    "judgeSeconds": 51,
+    "calls": 1,
+    "costUsd": 0.03124524,
+    "costEstimated": false,
+    "tokens": {
+      "input": 14,
+      "output": 39085,
+      "cacheRead": 175754,
+      "cacheCreation": 49719
+    },
+    "turns": 26,
+    "retries": null,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:09:36.477Z",
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 5,
+      "fail": 1,
+      "reason": "1 of 6 failed; first: get/delete and 404s (Expected values to be strictly equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "books_catalog",
+          "passed": false,
+          "reason": "1 failed of 20 steps; first: books_create failed (books_create: Page.evaluate: Execution context was destroyed, most likely because of a navigation); log out/stepper-run/01-books_catalog.log"
+        }
+      ],
+      "reason": "books_catalog: 1 failed of 20 steps; first: books_create failed (books_create: Page.evaluate: Execution context was destroyed, most likely because of a navigation); log out/stepper-run/01-books_catalog.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 12,
+      "expected": 12,
+      "files": [
+        "screenshots/plain-haiku-books/books-list-light.png",
+        "screenshots/plain-haiku-books/books-list-dark.png",
+        "screenshots/plain-haiku-books/books-new-light.png",
+        "screenshots/plain-haiku-books/books-new-dark.png",
+        "screenshots/plain-haiku-books/books-new-invalid-light.png",
+        "screenshots/plain-haiku-books/books-new-invalid-dark.png",
+        "screenshots/plain-haiku-books/books-detail-light.png",
+        "screenshots/plain-haiku-books/books-detail-dark.png",
+        "screenshots/plain-haiku-books/books-edit-light.png",
+        "screenshots/plain-haiku-books/books-edit-dark.png",
+        "screenshots/plain-haiku-books/books-delete-light.png",
+        "screenshots/plain-haiku-books/books-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "plain-haiku-contacts",
+    "arm": "plain",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "contacts",
+    "status": "ok",
+    "reason": "no TAP summary (timed out after 5 minutes); 5 of 5 failed; first: create and validation (app did not start in 60s:)",
+    "infra": false,
+    "seconds": 192.9,
+    "judgeSeconds": 337,
+    "calls": 1,
+    "costUsd": 0.037894090000000005,
+    "costEstimated": false,
+    "tokens": {
+      "input": 14,
+      "output": 49357,
+      "cacheRead": 178639,
+      "cacheCreation": 57139
+    },
+    "turns": 27,
+    "retries": null,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:11:56.640Z",
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 0,
+      "fail": 5,
+      "reason": "no TAP summary (timed out after 5 minutes); 5 of 5 failed; first: create and validation (app did not start in 60s:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "contacts_address_book",
+          "passed": false,
+          "reason": "1 failed of 5 steps; first: contacts_create failed (contacts_create: Page.evaluate: Execution context was destroyed, most likely because of a navigation); log out/stepper-run/01-contacts_address_book.log"
+        }
+      ],
+      "reason": "contacts_address_book: 1 failed of 5 steps; first: contacts_create failed (contacts_create: Page.evaluate: Execution context was destroyed, most likely because of a navigation); log out/stepper-run/01-contacts_address_book.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 10,
+      "expected": 10,
+      "files": [
+        "screenshots/plain-haiku-contacts/contacts-list-light.png",
+        "screenshots/plain-haiku-contacts/contacts-list-dark.png",
+        "screenshots/plain-haiku-contacts/contacts-new-light.png",
+        "screenshots/plain-haiku-contacts/contacts-new-dark.png",
+        "screenshots/plain-haiku-contacts/contacts-new-invalid-light.png",
+        "screenshots/plain-haiku-contacts/contacts-new-invalid-dark.png",
+        "screenshots/plain-haiku-contacts/contacts-detail-light.png",
+        "screenshots/plain-haiku-contacts/contacts-detail-dark.png",
+        "screenshots/plain-haiku-contacts/contacts-delete-light.png",
+        "screenshots/plain-haiku-contacts/contacts-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "plain-haiku-inventory",
+    "arm": "plain",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "inventory",
+    "status": "ok",
+    "reason": "2 of 5 failed; first: adjust stock (Expected values to be strictly equal:)",
+    "infra": false,
+    "seconds": 203.6,
+    "judgeSeconds": 58,
+    "calls": 1,
+    "costUsd": 0.03990022,
+    "costEstimated": false,
+    "tokens": {
+      "input": 10,
+      "output": 52495,
+      "cacheRead": 117292,
+      "cacheCreation": 62394
+    },
+    "turns": 22,
+    "retries": null,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:15:19.698Z",
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 3,
+      "fail": 2,
+      "reason": "2 of 5 failed; first: adjust stock (Expected values to be strictly equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 1,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "inventory_archive",
+          "passed": false,
+          "reason": "1 failed of 11 steps; first: http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:44355/items/ffbe31c2-18da-4297-a4a4-f154cab61db0/adjust answered 400, expected 409; body '{\"error\":\"bad request: amount: amount must be a whole number\"}'); log out/stepper-run/01-inventory_archive.log"
+        },
+        {
+          "workflow": "inventory_stock",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": "inventory_archive: 1 failed of 11 steps; first: http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:44355/items/ffbe31c2-18da-4297-a4a4-f154cab61db0/adjust answered 400, expected 409; body '{\"error\":\"bad request: amount: amount must be a whole number\"}'); log out/stepper-run/01-inventory_archive.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": false,
+        "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\ntest/items.test.ts(22,12): error TS2339: Property '$client' does not exist on type 'Db'."
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "typecheck: exit 2"
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 12,
+      "expected": 12,
+      "files": [
+        "screenshots/plain-haiku-inventory/items-list-light.png",
+        "screenshots/plain-haiku-inventory/items-list-dark.png",
+        "screenshots/plain-haiku-inventory/items-new-light.png",
+        "screenshots/plain-haiku-inventory/items-new-dark.png",
+        "screenshots/plain-haiku-inventory/items-new-invalid-light.png",
+        "screenshots/plain-haiku-inventory/items-new-invalid-dark.png",
+        "screenshots/plain-haiku-inventory/items-detail-light.png",
+        "screenshots/plain-haiku-inventory/items-detail-dark.png",
+        "screenshots/plain-haiku-inventory/items-edit-light.png",
+        "screenshots/plain-haiku-inventory/items-edit-dark.png",
+        "screenshots/plain-haiku-inventory/items-delete-light.png",
+        "screenshots/plain-haiku-inventory/items-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": {
+      "handling": "plain",
+      "declared": {
+        "hooks": [],
+        "actions": []
+      },
+      "archivedField": false,
+      "customWritten": false,
+      "archiveWorkflowPassed": false
+    }
+  },
+  {
+    "cell": "plain-haiku-todo",
+    "arm": "plain",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "todo",
+    "status": "ok",
+    "reason": "1 of 6 failed; first: delete returns 204 and removes (Expected values to be strictly equal:)",
+    "infra": false,
+    "seconds": 190.3,
+    "judgeSeconds": 39,
+    "calls": 1,
+    "costUsd": 0.038140389999999996,
+    "costEstimated": false,
+    "tokens": {
+      "input": 14,
+      "output": 48670,
+      "cacheRead": 185999,
+      "cacheCreation": 59720
+    },
+    "turns": 31,
+    "retries": null,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:08:01.193Z",
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 5,
+      "fail": 1,
+      "reason": "1 of 6 failed; first: delete returns 204 and removes (Expected values to be strictly equal:)"
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "todo_lifecycle",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": false,
+        "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\ntest/todos.test.ts(25,12): error TS2339: Property '$client' does not exist on type 'Db'."
+      },
+      "test": {
+        "ok": false,
+        "reason": "exit 1\n    call (file:///home/claude/trial-phase4/plain/todo/haiku/app/test/todos.test.ts:40:56)\n    process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    async TestContext.<anonymous> (file:///home/claude/trial-phase4/plain/todo/haiku/app/test/todos.test.ts:130:15)\n    async Test.run (node:internal/test_runner/test:1054:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)\n  ...\n1..10\n# tests 10\n# suites 0\n# pass 9\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 2638.407495"
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "typecheck: exit 2"
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 12,
+      "expected": 12,
+      "files": [
+        "screenshots/plain-haiku-todo/todos-list-light.png",
+        "screenshots/plain-haiku-todo/todos-list-dark.png",
+        "screenshots/plain-haiku-todo/todos-new-light.png",
+        "screenshots/plain-haiku-todo/todos-new-dark.png",
+        "screenshots/plain-haiku-todo/todos-new-invalid-light.png",
+        "screenshots/plain-haiku-todo/todos-new-invalid-dark.png",
+        "screenshots/plain-haiku-todo/todos-detail-light.png",
+        "screenshots/plain-haiku-todo/todos-detail-dark.png",
+        "screenshots/plain-haiku-todo/todos-edit-light.png",
+        "screenshots/plain-haiku-todo/todos-edit-dark.png",
+        "screenshots/plain-haiku-todo/todos-delete-light.png",
+        "screenshots/plain-haiku-todo/todos-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "plain-opus-blog",
+    "arm": "plain",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "blog",
+    "status": "ok",
+    "reason": "all checks passed",
+    "infra": false,
+    "seconds": 252.7,
+    "judgeSeconds": 45,
+    "calls": 1,
+    "costUsd": 1.2059792000000003,
+    "costEstimated": false,
+    "tokens": {
+      "input": 50,
+      "output": 27054,
+      "cacheRead": 963296,
+      "cacheCreation": 59005
+    },
+    "turns": 60,
+    "retries": null,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:19:39.765Z",
+    "acceptance": {
+      "ok": true,
+      "ran": true,
+      "pass": 5,
+      "fail": 0,
+      "reason": ""
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "blog_authors_posts",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 22,
+      "expected": 22,
+      "files": [
+        "screenshots/plain-opus-blog/authors-list-light.png",
+        "screenshots/plain-opus-blog/authors-list-dark.png",
+        "screenshots/plain-opus-blog/authors-new-light.png",
+        "screenshots/plain-opus-blog/authors-new-dark.png",
+        "screenshots/plain-opus-blog/authors-new-invalid-light.png",
+        "screenshots/plain-opus-blog/authors-new-invalid-dark.png",
+        "screenshots/plain-opus-blog/authors-detail-light.png",
+        "screenshots/plain-opus-blog/authors-detail-dark.png",
+        "screenshots/plain-opus-blog/authors-delete-light.png",
+        "screenshots/plain-opus-blog/authors-delete-dark.png",
+        "screenshots/plain-opus-blog/posts-list-light.png",
+        "screenshots/plain-opus-blog/posts-list-dark.png",
+        "screenshots/plain-opus-blog/posts-new-light.png",
+        "screenshots/plain-opus-blog/posts-new-dark.png",
+        "screenshots/plain-opus-blog/posts-new-invalid-light.png",
+        "screenshots/plain-opus-blog/posts-new-invalid-dark.png",
+        "screenshots/plain-opus-blog/posts-detail-light.png",
+        "screenshots/plain-opus-blog/posts-detail-dark.png",
+        "screenshots/plain-opus-blog/posts-edit-light.png",
+        "screenshots/plain-opus-blog/posts-edit-dark.png",
+        "screenshots/plain-opus-blog/posts-delete-light.png",
+        "screenshots/plain-opus-blog/posts-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "plain-opus-books",
+    "arm": "plain",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "books",
+    "status": "ok",
+    "reason": "all checks passed",
+    "infra": false,
+    "seconds": 248.1,
+    "judgeSeconds": 41,
+    "calls": 1,
+    "costUsd": 1.1661856,
+    "costEstimated": false,
+    "tokens": {
+      "input": 52,
+      "output": 25207,
+      "cacheRead": 974188,
+      "cacheCreation": 58375
+    },
+    "turns": 62,
+    "retries": null,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:11:11.540Z",
+    "acceptance": {
+      "ok": true,
+      "ran": true,
+      "pass": 6,
+      "fail": 0,
+      "reason": ""
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "books_catalog",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 12,
+      "expected": 12,
+      "files": [
+        "screenshots/plain-opus-books/books-list-light.png",
+        "screenshots/plain-opus-books/books-list-dark.png",
+        "screenshots/plain-opus-books/books-new-light.png",
+        "screenshots/plain-opus-books/books-new-dark.png",
+        "screenshots/plain-opus-books/books-new-invalid-light.png",
+        "screenshots/plain-opus-books/books-new-invalid-dark.png",
+        "screenshots/plain-opus-books/books-detail-light.png",
+        "screenshots/plain-opus-books/books-detail-dark.png",
+        "screenshots/plain-opus-books/books-edit-light.png",
+        "screenshots/plain-opus-books/books-edit-dark.png",
+        "screenshots/plain-opus-books/books-delete-light.png",
+        "screenshots/plain-opus-books/books-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "plain-opus-contacts",
+    "arm": "plain",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "contacts",
+    "status": "ok",
+    "reason": "all checks passed",
+    "infra": false,
+    "seconds": 199,
+    "judgeSeconds": 36,
+    "calls": 1,
+    "costUsd": 0.9370570000000003,
+    "costEstimated": false,
+    "tokens": {
+      "input": 38,
+      "output": 20079,
+      "cacheRead": 636185,
+      "cacheCreation": 51011
+    },
+    "turns": 55,
+    "retries": null,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:12:54.276Z",
+    "acceptance": {
+      "ok": true,
+      "ran": true,
+      "pass": 5,
+      "fail": 0,
+      "reason": ""
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "contacts_address_book",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 10,
+      "expected": 10,
+      "files": [
+        "screenshots/plain-opus-contacts/contacts-list-light.png",
+        "screenshots/plain-opus-contacts/contacts-list-dark.png",
+        "screenshots/plain-opus-contacts/contacts-new-light.png",
+        "screenshots/plain-opus-contacts/contacts-new-dark.png",
+        "screenshots/plain-opus-contacts/contacts-new-invalid-light.png",
+        "screenshots/plain-opus-contacts/contacts-new-invalid-dark.png",
+        "screenshots/plain-opus-contacts/contacts-detail-light.png",
+        "screenshots/plain-opus-contacts/contacts-detail-dark.png",
+        "screenshots/plain-opus-contacts/contacts-delete-light.png",
+        "screenshots/plain-opus-contacts/contacts-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "plain-opus-inventory",
+    "arm": "plain",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "inventory",
+    "status": "ok",
+    "reason": "1 of 5 failed; first: adjust stock (Expected values to be strictly equal:)",
+    "infra": false,
+    "seconds": 281.5,
+    "judgeSeconds": 46,
+    "calls": 1,
+    "costUsd": 1.2498747999999997,
+    "costEstimated": false,
+    "tokens": {
+      "input": 52,
+      "output": 28605,
+      "cacheRead": 1000674,
+      "cacheCreation": 59679
+    },
+    "turns": 52,
+    "retries": null,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:16:13.369Z",
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 4,
+      "fail": 1,
+      "reason": "1 of 5 failed; first: adjust stock (Expected values to be strictly equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 1,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "inventory_archive",
+          "passed": false,
+          "reason": "1 failed of 11 steps; first: http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:42043/items/ea96397f-0a56-4983-acc2-147a5ffa22de/adjust answered 400, expected 409; body '{\"error\":\"Amount must be a whole number\"}'); log out/stepper-run/01-inventory_archive.log"
+        },
+        {
+          "workflow": "inventory_stock",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": "inventory_archive: 1 failed of 11 steps; first: http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:42043/items/ea96397f-0a56-4983-acc2-147a5ffa22de/adjust answered 400, expected 409; body '{\"error\":\"Amount must be a whole number\"}'); log out/stepper-run/01-inventory_archive.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 12,
+      "expected": 12,
+      "files": [
+        "screenshots/plain-opus-inventory/items-list-light.png",
+        "screenshots/plain-opus-inventory/items-list-dark.png",
+        "screenshots/plain-opus-inventory/items-new-light.png",
+        "screenshots/plain-opus-inventory/items-new-dark.png",
+        "screenshots/plain-opus-inventory/items-new-invalid-light.png",
+        "screenshots/plain-opus-inventory/items-new-invalid-dark.png",
+        "screenshots/plain-opus-inventory/items-detail-light.png",
+        "screenshots/plain-opus-inventory/items-detail-dark.png",
+        "screenshots/plain-opus-inventory/items-edit-light.png",
+        "screenshots/plain-opus-inventory/items-edit-dark.png",
+        "screenshots/plain-opus-inventory/items-delete-light.png",
+        "screenshots/plain-opus-inventory/items-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": {
+      "handling": "plain",
+      "declared": {
+        "hooks": [],
+        "actions": []
+      },
+      "archivedField": false,
+      "customWritten": false,
+      "archiveWorkflowPassed": false
+    }
+  },
+  {
+    "cell": "plain-opus-todo",
+    "arm": "plain",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "todo",
+    "status": "ok",
+    "reason": "all checks passed",
+    "infra": false,
+    "seconds": 185.4,
+    "judgeSeconds": 35,
+    "calls": 1,
+    "costUsd": 0.8814658,
+    "costEstimated": false,
+    "tokens": {
+      "input": 36,
+      "output": 19157,
+      "cacheRead": 550189,
+      "cacheCreation": 48518
+    },
+    "turns": 52,
+    "retries": null,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:08:01.191Z",
+    "acceptance": {
+      "ok": true,
+      "ran": true,
+      "pass": 6,
+      "fail": 0,
+      "reason": ""
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "todo_lifecycle",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 12,
+      "expected": 12,
+      "files": [
+        "screenshots/plain-opus-todo/todos-list-light.png",
+        "screenshots/plain-opus-todo/todos-list-dark.png",
+        "screenshots/plain-opus-todo/todos-new-light.png",
+        "screenshots/plain-opus-todo/todos-new-dark.png",
+        "screenshots/plain-opus-todo/todos-new-invalid-light.png",
+        "screenshots/plain-opus-todo/todos-new-invalid-dark.png",
+        "screenshots/plain-opus-todo/todos-detail-light.png",
+        "screenshots/plain-opus-todo/todos-detail-dark.png",
+        "screenshots/plain-opus-todo/todos-edit-light.png",
+        "screenshots/plain-opus-todo/todos-edit-dark.png",
+        "screenshots/plain-opus-todo/todos-delete-light.png",
+        "screenshots/plain-opus-todo/todos-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-blog",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "blog",
+    "status": "ok",
+    "reason": "all checks passed",
+    "infra": false,
+    "seconds": 56.4,
+    "judgeSeconds": 45,
+    "calls": 2,
+    "costUsd": 0.00915709,
+    "costEstimated": false,
+    "tokens": {
+      "input": 4,
+      "output": 3168,
+      "cacheRead": 10335,
+      "cacheCreation": 21696
+    },
+    "turns": 4,
+    "retries": 0,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:18:43.291Z",
+    "spec": "/home/claude/trial-phase4/seeded/blog/haiku/spec.0.json",
+    "custom": [
+      {
+        "path": "src/server/post.custom.ts",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": true,
+      "ran": true,
+      "pass": 5,
+      "fail": 0,
+      "reason": ""
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "blog_authors_posts",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 22,
+      "expected": 22,
+      "files": [
+        "screenshots/seeded-haiku-blog/authors-list-light.png",
+        "screenshots/seeded-haiku-blog/authors-list-dark.png",
+        "screenshots/seeded-haiku-blog/authors-new-light.png",
+        "screenshots/seeded-haiku-blog/authors-new-dark.png",
+        "screenshots/seeded-haiku-blog/authors-new-invalid-light.png",
+        "screenshots/seeded-haiku-blog/authors-new-invalid-dark.png",
+        "screenshots/seeded-haiku-blog/authors-detail-light.png",
+        "screenshots/seeded-haiku-blog/authors-detail-dark.png",
+        "screenshots/seeded-haiku-blog/authors-delete-light.png",
+        "screenshots/seeded-haiku-blog/authors-delete-dark.png",
+        "screenshots/seeded-haiku-blog/posts-list-light.png",
+        "screenshots/seeded-haiku-blog/posts-list-dark.png",
+        "screenshots/seeded-haiku-blog/posts-new-light.png",
+        "screenshots/seeded-haiku-blog/posts-new-dark.png",
+        "screenshots/seeded-haiku-blog/posts-new-invalid-light.png",
+        "screenshots/seeded-haiku-blog/posts-new-invalid-dark.png",
+        "screenshots/seeded-haiku-blog/posts-detail-light.png",
+        "screenshots/seeded-haiku-blog/posts-detail-dark.png",
+        "screenshots/seeded-haiku-blog/posts-edit-light.png",
+        "screenshots/seeded-haiku-blog/posts-edit-dark.png",
+        "screenshots/seeded-haiku-blog/posts-delete-light.png",
+        "screenshots/seeded-haiku-blog/posts-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-books",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "books",
+    "status": "ok",
+    "reason": "all checks passed",
+    "infra": false,
+    "seconds": 25,
+    "judgeSeconds": 41,
+    "calls": 1,
+    "costUsd": 0.00242134,
+    "costEstimated": false,
+    "tokens": {
+      "input": 2,
+      "output": 579,
+      "cacheRead": 5684,
+      "cacheCreation": 10374
+    },
+    "turns": 2,
+    "retries": 0,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:11:06.631Z",
+    "spec": "/home/claude/trial-phase4/seeded/books/haiku/spec.0.json",
+    "custom": [],
+    "acceptance": {
+      "ok": true,
+      "ran": true,
+      "pass": 6,
+      "fail": 0,
+      "reason": ""
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "books_catalog",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 12,
+      "expected": 12,
+      "files": [
+        "screenshots/seeded-haiku-books/books-list-light.png",
+        "screenshots/seeded-haiku-books/books-list-dark.png",
+        "screenshots/seeded-haiku-books/books-new-light.png",
+        "screenshots/seeded-haiku-books/books-new-dark.png",
+        "screenshots/seeded-haiku-books/books-new-invalid-light.png",
+        "screenshots/seeded-haiku-books/books-new-invalid-dark.png",
+        "screenshots/seeded-haiku-books/books-detail-light.png",
+        "screenshots/seeded-haiku-books/books-detail-dark.png",
+        "screenshots/seeded-haiku-books/books-edit-light.png",
+        "screenshots/seeded-haiku-books/books-edit-dark.png",
+        "screenshots/seeded-haiku-books/books-delete-light.png",
+        "screenshots/seeded-haiku-books/books-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-contacts",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "contacts",
+    "status": "ok",
+    "reason": "all checks passed",
+    "infra": false,
+    "seconds": 44.3,
+    "judgeSeconds": 41,
+    "calls": 2,
+    "costUsd": 0.00811749,
+    "costEstimated": false,
+    "tokens": {
+      "input": 4,
+      "output": 1983,
+      "cacheRead": 10335,
+      "cacheCreation": 21657
+    },
+    "turns": 4,
+    "retries": 0,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:12:09.916Z",
+    "spec": "/home/claude/trial-phase4/seeded/contacts/haiku/spec.0.json",
+    "custom": [
+      {
+        "path": "src/server/contact.custom.ts",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": true,
+      "ran": true,
+      "pass": 5,
+      "fail": 0,
+      "reason": ""
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "contacts_address_book",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 10,
+      "expected": 10,
+      "files": [
+        "screenshots/seeded-haiku-contacts/contacts-list-light.png",
+        "screenshots/seeded-haiku-contacts/contacts-list-dark.png",
+        "screenshots/seeded-haiku-contacts/contacts-new-light.png",
+        "screenshots/seeded-haiku-contacts/contacts-new-dark.png",
+        "screenshots/seeded-haiku-contacts/contacts-new-invalid-light.png",
+        "screenshots/seeded-haiku-contacts/contacts-new-invalid-dark.png",
+        "screenshots/seeded-haiku-contacts/contacts-detail-light.png",
+        "screenshots/seeded-haiku-contacts/contacts-detail-dark.png",
+        "screenshots/seeded-haiku-contacts/contacts-delete-light.png",
+        "screenshots/seeded-haiku-contacts/contacts-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-inventory",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "inventory",
+    "status": "ok",
+    "reason": "1 of 5 failed; first: adjust stock (Expected values to be strictly equal:)",
+    "infra": false,
+    "seconds": 55.5,
+    "judgeSeconds": 49,
+    "calls": 2,
+    "costUsd": 0.01062679,
+    "costEstimated": false,
+    "tokens": {
+      "input": 4,
+      "output": 5185,
+      "cacheRead": 10335,
+      "cacheCreation": 22105
+    },
+    "turns": 4,
+    "retries": 0,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:15:51.156Z",
+    "spec": "/home/claude/trial-phase4/seeded/inventory/haiku/spec.0.json",
+    "custom": [
+      {
+        "path": "src/server/item.custom.ts",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 4,
+      "fail": 1,
+      "reason": "1 of 5 failed; first: adjust stock (Expected values to be strictly equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 1,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "inventory_archive",
+          "passed": false,
+          "reason": "1 failed of 8 steps; first: http_assert_json failed (http_assert_json FAILED: 'archived' is False, expected True); log out/stepper-run/01-inventory_archive.log"
+        },
+        {
+          "workflow": "inventory_stock",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": "inventory_archive: 1 failed of 8 steps; first: http_assert_json failed (http_assert_json FAILED: 'archived' is False, expected True); log out/stepper-run/01-inventory_archive.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 12,
+      "expected": 12,
+      "files": [
+        "screenshots/seeded-haiku-inventory/items-list-light.png",
+        "screenshots/seeded-haiku-inventory/items-list-dark.png",
+        "screenshots/seeded-haiku-inventory/items-new-light.png",
+        "screenshots/seeded-haiku-inventory/items-new-dark.png",
+        "screenshots/seeded-haiku-inventory/items-new-invalid-light.png",
+        "screenshots/seeded-haiku-inventory/items-new-invalid-dark.png",
+        "screenshots/seeded-haiku-inventory/items-detail-light.png",
+        "screenshots/seeded-haiku-inventory/items-detail-dark.png",
+        "screenshots/seeded-haiku-inventory/items-edit-light.png",
+        "screenshots/seeded-haiku-inventory/items-edit-dark.png",
+        "screenshots/seeded-haiku-inventory/items-delete-light.png",
+        "screenshots/seeded-haiku-inventory/items-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": {
+      "handling": "declared, not working",
+      "declared": {
+        "hooks": [
+          "beforeUpdate"
+        ],
+        "actions": [
+          "archive"
+        ]
+      },
+      "archivedField": true,
+      "customWritten": true,
+      "archiveWorkflowPassed": false
+    }
+  },
+  {
+    "cell": "seeded-haiku-todo",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "todo",
+    "status": "ok",
+    "reason": "all checks passed",
+    "infra": false,
+    "seconds": 49.6,
+    "judgeSeconds": 36,
+    "calls": 2,
+    "costUsd": 0.0114276,
+    "costEstimated": false,
+    "tokens": {
+      "input": 4,
+      "output": 2457,
+      "cacheRead": 0,
+      "cacheCreation": 31917
+    },
+    "turns": 4,
+    "retries": 0,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:08:01.203Z",
+    "spec": "/home/claude/trial-phase4/seeded/todo/haiku/spec.0.json",
+    "custom": [
+      {
+        "path": "src/server/todo.custom.ts",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": true,
+      "ran": true,
+      "pass": 6,
+      "fail": 0,
+      "reason": ""
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "todo_lifecycle",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 12,
+      "expected": 12,
+      "files": [
+        "screenshots/seeded-haiku-todo/todos-list-light.png",
+        "screenshots/seeded-haiku-todo/todos-list-dark.png",
+        "screenshots/seeded-haiku-todo/todos-new-light.png",
+        "screenshots/seeded-haiku-todo/todos-new-dark.png",
+        "screenshots/seeded-haiku-todo/todos-new-invalid-light.png",
+        "screenshots/seeded-haiku-todo/todos-new-invalid-dark.png",
+        "screenshots/seeded-haiku-todo/todos-detail-light.png",
+        "screenshots/seeded-haiku-todo/todos-detail-dark.png",
+        "screenshots/seeded-haiku-todo/todos-edit-light.png",
+        "screenshots/seeded-haiku-todo/todos-edit-dark.png",
+        "screenshots/seeded-haiku-todo/todos-delete-light.png",
+        "screenshots/seeded-haiku-todo/todos-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-blog",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "blog",
+    "status": "ok",
+    "reason": "all checks passed",
+    "infra": false,
+    "seconds": 26.5,
+    "judgeSeconds": 46,
+    "calls": 1,
+    "costUsd": 0.0920514,
+    "costEstimated": false,
+    "tokens": {
+      "input": 2,
+      "output": 395,
+      "cacheRead": 4957,
+      "cacheCreation": 10394
+    },
+    "turns": 2,
+    "retries": 0,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:20:54.926Z",
+    "spec": "/home/claude/trial-phase4/seeded/blog/opus/spec.0.json",
+    "custom": [],
+    "acceptance": {
+      "ok": true,
+      "ran": true,
+      "pass": 5,
+      "fail": 0,
+      "reason": ""
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "blog_authors_posts",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 22,
+      "expected": 22,
+      "files": [
+        "screenshots/seeded-opus-blog/authors-list-light.png",
+        "screenshots/seeded-opus-blog/authors-list-dark.png",
+        "screenshots/seeded-opus-blog/authors-new-light.png",
+        "screenshots/seeded-opus-blog/authors-new-dark.png",
+        "screenshots/seeded-opus-blog/authors-new-invalid-light.png",
+        "screenshots/seeded-opus-blog/authors-new-invalid-dark.png",
+        "screenshots/seeded-opus-blog/authors-detail-light.png",
+        "screenshots/seeded-opus-blog/authors-detail-dark.png",
+        "screenshots/seeded-opus-blog/authors-delete-light.png",
+        "screenshots/seeded-opus-blog/authors-delete-dark.png",
+        "screenshots/seeded-opus-blog/posts-list-light.png",
+        "screenshots/seeded-opus-blog/posts-list-dark.png",
+        "screenshots/seeded-opus-blog/posts-new-light.png",
+        "screenshots/seeded-opus-blog/posts-new-dark.png",
+        "screenshots/seeded-opus-blog/posts-new-invalid-light.png",
+        "screenshots/seeded-opus-blog/posts-new-invalid-dark.png",
+        "screenshots/seeded-opus-blog/posts-detail-light.png",
+        "screenshots/seeded-opus-blog/posts-detail-dark.png",
+        "screenshots/seeded-opus-blog/posts-edit-light.png",
+        "screenshots/seeded-opus-blog/posts-edit-dark.png",
+        "screenshots/seeded-opus-blog/posts-delete-light.png",
+        "screenshots/seeded-opus-blog/posts-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-books",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "books",
+    "status": "ok",
+    "reason": "all checks passed",
+    "infra": false,
+    "seconds": 24.9,
+    "judgeSeconds": 37,
+    "calls": 1,
+    "costUsd": 0.0872114,
+    "costEstimated": false,
+    "tokens": {
+      "input": 2,
+      "output": 173,
+      "cacheRead": 4957,
+      "cacheCreation": 10344
+    },
+    "turns": 2,
+    "retries": 0,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:11:31.677Z",
+    "spec": "/home/claude/trial-phase4/seeded/books/opus/spec.0.json",
+    "custom": [],
+    "acceptance": {
+      "ok": true,
+      "ran": true,
+      "pass": 6,
+      "fail": 0,
+      "reason": ""
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "books_catalog",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 12,
+      "expected": 12,
+      "files": [
+        "screenshots/seeded-opus-books/books-list-light.png",
+        "screenshots/seeded-opus-books/books-list-dark.png",
+        "screenshots/seeded-opus-books/books-new-light.png",
+        "screenshots/seeded-opus-books/books-new-dark.png",
+        "screenshots/seeded-opus-books/books-new-invalid-light.png",
+        "screenshots/seeded-opus-books/books-new-invalid-dark.png",
+        "screenshots/seeded-opus-books/books-detail-light.png",
+        "screenshots/seeded-opus-books/books-detail-dark.png",
+        "screenshots/seeded-opus-books/books-edit-light.png",
+        "screenshots/seeded-opus-books/books-edit-dark.png",
+        "screenshots/seeded-opus-books/books-delete-light.png",
+        "screenshots/seeded-opus-books/books-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-contacts",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "contacts",
+    "status": "ok",
+    "reason": "all checks passed",
+    "infra": false,
+    "seconds": 41.5,
+    "judgeSeconds": 38,
+    "calls": 2,
+    "costUsd": 0.2880396,
+    "costEstimated": false,
+    "tokens": {
+      "input": 4,
+      "output": 1058,
+      "cacheRead": 8881,
+      "cacheCreation": 21558
+    },
+    "turns": 4,
+    "retries": 0,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:15:09.571Z",
+    "spec": "/home/claude/trial-phase4/seeded/contacts/opus/spec.0.json",
+    "custom": [
+      {
+        "path": "src/server/contact.custom.ts",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": true,
+      "ran": true,
+      "pass": 5,
+      "fail": 0,
+      "reason": ""
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "contacts_address_book",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 10,
+      "expected": 10,
+      "files": [
+        "screenshots/seeded-opus-contacts/contacts-list-light.png",
+        "screenshots/seeded-opus-contacts/contacts-list-dark.png",
+        "screenshots/seeded-opus-contacts/contacts-new-light.png",
+        "screenshots/seeded-opus-contacts/contacts-new-dark.png",
+        "screenshots/seeded-opus-contacts/contacts-new-invalid-light.png",
+        "screenshots/seeded-opus-contacts/contacts-new-invalid-dark.png",
+        "screenshots/seeded-opus-contacts/contacts-detail-light.png",
+        "screenshots/seeded-opus-contacts/contacts-detail-dark.png",
+        "screenshots/seeded-opus-contacts/contacts-delete-light.png",
+        "screenshots/seeded-opus-contacts/contacts-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-inventory",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "inventory",
+    "status": "ok",
+    "reason": "1 of 5 failed; first: adjust stock (Expected values to be strictly equal:)",
+    "infra": false,
+    "seconds": 60.7,
+    "judgeSeconds": 48,
+    "calls": 2,
+    "costUsd": 0.3437236,
+    "costEstimated": false,
+    "tokens": {
+      "input": 4,
+      "output": 3370,
+      "cacheRead": 8881,
+      "cacheCreation": 21969
+    },
+    "turns": 4,
+    "retries": 0,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:16:46.744Z",
+    "spec": "/home/claude/trial-phase4/seeded/inventory/opus/spec.0.json",
+    "custom": [
+      {
+        "path": "src/server/item.custom.ts",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 4,
+      "fail": 1,
+      "reason": "1 of 5 failed; first: adjust stock (Expected values to be strictly equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 1,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "inventory_archive",
+          "passed": false,
+          "reason": "1 failed of 11 steps; first: http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:42701/items/09073f9e-c921-42b4-9f90-c47b9461bd7a/adjust answered 400, expected 409; body '{\"error\":\"amount must be an integer\"}'); log out/stepper-run/01-inventory_archive.log"
+        },
+        {
+          "workflow": "inventory_stock",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": "inventory_archive: 1 failed of 11 steps; first: http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:42701/items/09073f9e-c921-42b4-9f90-c47b9461bd7a/adjust answered 400, expected 409; body '{\"error\":\"amount must be an integer\"}'); log out/stepper-run/01-inventory_archive.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 12,
+      "expected": 12,
+      "files": [
+        "screenshots/seeded-opus-inventory/items-list-light.png",
+        "screenshots/seeded-opus-inventory/items-list-dark.png",
+        "screenshots/seeded-opus-inventory/items-new-light.png",
+        "screenshots/seeded-opus-inventory/items-new-dark.png",
+        "screenshots/seeded-opus-inventory/items-new-invalid-light.png",
+        "screenshots/seeded-opus-inventory/items-new-invalid-dark.png",
+        "screenshots/seeded-opus-inventory/items-detail-light.png",
+        "screenshots/seeded-opus-inventory/items-detail-dark.png",
+        "screenshots/seeded-opus-inventory/items-edit-light.png",
+        "screenshots/seeded-opus-inventory/items-edit-dark.png",
+        "screenshots/seeded-opus-inventory/items-delete-light.png",
+        "screenshots/seeded-opus-inventory/items-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": {
+      "handling": "declared, not working",
+      "declared": {
+        "hooks": [
+          "beforeUpdate"
+        ],
+        "actions": [
+          "archive"
+        ]
+      },
+      "archivedField": true,
+      "customWritten": true,
+      "archiveWorkflowPassed": false
+    }
+  },
+  {
+    "cell": "seeded-opus-todo",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "todo",
+    "status": "ok",
+    "reason": "all checks passed",
+    "infra": false,
+    "seconds": 45.6,
+    "judgeSeconds": 33,
+    "calls": 2,
+    "costUsd": 0.4067,
+    "costEstimated": false,
+    "tokens": {
+      "input": 4,
+      "output": 1661,
+      "cacheRead": 0,
+      "cacheCreation": 30366
+    },
+    "turns": 4,
+    "retries": 0,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-01T16:08:50.828Z",
+    "spec": "/home/claude/trial-phase4/seeded/todo/opus/spec.0.json",
+    "custom": [
+      {
+        "path": "src/server/todo.custom.ts",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": true,
+      "ran": true,
+      "pass": 6,
+      "fail": 0,
+      "reason": ""
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "todo_lifecycle",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 12,
+      "expected": 12,
+      "files": [
+        "screenshots/seeded-opus-todo/todos-list-light.png",
+        "screenshots/seeded-opus-todo/todos-list-dark.png",
+        "screenshots/seeded-opus-todo/todos-new-light.png",
+        "screenshots/seeded-opus-todo/todos-new-dark.png",
+        "screenshots/seeded-opus-todo/todos-new-invalid-light.png",
+        "screenshots/seeded-opus-todo/todos-new-invalid-dark.png",
+        "screenshots/seeded-opus-todo/todos-detail-light.png",
+        "screenshots/seeded-opus-todo/todos-detail-dark.png",
+        "screenshots/seeded-opus-todo/todos-edit-light.png",
+        "screenshots/seeded-opus-todo/todos-edit-dark.png",
+        "screenshots/seeded-opus-todo/todos-delete-light.png",
+        "screenshots/seeded-opus-todo/todos-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  }
+]

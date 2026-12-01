@@ -49,6 +49,7 @@ and gates it with strict `tsc` and the generated tests. `examples/http/` holds h
 
 `trial/` compares this workflow with a plain AI coding agent on 5 tasks, judged by acceptance tests written
 from the requests. See [trial/REPORT.md](trial/REPORT.md).
+The Phase 4 trial, on the house stack across the five wired targets: [trial/REPORT-phase4.md](trial/REPORT-phase4.md).
 
 ## v3 backend (`src/backend/`)
 

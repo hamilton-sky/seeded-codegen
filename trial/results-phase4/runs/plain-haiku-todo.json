@@ -1,0 +1,87 @@
+{
+  "cell": "plain-haiku-todo",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "todo",
+  "status": "ok",
+  "reason": "1 of 6 failed; first: delete returns 204 and removes (Expected values to be strictly equal:)",
+  "infra": false,
+  "seconds": 190.3,
+  "judgeSeconds": 39,
+  "calls": 1,
+  "costUsd": 0.038140389999999996,
+  "costEstimated": false,
+  "tokens": {
+    "input": 14,
+    "output": 48670,
+    "cacheRead": 185999,
+    "cacheCreation": 59720
+  },
+  "turns": 31,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-01T16:08:01.193Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 5,
+    "fail": 1,
+    "reason": "1 of 6 failed; first: delete returns 204 and removes (Expected values to be strictly equal:)"
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "todo_lifecycle",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\ntest/todos.test.ts(25,12): error TS2339: Property '$client' does not exist on type 'Db'."
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n    call (file:///home/claude/trial-phase4/plain/todo/haiku/app/test/todos.test.ts:40:56)\n    process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    async TestContext.<anonymous> (file:///home/claude/trial-phase4/plain/todo/haiku/app/test/todos.test.ts:130:15)\n    async Test.run (node:internal/test_runner/test:1054:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)\n  ...\n1..10\n# tests 10\n# suites 0\n# pass 9\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 2638.407495"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 2"
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 12,
+    "expected": 12,
+    "files": [
+      "screenshots/plain-haiku-todo/todos-list-light.png",
+      "screenshots/plain-haiku-todo/todos-list-dark.png",
+      "screenshots/plain-haiku-todo/todos-new-light.png",
+      "screenshots/plain-haiku-todo/todos-new-dark.png",
+      "screenshots/plain-haiku-todo/todos-new-invalid-light.png",
+      "screenshots/plain-haiku-todo/todos-new-invalid-dark.png",
+      "screenshots/plain-haiku-todo/todos-detail-light.png",
+      "screenshots/plain-haiku-todo/todos-detail-dark.png",
+      "screenshots/plain-haiku-todo/todos-edit-light.png",
+      "screenshots/plain-haiku-todo/todos-edit-dark.png",
+      "screenshots/plain-haiku-todo/todos-delete-light.png",
+      "screenshots/plain-haiku-todo/todos-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

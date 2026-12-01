@@ -1,7 +1,7 @@
 # Run the twenty cells and write REPORT-phase4.md
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 02, 03, 04, 05
 Test first: no
 Level: 3
@@ -89,3 +89,85 @@ prints # fail 0
 - `trial/REPORT.md` (tone and sections), `docs/PLAN-house-stack.md` § How we'll measure it (Phase 4)
 
 ## Answer
+
+Start commit: `f41c911d806cc9fda46acf73c64420e11349b4d8`.
+
+Steps 1 to 3 (the probe, the clean start and the driver run) were done by the conductor before this build session. This session did not run the driver or any arm and made no model call. The conductor's facts, as given:
+
+- Step 1:
+  - `node trial/phase4/run-plain.mjs --probe` printed `isolation: ok`.
+  - `--smoke` printed `smoke: ok cost=0.000898`.
+  - The stepper checkout (`/home/claude/playwright-stepper-framework`, `0238d32`) held no install.
+- Step 2: `/home/claude/trial-phase4` and `trial/results-phase4/` did not exist. Nothing was moved aside, and the ledger started empty.
+- Step 3:
+  - One driver run, started 2026-12-01 at about 16:10 UTC. Its log is `/home/claude/trial-phase4-logs/driver-run1.log`.
+  - All 20 cells were run, with $6.90 recorded in all.
+  - No `infra` result and no `budget_stop`, so no `--rejudge` was needed.
+  - After the last cell, the host sign-in check `claude -p "Reply with OK." --model claude-haiku-5-5` answered OK.
+
+**Built**
+
+- `trial/results-phase4/` (new, from the driver run): `all-runs.json`, `runs/<cell>.json` × 20, `screenshots/<cell>/` (272 PNGs) and `artifacts/<cell>/`. The artifacts hold the seeded specs and custom files, and the plain apps' sources without `node_modules`, `dist` or `vendor`. 11 MB in all.
+- `trial/REPORT-phase4.md` (new):
+  - The tables come from `node trial/phase4/report.mjs --write`.
+  - The prose is mine, under the six headings of spec.md § Story 6 (`Verdict`, `Results`, `Out-of-coverage handling (inventory)`, `Cleanup needed`, `What the numbers leave out`, `Reproduce`), plus a run line under the title and notes after the generated block.
+- `README.md`: one line after the `trial/REPORT.md` mention that links `trial/REPORT-phase4.md`.
+
+**Proof** (all run fresh in this session after the last edit)
+
+- `node trial/phase4/driver.mjs --status` printed `phase4: 20 of 20 cells have a result` last, exit 0.
+- `node trial/phase4/report.mjs --check` printed `report: 20 cells, every metric filled`, exit 0.
+- `npm run accept:ui --silent` printed `accept:ui: 6 workflows passed, 0 failed, 68 screenshots`, exit 0 (3 min 59 s).
+- `npm run accept:backend --silent` printed `27 passed, 0 failed`, exit 0.
+- `npm run build --silent && node --test "dist/**/*.test.js"` printed `# tests 402`, `# pass 402`, `# fail 0`, exit 0. I ran it because the conductor asked for the unit tests among the Done-when checks.
+- The verdict follows from the tables:
+  - Seeded Haiku: 26/27 acceptance and 5/6 workflows for $0.0418. Plain Haiku: 17/27 and 2/6 for $0.2017.
+  - Opus ties on the counts (26/27, 5/6), at $1.2177 seeded against $5.4406 plain.
+  - Average time per cell is 46 s against 198 s (Haiku) and 40 s against 233 s (Opus).
+  - `## Cleanup needed` contains `estimated by reading`, and `--check` passes with it.
+- Ticket's Acceptance: `npm run build && node --test .../story_6_read_the_phase_4_report.test.mjs .../goal_and_the_bar.test.mjs` gave `# tests 19`, `# pass 19`, `# fail 0`.
+- Afterwards:
+  - The stepper checkout is still at `0238d32` and its `git status --porcelain` is empty.
+  - There is no `out/stepper-installed.json`.
+  - No app, judge, stepper or browser process is left running.
+- Secret scan of `trial/results-phase4/`, `trial/REPORT-phase4.md` and `README.md`, just before the commit:
+  - 0 files named `.oauth_token`, `.credentials.json`, `.session_ingress_token`, `*.pem`, `.env*` or `.npmrc`.
+  - 0 files matching `sk-ant-`, `gh[pousr]_…`, `AKIA…` or a private-key header.
+  - No symlinks and no empty folders.
+  - A byte-exact scan for the sign-in token was not run, because the token file is not to be read.
+
+**Decisions**
+
+- Findings in the report. Each is cited to its log or file, and none led to a change of the harness, the tests or the targets.
+  1. inventory "adjust stock" fails in all four cells with `400 !== 200` at `04-inventory.test.mjs:28`.
+     - The test, and the archive workflow's HTTP step, send `delta`, which `targets/inventory/spec.json` also uses. `requests.md` never names the field.
+     - All four cells chose `amount`. So does `UI-CONTRACT.md`'s counter example ("`adjust` with the input `amount` gives `Adjust amount`"), which both arms read. I report it as a possible nudge, not a proven cause.
+     - The archive workflow fails on the same field in three of the four cells. Each passes steps 1 to 10 and gets a 400 instead of a 409 at step 11.
+     - seeded-haiku fails earlier, at step 8 (`'archived' is False`): its `archive` never saves the row.
+  2. plain-haiku-contacts gets 0/5 because its `/` → `/ui/` and non-strict `app.get("/ui")` → `/ui/` form a redirect loop. That is the app's bug. The harness's liveness `fetch` of `/` is what turned it into 0/5.
+  3. Also found and reported:
+     - plain-haiku `DELETE` answers 200, not 204, in 4 targets. The Phase 4 `requests.md` files never say 204; the first trial's `trial/tasks/*.md` all did.
+     - plain-haiku books, contacts and blog workflows fail on `Execution context was destroyed`. Those apps navigate with `window.location.assign`, and the contract does not require in-page navigation. Traced to `UI-CONTRACT.md` as much as to the agent.
+     - plain-opus "dark" screenshots render light. panel-frame-ui ships only light tokens, and the generator adds its own `runtime/theme.css`. The contract does not tell the agent this. Traced to the contract.
+     - Plain Haiku builds no page from panel-frame-ui's components, but "fits the stack" passes books and contacts anyway.
+     - The seeded custom-file prompt does not show `hooks.ts`. Both models therefore guessed the `Change` shape, and Haiku guessed wrong in todo and inventory.
+- The out-of-coverage table labels both seeded cells "declared, not working" (the driver's rule). The prose separates them, quoting the specs and custom files from `artifacts/`:
+  - Opus implemented the rule and fails only on the field name.
+  - Haiku's `archive` does not persist and its hook could never fire.
+- The cleanup line counts come from reading the server routers, the custom files, the web line counts and three or four screenshots per arm, not from diffing. Plain apps are counted against `HOUSE-STACK.md` (pages on panel-frame-ui). Seeded apps count only the spec and the custom file a reviewer reads.
+
+**Shortcuts taken**
+
+- I did not read every plain app line by line. The cleanup estimates for plain Opus ("about 30 each") rest on its server routers, the screenshots and grep counts. A real review would likely find more.
+- The stepper's detailed per-step logs (`out/stepper-run/`) are overwritten by each judge run, so only the last cell per target is still there. Workflow failures are cited from each cell's `judge/logs/stepper.log` summary and `runs/<cell>.json`.
+
+**For later tickets** (the fix round after this run; not done here, by the ticket's Not in this ticket)
+
+- `targets/inventory/requests.md` (or the test and workflow) should name the adjustment field, and every `requests.md` should name `DELETE`'s 204, or the tests should accept what the request allows.
+- `trial/acceptance/harness.mjs`'s start check should not depend on `/` answering without a loop. For example, accept any HTTP answer, or do not follow redirects.
+- `UI-CONTRACT.md` should:
+  - say navigation after a create, edit or delete is in-page, with no full reload, or the page objects should survive a reload;
+  - say that panel-frame-ui ships no dark token values;
+  - not use `amount` as its counter example.
+- `trial/phase4/run-seeded.mjs` should show the model `hooks.ts` (`Change`, `HookContext`) with the stub.
+- "Fits the stack" could check that pages import panel-frame-ui's components.

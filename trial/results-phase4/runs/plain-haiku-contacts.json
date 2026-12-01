@@ -1,0 +1,85 @@
+{
+  "cell": "plain-haiku-contacts",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "contacts",
+  "status": "ok",
+  "reason": "no TAP summary (timed out after 5 minutes); 5 of 5 failed; first: create and validation (app did not start in 60s:)",
+  "infra": false,
+  "seconds": 192.9,
+  "judgeSeconds": 337,
+  "calls": 1,
+  "costUsd": 0.037894090000000005,
+  "costEstimated": false,
+  "tokens": {
+    "input": 14,
+    "output": 49357,
+    "cacheRead": 178639,
+    "cacheCreation": 57139
+  },
+  "turns": 27,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-01T16:11:56.640Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 0,
+    "fail": 5,
+    "reason": "no TAP summary (timed out after 5 minutes); 5 of 5 failed; first: create and validation (app did not start in 60s:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "contacts_address_book",
+        "passed": false,
+        "reason": "1 failed of 5 steps; first: contacts_create failed (contacts_create: Page.evaluate: Execution context was destroyed, most likely because of a navigation); log out/stepper-run/01-contacts_address_book.log"
+      }
+    ],
+    "reason": "contacts_address_book: 1 failed of 5 steps; first: contacts_create failed (contacts_create: Page.evaluate: Execution context was destroyed, most likely because of a navigation); log out/stepper-run/01-contacts_address_book.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 10,
+    "expected": 10,
+    "files": [
+      "screenshots/plain-haiku-contacts/contacts-list-light.png",
+      "screenshots/plain-haiku-contacts/contacts-list-dark.png",
+      "screenshots/plain-haiku-contacts/contacts-new-light.png",
+      "screenshots/plain-haiku-contacts/contacts-new-dark.png",
+      "screenshots/plain-haiku-contacts/contacts-new-invalid-light.png",
+      "screenshots/plain-haiku-contacts/contacts-new-invalid-dark.png",
+      "screenshots/plain-haiku-contacts/contacts-detail-light.png",
+      "screenshots/plain-haiku-contacts/contacts-detail-dark.png",
+      "screenshots/plain-haiku-contacts/contacts-delete-light.png",
+      "screenshots/plain-haiku-contacts/contacts-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

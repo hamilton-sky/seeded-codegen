@@ -1,0 +1,94 @@
+{
+  "cell": "seeded-haiku-todo",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "todo",
+  "status": "ok",
+  "reason": "all checks passed",
+  "infra": false,
+  "seconds": 49.6,
+  "judgeSeconds": 36,
+  "calls": 2,
+  "costUsd": 0.0114276,
+  "costEstimated": false,
+  "tokens": {
+    "input": 4,
+    "output": 2457,
+    "cacheRead": 0,
+    "cacheCreation": 31917
+  },
+  "turns": 4,
+  "retries": 0,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-01T16:08:01.203Z",
+  "spec": "/home/claude/trial-phase4/seeded/todo/haiku/spec.0.json",
+  "custom": [
+    {
+      "path": "src/server/todo.custom.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 6,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "todo_lifecycle",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 12,
+    "expected": 12,
+    "files": [
+      "screenshots/seeded-haiku-todo/todos-list-light.png",
+      "screenshots/seeded-haiku-todo/todos-list-dark.png",
+      "screenshots/seeded-haiku-todo/todos-new-light.png",
+      "screenshots/seeded-haiku-todo/todos-new-dark.png",
+      "screenshots/seeded-haiku-todo/todos-new-invalid-light.png",
+      "screenshots/seeded-haiku-todo/todos-new-invalid-dark.png",
+      "screenshots/seeded-haiku-todo/todos-detail-light.png",
+      "screenshots/seeded-haiku-todo/todos-detail-dark.png",
+      "screenshots/seeded-haiku-todo/todos-edit-light.png",
+      "screenshots/seeded-haiku-todo/todos-edit-dark.png",
+      "screenshots/seeded-haiku-todo/todos-delete-light.png",
+      "screenshots/seeded-haiku-todo/todos-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

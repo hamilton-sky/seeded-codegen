@@ -1,0 +1,87 @@
+{
+  "cell": "plain-opus-books",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "books",
+  "status": "ok",
+  "reason": "all checks passed",
+  "infra": false,
+  "seconds": 248.1,
+  "judgeSeconds": 41,
+  "calls": 1,
+  "costUsd": 1.1661856,
+  "costEstimated": false,
+  "tokens": {
+    "input": 52,
+    "output": 25207,
+    "cacheRead": 974188,
+    "cacheCreation": 58375
+  },
+  "turns": 62,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-01T16:11:11.540Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 6,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "books_catalog",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 12,
+    "expected": 12,
+    "files": [
+      "screenshots/plain-opus-books/books-list-light.png",
+      "screenshots/plain-opus-books/books-list-dark.png",
+      "screenshots/plain-opus-books/books-new-light.png",
+      "screenshots/plain-opus-books/books-new-dark.png",
+      "screenshots/plain-opus-books/books-new-invalid-light.png",
+      "screenshots/plain-opus-books/books-new-invalid-dark.png",
+      "screenshots/plain-opus-books/books-detail-light.png",
+      "screenshots/plain-opus-books/books-detail-dark.png",
+      "screenshots/plain-opus-books/books-edit-light.png",
+      "screenshots/plain-opus-books/books-edit-dark.png",
+      "screenshots/plain-opus-books/books-delete-light.png",
+      "screenshots/plain-opus-books/books-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

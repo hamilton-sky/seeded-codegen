@@ -1,0 +1,59 @@
+{
+  "resources": [
+    {
+      "name": "Item",
+      "path": "items",
+      "fields": [
+        {
+          "name": "sku",
+          "type": "string",
+          "unique": true,
+          "immutable": true
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "quantity",
+          "type": "integer",
+          "min": 0,
+          "default": 0
+        },
+        {
+          "name": "archived",
+          "type": "boolean",
+          "default": false,
+          "immutable": true
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "replace",
+        "update",
+        "delete"
+      ],
+      "filters": [],
+      "counters": [
+        {
+          "action": "adjust",
+          "field": "quantity",
+          "input": "amount",
+          "floor": 0
+        }
+      ],
+      "hooks": [
+        "beforeUpdate"
+      ],
+      "actions": [
+        {
+          "name": "archive",
+          "label": "Archive"
+        }
+      ]
+    }
+  ]
+}

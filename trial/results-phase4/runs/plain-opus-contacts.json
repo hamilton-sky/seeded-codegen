@@ -1,0 +1,85 @@
+{
+  "cell": "plain-opus-contacts",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "contacts",
+  "status": "ok",
+  "reason": "all checks passed",
+  "infra": false,
+  "seconds": 199,
+  "judgeSeconds": 36,
+  "calls": 1,
+  "costUsd": 0.9370570000000003,
+  "costEstimated": false,
+  "tokens": {
+    "input": 38,
+    "output": 20079,
+    "cacheRead": 636185,
+    "cacheCreation": 51011
+  },
+  "turns": 55,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-01T16:12:54.276Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 5,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "contacts_address_book",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 10,
+    "expected": 10,
+    "files": [
+      "screenshots/plain-opus-contacts/contacts-list-light.png",
+      "screenshots/plain-opus-contacts/contacts-list-dark.png",
+      "screenshots/plain-opus-contacts/contacts-new-light.png",
+      "screenshots/plain-opus-contacts/contacts-new-dark.png",
+      "screenshots/plain-opus-contacts/contacts-new-invalid-light.png",
+      "screenshots/plain-opus-contacts/contacts-new-invalid-dark.png",
+      "screenshots/plain-opus-contacts/contacts-detail-light.png",
+      "screenshots/plain-opus-contacts/contacts-detail-dark.png",
+      "screenshots/plain-opus-contacts/contacts-delete-light.png",
+      "screenshots/plain-opus-contacts/contacts-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}
