@@ -1,7 +1,7 @@
 # Make regeneration safe: manifest, kept files, refusal, deletion and --force
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 02
 Test first: yes
 Level: 3
@@ -363,5 +363,20 @@ SPEC
 QUALITY
 1. blocker src/backend/regen.ts: planRegen and applyRegen follow symlinked folders inside outDir, so a delete or write can land outside the app folder. safePath rejects .. and absolute paths and onDisk uses lstatSync, but only the last path part is checked; a symlinked folder earlier in the path is followed. Probe: app/link -> ../outside plus a manifest listing link/victim.txt (wrong hash) and link/other.txt (right hash); planRegen(force=true)+applyRegen deleted both outside files. Without --force an unedited stale listed file is deleted the same way. Writes and stubs under a symlinked src/ also land outside. Fix: lstat every folder from outDir to the path and refuse any that is not a real folder (or compare realpathSync of the parent with realpathSync(outDir)), for every write, delete and stub path, refusing even with --force. Add regen.test.ts cases for a symlinked folder in a listed stale path and in a generated path.
 2. minor src/backend/regen.ts: a file edited between planRegen hashing it and applyRegen writing it is overwritten without a refusal. Recheck the hash just before each write or delete, or accept the race and say so in a comment.
+
+REVIEW: FAIL
+
+## Review findings (round 2, single review)
+
+SPEC
+- The unit tests pass, with regen.test.ts covering the Edge cases rows marked 03 and the offline CLI paths in build.test.ts: MET
+- npm run accept:regen exits 0 and prints a last line starting accept:regen: ok: MET
+- The two earlier acceptance files each differ by exactly one added '.codegen-manifest.json' skip entry, and those file-set tests pass: MET
+- scope: OK
+- test first: OK
+
+QUALITY
+1. major src/backend/regen.ts (applyRegen last line; readManifest): the manifest file itself follows a symlink, so applyRegen can write outside the app folder. A dangling app/.codegen-manifest.json -> ../outside/created.json reads as ENOENT ("no previous run") and applyRegen creates outside/created.json. A symlink to another app's valid manifest is read as this app's record (deciding deletions) and then overwritten. Fix: lstat the manifest path in planRegen/readManifest and refuse (even with --force, "fix it or remove it") unless it is a regular file or absent; write the new manifest without following a link (temp file in outDir, then rename). Same lstat check for .codegen-keep. Add regen.test.ts cases for a dangling manifest symlink and a manifest symlink to a valid manifest elsewhere, checking nothing outside the app is created or changed.
+2. minor src/backend/build.ts: when applyRegen throws partway (a per-file recheck after earlier writes), exit 4 says nothing was written though some files were. Make the message say some files were written and the next run recovers.
 
 REVIEW: FAIL
