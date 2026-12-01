@@ -1,0 +1,158 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Read-only token for every job. Nothing here pushes, comments or publishes,
+# and no job uses a secret: the paid model runs (trial/phase4/*) are not in CI.
+permissions:
+  contents: read
+
+# A newer push to the same PR or branch supersedes the run in flight. Runs on
+# main are kept so every merged commit gets a full result.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# Node comes from .nvmrc in every job, so there is one place to change it.
+jobs:
+  # The required check: no browser, no Python, nothing but the npm registry.
+  # Everything slower is in its own job below.
+  unit:
+    name: Build and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # tsc is the typecheck: the repo has no separate lint or typecheck script.
+      - name: Build and typecheck
+        run: npm run build
+      - name: Unit tests
+        run: node --test "dist/**/*.test.js"
+      - name: Generator gate (1000 seed specs)
+        run: node dist/gate.js 1000
+
+  # Generates every target app (npm install, drizzle-kit, strict tsc) and runs
+  # its acceptance file against it. Needs the npm registry.
+  accept-backend:
+    name: accept:backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run accept:backend
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: accept-backend-logs
+          path: |
+            out/accept-backend/*/acceptance.tap
+            out/accept-backend/*/*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Generates each target with its UI, runs its stepper workflows in a real
+  # Chromium, and screenshots every page in light and dark.
+  accept-ui:
+    name: accept:ui
+    # Playwright 1.56 (what the stepper pins) has no Chromium build for
+    # ubuntu-latest once it moves past 24.04, so the runner is pinned.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      STEPPER_DIR: ${{ github.workspace }}/.stepper
+      STEPPER_PYTHON: ${{ github.workspace }}/.stepper-venv/bin/python
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The stepper is pinned to 0238d32: the trial harness (trial/stepper.mjs,
+      # trial/accept-ui.mjs) does not yet work with the stepper's newer main.
+      # Move the pin when the harness is migrated.
+      - name: Check out the stepper framework
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hamilton-sky/playwright-stepper-framework
+          ref: 0238d32d7dc1da0e97ebbba2dc1d06f7216c8948
+          path: .stepper
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: .stepper/requirements.txt
+      - run: npm ci
+      # The stepper's pinned requirements, minus the model and AI-provider
+      # packages (torch, sentence-transformers and the LLM SDKs): the trial runs
+      # workflows with healing off and no AI key, so none of them is imported.
+      - name: Install the stepper's Python requirements
+        run: |
+          python -m venv .stepper-venv
+          grep -Ev '^(sentence-transformers|anthropic|openai|groq|google-generativeai)==' .stepper/requirements.txt > "$RUNNER_TEMP/stepper-requirements.txt"
+          "$STEPPER_PYTHON" -m pip install --upgrade pip
+          "$STEPPER_PYTHON" -m pip install -r "$RUNNER_TEMP/stepper-requirements.txt"
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('.stepper/requirements.txt') }}
+      # --with-deps installs the system libraries every run; the browser
+      # download itself is skipped when the cache above restored it.
+      - name: Install Chromium
+        run: |
+          "$STEPPER_PYTHON" -m playwright install --with-deps chromium
+          chromium_path="$("$STEPPER_PYTHON" -c "from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()")"
+          echo "BROWSER_EXECUTABLE_PATH=$chromium_path" >> "$GITHUB_ENV"
+      - run: npm run accept:ui
+      - name: Upload screenshots and logs
+        # Also on success: the screenshots are for a person to sign off the look.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: accept-ui-out
+          path: |
+            out/screenshots/
+            out/accept-ui/*/*.log
+            out/accept-ui/*/stepper-run/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Regenerates an app after a spec change and checks hand-written code is kept.
+  accept-regen:
+    name: accept:regen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run accept:regen
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: accept-regen-logs
+          path: |
+            out/accept-regen/*.json
+            out/accept-regen/*.log
+          if-no-files-found: ignore
+          retention-days: 7
