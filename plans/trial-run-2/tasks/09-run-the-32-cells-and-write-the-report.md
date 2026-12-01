@@ -1,0 +1,134 @@
+# Run the 32 cells within $50 and write REPORT-phase4-run2.md
+
+Type: task
+Status: open
+Blocked by: 01, 02, 03, 04, 05, 06, 07, 08
+Test first: no
+Level: 3
+Acceptance: npm run build --silent && node --test plans/trial-run-2/acceptance/story_9_run_2_and_its_report.test.mjs
+Floor: allow config, empty-catch, suppress, skip (only `trial/results-phase4-run2/artifacts/`: the agents' apps kept verbatim as evidence; the user's answer, 2026-12-01 18:17 UTC, same as run 1)
+Touches: trial/results-phase4-run2/, trial/REPORT-phase4-run2.md, README.md
+
+This ticket builds spec.md § Story 9 and proves the bar (map.md). It spends the run's model budget:
+about $15 to $30 is expected, and the driver starts no new cell past $50 recorded (the user's decision,
+2026-12-01). It takes a few hours, so run it in the background and resume rather than restart. It changes
+no code: anything that would need a change to the harness stops the ticket (step 3), as in run 1.
+
+1. **Before spending.**
+   - `node trial/phase4/run-plain.mjs --probe` prints `isolation: ok`, and
+     `node trial/phase4/run-plain.mjs --smoke` prints `smoke: ok`.
+   - `node trial/phase4/driver.mjs --validate` prints `validate: 9 workflows valid, 0 invalid`.
+   - The stepper checkout holds no install (no out/stepper-installed.json), its
+     `git status --porcelain` is empty, and its `git rev-parse HEAD` is written in the Answer. Do not pull
+     during the run.
+2. **A fresh runs folder.** `/home/claude/trial-phase4-run2` must hold no `plain/` or `seeded/`, and
+   `trial/results-phase4-run2/` must not exist. If either holds anything, move the runs folder aside to
+   `/home/claude/trial-phase4-run2.old-<date>` (never delete it) and say so with its `spend.jsonl` sum.
+   Run 1's `/home/claude/trial-phase4` and `trial/results-phase4/` are never touched. Then
+   `PHASE4_RUNS=/home/claude/trial-phase4-run2 PHASE4_RESULTS=trial/results-phase4-run2 node trial/phase4/driver.mjs --status`
+   prints `phase4: 0 of 32 cells have a result`.
+3. **The run.**
+   `PHASE4_RUNS=/home/claude/trial-phase4-run2 PHASE4_RESULTS=trial/results-phase4-run2 PHASE4_MAX_TOTAL_USD=50 node trial/phase4/driver.mjs`
+   with `setsid nohup`, until `--status` prints `phase4: 32 of 32 cells have a result`. One run per cell;
+   there is no rerun of an arm.
+   - A result with `infra: true` is judged again with `--rejudge <cell>` (no model call), after clearing
+     a cause that needs no code change.
+   - Stop, set the ticket blocked, and ask in these cases:
+     - an arm failed for a harness reason (`isolation_unavailable`, a rate limit, an outage, the CLI not
+       starting);
+     - a judge cause needs a code change;
+     - the stepper refuses a judge workflow.
+   - `budget_stop` results stay: going past $50 needs the user's say.
+   - After the last cell, run the host sign-in check `claude -p "Reply with OK." --model claude-haiku-5-5 --output-format json`
+     once.
+4. **The report.**
+   `PHASE4_RESULTS=trial/results-phase4-run2 node trial/phase4/report.mjs --write --report trial/REPORT-phase4-run2.md --compare trial/results-phase4/all-runs.json`.
+   Then write the prose under the run-2 headings (spec.md § Interfaces), in the manner of
+   `trial/REPORT-phase4.md`:
+   - **Verdict.**
+   - **Fixes since run 1.** One line per run 1 finding, each fixed (where) or explained (why):
+     - What the numbers leave out 1 to 5 (`delta`/204, fits the stack, screenshots and dark values, the
+       contract, liveness);
+     - the hooks.ts prompt;
+     - the followups the brief lists, including the judge refusal's first line, which was already fixed
+       before this run (map.md).
+   - **Compared with run 1.** Read from the generated table. Say what changed in the inputs: the requests
+     name everything, the contract is fixed, the seeded prompt shows types and the book, and the stepper
+     moved.
+   - **Complex targets.** Per arm and model: what passed, and which seeded cells declared hooks or
+     actions, wrote custom files, and passed the rule workflow. Quote `artifacts/`. Say how many seeded
+     cells added `checks`, and that they were never scored.
+   - **Out-of-coverage handling**, across the four rule targets, using each label's failing step.
+   - **Cleanup needed**, as run 1 did it: per cell, the lines a reviewer holding the app to the request
+     and to `HOUSE-STACK.md` would change, add or delete, each **estimated by reading** the app or custom
+     file and said to be so. Read `artifacts/` for all 32 cells; a `budget_stop` cell or one with no app
+     gets `—` and why.
+   - **What the numbers leave out.** The same limits as run 1 (isolation, judge-time code, sample size),
+     plus:
+     - the seeded prompt's book chapters and schemas, which plain does not get;
+     - the input-token change against run 1;
+     - that run 1's `report.mjs --check` now expects 32 cells.
+   - **Reproduce.**
+5. **README.** Beside the `trial/REPORT-phase4.md` link, add one line linking
+   the new `trial/REPORT-phase4-run2.md`.
+6. **Secret scan,** just before the commit, over `trial/results-phase4-run2/`, the report and `README.md`,
+   as run 1 did:
+   - no files named `.oauth_token`, `.credentials.json`, `.session_ingress_token`, `*.pem`, `.env*` or
+     `.npmrc`;
+   - no `sk-ant-`, `gh[pousr]_`, `AKIA` or private-key header;
+   - no symlinks.
+
+   Never read the sign-in token file to compare bytes.
+
+Run 2's PR merges only once GitHub Actions CI (`.github/workflows/ci.yml`: unit, accept:backend,
+accept:ui on the pinned stepper commit, accept:regen) is green on it (the brief, "Also decided"). The
+conductor reads the checks from the PR; this ticket's own checks are the local equivalents below.
+
+## Not in this ticket
+
+- Changing the generator, the targets, the acceptance files or the workflows because an arm failed: out
+  of scope; the report says what failed and why.
+- A second run of any cell: out of scope (one run per cell).
+- Editing `trial/REPORT-phase4.md` or `trial/results-phase4/`: out of scope.
+
+## Done when
+
+- `node trial/phase4/driver.mjs --validate` prints `validate: 9 workflows valid, 0 invalid`.
+- `--status` with the run-2 folders prints `phase4: 32 of 32 cells have a result`.
+- `report.mjs --check` with `--compare` prints `report: 32 cells, every metric filled`.
+- `npm run accept:ui` prints `accept:ui: 9 workflows passed, 0 failed`; `npm run accept:backend` prints
+  `passed, 0 failed`; and the unit tests pass.
+- The secret scan finds nothing, and every run 1 finding is under `## Fixes since run 1` (the reviewer
+  checks it against `trial/REPORT-phase4.md` and the brief's fix list).
+
+```check
+# The conductor runs this block before review.
+$ node trial/phase4/driver.mjs --validate
+prints validate: 9 workflows valid, 0 invalid
+needs the stepper checkout on main 491814f or later and /home/claude/.stepper-venv
+$ PHASE4_RUNS=/home/claude/trial-phase4-run2 PHASE4_RESULTS=trial/results-phase4-run2 node trial/phase4/driver.mjs --status
+prints phase4: 32 of 32 cells have a result
+$ PHASE4_RESULTS=trial/results-phase4-run2 node trial/phase4/report.mjs --check --report trial/REPORT-phase4-run2.md --compare trial/results-phase4/all-runs.json
+prints report: 32 cells, every metric filled
+$ npm run accept:ui --silent
+prints accept:ui: 9 workflows passed, 0 failed
+needs the network, the stepper checkout, /home/claude/.stepper-venv and the browser at /opt/pw-browsers/chromium
+$ npm run accept:backend --silent
+prints passed, 0 failed
+needs the network
+$ npm run build --silent && node --test "dist/**/*.test.js"
+prints # fail 0
+$ grep -rlE "sk-ant-|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY" trial/results-phase4-run2 trial/REPORT-phase4-run2.md README.md
+exit 1
+$ test -z "$(find trial/results-phase4-run2 \( -name .oauth_token -o -name .credentials.json -o -name .session_ingress_token -o -name '*.pem' -o -name '.env*' -o -name .npmrc -o -type l \) -print)" && echo scan-clean
+prints scan-clean
+```
+
+## Reference
+
+- spec.md § Goal and the bar, § Story 9, § Risks; map.md § Destination (the bar)
+- `trial/REPORT-phase4.md` and `plans/trial-all-targets/tasks/06-run-the-trial-and-write-the-report.md`
+  (read-only: run 1's report and how it was run)
+- The brief's fix list (spec.md § Scope)
+
+## Answer
