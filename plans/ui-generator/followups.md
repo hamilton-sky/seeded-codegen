@@ -22,3 +22,9 @@ What the run left for later: minor findings of passing reviews, the findings a l
 - 3. minor src/web/render.ts (uiNameErrors): a --ui name that is a Python keyword (class, import, for, in, is, pass, ...) passes the regex and breaks `from poms.<name>...`. Reject Python keywords. (single review)
 - 4. minor src/web/render-stepper.ts: upper(f.name) maps fooBar and foobar to the same FIELD_FOOBAR/FILTER_FOOBAR, so one Locator replaces the other. Build from snake(f.name) or reject the collision. (single review)
 - 5. minor src/web/stepper-site/resource_actions.py: with no detail page, CreateAction stores found[-1]["id"], possibly an older row with the same values, searching only page 1; DeleteAction's gone-check reads only page 1. Compare against ids present before submitting, or document the limit. (single review)
+
+## 06-accept-ui-and-the-bar (left for later)
+
+- 1. major, belongs to ticket 03, trial/stepper.mjs: a full accept:ui run left 84 PNGs in the real checkout at stepper/sites/shared/artifacts/screenshots/. Target workflows live at targets/<t>/workflows/, so the stepper picks site `shared` from that path; keepArtifacts only moves artifacts/ out of site folders the install created, so shared/ is never cleaned. The stepper's .gitignore covers stepper/sites/shared/, so git status shows nothing. Fix: in runWorkflows also move and remove stepper/sites/shared/artifacts when the run created it, or refuse when it already exists. (Conductor note: the 84 files were removed by hand.) (single review)
+- 2. minor trial/screenshots.py: `resource` is only type-checked yet goes into the PNG path, POST URL and a CSS selector; reject a resource not matching ^[a-z0-9-]+$ in read_pages. (single review)
+- 3. minor trial/accept-ui.mjs: keepRunFiles copies .log/.app.log from the shared out/stepper-run/ which stepper.mjs does not clear; copy only files modified since this target's run started. (single review)
