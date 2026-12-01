@@ -237,3 +237,32 @@ ok 20 - a changed schema adds a migration, and drizzle/ is never in the manifest
 # skipped 0
 # todo 0
 # duration_ms 117088.616932
+
+## Attempt note
+
+Round 1 send-back (acceptance story_3 test 8, `no manifest, a folder holding only custom files, .codegen-keep and
+unrelated files: the run writes`). Not fixed: the fix is outside this ticket's `Touches:`.
+
+- Reproduced: `npm run build --silent && node --test --test-name-pattern="only custom files"
+  plans/escape-hatches/acceptance/story_3_regenerate_without_losing_hand_written_code.test.mjs` -> 0 pass, 1 fail:
+  `should exit 0; got 3`, `src/server/note-router.ts(20,51): error TS2554: Expected 1 arguments, but got 2.`
+  Also reproduced by hand with the notes spec into a fresh folder holding only the test's custom file: exit 3, same
+  tsc line. Regeneration itself is right: the files and the manifest are written, then the gate fails.
+- Cause: the generated router calls the custom module's export directly, `const input = await
+  custom.beforeCreate(body, ctx);` (`src/backend/render-express.ts` line 70; the other hook calls are rendered
+  the same way). The test's custom file exports `beforeCreate(input: any)` with one parameter, which is assignable
+  to the § Interfaces signature (TypeScript allows fewer parameters), but a direct two-argument call on the
+  narrower export is TS2554. Actions are not affected: `actionRoute(load, custom.archive, ctx)` passes the function
+  as a value, so the test's zero-parameter `archive()` compiles.
+- Experiment (scratch copy of the generated app only, nothing in the repo changed): replacing line 20 with
+  `const beforeCreate: (input: typeof body, ctx: HookContext) => Promise<typeof body> = custom.beforeCreate;
+  const input = await beforeCreate(body, ctx);` makes the app's `tsc -p tsconfig.json --noEmit` exit 0, and still
+  checks the export against the signature (return type, parameter types).
+- Needed: the router renderer binds each hook export to its § Interfaces function type before calling it (all
+  five hooks), i.e. `src/backend/render-express.ts`, its tests (`src/backend/render-express.test.ts`) and the
+  golden hashes (`src/render-golden.test.json`) that pin the router bytes. None is in this ticket's `Touches:`,
+  and it is ticket 02's code, so it is more than the one Extra file the guide allows.
+- Options: (1) widen ticket 03's `Touches:` with those three files; (2) a new ticket for the router change, and
+  block 03 on it (03's code is otherwise complete: 270/270 unit tests, `accept:regen` ok, 19/20 of story_3);
+  (3) decide the acceptance fixture is wrong (needs the tester/po; spec.md line 84 says tsc "checks the custom file
+  against the signatures", which a one-parameter hook satisfies by assignability, so I read the test as right).
