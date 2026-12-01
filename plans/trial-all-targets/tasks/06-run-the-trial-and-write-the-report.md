@@ -1,7 +1,7 @@
 # Run the twenty cells and write REPORT-phase4.md
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 02, 03, 04, 05
 Test first: no
 Level: 3
@@ -172,6 +172,18 @@ Steps 1 to 3 (the probe, the clean start and the driver run) were done by the co
   - not use `amount` as its counter example.
 - `trial/phase4/run-seeded.mjs` should show the model `hooks.ts` (`Change`, `HookContext`) with the stub.
 - "Fits the stack" could check that pages import panel-frame-ui's components.
+
+**Review fixes** (round 2, start commit `61a34a4`, the plan repair)
+
+- Floor guard, round 1: the findings (config, empty-catch, suppress) are all inside `trial/results-phase4/artifacts/`, the agents' apps kept verbatim as evidence. I did not change them. The user allowed exactly those categories there on 2026-12-01 at 16:56 UTC, and the plan repair (`61a34a4`) added the ticket's `Floor: allow config, empty-catch, suppress` line. Nothing in `artifacts/` or anywhere else was edited this round; only this Status line and this note changed.
+- Proof, run fresh this round:
+  - `python3 scripts/floor-guard.py trial-all-targets 06 f41c911d806cc9fda46acf73c64420e11349b4d8 61a34a4` printed `floor guard: clean`, exit 0.
+  - `node trial/phase4/driver.mjs --status` printed `phase4: 20 of 20 cells have a result`, exit 0.
+  - `node trial/phase4/report.mjs --check` printed `report: 20 cells, every metric filled`, exit 0.
+  - `npm run accept:ui --silent` printed `accept:ui: 6 workflows passed, 0 failed, 68 screenshots`, exit 0.
+  - `npm run accept:backend --silent` printed `27 passed, 0 failed`, exit 0.
+  - `npm run build --silent && node --test "dist/**/*.test.js"` printed `# tests 402`, `# pass 402`, `# fail 0`, exit 0.
+- No driver run, no arm and no model call this round. The stepper checkout is still at `0238d32` with a clean `git status`, and there is no `out/stepper-installed.json`.
 
 ## Review findings (round 1, floor guard)
 
