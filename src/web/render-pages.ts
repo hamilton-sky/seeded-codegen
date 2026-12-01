@@ -82,6 +82,7 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
   const nested = r.children
     .filter(({ ref }) => ref.nestedList)
     .map(({ child, ref }) => `{ child: ${q(model.resources.find((c) => c.name === child)!.path)}, field: ${q(ref.field)} }`);
+  const actions = (r.actions ?? []).map((a) => `{ name: ${q(a.name)}, label: ${q(a.label ?? label(a.name))} }`);
   const display = displayField(r);
   return `${[
     HEADER,
@@ -109,6 +110,7 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     `  filters: ${list(r.filters.map(q))},`,
     `  paginate: ${paginate},`,
     `  counters: ${list(counters)},`,
+    ...(actions.length ? [`  actions: ${list(actions)},`] : []),
     `  nested: ${list(nested)},`,
     `  createSchema,`,
     `  editSchema: ${editSchema ? "editSchema" : "null"},`,

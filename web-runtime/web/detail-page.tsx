@@ -1,10 +1,11 @@
 // /ui/<p>/<id>: the row in a DescriptionList (with its id), the tables of its nestedList children, one form per
-// counter, and Edit and Delete when the spec has them. Delete asks in a ConfirmDialog; a refusal shows as an Alert.
+// counter, a button per custom action, and Edit and Delete when the spec has them. Delete asks in a ConfirmDialog;
+// a refusal shows as an Alert.
 // Copied as is into every --ui app (src/web/runtime/detail-page.tsx).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, ConfirmDialog, DescriptionList, PageHeader, TextField } from "panel-frame-ui";
 import { errorText } from "./api.ts";
-import { displayOf, homeUrl, type CounterConfig, type ResourceConfig, type Row } from "./config.ts";
+import { displayOf, homeUrl, type ActionConfig, type CounterConfig, type ResourceConfig, type Row } from "./config.ts";
 import { DataTable, FieldValue, useRefOptions } from "./data-table.tsx";
 import { coerce } from "./form.ts";
 import { navigate } from "./navigation.tsx";
@@ -106,6 +107,11 @@ export function DetailPage({ resource, resources, id }: { resource: ResourceConf
       const updated = await resource.api.counter(id, counter.action, { [counter.input]: amount });
       setLoad({ status: "ok", row: updated });
     });
+  const runAction = (a: ActionConfig) =>
+    act(async () => {
+      const updated = await resource.api.counter(id, a.name, {});
+      setLoad({ status: "ok", row: updated });
+    });
   const remove = () =>
     act(async () => {
       setConfirming(false);
@@ -115,6 +121,11 @@ export function DetailPage({ resource, resources, id }: { resource: ResourceConf
 
   const actions = (
     <>
+      {(resource.actions ?? []).map((a) => (
+        <Button data-testid={`${p}-action-${a.name}`} disabled={busy} key={a.name} onClick={() => void runAction(a)} variant="secondary">
+          {a.label}
+        </Button>
+      ))}
       {resource.edit ? (
         <Button data-testid={`${p}-edit`} onClick={() => navigate(routeUrl({ page: "edit", path: p, id }))} variant="secondary">
           Edit

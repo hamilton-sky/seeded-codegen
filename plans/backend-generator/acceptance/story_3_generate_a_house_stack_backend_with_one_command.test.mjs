@@ -110,7 +110,7 @@ test('rendering is deterministic: renderBackend gives the same files twice, the 
   assert.ok(![...a.keys()].some((k) => k.startsWith('drizzle/') || k.startsWith('node_modules/')), 'renderBackend should not render drizzle/ or node_modules/');
 
   const { dir } = await generatedApp(KITCHEN_SPEC);
-  const written = listFiles(dir, ['drizzle', 'node_modules', 'package-lock.json']);
+  const written = listFiles(dir, ['drizzle', 'node_modules', 'package-lock.json', '.codegen-manifest.json']);
   assert.deepEqual(written, [...a.keys()].sort(), 'the CLI should write exactly the rendered files (besides drizzle/, node_modules/, package-lock.json)');
   for (const [path, text] of a) assert.equal(readFileSync(join(dir, path), 'utf8'), text, `${path} should be written as rendered`);
 });

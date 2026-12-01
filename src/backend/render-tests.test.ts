@@ -140,6 +140,16 @@ test("a unique boolean and a unique integer in 1..3 get duplicate tests on POST,
   assert.ok(!flag.includes("in PATCH"), "Flag declares no update");
 });
 
+test("a defaulted boolean is sampled at its default only on a resource with hooks or actions", () => {
+  const fields = [{ name: "name", type: "string" }, { name: "archived", type: "boolean", default: false, immutable: true }];
+  const operations = ["create", "list", "get", "update", "delete"];
+  const custom = renderTests(inline({ name: "Item", path: "items", fields, operations, hooks: ["beforeUpdate"], actions: [{ name: "archive" }] }));
+  has(custom, "archived: false");
+  assert.ok(!custom.includes("archived: true"), "the sample rows are not archived");
+  const plain = renderTests(inline({ name: "Item", path: "items", fields, operations }));
+  has(plain, "archived: true");
+});
+
 test("a unique integer that holds one value gets no test that needs two rows", () => {
   const text = renderTests(
     inline({ name: "One", path: "ones", fields: [{ name: "rank", type: "integer", unique: true, min: 1, max: 1 }], operations: ["create", "update", "replace"] }),

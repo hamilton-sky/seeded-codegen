@@ -10,6 +10,8 @@ I need to track stock in a small warehouse, at /items.
 - I can adjust an item's stock up or down by a whole number. I get the updated item back. If the stock
   would go below 0, the adjustment is refused as a conflict (409) and the quantity stays as it was. An
   adjustment that isn't a whole number is bad input.
+- I can archive an item that is no longer stocked. The item then says it is archived. An archived item's stock
+  can't be adjusted any more: an adjustment is refused as a conflict (409) and the quantity stays as it was.
 
 General rules:
 

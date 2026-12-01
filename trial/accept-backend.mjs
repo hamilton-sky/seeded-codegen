@@ -13,6 +13,7 @@ const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 const targetsDir = join(repo, "targets");
 const outRoot = join(repo, "out", "accept-backend");
 const cli = join(repo, "dist", "backend", "build.js");
+const layoutCli = join(repo, "dist", "backend", "check-layout.js");
 const TIMEOUT = 15 * 60_000;
 
 if (!existsSync(cli)) {
@@ -86,6 +87,14 @@ for (const name of names) {
   if (gen.status !== 0) {
     console.log(`${name}: generation failed (${gen.error ? gen.error.message : `exit ${gen.status ?? gen.signal}`}):`);
     console.log(`${gen.stdout ?? ""}${gen.stderr ?? ""}`.trimEnd());
+    report(name, 0, testCount(target.acceptance));
+    continue;
+  }
+  // The generator owns the layout: every file must be generated and unedited, custom or kept.
+  const lay = spawnSync(process.execPath, [layoutCli, app], { cwd: repo, encoding: "utf8" });
+  if (lay.status !== 0) {
+    console.log(`${name}: layout check failed (exit ${lay.status ?? lay.signal}):`);
+    console.log(`${lay.stdout ?? ""}${lay.stderr ?? ""}`.trimEnd());
     report(name, 0, testCount(target.acceptance));
     continue;
   }
