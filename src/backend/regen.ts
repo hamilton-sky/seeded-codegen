@@ -6,7 +6,7 @@
 // the manifest does not list is never written or deleted; custom files (*.custom.ts) and paths in
 // <outDir>/.codegen-keep are skipped entirely. --force changes only the two "listed and edited" outcomes.
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 export const MANIFEST_FILE = ".codegen-manifest.json";
@@ -54,15 +54,29 @@ function safePath(path: string): boolean {
 
 const errorText = (e: unknown): string => (e as NodeJS.ErrnoException).code ?? (e as Error).message;
 
-/** The previous manifest's files; null when there is none; an error saying why when it cannot be used. */
-export function readManifest(outDir: string): { files: Record<string, string> | null } | { error: string } {
-  let text: string;
+/**
+ * The text of outDir/name, read without following a symlink: null when absent; an error when it is a symlink (it
+ * could name another app's file, or a place outside the app), not a regular file, or cannot be read.
+ */
+function readOwnFile(outDir: string, name: string): { text: string | null } | { error: string } {
+  const file = join(outDir, name);
   try {
-    text = readFileSync(join(outDir, MANIFEST_FILE), "utf8");
+    const st = lstatSync(file);
+    if (st.isSymbolicLink()) return { error: `is a symlink, not a file of this app` };
+    if (!st.isFile()) return { error: `cannot be read (${st.isDirectory() ? "EISDIR" : "not a regular file"})` };
+    return { text: readFileSync(file, "utf8") };
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return { files: null };
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return { text: null };
     return { error: `cannot be read (${errorText(e)})` };
   }
+}
+
+/** The previous manifest's files; null when there is none; an error saying why when it cannot be used. */
+export function readManifest(outDir: string): { files: Record<string, string> | null } | { error: string } {
+  const own = readOwnFile(outDir, MANIFEST_FILE);
+  if ("error" in own) return own;
+  if (own.text === null) return { files: null };
+  const text = own.text;
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -84,14 +98,10 @@ export function readManifest(outDir: string): { files: Record<string, string> | 
 
 /** The paths in .codegen-keep (one per line, trimmed; blank lines and # comments skipped); empty when absent. */
 export function readKeep(outDir: string): { keep: Set<string> } | { error: string } {
-  let text: string;
-  try {
-    text = readFileSync(join(outDir, KEEP_FILE), "utf8");
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return { keep: new Set() };
-    return { error: `cannot be read (${errorText(e)})` };
-  }
-  const lines = text.split(/\r?\n/).map((l) => l.trim());
+  const own = readOwnFile(outDir, KEEP_FILE);
+  if ("error" in own) return own;
+  if (own.text === null) return { keep: new Set() };
+  const lines = own.text.split(/\r?\n/).map((l) => l.trim());
   return { keep: new Set(lines.filter((l) => l !== "" && !l.startsWith("#"))) };
 }
 
@@ -226,7 +236,9 @@ export function planRegen(outDir: string, files: ReadonlyMap<string, Content>, s
  * stub only if it is still absent, and writes the new manifest (every generated path that is not skipped, with
  * the sha256 of the bytes now on disk, which are the new output's). Throws on a plan with refusals, and when a
  * path to write or delete is no longer what planRegen saw (checked for every path first, then again just before
- * each write or delete), so a file edited in between is never overwritten or deleted.
+ * each write or delete), so a file edited in between is never overwritten or deleted. When it throws after it has
+ * written or deleted something, it first records those files in the manifest (written through a new file and a
+ * rename, never through a symlink) and says so in the error, so running the same generation again finishes it.
  */
 export function applyRegen(outDir: string, plan: RegenPlan, files: ReadonlyMap<string, Content>, stubs: ReadonlyMap<string, string>): void {
   if (plan.refused.length) throw new Error(`applyRegen: the plan refused ${plan.refused.join(", ")}; nothing may be written`);
@@ -242,31 +254,68 @@ export function applyRegen(outDir: string, plan: RegenPlan, files: ReadonlyMap<s
   };
   for (const path of [...plan.write, ...plan.delete]) recheck(path);
   for (const path of plan.stubs) recheckStub(path);
+  const keepFile = readKeep(outDir);
+  if ("error" in keepFile) throw new Error(`applyRegen: ${KEEP_FILE} ${keepFile.error}`);
   const put = (path: string, content: Content, flag?: string): void => {
     const file = join(outDir, path);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, content, flag ? { flag } : undefined);
   };
-  for (const path of plan.write) {
-    recheck(path);
-    put(path, files.get(path)!);
-  }
-  for (const path of plan.delete) {
-    recheck(path);
-    rmSync(join(outDir, path));
-  }
-  for (const path of plan.stubs) {
-    recheckStub(path);
-    put(path, stubs.get(path)!, "wx");
+  // The manifest is written to a new file beside it ("wx": never through a link, never over a file already there),
+  // then renamed over it, which replaces a symlink at that name rather than writing where it points.
+  const writeManifest = (listed: Record<string, string>): void => {
+    mkdirSync(outDir, { recursive: true });
+    const temp = join(outDir, `${MANIFEST_FILE}.${process.pid}.tmp`);
+    writeFileSync(temp, manifestText(listed), { flag: "wx" });
+    renameSync(temp, join(outDir, MANIFEST_FILE));
+  };
+
+  const written: string[] = [];
+  const deleted: string[] = [];
+  let stubsWritten = 0;
+  try {
+    for (const path of plan.write) {
+      recheck(path);
+      put(path, files.get(path)!);
+      written.push(path);
+    }
+    for (const path of plan.delete) {
+      recheck(path);
+      rmSync(join(outDir, path));
+      deleted.push(path);
+    }
+    for (const path of plan.stubs) {
+      recheckStub(path);
+      put(path, stubs.get(path)!, "wx");
+      stubsWritten++;
+    }
+  } catch (e) {
+    const done = written.length + deleted.length + stubsWritten;
+    if (done === 0) throw e;
+    // Stopped halfway: record what is now on disk, so the next run sees the files it wrote as its own (listed,
+    // unedited) rather than refusing them as unlisted.
+    let recorded: string;
+    const previous = readManifest(outDir);
+    if ("error" in previous) {
+      recorded = `${MANIFEST_FILE} was not updated because it ${previous.error}: fix it or remove it, then run the same command again`;
+    } else {
+      const listed = { ...(previous.files ?? {}) };
+      for (const path of deleted) delete listed[path];
+      for (const path of written) listed[path] = sha256(files.get(path)!);
+      try {
+        writeManifest(listed);
+        recorded = `${MANIFEST_FILE} now records them, so running the same command again finishes the generation`;
+      } catch (w) {
+        recorded = `${MANIFEST_FILE} could not be updated (${errorText(w)}), so the next run may refuse the files this one wrote`;
+      }
+    }
+    throw new Error(`${(e as Error).message}; ${done} file(s) were already written or deleted before it stopped (${written.length} written, ${deleted.length} deleted, ${stubsWritten} stub(s)); ${recorded}`);
   }
 
-  const keepFile = readKeep(outDir);
-  if ("error" in keepFile) throw new Error(`applyRegen: ${KEEP_FILE} ${keepFile.error}`);
   const listed: Record<string, string> = {};
   for (const [path, content] of files) {
     if (isCustom(path) || keepFile.keep.has(path) || path === KEEP_FILE || path === MANIFEST_FILE) continue;
     listed[path] = sha256(content);
   }
-  mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, MANIFEST_FILE), manifestText(listed));
+  writeManifest(listed);
 }

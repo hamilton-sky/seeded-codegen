@@ -1,7 +1,7 @@
 # Make regeneration safe: manifest, kept files, refusal, deletion and --force
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 02
 Test first: yes
 Level: 3
@@ -276,6 +276,58 @@ folder while a generation runs. If an apply stops halfway on a recheck, the file
 output and the old manifest stays, so the next run keeps them (equal to the new output) and goes on.
 
 Extra file: none (all of `src/backend/regen.ts`, `regen.test.ts` and `build.ts` are in `Touches:`).
+
+**Round 4 (quality review findings, round 2).** Work restarted at `85293078faec499ce90223803cb57c123b990a77`; the
+test-only commit for this round is `b73d4b6` (`src/backend/regen.test.ts` only). At it `dist/backend/regen.test.js`
+ran 28 pass, 5 fail: a dangling manifest symlink (no previous run assumed, three paths refused as "first run"
+instead of the manifest), a manifest symlink to another app's manifest (read as this app's, nothing refused), a
+`.codegen-keep` symlink (nothing refused), the post-planning manifest symlink (`outside/created.json` created),
+and the halfway apply (`EEXIST ...` with no word of what was already written).
+
+**Built (round 4)**: `src/backend/regen.ts`: `readOwnFile(outDir, name)` lstats the file first and returns an
+error for a symlink (`is a symlink, not a file of this app`) or anything not a regular file; `readManifest` and
+`readKeep` both go through it, so planRegen refuses either one as a symlink, dangling or not, with or without
+`--force` ("fix it or remove it"). applyRegen writes the manifest to `.codegen-manifest.json.<pid>.tmp` with
+`flag: "wx"` (fails on any existing file or link, never follows one), then `renameSync`s it over the manifest
+name, which replaces a link there rather than writing through it. `.codegen-keep` is now read before the first
+write rather than after the last. When a write, delete or stub fails after something was already written or
+deleted, applyRegen records the files it wrote (previous manifest, minus deleted paths, plus written paths with
+their new sha256) through the same safe write, then throws `<cause>; N file(s) were already written or deleted
+before it stopped (...); .codegen-manifest.json now records them, so running the same command again finishes the
+generation` (or says the manifest could not be updated, and why). A throw before anything changed is unchanged.
+`src/backend/build.ts`: the header comment says exit 4 can also follow a halfway apply and that its `- ` line
+says what was written; the CLI already prints the applyRegen message as `- <message>`, exit 4.
+`src/backend/regen.test.ts`: five new tests (dangling manifest symlink; manifest symlink to another app's valid
+manifest, that app unchanged; `.codegen-keep` symlink dangling and to a file; manifest replaced by a symlink
+after planning: nothing created outside, the manifest a regular file, no temp file left; halfway apply on a
+first run and on a regeneration: the message, the person's file kept, and the same run again refuses nothing and
+finishes).
+
+**Review fixes (round 4)**:
+1. major, manifest followed a symlink: fixed as above, both halves (read: refuse; write: temp + rename), and the
+   same lstat check for `.codegen-keep`. The reviewer's two probes are the first two new tests.
+2. minor, halfway apply said nothing of what was written: the message now says how many files were written or
+   deleted. Saying "the next run recovers" was not true before: a newly generated file written before the stop
+   is not in the old manifest, so the next run refused it as unlisted. So the apply now records what it wrote
+   before throwing, and the test proves the same run again refuses nothing and finishes.
+
+**Proof (round 4, all run after the last edit)**:
+- `npm run build --silent && node --test "dist/**/*.test.js"` -> `# tests 281`, `# pass 281`, `# fail 0`;
+  `git diff --stat ae2103cc -- src/render-golden.test.json` empty.
+- `npm run accept:regen --silent` -> exit 0, last line
+  `accept:regen: ok — custom edit kept, 8 generated files changed, app built and tested`.
+- The four earlier file-set acceptance files -> `# tests 45`, `# pass 45`, `# fail 0`; `git diff ae2103cc` of the
+  two earlier acceptance files: one line each, the skip list gaining `'.codegen-manifest.json'`.
+- Not a Done when: `story_3_regenerate_without_losing_hand_written_code.test.mjs` -> 20 pass, 0 fail.
+
+**Decisions (round 4)**: a symlinked manifest is refused rather than read, even when it points at a valid
+manifest inside the app: nothing writes one that way, and reading it would let another app's record decide
+deletions here. The temp name carries the pid and uses `wx` instead of removing a leftover first, so a file the
+person happens to have at that name is never deleted (the run throws EEXIST instead).
+
+**Shortcuts taken (round 4)**: if the final manifest write itself fails (after every file was written), the old
+manifest stays and the error is the raw one; the next run then refuses newly added files as unlisted. Worth
+handling only if that write is seen to fail in practice (it is the same folder the run just wrote into).
 
 ## Review findings (round 1, acceptance tests)
 

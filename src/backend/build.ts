@@ -5,6 +5,8 @@
 // copies the tarball to <outDir>/vendor/, and the gate adds strict tsc for the web code and vite build.
 // Before writing, regen.ts plans against the previous run's .codegen-manifest.json and .codegen-keep; a plan that
 // would lose a hand edit, or that cannot be made safely, prints one "- " line per path and exits 4, writing nothing.
+// If applying the plan stops halfway (a file changed after planning), it also exits 4, and the "- " line says how
+// many files were already written or deleted and that running the same command again finishes the generation.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
