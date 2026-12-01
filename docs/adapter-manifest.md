@@ -113,6 +113,12 @@ test/app.test.ts    generated contract tests on an in-memory database   (generat
 
 Runtime files are copied as they are from `backend-runtime/` in this repo.
 
+Nothing else belongs in the app folder. `node dist/backend/check-layout.js <appDir>` checks that every file is
+one of: listed in `.codegen-manifest.json` with an unchanged sha256, a `*.custom.ts` file, a path listed in
+`.codegen-keep`, or tool output (`node_modules/`, `dist/`, `drizzle/`, `.git/`, `package-lock.json`,
+`*.tsbuildinfo`). It prints one `- ` line per problem (edited, missing or stray file, or no usable manifest)
+with the way on, and exits 5.
+
 With `--ui <name>` the app also has (web runtime files are copied as they are from `web-runtime/`):
 
 ```
