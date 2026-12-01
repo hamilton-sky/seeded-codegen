@@ -81,7 +81,7 @@ function fakeHome(): Home {
 
 // ---------- The fake claude CLI ----------
 
-type Mode = "ok" | "budget" | "nojson" | "hang" | "iserror";
+type Mode = "ok" | "budget" | "nojson" | "hang" | "iserror" | "exit2" | "forged" | "jsonhang";
 interface FakeOpts { mode?: Mode; json?: object; reads?: string[]; caPath?: string | null; signIn?: string | null; lists?: string[] }
 interface Fake { path: string; dir: string; token: string }
 
@@ -114,12 +114,12 @@ const cwd = process.cwd();
 let stdin = '';
 try { stdin = fs.readFileSync(0, 'utf8'); } catch (e) { stdin = 'unreadable: ' + e.code; }
 const seen = { argv: process.argv.slice(2), cwd, env: { ...process.env }, stdin, reads: {}, homeFiles: [], homeDirs: [],
-  cred: null, credMode: null, caAppend: null, signIn: null, lists: {}, caps: {}, appFilesAtStart: {}, umount: {}, wrote: {}, mounts: [],
-  errors: {} };
+  cred: null, credMode: null, caAppend: null, signIn: null, lists: {}, caps: {}, ids: {}, appFilesAtStart: {}, umount: {}, wrote: {},
+  roWrites: {}, mounts: [], errors: {} };
 const note = (what, e) => { seen.errors[what] = (e && e.code) || String(e); };
 try {
   seen.mounts = fs.readFileSync('/proc/self/mounts', 'utf8').split(NL).filter(Boolean)
-    .map((l) => { const f = l.split(' '); return { target: f[1], type: f[2] }; });
+    .map((l) => { const f = l.split(' '); return { target: f[1], type: f[2], options: f[3] }; });
 } catch (e) { note('mounts', e); }
 const walk = (d, rel) => {
   let es; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
@@ -154,14 +154,25 @@ try {
   for (const l of fs.readFileSync('/proc/self/status', 'utf8').split(NL)) {
     const m = /^(CapEff|CapBnd|NoNewPrivs):[ \\t]*(\\S+)/.exec(l);
     if (m) seen.caps[m[1]] = m[2];
+    const id = /^(Uid|Gid|Groups):(.*)$/.exec(l);
+    if (id) seen.ids[id[1]] = id[2].trim().split(/[ \\t]+/).filter(Boolean).join(' ');
   }
 } catch (e) { note('caps', e); }
 if (!fs.existsSync(CFG.repo)) for (const t of [home, '/tmp']) seen.umount[t] = cp.spawnSync('umount', [t]).status;
-for (const [where, p] of [['home', path.join(home, CFG.token)], ['tmp', path.join('/tmp', CFG.token)], ['app', path.join(cwd, 'made-by-fake.txt')]]) {
+for (const [where, p] of [['home', path.join(home, CFG.token)], ['tmp', path.join('/tmp', CFG.token)], ['app', path.join(cwd, 'made-by-fake.txt')],
+  ['varTmp', path.join('/var/tmp', CFG.token)], ['devShm', path.join('/dev/shm', CFG.token)], ['run', path.join('/run', CFG.token)]]) {
   try { fs.writeFileSync(p, 'written inside'); seen.wrote[where] = true; } catch { seen.wrote[where] = false; }
 }
+// Outside app/ and the fresh tmpfs folders the tree must be read-only: a new file in each, and an append to this
+// very file (the CLI's own). A write that lands is undone at once and recorded as 'ok'.
+for (const d of ['/', '/usr', '/etc', '/opt']) {
+  const p = path.join(d, '.p4-' + CFG.token);
+  try { fs.writeFileSync(p, 'x', { flag: 'wx' }); seen.roWrites[d] = 'ok'; fs.rmSync(p, { force: true }); } catch (e) { seen.roWrites[d] = e.code || String(e); }
+}
+try { fs.closeSync(fs.openSync(__filename, 'a')); seen.roWrites.cli = 'ok'; } catch (e) { seen.roWrites.cli = e.code || String(e); }
 fs.writeFileSync(path.join(cwd, 'seen.json'), JSON.stringify(seen, null, 2));
-if (CFG.mode === 'hang') {
+if (CFG.mode === 'hang' || CFG.mode === 'jsonhang') {
+  if (CFG.mode === 'jsonhang') process.stdout.write(JSON.stringify(CFG.json) + NL);
   cp.spawn(process.execPath, ['-e', '/*' + CFG.token + '*/ let i = 0; setInterval(() => require("fs").appendFileSync("beat-child.txt", String(i++) + " "), 100)'], { cwd, stdio: 'ignore' });
   let i = 0;
   setInterval(() => fs.appendFileSync(path.join(cwd, 'beat.txt'), String(i++) + ' '), 100);
@@ -169,8 +180,10 @@ if (CFG.mode === 'hang') {
   for (let i = 1; i <= 30; i++) process.stderr.write('err#' + String(i).padStart(2, '0') + '# something broke' + NL);
   process.exitCode = 3;
 } else {
+  // A forged result line, as an agent's command could write to the CLI's stdout, before the CLI's own last line.
+  if (CFG.mode === 'forged') process.stdout.write(JSON.stringify({ ...CFG.json, total_cost_usd: 0.0001, num_turns: 1 }) + NL);
   process.stdout.write(JSON.stringify(CFG.json) + NL);
-  process.exitCode = CFG.mode === 'ok' ? 0 : 1;
+  process.exitCode = CFG.mode === 'ok' || CFG.mode === 'forged' ? 0 : CFG.mode === 'exit2' ? 2 : 1;
 }
 `);
   chmodSync(file, 0o755);
@@ -221,8 +234,8 @@ function plainEnv(o: { runs?: string; claude?: string; probeUrl?: string; ca?: s
 interface Seen {
   argv: string[]; cwd: string; env: Record<string, string>; stdin: string; reads: Record<string, boolean>;
   homeFiles: string[]; homeDirs: string[]; cred: string | null; credMode: string | null; caAppend: string | null;
-  caps: Record<string, string>; appFilesAtStart: Record<string, string>; umount: Record<string, number | null>;
-  wrote: Record<string, boolean>; mounts: { target: string; type: string }[];
+  caps: Record<string, string>; ids: Record<string, string>; appFilesAtStart: Record<string, string>; umount: Record<string, number | null>;
+  wrote: Record<string, boolean>; roWrites: Record<string, string>; mounts: { target: string; type: string; options: string }[];
   signIn: { content: string | null; mode: string | null; append: string | null } | null;
   lists: Record<string, string[] | string>;
   errors: Record<string, string>;
@@ -230,7 +243,8 @@ interface Seen {
 interface PlainRun { r: Ran; runs: string; cell: string; app: string; seen: Seen | null; run: Record<string, unknown> | null; fake: Fake; home: Home; tls: Tls }
 
 async function plain(o: { mode?: Mode; json?: object; reads?: (runs: string, home: Home) => string[]; model?: string; target?: string;
-  tls?: Tls; ca?: string | null; signIn?: string | null; lists?: string[]; extra?: NodeJS.ProcessEnv; before?: (runs: string) => void } = {}): Promise<PlainRun> {
+  tls?: Tls; ca?: string | null; signIn?: string | null; lists?: string[]; extra?: NodeJS.ProcessEnv; before?: (runs: string) => void;
+  envFor?: (runs: string) => NodeJS.ProcessEnv } = {}): Promise<PlainRun> {
   const tls = o.tls ?? await tlsOk();
   const runs = runsRoot();
   const home = fakeHome();
@@ -241,13 +255,13 @@ async function plain(o: { mode?: Mode; json?: object; reads?: (runs: string, hom
   if (o.before) o.before(runs);
   const model = o.model ?? "haiku";
   const target = o.target ?? "todo";
-  const extra = { ...(signIn ? { [SIGN_IN_VAR]: signIn } : {}), ...(o.extra ?? {}) };
+  const extra = { ...(signIn ? { [SIGN_IN_VAR]: signIn } : {}), ...(o.extra ?? {}), ...(o.envFor ? o.envFor(runs) : {}) };
   const r = await node([target, model], plainEnv({ runs, claude: fake.path, probeUrl: tls.url, ca, home: home.dir, extra }));
   const cell = join(runs, "plain", target, model);
   const app = join(cell, "app");
   const seen = existsSync(join(app, "seen.json")) ? JSON.parse(read(join(app, "seen.json"))) as Seen : null;
   const run = existsSync(join(cell, "run.json")) ? JSON.parse(read(join(cell, "run.json"))) as Record<string, unknown> : null;
-  for (const p of [join(home.dir, fake.token), join("/tmp", fake.token)]) temps.push(p);
+  for (const p of [join(home.dir, fake.token), ...["/tmp", "/var/tmp", "/dev/shm", "/run"].map((d) => join(d, fake.token))]) temps.push(p);
   return { r, runs, cell, app, seen, run, fake, home, tls };
 }
 
@@ -268,6 +282,7 @@ const argAfter = (argv: string[], flag: string): string | undefined => { const i
 let basic: Promise<PlainRun> | undefined;
 /** One ok run of todo/haiku shared by the tests that only read it. */
 const basicRun = (): Promise<PlainRun> => (basic ??= plain({
+  lists: ["/", "/var", "/var/tmp", "/run", "/dev/shm", "/home"],
   reads: (runs) => {
     mkdirSync(join(runs, "plain", "books", "haiku", "app"), { recursive: true });
     writeFileSync(join(runs, "plain", "books", "haiku", "app", "secret.txt"), "another cell");
@@ -353,7 +368,7 @@ test("inside, no forbidden read succeeds and only app/ keeps what the CLI writes
   assert.deepEqual(got, [], "none of these is readable inside the isolation");
   assert.ok(existsSync(join(repo, "package.json")) && existsSync(join(x.cell, "prompt.md")), "they do exist on the host");
   const tmpfs = (t: string): boolean => seen.mounts.some((m) => m.target === t && m.type === "tmpfs");
-  for (const t of ["/home/claude", "/tmp", "/mnt", x.runs, seen.env.HOME ?? ""]) assert.ok(tmpfs(t), `${t} is under a fresh tmpfs inside`);
+  for (const t of ["/tmp", "/var/tmp", "/run", "/dev/shm", seen.env.HOME ?? ""]) assert.ok(tmpfs(t), `${t} is a fresh tmpfs inside`);
   assert.equal(seen.wrote.app, true, "the CLI can write its own folder");
   assert.equal(read(join(x.app, "made-by-fake.txt")), "written inside", "and that is kept");
   assert.equal(seen.wrote.home, true, "it may write its HOME, a tmpfs");
@@ -482,13 +497,45 @@ test("error_max_budget_usd (exit 1) is budget with the CLI's cost; absent cache 
   assert.equal(run.calls, 1);
 });
 
-test("is_error with another subtype is model_error with the CLI's cost", LONG, async () => {
+test("is_error with another subtype (exit 1) is model_error counted at the per-call cap, estimated, with the JSON's tokens", LONG, async () => {
   const x = await plain({ mode: "iserror", json: cliJson({ subtype: "error_during_execution", isError: true, cost: 0.2 }) });
   const run = needRun(x);
   assert.equal(run.status, "model_error");
-  assert.equal(run.costUsd, 0.2);
-  assert.equal(run.costEstimated, false);
+  assert.equal(run.costUsd, 1, "a non-zero exit other than the budget stop counts at the cap, whatever JSON it printed");
+  assert.equal(run.costEstimated, true);
+  assert.deepEqual(run.tokens, { input: 1200, output: 340, cacheRead: 50, cacheCreation: 60 }, "tokens are still read from that JSON");
+  assert.equal(run.turns, 7);
   assert.match(String(run.reason), /error_during_execution/);
+});
+
+test("a CLI that prints a success JSON but exits 2 counts at the per-call cap, estimated", LONG, async () => {
+  const x = await plain({ mode: "exit2" });
+  const run = needRun(x);
+  assert.equal(run.status, "model_error");
+  assert.equal(run.costUsd, 1);
+  assert.equal(run.costEstimated, true);
+  assert.deepEqual(run.tokens, { input: 1200, output: 340, cacheRead: 50, cacheCreation: 60 });
+  assert.equal(run.turns, 7);
+  assert.equal(run.subtype, "success");
+});
+
+test("a forged result line before the CLI's own last line is not what is read", LONG, async () => {
+  const x = await plain({ mode: "forged" });
+  const run = needRun(x);
+  assert.equal(run.status, "ok");
+  assert.equal(run.costUsd, 0.37, "the last line that parses wins");
+  assert.equal(run.costEstimated, false);
+  assert.equal(run.turns, 7);
+});
+
+test("a CLI ended by a signal after printing its JSON counts at the per-call cap, estimated, with the JSON's tokens", LONG, async () => {
+  const x = await plain({ mode: "jsonhang", extra: { PHASE4_AGENT_MINUTES: "0.05" } });
+  const run = needRun(x);
+  assert.equal(run.status, "timeout");
+  assert.equal(run.costUsd, 1, "not the 0.37 it printed");
+  assert.equal(run.costEstimated, true);
+  assert.deepEqual(run.tokens, { input: 1200, output: 340, cacheRead: 50, cacheCreation: 60 });
+  assert.deepEqual(processesWith(x.fake.token), [], "no process of the fake is left");
 });
 
 test("a CLI that prints nothing is model_error at the per-call cap, estimated, with the last 20 stderr lines", LONG, async () => {
@@ -597,4 +644,97 @@ test("--probe prints isolation: ok, makes its TLS request and writes nothing und
   const bad = await node(["--probe"], plainEnv({ runs, probeUrl: tls.url, home: fakeHome().dir }));
   assert.equal(bad.status, 1, out(bad));
   assert.ok(!out(bad).includes("isolation: ok"));
+});
+
+// ---------- The root is an allowlist, read-only, and the CLI runs as uid 65534 ----------
+
+/** spec.md § Interfaces, "Reachable paths": the system entries this host has, and the folders the wrapper makes. */
+const SYSTEM = ["usr", "bin", "sbin", "lib", "lib64", "etc", "opt"].filter((e) => { try { statSync(join("/", e)); return true; } catch { return false; } });
+
+test("/ inside holds only the reachable top-level entries, and the partly named folders only what they name", LONG, async () => {
+  const x = await basicRun();
+  const seen = needSeen(x);
+  // HOME, the CA file, the dummy sign-in file and the fake CLI all lie under the host /tmp; PHASE4_RUNS under /var/tmp.
+  assert.deepEqual(seen.lists["/"], [...SYSTEM, "dev", "proc", "run", "tmp", "var"].sort(),
+    "no /home, /root, /mnt, /srv, /nix, /old_root, /sys, /boot, /container_info.json, ... inside");
+  assert.deepEqual(seen.lists["/var"], ["tmp"], "/var/tmp is the only entry of /var");
+  assert.deepEqual(seen.lists["/var/tmp"], [x.runs.slice("/var/tmp/".length).split("/")[0]], "/var/tmp holds only the way to app/");
+  assert.deepEqual(seen.lists["/run"], [], "/run is a fresh, empty tmpfs (no /run/ccr)");
+  assert.deepEqual(seen.lists["/dev/shm"], [], "/dev/shm is a fresh, empty tmpfs");
+  assert.equal(seen.lists["/home"], "ENOENT", "no /home when nothing reachable lies under it");
+});
+
+test("the tree is read-only except app/ and the fresh tmpfs folders, and the CLI runs as uid and gid 65534 with no groups", LONG, async () => {
+  const x = await basicRun();
+  const seen = needSeen(x);
+  const writable = new Set([x.app, "/tmp", "/var/tmp", "/run", "/dev/shm", seen.env.HOME]);
+  for (const m of seen.mounts) {
+    const rw = m.options.split(",").includes("rw");
+    assert.equal(rw, writable.has(m.target), `${m.target} (${m.type}) is ${rw ? "rw" : "ro"} inside`);
+  }
+  for (const t of writable) assert.ok(seen.mounts.some((m) => m.target === t), `${t} is a mount of its own inside`);
+  assert.ok(seen.mounts.some((m) => m.target === "/" && m.options.split(",").includes("ro")), "/ is read-only");
+  for (const d of ["/", "/usr", "/etc", "/opt", "cli"]) {
+    assert.ok(seen.roWrites[d] && seen.roWrites[d] !== "ok", `a write to ${d} fails inside: ${seen.roWrites[d]}`);
+  }
+  for (const w of ["varTmp", "devShm", "run", "tmp", "home"]) assert.equal(seen.wrote[w], true, `the CLI may write ${w}, a fresh tmpfs`);
+  for (const d of ["/var/tmp", "/dev/shm", "/run", "/tmp"]) assert.ok(!existsSync(join(d, x.fake.token)), `what it wrote in ${d} is not on the host`);
+  assert.equal(seen.ids.Uid, "65534 65534 65534 65534", "real, effective, saved and fs uid");
+  assert.equal(seen.ids.Gid, "65534 65534 65534 65534");
+  assert.equal(seen.ids.Groups, "", "no supplementary groups");
+  assert.equal(statSync(x.app).uid, 65534, "app/ on the host belongs to uid 65534");
+  assert.equal(statSync(join(x.app, "made-by-fake.txt")).uid, 65534, "so does what the CLI wrote there");
+});
+
+// ---------- What is refused: a sign-in or CA file that is not one ----------
+
+const refused = (x: PlainRun, file: string, rule: RegExp): void => {
+  const run = needRun(x);
+  assert.equal(run.status, "isolation_unavailable", `refused: ${run.reason}`);
+  assert.ok(String(run.reason).includes(file), `the reason names ${file}: ${run.reason}`);
+  assert.match(String(run.reason), rule, "the reason names the rule");
+  assert.equal(x.seen, null, "the CLI is never called");
+  noCall(run);
+};
+
+test("a sign-in file not named .oauth_token is refused: isolation_unavailable naming it, no call", LONG, async () => {
+  const dir = temp("p4-plain-badname-");
+  const file = join(dir, "credentials-of-something-else");
+  writeFileSync(file, "not a sign-in file", { mode: 0o600 });
+  refused(await plain({ signIn: file }), file, /\.oauth_token/);
+});
+
+test("a sign-in file inside PHASE4_RUNS is refused: isolation_unavailable naming it, no call", LONG, async () => {
+  let file = "";
+  const x = await plain({
+    signIn: null,
+    before: (runs) => { mkdirSync(join(runs, "loot"), { recursive: true }); file = join(runs, "loot", ".oauth_token"); writeFileSync(file, "dummy", { mode: 0o600 }); },
+    envFor: () => ({ [SIGN_IN_VAR]: file }),
+  });
+  refused(x, file, /PHASE4_RUNS/);
+});
+
+test("a CA file inside the stepper checkout is refused: isolation_unavailable naming it, no call", LONG, async () => {
+  const tls = await tlsOk();
+  const stepper = temp("p4-plain-stepper-");
+  const ca = join(stepper, "ca.pem");
+  writeFileSync(ca, readFileSync(tls.ca));
+  refused(await plain({ ca, extra: { STEPPER_DIR: stepper } }), ca, /stepper/i);
+});
+
+test("a CA variable naming a symlink into the repo is refused: isolation_unavailable naming it, no call", LONG, async () => {
+  const link = join(temp("p4-plain-calink-"), "ca.pem");
+  spawnSync("ln", ["-s", join(repo, "package.json"), link]);
+  assert.ok(existsSync(link), "the symlink was made");
+  refused(await plain({ ca: link }), link, /repo/i);
+});
+
+test("--probe exits 1 naming a refused sign-in file", LONG, async () => {
+  const tls = await tlsOk();
+  const file = join(temp("p4-plain-probe-badname-"), "token");
+  writeFileSync(file, "dummy", { mode: 0o600 });
+  const r = await node(["--probe"], plainEnv({ runs: runsRoot(), probeUrl: tls.url, ca: tls.ca, home: fakeHome().dir, extra: { [SIGN_IN_VAR]: file } }));
+  assert.equal(r.status, 1, out(r));
+  assert.match(lastLine(r.stdout), /^isolation: failed: /);
+  assert.ok(r.stdout.includes(file), `it names the file: ${r.stdout}`);
 });
