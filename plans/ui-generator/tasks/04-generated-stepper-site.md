@@ -6,7 +6,7 @@ Blocked by: 02, 03
 Test first: yes
 Level: 2
 Acceptance: npm run build --silent && node --test plans/ui-generator/acceptance/story_1_generate_a_whole_app_and_open_it_on_one_port.test.mjs plans/ui-generator/acceptance/story_4_drive_the_generated_ui_from_stepper_actions.test.mjs
-Touches: src/web/
+Touches: src/web/, trial/stepper.mjs
 
 The generator also writes the "how" for the stepper (spec.md § Story 4). With `--ui <name>`, `renderWeb`
 adds new files under `stepper-site/`, following the stepper's adding-your-app guide and its
