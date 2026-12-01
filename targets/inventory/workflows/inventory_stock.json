@@ -370,6 +370,32 @@
     },
     {
       "action": "inventory_counter",
+      "description": "UI: an adjustment that isn't a whole number is bad input",
+      "extra": {
+        "resource": "items",
+        "id": "{{bolt_id}}",
+        "amount": 1.5,
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the item after the refused non-whole adjustment",
+      "extra": {
+        "method": "GET",
+        "path": "/items/{{bolt_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the quantity is unchanged",
+      "extra": {
+        "path": "quantity",
+        "equals": 11
+      }
+    },
+    {
+      "action": "inventory_counter",
       "description": "UI: adjusting down to exactly 0 is allowed",
       "extra": {
         "resource": "items",

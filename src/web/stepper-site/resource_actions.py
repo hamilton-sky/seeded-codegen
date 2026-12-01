@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import importlib
 import logging
+import math
 
 from stepper.engine.interfaces import StepConfig, StepResult
 from stepper.engine.pages.base_page_module import PageModule
@@ -502,6 +503,7 @@ class __App__ResourcePages(PageModule):
 
         extra: resource, id, amount, action? (needed when the resource has more than one counter),
         expect_error?. Passes when the page shows the updated value; with expect_error, the error.
+        amount is a whole number; with expect_error it may be any number, to check a non-whole one is refused.
         """
 
         action_name = "__app___counter"
@@ -519,11 +521,16 @@ class __App__ResourcePages(PageModule):
                 row_id, error = _row_id(action, step)
                 if error:
                     return _failed(step, error)
+                expected_error = _expect_error(step)
                 amount = step.extra.get("amount")
                 if isinstance(amount, str) and amount.strip().lstrip("-").isdigit():
                     amount = int(amount.strip())
-                if isinstance(amount, bool) or not isinstance(amount, int):
-                    return _failed(step, f"{action}: extra.amount must be a whole number, got {amount!r}")
+                # A step that expects the app to refuse may type a number that is not whole: that is the input
+                # being checked. Without expect_error the amount must be whole, or the expected value is unknown.
+                refused_input = expected_error is not None and isinstance(amount, float) and math.isfinite(amount)
+                if not refused_input and (isinstance(amount, bool) or not isinstance(amount, int)):
+                    return _failed(step, f"{action}: extra.amount must be a whole number (or, with expect_error, "
+                                         f"any number), got {amount!r}")
                 name = step.extra.get("action")
                 names = [c.action for c in resource.counters]
                 if name is None and len(names) > 1:
@@ -531,7 +538,6 @@ class __App__ResourcePages(PageModule):
                 counter = resource.counters[0] if name is None else next((c for c in resource.counters if c.action == name), None)
                 if counter is None:
                     return _failed(step, f"{action}: {resource.path} has no counter {name!r}; known counters: {names}")
-                expected_error = _expect_error(step)
 
                 settings = load_settings()
                 driver = self._driver(page)

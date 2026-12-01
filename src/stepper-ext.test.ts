@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
@@ -36,8 +36,8 @@ function tree(dir: string): string[] {
   return out.sort();
 }
 
-function stepper(args: string[], stepperDir: string) {
-  const env: NodeJS.ProcessEnv = { ...process.env, STEPPER_DIR: stepperDir };
+function stepper(args: string[], stepperDir: string, extraEnv: NodeJS.ProcessEnv = {}) {
+  const env: NodeJS.ProcessEnv = { ...process.env, STEPPER_DIR: stepperDir, ...extraEnv };
   delete env.NODE_TEST_CONTEXT;
   const r = spawnSync(process.execPath, [script, ...args], { encoding: "utf8", env, cwd: repo });
   return { status: r.status, out: (r.stdout ?? "") + (r.stderr ?? "") };
@@ -192,4 +192,75 @@ test("usage and input errors exit 2", () => {
     assert.match(r.out, msg, args.join(" "));
   }
   assert.ok(!existsSync(manifest));
+});
+
+/**
+ * A stand-in for the stepper's Python: for `stepper/main.py run <wf> ... --ci-output <file>` it writes a
+ * screenshot where the real stepper puts one for a workflow outside sites/<x>/ (stepper/sites/shared/artifacts/)
+ * and a CI summary of one passed step.
+ */
+function fakePython(dir: string): string {
+  const py = join(dir, "fake-python");
+  writeFileSync(py, `#!${process.execPath}
+const fs = require("node:fs");
+const path = require("node:path");
+const args = process.argv.slice(2);
+const shots = path.join(process.cwd(), "stepper", "sites", "shared", "artifacts", "screenshots");
+fs.mkdirSync(shots, { recursive: true });
+fs.writeFileSync(path.join(shots, "shared-artifacts-probe.png"), "png");
+const ci = args[args.indexOf("--ci-output") + 1];
+fs.writeFileSync(ci, JSON.stringify({ total_steps: 1, passed: 1, failed: 0, healed: 0, skipped: 0,
+  steps: [{ action: "probe", status: "passed" }] }));
+`);
+  chmodSync(py, 0o755);
+  return py;
+}
+
+/** An app `npm start` can start: answers every request on PORT. */
+function fakeApp(dir: string): string {
+  const app = join(dir, "app");
+  mkdirSync(app);
+  writeFileSync(join(app, "package.json"), JSON.stringify({ name: "probe", private: true, scripts: { start: "node server.js" } }));
+  writeFileSync(join(app, "server.js"),
+    'require("node:http").createServer((q, r) => r.end("ok")).listen(Number(process.env.PORT), "127.0.0.1");\n');
+  return app;
+}
+
+test("run leaves no stepper/sites/shared/artifacts behind and keeps the screenshots under out/", () => {
+  noManifest();
+  const target = fakeStepper();
+  const before = tree(target);
+  const work = scratch();
+  const app = fakeApp(work);
+  const wf = join(work, "shared-artifacts-probe.json");
+  writeFileSync(wf, JSON.stringify({ name: "probe", steps: [] }));
+  const kept = join(repo, "out", "stepper-run", "artifacts", "shared", "screenshots", "shared-artifacts-probe.png");
+  rmSync(kept, { force: true });
+
+  const r = stepper(["run", app, wf], target, { STEPPER_PYTHON: fakePython(work) });
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /shared-artifacts-probe: passed/);
+  assert.ok(!existsSync(join(target, "stepper/sites/shared/artifacts")), "the run's screenshots were left in the stepper");
+  assert.deepEqual(tree(target), before, "the run leaves the stepper as it was");
+  assert.ok(existsSync(kept), "the screenshots were moved to out/stepper-run/artifacts/shared/");
+  assert.ok(!existsSync(manifest));
+  rmSync(kept, { force: true });
+});
+
+test("run refuses before installing anything when stepper/sites/shared/artifacts already exists", () => {
+  noManifest();
+  const target = fakeStepper();
+  mkdirSync(join(target, "stepper/sites/shared/artifacts"), { recursive: true });
+  writeFileSync(join(target, "stepper/sites/shared/artifacts/theirs.png"), "theirs");
+  const before = tree(target);
+  const work = scratch();
+  const wf = join(work, "shared-artifacts-probe.json");
+  writeFileSync(wf, JSON.stringify({ name: "probe", steps: [] }));
+
+  const r = stepper(["run", fakeApp(work), wf], target, { STEPPER_PYTHON: fakePython(work) });
+  assert.equal(r.status, 2, r.out);
+  assert.match(r.out, /refusing to start: .*stepper\/sites\/shared\/artifacts already exists/);
+  assert.deepEqual(tree(target), before, "nothing was written");
+  assert.equal(read(join(target, "stepper/sites/shared/artifacts/theirs.png")), "theirs");
+  assert.ok(!existsSync(manifest), "no manifest after a refusal");
 });

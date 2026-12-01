@@ -1,7 +1,7 @@
 # Fix the findings of the feature review, round 1
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: no
 Level: 2
@@ -30,3 +30,39 @@ The review of the whole feature (from commit b84f3c85386ad1cb82621d216475d834aa8
 > REVIEW: FAIL
 
 ## Answer
+
+Work started at commit `338c893566c5cf91aa57afc61dde397ccf3a7acd`.
+
+**Built**
+
+- `src/web/stepper-site/resource_actions.py` — `<app>_counter`: with `expect_error` set, `extra.amount` may be any finite number (a non-whole one is the input being checked); without it, a whole number is still required. `expect_error` is read before the amount check; docstring says so.
+- `targets/inventory/workflows/inventory_stock.json` — three steps after the floor check: `inventory_counter` amount `1.5` with `expect_error: true`, then `http_request` GET `/items/{{bolt_id}}` and `http_assert_json` quantity `11` (unchanged).
+- `trial/stepper.mjs` — `run` refuses (exit 2, before installing) when `stepper/sites/shared/artifacts` exists in the target; `keepArtifacts` also moves `stepper/sites/shared/artifacts` to `out/stepper-run/artifacts/shared/` and removes it, and removes `stepper/sites/shared/` when the run created it and it is empty. Header comment notes it.
+- `trial/accept-ui.mjs` — `refuseIfOccupied` also refuses an existing `stepper/sites/shared/artifacts`, so a full run stops before generating anything rather than at the first target.
+- `src/stepper-ext.test.ts` — two tests driving `trial/stepper.mjs run` with a scratch STEPPER_DIR, a fake app (`npm start` → node http server) and a fake STEPPER_PYTHON (node script that writes a PNG to `stepper/sites/shared/artifacts/screenshots/` and a one-step passed CI summary): after the run the folder is absent and the scratch stepper tree equals its before-state, and the PNG is under `out/stepper-run/artifacts/shared/`; an existing folder makes `run` exit 2 with nothing written.
+
+**Proof**
+
+- Finding 1 (blocker): `STEPPER_DIR=<git clone of the checkout> node trial/accept-ui.mjs inventory` → `inventory_stock: passed`, `accept:ui: 1 workflows passed, 0 failed, 12 screenshots`, exit 0. CI summary `out/accept-ui/inventory/stepper-run/01-inventory_stock.json`: 49 total, 49 passed, 0 failed; step 40 "UI: an adjustment that isn't a whole number is bad input" passed, step 41/42 (GET, quantity equals 11) passed. Direct check against the generated app: `POST /items/<id>/adjust {"delta":1.5}` → `{"error":"delta must be an integer"} 400`, so the UI's alert is the server's bad-input answer.
+- Finding 2 (major): `node --test dist/stepper-ext.test.js` → 9 pass, 0 fail. With `git show HEAD:trial/stepper.mjs` swapped in, tests 8 and 9 fail (`not ok 8`, `not ok 9`), the rest pass; restored. The end-to-end inventory run above left `stepper/sites/` of the clone with no `shared/` and `git status --porcelain --ignored` showing only `!! stepper/reports/` (plus bytecode); screenshots landed in `out/stepper-run/artifacts/shared/screenshots/`.
+- Touched tests: `node --test dist/stepper-ext.test.js dist/web/stepper-site.test.js` → 51 pass, 0 fail; `python3 -m py_compile src/web/stepper-site/resource_actions.py` ok.
+- commands.md's Test command passes: left to the conductor's gate.
+
+**Decisions**
+
+- Finding 1: option (a). (b) needs a spec edit, (c) the product owner; (a) sits in the two files the finding names and drives the check through the UI, which is what the target's other counter steps do. Only a finite float is let through, and only with `expect_error`: without it the step still fails on a non-whole amount, because the expected new value is unknown.
+- Finding 2: refusal is a UsageError (exit 2), as the existing install refusal is; it is checked after the sandbox copy so it applies to whichever target is used.
+
+**Shortcuts taken**
+
+- none
+
+**Review fixes**
+
+- 1 (blocker) and 2 (major) fixed as above.
+- 3 (minor, nav for a create-only resource): not done. It needs a designer/po ruling and a `decisions.md` entry, neither of which a builder may write; optional per the ticket.
+- 4 (minor, source-regex test of the read-only edit field): not done; optional, and rendering the edit form in the generated component test is a larger change than the finding's own scope.
+
+**For later tickets**
+
+- The same class as finding 2: a real stepper run also writes `stepper/reports/<timestamp>_<workflow>/`, `allure-results/` and `summary/` into the checkout (seen in the clone after the inventory run). The real checkout already had `stepper/reports/` before this feature, and it is git-ignored, so `run` cannot tell its own from others' by folder; a later ticket could move entries newer than the run's start, or pass the stepper a reports dir if it has one.

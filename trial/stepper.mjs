@@ -16,6 +16,8 @@
 // never outside the target. check and run remove what they installed when they finish, fail, or get SIGINT
 // or SIGTERM. --sandbox (always on for check) works in out/stepper-sandbox/, a copy of STEPPER_DIR without
 // .git, so the real checkout is never written.
+// run refuses when stepper/sites/shared/artifacts/ already exists in the target: workflows outside a sites/<x>/
+// folder write their screenshots there, and the run moves that folder to out/stepper-run/artifacts/shared/.
 //
 // check: the unit suite before and after installing; "stepper check: ok" when the installed tests ran and
 // passed and no test fails after that did not fail before. Exit 0 ok, 1 not.
@@ -408,18 +410,32 @@ async function runWorkflows(args) {
   const name = existsSync(siteDir) ? siteName(siteDir) : null;
 
   const target = sandbox ? makeSandbox() : STEPPER_DIR;
+  // A workflow whose path has no sites/<x>/ in it (targets/<t>/workflows/) gets site "shared", so its screenshots
+  // land in stepper/sites/shared/artifacts/. Only a folder this run created can be told apart from someone
+  // else's, so an existing one is a refusal before anything is installed.
+  const sharedDir = join(target, "stepper", "sites", "shared");
+  const sharedArtifacts = join(sharedDir, "artifacts");
+  if (existsSync(sharedArtifacts)) {
+    throw new UsageError(`refusing to start: ${sharedArtifacts} already exists, and this run would write its `
+      + "screenshots there; move it away first");
+  }
+  const sharedExisted = existsSync(sharedDir);
   const manifest = install(target, srcs);
   const runDir = join(outDir, "stepper-run");
   // The stepper writes a run's screenshots to stepper/sites/<site>/artifacts/, <site> read off the workflow's path.
-  // Under a site folder this install created, that is this run's output: it moves to out/stepper-run/artifacts/
-  // before remove, which otherwise finds the folder not empty.
+  // Under a site folder this install created, or under shared/ (refused above when it was there before), that is
+  // this run's output: it moves to out/stepper-run/artifacts/ before remove, which otherwise finds the folder not
+  // empty. A shared/ this run created goes too once it is empty.
   const keepArtifacts = () => {
-    for (const c of manifest.created.filter((x) => x.type === "dir" && /^stepper[\\/]sites[\\/][^\\/]+$/.test(x.path))) {
-      const made = join(target, c.path, "artifacts");
+    const sites = manifest.created.filter((x) => x.type === "dir" && /^stepper[\\/]sites[\\/][^\\/]+$/.test(x.path))
+      .map((c) => join(target, c.path));
+    for (const dir of [...sites, sharedDir]) {
+      const made = join(dir, "artifacts");
       if (!existsSync(made)) continue;
-      cpSync(made, join(runDir, "artifacts", basename(c.path)), { recursive: true });
+      cpSync(made, join(runDir, "artifacts", basename(dir)), { recursive: true });
       rmSync(made, { recursive: true, force: true });
     }
+    if (!sharedExisted && existsSync(sharedDir) && readdirSync(sharedDir).length === 0) rmdirSync(sharedDir);
   };
   cleanup = () => { keepArtifacts(); removeInstalled(); };
   let passed = 0;

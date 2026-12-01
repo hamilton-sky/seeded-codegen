@@ -8,7 +8,8 @@
 //
 // Targets are targets/<t>/ with a target.json ({"spec": "<repo path>", ...}) and a workflows/ folder, in name
 // order, or the names given. Before anything else it refuses to start when STEPPER_DIR already holds a path
-// trial/stepper.mjs would install (the http domain from stepper-ext/, poms/<t>/, stepper/sites/<t>/).
+// trial/stepper.mjs would install (the http domain from stepper-ext/, poms/<t>/, stepper/sites/<t>/) or the run
+// would write (stepper/sites/shared/artifacts/).
 // Per target: out/accept-ui/<t>/ is removed and recreated; `node dist/backend/build.js <spec>
 // out/accept-ui/<t>/app --ui <t>` (a failed generation counts every workflow of the target as failed);
 // `node trial/stepper.mjs run out/accept-ui/<t>/app targets/<t>/workflows/*.json` against STEPPER_DIR (it
@@ -144,6 +145,8 @@ function refuseIfOccupied() {
   const paths = ["poms", "stepper"].filter((p) => existsSync(join(stepperExt, p)))
     .flatMap((p) => filesUnder(join(stepperExt, p), stepperExt));
   for (const t of names) paths.push(join("poms", t), join("stepper", "sites", t));
+  // Where the run's screenshots land (the workflows' path has no sites/<x>/): trial/stepper.mjs refuses it too.
+  paths.push(join("stepper", "sites", "shared", "artifacts"));
   const taken = paths.filter((p) => present(join(STEPPER_DIR, p))).sort();
   if (taken.length) {
     fail(`refusing to start: ${taken.length} path(s) it would install already exist in ${STEPPER_DIR}:\n  ${taken.join("\n  ")}`);
