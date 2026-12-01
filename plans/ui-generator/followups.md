@@ -28,3 +28,10 @@ What the run left for later: minor findings of passing reviews, the findings a l
 - 1. major, belongs to ticket 03, trial/stepper.mjs: a full accept:ui run left 84 PNGs in the real checkout at stepper/sites/shared/artifacts/screenshots/. Target workflows live at targets/<t>/workflows/, so the stepper picks site `shared` from that path; keepArtifacts only moves artifacts/ out of site folders the install created, so shared/ is never cleaned. The stepper's .gitignore covers stepper/sites/shared/, so git status shows nothing. Fix: in runWorkflows also move and remove stepper/sites/shared/artifacts when the run created it, or refuse when it already exists. (Conductor note: the 84 files were removed by hand.) (single review)
 - 2. minor trial/screenshots.py: `resource` is only type-checked yet goes into the PNG path, POST URL and a CSS selector; reject a resource not matching ^[a-z0-9-]+$ in read_pages. (single review)
 - 3. minor trial/accept-ui.mjs: keepRunFiles copies .log/.app.log from the shared out/stepper-run/ which stepper.mjs does not clear; copy only files modified since this target's run started. (single review)
+
+## 08-feature-review-fixes-1 (left for later)
+
+- 1. minor trial/stepper.mjs: refusal uses existsSync, which follows symlinks; a dangling symlink at shared/artifacts is not refused. Use lstatSync. (single review)
+- 2. minor trial/stepper.mjs: with --sandbox a stray shared/artifacts gets copied into the sandbox, so run --sandbox refuses, after makeSandbox leaves out/stepper-sandbox behind. Skip the refusal in sandbox mode or remove it from the copy. (single review)
+- 3. minor trial/stepper.mjs: cpSync merges into out/stepper-run/artifacts/shared, mixing earlier runs' screenshots. Clear the destination at run start. (single review)
+- 4. minor trial/stepper.mjs: if cpSync throws in keepArtifacts, removeInstalled() is skipped. Wrap keepArtifacts in try/finally. (single review)
