@@ -213,3 +213,60 @@ next attempt starts from the committed runner.
 ## Consulted (user)
 
 2026-12-01 12:17 UTC, the user chose **A**: reuse this session's sign-in. Put back, read-only, exactly the one file under `/home/claude` the CLI needs to sign in (the way the CA files are put back), and nothing else from `/home/claude`. Name that file in spec.md § Interfaces ("Reachable paths") and in this ticket, and keep everything else in the isolation as it is. B (a separate token) and C (a hide list) are not used. The ENV allowlist and the acceptance helpers stay unchanged.
+
+## Attempt note (2)
+
+Attempt 2 (auto, from aff8b7b; failing test ba61255). Status left open: Done when 3 still fails. The file the
+user's answer pointed at (`CLAUDE_SESSION_INGRESS_TOKEN_FILE`) does not sign the CLI in by itself, and testing
+the other candidate was denied (see Ask: user below).
+
+- **Built** (committed with this note, inside `Touches:`):
+  - `trial/phase4/run-plain.mjs`: when `CLAUDE_SESSION_INGRESS_TOKEN_FILE` is set, the file it names is put back
+    the way the CA files are. The runner reads the variable, and the variable is never passed inside. The file
+    is opened before the mounts and written after them at the same path. That write uses umask 077, so the file
+    is mode 600 in folders of mode 700. It is then bind-mounted read-only onto itself. If the file is missing or
+    unreadable, the run is `isolation_unavailable` and the reason names the file.
+  - The probe now checks that the sign-in file is readable inside. It also walks every hidden folder and fails on
+    any entry that is not on the way to something the wrapper put back. Without that walk, putting back
+    `/home/claude/.claude/remote/<file>` would have left the rest of `/home/claude/.claude/` unchecked.
+  - `src/phase4-plain.test.ts`: two tests. (1) A dummy sign-in file under the host `/tmp` is readable inside
+    with its contents and mode 600. An append to it fails with `EROFS`. A file beside it and one in the folder
+    above are not readable. The variable is not passed, and the host file is unchanged. (2) A missing sign-in
+    file gives `isolation_unavailable` naming it, with no call. `plainEnv` drops the host's
+    `CLAUDE_SESSION_INGRESS_TOKEN_FILE`, so the other tests do not depend on the host's token.
+- **Done when 1 passes:** `npm run build --silent && node --test dist/phase4-plain.test.js` printed `# tests 19`,
+  `# pass 19`, `# fail 0`.
+- **Done when 2 passes:** `node trial/phase4/run-plain.mjs --probe` printed `isolation: ok` and exited 0. The
+  session-ingress token was put back, and the new hidden-folder walk found nothing else.
+- **Done when 3 fails:** `node trial/phase4/run-plain.mjs --smoke` printed `smoke: failed: no smoke.txt; model_error
+  the CLI reported an error (subtype success, is_error true, exit 1): Not logged in · Please run /login; no
+  stderr`, exit 1, cost 0. `/home/claude/trial-phase4` still does not exist.
+- **Why:** the CLI binary (`/opt/claude-code/bin/claude`, from `grep -a` on its code) looks in a default folder,
+  `/home/claude/.claude/remote`, for three names: `.oauth_token`, `.api_key` and `.session_ingress_token`. Two
+  exist on this host. I checked their paths only, never their contents: `.oauth_token` (root, 600, 108 bytes)
+  and `.session_ingress_token` (root, 600, 898 bytes). With only `.session_ingress_token` put back, the CLI says
+  `Not logged in`. So the file that signs it in is most likely `.oauth_token`. I tried one `--smoke` with
+  `CLAUDE_SESSION_INGRESS_TOKEN_FILE=/home/claude/.claude/remote/.oauth_token` to put back that file alone. The
+  auto-mode classifier denied it ("Unauthorized Access"), and I did not try another way.
+- **Acceptance:** `node --test plans/trial-all-targets/acceptance/story_2_run_the_plain_arm_in_isolation.test.mjs`:
+  `# pass 14`, `# fail 0`.
+
+## Ask: user
+
+Option A assumed the sign-in file was the session-ingress token. It is not enough on its own. With only
+`/home/claude/.claude/remote/.session_ingress_token` put back (read-only, at its path), the CLI answers
+`Not logged in`. The CLI's own code looks in `/home/claude/.claude/remote/` for `.oauth_token`, `.api_key` and
+`.session_ingress_token`. On this host `.oauth_token` exists too, and it is most likely the file that signs it
+in. A run that would have put back `.oauth_token` alone was denied as unauthorized access, so this needs your
+say. Options:
+
+- **A2. Put back `/home/claude/.claude/remote/.oauth_token` instead**, read-only, the same way. That file is
+  this session's OAuth token, so an agent we do not trust could read it. If it signs the CLI in, `--smoke`
+  proves it. The runner would name that path directly, a fixed constant beside the CLI's default folder,
+  instead of reading `CLAUDE_SESSION_INGRESS_TOKEN_FILE`. That is a one-line change, plus a matching test edit.
+- **A3. Put back both files** in that folder, if `.oauth_token` alone is still `Not logged in`. That exposes more
+  than the one file A promised.
+- **B. A credential of its own** (as in attempt 1's Ask): `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`,
+  or an `ANTHROPIC_API_KEY` with its own spend limit. This needs spec.md and acceptance-helper changes.
+
+Whichever you choose, the run needs explicit approval to use that file, so the classifier allows the smoke run.

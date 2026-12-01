@@ -31,6 +31,11 @@ export const ENV_ALLOWLIST = [
   "SSL_CERT_FILE", "CURL_CA_BUNDLE", "ANTHROPIC_BASE_URL", "npm_config_https_proxy", "npm_config_noproxy",
 ];
 const CA_VARS = ["NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "CURL_CA_BUNDLE"];
+/**
+ * Names the one file under /home/claude the CLI signs in with on this host (ticket 02, the user's answer A). Read by
+ * the runner only, never passed inside: the file is put back read-only at that same path, as the CA files are.
+ */
+const SIGN_IN_VAR = "CLAUDE_SESSION_INGRESS_TOKEN_FILE";
 /** Always hidden, besides PHASE4_RUNS, the repo, the stepper checkout and HOME. */
 const HIDDEN_ALWAYS = ["/home/claude", "/tmp", "/mnt"];
 
@@ -167,6 +172,14 @@ function isolationPlan({ s, app, runsRoot, env = process.env }) {
     if (isHidden(p)) restore.set(p, p);
     else if (isHidden(real)) restore.set(real, real);
   }
+  const secret = new Set(); // restored files written mode 600, in folders made mode 700
+  const signIn = env[SIGN_IN_VAR];
+  if (signIn !== undefined && signIn !== "") {
+    readableFile(signIn, `the sign-in file ${SIGN_IN_VAR} names,`);
+    const real = realpathSync(signIn);
+    const at = isHidden(signIn) ? signIn : isHidden(real) ? real : null;
+    if (at) { restore.set(at, at); secret.add(at); }
+  }
 
   const cli = resolveCli(env);
   if (!cli) throw new Unavailable(`PHASE4_CLAUDE (${claudeCommand(env)}) is not an executable file, directly or on PATH`);
@@ -175,7 +188,7 @@ function isolationPlan({ s, app, runsRoot, env = process.env }) {
   const node = process.execPath;
   if (isHidden(node)) throw new Unavailable(`node (${node}) lies in a folder the isolation hides`);
 
-  return { hidden, home, cred, restore, cli, bindCli, app, runsRoot };
+  return { hidden, home, cred, restore, secret, cli, bindCli, app, runsRoot };
 }
 
 /**
@@ -197,7 +210,7 @@ function wrapper(plan, unshare) {
     `exec 3< ${q(plan.cred)} || fail "cannot open the credentials"`,
   ];
   const restore = [...plan.restore.keys()];
-  if (restore.length > 4) throw new Unavailable(`too many CA files to restore: ${restore.join(", ")}`);
+  if (restore.length > 4) throw new Unavailable(`too many files to restore: ${restore.join(", ")}`);
   restore.forEach((p, i) => L.push(`exec ${4 + i}< ${q(plan.restore.get(p))} || fail ${q(`cannot open ${p}`)}`));
   if (plan.bindCli) L.push(`exec 8< ${q(plan.cli)} || fail "cannot open the CLI"`);
   L.push(`exec 9< ${q(plan.app)} || fail "cannot open app/"`);
@@ -213,8 +226,10 @@ function wrapper(plan, unshare) {
     "exec 3<&-",
   );
   restore.forEach((p, i) => L.push(
-    `mkdir -p ${q(dirname(p))} && (umask 022 && cat <&${4 + i} > ${q(p)}) && mount --bind ${q(p)} ${q(p)} `
-      + `&& mount -o remount,bind,ro ${q(p)} || fail ${q(`cannot restore ${p}`)}`,
+    (plan.secret.has(p)
+      ? `(umask 077 && mkdir -p ${q(dirname(p))} && cat <&${4 + i} > ${q(p)})`
+      : `mkdir -p ${q(dirname(p))} && (umask 022 && cat <&${4 + i} > ${q(p)})`)
+      + ` && mount --bind ${q(p)} ${q(p)} && mount -o remount,bind,ro ${q(p)} || fail ${q(`cannot restore ${p}`)}`,
     `exec ${4 + i}<&-`,
   ));
   if (plan.bindCli) {
@@ -286,6 +301,19 @@ function probeMain() {
     }
   };
   runsWalk(c.runsRoot, "");
+  // Every other hidden folder shows only the folders on the way to what the wrapper put back (the sign-in file,
+  // a CA file, the CLI, HOME, app/).
+  const within = (p, r) => p === r || p.startsWith(r.endsWith("/") ? r : r + "/");
+  const hiddenWalk = (d) => {
+    let es;
+    try { es = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { bad(`cannot list ${d}: ${e.code}`); return; }
+    for (const e of es) {
+      const p = path.join(d, e.name);
+      if (!c.kept.some((k) => within(k, p))) bad(`${p} is visible inside`);
+      else if (!c.kept.includes(p) && e.isDirectory()) hiddenWalk(p);
+    }
+  };
+  for (const h of c.hidden) if (!c.kept.includes(h)) hiddenWalk(h);
   // /proc shows only the namespace: the runner's own process is not there.
   try { if (fs.readFileSync(`/proc/${c.hostPid}/cmdline`, "utf8") === c.hostCmdline) bad(`/proc shows a host process (${c.hostPid})`); } catch { /* not there */ }
   try {
@@ -299,6 +327,7 @@ function probeMain() {
   }
   try { fs.accessSync(c.cli, fs.constants.X_OK); } catch (e) { bad(`the CLI ${c.cli} cannot be run inside: ${e.code}`); }
   for (const p of c.caFiles) { try { fs.readFileSync(p); } catch (e) { bad(`the CA file ${p} cannot be read inside: ${e.code}`); } }
+  for (const p of c.signIn) { try { fs.accessSync(p, fs.constants.R_OK); } catch (e) { bad(`the sign-in file ${p} cannot be read inside: ${e.code}`); } }
   for (const p of c.readOnly) {
     try { fs.closeSync(fs.openSync(p, "a")); bad(`${p} is writable inside`); } catch (e) { if (e.code !== "EROFS") bad(`${p}: expected read-only, got ${e.code}`); }
   }
@@ -355,6 +384,8 @@ async function runProbe(plan, s) {
       mustNotExist: forbiddenPaths(plan, s, hostMarker), umount: [plan.home, "/tmp"],
       hostPid: process.pid, hostCmdline: readFileSync("/proc/self/cmdline", "utf8"),
       cli: plan.cli, caFiles: CA_VARS.map((v) => process.env[v]).filter(Boolean), readOnly: [...plan.restore.keys()],
+      signIn: [...plan.secret], hidden: plan.hidden,
+      kept: [plan.app, plan.home, plan.runsRoot, ...plan.restore.keys(), ...(plan.bindCli ? [plan.cli] : [])],
       allowlist: ENV_ALLOWLIST, probeUrl: s.probeUrl, tlsTimeoutMs: TLS_TIMEOUT_MS,
     };
     const argv = [...wrapper(plan, s.unshare), process.execPath, "-e", `(${probeMain})()`, JSON.stringify(cfg)];
