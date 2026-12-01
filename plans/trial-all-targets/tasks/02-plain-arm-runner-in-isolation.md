@@ -270,3 +270,7 @@ say. Options:
   or an `ANTHROPIC_API_KEY` with its own spend limit. This needs spec.md and acceptance-helper changes.
 
 Whichever you choose, the run needs explicit approval to use that file, so the classifier allows the smoke run.
+
+## Consulted (user)
+
+2026-12-01 12:28 UTC, the user chose **A2** on the card "Put this session's OAuth sign-in file into the trial sandbox, read-only?" (option "Yes, put .oauth_token in": "The sandbox gets /home/claude/.claude/remote/.oauth_token read-only, plus the session-ingress token only if that alone doesn't sign in."). Put back `/home/claude/.claude/remote/.oauth_token`, read-only, at its path, the same way the CA files are. Keep `.session_ingress_token` only if `.oauth_token` alone does not sign in (that is A3, approved by the same answer). Nothing else from `/home/claude` goes in. B is not used. The env allowlist and the acceptance helpers stay unchanged.
