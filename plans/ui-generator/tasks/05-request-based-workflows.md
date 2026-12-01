@@ -62,9 +62,9 @@ Work started at `b84f3c85386ad1cb82621d216475d834aa85b22d`.
 
 **Built**
 
-- `targets/todo/workflows/todo_lifecycle.json` (44 steps), `targets/books/workflows/books_catalog.json` (47),
-  `targets/contacts/workflows/contacts_address_book.json` (59, 19 of them bulk `http_request` creates),
-  `targets/inventory/workflows/inventory_stock.json` (46), `targets/blog/workflows/blog_authors_posts.json` (59).
+- `targets/todo/workflows/todo_lifecycle.json` (42 steps), `targets/books/workflows/books_catalog.json` (46),
+  `targets/contacts/workflows/contacts_address_book.json` (67, 19 of them bulk `http_request` creates),
+  `targets/inventory/workflows/inventory_stock.json` (46), `targets/blog/workflows/blog_authors_posts.json` (62).
   Each has `"domain": "web"`, starts from an empty app, uses its own values, and mixes `<t>_` UI steps with
   `http_` checks both ways (UI then API in every workflow; created over HTTP then seen in the UI in every one).
 - `targets/README.md`: wired targets now also have `workflows/`, written from the request; `npm run accept:ui`
