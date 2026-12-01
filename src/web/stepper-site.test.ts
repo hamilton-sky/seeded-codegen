@@ -131,10 +131,14 @@ for (const [example, name] of EXAMPLES) {
     }
   });
 
-  test(`${example}: one PageModule (site "${name}") registers the actions of spec.md § Interfaces as GlueActions`, () => {
+  test(`${example}: one PageModule (action_prefix "${name}") registers the actions of spec.md § Interfaces as GlueActions`, () => {
     const text = glueFiles.map(([, t]) => t).join("\n");
     assert.equal((text.match(/\(PageModule\):/g) ?? []).length, 1, "one PageModule");
-    assert.match(text, new RegExp(`site = "${name}"`));
+    assert.match(text, new RegExp(`^    action_prefix = "${name}"$`, "m"));
+    assert.doesNotMatch(text, /^    site = /m, "site is the stepper's deprecated spelling of action_prefix");
+    assert.match(text, /^from stepper\.engine\.glue\.base_page_module import PageModule$/m);
+    assert.match(text, /^from stepper\.engine\.glue\.glue_action import GlueAction$/m);
+    assert.doesNotMatch(text, /stepper\.engine\.pages\b/, "stepper.engine.pages.* are deprecated aliases of stepper.engine.glue.*");
     assert.match(text, /register_actions\(/);
     const names = [...text.matchAll(/action_name = "([^"]+)"/g)].map((m) => m[1]).sort();
     assert.deepEqual(names, ACTIONS.map((a) => `${name}_${a}`).sort());
@@ -282,4 +286,115 @@ test("custom actions: <app>_action validates its input, uses click_action and na
     assert.ok(body.includes(part), `CustomAction has ${JSON.stringify(part)}:\n${body}`);
   }
   assert.match(glue, /cls\.CustomAction\(\),/, "registered");
+});
+
+// ── Declared params ───────────────────────────────────────────────────────────
+// The stepper validates a step's `extra` against its action's declared `params` (stepper/engine/params.py), and
+// skips an action that declares none, so the template's declarations must be exactly the keys its code reads. This
+// reads the template the way the stepper's own test_action_params_declared.py reads a site: `extra.get("k")`,
+// `extra["k"]` and `"k" in extra`, in the class body and in the module-level helpers it calls.
+
+const TEMPLATE = join(__dirname, "..", "..", "src", "web", "stepper-site", "resource_actions.py");
+
+/** The datatypes stepper.engine.params.TYPES defines. */
+const PARAM_TYPES = new Set(["text", "int", "number", "bool", "text_list", "text_or_list", "url", "path", "context_key", "dot_path",
+  "selector", "selector_list", "sql", "sql_params", "object", "text_or_object", "list", "json", "steps"]);
+
+/** The lines after lines[start] that are blank or indented deeper than `indent` spaces: the body of a def or class. */
+function body(lines: string[], start: number, indent: number): string {
+  const out: string[] = [];
+  for (let i = start + 1; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (line.trim() !== "" && line.length - line.trimStart().length <= indent) break;
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
+const extraReads = (text: string): string[] => [
+  ...[...text.matchAll(/extra\.get\(\s*"([^"]+)"/g)].map((m) => m[1]!),
+  ...[...text.matchAll(/extra\[\s*"([^"]+)"\s*\]/g)].map((m) => m[1]!),
+  ...[...text.matchAll(/"([^"]+)"\s+(?:not\s+)?in\s+[\w.]*\bextra\b/g)].map((m) => m[1]!),
+];
+const calls = (text: string): string[] => [...text.matchAll(/(?<![\w.])(_\w+)\(/g)].map((m) => m[1]!);
+
+/** Each GlueAction class: the extra keys its code reads, and the `Param(...)` declarations of its `params`, or null. */
+function actionParams(text: string): { name: string; reads: Set<string>; params: { name: string; type: string }[] | null }[] {
+  const lines = text.split("\n");
+  const helpers = new Map<string, string>();
+  lines.forEach((line, i) => {
+    const m = /^(?:async )?def (\w+)\(/.exec(line);
+    if (m) helpers.set(m[1]!, line + "\n" + body(lines, i, 0));
+  });
+  const out: { name: string; reads: Set<string>; params: { name: string; type: string }[] | null }[] = [];
+  lines.forEach((line, i) => {
+    const m = /^    class (\w+)\(GlueAction\):/.exec(line);
+    if (!m) return;
+    const cls = body(lines, i, 4);
+    const reads = new Set(extraReads(cls));
+    const seen = new Set<string>();
+    const todo = calls(cls);
+    while (todo.length) {
+      const fn = todo.pop()!;
+      if (seen.has(fn) || !helpers.has(fn)) continue;
+      seen.add(fn);
+      for (const k of extraReads(helpers.get(fn)!)) reads.add(k);
+      todo.push(...calls(helpers.get(fn)!));
+    }
+    const at = cls.search(/^        params = \(/m);
+    let params: { name: string; type: string }[] | null = null;
+    if (at !== -1) {
+      let depth = 0;
+      let j = cls.indexOf("(", at);
+      for (; j < cls.length; j++) {
+        if (cls[j] === "(") depth++;
+        else if (cls[j] === ")" && --depth === 0) break;
+      }
+      params = [...cls.slice(at, j + 1).matchAll(/\bParam\(\s*"([^"]+)",\s*"([^"]+)"/g)].map((p) => ({ name: p[1]!, type: p[2]! }));
+    }
+    out.push({ name: m[1]!, reads, params });
+  });
+  return out;
+}
+
+/** Every way the template's declared params and the keys its actions read disagree, one line each. */
+function paramProblems(text: string): string[] {
+  const problems: string[] = [];
+  for (const a of actionParams(text)) {
+    if (a.params === null) { problems.push(`${a.name} declares no params`); continue; }
+    const declared = new Set(a.params.map((p) => p.name));
+    for (const k of [...a.reads].sort()) if (!declared.has(k)) problems.push(`${a.name} reads extra.${k} but does not declare it`);
+    for (const k of [...declared].sort()) if (!a.reads.has(k)) problems.push(`${a.name} declares ${k} but never reads it`);
+    for (const p of a.params) if (!PARAM_TYPES.has(p.type)) problems.push(`${a.name}: ${p.name} has type ${p.type}, not one of the stepper's`);
+    if (a.params.length !== declared.size) problems.push(`${a.name} declares a param twice`);
+  }
+  return problems;
+}
+
+test("resource_actions.py: every action declares params, exactly the extra keys it reads, with the stepper's types", () => {
+  const text = readFileSync(TEMPLATE, "utf8");
+  assert.match(text, /^from stepper\.engine\.params import Param$/m);
+  const actions = actionParams(text);
+  assert.equal(actions.length, ACTIONS.length, `one GlueAction per action: ${actions.map((a) => a.name).join(", ")}`);
+  assert.deepEqual(paramProblems(text), []);
+  // The reads are found through the helpers too: _resource, _values, _row_id and _expect_error read extra.
+  const create = actions.find((a) => a.name === "CreateAction")!;
+  assert.deepEqual([...create.reads].sort(), ["expect_error", "resource", "store_id_as", "values"]);
+  for (const a of actions) {
+    const resource = a.params!.find((p) => p.name === "resource");
+    assert.equal(resource?.type, "text", `${a.name} declares resource as text`);
+  }
+  assert.match(text, /Param\("resource", "text", required=True/, "resource is required");
+});
+
+test("resource_actions.py params check: fails on a key read but not declared, and on one declared but never read", () => {
+  const text = readFileSync(TEMPLATE, "utf8");
+  const undeclared = text.replace(/^ *Param\("store_id_as".*\n/m, "");
+  assert.notEqual(undeclared, text, "the template declares store_id_as on its own line");
+  assert.deepEqual(paramProblems(undeclared), ["CreateAction reads extra.store_id_as but does not declare it"]);
+  const at = text.indexOf("params = (", text.indexOf("class OpenDetailAction(GlueAction):")) + "params = (".length;
+  const unread = text.slice(0, at) + '\n            Param("colour", "text"),' + text.slice(at);
+  assert.deepEqual(paramProblems(unread), ["OpenDetailAction declares colour but never reads it"]);
+  const undeclaredAll = text.replace(/^        params = \(/m, "        not_params = (");
+  assert.ok(paramProblems(undeclaredAll).some((p) => / declares no params$/.test(p)), "an action without params is a problem");
 });

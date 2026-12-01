@@ -213,7 +213,7 @@ async function setup(o: SetupOpts = {}) {
   mkdirSync(dirname(signIn), { recursive: true });
   writeFileSync(signIn, "dummy-token", { mode: 0o600 });
   const stepperDir = join(root, "stepper-checkout");
-  mkdirSync(join(stepperDir, "stepper", "sites", "http"), { recursive: true });
+  mkdirSync(join(stepperDir, "stepper", "domains", "http"), { recursive: true });
   let env: NodeJS.ProcessEnv = baseEnv();
   if (o.isolation) {
     // As src/phase4-plain.test.ts does: no proxy or CA variable of ours, the probe goes direct to the local server.
