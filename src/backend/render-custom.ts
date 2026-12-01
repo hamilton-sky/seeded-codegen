@@ -97,7 +97,8 @@ function renderStub(r: ModelResource): string {
   ];
   if (usesRow) out.push(`import type { ${T} } from "../db/${kebab(T)}-schema.ts";`);
   if (shared.length) out.push(`import type { ${shared.join(", ")} } from "../shared/${kebab(T)}.ts";`);
-  if (actions.length) out.push(`import { HttpError } from "./http.ts";`);
+  // Every before* hook's comment and every action's body says to throw it; an after*-only stub never mentions it.
+  if (actions.length || hooks.some((h) => h.startsWith("before"))) out.push(`import { HttpError } from "./http.ts";`);
   out.push(`import type { ${runtime.join(", ")} } from "./hooks.ts";`);
 
   for (const h of HOOK_NAMES.filter(has)) out.push(``, ...hook(h, r, inputs));

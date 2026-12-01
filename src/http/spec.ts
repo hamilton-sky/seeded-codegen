@@ -53,7 +53,11 @@ export type Resource = {
   actions?: CustomAction[];
 };
 
-export type ApiSpec = { resources: Resource[] };
+/** House stack only: a self-test the app's stepper site carries, as a stepper workflow. Never scored. */
+export type Check = { name: string; description: string; steps: CheckStep[] };
+/** One workflow step from the stepper book: a block, what it does, and its params. */
+export type CheckStep = { action: string; description: string; extra?: Record<string, unknown> };
+export type ApiSpec = { resources: Resource[]; checks?: Check[] };
 
 export type HookName = "beforeCreate" | "afterCreate" | "beforeUpdate" | "afterUpdate" | "beforeDelete";
 /** A custom action: `name` matches ^[a-z][a-z0-9-]*$; `label` is the button text. */
@@ -207,7 +211,7 @@ const RESERVED = new Set(
 );
 
 /**
- * validateApiSpec plus the house stack's checks of `hooks` and `actions`, which validateApiSpec ignores. Called
+ * validateApiSpec plus the house stack's checks of `hooks`, `actions` and `checks`, which validateApiSpec ignores. Called
  * only by src/backend/build.ts, so the v2 generator and the seeded trial behave as before. Messages are written for
  * the model to read and fix. Tolerates hooks/actions of the wrong shape (a message, never a crash).
  */
@@ -272,5 +276,54 @@ export function validateHouseSpec(spec: ApiSpec): string[] {
       else exportNames.set(exported, name);
     });
   }
+  errors.push(...checkErrors((spec as unknown as { checks?: unknown }).checks));
+  return errors;
+}
+
+const CHECK_NAME = /^[a-z][a-z0-9_]{0,40}$/;
+const STEP_KEYS = new Set(["action", "description", "extra"]);
+const isPlainObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/**
+ * The shape of `checks` (a check's `name` becomes a file name in the app). Whether each step's block and params exist
+ * is the stepper's to say: src/backend/build.ts validates them with it. Tolerates any shape (a message, never a crash).
+ */
+function checkErrors(raw: unknown): string[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) return [`checks must be an array of { name, description, steps }.`];
+  const errors: string[] = [];
+  const seen = new Map<string, number>();
+  raw.forEach((c: unknown, i: number) => {
+    if (!isPlainObject(c)) {
+      errors.push(`checks[${i}] must be an object with name, description and steps.`);
+      return;
+    }
+    const { name, description, steps } = c;
+    let at = `checks[${i}]`;
+    if (typeof name !== "string" || !CHECK_NAME.test(name)) errors.push(`checks[${i}]: name must match ${CHECK_NAME.source}`);
+    else {
+      at = `checks[${i}] "${name}"`;
+      const first = seen.get(name);
+      if (first !== undefined) errors.push(`checks[${i}]: name "${name}" is already used by checks[${first}]; check names must be unique.`);
+      else seen.set(name, i);
+    }
+    if (typeof description !== "string" || !description.trim()) errors.push(`${at}: description must be a non-empty string.`);
+    if (!Array.isArray(steps) || steps.length < 1 || steps.length > 50) {
+      errors.push(`${at}: steps must be an array of 1 to 50 steps.`);
+      return;
+    }
+    steps.forEach((s: unknown, j: number) => {
+      if (!isPlainObject(s)) {
+        errors.push(`${at}: steps[${j}] must be an object with a string action and description, and an optional object extra.`);
+        return;
+      }
+      if (typeof s.action !== "string") errors.push(`${at}: steps[${j}].action must be a string, the name of a block in the stepper book.`);
+      if (typeof s.description !== "string") errors.push(`${at}: steps[${j}].description must be a string.`);
+      if (s.extra !== undefined && !isPlainObject(s.extra)) errors.push(`${at}: steps[${j}].extra must be an object of the block's params.`);
+      for (const key of Object.keys(s)) {
+        if (!STEP_KEYS.has(key)) errors.push(`${at}: steps[${j}] has the key "${key}"; a step has only action, description and extra.`);
+      }
+    });
+  });
   return errors;
 }

@@ -1,11 +1,13 @@
-// renderStepperSite(model, name): the stepper site a `--ui <name>` app ships under stepper-site/, laid out as the
+// renderStepperSite(model, name, checks): the stepper site a `--ui <name>` app ships under stepper-site/, laid out as the
 // stepper's docs/adding-your-app.md says: poms/<name>/ (config, base page, one POM module per resource) and
-// stepper/sites/<name>/ (register.py, one PageModule of generic actions, a smoke workflow). The parts that are the
+// stepper/sites/<name>/ (register.py, one PageModule of generic actions, a smoke workflow, and a workflow per spec
+// check, <name>_check_<check name>.json, written as the spec gives it). The parts that are the
 // same for every app are real Python files in src/web/stepper-site/, with the app's name filled in; the per-resource
 // POM modules and the smoke workflow are generated here.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiModel } from "../http/generate";
+import type { Check } from "../http/spec";
 import { kebab } from "../backend/names";
 import { displayField, editMethod, fieldLabel, kind, label } from "./render-pages";
 import { sampleBody, sampleValue } from "./samples";
@@ -303,7 +305,7 @@ def register(registry, screenshots_dir=None) -> None:
 }
 
 /** Every file of the stepper site, keyed by its path in the app (under stepper-site/). */
-export function renderStepperSite(model: ApiModel, name: string): Map<string, string> {
+export function renderStepperSite(model: ApiModel, name: string, checks: Check[] = []): Map<string, string> {
   const poms = `stepper-site/poms/${name}`;
   const site = `stepper-site/stepper/sites/${name}`;
   const files = new Map<string, string>();
@@ -319,5 +321,10 @@ export function renderStepperSite(model: ApiModel, name: string): Map<string, st
   const modules = `{\n${model.resources.map((r) => `    ${py(r.path)}: ${py(pomModule(r))},`).join("\n")}\n}`;
   files.set(`${site}/pages/resource_actions.py`, template("resource_actions.py", name).replace("__RESOURCE_MODULES__", modules));
   files.set(`${site}/workflows/${name}_smoke.json`, renderSmokeWorkflow(model, name));
+  for (const c of checks) {
+    const path = `${site}/workflows/${name}_check_${c.name}.json`;
+    if (files.has(path)) throw new Error(`check "${c.name}" would overwrite ${path}`);
+    files.set(path, `${JSON.stringify({ name: `${name} — check: ${c.name}`, description: c.description, steps: c.steps }, null, 2)}\n`);
+  }
   return files;
 }

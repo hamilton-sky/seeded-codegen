@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiModel } from "../http/generate";
+import type { Check } from "../http/spec";
 import { PACKAGE, TSCONFIG } from "../backend/render";
 import { renderApp } from "../backend/render-express";
 import { renderTests } from "../backend/render-tests";
@@ -376,8 +377,11 @@ test("the built index.html runs panel-frame-ui's theme bootstrap inline, before 
 `;
 }
 
-/** Every file a `--ui <name>` app adds to renderBackend(model) or replaces there. Paths are relative to the app. */
-export function renderWeb(model: ApiModel, name: string): Map<string, string> {
+/**
+ * Every file a `--ui <name>` app adds to renderBackend(model) or replaces there. Paths are relative to the app. A
+ * spec's `checks` go to the stepper site as workflows; the judge's and the driver's reference sites never pass any.
+ */
+export function renderWeb(model: ApiModel, name: string, checks: Check[] = []): Map<string, string> {
   const files = new Map<string, string>();
   files.set("package.json", json(PACKAGE_UI));
   files.set("tsconfig.json", json({ ...TSCONFIG, exclude: ["src/web"] }));
@@ -391,7 +395,7 @@ export function renderWeb(model: ApiModel, name: string): Map<string, string> {
   for (const r of model.resources) files.set(`src/web/${kebab(r.name)}.tsx`, renderResourcePage(r, model));
   files.set("ui-pages.json", json(uiPages(model)));
   files.set("test/ui-components.test.ts", componentTest(model, name));
-  for (const [path, text] of renderStepperSite(model, name)) files.set(path, text);
+  for (const [path, text] of renderStepperSite(model, name, checks)) files.set(path, text);
   for (const [from, to] of RUNTIME_FOLDERS) {
     for (const f of readdirSync(join(RUNTIME_DIR, from)).filter((n) => n.endsWith(".ts") || n.endsWith(".tsx") || n.endsWith(".css")).sort()) {
       const path = `${to}/${f}`;
