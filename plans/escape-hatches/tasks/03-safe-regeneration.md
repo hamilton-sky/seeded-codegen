@@ -1,7 +1,7 @@
 # Make regeneration safe: manifest, kept files, refusal, deletion and --force
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 02
 Test first: yes
 Level: 3
@@ -192,3 +192,48 @@ broken manifest; exit 4 for a first run into a used folder).
 Extra file: none beyond `Touches:` (the two acceptance files and `package.json` are in it, under `Floor: allow
 ticket-edit, config`).
 
+
+## Review findings (round 1, acceptance tests)
+
+the acceptance tests this ticket's `Acceptance:` line maps to it fail: `npm run build --silent && node --test plans/escape-hatches/acceptance/story_3_regenerate_without_losing_hand_written_code.test.mjs`. the tester wrote them from spec.md, so make them pass; you cannot change them. if one asks for something spec.md does not say, add `## Ask: po` naming the test and the spec line, and stop. the last lines:
+
+  ...
+# Subtest: an unedited stale file is deleted when the spec drops its resource
+ok 16 - an unedited stale file is deleted when the spec drops its resource
+  ---
+  duration_ms: 5515.352687
+  type: 'test'
+  ...
+# Subtest: an edited stale file is refused without --force
+ok 17 - an edited stale file is refused without --force
+  ---
+  duration_ms: 240.079386
+  type: 'test'
+  ...
+# Subtest: a listed file already gone from disk is dropped from the manifest
+ok 18 - a listed file already gone from disk is dropped from the manifest
+  ---
+  duration_ms: 5726.337753
+  type: 'test'
+  ...
+# Subtest: a custom file whose resource no longer declares hooks or actions is left as it is, with a note: line
+ok 19 - a custom file whose resource no longer declares hooks or actions is left as it is, with a note: line
+  ---
+  duration_ms: 3554.137761
+  type: 'test'
+  ...
+# Subtest: a changed schema adds a migration, and drizzle/ is never in the manifest
+ok 20 - a changed schema adds a migration, and drizzle/ is never in the manifest
+  ---
+  duration_ms: 6358.100183
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 19
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 117088.616932
