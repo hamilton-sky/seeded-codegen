@@ -85,19 +85,20 @@ function baseEnv(): NodeJS.ProcessEnv {
 
 // ---------- The fakes ----------
 
-interface FakeCli { mode?: "ok" | "nojson" | "hang"; cost?: number; sleepMs?: number }
+interface FakeCli { mode?: "ok" | "nojson" | "hang"; cost?: number; sleepMs?: number; breakLedger?: boolean }
 
 /**
  * One fake claude CLI for both arms, self-contained (the plain runner binds only this file into its isolation). Each
  * call records {ev: start|end, cell, t, pid}: a seeded call (it has --json-schema; cwd <runs>/seeded/<t>/<m>) into the
  * log beside it, a plain call (cwd <runs>/plain/<t>/<m>/app, the only place it can write) into fake-calls.jsonl there.
  * `ok` prints the CLI's JSON with total_cost_usd `cost`, `nojson` prints nothing and exits 137, `hang` never ends and
- * appends to a beat file every 100 ms.
+ * appends to a beat file every 100 ms. With breakLedger a seeded call first turns <runs>/spend.jsonl into a folder, so
+ * the driver's next ledger append fails.
  */
 function fakeClaude(o: FakeCli, dir = temp("p4-driver-claude-")): { path: string; log: string; beat: string } {
   const log = join(dir, "calls.jsonl");
   const beat = join(dir, "beat.txt");
-  const cfg = { mode: o.mode ?? "ok", cost: o.cost ?? 0.01, sleepMs: o.sleepMs ?? 0, log, beat };
+  const cfg = { mode: o.mode ?? "ok", cost: o.cost ?? 0.01, sleepMs: o.sleepMs ?? 0, breakLedger: o.breakLedger ?? false, log, beat };
   const file = join(dir, "claude");
   writeFileSync(file, `#!${process.execPath}
 'use strict';
@@ -113,6 +114,11 @@ const cell = arm + '-' + model + '-' + target;
 const rec = (ev) => fs.appendFileSync(seeded ? CFG.log : path.join(cwd, 'fake-calls.jsonl'),
   JSON.stringify({ ev, cell, t: Date.now(), pid: process.pid }) + '\\n');
 rec('start');
+if (CFG.breakLedger && seeded) {
+  const ledger = path.join(cwd, '..', '..', '..', 'spend.jsonl');
+  fs.rmSync(ledger, { force: true });
+  fs.mkdirSync(ledger, { recursive: true });
+}
 const finish = () => {
   rec('end');
   if (CFG.mode === 'nojson') { process.stderr.write('killed\\n'); process.exitCode = 137; return; }
@@ -555,6 +561,175 @@ test("one driver at a time per PHASE4_RUNS: a live driver's lock refuses (exit 2
   const ok = await s.driver(["--only", "plain-haiku-todo"]);
   assert.ok(s.hasResult("plain-haiku-todo"), ok.out);
   assert.ok(!existsSync(join(s.runs, "driver.lock")), "the lock is released at the end");
+});
+
+// ---------- A driver that dies without cleaning up ----------
+
+/** The marker the driver keeps for a running arm run: <PHASE4_RUNS>/running/<cell>.json. */
+const markerOf = (runs: string, cell: string): string => join(runs, "running", `${cell}.json`);
+const markerPids = (runs: string, cell: string): number[] => {
+  const p = markerOf(runs, cell);
+  if (!existsSync(p)) return [];
+  const m = readJson(p);
+  return Array.isArray(m.pids) ? m.pids.map((x: any) => x.pid).filter((x: unknown) => typeof x === "number") : [];
+};
+/** SIGKILLs each pid and the group it leads; one that is gone already is fine. */
+function killAll(pids: number[]): void {
+  for (const pid of pids) for (const t of [-pid, pid]) {
+    try { process.kill(t, "SIGKILL"); } catch (e: any) { if (e.code !== "ESRCH") throw e; }
+  }
+}
+async function waitUntil(cond: () => boolean, ms = 30_000): Promise<boolean> {
+  for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(100)) if (cond()) return true;
+  return cond();
+}
+
+test("a driver killed by SIGKILL mid-run: the next driver refuses while its runner lives, then judges its run.json; one call, its spend recorded once", LONG, async () => {
+  const s = await setup({ limit: 10, cost: 0.3, sleepMs: 4000 });
+  const cell = "seeded-haiku-todo";
+  let child: ChildProcess | undefined;
+  const first = s.driver(["--only", cell], {}, (p) => { child = p; });
+  assert.ok(await waitUntil(() => s.calls().length === 1), "the model call started");
+  let pids: number[] = [];
+  try {
+    pids = markerPids(s.runs, cell);
+    child!.kill("SIGKILL");
+    const killed = await first;
+    assert.equal(killed.signal, "SIGKILL");
+    const refused = await s.driver(["--only", cell]);
+    assert.equal(refused.status, 2, refused.out);
+    assert.match(refused.out, new RegExp(`${cell}.*still running`), "names the cell whose runner lives");
+    assert.equal(s.calls().length, 1, "no second call while the first runner lives");
+    assert.equal(s.ledgerText(), "", "nothing counted yet: its spend is not known");
+
+    assert.ok(await waitUntil(() => existsSync(s.runPath(cell))), "the orphaned runner wrote its run.json");
+    let r = await s.driver(["--only", cell]);
+    for (let i = 0; i < 100 && r.status === 2; i++) { await sleep(200); r = await s.driver(["--only", cell]); }
+    assert.equal(r.status, 1, r.out);
+    assert.equal(s.result(cell).status, "ok", s.result(cell).reason);
+    assert.equal(s.result(cell).acceptance.reason, "no package.json", "judged from the orphan's run.json");
+    assert.deepEqual(s.calls().map((c) => c.cell), [cell], "the cell was paid for once");
+    assert.deepEqual(s.ledger().map((l) => [l.cell, l.costUsd, l.costEstimated]), [[cell, 0.3, false]], "the orphan's spend is recorded, once");
+    assert.ok(!existsSync(markerOf(s.runs, cell)), "the marker is gone once the cell is accounted for");
+  } finally {
+    killAll(pids);
+  }
+});
+
+test("a driver killed by SIGKILL whose runner died too: the restart counts the cell at its cap, estimated, gives it arm_failed and calls no model", LONG, async () => {
+  const s = await setup({ limit: 10, mode: "hang" });
+  const cell = "seeded-haiku-todo";
+  let child: ChildProcess | undefined;
+  const first = s.driver(["--only", cell], {}, (p) => { child = p; });
+  let pids: number[] = [];
+  try {
+    assert.ok(await waitUntil(() => existsSync(s.claude.beat)), "the model call started");
+    assert.ok(await waitUntil(() => markerPids(s.runs, cell).length >= 2), `the marker lists the runner and its CLI: ${existsSync(markerOf(s.runs, cell)) ? read(markerOf(s.runs, cell)) : "no marker"}`);
+    pids = markerPids(s.runs, cell);
+    child!.kill("SIGKILL");
+    await first;
+    const refused = await s.driver(["--only", cell]);
+    assert.equal(refused.status, 2, `the hanging call still lives: ${refused.out}`);
+    assert.match(refused.out, /still running/);
+
+    killAll(pids);
+    let size = -1;
+    assert.ok(await waitUntil(() => { const now = statSync(s.claude.beat).size; const same = now === size; size = now; return same; }, 10_000), "the call is dead");
+    const r = await s.driver(["--only", cell]);
+    assert.equal(r.status, 1, r.out);
+    const res = s.result(cell);
+    assert.equal(res.status, "arm_failed");
+    assert.equal(res.infra, true);
+    assert.deepEqual([res.costUsd, res.costEstimated], [1.25, true]);
+    assert.match(res.reason, /without writing run\.json/);
+    assert.deepEqual(s.ledger().map((l) => [l.cell, l.costUsd, l.costEstimated]), [[cell, 1.25, true]], "counted at the cell cap, once");
+    assert.equal(s.calls().length, 1, "no second call");
+    assert.ok(!existsSync(markerOf(s.runs, cell)));
+
+    const again = await s.driver(["--only", cell]);
+    assert.ok(linesOf(again.stdout).includes(`${cell}: skipped (result exists)`), again.out);
+    assert.equal(s.ledger().length, 1, "the ledger is not added to again");
+    assert.equal(s.calls().length, 1);
+  } finally {
+    killAll(pids);
+  }
+});
+
+test("SIGHUP stops the driver as SIGTERM does: the call is killed, the driver waits and exits 129, the cell is counted at its cap and has no result", LONG, async () => {
+  const s = await setup({ limit: 2, mode: "hang" });
+  let child: ChildProcess | undefined;
+  const running = s.driver(["--only", "seeded-haiku-todo"], {}, (p) => { child = p; });
+  assert.ok(await waitUntil(() => existsSync(s.claude.beat)), "the model call started");
+  child!.kill("SIGHUP");
+  const r = await running;
+  assert.equal(r.status, 129, r.out);
+  const size = statSync(s.claude.beat).size;
+  await sleep(1000);
+  assert.equal(statSync(s.claude.beat).size, size, "the hanging call is dead");
+  assert.ok(!s.hasResult("seeded-haiku-todo"));
+  assert.deepEqual(s.ledger().map((l) => [l.cell, l.costUsd, l.costEstimated]), [["seeded-haiku-todo", 1.25, true]]);
+  assert.ok(!existsSync(markerOf(s.runs, "seeded-haiku-todo")), "no marker left");
+});
+
+test("a ledger append that fails stops the driver from starting any further arm run; the cell's marker is kept", LONG, async () => {
+  const s = await setup({ limit: 25, breakLedger: true });
+  const cells = ["seeded-haiku-todo", "seeded-haiku-books", "seeded-haiku-contacts"];
+  const r = await s.driver(["--jobs", "1", "--only", ...cells]);
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /spend\.jsonl/, "the error names the ledger");
+  assert.deepEqual(s.calls().map((c) => c.cell), ["seeded-haiku-todo"], "no arm run starts after the ledger write failed");
+  for (const cell of cells) assert.ok(!s.hasResult(cell), `${cell}: no result`);
+  assert.ok(existsSync(markerOf(s.runs, "seeded-haiku-todo")), "the next driver still knows the cell ran");
+});
+
+test("every run.json under PHASE4_RUNS gets a ledger line, a cell the driver does not run included; a ledger with no final newline gets one first", LONG, async () => {
+  const s = await setup({ limit: 3 });
+  const stray = { arm: "seeded", target: "elsewhere", model: "opus", status: "ok", reason: "", costUsd: 2, costEstimated: false,
+    startedAt: "2026-11-30T10:00:00.000Z", app: null };
+  writeJson(join(s.runs, "seeded", "elsewhere", "opus", "run.json"), stray);
+  const old = JSON.stringify({ cell: "plain-haiku-books", startedAt: "2026-11-30T09:00:00.000Z", costUsd: 0.5, costEstimated: false, time: "2026-11-30T09:30:00.000Z" });
+  writeFileSync(join(s.runs, "spend.jsonl"), old);
+  const r = await s.driver(["--only", "seeded-haiku-todo"]);
+  assert.equal(r.status, 1, r.out);
+  assert.deepEqual(s.ledger().map((l) => [l.cell, l.costUsd]), [["plain-haiku-books", 0.5], ["seeded-opus-elsewhere", 2]], s.ledgerText());
+  assert.ok(s.ledgerText().startsWith(`${old}\n`), "the old line is kept as it was");
+  const res = s.result("seeded-haiku-todo");
+  assert.equal(res.status, "budget_stop");
+  assert.match(res.reason, /\$2\.50 recorded \+ \$0\.00 reserved \+ \$1\.25 cap > \$3 limit/);
+  const again = await s.driver(["--only", "seeded-haiku-todo"]);
+  assert.notEqual(again.status, 2, again.out);
+  assert.equal(s.ledger().length, 2, "no second line for the same run.json");
+});
+
+test("an arm that did not end ok gives its own reason first, even when the judge could not run (infra)", LONG, async () => {
+  const s = await setup();
+  const app = join(temp("p4-driver-app-"), "app");
+  mkdirSync(join(app, "node_modules"), { recursive: true });
+  const tools = dirname(app);
+  writeFileSync(join(tools, "srv.cjs"), "require('node:http').createServer((q, r) => r.end('{}')).listen(Number(process.env.PORT), '127.0.0.1');\n");
+  writeJson(join(app, "package.json"), { name: "a", private: true, dependencies: Object.fromEntries(DEPS.map((d) => [d, "1"])),
+    scripts: { build: "node -e 0", typecheck: "node -e 0", test: "node -e 0", start: `node ${JSON.stringify(join(tools, "srv.cjs"))}` } });
+  const refuse = join(temp("p4-driver-refuse-"), "stepper.mjs");
+  writeFileSync(refuse, "console.error('refusing to install: 1 path(s) already exist in /x:\\n  /x/a'); process.exit(2);\n");
+  s.writeRun("plain-haiku-todo", { app, status: "timeout", reason: "the agent passed 25 minutes", costUsd: 1, costEstimated: true });
+  const r = await s.driver(["--only", "plain-haiku-todo"], { PHASE4_STEPPER_MJS: refuse });
+  assert.equal(r.status, 1, r.out);
+  const res = s.result("plain-haiku-todo");
+  assert.equal(res.infra, true, "the judge could not run the workflows");
+  assert.ok(res.reason.startsWith("the agent passed 25 minutes"), `the arm's reason first: ${res.reason}`);
+  assert.match(res.reason, /refusing to install/, "and the judge's trouble is still said");
+});
+
+test("drivers started together on a dead driver's lock: the cell is started once and paid for once", LONG, async () => {
+  const s = await setup({ limit: 10, cost: 0.2, sleepMs: 2500 });
+  const dead = spawnSync(process.execPath, ["-e", "process.stdout.write(String(process.pid))"], { encoding: "utf8" }).stdout;
+  writeFileSync(join(s.runs, "driver.lock"), `${dead}\n`);
+  const all = await Promise.all(Array.from({ length: 6 }, () => s.driver(["--only", "seeded-haiku-todo"])));
+  assert.deepEqual(s.calls().map((c) => c.cell), ["seeded-haiku-todo"], all.map((x) => x.out).join("\n---\n"));
+  assert.ok(all.some((x) => x.status === 2), "the others were refused");
+  for (const x of all) assert.ok([1, 2].includes(x.status!), x.out);
+  assert.deepEqual(s.ledger().map((l) => l.cell), ["seeded-haiku-todo"]);
+  assert.ok(!existsSync(join(s.runs, "driver.lock")), "the lock is released");
 });
 
 test("outOfCoverage gives each of its eight values from runs and judge results, and null outside inventory", () => {
