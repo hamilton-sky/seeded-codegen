@@ -6,7 +6,7 @@ Blocked by: 01, 02
 Test first: yes
 Level: 2
 Acceptance: npm run build --silent && node --test plans/escape-hatches/acceptance/story_4_use_a_custom_action_from_the_ui_and_the_stepper.test.mjs
-Touches: web-runtime/web/, web-runtime/optional/, src/web/, src/fixtures/, src/render-golden.test.json
+Touches: web-runtime/web/, web-runtime/optional/, src/web/, src/fixtures/, src/render-golden.test.json, src/backend/render-express.ts, src/backend/render-express.test.ts
 
 Build spec.md § Story 4, in the form ticket 01's Answer chose (A: change the four copied files once; B: leave
 them and copy extra files only when a spec declares actions).
@@ -37,6 +37,14 @@ them and copy extra files only when a spec declares actions).
 - `src/fixtures/hooks-action.workflow.json` (new): against the ticket 02 fixture app, create a row in the UI,
   then `hooks_action` on it with `expect_error` `not implemented` (the stub's 501), and a check over HTTP that
   the row is unchanged.
+- Backend fix the hooks fixture needs (found in this ticket's first attempt): the typed hook bindings in
+  `src/backend/render-express.ts` (the `bind("afterCreate" | "beforeUpdate" | "afterUpdate" | "beforeDelete", ...)`
+  calls) render the parameter as `row`, so `(row: typeof row, ...)` makes the generated router fail the gate with
+  TS2502 for any resource declaring one of those hooks (including `src/fixtures/hooks.spec.json` and ticket 05's
+  inventory target). Rename that parameter in the four rendered function types (for example
+  `(current: typeof row, ...)`, `(current: NonNullable<typeof row>, ...)`, `(current: typeof row, before: typeof row, ...)`)
+  and update the strings `src/backend/render-express.test.ts` pins for them to the new text; no assertion is removed.
+  No golden hash changes: none of the five example specs declares hooks.
 - Unit tests in `src/web/` for the rendered page config, the POM locators and the glue (the existing
   stepper-site tests' rules hold for the new action: Locator with a testid css, no `page.locator(`, every POM
   result checked).
