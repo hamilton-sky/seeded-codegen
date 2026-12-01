@@ -1,7 +1,7 @@
 # Generate the list, form, detail and delete pages on a small UI runtime
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 01
 Test first: yes
 Level: 2
@@ -258,3 +258,50 @@ Both failures come from how the tests are written, not from the UI. Keep the bui
 2. Test 24: option (a). Keep `ThemeSelect`, as spec.md § Decisions "The theme control" chose. The tester checks the combobox, not the hidden native `<select>`: `tid('theme').get_by_role('combobox', name='Theme')` has count 1; the visible `Theme` text check stays; the tester opens the combobox and reads `get_by_role('option')`, expecting exactly ['System', 'Light', 'Dark'] (ThemeSelect's fixed options in /home/claude/upstream-pfu/src/theme-select.tsx; the `Choose an option` placeholder exists only on the hidden native select). Test 25 passes and stays. Option (b) reverses a spec decision for a test-only reason; option (c) is outside this feature.
 
 The builder should finish ticket 02 at 23 of 25 and pass both test changes to the tester with this explanation.
+
+## Review findings (round 1, checkpoint, acceptance tests)
+
+the acceptance tests its `Acceptance:` line maps to it fail at the checkpoint, with every ticket since the last one built.
+
+the acceptance tests this ticket's `Acceptance:` line maps to it fail: `npm run build --silent && node --test plans/ui-generator/acceptance/story_2_manage_records_in_the_generated_ui.test.mjs`. the tester wrote them from spec.md, so make them pass; you cannot change them. if one asks for something spec.md does not say, add `## Ask: po` naming the test and the spec line, and stop. the last lines:
+
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                name=name, ignoreCase=ignore_case, timeout=timeout
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            )
+            ^
+        )
+        ^
+    AssertionError: Locator expected to have accessible name
+    Actual value:  
+    Call log:
+      - Expect "to_have_accessible_name" with timeout 10000ms
+      - waiting for get_by_test_id("theme").locator("select")
+        14 × locator resolved to <select tabindex="-1" aria-hidden="true" class="pf-select-native">…</select>
+           - unexpected value ""
+    
+    
+  operator: 'strictEqual'
+  stack: |-
+    browse (file:///home/claude/seeded-codegen/plans/ui-generator/acceptance/helpers.mjs:200:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async file:///home/claude/seeded-codegen/plans/ui-generator/acceptance/story_2_manage_records_in_the_generated_ui.test.mjs:491:3
+    async withApp (file:///home/claude/seeded-codegen/plans/ui-generator/acceptance/story_2_manage_records_in_the_generated_ui.test.mjs:12:16)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: with nothing chosen <html> has data-theme="system"; Dark and Light set it and it survives a reload
+ok 25 - with nothing chosen <html> has data-theme="system"; Dark and Light set it and it survives a reload
+  ---
+  duration_ms: 2572.980209
+  type: 'test'
+  ...
+1..25
+# tests 25
+# suites 0
+# pass 22
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 104522.713866
