@@ -7,15 +7,22 @@ Test first: yes
 Level: 3
 Builder: backend
 Acceptance: npm run build --silent && node --test plans/escape-hatches/acceptance/story_1_declare_hooks_and_actions_in_a_spec.test.mjs plans/escape-hatches/acceptance/story_2_bespoke_rules_run_in_the_generated_server.test.mjs
-Touches: src/http/spec.ts, src/http/spec.test.ts, src/backend/render.ts, src/backend/render.test.ts, src/backend/render-express.ts, src/backend/render-express.test.ts, src/backend/render-custom.ts, src/backend/render-custom.test.ts, src/backend/build.ts, src/backend/build.test.ts, src/render-golden.test.ts, src/fixtures/, backend-runtime/optional/
+Touches: src/http/spec.ts, src/http/spec.test.ts, src/backend/render.ts, src/backend/render.test.ts, src/backend/render-express.ts, src/backend/render-express.test.ts, src/backend/render-custom.ts, src/backend/render-custom.test.ts, src/backend/build.ts, src/backend/build.test.ts, src/render-golden.test.ts, src/render-golden.test.json, src/fixtures/, backend-runtime/optional/
 
-First, before any other change, add `src/render-golden.test.ts` (new) and `src/fixtures/render-golden.json`
-(new): for each `examples/http/*.spec.json`, the sha256 of every file `renderBackend(model)` returns and of
+First, before any other change, add `src/render-golden.test.ts` (new) and
+`src/render-golden.test.json` (new; the golden data, named to match the conductor's test pattern `*.test.*` so the commit holding it is a
+test-only commit — not under `src/fixtures/`, which is not a test path): for each `examples/http/*.spec.json`, the sha256 of every file `renderBackend(model)` returns and of
 every file `renderWeb(model, <name>)` returns, captured from the code as it is now; the test recomputes them and
 fails naming any file whose hash moved. The same test also pins `sha256(JSON.stringify(API_SPEC_JSON_SCHEMA))` at
 `36a1ef3d4edfe8ddc99db23cd1a334249dbceb40efa55add529752d5aac2e1d6` (the value from the code as it is now).
 This locks spec.md § Story 1's last bullet; only the action-button work may later change web
 hashes, and only for the files the settle ticket's Answer names.
+
+Round 1 put the golden data at `src/fixtures/render-golden.json`, so its test commit (`f794c56`) was not
+test-only. Move it to `src/render-golden.test.json` (new; same content, `git mv`), point `src/render-golden.test.ts`
+at the new path, and recover the commit order as the round 1 review finding says (a commit changing only test
+files, then the code; no history rewrite). `src/fixtures/hooks.spec.json` is input for the generator check, not
+a test file, and stays where it is with the code.
 
 Then build spec.md § Story 1 and § Story 2 (signatures in § Interfaces):
 
@@ -153,7 +160,7 @@ Work started at `23f1cce34685364514ad61b7324c7c33e9cbdf50`; the test-only commit
   body, through `actionRoute` in the copied `src/server/hooks.ts`. `CustomAction.label` is validated only as a
   string when present.
 - Any change to backend output for the example specs, or to `renderWeb` output other than the four files ticket 01
-  names, now fails `src/render-golden.test.ts`. Ticket 04 must update `src/fixtures/render-golden.json` for exactly
+  names, now fails `src/render-golden.test.ts`. Ticket 04 must update `src/render-golden.test.json` (new; moved from `src/fixtures/render-golden.json` in the repair) for exactly
   those four web paths (per spec) and nothing else.
 
 

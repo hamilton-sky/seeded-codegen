@@ -6,7 +6,7 @@ Blocked by: 01, 02
 Test first: yes
 Level: 2
 Acceptance: npm run build --silent && node --test plans/escape-hatches/acceptance/story_4_use_a_custom_action_from_the_ui_and_the_stepper.test.mjs
-Touches: web-runtime/web/, web-runtime/optional/, src/web/, src/fixtures/
+Touches: web-runtime/web/, web-runtime/optional/, src/web/, src/fixtures/, src/render-golden.test.json
 
 Build spec.md § Story 4, in the form ticket 01's Answer chose (A: change the four copied files once; B: leave
 them and copy extra files only when a spec declares actions).
@@ -29,8 +29,11 @@ them and copy extra files only when a spec declares actions).
   `web-runtime/optional/action-detail-page.tsx` (new), all three copied only when a spec declares actions (spec.md
   § Story 4), then wait for `values` on the detail page or for the expected error; every POM call's result checked; the
   failure names the action and the POM method.
-- `src/fixtures/render-golden.json` (new in ticket 02): update only the hashes of the files ticket 01's Answer allows to change;
-  the golden test must still pass for every other file.
+- `src/render-golden.test.json` (the golden data, new in ticket 02): update the hashes of exactly the four web
+  paths ticket 01's Answer names (spec.md § Story 1: the generated copies of `web-runtime/web/config.ts`,
+  `web-runtime/web/detail-page.tsx`, `src/web/stepper-site/base_page.py` and
+  `src/web/stepper-site/resource_actions.py`, for each example spec) and nothing else, because any other hash change fails `src/render-golden.test.ts`. It
+  matches the test pattern, so the update belongs in this ticket's test-only commit.
 - `src/fixtures/hooks-action.workflow.json` (new): against the ticket 02 fixture app, create a row in the UI,
   then `hooks_action` on it with `expect_error` `not implemented` (the stub's 501), and a check over HTTP that
   the row is unchanged.
