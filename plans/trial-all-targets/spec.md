@@ -411,8 +411,35 @@ Environment (all optional):
 | `PHASE4_UNSHARE` | `unshare` on `PATH` | plain runner (a missing binary makes every plain run `isolation_unavailable`; a binary that does not isolate fails the pre-run probe the same way) |
 | `PHASE4_SIGN_IN_FILE` | `/home/claude/.claude/remote/.oauth_token` | plain runner only, never passed inside: the sign-in file it puts back (tests point it at a dummy named `.oauth_token`, so the host's token never enters a fake's isolation); see "Reachable paths" and "What is refused" below |
 | `PHASE4_BUILD` | `dist/backend/build.js` | seeded runner (tests point it at a fake generator) |
+| `PHASE4_BUILD_MINUTES` | `20` | seeded runner (the generator, gate included, is killed with its process group after this; a timeout ends `gate_failed` and is not retried) |
 | `STEPPER_DIR`, `STEPPER_PYTHON`, `BROWSER_EXECUTABLE_PATH` | as `trial/accept-ui.mjs` | judge |
 | `PHASE4_STEPPER_MJS` | `trial/stepper.mjs` | judge (the script it runs workflows with; tests point it at a fake, see "Tests share no repo path" below) |
+
+Child environment. Every child `trial/phase4/judge.mjs` starts (`npm install`, the app's `build`, `test`
+and `typecheck` scripts, `npm start`, the acceptance run, `PHASE4_STEPPER_MJS`, `trial/screenshots.py`) and
+the generator `trial/phase4/run-seeded.mjs` starts (`PHASE4_BUILD`, its gate included) gets an environment
+built from an allowlist, never a copy of `process.env`. The allowlist, each name passed only when it is set
+in the parent's own environment:
+
+- From the parent: `PATH`, `HOME`, `USER`, `LANG`, `LC_ALL`, `TZ`, `TERM`, `TMPDIR`, `HTTP_PROXY`,
+  `HTTPS_PROXY`, `NO_PROXY`, `http_proxy`, `https_proxy`, `no_proxy`, `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE`,
+  `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `npm_config_cache`, `npm_config_https_proxy`, `npm_config_noproxy`,
+  and `NODE_OPTIONS` (only if the parent set it). `CURL_CA_BUNDLE` and the two `npm_config_` proxy names
+  are the non-secret proxy and CA settings the plain runner already passes into its isolation ("Environment"
+  below), so the judge's `npm install` and the gate's reach the registry the way the plain agent's did.
+- The variables the judge itself adds or passes on: `PORT` (`npm start`), `APP_DIR` (the acceptance run),
+  `STEPPER_DIR`, `STEPPER_PYTHON`, `BROWSER_EXECUTABLE_PATH` and `PYTHONDONTWRITEBYTECODE` (the workflow and
+  screenshot runs), and `STEPPER_HTTP_BASE_URL` and `<NAME>_BASE_URL`, which `trial/stepper.mjs` adds for its
+  own children.
+
+Nothing else, and never `NODE_TEST_CONTEXT`. On this host that keeps out `GH_TOKEN`, `GITHUB_TOKEN`,
+`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `CLOUDSDK_AUTH_ACCESS_TOKEN`, `CLAUDE_CODE_MESSAGING_TOKEN`,
+`CLAUDE_SESSION_INGRESS_TOKEN_FILE` and every other variable the host sets. `trial/stepper.mjs` and
+`trial/acceptance/harness.mjs` copy their own environment to the app and to Python, so they pass on the
+allowlisted one and need no change (the acceptance files are out of scope). The seeded runner's claude CLI
+calls keep the environment they have today: the CLI signs in through it. The plain runner's CLI runs
+under its own, narrower list ("Environment" below). Each of the two scripts writes its allowlist once, as
+data.
 
 What a CLI sees inside the isolation (the plain runner; the contract a fake `PHASE4_CLAUDE` must fit). The
 seeded runner has no isolation: its CLI runs with the parent's environment, with cwd
@@ -726,8 +753,14 @@ replaced by the UI contract.
 
 - **The plain app's code runs unconfined at judge time** (`npm start`, `npm test`), because the acceptance
   harness spawns it itself and changing `trial/acceptance/` is out of scope. It was written blind by a model
-  with no reason to attack the host; every child runs in its own process group under a timeout. The report
-  names this.
+  with no reason to attack the host; every child runs in its own process group under a timeout, with the
+  allowlisted environment of § Interfaces ("Child environment"), never the host's tokens. The report names
+  this.
+- **The seeded gate runs the model's custom code unconfined.** The generator's gate (`npm install`, `tsc`,
+  the generated tests) imports the model's `*.custom.ts`, so code the model wrote runs on the host, with the
+  allowlisted environment (§ Interfaces, "Child environment"), in its own process group, killed after
+  `PHASE4_BUILD_MINUTES`; and the gate's output goes back to the model in the next prompt (a retry), so
+  whatever that code prints reaches the model. The report names this.
 - **The network is open inside the isolation** (npm needs it). The agent could fetch public sources from the
   web; WebFetch and WebSearch are not given, and the Bash allowlist has no `git`. The report names this.
 - **Auth inside the isolation.** The claude CLI must authenticate with a filtered environment, a `HOME`

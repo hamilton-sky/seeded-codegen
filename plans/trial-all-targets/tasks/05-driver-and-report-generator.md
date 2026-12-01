@@ -7,7 +7,7 @@ Test first: yes
 Level: 3
 Builder: backend
 Acceptance: npm run build --silent && node --test plans/trial-all-targets/acceptance/story_5_run_all_twenty_cells_resumably.test.mjs
-Touches: trial/phase4/driver.mjs, trial/phase4/report.mjs, src/phase4-driver.test.ts
+Touches: trial/phase4/driver.mjs, trial/phase4/report.mjs, src/phase4-driver.test.ts, trial/phase4/judge.mjs, trial/phase4/run-seeded.mjs, src/phase4-judge.test.ts, src/phase4-seeded.test.ts
 
 Build spec.md § Story 5 and the generator half of § Story 6. Level 3: the driver decides how much runs at
 once, in which order, and which cells spend model money (`--jobs`, skipping finished cells, the ledger);
@@ -102,6 +102,41 @@ and the new `trial/phase4/judge.mjs` (ticket 04).
   `outOfCoverage.handling` `null` on a non-`budget_stop` inventory result fails; `subtype`, `isError`, `startedAt` and
   `custom` removed still pass (not metrics).
 
+- No host secret reaches model-written code (spec.md § Interfaces, "Child environment"; § Risks). The
+  driver starts the arms and the judge, which then start code a model wrote: the plain app (its npm scripts,
+  `npm start`, the acceptance run that starts it again) and the seeded generator, whose gate imports the
+  model's `*.custom.ts`. Today `trial/phase4/judge.mjs` hands each child `{...process.env}` and
+  `trial/phase4/run-seeded.mjs` hands the generator `process.env`, and this host sets `GH_TOKEN`,
+  `AWS_SECRET_ACCESS_KEY` and other tokens. Fix both at the source, before the first real cell runs:
+  - `trial/phase4/judge.mjs`: `start()` builds every child's environment from the allowlist in spec.md §
+    Interfaces ("Child environment"), written once as data, plus the variables that call adds (`PORT` for
+    `npm start`, `APP_DIR` for the acceptance run, `BROWSER_EXECUTABLE_PATH` and `PYTHONDONTWRITEBYTECODE`
+    for the screenshots); no call site passes `process.env` or a spread of it any more. `NODE_TEST_CONTEXT`
+    stays out.
+  - `trial/phase4/run-seeded.mjs`: the generator (`PHASE4_BUILD`, gate included) gets the same allowlist;
+    the claude CLI calls keep the environment they have today (they sign in through it).
+  - `trial/stepper.mjs` and `trial/acceptance/harness.mjs` are not changed: they copy their own
+    environment, which is now the allowlisted one.
+- Two judge fixes left by ticket 04's review (followups.md, 04 items 1 and 2):
+  - `workflows()` in `trial/phase4/judge.mjs`: when `PHASE4_STEPPER_MJS` refuses (exit 2), the reason
+    takes the first line of its refusal message (for the multi-line `refusing to install: <n> path(s)
+    already exist in <root>:` refusal, that line, not the last path listed under it).
+  - `descendants()` in `trial/phase4/judge.mjs`: a pid whose `/proc/<pid>/stat` read fails with any error
+    (`ENOENT`, `ESRCH`, `EACCES` under `hidepid`, or another) is skipped, never thrown out of the timeout
+    callback that calls it.
+- Tests for these, in the existing files and with the existing fakes (they write only under their own
+  temporary folders):
+  - `src/phase4-judge.test.ts`: the judge started with `GH_TOKEN=x` and `AWS_SECRET_ACCESS_KEY=y` in its
+    environment, on a fake app whose `start` (and `build`, `test` and `typecheck`) scripts record the
+    names in their environment into a file in the app folder, a fake `PHASE4_STEPPER_MJS` that records its
+    environment's names beside its argv, and a fake `STEPPER_PYTHON` (the screenshots run) that does the
+    same: no child sees `GH_TOKEN` or `AWS_SECRET_ACCESS_KEY`; every child sees `PATH`; the app started
+    for screenshots sees `PORT`, and the app the acceptance run starts sees `PORT` and `APP_DIR`. A fake `PHASE4_STEPPER_MJS` that exits 2 with a three-line refusal gives
+    `workflows.reason` holding its first line and not its last.
+  - `src/phase4-seeded.test.ts`: with `GH_TOKEN=x` and `AWS_SECRET_ACCESS_KEY=y` in the runner's
+    environment, the fake generator (`PHASE4_BUILD`) records the names it sees: neither secret is there,
+    `PATH` is; the fake CLI (`PHASE4_CLAUDE`) still sees both, since its environment is unchanged.
+
 ## Not in this ticket
 
 - Running the real trial and writing the report's prose: ticket 06.
@@ -110,12 +145,21 @@ and the new `trial/phase4/judge.mjs` (ticket 04).
 ## Done when
 
 - `npm run build --silent && node --test dist/phase4-driver.test.js` prints `# fail 0`.
+- `npm run build --silent && node --test dist/phase4-judge.test.js dist/phase4-seeded.test.js` prints
+  `# fail 0`, with the new cases above: a fake app script and a fake generator started with `GH_TOKEN=x` and
+  `AWS_SECRET_ACCESS_KEY=y` in the parent's environment do not see either, while `PATH` and the judge's own
+  variables (`PORT`, `APP_DIR`) arrive; the fake CLI still sees its environment; a multi-line refusal gives
+  its first line as the reason.
+- `descendants()` in `trial/phase4/judge.mjs` skips a pid whose `/proc/<pid>/stat` read fails with any
+  error instead of throwing (read in review: the per-pid `catch` has no `throw`).
 - Before the real run, `node trial/phase4/driver.mjs --status` prints `phase4: 0 of 20 cells have a result`
   and exits 1.
 
 ```check
 # The conductor runs this block before review.
 $ npm run build --silent && node --test dist/phase4-driver.test.js
+prints # fail 0
+$ npm run build --silent && node --test dist/phase4-judge.test.js dist/phase4-seeded.test.js
 prints # fail 0
 $ node trial/phase4/driver.mjs --status
 exit 1
@@ -127,5 +171,6 @@ prints phase4: 0 of 20 cells have a result
 - spec.md § Story 5, § Story 6, § Decisions (parallelism, what is committed, report tables), § Interfaces,
   § Edge cases
 - `trial/results/all-runs.json` and `trial/REPORT.md` (the first trial's shape and tone, read-only)
+- spec.md § Interfaces ("Child environment") and § Risks; followups.md, `04-judge-any-app-folder` items 1 to 3
 
 ## Answer
