@@ -1,7 +1,7 @@
 # Run the plain arm in a folder it cannot see out of
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 01
 Test first: yes
 Level: 3
@@ -593,5 +593,22 @@ QUALITY
 3. minor trial/phase4/run-plain.mjs (wrapper): the network namespace is shared, so host loopback services (environment-manager on 127.0.0.1:41131, /process_api on 0.0.0.0:2024, the session proxy) are reachable from inside; § Risks names only public web sources.
 4. minor trial/phase4/run-plain.mjs (isolationPlan, lines 219-227): a CA variable may name any readable host file outside the three roots (e.g. .session_ingress_token); require it to parse as PEM.
 5. minor trial/phase4/run-plain.mjs (makeCell/runCell): only the PHASE4_RUNS root is resolved through symlinks; check realpath(app) lies inside realpath(runs).
+
+REVIEW: FAIL
+
+## Review findings (round 2, single review)
+
+SPEC
+- `npm run build --silent && node --test dist/phase4-plain.test.js` prints `# fail 0`: MET (conductor)
+- `node trial/phase4/run-plain.mjs --probe` prints `isolation: ok`: MET (conductor)
+- `node trial/phase4/run-plain.mjs --smoke` prints `smoke: ok`: MET (conductor; not re-run, paid)
+- scope: OK
+- test first: OK
+
+QUALITY
+1. major trial/phase4/claude.mjs (parseCliJson) and trial/phase4/run-plain.mjs (callCli): an agent that writes a forged result line and then a fragment with no newline makes the CLI's real line unparseable (`x{...}`), so the parser falls back to the forged line and records its cost with costEstimated false (parseCliJson(forged + "\n" + "x" + real + "\n") returns 0.0001, not 0.37). Fix: in the plain callCli, count the call at its per-call cap with costEstimated true whenever the last non-empty stdout line does not parse as an object; add a fake mode `dangling` and assert cap and estimated.
+2. minor trial/phase4/run-plain.mjs (settings): PHASE4_AGENT_MINUTES above ~35791 overflows Node's timer and every run times out at once; refuse it as a usage error.
+3. minor trial/phase4/run-plain.mjs (wrapper, last 3 lines): env and setpriv are looked up through the caller's PATH while still root; call them through the system PATH and pass the caller's PATH to the program.
+4. minor trial/phase4/run-plain.mjs (runCell): console.error(run.reason) prints agent-controlled text raw; replace control characters other than newline before printing.
 
 REVIEW: FAIL
