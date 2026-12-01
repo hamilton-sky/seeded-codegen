@@ -1,0 +1,340 @@
+#!/usr/bin/env node
+// The seeded arm of the phase 4 trial (spec.md Story 3): the model, with no tools and structured output, fills a
+// house-stack ApiSpec for targets/<target>/requests.md (with HOUSE-STACK.md and UI-CONTRACT.md in the prompt), and
+// the generator, `node <PHASE4_BUILD> spec.<n>.json app --ui <target>`, writes the whole app in
+// <PHASE4_RUNS>/seeded/<target>/<model>/app/. Validator messages (exit 2) go back to the model in the same session.
+// When the spec declares hooks or actions, the model is shown each stub the generator wrote and returns the full
+// contents of those files only; the app is generated again, and a gate failure (exit 3) after that goes back to the
+// model too. One budget of 3 retries covers both. targets/<t>/custom/ is never copied in: the model writes its own.
+//
+// usage: node trial/phase4/run-seeded.mjs <target> <model>   (model: haiku | opus)
+// exit:  0 when run.json was written (whatever its status), 2 usage or a refused PHASE4_RUNS, 1 otherwise.
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { basename, dirname, isAbsolute, join, normalize, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { CALL_CAP, MODELS, lastLines, runClaude, spawnGroup } from "./claude.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = resolve(HERE, "..", "..");
+const DEFAULT_RUNS = "/home/claude/trial-phase4";
+const DEFAULT_BUILD = join(REPO, "dist", "backend", "build.js");
+/** One budget for validator messages and gate failures after custom files (spec.md § Decisions, Retry budget). */
+const MAX_RETRIES = 3;
+/** spec.md § Decisions, Limits: 10 minutes per seeded call. */
+const CALL_MINUTES = 10;
+/** The most of the generator's gate output sent back to the model: its head and its tail. */
+const GATE_KEEP = 16_000;
+
+class Usage extends Error {}
+
+const usage = (msg) => { throw new Usage(`${msg}\nusage: node trial/phase4/run-seeded.mjs <target> <model>`); };
+const inside = (p, root) => p === root || p.startsWith(root.endsWith(sep) ? root : root + sep);
+const round = (n, d) => Math.round(n * 10 ** d) / 10 ** d;
+/** Text on the terminal: every control character but newline shown as \xNN. */
+const printable = (t) => String(t).replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`);
+
+/** The real path of p, or of its nearest existing ancestor with the rest appended (p need not exist). */
+function realPathOf(p) {
+  let cur = resolve(p);
+  const rest = [];
+  while (!existsSync(cur)) {
+    const up = dirname(cur);
+    if (up === cur) break;
+    rest.unshift(basename(cur));
+    cur = up;
+  }
+  return join(realpathSync(cur), ...rest);
+}
+
+/** Folders under targets/ holding a target.json and a workflows/ folder (spec.md § Interfaces). */
+function wiredTargets() {
+  const dir = join(REPO, "targets");
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && existsSync(join(dir, d.name, "target.json")) && existsSync(join(dir, d.name, "workflows")))
+    .map((d) => d.name).sort();
+}
+
+// ---------- The schemas ----------
+
+/**
+ * A deep copy of API_SPEC_JSON_SCHEMA whose resource object also allows `hooks` (array of HOOK_NAMES) and `actions`
+ * (array of {name, label?}); validateHouseSpec checks the rest. src/http/spec.ts itself is not changed.
+ */
+function specSchema() {
+  const mod = createRequire(import.meta.url)(join(REPO, "dist", "http", "spec.js"));
+  const schema = JSON.parse(JSON.stringify(mod.API_SPEC_JSON_SCHEMA));
+  const item = schema.properties.resources.items;
+  item.properties.hooks = { type: "array", items: { enum: [...mod.HOOK_NAMES] } };
+  item.properties.actions = {
+    type: "array",
+    items: {
+      type: "object",
+      additionalProperties: false,
+      required: ["name"],
+      properties: { name: { type: "string", pattern: "^[a-z][a-z0-9-]*$" }, label: { type: "string" } },
+    },
+  };
+  return schema;
+}
+
+const FILES_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["files"],
+  properties: {
+    files: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["path", "content"],
+        properties: { path: { type: "string" }, content: { type: "string" } },
+      },
+    },
+  },
+};
+
+// ---------- The prompts ----------
+
+/** The type section of src/http/spec.ts, read at run time: from `export type FieldType` up to `const fieldSchema`. */
+function specTypes() {
+  const file = join(REPO, "src", "http", "spec.ts");
+  const src = readFileSync(file, "utf8");
+  const start = src.indexOf("export type FieldType");
+  const end = src.indexOf("const fieldSchema");
+  if (start < 0 || end <= start) throw new Error(`${file} no longer has "export type FieldType" before "const fieldSchema"`);
+  return src.slice(start, end).trim();
+}
+
+function specPrompt(target) {
+  const read = (...p) => readFileSync(join(REPO, ...p), "utf8").trim();
+  return `You configure a code generator. You fill in one house-stack ApiSpec, and the generator writes the whole app from it: the Express + zod + drizzle server on PGlite with its migrations and tests, and the React + panel-frame-ui UI with its pages. You never write the app's code. The one exception: a resource that declares \`hooks\` or \`actions\` gets a file \`src/server/<name>.custom.ts\`. The generator writes a stub of it, and you are then asked for its full contents. You write nothing else.
+
+A rule the request asks for that the spec cannot express (its fields, refs, operations, filters and counters) belongs in a hook or an action, which you then write in that resource's custom file. Do not leave such a rule out.
+
+The ApiSpec format (TypeScript, from the generator's source):
+\`\`\`ts
+${specTypes()}
+\`\`\`
+
+The two documents below describe the app the generator writes from your spec and how it is checked. You do not build any of it yourself: the resource paths, field names and actions you choose become the routes, labels and page elements they describe.
+
+${read("trial", "phase4", "HOUSE-STACK.md")}
+
+---
+
+${read("trial", "phase4", "UI-CONTRACT.md")}
+
+---
+
+Fill in the ApiSpec for this request:
+
+${read("targets", target, "requests.md")}
+
+Answer with the ApiSpec as your structured output.`;
+}
+
+const retryPrompt = (problems) => `The generator rejected that spec:
+${problems}
+
+Return the corrected ApiSpec, whole, as your structured output.`;
+
+function customPrompt(stubs) {
+  const shown = stubs.map((s) => `### ${s.path}\n\`\`\`ts\n${s.text.trimEnd()}\n\`\`\``).join("\n\n");
+  return `The generator accepted the spec and wrote the app. For the hooks and actions the spec declares, it wrote ${stubs.length === 1 ? "this stub" : "these stubs"}:
+
+${shown}
+
+Return the full contents of ${stubs.length === 1 ? "this file" : "each of these files"} as your structured output, \`{files: [{path, content}]}\`, with \`path\` exactly as above (${stubs.map((s) => s.path).join(", ")}). Implement every hook and action the stub declares so the request's rules hold, keeping its exports and signatures; the modules it imports are generated. Only these paths are written; any other is ignored.`;
+}
+
+const gatePrompt = (output, stubs) => `The app failed the generator's gate with your custom files:
+${output}
+
+Return the corrected full contents of the custom files as your structured output, \`{files: [{path, content}]}\`, with the paths ${stubs.map((s) => s.path).join(", ")}.`;
+
+/** The generator's output for the model: from its GATE FAILED line, at most GATE_KEEP characters (head and tail). */
+function gateOutput(text) {
+  const at = text.indexOf("GATE FAILED");
+  const from = (at >= 0 ? text.slice(at) : text).trim();
+  if (from.length <= GATE_KEEP) return from;
+  return `${from.slice(0, GATE_KEEP / 2)}\n[... ${from.length - GATE_KEEP} characters cut ...]\n${from.slice(-GATE_KEEP / 2)}`;
+}
+
+// ---------- The run ----------
+
+/** A stub path the generator printed: relative, normalised and inside app/; else why not. */
+function stubPathProblem(p, app) {
+  if (!p || isAbsolute(p) || normalize(p) !== p || p.split("/").includes("..")) return `"${p}" is not a plain relative path`;
+  if (!inside(resolve(app, p), app)) return `"${p}" leaves the app folder`;
+  return null;
+}
+
+async function runCell(target, model) {
+  const targets = wiredTargets();
+  if (!targets.includes(target)) usage(`unknown target ${JSON.stringify(target)}: expected one of ${targets.join(", ")}`);
+  if (!Object.hasOwn(MODELS, model)) usage(`unknown model ${JSON.stringify(model)}: expected one of ${Object.keys(MODELS).join(", ")}`);
+  const runs = resolve(process.env.PHASE4_RUNS || DEFAULT_RUNS);
+  const runsReal = realPathOf(runs);
+  const repoReal = realpathSync(REPO);
+  if (inside(runsReal, repoReal)) usage(`refusing PHASE4_RUNS ${runs}: its real path ${runsReal} is inside the repo ${repoReal}`);
+  const buildScript = process.env.PHASE4_BUILD ? resolve(process.env.PHASE4_BUILD) : DEFAULT_BUILD;
+
+  const schema = JSON.stringify(specSchema());
+  const files = JSON.stringify(FILES_SCHEMA);
+  const firstPrompt = specPrompt(target);
+  const modelId = MODELS[model];
+  const cap = CALL_CAP.seeded[model];
+
+  mkdirSync(runs, { recursive: true });
+  const runsNow = realpathSync(runs);
+  const cell = join(runs, "seeded", target, model);
+  // A symlinked seeded/ or <target>/ would have the rmSync below delete outside PHASE4_RUNS.
+  if (!inside(realPathOf(cell), runsNow)) usage(`refusing the cell ${cell}: its real path ${realPathOf(cell)} does not lie inside PHASE4_RUNS (${runsNow})`);
+  rmSync(cell, { recursive: true, force: true });
+  mkdirSync(cell, { recursive: true });
+  const app = join(cell, "app");
+
+  const startedAt = new Date().toISOString();
+  const t0 = Date.now();
+  const run = {
+    arm: "seeded", target, model, modelId, status: "ok", reason: "", seconds: 0, calls: 0, costUsd: 0, costEstimated: false,
+    tokens: { input: 0, output: 0, cacheRead: null, cacheCreation: null }, turns: 0, startedAt, subtype: null, isError: null,
+    retries: 0, app: null, spec: null, custom: [],
+  };
+  const notes = [];
+  let session = null;
+  const end = (status, reason) => ({ status, reason });
+
+  /** One CLI call; null when it answered, else the status and reason that end the run. */
+  async function call(prompt, schemaText) {
+    if (run.calls > 0 && !session) return { done: end("model_error", "the previous call left no session_id to resume") };
+    const args = ["-p", prompt, "--model", modelId, "--output-format", "json", "--max-budget-usd", String(cap), "--tools", "",
+      "--strict-mcp-config", "--json-schema", schemaText];
+    if (session) args.push("--resume", session);
+    run.calls++;
+    const r = await runClaude({ args, cwd: cell, env: process.env, timeoutMs: CALL_MINUTES * 60_000, cap });
+    run.costUsd += r.costUsd;
+    if (r.costEstimated) {
+      run.costEstimated = true; // no recorded cost: counted at the cap, and its tokens and turns at 0
+    } else {
+      run.tokens.input += r.tokens.input;
+      run.tokens.output += r.tokens.output;
+      if (r.tokens.cacheRead !== null) run.tokens.cacheRead = (run.tokens.cacheRead ?? 0) + r.tokens.cacheRead;
+      if (r.tokens.cacheCreation !== null) run.tokens.cacheCreation = (run.tokens.cacheCreation ?? 0) + r.tokens.cacheCreation;
+      run.turns += r.turns;
+    }
+    run.subtype = r.subtype;
+    run.isError = r.isError;
+    if (r.sessionId) session = r.sessionId;
+    const tail = r.stderrTail.trim() ? `; last stderr lines:\n${r.stderrTail}` : "; no stderr";
+    if (r.timedOut) return { done: end("timeout", `call ${run.calls} passed ${CALL_MINUTES} minutes and was killed with its process group`) };
+    if (r.json && r.subtype === "error_max_budget_usd") return { done: end("budget", `call ${run.calls} stopped at its budget cap ($${cap})`) };
+    if (!r.json) return { done: end("model_error", `call ${run.calls}: the CLI printed no JSON (exit ${r.exitCode ?? r.signal ?? r.spawnError})${tail}`) };
+    if (r.isError === true || r.exitCode !== 0) {
+      const result = typeof r.result === "string" && r.result ? `: ${r.result.slice(0, 500)}` : "";
+      return { done: end("model_error", `call ${run.calls}: the CLI reported an error (subtype ${r.subtype}, is_error ${r.isError}, exit ${r.exitCode})${result}${tail}`) };
+    }
+    if (!("structured_output" in r.json)) return { done: end("model_error", `call ${run.calls}: the CLI's JSON has no structured_output`) };
+    return { answer: r.structuredOutput };
+  }
+
+  let generations = 0;
+  /** `node <PHASE4_BUILD> <spec> <app> --ui <target>`, its output kept in build.<n>.log beside the spec. */
+  async function generate(specFile) {
+    const r = await spawnGroup(process.execPath, [buildScript, specFile, app, "--ui", target], { cwd: cell, env: process.env });
+    const output = `${r.stdout}${r.stderr}`;
+    writeFileSync(join(cell, `build.${generations++}.log`), output);
+    const stubs = r.stdout.split("\n").map((l) => /^wrote stub: (.+)$/.exec(l.trimEnd())?.[1]).filter(Boolean);
+    const problems = output.split("\n").filter((l) => l.startsWith("- ")).join("\n");
+    const how = r.spawnError ?? (r.exitCode === null ? `killed by ${r.signal}` : `exit ${r.exitCode}`);
+    return { code: r.exitCode, how, output, stubs, problems };
+  }
+  const failed = (b) => `the generator failed (${b.how}):\n${lastLines(b.output.trim() || "(no output)", 20)}`;
+
+  let outcome = null;
+  let stubs = [];
+  // The spec: one call, then the validator's messages back, under the shared retry budget.
+  let prompt = firstPrompt;
+  for (let n = 0; !outcome; n++) {
+    const c = await call(prompt, schema);
+    if (c.done) { outcome = c.done; break; }
+    const specFile = join(cell, `spec.${n}.json`);
+    writeFileSync(specFile, JSON.stringify(c.answer, null, 2) + "\n");
+    run.spec = specFile;
+    const b = await generate(specFile);
+    if (b.code === 2) {
+      const problems = b.problems || b.output.trim();
+      if (run.retries >= MAX_RETRIES) { outcome = end("spec_invalid", `the spec was still invalid after ${MAX_RETRIES} retries:\n${problems}`); break; }
+      run.retries++;
+      prompt = retryPrompt(problems);
+      continue;
+    }
+    if (b.code !== 0) { outcome = end("gate_failed", failed(b)); break; }
+    for (const p of b.stubs) {
+      const problem = stubPathProblem(p, app);
+      if (problem) { notes.push(`stub ${problem}; not offered to the model`); continue; }
+      stubs.push({ path: p, text: readFileSync(join(app, p), "utf8") });
+    }
+    break;
+  }
+
+  // The custom files: the stubs to the model, its files written over them, the app generated again.
+  if (!outcome && stubs.length) {
+    run.custom = stubs.map((s) => ({ path: s.path, written: false }));
+    prompt = customPrompt(stubs);
+    for (;;) {
+      const c = await call(prompt, files);
+      if (c.done) { outcome = c.done; break; }
+      const given = c.answer && typeof c.answer === "object" && Array.isArray(c.answer.files) ? c.answer.files : null;
+      if (!given) { outcome = end("model_error", `call ${run.calls}: the custom-file answer has no files array`); break; }
+      const seen = new Set();
+      for (const f of given) {
+        const path = f && typeof f.path === "string" ? f.path : JSON.stringify(f?.path ?? null);
+        const entry = run.custom.find((e) => e.path === path);
+        if (!entry) { notes.push(`not written: ${path} is not a stub the generator wrote`); continue; }
+        if (typeof f.content !== "string") { notes.push(`not written: ${path} came without string content`); continue; }
+        if (seen.has(path)) notes.push(`${path} was given twice in one answer; the last was written`);
+        seen.add(path);
+        writeFileSync(join(app, path), f.content);
+        entry.written = true;
+      }
+      const b = await generate(run.spec);
+      if (b.code === 0) break;
+      if (b.code === 3 && run.custom.some((e) => e.written)) {
+        if (run.retries >= MAX_RETRIES) { outcome = end("custom_failed", `the gate still failed after ${MAX_RETRIES} retries: ${failed(b)}`); break; }
+        run.retries++;
+        prompt = gatePrompt(gateOutput(b.output), stubs);
+        continue;
+      }
+      outcome = end("gate_failed", failed(b));
+      break;
+    }
+  }
+
+  outcome ??= end("ok", "");
+  run.status = outcome.status;
+  run.reason = [outcome.reason, ...notes].filter(Boolean).join("\n");
+  run.app = existsSync(app) ? app : null;
+  run.costUsd = round(run.costUsd, 10);
+  run.seconds = round((Date.now() - t0) / 1000, 1);
+  writeFileSync(join(cell, "run.json"), JSON.stringify(run, null, 2) + "\n");
+  if (run.reason) console.error(printable(run.reason));
+  console.log(`seeded ${target} ${model}: ${run.status} retries=${run.retries} cost=${run.costUsd} seconds=${run.seconds}`);
+  return 0;
+}
+
+async function main(argv) {
+  if (argv.length !== 2 || argv.some((a) => a.startsWith("-"))) usage(`expected <target> <model>, got ${JSON.stringify(argv)}`);
+  return runCell(argv[0], argv[1]);
+}
+
+main(process.argv.slice(2)).then(
+  (code) => { process.exitCode = code; },
+  (e) => {
+    if (e instanceof Usage) { console.error(e.message); process.exitCode = 2; return; }
+    console.error(`run-seeded: ${e instanceof Error ? e.stack : e}`);
+    process.exitCode = 1;
+  },
+);

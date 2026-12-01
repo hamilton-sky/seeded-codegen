@@ -177,3 +177,4 @@ Facts the plan relies on, read from the repository, the stepper checkout and thi
 ## Open questions
 
 - None. Spend is settled by the brief (below).
+- 03 — run-seeded.mjs: the spec by structured output (API_SPEC_JSON_SCHEMA + hooks/actions), validator lines back with --resume, then the stubs the build wrote to the model as {files:[{path,content}]}, only stub paths written; one budget of 3 retries; run.json spec is an absolute path, custom [{path, written}], build.<n>.log kept per generation.
