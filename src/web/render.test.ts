@@ -192,9 +192,15 @@ test("main.tsx: the shell with one nav link per resource and the theme select in
     "<DashboardShell",
     `brand="blog"`,
     `import "panel-frame-ui/styles.css";`,
+    `import "./runtime/theme.css";`,
   ]) {
     assert.ok(text.includes(part), `${part} in:\n${text}`);
   }
+});
+
+test("dark theme: the app ships dark values for panel-frame-ui's tokens, keyed on data-theme", () => {
+  const css = file(renderWeb(load("blog"), "blog"), "src/web/runtime/theme.css");
+  assert.match(css, /:root\[data-theme="dark"\]\s*\{[^}]*--pf-background:[^}]*--pf-surface:[^}]*--pf-text:/s);
 });
 
 test("navigation: a resource without a list page gets no nav link, in main.tsx and the component test", () => {

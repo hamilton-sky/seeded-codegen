@@ -134,6 +134,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { DashboardShell, ThemeProvider, ThemeSelect, useTheme } from "panel-frame-ui";
 import "panel-frame-ui/styles.css";
+import "./runtime/theme.css";
 import { RESOURCES } from "./routes.tsx";
 import { homeUrl } from "./runtime/config.ts";
 import { Link } from "./runtime/navigation.tsx";
@@ -392,7 +393,7 @@ export function renderWeb(model: ApiModel, name: string): Map<string, string> {
   files.set("test/ui-components.test.ts", componentTest(model, name));
   for (const [path, text] of renderStepperSite(model, name)) files.set(path, text);
   for (const [from, to] of RUNTIME_FOLDERS) {
-    for (const f of readdirSync(join(RUNTIME_DIR, from)).filter((n) => n.endsWith(".ts") || n.endsWith(".tsx")).sort()) {
+    for (const f of readdirSync(join(RUNTIME_DIR, from)).filter((n) => n.endsWith(".ts") || n.endsWith(".tsx") || n.endsWith(".css")).sort()) {
       const path = `${to}/${f}`;
       if (files.has(path)) throw new Error(`web-runtime/${from}/${f} would overwrite the generated ${path}`);
       files.set(path, readFileSync(join(RUNTIME_DIR, from, f), "utf8"));
