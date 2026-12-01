@@ -6,3 +6,10 @@ What the run left for later: minor findings of passing reviews, the findings a l
 
 - 1. minor src/backend/build.ts: stub write checks existsSync then writes with flag wx; a dangling symlink or a race makes the write throw a raw stack trace. Catch EEXIST and skip or report it. (single review)
 - 2. minor src/backend/render-express.ts: beforeUpdate checks the loaded row, then the write runs separately with no transaction; say so in the beforeUpdate stub comment. (single review)
+
+## 03-safe-regeneration (left for later)
+
+- 1. minor src/backend/regen.ts (applyRegen final writeManifest): outside the try/catch; if it throws (e.g. EEXIST from a leftover temp file) files are written but the manifest is not, the message does not say so, and the next run refuses the new files. Move it inside the recovery path and remove the temp file on a failed rename. (single review)
+- 2. minor src/backend/regen.ts (put): writeFileSync writes through a hard link; refuse nlink > 1 or write temp + rename. (single review)
+- 3. minor src/backend/regen.ts (customFilesOnDisk): readdir errors other than ENOENT/ENOTDIR escape as a raw stack trace; return a refusal or catch in build.ts. (single review)
+- 4. minor src/backend/regen.ts (applyRegen): reads .codegen-keep a second time; carry the keep set from planRegen in the plan. (single review)
