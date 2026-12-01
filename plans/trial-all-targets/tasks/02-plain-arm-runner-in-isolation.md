@@ -1,7 +1,7 @@
 # Run the plain arm in a folder it cannot see out of
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 01
 Test first: yes
 Level: 3
@@ -497,5 +497,23 @@ QUALITY
 3. major trial/phase4/run-plain.mjs (isolationPlan, lines 171-187): PHASE4_SIGN_IN_FILE (not in spec) puts any readable host file inside; the probe treats restored files as kept. Same for the CA variables. Fix: refuse a sign-in or CA file inside the repo, the stepper checkout or PHASE4_RUNS, and require the sign-in file to be named .oauth_token (or drop the variable).
 4. major plans/trial-all-targets/spec.md: not updated for the user's answer (handled by the conductor's plan repair, not the builder).
 5. minor trial/phase4/run-plain.mjs (callCli/parseCliJson): the agent, as the same uid as PID 1, could likely write a fake JSON line to /proc/1/fd/1 and forge cost/tokens; fix with a non-root uid for the CLI (finding 1) or treat a non-zero exit or signal as costEstimated at the cap.
+
+REVIEW: FAIL
+
+## Review findings (round 1, single review)
+
+SPEC
+- `npm run build --silent && node --test dist/phase4-plain.test.js` prints `# fail 0`: MET (conductor)
+- `node trial/phase4/run-plain.mjs --probe` prints `isolation: ok`: MET (conductor)
+- `node trial/phase4/run-plain.mjs --smoke` prints `smoke: ok`: MET (conductor; not re-run, paid)
+- scope: OK
+- test first: OK
+
+QUALITY
+1. major trial/phase4/claude.mjs (spawnGroup, lines 28 and 65): stdout keeps its first 256 MiB and drops the rest, so an agent writing to the CLI's stdout via /proc/<pid>/fd/1 can fill it and then append a forged result line; the CLI's own last line is thrown away and the forged total_cost_usd is recorded with costEstimated false, understating spend against the $25 limit. Fix: keep a rolling tail of stdout (as stderr does), or count a call whose stdout was cut at its cap with costEstimated true; add a test past the limit.
+2. minor plans/trial-all-targets/spec.md § Risks: the CLI runs as the agent's uid and is likely dumpable (ptrace or /proc/1/mem), which is more than the exit-instant race the risk names; dominated by the accepted .oauth_token exposure. Name it in § Risks, or exec the CLI from an execute-only copy.
+3. minor trial/phase4/run-plain.mjs (wrapper): the network namespace is shared, so host loopback services (environment-manager on 127.0.0.1:41131, /process_api on 0.0.0.0:2024, the session proxy) are reachable from inside; § Risks names only public web sources.
+4. minor trial/phase4/run-plain.mjs (isolationPlan, lines 219-227): a CA variable may name any readable host file outside the three roots (e.g. .session_ingress_token); require it to parse as PEM.
+5. minor trial/phase4/run-plain.mjs (makeCell/runCell): only the PHASE4_RUNS root is resolved through symlinks; check realpath(app) lies inside realpath(runs).
 
 REVIEW: FAIL
