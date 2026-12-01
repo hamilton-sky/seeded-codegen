@@ -266,3 +266,52 @@ test("sample numbers stay within min and max, integers are whole, unique strings
     ["new", "new-invalid"],
   );
 });
+
+/** A spec like the escape-hatches desk: Task with three custom actions (one labelled), Memo with none. */
+function actionsSpec(): ApiSpec {
+  return {
+    resources: [
+      {
+        name: "Task",
+        path: "tasks",
+        fields: [{ name: "title", type: "string" }, { name: "done", type: "boolean", default: false }],
+        refs: [],
+        operations: ["create", "list", "get", "update", "delete"],
+        filters: [],
+        counters: [],
+        actions: [{ name: "mark-done" }, { name: "reopen", label: "Open again" }, { name: "slow-touch" }],
+      },
+      { name: "Memo", path: "memos", fields: [{ name: "body", type: "string" }], refs: [], operations: ["create", "list", "get", "delete"], filters: [], counters: [] },
+    ],
+  };
+}
+
+test("custom actions: the page config lists them with their label (default: the name split and capitalised)", () => {
+  const files = renderWeb(buildApiModel(actionsSpec()), "desk");
+  has(
+    file(files, "src/web/task.tsx"),
+    `  actions: [{ name: "mark-done", label: "Mark done" }, { name: "reopen", label: "Open again" }, { name: "slow-touch", label: "Slow touch" }],`,
+  );
+  hasNot(file(files, "src/web/memo.tsx"), "actions:");
+});
+
+test("custom actions: a resource without them has no actions key in its page config", () => {
+  for (const name of EXAMPLES) {
+    const files = renderWeb(load(name), "app");
+    for (const [path, text] of files) if (/^src\/web\/[^/]+\.tsx$/.test(path)) hasNot(text, "actions:");
+  }
+});
+
+test("custom actions: the runtime detail page has one header button per action, POSTing {} inside act", () => {
+  const runtime = readFileSync(join(__dirname, "..", "..", "web-runtime", "web", "detail-page.tsx"), "utf8");
+  has(
+    runtime,
+    "resource.actions ?? []",
+    "data-testid={`${p}-action-${a.name}`}",
+    "resource.api.counter(id, a.name, {})",
+  );
+  assert.match(runtime, /<Button data-testid=\{`\$\{p\}-action-\$\{a\.name\}`\} disabled=\{busy\}/, "the button is disabled while busy");
+  assert.match(runtime, /act\(async \(\) => \{\s*const updated = await resource\.api\.counter\(id, a\.name, \{\}\);\s*setLoad\(\{ status: "ok", row: updated \}\);/, "inside act, showing the returned row");
+  const config = readFileSync(join(__dirname, "..", "..", "web-runtime", "web", "config.ts"), "utf8");
+  has(config, "export type ActionConfig = { name: string; label: string };", "actions?: ActionConfig[];");
+});

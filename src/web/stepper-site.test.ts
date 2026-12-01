@@ -17,7 +17,7 @@ const EXAMPLES: [string, string][] = [
   ["blog", "blog"],
 ];
 
-const ACTIONS = ["open_list", "create", "edit", "open_detail", "assert_detail", "delete", "counter", "assert_row"];
+const ACTIONS = ["open_list", "create", "edit", "open_detail", "assert_detail", "delete", "counter", "assert_row", "action"];
 
 function load(name: string): ApiModel {
   const spec = JSON.parse(readFileSync(join(examples, `${name}.spec.json`), "utf8")) as ApiSpec;
@@ -153,7 +153,8 @@ for (const [example, name] of EXAMPLES) {
     const workflow = JSON.parse(file(files, `${site}/workflows/${name}_smoke.json`)) as { steps: unknown[] };
     const all = steps(workflow.steps);
     assert.ok(all.length > 0, "the smoke workflow has steps");
-    const allowed = new Set(ACTIONS.map((a) => `${name}_${a}`));
+    // Custom actions stay out of the smoke workflow: a stub action answers 501 (spec.md § Scope).
+    const allowed = new Set(ACTIONS.filter((a) => a !== "action").map((a) => `${name}_${a}`));
     for (const s of all) assert.ok(allowed.has(String(s.action)), `generated action: ${String(s.action)}`);
     for (const k of ["css", "xpath", "selector", "selectors", "element", "when"]) assert.ok(!keys(workflow).includes(k), `no ${k} in the smoke workflow`);
     const resourceOf = (s: Record<string, unknown>): string => String((s.extra as Record<string, unknown>).resource);
@@ -198,4 +199,87 @@ test("inventory: the smoke workflow adjusts the counter once and never edits the
   for (const s of workflow.steps.filter((x) => x.action === "inventory_edit")) {
     assert.ok(!("sku" in ((s.extra as Record<string, unknown>).values as object)), "sku is immutable");
   }
+});
+
+/** The escape-hatches desk spec: Task with three custom actions (one labelled), Memo with none. */
+function deskModel(): ApiModel {
+  const spec: ApiSpec = {
+    resources: [
+      {
+        name: "Task",
+        path: "tasks",
+        fields: [{ name: "title", type: "string" }, { name: "done", type: "boolean", default: false }],
+        refs: [],
+        operations: ["create", "list", "get", "update", "delete"],
+        filters: [],
+        counters: [],
+        actions: [{ name: "mark-done" }, { name: "reopen", label: "Open again" }, { name: "slow-touch" }],
+      },
+      { name: "Memo", path: "memos", fields: [{ name: "body", type: "string" }], refs: [], operations: ["create", "list", "get", "delete"], filters: [], counters: [] },
+    ],
+  };
+  assert.deepEqual(validateApiSpec(spec), []);
+  return buildApiModel(spec);
+}
+
+test("custom actions: the detail page POM has one button Locator per action and an ACTIONS tuple, the RESOURCE its actions", () => {
+  const files = renderWeb(deskModel(), "desk");
+  const task = file(files, "stepper-site/poms/desk/pages/task_page.py");
+  assert.match(task, /^from poms\.desk\.pages\.base_page import Action, DetailPage, /m);
+  const calls = locatorCalls(task);
+  for (const [n, labelText] of [["mark-done", "Mark done"], ["reopen", "Open again"], ["slow-touch", "Slow touch"]] as const) {
+    const call = calls.find((c) => c.includes(`[data-testid='tasks-action-${n}']`));
+    assert.ok(call, `a Locator for the ${n} button: ${task}`);
+    assert.match(call, new RegExp(`role="button",\\s+name="${labelText}",\\s+css="\\[data-testid='tasks-action-${n}'\\]",\\s+description="the ${labelText} button on a task's page"`));
+  }
+  assert.ok(task.includes(`        ACTION_MARK_DONE = Locator(`), task);
+  assert.ok(
+    task.includes(
+      [
+        `    ACTIONS = (`,
+        `        Action("mark-done", "Mark done", Locators.ACTION_MARK_DONE),`,
+        `        Action("reopen", "Open again", Locators.ACTION_REOPEN),`,
+        `        Action("slow-touch", "Slow touch", Locators.ACTION_SLOW_TOUCH),`,
+        `    )`,
+      ].join("\n"),
+    ),
+    task,
+  );
+  assert.ok(task.includes(`    actions=TaskDetailPage.ACTIONS,\n)`), task);
+  const memo = file(files, "stepper-site/poms/desk/pages/memo_page.py");
+  for (const part of ["Action", "ACTIONS", "actions=", "-action-"]) assert.ok(!memo.includes(part), `memo_page.py has no ${part}`);
+});
+
+test("custom actions: base_page.py has an Action descriptor, Resource.actions and DetailPage.click_action returning _interact", () => {
+  const base = file(renderWeb(deskModel(), "desk"), "stepper-site/poms/desk/pages/base_page.py");
+  assert.match(base, /@dataclass\(frozen=True\)\nclass Action:\n(?:.*\n)*?    name: str\n(?:.*\n)*?    label: str\n(?:.*\n)*?    button: Locator\n/);
+  assert.match(base, /class Resource:\n(?:.*\n)*?    actions: tuple = \(\)\n/);
+  assert.match(base, /class DetailPage\(BasePage\):[\s\S]*    ACTIONS: tuple = \(\)/);
+  const method = /    async def click_action\(self, action: Action\) -> bool:\n([\s\S]*?)\n\n/.exec(base);
+  assert.ok(method, "DetailPage.click_action(self, action: Action) -> bool");
+  assert.equal((method[1]!.match(/self\._interact\(/g) ?? []).length, 1, "one _interact");
+  assert.match(method[1]!, /return await self\._interact\(action\.button, "click"\)/);
+});
+
+test("custom actions: <app>_action validates its input, uses click_action and names the action and the POM method", () => {
+  const files = renderWeb(deskModel(), "desk");
+  const glue = file(files, "stepper-site/stepper/sites/desk/pages/resource_actions.py");
+  const start = glue.indexOf("class CustomAction(GlueAction):");
+  assert.ok(start !== -1, "a CustomAction glue class");
+  const next = glue.indexOf("\n    class ", start + 1);
+  const body = glue.slice(start, next === -1 ? glue.indexOf("@classmethod", start) : next);
+  for (const part of [
+    `action_name = "desk_action"`,
+    "known actions",
+    "exactly one of extra.values or extra.expect_error",
+    "await pom.open_row(row_id)",
+    "await pom.click_action(",
+    "DetailPage.click_action() did not act",
+    "await pom.wait_for_values(",
+    "await pom.alert_text()",
+    "self._build_pom(resource.detail_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)",
+  ]) {
+    assert.ok(body.includes(part), `CustomAction has ${JSON.stringify(part)}:\n${body}`);
+  }
+  assert.match(glue, /cls\.CustomAction\(\),/, "registered");
 });
