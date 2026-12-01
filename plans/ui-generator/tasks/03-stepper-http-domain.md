@@ -7,7 +7,7 @@ Test first: yes
 Level: 3
 Builder: backend
 Acceptance: npm run build --silent && node --test plans/ui-generator/acceptance/story_3_check_the_api_from_a_stepper_workflow.test.mjs
-Touches: stepper-ext/, trial/stepper.mjs
+Touches: stepper-ext/, trial/stepper.mjs, src/stepper-ext.test.ts
 
 Two new parts, both outside the generator (spec.md § Story 3, § Interfaces). Level 3: `trial/stepper.mjs`
 writes into and deletes from another repository's working tree (Sensitive), and the domain sends requests
