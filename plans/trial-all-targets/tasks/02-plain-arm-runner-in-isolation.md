@@ -1,7 +1,7 @@
 # Run the plain arm in a folder it cannot see out of
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01
 Test first: yes
 Level: 3
@@ -147,6 +147,104 @@ needs the claude CLI signed in, a model and the network
 - `trial/run-plain.sh`, `trial/run-seeded.mjs` (CLI flags and JSON fields, read-only)
 
 ## Answer
+
+**Round 2 fixes** (auto, from 6dd0f61, after review round 2 and the plan repair in 6dd0f61; failing test 7ef7085).
+
+- **Built:**
+  - `trial/phase4/run-plain.mjs`. The wrapper no longer hides folders under tmpfs mounts. It builds a new root on a
+    tmpfs staged over the old root's `/tmp`, then makes that root read-only, runs `pivot_root . .` and detaches the
+    old root with `umount -l .`. The new root holds:
+    - the system folders `/usr`, `/etc` and `/opt`, each bound with `mount --rbind -o ro=recursive`, so
+      `/opt/claude-code`, `/opt/rclone` and `/opt/env-runner` are read-only too;
+    - `/bin`, `/sbin`, `/lib` and `/lib64` made again as the same symlinks;
+    - `/dev`, bound read-only and not recursively, with `/dev/pts` bound read-only and a fresh tmpfs at `/dev/shm`;
+    - a read-only `/proc`;
+    - fresh tmpfs at `/tmp`, `/var/tmp`, `/run` and `HOME`, each chowned to 65534;
+    - the credentials copy, and the CA and sign-in files written back and chowned to 65534;
+    - the CLI and `app/` bound back, with `chown -R 65534:65534` on `app/`.
+
+    The CLI and the probe then run under `setpriv --reuid 65534 --regid 65534 --clear-groups --bounding-set=-all
+    --inh-caps=-all --no-new-privs`. The wrapper's own commands use `PATH=/usr/sbin:/usr/bin:/sbin:/bin`, and the
+    CLI gets its own `PATH` back.
+  - The isolation plan now refuses some sign-in and CA files: a sign-in file not named `.oauth_token` (checked on the
+    named path and on the real path), and a sign-in or CA file whose named or real path lies in the repo, `STEPPER_DIR`
+    or the `PHASE4_RUNS` root. The run is then `isolation_unavailable`, with a `reason` that names the file and the
+    rule. `--probe` exits 1 naming it.
+  - The probe now walks `/` from the inside. It fails on any entry that is neither kept nor on the way to something
+    kept, and the fresh tmpfs folders may hold only the way to `app/`, the CLI or a put-back file. That one walk
+    replaces the three earlier ones (HOME, `PHASE4_RUNS`, hidden folders). The probe also fails on:
+    - a non-empty `/dev/shm`;
+    - any `rw` mount other than `app/`, `/tmp`, `/var/tmp`, `/run`, `/dev/shm` and `HOME`, or one of those that is
+      missing or not `rw`;
+    - a `/` that is not `ro`;
+    - a file it could create in `/`, `/usr`, `/etc` or `/opt`, or an append it could open on the CLI;
+    - a write to `/var/tmp` or `/dev/shm` that fails, or that the runner finds on the host afterwards;
+    - `Uid` or `Gid` other than 65534, or any supplementary group.
+
+    The host-side forbidden list now also takes in the host's top-level entries and those of `/var`, `/run` and
+    `/dev/shm`, with markers in `/tmp`, `/var/tmp` and `/dev/shm`.
+  - `callCli` applies the cost rule of spec.md § Interfaces, "Cost of a run". A timeout, a signal, or a non-zero exit
+    other than exit 1 with `error_max_budget_usd` counts at the per-call cap, with `costEstimated: true`. Tokens and
+    turns are still read from the JSON. `--smoke` gets the same rule.
+  - `src/phase4-plain.test.ts`: 30 tests, up from 20. The fake now records mount options, `Uid`/`Gid`/`Groups`,
+    writes to `/`, `/usr`, `/etc`, `/opt` and its own file, and writes to `/var/tmp`, `/dev/shm` and `/run`. It has
+    three new modes: `exit2`, `forged` and `jsonhang`. New tests:
+    - the root allowlist (`/`, `/var`, `/var/tmp`, `/run`, `/dev/shm`, `/home`);
+    - read-only everywhere else, uid 65534, and `app/` on the host owned by 65534;
+    - a success JSON with exit 2, a forged earlier line, and a JSON printed before a timeout kill;
+    - the refusals: a bad name, inside `PHASE4_RUNS`, inside `STEPPER_DIR`, a symlink into the repo, and `--probe`
+      exiting 1.
+
+    The `is_error` test now expects the cap (spec change). The tmpfs list in test 4 now names `/tmp`, `/var/tmp`,
+    `/run`, `/dev/shm` and `HOME`. All 11 changed or new tests failed against the old runner at 7ef7085. Test 27
+    failed only because its reason did not name the file.
+  - `trial/phase4/claude.mjs`: unchanged.
+- **Proof** (each run fresh, after the last edit):
+  - Done when 1: `npm run build --silent && node --test dist/phase4-plain.test.js` gave `# tests 30`, `# pass 30`,
+    `# fail 0`, exit 0.
+  - Done when 2: `node trial/phase4/run-plain.mjs --probe` printed `isolation: ok` and exited 0. That used this host's
+    environment: `HOME=/root`, the CA bundle in `HOME`, the default `.oauth_token`, and the TLS request through the
+    proxy.
+  - Done when 3: `node trial/phase4/run-plain.mjs --smoke` printed `smoke: ok cost=0.00088038` and exited 0. That was
+    the one approved re-run, and it shows the CLI signs in and writes as uid 65534 in the read-only allowlist root
+    with a fresh `/run`. `/home/claude/trial-phase4` still does not exist.
+  - Acceptance: `story_2_run_the_plain_arm_in_isolation.test.mjs` gave `# pass 14`, `# fail 0`. In
+    `edge_cases.test.mjs`, every plain-runner case passes. The 22 failures there come from `run-seeded.mjs`, the
+    judge and the driver (tickets 03 to 05). A direct check of the plain halves of the `iserror` and `budget` edge
+    cases gave `model_error 1 true` and `budget 1.01 false`.
+- **Decisions:**
+  - I used `pivot_root` rather than `chroot`. After `umount -l` the old root is gone from the namespace, not just out
+    of view, so neither `/proc/1/root` nor a stray descriptor can lead back to it. The stage is a tmpfs over the old
+    `/tmp`. It needs no folder of its own, and it leaves with the old root.
+  - `/dev` is bound non-recursively, and only `/dev/pts` is bound back. On this host, `--rbind -o ro=recursive /dev`
+    left the stacked `/dev/shm` and `/dev/pts` read-write. A non-recursive bind also leaves out any other submount a
+    host may have. A pty still opens as uid 65534, which I checked in a throwaway namespace.
+  - `/proc` is mounted `ro`, so the tree really is read-only outside the writable set. node, a pty and
+    `claude --version` all worked that way as uid 65534 in a throwaway namespace, and so did the real `--smoke`.
+  - CA copies are mode 644 and owned by 65534. The sign-in copy is 600 in folders of mode 700, all owned by 65534,
+    and it is made before any other put-back, so 65534 can always traverse the folders on its way.
+  - The refusal also looks at the named path, not only the real path. A symlink inside `PHASE4_RUNS` would otherwise
+    put a file into the cell's chain.
+  - `HOME` is normalised with `resolve()`, and refused when it lies in a system folder. A tmpfs cannot be mounted
+    inside a read-only bind.
+- **Shortcuts taken:**
+  - `forbiddenPaths` still samples at most 200 entries per host folder. The walk from `/` is the complete check;
+    the sample is a second look.
+  - I did not mutation-test the probe against a deliberately weakened wrapper (see learnings: the classifier denies
+    it). The unit tests read the mounts, ids and writes from a fake CLI instead.
+- **Review fixes:**
+  - 1 (blocker, root rw and uid 0): fixed as described above. Tests 24 and 25 hold it, and the probe now fails on
+    any such write or `rw` mount.
+  - 2 (major, a hide list): fixed. The root is an allowlist, test 24 lists it, and the probe walks it.
+  - 3 (major, `PHASE4_SIGN_IN_FILE` and CA files): fixed as spec.md's "What is refused" says. Tests 26 to 30 hold
+    it.
+  - 4 (spec): done by the conductor in 6dd0f61, as the prompt said, so nothing here.
+  - 5 (minor, a forged result line): the CLI now runs as uid 65534. The runner reads the last line that parses, and
+    applies the cap rule for a non-zero exit or a signal. Tests 14 to 17 hold it.
+- **For later tickets:** a plain `app/` on the host belongs to uid 65534 after a run. The judge (04) runs as root, so
+  it can read and build there, and `npm run build` in it as root works. Do not run the judge as a different
+  unprivileged uid. 05 and 06: a plain `model_error` with a non-zero exit is now `costEstimated: true` at the cap,
+  even when the CLI printed a cost.
 
 **Round 1 fixes** (auto, from fd34569, after the floor guard's send-back).
 

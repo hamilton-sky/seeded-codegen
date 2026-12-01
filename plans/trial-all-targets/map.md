@@ -170,6 +170,7 @@ Facts the plan relies on, read from the repository, the stepper checkout and thi
 - 01 — HOUSE-STACK.md and UI-CONTRACT.md written; src/phase4-docs.test.ts reads every testid (render-stepper.ts testid(), stepper-site data-testid and the `{p}-row-` prefix) and requires its own row in the contract's testid table, and checks PACKAGE and the --ui package.json versions/scripts and the target-specific rule at test time.
 - 02 — run-plain.mjs runs the claude CLI in an unshare mount+pid namespace (tmpfs over /home/claude, /tmp, /mnt, PHASE4_RUNS, repo, stepper, a fresh HOME; app/ and the CLI bound back; setpriv drops all caps) after an in-wrapper probe; the CLI signs in from a copy of ~/.claude/.credentials.json plus /home/claude/.claude/remote/.oauth_token put back read-only at its path (the user's answer A2; .session_ingress_token stays out); PHASE4_SIGN_IN_FILE (runner-only) points tests at a dummy.
 - 02 — round 1: the fake CLI in src/phase4-plain.test.ts records each error it meets in seen.json's `errors` map instead of swallowing it (floor guard's empty-catch findings).
+- 02 — round 2: the wrapper builds an allowlist root (system folders rbind ro=recursive, /dev ro with fresh /dev/shm, ro /proc, fresh tmpfs at /tmp, /var/tmp, /run and HOME), makes it read-only, pivot_roots into it and runs the CLI as uid/gid 65534; sign-in/CA files in the repo, STEPPER_DIR or PHASE4_RUNS, or a sign-in not named .oauth_token, are isolation_unavailable; a plain non-zero exit (not the budget stop) or a signal counts at the cap.
 
 ## Open questions
 
