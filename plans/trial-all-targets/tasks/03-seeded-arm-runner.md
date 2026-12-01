@@ -1,7 +1,7 @@
 # Run the seeded arm: a house-stack spec, its custom files, and the generator
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 01, 02
 Test first: yes
 Level: 3
@@ -121,3 +121,21 @@ Work started at 87b5731660b8f24ffefc6808b8ab437a3b77d306; the test-only commit i
 
 - 05: `run.json` `spec` is an absolute path, `custom` is `[{path, written}]`, and `retries` is always a number. Each cell folder also holds `spec.<n>.json` and `build.<n>.log`, which are good seeded artifacts.
 - 05/06: one real haiku todo cell cost about $0.02 and took 82 s, most of it npm install and the gate. The model may declare hooks even where the reference spec has none, so expect custom-file calls on every target, not only inventory.
+
+## Review findings (round 1, single review)
+
+SPEC
+- `npm run build --silent && node --test dist/phase4-seeded.test.js` prints `# fail 0`: MET (conductor)
+- `PHASE4_RUNS=/tmp/phase4-check-03 node trial/phase4/run-seeded.mjs todo haiku` prints `seeded todo haiku: ok`: MET (conductor)
+- scope: OK
+- test first: OK
+
+QUALITY
+1. major trial/phase4/run-seeded.mjs generate() (line 246): the generator runs with no time limit; spawnGroup is called without timeoutMs. The gate's node --test imports the model's *.custom.ts, so a hook that never resolves (or a stalled npm install) hangs the run forever, no run.json is written and the driver's reserve stays held. Reproduced with a fake generator that hangs on its second run. Fix: pass a generous timeoutMs (a constant like CALL_MINUTES; a real run took ~80 s); when timedOut end as gate_failed with a reason naming the limit; add a test with a fake PHASE4_BUILD that never exits.
+2. minor trial/phase4/run-seeded.mjs:278: readFileSync(join(app, p)) on a stub the generator printed but did not leave throws out of runCell; the run exits 1 with no run.json after money was spent. Record a note and skip that stub, as for a bad path.
+3. minor plans/trial-all-targets/spec.md § Risks: the gate runs the model's custom code unconfined and its output goes back to the model in the next prompt; the Risks section does not name this. Record it in followups.md (spec.md is not this ticket's file).
+4. minor plans/trial-all-targets/map.md: the 03 entry was appended under "## Open questions" after "- None." instead of with the 01/02 entries. Move it.
+
+LEVEL: 3
+
+REVIEW: FAIL
