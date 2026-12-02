@@ -14,7 +14,7 @@ import { dirname, join } from "node:path";
 
 const repo = join(__dirname, "..");
 const script = join(repo, "trial", "phase4", "run-plain.mjs");
-const tarballName = "panel-frame-ui-0.2.5-e7c7820.tgz";
+const tarballName = "panel-frame-ui-0.2.5-2bf131c.tgz";
 const tarball = join(repo, "vendor", "panel-frame-ui", tarballName);
 const stepperDir = "/home/claude/playwright-stepper-framework";
 const LONG = { timeout: 5 * 60 * 1000 };

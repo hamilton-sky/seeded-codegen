@@ -1,6 +1,6 @@
 // Which page the current URL shows: the router's match, limited to the pages the resource's operations allow.
 // `/ui/` shows the first resource's list. Copied as is into every --ui app (src/web/runtime/pages.tsx).
-import { EmptyState } from "panel-frame-ui";
+import { EmptyState } from "../ui/index.tsx";
 import type { ResourceConfig } from "./config.ts";
 import { DetailPage } from "./detail-page.tsx";
 import { FormPage } from "./form-page.tsx";

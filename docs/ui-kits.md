@@ -1,0 +1,86 @@
+# UI kits, themes and motion
+
+A generated app's UI is one set of pages (the web runtime in `web-runtime/web/`) drawn by a **UI kit**. The spec
+picks the kit, a **theme** and a **motion** level, and the same app comes out in a different style with no other
+change:
+
+```json
+{
+  "resources": [ ... ],
+  "ui": { "kit": "shadcn", "theme": "dark-compact", "motion": "full" }
+}
+```
+
+Every part is optional. The defaults are `panel-frame-ui`, `default` and `subtle`. A build without `--ui` ignores
+`ui`: the backend is the same either way. `validateHouseSpec` refuses an unknown kit, theme or motion level and names
+the choices.
+
+## One contract, several kits
+
+The runtime never imports a component library. It imports from `src/web/ui/index.tsx`, which is the chosen kit's
+adapter, and every adapter implements one contract, [`web-ui/contract.ts`](../web-ui/contract.ts): `UiProvider`,
+`Shell`, `ModeControl`, `PageTransition`, `PageHeader`, `Button`, `Table`, `Badge`, `Skeleton`, `EmptyState`,
+`Alert`, `FilterBar`, `Pagination`, `Form`, `InlineForm`, `TextField`, `TextArea`, `Checkbox`, `SelectField`,
+`DescriptionList` and `ConfirmDialog`. An adapter ends with `export const kit = { ... } satisfies UiKit`, so a
+missing component or prop fails the app's `tsc -p tsconfig.web.json` gate.
+
+The contract also fixes the DOM that the app's stepper site and screenshots read, the same in every kit: ids and
+`data-testid`s on the native controls, errors at `#<id>-error`, a native `<table>`, `<select>` and checkbox,
+`data-pagination-status`, and the delete confirmation inside an open `<dialog>` or `[role="alertdialog"]`. The app's
+`test/ui-components.test.ts` builds its kit for the server (`dist/ui-ssr/`, with the app's vite config), renders
+every component and checks that DOM. So the same stepper workflows pass on every kit.
+
+| Kit | Library | What the app gets |
+| --- | --- | --- |
+| `panel-frame-ui` | Our copy of [panel-frame-ui](https://github.com/hamilton-sky/hamilton-sky-panel-frame-ui), vendored as a tarball | The package's own `MotionProvider`, `ThemeProvider` and styles; `kit.css` maps the theme onto its `--pf-*` tokens |
+| `shadcn` | shadcn/ui-style components written into the app as source: Tailwind v4, `class-variance-authority`, `cn()` | Native form controls and a native `<dialog>` instead of Radix; Tailwind's `--spacing` scales with the theme's density |
+| `mui` | Material UI 9 (`@mui/material`, Emotion) | The theme becomes an MUI theme (palette per mode, shape, spacing, typography); `NativeSelect`, MUI `Dialog` as `alertdialog` |
+
+To add a kit, add `web-ui/<kit>/index.tsx` (plus any CSS it imports) and an entry in `KITS` in
+[`src/web/kits.ts`](../src/web/kits.ts) with its exact npm versions and vite plugins. The unit tests and the app's
+component test cover it from there.
+
+## Themes
+
+Themes are kit-neutral tokens ([`src/web/themes.ts`](../src/web/themes.ts)): colors for light and dark, three corner
+radii, a density that multiplies every padding and gap, and a font. The generator writes them into the app as
+`src/web/ui/theme.css` (`--ui-*` properties, dark under `data-theme="dark"` or a dark system preference) and
+`src/web/ui/theme.ts`, and each kit maps them onto its own styling.
+
+| Theme | Starts in | Shape | Density | Font |
+| --- | --- | --- | --- | --- |
+| `default` | system | rounded (7/11/16) | 1 | system |
+| `dark-compact` | dark | tight (4/6/8) | 0.78 | Inter, then system |
+| `ocean` | light | pill (999/18/24) | 1.05 | rounded |
+| `paper` | light | sharp (2/3/4) | 1.2 | serif |
+| `terminal` | dark | square (0/0/2) | 0.85 | monospace |
+
+Every theme keeps 4.5:1 contrast for text, muted text, text on the accent and each status color on its surface, in
+both modes (`src/web/themes.test.ts`). The light/dark switch (`ModeControl`) stays in every kit, kept in localStorage
+`panel-frame-theme`; the theme only sets which mode an app starts in.
+
+## Motion
+
+Animation lives in the component library, not in the generated pages: panel-frame-ui has `MotionProvider` and
+`PageTransition` built on [Motion](https://motion.dev), and the shadcn and MUI kits share the same entrances
+(`web-ui/shared/motion.tsx`). `ui.motion` sets the level:
+
+- `none`: nothing moves.
+- `subtle` (default): pages, alerts, empty states and dialogs fade in.
+- `full`: they also rise or scale, and table rows stagger in (the stagger stops at the twelfth row).
+
+A person whose system asks for reduced motion always gets `none`. Entrances only: a page never waits on an exit, so
+the stepper sees the new page as soon as it is there.
+
+## Where each target is checked
+
+`npm run accept:ui` builds every target with its UI and runs its stepper workflows in Chromium. Four targets pick a
+non-default style, so CI covers every kit:
+
+| Target | Kit | Theme | Motion |
+| --- | --- | --- | --- |
+| inventory | shadcn | ocean | full |
+| booking | shadcn | terminal | none |
+| orders | mui | dark-compact | full |
+| projects | panel-frame-ui | paper | full |
+| the rest | panel-frame-ui | default | subtle |

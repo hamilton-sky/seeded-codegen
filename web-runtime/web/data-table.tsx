@@ -1,9 +1,10 @@
-// A resource's rows in panel-frame-ui's Table: the columns come from the page config, booleans are Badges, refs
+// A resource's rows in the UI kit's Table: the columns come from the page config, booleans are Badges, refs
 // show the parent's display value, and the first column links to the row's detail page. With `selection`, a first
 // column of Checkboxes ticks rows (its header ticks every row shown).
 // Copied as is into every --ui app (src/web/runtime/data-table.tsx).
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { Badge, Table, type TableColumn } from "panel-frame-ui";
+import type { TableColumn } from "../ui/contract.ts";
+import { Badge, Table } from "../ui/index.tsx";
 import { displayOf, type FieldConfig, type ResourceConfig, type Row } from "./config.ts";
 import { Link } from "./navigation.tsx";
 import { useRefOptions, type RefOptions } from "./queries.tsx";
@@ -48,14 +49,14 @@ export function FieldValue({
 /** The rows a table's Checkboxes tick: which are ticked, and what ticking one, or the header's, does. */
 export type Selection = { selected: string[]; toggle: (id: string) => void; set: (ids: string[]) => void };
 
-/** A bare checkbox in panel-frame-ui's look, named by aria-label (a table cell has no room for a visible label). */
+/** A native checkbox in the theme's accent, named by aria-label (a table cell has no room for a visible label). */
 function Tick({ label, testId, checked, onChange }: { label: string; testId: string; checked: boolean; onChange: () => void }) {
-  return <input aria-label={label} checked={checked} className="pf-checkbox-input" data-testid={testId} onChange={onChange} type="checkbox" />;
+  return <input aria-label={label} checked={checked} data-testid={testId} onChange={onChange} style={{ accentColor: "var(--ui-accent)", inlineSize: "1rem", blockSize: "1rem", margin: 0 }} type="checkbox" />;
 }
 
 /**
  * The rows in a Table with the data-testid `<p>-table`; each row gets `<p>-row-<id>` and each boolean cell a Badge
- * `<p>-badge-<f>`. panel-frame-ui's Table takes no row props, so the row ids are set on its <tr>s after render.
+ * `<p>-badge-<f>`. the contract's Table takes no row props, so the row ids are set on its <tr>s after render.
  * With `selection`, the first column ticks rows: `<p>-select-<id>`, and `<p>-select-all` in its header.
  */
 export function DataTable({

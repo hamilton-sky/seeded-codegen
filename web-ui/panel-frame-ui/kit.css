@@ -1,0 +1,30 @@
+/* The theme's tokens (theme.css, --ui-*) as panel-frame-ui's --pf-* variables. Imported after the package's
+   styles.css, so these win over its light defaults. Copied as is into a panel-frame-ui app (src/web/ui/kit.css). */
+:root {
+  --pf-background: var(--ui-background);
+  --pf-surface: var(--ui-surface);
+  --pf-surface-raised: var(--ui-raised);
+  --pf-text: var(--ui-text);
+  --pf-muted: var(--ui-muted);
+  --pf-border: var(--ui-border);
+  --pf-accent: var(--ui-accent);
+  --pf-accent-contrast: var(--ui-on-accent);
+  --pf-danger: var(--ui-danger);
+  --pf-danger-surface: var(--ui-danger-surface);
+  --pf-success: var(--ui-success);
+  --pf-success-surface: var(--ui-success-surface);
+  --pf-warning: var(--ui-warning);
+  --pf-warning-surface: var(--ui-warning-surface);
+  --pf-radius-sm: var(--ui-radius-sm);
+  --pf-radius-md: var(--ui-radius-md);
+  --pf-radius-lg: var(--ui-radius-lg);
+  --pf-density: var(--ui-density);
+  --pf-font: var(--ui-font);
+  --pf-focus: var(--ui-accent);
+}
+
+/* Record links inside tables and description lists follow the theme's accent, not the browser's blue/purple. */
+td a,
+dd a {
+  color: var(--pf-accent);
+}

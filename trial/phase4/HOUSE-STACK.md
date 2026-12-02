@@ -52,7 +52,7 @@ The judge works in your app folder. It changes nothing in it.
   `dist/web/`, and `index.html` for any other path under `/ui/` that has no file extension.
 - **panel-frame-ui** for every component: layout, tables, forms, buttons, dialogs, alerts and the theme.
   It is not on the npm registry. Install it from the tarball the run has already put in your app folder,
-  `vendor/panel-frame-ui-0.2.5-e7c7820.tgz`, exactly as the `package.json` below does. Import its styles
+  `vendor/panel-frame-ui-0.2.5-2bf131c.tgz`, exactly as the `package.json` below does. Import its styles
   once: `import "panel-frame-ui/styles.css";`.
 - **TanStack Query** (`@tanstack/react-query`) for server state: every read from and change to the API goes
   through one `QueryClient`, so pages share a cache, refetch what a change made stale and can update
@@ -82,7 +82,7 @@ You may add packages, but do not swap these out.
     "@tanstack/react-query": "5.108.4",
     "drizzle-orm": "0.45.4",
     "express": "5.3.0",
-    "panel-frame-ui": "file:vendor/panel-frame-ui-0.2.5-e7c7820.tgz",
+    "panel-frame-ui": "file:vendor/panel-frame-ui-0.2.5-2bf131c.tgz",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7",
@@ -127,7 +127,7 @@ src/server/app.ts      the Express app: / redirect, one router per resource, /ui
 src/server/            one router file per resource, and the code that serves dist/web/ under /ui/
 src/web/               index.html, main.tsx and the pages
 test/                  *.test.ts, run with node --test
-vendor/                panel-frame-ui-0.2.5-e7c7820.tgz (already there)
+vendor/                panel-frame-ui-0.2.5-2bf131c.tgz (already there)
 ```
 
 Both tsconfig files use `"strict": true` and `"noEmit": true`. `tsconfig.json` needs

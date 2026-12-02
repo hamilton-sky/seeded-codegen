@@ -2,8 +2,8 @@
 // counter, a button per custom action, and Edit and Delete when the spec has them. Delete asks in a ConfirmDialog;
 // a refusal shows as an Alert. The row and its nested lists come from the shared query cache (queries.tsx).
 // Copied as is into every --ui app (src/web/runtime/detail-page.tsx).
-import { useLayoutEffect, useRef, useState } from "react";
-import { Button, ConfirmDialog, DescriptionList, PageHeader, TextField } from "panel-frame-ui";
+import { useState } from "react";
+import { Button, ConfirmDialog, DescriptionList, InlineForm, PageHeader, TextField } from "../ui/index.tsx";
 import { errorText } from "./api.ts";
 import { displayOf, homeUrl, type ActionConfig, type CounterConfig, type ResourceConfig, type Row } from "./config.ts";
 import { DataTable, FieldValue } from "./data-table.tsx";
@@ -26,14 +26,15 @@ function Counter({ path, counter, busy, onApply }: { path: string; counter: Coun
   const [amount, setAmount] = useState("1");
   const id = `${path}-counter-${counter.action}`;
   return (
-    <div className="pf-filter-bar-form">
-      <TextField data-testid={`${id}-input`} id={`${id}-input`} label={counter.inputLabel} onChange={(e) => setAmount(e.target.value)} step={1} type="number" value={amount} />
-      <div className="pf-filter-bar-actions">
+    <InlineForm
+      actions={
         <Button data-testid={`${id}-button`} disabled={busy} onClick={() => onApply(coerce({ name: counter.input, label: counter.inputLabel, kind: "integer", required: true }, amount))} variant="secondary">
           {counter.label}
         </Button>
-      </div>
-    </div>
+      }
+    >
+      <TextField data-testid={`${id}-input`} id={`${id}-input`} label={counter.inputLabel} onChange={(e) => setAmount(e.target.value)} step={1} type="number" value={amount} />
+    </InlineForm>
   );
 }
 
@@ -48,12 +49,6 @@ export function DetailPage({ resource, resources, id }: { resource: ResourceConf
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const refs = useRefOptions(resource, resources);
-  const dialog = useRef<HTMLDivElement>(null);
-
-  // ConfirmDialog's buttons take no props: its confirm button gets `<p>-confirm-delete` after render.
-  useLayoutEffect(() => {
-    dialog.current?.querySelector(".pf-dialog-actions > button:last-child")?.setAttribute("data-testid", `${p}-confirm-delete`);
-  });
 
   if (load.status !== "ok")
     return (
@@ -128,17 +123,16 @@ export function DetailPage({ resource, resources, id }: { resource: ResourceConf
         return config ? <NestedTable child={config} field={field} id={id} key={child} parent={resource} resources={resources} /> : null;
       })}
       {resource.delete ? (
-        <div ref={dialog}>
-          <ConfirmDialog
-            confirmDisabled={busy}
-            confirmLabel="Delete"
-            description="This cannot be undone."
-            onConfirm={() => void remove()}
-            onOpenChange={setConfirming}
-            open={confirming}
-            title={`Delete this ${resource.singular.toLowerCase()}?`}
-          />
-        </div>
+        <ConfirmDialog
+          confirmDisabled={busy}
+          confirmLabel="Delete"
+          confirmTestId={`${p}-confirm-delete`}
+          description="This cannot be undone."
+          onConfirm={() => void remove()}
+          onOpenChange={setConfirming}
+          open={confirming}
+          title={`Delete this ${resource.singular.toLowerCase()}?`}
+        />
       ) : null}
     </>
   );

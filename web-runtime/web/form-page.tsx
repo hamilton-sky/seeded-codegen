@@ -4,7 +4,7 @@
 // half done is kept in the resource's UI store and is there again on return; Create and Cancel clear it.
 // Copied as is into every --ui app (src/web/runtime/form-page.tsx).
 import { useState, type FormEvent } from "react";
-import { Button, Checkbox, DescriptionList, Form, PageHeader, SelectField, TextArea, TextField } from "panel-frame-ui";
+import { Button, Checkbox, DescriptionList, Form, PageHeader, SelectField, TextArea, TextField } from "../ui/index.tsx";
 import { errorText } from "./api.ts";
 import { homeUrl, type FieldConfig, type ResourceConfig } from "./config.ts";
 import { fieldErrors, formBody, initialValues, readOnlyText, type FormValues } from "./form.ts";
@@ -14,7 +14,7 @@ import { routeUrl } from "./router.ts";
 import { ErrorAlert, Loading } from "./states.tsx";
 
 /**
- * One field's control: id and data-testid `<p>-field-<f>`, so panel-frame-ui puts its error at `#<p>-field-<f>-error`.
+ * One field's control: id and data-testid `<p>-field-<f>`, so the UI kit puts its error at `#<p>-field-<f>-error`.
  * A field that cannot be changed (immutable, on edit) is shown as labelled text with that id and testid instead.
  */
 function Control({

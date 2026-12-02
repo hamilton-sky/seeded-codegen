@@ -1,4 +1,5 @@
 // v2 spec: an HTTP CRUD API. As in v1, the AI model only fills in this object; it never writes code.
+import { uiOptionErrors } from "../web/kits";
 
 export type FieldType = "string" | "number" | "integer" | "boolean";
 export type Operation = "create" | "list" | "get" | "replace" | "update" | "delete";
@@ -59,7 +60,14 @@ export type Resource = {
 export type Check = { name: string; description: string; steps: CheckStep[] };
 /** One workflow step from the stepper book: a block, what it does, and its params. */
 export type CheckStep = { action: string; description: string; extra?: Record<string, unknown> };
-export type ApiSpec = { resources: Resource[]; checks?: Check[] };
+export type ApiSpec = { resources: Resource[]; checks?: Check[]; ui?: UiSpec };
+
+/**
+ * House stack only, with --ui: how the generated UI looks. `kit` is the component library (panel-frame-ui, shadcn,
+ * mui), `theme` one of src/web/themes.ts (default, dark-compact, ocean, paper, terminal), `motion` how much it
+ * animates (none, subtle, full). Every part is optional: panel-frame-ui, default, subtle.
+ */
+export type UiSpec = { kit?: "panel-frame-ui" | "shadcn" | "mui"; theme?: string; motion?: "none" | "subtle" | "full" };
 
 export type HookName = "beforeCreate" | "afterCreate" | "beforeUpdate" | "afterUpdate" | "beforeDelete";
 /** A custom action: `name` matches ^[a-z][a-z0-9-]*$; `label` is the button text. */
@@ -332,6 +340,7 @@ export function validateHouseSpec(spec: ApiSpec): string[] {
     });
   }
   errors.push(...checkErrors((spec as unknown as { checks?: unknown }).checks));
+  errors.push(...uiOptionErrors((spec as unknown as { ui?: unknown }).ui));
   return errors;
 }
 

@@ -3,8 +3,8 @@
 // ticked rows from the resource's UI store, so they are still there after a visit to another page. When the spec
 // lets rows be deleted, ticked rows can be deleted together after a ConfirmDialog.
 // Copied as is into every --ui app (src/web/runtime/list-page.tsx).
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { Button, ConfirmDialog, EmptyState, FilterBar, PageHeader, Pagination, SelectField, TextField } from "panel-frame-ui";
+import { useState, type FormEvent } from "react";
+import { Button, ConfirmDialog, EmptyState, FilterBar, PageHeader, Pagination, SelectField, TextField } from "../ui/index.tsx";
 import { errorText } from "./api.ts";
 import type { ResourceConfig } from "./config.ts";
 import { DataTable } from "./data-table.tsx";
@@ -28,12 +28,6 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
   // Set in the handler itself, so Delete selected is disabled before the click returns (see detail-page.tsx).
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const dialog = useRef<HTMLDivElement>(null);
-
-  // ConfirmDialog's buttons take no props: its confirm button gets `<p>-confirm-delete-selected` after render.
-  useLayoutEffect(() => {
-    dialog.current?.querySelector(".pf-dialog-actions > button:last-child")?.setAttribute("data-testid", `${p}-confirm-delete-selected`);
-  });
 
   const rows = state.status === "ok" ? state.data : [];
   const selected = selectedAmong(ticked, rows);
@@ -141,17 +135,16 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
       ) : null}
       {pagination}
       {resource.delete ? (
-        <div ref={dialog}>
-          <ConfirmDialog
-            confirmDisabled={busy}
-            confirmLabel="Delete"
-            description="This cannot be undone."
-            onConfirm={() => void removeSelected()}
-            onOpenChange={setConfirming}
-            open={confirming}
-            title={`Delete ${selected.length} ${selected.length === 1 ? resource.singular.toLowerCase() : resource.title.toLowerCase()}?`}
-          />
-        </div>
+        <ConfirmDialog
+          confirmDisabled={busy}
+          confirmLabel="Delete"
+          confirmTestId={`${p}-confirm-delete-selected`}
+          description="This cannot be undone."
+          onConfirm={() => void removeSelected()}
+          onOpenChange={setConfirming}
+          open={confirming}
+          title={`Delete ${selected.length} ${selected.length === 1 ? resource.singular.toLowerCase() : resource.title.toLowerCase()}?`}
+        />
       ) : null}
     </>
   );
