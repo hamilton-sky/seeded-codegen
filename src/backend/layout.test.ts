@@ -105,3 +105,58 @@ test("the CLI exits 0 on a clean app, 5 with problems, 1 on usage", () => {
   assert.match(dirty.stdout, /^- stray\.ts is not generated/);
   assert.equal(run().status, 1);
 });
+
+const PY_GEN = { "package.json": "{}\n", "server/app.py": "x = 1\n", "server/models/todo.py": "y = 2\n", "migrations/env.py": "z = 3\n" };
+
+test("a Python app: *_custom.py files are custom, and the Python tool output is ignored at any depth", () => {
+  const dir = app(PY_GEN, {
+    "server/todo_custom.py": "mine = 1\n",
+    "server/models/x_custom.py": "mine = 2\n",
+    ".venv/bin/python": "",
+    ".venv/lib/python3.13/site-packages/x.py": "",
+    "migrations/versions/abc123_schema.py": "",
+    "server/__pycache__/app.cpython-313.pyc": "",
+    "__pycache__/x.pyc": "",
+    "tests/__pycache__/test_app.cpython-313-pytest-9.2.0.pyc": "",
+    "server/stale.pyc": "",
+    ".mypy_cache/3.13/x.json": "",
+    ".ruff_cache/0.17.6/x": "",
+    ".pytest_cache/v/cache/nodeids": "",
+  });
+  assert.deepEqual(checkLayout(dir), []);
+});
+
+test("a Python app: an edited generated file, a missing one and a stray one are still problems", () => {
+  const dir = app(PY_GEN, { "server/extra.py": "stray = 1\n", "migrations/other.py": "" });
+  writeFileSync(join(dir, "server/app.py"), "x = 2\n");
+  rmSync(join(dir, "migrations/env.py"));
+  assert.deepEqual(checkLayout(dir), [
+    { kind: "stray", path: "migrations/other.py" },
+    { kind: "edited", path: "server/app.py" },
+    { kind: "stray", path: "server/extra.py" },
+    { kind: "missing", path: "migrations/env.py" },
+  ]);
+});
+
+test("a stray .py file's line suggests *_custom.py; every other line keeps its text", () => {
+  assert.equal(
+    describe({ kind: "stray", path: "server/extra.py" }),
+    "- server/extra.py is not generated, not a *_custom.py file and not in .codegen-keep. Remove it, rename it to *_custom.py, or list it in .codegen-keep.",
+  );
+  assert.equal(
+    describe({ kind: "stray", path: "src/server/extra.ts" }),
+    "- src/server/extra.ts is not generated, not a *.custom.ts file and not in .codegen-keep. Remove it, rename it to *.custom.ts, or list it in .codegen-keep.",
+  );
+  assert.equal(
+    describe({ kind: "edited", path: "server/app.py" }),
+    "- server/app.py is a generated file and was edited by hand. Change the spec instead, move the code to a *.custom.ts file, or list the path in .codegen-keep to own it.",
+  );
+});
+
+test("a folder named like Python tool output is still checked below the top level, except __pycache__", () => {
+  const dir = app(PY_GEN, { "server/.venv/x.py": "", "server/migrations/versions/y.py": "" });
+  assert.deepEqual(checkLayout(dir), [
+    { kind: "stray", path: "server/.venv/x.py" },
+    { kind: "stray", path: "server/migrations/versions/y.py" },
+  ]);
+});

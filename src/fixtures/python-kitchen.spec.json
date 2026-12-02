@@ -1,0 +1,63 @@
+{
+  "resources": [
+    {
+      "name": "Team",
+      "path": "teams",
+      "fields": [
+        { "name": "name", "type": "string", "unique": true },
+        { "name": "code", "type": "string", "immutable": true },
+        { "name": "founded", "type": "integer", "optional": true },
+        { "name": "budget", "type": "number", "optional": true, "min": 0 }
+      ],
+      "refs": [],
+      "operations": ["create", "list", "get", "replace", "update", "delete"],
+      "filters": ["name"],
+      "counters": []
+    },
+    {
+      "name": "Player",
+      "path": "players",
+      "fields": [
+        { "name": "name", "type": "string" },
+        { "name": "email", "type": "string", "format": "email", "unique": true },
+        { "name": "nickname", "type": "string", "optional": true },
+        { "name": "born", "type": "string", "format": "date", "optional": true },
+        { "name": "position", "type": "string", "values": ["keeper", "defender", "forward"], "default": "forward" },
+        { "name": "age", "type": "integer", "min": 10, "max": 99 },
+        { "name": "rating", "type": "number", "min": 0, "max": 10, "default": 5 },
+        { "name": "active", "type": "boolean", "default": true },
+        { "name": "goals", "type": "integer", "default": 0 }
+      ],
+      "refs": [{ "resource": "Team", "field": "teamId", "onDelete": "cascade", "nestedList": true }],
+      "operations": ["create", "list", "get", "replace", "update", "delete"],
+      "filters": ["active", "rating", "goals", "teamId"],
+      "sort": { "field": "name", "caseInsensitive": true },
+      "counters": [{ "action": "score", "field": "goals", "input": "by", "floor": 0, "ceiling": 50 }]
+    },
+    {
+      "name": "HeadCoach",
+      "path": "head-coaches",
+      "fields": [{ "name": "name", "type": "string" }],
+      "refs": [{ "resource": "Team", "field": "teamId", "onDelete": "restrict" }],
+      "operations": ["create", "list", "get", "delete"],
+      "filters": [],
+      "counters": []
+    },
+    {
+      "name": "Class",
+      "path": "classes",
+      "fields": [
+        { "name": "from", "type": "string" },
+        { "name": "json", "type": "string", "optional": true },
+        { "name": "import", "type": "integer", "optional": true },
+        { "name": "schema", "type": "boolean", "default": false }
+      ],
+      "refs": [{ "resource": "Team", "field": "teamId", "onDelete": "restrict", "nestedList": true }],
+      "operations": ["create", "list", "get", "update", "delete"],
+      "filters": ["from", "schema"],
+      "sort": { "field": "from" },
+      "paginate": { "defaultLimit": 2, "maxLimit": 20 },
+      "counters": []
+    }
+  ]
+}

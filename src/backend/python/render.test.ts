@@ -1,0 +1,100 @@
+import { test } from "node:test";
+import { strict as assert } from "node:assert";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { buildApiModel, type ApiModel } from "../../http/generate";
+import { validateHouseSpec, type ApiSpec } from "../../http/spec";
+import { renderPythonBackend } from "./render";
+
+const repo = join(__dirname, "..", "..", "..");
+const runtimeDir = join(repo, "python-runtime");
+
+function load(path: string): ApiModel {
+  const spec = JSON.parse(readFileSync(join(repo, path), "utf8")) as ApiSpec;
+  assert.deepEqual(validateHouseSpec(spec), [], `${path} is valid`);
+  return buildApiModel(spec);
+}
+
+function file(files: Map<string, string>, path: string): string {
+  const text = files.get(path);
+  assert.ok(text !== undefined, `${path} is rendered`);
+  return text;
+}
+
+const SPECS = ["src/fixtures/python-kitchen.spec.json", "examples/http/todos.spec.json", "examples/http/blog.spec.json"];
+
+for (const path of SPECS) {
+  test(`${path}: the file set of the Python app`, () => {
+    const files = renderPythonBackend(load(path));
+    for (const p of [
+      "package.json", "pyproject.toml", "requirements.txt", "alembic.ini", "migrations/env.py", "migrations/script.py.mako",
+      "server/__init__.py", "server/app.py", "server/models/__init__.py", "server/tables/__init__.py", "server/routers/__init__.py",
+      "server/main.py", "server/db.py", "server/http.py", "server/listing.py", "tests/test_app.py",
+    ]) file(files, p);
+    for (const p of files.keys()) {
+      assert.ok(!p.startsWith(".venv/") && !p.startsWith("migrations/versions/") && !p.includes("__pycache__") && !p.endsWith(".pyc"), `${p} is not tool output`);
+      assert.ok(!p.startsWith("/") && !p.includes(".."), p);
+      assert.ok(!p.endsWith(".ts") && p !== "drizzle.config.ts", `${p} is not a TypeScript file`);
+    }
+  });
+}
+
+test("one model, table and router module per resource, named in snake case", () => {
+  const files = renderPythonBackend(load("src/fixtures/python-kitchen.spec.json"));
+  for (const m of ["team", "player", "head_coach", "class_"]) {
+    for (const dir of ["models", "tables", "routers"]) file(files, `server/${dir}/${m}.py`);
+  }
+});
+
+test("package.json has only start, which runs the app's .venv", () => {
+  const pkg = JSON.parse(file(renderPythonBackend(load("examples/http/todos.spec.json")), "package.json")) as Record<string, unknown>;
+  assert.deepEqual(pkg.scripts, { start: ".venv/bin/python -m server.main" });
+  assert.equal(pkg.private, true);
+});
+
+test("requirements.txt pins every package with == only, the spec's pins among them", () => {
+  const req = file(renderPythonBackend(load("examples/http/todos.spec.json")), "requirements.txt");
+  const pins = req.split("\n").filter(Boolean);
+  for (const p of pins) assert.match(p, /^[A-Za-z0-9._-]+==[0-9][^=<>~!,;\s]*$/, p);
+  for (const p of ["fastapi==0.165.0", "pydantic==2.14.4", "sqlalchemy==2.1.9", "alembic==1.20.1", "uvicorn==0.55.0", "ruff==0.17.6", "mypy==2.4.1", "pytest==9.2.0", "httpx2==2.17.0"]) {
+    assert.ok(pins.includes(p), p);
+  }
+});
+
+test("pyproject.toml configures ruff, strict mypy and pytest, and both tools skip migrations/versions/", () => {
+  const toml = file(renderPythonBackend(load("examples/http/todos.spec.json")), "pyproject.toml");
+  assert.match(toml, /^\[tool\.ruff\]$/m);
+  assert.match(toml, /^extend-exclude = \["migrations\/versions"\]$/m);
+  assert.match(toml, /^\[tool\.mypy\]\nstrict = true$/m);
+  assert.match(toml, /^exclude = \["\^migrations\/versions\/"\]$/m);
+  assert.match(toml, /^\[tool\.pytest\.ini_options\]$/m);
+});
+
+test("Alembic: batch mode, the shared-connection recipe, SQLITE_PATH from the environment, every table imported", () => {
+  const files = renderPythonBackend(load("src/fixtures/python-kitchen.spec.json"));
+  const env = file(files, "migrations/env.py");
+  assert.ok(env.includes("render_as_batch=True"));
+  assert.ok(env.includes(`context.config.attributes.get("connection")`));
+  assert.ok(env.includes(`os.environ.get("SQLITE_PATH")`));
+  assert.ok(env.includes("TABLES = [class__table.classes, head_coach_table.head_coaches, player_table.players, team_table.teams]"));
+  assert.match(file(files, "alembic.ini"), /^script_location = %\(here\)s\/migrations$/m);
+  assert.ok(file(files, "migrations/script.py.mako").includes("${upgrades if upgrades else \"pass\"}"));
+});
+
+test("the runtime is copied from python-runtime/ as is", () => {
+  const files = renderPythonBackend(load("examples/http/todos.spec.json"));
+  const names = readdirSync(join(runtimeDir, "server")).filter((n) => n.endsWith(".py")).sort();
+  assert.deepEqual(names, ["db.py", "http.py", "listing.py", "main.py"]);
+  for (const n of names) assert.equal(file(files, `server/${n}`), readFileSync(join(runtimeDir, "server", n), "utf8"), n);
+});
+
+test("the main module checks PORT with the TypeScript app's message", () => {
+  const main = file(renderPythonBackend(load("examples/http/todos.spec.json")), "server/main.py");
+  assert.ok(main.includes(`PORT must be a whole number from 0 to 65535; got "{raw}"`));
+  assert.ok(main.includes(`os.environ.get("SQLITE_PATH")`));
+});
+
+test("rendering is deterministic", () => {
+  const m = load("src/fixtures/python-kitchen.spec.json");
+  assert.deepEqual([...renderPythonBackend(m)], [...renderPythonBackend(m)]);
+});

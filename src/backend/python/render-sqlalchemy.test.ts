@@ -1,0 +1,72 @@
+import { test } from "node:test";
+import { strict as assert } from "node:assert";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { buildApiModel, type ApiModel } from "../../http/generate";
+import { validateHouseSpec, type ApiSpec } from "../../http/spec";
+import { renderSqlAlchemy, renderTablesIndex } from "./render-sqlalchemy";
+
+const kitchen = (): ApiModel => {
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "src", "fixtures", "python-kitchen.spec.json"), "utf8")) as ApiSpec;
+  assert.deepEqual(validateHouseSpec(spec), []);
+  return buildApiModel(spec);
+};
+
+function table(name: string): string {
+  const m = kitchen();
+  const r = m.resources.find((x) => x.name === name);
+  assert.ok(r);
+  return renderSqlAlchemy(r, m);
+}
+
+test("one Core Table per resource on the shared MetaData: id (text primary key, a uuid4) and created_at first", () => {
+  const text = table("HeadCoach");
+  assert.match(text, /^head_coaches = _sa\.Table\($/m, "the variable and the table are the path with _ for -");
+  assert.ok(text.includes(`    "head_coaches",\n    _metadata,\n`));
+  assert.ok(text.includes(`_sa.Column("id", _sa.Text(), primary_key=True, default=_new_id)`));
+  assert.ok(text.includes(`_sa.Column("created_at", _sa.DateTime(), nullable=False, default=_now)`));
+  const columns = [...text.matchAll(/_sa\.Column\("([a-z_]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(columns, ["id", "created_at", "name", "team_id"], "then each field and ref in snake case");
+});
+
+test("columns hold NOT NULL, defaults and unique as the drizzle schema does", () => {
+  const players = table("Player");
+  assert.ok(players.includes(`_sa.Column("name", _sa.Text(), nullable=False)`));
+  assert.ok(players.includes(`_sa.Column("nickname", _sa.Text(), nullable=True)`));
+  assert.ok(players.includes(`_sa.Column("email", _sa.Text(), nullable=False, unique=True)`));
+  assert.ok(players.includes(`_sa.Column("position", _sa.Text(), nullable=False, server_default="forward")`));
+  assert.ok(players.includes(`_sa.Column("rating", _sa.Float(), nullable=False, server_default=_sa.text("5"))`));
+  assert.ok(players.includes(`_sa.Column("active", _sa.Boolean(), nullable=False, server_default=_sa.text("1"))`));
+  assert.ok(players.includes(`_sa.Column("age", _sa.Integer(), nullable=False)`));
+});
+
+test("refs are NOT NULL foreign keys with their ON DELETE", () => {
+  assert.ok(table("Player").includes(`_sa.Column("team_id", _sa.Text(), _sa.ForeignKey("teams.id", ondelete="CASCADE"), nullable=False)`));
+  assert.ok(table("HeadCoach").includes(`_sa.Column("team_id", _sa.Text(), _sa.ForeignKey("teams.id", ondelete="RESTRICT"), nullable=False)`));
+});
+
+test("min/max are CHECKs named <table>_<column>_min|max, as render-drizzle names them", () => {
+  const players = table("Player");
+  assert.ok(players.includes(`_sa.CheckConstraint("\\"age\\" >= 10", name="players_age_min")`));
+  assert.ok(players.includes(`_sa.CheckConstraint("\\"age\\" <= 99", name="players_age_max")`));
+  assert.ok(players.includes(`_sa.CheckConstraint("\\"rating\\" <= 10", name="players_rating_max")`));
+  assert.ok(!players.includes("goals_min"), "a field without bounds has no CHECK");
+  assert.ok(table("Team").includes(`name="teams_budget_min"`));
+});
+
+test("a keyword column name stays the column; the MetaData names every constraint", () => {
+  assert.ok(table("Class").includes(`_sa.Column("from", _sa.Text(), nullable=False)`));
+  assert.ok(table("Class").includes(`_sa.Column("import", _sa.Integer(), nullable=True)`));
+  const index = renderTablesIndex(kitchen());
+  assert.ok(index.includes("metadata = sa.MetaData("));
+  for (const key of ['"uq":', '"fk":', '"pk":', '"ix":']) assert.ok(index.includes(key), key);
+  assert.ok(index.includes("def new_id() -> str:"));
+  assert.ok(index.includes("uuid.uuid4()"));
+  assert.ok(index.includes("def now() -> datetime:"));
+});
+
+test("a field named createdAt is refused, naming it", () => {
+  const spec: ApiSpec = { resources: [{ name: "Thing", path: "things", fields: [{ name: "createdAt", type: "string" }], refs: [], operations: ["create"], filters: [], counters: [] }] };
+  const m = buildApiModel(spec);
+  assert.throws(() => renderSqlAlchemy(m.resources[0]!, m), /Thing\.createdAt is generated/);
+});
