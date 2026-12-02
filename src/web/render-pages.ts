@@ -1,6 +1,7 @@
 // Renders the per-resource page files (src/web/<n>.tsx) and src/web/routes.tsx. A page file holds only what differs
 // between resources: its fields, labels, operations, filters, pagination, counters and nested lists, and its typed
-// API calls. Everything the pages do with that lives in the hand-written runtime (web-runtime/web/).
+// API calls, and the resource's UI store (a small Zustand store, so the spec never names one). Everything the pages
+// do with that lives in the hand-written runtime (web-runtime/web/).
 import type { ApiModel } from "../http/generate";
 import { kebab } from "../backend/names";
 
@@ -28,6 +29,9 @@ export const titleOf = (r: ModelResource): string => label(r.path);
 
 /** The const a resource's config is exported as: `BlogPost` -> `blogPostResource`. */
 export const configName = (r: ModelResource): string => `${r.name[0]!.toLowerCase()}${r.name.slice(1)}Resource`;
+
+/** The const a resource's UI store is exported as: `BlogPost` -> `blogPostStore`. */
+export const storeName = (r: ModelResource): string => `${r.name[0]!.toLowerCase()}${r.name.slice(1)}Store`;
 
 /** The method of the edit page: PATCH when the spec has update, else PUT when it has replace, else none. */
 export function editMethod(r: ModelResource): "PUT" | "PATCH" | null {
@@ -101,9 +105,13 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     `import { ${shared.join(", ")} } from "../shared/${n}.ts";`,
     `import { resourceApi } from "./runtime/api.ts";`,
     `import type { ResourceConfig } from "./runtime/config.ts";`,
+    `import { createPageStore } from "./runtime/store.ts";`,
     ``,
     `/** The API calls the ${r.name} pages make, typed by the shared zod schemas and the table's row. */`,
     `export const api = resourceApi<Row, Create, ${editType ? "Edit" : "never"}>(${q(r.path)}, { edit: ${edit ? q(edit) : "null"}, paginate: ${paginate} });`,
+    ``,
+    `/** What the ${r.name} pages hold that the server never sees: filters, ticked rows, a half-done new ${label(r.name).toLowerCase()}. */`,
+    `export const ${storeName(r)} = createPageStore();`,
     ``,
     `/** What the ${r.name} pages show; everything they do with it is in ./runtime/. */`,
     `export const ${configName(r)}: ResourceConfig = {`,
@@ -128,6 +136,7 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     `  createSchema,`,
     `  editSchema: ${editSchema ? "editSchema" : "null"},`,
     `  api,`,
+    `  store: ${storeName(r)},`,
     `};`,
   ].join("\n")}\n`;
 }

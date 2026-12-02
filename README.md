@@ -88,6 +88,18 @@ app (`stepper-site/poms/<name>/`, `stepper-site/stepper/sites/<name>/`). `npm st
 one port (`PORT`): the API routes as before, the built UI under `/ui/`, and `/` redirects to `/ui/`. The
 gate also runs the web `tsc` and `vite build`.
 
+State in a generated UI comes in two kinds, and the generator handles both, so a spec never mentions either:
+
+- **Server state** goes through one TanStack Query cache (`src/web/runtime/cache.ts`, hooks in
+  `queries.tsx`). Pages share it, so a parent's rows for ref selects are fetched once. Edits and deletes
+  update every cached copy at once and roll back if the server refuses. After any change, every list,
+  row and nested list holding that resource refetches (if shown) or is dropped (if not). A refused request
+  is not retried. The HTTP calls are the same as before, so either backend serves the UI as it is.
+- **UI state** lives in a small Zustand store per resource, made in its page file (`src/web/<n>.tsx`,
+  `runtime/store.ts`). It holds the applied filters and the FilterBar's draft, the rows ticked on the list
+  (with **Delete selected** when the spec allows delete), and a new-row form left half done. It lasts
+  while the tab is open: it survives moving between pages and is gone after a reload.
+
 `npm run accept:ui` builds the repo, generates every wired target with `--ui <t>` into
 `out/accept-ui/<t>/`, runs `targets/<t>/workflows/*.json` in the stepper checkout with healing off
 (installing the generated site and removing it again; the `http` domain ships with the stepper, in

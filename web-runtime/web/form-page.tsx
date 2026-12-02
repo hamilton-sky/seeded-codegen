@@ -1,17 +1,17 @@
 // /ui/<p>/new and /ui/<p>/<id>/edit: a Form with one labelled control per field. Submitting checks the values
 // with the server's own zod schema first and sends nothing when they fail; a 400 or 409 shows as the form error.
+// An edit shows at once wherever the row is cached and goes back if refused (queries.tsx). A new-row form left
+// half done is kept in the resource's UI store and is there again on return; Create and Cancel clear it.
 // Copied as is into every --ui app (src/web/runtime/form-page.tsx).
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Button, Checkbox, DescriptionList, Form, PageHeader, SelectField, TextArea, TextField } from "../ui/index.tsx";
 import { errorText } from "./api.ts";
 import { homeUrl, type FieldConfig, type ResourceConfig } from "./config.ts";
-import { useRefOptions, type RefOptions } from "./data-table.tsx";
 import { fieldErrors, formBody, initialValues, readOnlyText, type FormValues } from "./form.ts";
 import { navigate } from "./navigation.tsx";
+import { useCreate, useEdit, useRefOptions, useRow, type RefOptions } from "./queries.tsx";
 import { routeUrl } from "./router.ts";
 import { ErrorAlert, Loading } from "./states.tsx";
-
-type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ok"; values: FormValues };
 
 /**
  * One field's control: id and data-testid `<p>-field-<f>`, so the UI kit puts its error at `#<p>-field-<f>-error`.
@@ -98,40 +98,60 @@ function Control({
 }
 
 export function FormPage({ resource, resources, id }: { resource: ResourceConfig; resources: ResourceConfig[]; id?: string }) {
-  const p = resource.path;
-  const mode = id === undefined ? "create" : "edit";
-  const [load, setLoad] = useState<Load>(id === undefined ? { status: "ok", values: initialValues(resource.fields) } : { status: "loading" });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const options = useRefOptions(resource, resources);
+  const title = id === undefined ? `New ${resource.singular.toLowerCase()}` : `Edit ${resource.singular.toLowerCase()}`;
+  if (id === undefined) return <FormView mode="create" resource={resource} resources={resources} start={resource.store.getState().formDraft ?? initialValues(resource.fields)} title={title} />;
+  return <EditForm id={id} resource={resource} resources={resources} title={title} />;
+}
 
-  useEffect(() => {
-    if (id === undefined) return undefined;
-    let live = true;
-    resource.api.get(id).then(
-      (row) => {
-        if (live) setLoad({ status: "ok", values: initialValues(resource.fields, row) });
-      },
-      (e: unknown) => {
-        if (live) setLoad({ status: "error", message: errorText(e) });
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [resource, id]);
-
-  const title = mode === "create" ? `New ${resource.singular.toLowerCase()}` : `Edit ${resource.singular.toLowerCase()}`;
+/** The edit page: waits for the row, then shows the form filled with it. */
+function EditForm({ resource, resources, id, title }: { resource: ResourceConfig; resources: ResourceConfig[]; id: string; title: string }) {
+  const load = useRow(resource, id);
   if (load.status !== "ok")
     return (
       <>
         <PageHeader title={title} />
-        {load.status === "loading" ? <Loading path={p} /> : <ErrorAlert message={load.message} path={p} />}
+        {load.status === "loading" ? <Loading path={resource.path} /> : <ErrorAlert message={errorText(load.error)} path={resource.path} />}
       </>
     );
-  const { values } = load;
+  return <FormView id={id} mode="edit" resource={resource} resources={resources} start={initialValues(resource.fields, load.data)} title={title} />;
+}
+
+function FormView({
+  resource,
+  resources,
+  id,
+  mode,
+  start,
+  title,
+}: {
+  resource: ResourceConfig;
+  resources: ResourceConfig[];
+  id?: string;
+  mode: "create" | "edit";
+  start: FormValues;
+  title: string;
+}) {
+  const p = resource.path;
+  const [values, setValues] = useState<FormValues>(start);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const create = useCreate(resource);
+  const edit = useEdit(resource, id ?? "");
+  // Set in the submit handler itself, so the button is disabled before the click returns (see detail-page.tsx).
+  const [busy, setBusy] = useState(false);
+  const options = useRefOptions(resource, resources);
+  const store = resource.store.getState();
   const back = id === undefined ? homeUrl(resource) : routeUrl({ page: "detail", path: p, id });
+
+  const change = (name: string, value: string | boolean) => {
+    const next = { ...values, [name]: value };
+    setValues(next);
+    if (mode === "create") store.saveFormDraft(next);
+  };
+  const cancel = () => {
+    if (mode === "create") store.clearFormDraft();
+    navigate(back);
+  };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -143,7 +163,8 @@ export function FormPage({ resource, resources, id }: { resource: ResourceConfig
     if (Object.keys(problems).length) return;
     setBusy(true);
     try {
-      const row = id === undefined ? await resource.api.create(body) : await resource.api.edit(id, body);
+      const row = mode === "create" ? await create.mutateAsync(body) : await edit.mutateAsync(body);
+      if (mode === "create") store.clearFormDraft();
       navigate(resource.get ? routeUrl({ page: "detail", path: p, id: row.id }) : homeUrl(resource));
     } catch (e) {
       setFormError(errorText(e));
@@ -160,7 +181,7 @@ export function FormPage({ resource, resources, id }: { resource: ResourceConfig
             <Button data-testid={`${p}-submit`} disabled={busy} type="submit">
               {mode === "create" ? "Create" : "Save"}
             </Button>
-            <Button onClick={() => navigate(back)} variant="secondary">
+            <Button onClick={cancel} variant="secondary">
               Cancel
             </Button>
           </>
@@ -175,7 +196,7 @@ export function FormPage({ resource, resources, id }: { resource: ResourceConfig
             error={errors[f.name]}
             field={f}
             key={f.name}
-            onChange={(v) => setLoad((l) => (l.status === "ok" ? { status: "ok", values: { ...l.values, [f.name]: v } } : l))}
+            onChange={(v) => change(f.name, v)}
             options={options}
             parentListed={resources.some((r) => r.path === f.ref && r.list)}
             path={p}

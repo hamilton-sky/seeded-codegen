@@ -64,7 +64,15 @@ function packageUi(options: UiOptions) {
       build: "vite build",
       typecheck: "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
     },
-    dependencies: sorted({ ...PACKAGE.dependencies, ...kit.dependencies, react: "19.3.1", "react-dom": "19.3.1" }),
+    dependencies: sorted({
+      ...PACKAGE.dependencies,
+      ...kit.dependencies,
+      // Server state (runtime/cache.ts, queries.tsx) and per-page UI state (runtime/store.ts), in every kit.
+      "@tanstack/react-query": "5.108.4",
+      react: "19.3.1",
+      "react-dom": "19.3.1",
+      zustand: "5.1.0",
+    }),
     devDependencies: sorted({
       ...PACKAGE.devDependencies,
       ...kit.devDependencies,
@@ -158,7 +166,9 @@ function mainTsx(name: string, roles?: string[]): string {
   return `${HEADER}
 import { ${auth ? "useState, " : ""}StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { RESOURCES } from "./routes.tsx";${auth ? `\nimport { USER_KEYS } from "./runtime/api.ts";` : ""}
+import { createQueryClient } from "./runtime/cache.ts";
 import { homeUrl } from "./runtime/config.ts";
 import { Link, useLocation } from "./runtime/navigation.tsx";
 import { Pages, useCurrentPath } from "./runtime/pages.tsx";
@@ -184,13 +194,18 @@ function App() {
   );
 }
 
+/** The server state of every page: one TanStack Query cache for the app (runtime/cache.ts says how it behaves). */
+const queryClient = createQueryClient();
+
 const root = document.getElementById("root");
 if (root === null) throw new Error("index.html has no #root element");
 createRoot(root).render(
   <StrictMode>
-    <UiProvider>
-      <App />
-    </UiProvider>
+    <QueryClientProvider client={queryClient}>
+      <UiProvider>
+        <App />
+      </UiProvider>
+    </QueryClientProvider>
   </StrictMode>,
 );
 `;

@@ -86,7 +86,9 @@ test("the web runtime is copied as is: server/ to src/server/, test/ to test/, w
 test("pure runtime helpers are plain .ts without DOM or JSX, so the app's node --test can import them", () => {
   for (const f of readdirSync(join(webRuntime, "web")).filter((n) => n.endsWith(".ts"))) {
     const text = readFileSync(join(webRuntime, "web", f), "utf8");
-    assert.doesNotMatch(text, /\b(document|window|history|HTMLElement)\b/, `${f} uses the DOM`);
+    // Code, not comments: a comment may say "window" without the file touching it.
+    const code = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+    assert.doesNotMatch(code, /\b(document|window|history|HTMLElement)\b/, `${f} uses the DOM`);
     assert.doesNotMatch(text, /from "react/, `${f} imports React`);
   }
   // The runtime tests import only those pure files.
@@ -120,8 +122,10 @@ test("package.json: Phase 1's, plus React, the kit's packages (panel-frame-ui fr
   const before = JSON.parse(file(renderBackend(model), "package.json")) as Record<string, Record<string, string>>;
   const react = { "@types/react": "19.3.3", "@types/react-dom": "19.3.0", "@vitejs/plugin-react": "6.3.0", vite: "8.4.0" };
   const pkg = (ui?: Partial<UiOptions>) => JSON.parse(file(renderWeb(model, "todo", [], ui), "package.json")) as Record<string, Record<string, string>>;
+  /** In every kit: server state (TanStack Query) and per-page UI state (Zustand). */
+  const state = { "@tanstack/react-query": "5.108.4", zustand: "5.1.0" };
   const pfu = pkg();
-  assert.deepEqual(pfu.dependencies, { ...before.dependencies, "panel-frame-ui": `file:vendor/${PFU_TARBALL_NAME}`, react: "19.3.1", "react-dom": "19.3.1" });
+  assert.deepEqual(pfu.dependencies, { ...before.dependencies, ...state, "panel-frame-ui": `file:vendor/${PFU_TARBALL_NAME}`, react: "19.3.1", "react-dom": "19.3.1" });
   assert.deepEqual(pfu.devDependencies, { ...before.devDependencies, ...react });
   assert.deepEqual(pfu.scripts, {
     ...before.scripts,
@@ -131,7 +135,7 @@ test("package.json: Phase 1's, plus React, the kit's packages (panel-frame-ui fr
   for (const key of ["name", "private", "type"]) assert.deepEqual(pfu[key], before[key], key);
   for (const kit of KIT_IDS) {
     const p = pkg({ kit });
-    assert.deepEqual(p.dependencies, { ...before.dependencies, ...KITS[kit].dependencies, react: "19.3.1", "react-dom": "19.3.1" }, kit);
+    assert.deepEqual(p.dependencies, { ...before.dependencies, ...KITS[kit].dependencies, ...state, react: "19.3.1", "react-dom": "19.3.1" }, kit);
     assert.deepEqual(p.devDependencies, { ...before.devDependencies, ...KITS[kit].devDependencies, ...react }, kit);
     // Exact versions only: an app builds the same way every time.
     for (const v of [...Object.values(p.dependencies!), ...Object.values(p.devDependencies!)]) assert.match(v, /^(\d+\.\d+\.\d+|file:vendor\/)/, `${kit}: ${v}`);
@@ -248,7 +252,9 @@ test("kits: src/web/ui/ holds the contract, the kit's adapter and its shared fil
 test("the web runtime renders only through the contract: no file imports a UI library itself", () => {
   for (const f of readdirSync(join(webRuntime, "web"))) {
     const text = readFileSync(join(webRuntime, "web", f), "utf8");
-    for (const m of text.matchAll(/from "([^"]+)"/g)) assert.ok(m[1] === "react" || m[1] === "zod" || m[1]!.startsWith("./") || m[1]!.startsWith("../ui/"), `${f} imports ${m[1]}`);
+    // State libraries are not UI libraries: every kit gets the same TanStack Query cache and Zustand stores.
+    const allowed = ["react", "zod", "@tanstack/react-query", "zustand", "zustand/vanilla"];
+    for (const m of text.matchAll(/from "([^"]+)"/g)) assert.ok(allowed.includes(m[1]!) || m[1]!.startsWith("./") || m[1]!.startsWith("../ui/"), `${f} imports ${m[1]}`);
   }
 });
 

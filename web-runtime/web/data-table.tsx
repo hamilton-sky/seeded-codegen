@@ -1,47 +1,14 @@
 // A resource's rows in the UI kit's Table: the columns come from the page config, booleans are Badges, refs
-// show the parent's display value, and the first column links to the row's detail page.
+// show the parent's display value, and the first column links to the row's detail page. With `selection`, a first
+// column of Checkboxes ticks rows (its header ticks every row shown).
 // Copied as is into every --ui app (src/web/runtime/data-table.tsx).
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import type { TableColumn } from "../ui/contract.ts";
 import { Badge, Table } from "../ui/index.tsx";
 import { displayOf, type FieldConfig, type ResourceConfig, type Row } from "./config.ts";
 import { Link } from "./navigation.tsx";
+import { useRefOptions, type RefOptions } from "./queries.tsx";
 import { routeUrl } from "./router.ts";
-
-/** Per ref field, the parent rows as options: `{ id, label }`, in the parent list's order. */
-export type RefOptions = Record<string, { id: string; label: string }[]>;
-
-/**
- * Loads, for each ref field of `resource`, every row of its parent (page by page when the parent paginates).
- * A parent without a list has no options; its field then shows and takes the id.
- */
-export function useRefOptions(resource: ResourceConfig, resources: ResourceConfig[]): RefOptions | null {
-  const [options, setOptions] = useState<RefOptions | null>(null);
-  useEffect(() => {
-    let live = true;
-    const refs = resource.fields.filter((f) => f.kind === "ref");
-    Promise.all(
-      refs.map(async (f): Promise<[string, { id: string; label: string }[]]> => {
-        const parent = resources.find((r) => r.path === f.ref);
-        if (!parent?.list) return [f.name, []];
-        const rows = await parent.api.listAll();
-        return [f.name, rows.map((row) => ({ id: row.id, label: displayOf(parent, row) }))];
-      }),
-    ).then(
-      (entries) => {
-        if (live) setOptions(Object.fromEntries(entries));
-      },
-      // A parent list that fails leaves the ids showing; the page's own request reports any real problem.
-      () => {
-        if (live) setOptions({});
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [resource, resources]);
-  return options;
-}
 
 /** A field's value as shown in a table cell or a description list. */
 export function FieldValue({
@@ -79,9 +46,18 @@ export function FieldValue({
   return String(value);
 }
 
+/** The rows a table's Checkboxes tick: which are ticked, and what ticking one, or the header's, does. */
+export type Selection = { selected: string[]; toggle: (id: string) => void; set: (ids: string[]) => void };
+
+/** A native checkbox in the theme's accent, named by aria-label (a table cell has no room for a visible label). */
+function Tick({ label, testId, checked, onChange }: { label: string; testId: string; checked: boolean; onChange: () => void }) {
+  return <input aria-label={label} checked={checked} data-testid={testId} onChange={onChange} style={{ accentColor: "var(--ui-accent)", inlineSize: "1rem", blockSize: "1rem", margin: 0 }} type="checkbox" />;
+}
+
 /**
  * The rows in a Table with the data-testid `<p>-table`; each row gets `<p>-row-<id>` and each boolean cell a Badge
  * `<p>-badge-<f>`. the contract's Table takes no row props, so the row ids are set on its <tr>s after render.
+ * With `selection`, the first column ticks rows: `<p>-select-<id>`, and `<p>-select-all` in its header.
  */
 export function DataTable({
   resource,
@@ -90,6 +66,7 @@ export function DataTable({
   caption,
   omit,
   hideCaption = false,
+  selection,
 }: {
   resource: ResourceConfig;
   resources: ResourceConfig[];
@@ -99,6 +76,7 @@ export function DataTable({
   omit?: string;
   /** The caption stays the table's accessible name but is not shown (the page heading already says it). */
   hideCaption?: boolean;
+  selection?: Selection;
 }) {
   const refs = useRefOptions(resource, resources);
   const wrap = useRef<HTMLDivElement>(null);
@@ -118,6 +96,16 @@ export function DataTable({
       return linked ? <Link to={routeUrl({ page: "detail", path: p, id: row.id })}>{value}</Link> : value;
     },
   }));
+  if (selection) {
+    const all = rows.length > 0 && rows.every((r) => selection.selected.includes(r.id));
+    columns.unshift({
+      key: "__select",
+      header: <Tick checked={all} label={`Select every ${resource.singular.toLowerCase()} shown`} onChange={() => selection.set(all ? [] : rows.map((r) => r.id))} testId={`${p}-select-all`} />,
+      cell: (row: Row) => (
+        <Tick checked={selection.selected.includes(row.id)} label={`Select ${displayOf(resource, row)}`} onChange={() => selection.toggle(row.id)} testId={`${p}-select-${row.id}`} />
+      ),
+    });
+  }
   useLayoutEffect(() => {
     const trs = wrap.current?.querySelectorAll("tbody > tr") ?? [];
     trs.forEach((tr, i) => {
