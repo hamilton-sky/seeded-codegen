@@ -266,10 +266,16 @@ test("the spec schema is API_SPEC_JSON_SCHEMA whose resources also allow hooks a
   assert.deepEqual(field.properties.format, { enum: ["email", "date"] });
   assert.deepEqual(field.properties.values, { type: "array", minItems: 1, maxItems: 50, items: { type: "string" } });
   const moduleField = mod.API_SPEC_JSON_SCHEMA.properties.resources.items.properties.fields.items;
-  const { values: _v, ...fieldRest } = field.properties;
-  const { hooks: _h, actions: _a, ...rest } = item.properties;
+  const rules = require(join(repo, "dist", "http", "business.js")).BUSINESS_JSON_SCHEMA;
+  assert.deepEqual(item.properties.stateMachine, rules.resource.stateMachine, "the copy allows the business rules");
+  assert.deepEqual(schema.properties.webhooks, rules.top.webhooks);
+  const { values: _v, readOnly: _ro, ...fieldRest } = field.properties;
+  const { hooks: _h, actions: _a, stateMachine: _sm, computed: _c, aggregates: _ag, owner: _o, permissions: _p, ...rest } = item.properties;
+  const { whileParent: _wp, ...refRest } = rest.refs.items.properties;
   const fields = { ...rest.fields, items: { ...field, properties: { ...fieldRest, format: moduleField.properties.format } } };
-  assert.deepEqual({ ...schema, properties: { resources: { ...schema.properties.resources, items: { ...item, properties: { ...rest, fields } } } } },
+  const refs = { ...rest.refs, items: { ...rest.refs.items, properties: refRest } };
+  const top = schema.properties;
+  assert.deepEqual({ ...schema, properties: { resources: { ...top.resources, items: { ...item, properties: { ...rest, fields, refs } } } } },
     JSON.parse(JSON.stringify(mod.API_SPEC_JSON_SCHEMA)), "everything else is the module's schema");
   assert.equal(mod.API_SPEC_JSON_SCHEMA.properties.resources.items.properties.hooks, undefined, "src/http/spec.ts is not changed");
   assert.deepEqual(moduleField.properties.format, { enum: ["email"] }, "API_SPEC_JSON_SCHEMA still offers email only");

@@ -45,9 +45,9 @@ def _resource(action: str, step: StepConfig):
     return module.RESOURCE, None
 
 
-def _field(resource, key: str):
+def _field(resource, key: str, readable: bool = False):
     wanted = str(key).strip().lower()
-    for f in resource.fields:
+    for f in (*resource.fields, *resource.shown) if readable else resource.fields:
         if wanted in (f.name.lower(), f.label.lower()):
             return f
     return None
@@ -57,21 +57,24 @@ def _known(fields) -> str:
     return ", ".join(f"{f.label} ({f.name})" for f in fields)
 
 
-def _values(action: str, step: StepConfig, resource):
-    """([(Field, value)], None) for `extra.values`, or (None, error) naming what is unknown."""
+def _values(action: str, step: StepConfig, resource, readable: bool = False):
+    """
+    ([(Field, value)], None) for `extra.values`, or (None, error) naming what is unknown. `readable` (for a check of
+    what the page shows) also accepts the fields the server sets, which have no control to fill.
+    """
     values = step.extra.get("values")
     if not isinstance(values, dict) or not values:
         return None, f"{action}: extra.values must be a non-empty mapping of field label or name to value"
     pairs, unknown = [], []
     for key, value in values.items():
-        f = _field(resource, key)
+        f = _field(resource, key, readable)
         if f is None:
             unknown.append(str(key))
         else:
             pairs.append((f, value))
     if unknown:
         return None, (f"{action}: {resource.path} has no field {', '.join(repr(u) for u in unknown)}; "
-                      f"known fields: {_known(resource.fields)}")
+                      f"known fields: {_known((*resource.fields, *resource.shown) if readable else resource.fields)}")
     return pairs, None
 
 
@@ -437,7 +440,7 @@ class __App__ResourcePages(PageModule):
                     return _failed(step, error)
                 if resource.detail_page is None:
                     return _failed(step, f"{action}: {resource.path} has no detail page")
-                pairs, error = _values(action, step, resource)
+                pairs, error = _values(action, step, resource, readable=True)
                 if error:
                     return _failed(step, error)
 
@@ -633,7 +636,7 @@ class __App__ResourcePages(PageModule):
                 resource, error = _resource(action, step)
                 if error:
                     return _failed(step, error)
-                pairs, error = _values(action, step, resource)
+                pairs, error = _values(action, step, resource, readable=True)
                 if error:
                     return _failed(step, error)
                 present = step.extra.get("present", True)
@@ -703,7 +706,7 @@ class __App__ResourcePages(PageModule):
                     return _failed(step, f"{action}: set exactly one of extra.values or extra.expect_error")
                 pairs = []
                 if expected_error is None:
-                    pairs, error = _values(action, step, resource)
+                    pairs, error = _values(action, step, resource, readable=True)
                     if error:
                         return _failed(step, error)
 

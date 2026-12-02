@@ -126,18 +126,54 @@ function resourceList(model: ApiModel): string {
   return `[\n${listed.map((r) => `  { path: ${q(r.path)}, label: ${q(titleOf(r))}, href: ${q(`/ui/${r.path}`)} },`).join("\n")}\n]`;
 }
 
-function mainTsx(name: string): string {
+/** The toolbar's sign-in, for a spec with auth: who the UI acts as (a user id and a role), kept in localStorage. */
+function signInTsx(roles: string[]): string {
+  return `
+/** Who the UI acts as: a user id and a role, sent as x-user-id and x-user-role (as an auth proxy would). */
+function SignIn() {
+  const [id, setId] = useState(() => localStorage.getItem(USER_KEYS.id) ?? "");
+  const [role, setRole] = useState(() => localStorage.getItem(USER_KEYS.role) ?? "");
+  const apply = () => {
+    if (id.trim()) localStorage.setItem(USER_KEYS.id, id.trim());
+    else localStorage.removeItem(USER_KEYS.id);
+    if (role) localStorage.setItem(USER_KEYS.role, role);
+    else localStorage.removeItem(USER_KEYS.role);
+    window.location.reload();
+  };
+  return (
+    <div data-testid="sign-in">
+      <InlineForm
+        actions={
+          <Button data-testid="sign-in-apply" onClick={apply} variant="secondary">
+            Sign in
+          </Button>
+        }
+      >
+        <TextField data-testid="sign-in-user" id="sign-in-user" label="User" onChange={(e) => setId(e.target.value)} value={id} />
+        <SelectField aria-label="Role" data-testid="sign-in-role" id="sign-in-role" label="Role" onChange={(e) => setRole(e.target.value)} value={role}>
+          <option value="">No role</option>
+${roles.map((r) => `          <option value=${q(r)}>${r}</option>`).join("\n")}
+        </SelectField>
+      </InlineForm>
+    </div>
+  );
+}
+`;
+}
+
+function mainTsx(name: string, roles?: string[]): string {
+  const auth = roles !== undefined;
   return `${HEADER}
-import { StrictMode } from "react";
+import { ${auth ? "useState, " : ""}StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { RESOURCES } from "./routes.tsx";
+import { RESOURCES } from "./routes.tsx";${auth ? `\nimport { USER_KEYS } from "./runtime/api.ts";` : ""}
 import { createQueryClient } from "./runtime/cache.ts";
 import { homeUrl } from "./runtime/config.ts";
 import { Link, useLocation } from "./runtime/navigation.tsx";
 import { Pages, useCurrentPath } from "./runtime/pages.tsx";
-import { ModeControl, navLinkClass, PageTransition, Shell, UiProvider } from "./ui/index.tsx";
-
+import { ${auth ? "Button, InlineForm, " : ""}ModeControl, navLinkClass, PageTransition, ${auth ? "SelectField, " : ""}Shell, ${auth ? "TextField, " : ""}UiProvider } from "./ui/index.tsx";
+${auth ? signInTsx(roles) : ""}
 function App() {
   const current = useCurrentPath(RESOURCES);
   const { pathname } = useLocation();
@@ -149,7 +185,7 @@ function App() {
           {r.title}
         </Link>
       ))}
-      toolbar={<ModeControl />}
+      toolbar={${auth ? "<>\n          <SignIn />\n          <ModeControl />\n        </>" : "<ModeControl />"}}
     >
       <PageTransition transitionKey={pathname}>
         <Pages resources={RESOURCES} />
@@ -395,7 +431,7 @@ export function renderWeb(model: ApiModel, name: string, checks: Check[] = [], u
   files.set("src/server/app.ts", renderApp(model, { ui: true }));
   files.set("test/app.test.ts", renderTests(model, { ui: true }));
   files.set("src/web/index.html", indexHtml(name));
-  files.set("src/web/main.tsx", mainTsx(name));
+  files.set("src/web/main.tsx", mainTsx(name, model.auth?.roles));
   files.set("src/web/routes.tsx", renderRoutes(model));
   for (const r of model.resources) files.set(`src/web/${kebab(r.name)}.tsx`, renderResourcePage(r, model));
   files.set("ui-pages.json", json(uiPages(model)));

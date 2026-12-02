@@ -2,13 +2,16 @@
 // hand-written half of the app. build.ts writes a stub only when the file does not exist yet, and never again.
 // A stub hook does nothing; a stub action answers 501, so a rule nobody wrote fails visibly.
 import type { ApiModel } from "../http/generate";
+import { exportName } from "../http/business";
 import { actionExportName, HOOK_NAMES, type HookName } from "../http/spec";
 import { kebab } from "./names";
+import { JOBS_CUSTOM, renderJobsStub } from "./render-jobs";
 
 type ModelResource = ApiModel["resources"][number];
 
 /** Whether the resource declares any hook or action (and so has a custom file the router imports). */
-export const declaresCustom = (r: ModelResource): boolean => (r.hooks?.length ?? 0) > 0 || (r.actions?.length ?? 0) > 0;
+export const declaresCustom = (r: ModelResource): boolean =>
+  (r.hooks?.length ?? 0) > 0 || (r.actions?.length ?? 0) > 0 || (r.sm?.transitions.some((t) => t.effect) ?? false);
 
 /** The custom file's path in the app. */
 export const customPath = (r: ModelResource): string => `src/server/${kebab(r.name)}.custom.ts`;
@@ -91,7 +94,8 @@ function renderStub(r: ModelResource): string {
   const inputs = updateInputs.length ? updateInputs.join(" | ") : "never";
 
   const shared = [...(has("beforeCreate") ? [`Create${T}`] : []), ...(has("beforeUpdate") ? updateInputs : [])];
-  const usesRow = actions.length > 0 || hooks.some((h) => h !== "beforeCreate");
+  const effects = r.sm?.transitions.filter((t) => t.effect) ?? [];
+  const usesRow = actions.length > 0 || effects.length > 0 || hooks.some((h) => h !== "beforeCreate");
   const runtime = [...(has("beforeUpdate") ? ["Change"] : []), "HookContext"];
 
   const out: string[] = [
@@ -102,7 +106,7 @@ function renderStub(r: ModelResource): string {
   if (usesRow) out.push(`import type { ${T} } from "../db/${kebab(T)}-schema.ts";`);
   if (shared.length) out.push(`import type { ${shared.join(", ")} } from "../shared/${kebab(T)}.ts";`);
   // Every before* hook's comment and every action's body says to throw it; an after*-only stub never mentions it.
-  if (actions.length || hooks.some((h) => h.startsWith("before"))) out.push(`import { HttpError } from "./http.ts";`);
+  if (actions.length || effects.length || hooks.some((h) => h.startsWith("before"))) out.push(`import { HttpError } from "./http.ts";`);
   out.push(`import type { ${runtime.join(", ")} } from "./hooks.ts";`);
 
   for (const h of HOOK_NAMES.filter(has)) out.push(``, ...hook(h, r, inputs));
@@ -119,12 +123,47 @@ function renderStub(r: ModelResource): string {
       `}`,
     );
   }
+  for (const t of effects) {
+    out.push(
+      ``,
+      `/**`,
+      ` * The effect of the transition POST /${r.path}/:id/${t.name} (${t.from.join(" or ")} -> ${t.to}): runs after the row moved, in the same`,
+      ` * transaction (ctx.db), with the moved row, the row before and the request body. Do what else the move means (other`,
+      ` * fields, other tables) and return the row to answer with. A throw (e.g. HttpError(409, ...)) undoes the move too.`,
+      ` */`,
+      `export async function ${exportName(t.name)}(_row: ${T}, _before: ${T}, _body: unknown, _ctx: HookContext): Promise<${T}> {`,
+      `  throw new HttpError(501, ${JSON.stringify(`the ${t.name} effect is not implemented: write it in ${customPath(r)}`)});`,
+      `}`,
+    );
+  }
   return `${out.join("\n")}\n`;
 }
 
-/** One stub per resource with hooks or actions, keyed by its app-relative path. */
+/** The stub of src/server/auth.custom.ts: identify(req), starting from the header default. */
+function renderAuthStub(roles: string[]): string {
+  return `${[
+    `// Hand-written: who is calling. The app calls identify(req) on every request; a rule's "user", "owner" and role names`,
+    `// are checked against what it returns. seeded-codegen wrote this stub once and never touches this file again.`,
+    `// It starts as the default (the x-user-id and x-user-role headers): replace it, e.g. to verify a token.`,
+    `import type { Request } from "express";`,
+    `import { headerUser, type User } from "./auth.ts";`,
+    ``,
+    `/** The app's roles, from the spec. */`,
+    `export const ROLES: readonly string[] = ${JSON.stringify(roles)};`,
+    ``,
+    `/** The caller, or null for nobody. A thrown HttpError(401, message) answers 401. */`,
+    `export async function identify(req: Request): Promise<User | null> {`,
+    `  return headerUser(req, ROLES);`,
+    `}`,
+  ].join("\n")}\n`;
+}
+
+/** One stub per resource with hooks, actions or effects, keyed by its app-relative path; and the auth and jobs stubs. */
 export function renderCustomStubs(model: ApiModel): Map<string, string> {
   const stubs = new Map<string, string>();
   for (const r of model.resources) if (declaresCustom(r)) stubs.set(customPath(r), renderStub(r));
+  if (model.auth?.custom) stubs.set("src/server/auth.custom.ts", renderAuthStub(model.auth.roles));
+  const jobs = renderJobsStub(model);
+  if (jobs !== null) stubs.set(JOBS_CUSTOM, jobs);
   return stubs;
 }
