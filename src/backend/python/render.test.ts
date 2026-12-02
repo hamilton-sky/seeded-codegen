@@ -284,4 +284,6 @@ test("server/web.py is python-runtime/optional/web.py as is, only with --ui; the
   assert.ok(!files.has("server/hooks.py"), "the hooks runtime still only with hooks");
   assert.deepEqual([...files.keys()].filter((p) => p.startsWith("tests/")).sort(), ["tests/test_app.py", "tests/test_web.py"]);
   assert.deepEqual([...renderPythonBackend(m, { ui: "todo" })], [...files]);
+  assert.match(file(files, "pyproject.toml"), /^extend-exclude = \["migrations\/versions", "stepper-site"\]$/m, "ruff leaves the stepper's code to the stepper");
+  assert.match(file(renderPythonBackend(m), "pyproject.toml"), /^extend-exclude = \["migrations\/versions"\]$/m);
 });

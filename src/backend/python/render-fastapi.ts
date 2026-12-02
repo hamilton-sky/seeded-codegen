@@ -541,8 +541,13 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   return `${out.join("\n")}\n`;
 }
 
-/** server/app.py: create_app(db) with the body reader, every router, then the 404 and error handling. */
-export function renderApp(model: ApiModel): string {
+/**
+ * server/app.py: create_app(db) with the body reader, every router, then the 404 and error handling. With `ui` (the
+ * CLI's `--ui`), `GET /` redirects to `/ui/` and server/web.py's router serves the built UI under `/ui`, as the
+ * TypeScript app's renderApp(model, { ui: true }) does. Without it the text is the backend-only app.
+ */
+export function renderApp(model: ApiModel, options: { ui?: boolean } = {}): string {
+  const ui = options.ui === true;
   return `${[
     HEADER,
     ``,
@@ -550,20 +555,33 @@ export function renderApp(model: ApiModel): string {
     `"""`,
     ``,
     `from fastapi import FastAPI`,
+    ...(ui ? [`from fastapi.responses import RedirectResponse`] : []),
     ``,
+    ...(ui ? [`from server import web`] : []),
     `from server.db import Database`,
     `from server.http import install`,
     ...[...model.resources]
       .sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1))
       .map((r) => `from server.routers import ${moduleName(r)} as ${moduleName(r)}_router`),
     `from server.tables import metadata`,
+    ...(ui
+      ? [
+          ``,
+          ``,
+          `def to_ui() -> RedirectResponse:`,
+          `    """GET / opens the UI: a 302 to /ui/, as the TypeScript app answers it."""`,
+          `    return RedirectResponse("/ui/", status_code=302)`,
+        ]
+      : []),
     ``,
     ``,
     `def create_app(db: Database) -> FastAPI:`,
     `    """The app on \`db\`. No docs routes: every path the app does not serve is the JSON 404."""`,
     `    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)`,
     `    install(app, metadata)`,
+    ...(ui ? [`    app.add_api_route("/", to_ui, methods=["GET", "HEAD"])`] : []),
     ...model.resources.map((r) => `    app.include_router(${moduleName(r)}_router.router(db))`),
+    ...(ui ? [`    app.include_router(web.router())`] : []),
     `    return app`,
   ].join("\n")}\n`;
 }

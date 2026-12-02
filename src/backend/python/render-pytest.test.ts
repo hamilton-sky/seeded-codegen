@@ -170,7 +170,7 @@ for (const path of EXAMPLES) {
 
 test("--ui: the redirect test asks for GET / without following it: 302 to /ui/", () => {
   const py = renderPytest(load("examples/http/todos.spec.json"), { ui: true });
-  const at = py.indexOf(`"""GET / redirects to /ui/"""`);
+  const at = py.indexOf(`    "GET / redirects to /ui/"\n`);
   assert.ok(at > 0, py);
   const body = py.slice(at, py.indexOf("\n\n\n", at));
   assert.ok(body.includes(`client.get("/", follow_redirects=False)`), body);

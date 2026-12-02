@@ -279,10 +279,12 @@ test("--backend python --ui gates the UI after mypy and before pytest: npm insta
   mkdirSync(bin);
   mkdirSync(join(out, ".venv", "bin"), { recursive: true });
   writeFileSync(join(out, ".venv", "bin", "python"), `#!/bin/sh\necho "python $*" >> ${JSON.stringify(log)}\necho 3.13\n`);
-  const tsc = `#!/bin/sh\necho "tsc $*" >> ${JSON.stringify(log)}\n`;
-  writeFileSync(join(bin, "npm"), `#!/bin/sh\necho "npm $*" >> ${JSON.stringify(log)}\nmkdir -p node_modules/.bin\nprintf '%s' ${JSON.stringify(tsc)} > node_modules/.bin/tsc\nchmod +x node_modules/.bin/tsc\n`);
-  for (const f of [join(out, ".venv", "bin", "python"), join(bin, "npm")]) chmodSync(f, 0o755);
-  const r = run([todos, out, "--backend", "python", "--ui", "todo"], { ...process.env, PATH: `${bin}:${process.env.PATH ?? ""}` });
+  writeFileSync(join(bin, "tsc"), `#!/bin/sh\necho "tsc $*" >> ${JSON.stringify(log)}\n`);
+  writeFileSync(join(bin, "npm"), `#!/bin/sh\necho "npm $*" >> ${JSON.stringify(log)}\nmkdir -p node_modules/.bin\ncp ${JSON.stringify(join(bin, "tsc"))} node_modules/.bin/tsc\n`);
+  for (const f of [join(out, ".venv", "bin", "python"), join(bin, "npm"), join(bin, "tsc")]) chmodSync(f, 0o755);
+  // Outside an outer `node --test`, as the CLI runs: with NODE_TEST_CONTEXT the web tests would report to this runner.
+  const { NODE_TEST_CONTEXT: _outer, ...env } = process.env;
+  const r = run([todos, out, "--backend", "python", "--ui", "todo"], { ...env, PATH: `${bin}:${process.env.PATH ?? ""}` });
   assert.equal(r.status, 3, r.stdout + r.stderr);
   assert.ok(r.stderr.includes("GATE FAILED (web tests):"), r.stderr);
   const steps = readFileSync(log, "utf8").split("\n").filter((l) => /^(python -m (ruff|mypy|pytest)|npm |tsc )/.test(l)).map((l) => l.replace(/ --no-audit --no-fund$/, ""));

@@ -136,6 +136,7 @@ venv, and from the sources linked below.
 - Ticket 05: CI also runs python-runtime's own tests (`python-runtime/tests/`, followups.md 01-1) in the Python leg
   of `accept-backend`, with the venv the accept run made (`out/accept-backend-python/todo/app/.venv`, the pins),
   as learnings.md (01) runs them.
+- 04 — `--backend python --ui`: `renderPythonBackend(model, { ui, checks, uiOptions })` keeps `renderWeb`'s UI files minus the Express ones, adds the zod/drizzle type sources and `src/db/columns.ts`, takes the UI deps from renderWeb's package.json minus the four Express-only packages; `server/web.py` serves `/ui` from a listing of `dist/web` (never a path built from the URL); `tests/test_web.py` ports web-serve.test.ts against a real uvicorn; the gate adds npm install, tsc (web), vite build, web tests before pytest; ruff excludes `stepper-site/` in `--ui` apps; accept-ui and accept-regen take the Python UI path.
 
 ## Open questions
 

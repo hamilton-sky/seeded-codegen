@@ -5,10 +5,10 @@
 // (spec.1.json) with --ui todo; edit the custom file; add an optional string field (spec.2.json) and regenerate.
 // Then check that the edit is kept and that the files that changed are exactly the generated files the spec
 // change explains (plus the manifest, and drizzle/, which drizzle-kit owns), each with its rendered bytes.
-// With --backend python, the same scenario in out/accept-regen-python/ with --backend python (no --ui): the custom
-// file is server/todo_custom.py, the expected files come from renderPythonBackend, new files under
-// migrations/versions/ (Alembic's, as drizzle/ is drizzle-kit's) are allowed, and the Python tool output (.venv/,
-// the tools' caches, __pycache__/) is not compared. Any other argument exits 1 with the usage line.
+// With --backend python, the same scenario in out/accept-regen-python/ with --backend python --ui todo: the custom
+// file is server/todo_custom.py, the expected files come from renderPythonBackend (with the UI), new files under
+// migrations/versions/ (Alembic's, as drizzle/ is drizzle-kit's) are allowed, and the tool output (.venv/, the Python
+// tools' caches, __pycache__/, node_modules/, dist/) is not compared. Any other argument exits 1 with the usage line.
 // Then computed fields, in out/accept-regen[-python]/computed/: src/fixtures/python-computed.spec.json (n at most
 // 60000) with only big, regenerated with a plain field c added, then with every computed field, then with big's formula
 // changed; each build must pass its gate. With --backend python a database file (SQLITE_PATH) holding one row is
@@ -41,7 +41,7 @@ const EDIT = python ? '\n\nEDITED = "accept:regen"\n' : 'export const EDITED = "
 /** Files the field must change: the row's model and table. */
 const FIELD_FILES = python ? ["server/models/todo.py", "server/tables/todo.py"] : ["src/shared/todo.ts", "src/db/todo-schema.ts"];
 /** Folders the tools own, never compared: dependencies, build output, the Python tools' caches. */
-const SKIPPED = python ? new Set([".venv", ".mypy_cache", ".ruff_cache", ".pytest_cache", "__pycache__"]) : new Set(["node_modules", "dist"]);
+const SKIPPED = python ? new Set([".venv", ".mypy_cache", ".ruff_cache", ".pytest_cache", "__pycache__", "node_modules", "dist"]) : new Set(["node_modules", "dist"]);
 const TIMEOUT = 15 * 60_000;
 
 function fail(why) {
@@ -61,7 +61,7 @@ const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 /** The files build.ts writes for a spec, from the same functions: path -> text. */
 function render(spec) {
   const model = buildApiModel(spec);
-  if (python) return renderPythonBackend(model);
+  if (python) return renderPythonBackend(model, { ui: UI });
   const files = renderBackend(model);
   for (const [path, text] of renderWeb(model, UI)) files.set(path, text);
   return files;
@@ -84,7 +84,7 @@ function snapshot(dir) {
 
 /** Runs the generator; fails the check unless it exits 0 with an ok: line. */
 function generate(specFile, label) {
-  const args = python ? [cli, specFile, app, "--backend", "python"] : [cli, specFile, app, "--ui", UI];
+  const args = python ? [cli, specFile, app, "--backend", "python", "--ui", UI] : [cli, specFile, app, "--ui", UI];
   const r = spawnSync(process.execPath, args, { cwd: repo, encoding: "utf8", timeout: TIMEOUT, maxBuffer: 256 << 20 });
   const output = `${r.stdout ?? ""}${r.stderr ?? ""}`;
   if (r.status !== 0 || !/^ok: /m.test(r.stdout ?? "")) {

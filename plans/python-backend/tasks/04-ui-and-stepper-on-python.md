@@ -1,7 +1,7 @@
 # Serve the unchanged UI from the Python app, and run the stepper workflows against it
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 03
 Test first: yes
 Level: 3
@@ -107,3 +107,152 @@ needs the network (pip install, npm install) and python3.13
 - `trial/accept-ui.mjs`, `trial/stepper.mjs` (`stepper.mjs` read-only: it starts the app with `npm start`)
 
 ## Answer
+
+Work started at `6565279aa26811ae32be6b9dc17493c2b3c30946` (the plan repair, on top of `bed8be8`). Test-only commit:
+`e4aef12`.
+
+**Built**
+
+- `src/backend/python/render.ts`: `renderPythonBackend(model, { ui, checks, uiOptions })` (`PythonRenderOptions`).
+  With `ui` it calls `renderWeb(model, ui, checks, uiOptions)` once and keeps its files. It leaves out
+  `package.json`, `tsconfig.json`, `src/server/*`, `test/app.test.ts` and `test/web-serve.test.ts`. It adds
+  `renderZod`'s `src/shared/<kebab>.ts`, `renderDrizzle`'s `src/db/<kebab>-schema.ts` and `backend-runtime/columns.ts`
+  as `src/db/columns.ts`. It also adds `server/web.py` (copied from `python-runtime/optional/web.py`) and
+  `tests/test_web.py`. `package.json` gets the Python `start`, renderWeb's `build` and `type`, and renderWeb's
+  `dependencies` and `devDependencies` minus `express`, `@electric-sql/pglite`, `drizzle-kit` and `@types/express`.
+  With `--ui`, `pyproject.toml`'s ruff `extend-exclude` also lists `stepper-site` (see Decisions). Without `ui` the
+  output is unchanged.
+- `python-runtime/optional/web.py` (new): `router()` serves `GET`/`HEAD` `/ui` and `/ui/{rest:path}`.
+  - `built_files()` lists `dist/web` with `os.walk`, skipping dot files as express.static does.
+  - `pick()` looks the URL's name up in that list. It never builds a filesystem path from the URL. A name with no
+    extension gets `index.html`. Anything else is `HttpError(404, "not found")`, and so is everything when
+    `dist/web` is missing.
+- `src/backend/python/render-fastapi.ts`: `renderApp(model, { ui })`. With `ui`, app.py imports `RedirectResponse`
+  and `server.web`, defines `to_ui()` (a 302 to `/ui/`), registers it for `GET`/`HEAD` `/`, and includes
+  `web.router()` after the resource routers.
+- `src/backend/python/render-pytest.ts`:
+  - `renderPytest(model, { ui })`: with `ui` the root test is `rootTests(true)`'s pair ("GET / redirects to /ui/",
+    "an unknown path is 404 with a JSON error").
+  - `renderPytestWeb()` (new) renders `tests/test_web.py`: 8 tests, one per `test(...)` of `web-serve.test.ts`, in
+    the same order, each docstring its title. A module fixture serves `create_app(open_db(None))` with uvicorn in a
+    thread on a socket bound to 127.0.0.1:0. Requests go out through `http.client`, so `..` and `%2e%2e` reach the
+    app as written.
+- `src/backend/build.ts`: the `--backend python --ui` refusal is gone. `render()` passes `{ ui, checks: spec.checks,
+  uiOptions: spec.ui }` to `renderPythonBackend`. The kit-tarball step is untouched and now runs for Python too.
+  With `--ui`, `pythonGate` runs `npm install`, `tsc (web)`, `vite build` and `web tests` (`node --test
+  "test/**/*.test.ts"`) after mypy and before pytest, with the same commands as the TypeScript gate. The `ok:` line
+  is `ok: N resources, UI "<name>" built, Python backend, ruff and strict mypy clean, web and generated tests passed
+  -> <dir>`.
+- `trial/accept-ui.mjs`:
+  - `--backend typescript|python`, once. Anything else exits 1 naming both, before the stepper refusals and before
+    anything is built.
+  - `target.json` `backend`: a value other than the two is that target's error line, counted as all of its
+    workflows failed.
+  - Python goes into `out/accept-ui-python/<t>/`, copies `custom-python/`, passes `--backend python`, and puts
+    screenshots in `out/screenshots-python/<t>/`.
+  - The existing refusals are unchanged.
+- `trial/accept-regen.mjs`: the Python mode builds with `--backend python --ui todo`. Its `render()` passes `{ ui:
+  "todo" }`. Its skipped folders gain `node_modules` and `dist`.
+- Tests:
+  - `src/backend/python/render.test.ts`: byte-equality for 7 specs, the package.json dependency test per kit,
+    no-UI-without-`--ui`, and web.py/test_web.py only with `--ui`.
+  - `render-pytest.test.ts`: `--ui` parity for the five examples, the redirect test's body, and test_web.py parity
+    with `web-serve.test.ts`.
+  - `render-fastapi.test.ts`: create_app with `--ui`.
+  - `src/backend/build.test.ts`: the tarball refusal is the same for both backends; the UI files, tarball and
+    manifest are written; the gate order. The old test "--backend python with --ui exits 1 saying it is not
+    supported yet" pinned the refusal this ticket removes, so the test-only commit replaced it.
+  - `src/stepper-mjs.test.ts`: an unknown, missing or repeated `--backend` on accept-ui.
+
+**Proof** (run fresh after the last code change)
+
+- Unit tests: `npm run build --silent && node --test "dist/**/*.test.js"` printed `# tests 735`, `# pass 735`,
+  `# fail 0`, `# skipped 0`, exit 0. Among the passes:
+  - render-golden: 12/12 (`API_SPEC_JSON_SCHEMA is unchanged`, every renderBackend/renderWeb hash for the five
+    examples).
+  - byte-equality: 7/7 (blog, books, contacts, inventory, todos examples; `targets/inventory/spec.json`;
+    `targets/orders/spec.json`).
+  - parity: 5/5 `--ui` test_app.py parity, 1/1 test_web.py parity.
+  At the test-only commit `e4aef12`, 20 of 88 python render tests failed, 3 of 34 build tests and the new accept-ui
+  test failed, and `tsc` reported `renderPytestWeb` missing and the extra arguments.
+- Each kit: the byte-equality specs are panel-frame-ui (the five examples, no `ui`), shadcn
+  (`targets/inventory/spec.json`) and mui (`targets/orders/spec.json`); a test asserts all three are covered. The
+  package.json test passed for todos (panel-frame-ui), inventory (shadcn) and orders (mui). Python
+  `dependencies`/`devDependencies` deep-equal the TypeScript `--ui` app's minus the four packages.
+- Tarball: the build.test.ts test "--backend python --ui on a panel-frame-ui spec with an unreadable PFU_TARBALL
+  exits 2 …" passed. Both backends printed the same `- … missing.tgz …` stdout and wrote nothing. The story 6
+  acceptance test "every UI file … is byte-equal" (kitchen spec, panel-frame-ui) passed, and it checks
+  `vendor/panel-frame-ui-0.2.5-2bf131c.tgz` against `REPO_PFU_TARBALL`.
+- UI unmoved: the check printed `ui-unmoved`. `git grep -c BackendTarget -- src trial python-runtime` found nothing.
+- `rm -rf out/check-py-04 && npm run build --silent && node dist/backend/build.js examples/http/todos.spec.json
+  out/check-py-04 --backend python --ui todo` printed `ok: 1 resources, UI "todo" built, Python backend, ruff and
+  strict mypy clean, web and generated tests passed -> …/out/check-py-04`, exit 0. `node dist/backend/check-layout.js
+  out/check-py-04` printed `ok: layout clean`.
+- `npm run build --silent && node trial/accept-ui.mjs --backend python` printed, per target:
+
+  | target | workflows passed, failed | screenshots |
+  |---|---|---|
+  | blog | 1, 0 | 22 |
+  | booking | 1, 0 | 18 |
+  | books | 1, 0 | 12 |
+  | contacts | 1, 0 | 10 |
+  | inventory | 2, 0 | 12 |
+  | orders | 1, 0 | 28 |
+  | projects | 1, 0 | 22 |
+  | todo | 1, 0 | 12 |
+
+  The last line was `accept:ui: 9 workflows passed, 0 failed, 136 screenshots`, exit 0, with 136 PNGs under
+  `out/screenshots-python/`. A missing screenshot would make it exit 1.
+- `npm run build --silent && node trial/accept-regen.mjs --backend python` printed `accept:regen: ok — custom edit
+  kept, 10 generated files changed, app built and tested; computed fields regenerated 3 times, the database's row
+  kept and its schema a fresh build's`, exit 0.
+- Not in Done when (progress checks; nothing changed under `plans/`):
+  - The story 6 acceptance file: `# pass 15`, `# fail 0`.
+  - The edge_cases rows marked 04: 2/2.
+  - TypeScript default still passes: `node trial/accept-regen.mjs` printed `accept:regen: ok — custom edit kept, 8
+    generated files changed …`, and `node trial/accept-ui.mjs todo` printed `accept:ui: 1 workflows passed, 0
+    failed, 12 screenshots`.
+  - Mutation check: I made `server/web.py` serve the normalised path when it is a file. test_web.py's "a path that
+    tries to leave dist/web never returns a file outside it" then failed. I reverted the change.
+
+**Decisions**
+
+- **ruff leaves `stepper-site/` alone in a `--ui` app** (`extend-exclude = ["migrations/versions",
+  "stepper-site"]`, only with `--ui`). The stepper site is byte-equal to the TypeScript app's and must not move. It
+  is code for the stepper checkout, and ruff's wide default set reports 13 findings in it (BLE001, I001). mypy never
+  read it (`files` is `server`, `tests`, `migrations/env.py`). This is the generated app's own settings, not the
+  repo's lint config.
+- **`/ui` and `/ui/` both serve index.html.** The body reader drops one trailing slash, so the app cannot tell them
+  apart. Express answers `/ui` with a 301 to `/ui/` (see Shortcuts).
+- **The web listing is read on every request**, as express.static checks the disk each time. A UI built after the
+  app starts is served, and a removed `dist/web` is the 404 at once.
+- **test_web.py uses a real uvicorn server and `http.client`, not TestClient.** web-serve.test.ts does the same with
+  `http.request`, and a URL library could normalise the dot segments away before they reach the app.
+- **package.json takes `type` from renderWeb's** (`module`). The web tests use top-level await, and the TypeScript
+  app is an ES module package. Scripts are only `start` and `build`: `typecheck` names a `tsconfig.json` the Python
+  app does not have.
+- **Gate env**: the UI steps run with `process.env`, as in the TypeScript gate. The Python steps keep their env
+  (no `SQLITE_PATH`, `PYTHONDONTWRITEBYTECODE`).
+- **Test fixes after the test-only commit** (none weakens a check):
+  - render-pytest.test.ts looked for a triple-quoted docstring, but `pyTest` writes a one-line string literal. The
+    search now matches that literal.
+  - In build.test.ts, the stand-in `tsc` was written by `printf` inside the stand-in `npm`, which broke its shebang.
+    It is now copied from a file. The test also drops `NODE_TEST_CONTEXT` for the CLI it spawns: with it, the gate's
+    inner `node --test` reports to the outer runner and exits 0.
+  - render.test.ts gained the `stepper-site` exclude assertion.
+
+**Shortcuts taken**
+
+- `GET /ui` (no slash) gets index.html instead of Express's 301 to `/ui/`. The UI links to `/ui/...` and vite's base
+  is `/ui/`, so no page depends on it. It is worth changing only if a client checks the redirect. The fix would be to
+  keep the trailing slash for `/ui` in the body reader.
+- A file in `dist/web` whose name holds a literal `%2F` cannot be served. Encoded slashes stay `%2F` after routing,
+  and the lookup does not decode them. Vite never writes such names.
+
+**For later tickets**
+
+- 05: the three Python modes now pass here: `accept-backend` (03), `accept-ui --backend python` (9/9, about 13
+  minutes) and `accept-regen --backend python` (now with `--ui todo`, about 2 minutes). Still needed: the npm
+  scripts `accept:ui:python` and `accept:regen:python`, and the CI legs.
+  - The Python `accept-ui` leg needs Node and npm as well as Python 3.13.
+  - The Python `accept-regen` leg now also runs `npm install`.

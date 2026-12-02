@@ -1,6 +1,7 @@
 // Phase 2's done-when in one command: generate every wired target with its UI, run the target's stepper
 // workflows against it in the stepper checkout, and screenshot every generated page in light and dark.
-// usage: node trial/accept-ui.mjs [<target> ...]   (after npm run build; npm run accept:ui does both)
+// usage: node trial/accept-ui.mjs [--backend typescript|python] [<target> ...]
+//   (after npm run build; npm run accept:ui does both)
 //
 // env: STEPPER_DIR              the stepper checkout (default /home/claude/playwright-stepper-framework)
 //      STEPPER_PYTHON           its Python, with playwright (default /home/claude/.stepper-venv/bin/python)
@@ -9,7 +10,12 @@
 // Targets are targets/<t>/ with a target.json ({"spec": "<repo path>", ...}) and a workflows/ folder, in name
 // order, or the names given. A target may also hold spec.json, the UI trial's spec, used instead of target.json's
 // "spec" when present (accept:backend keeps target.json's), and custom/, hand-written files laid out as in the
-// app (for example custom/src/server/item.custom.ts), copied into the app before it is generated. Before anything else it refuses to start when STEPPER_DIR already holds a path
+// app (for example custom/src/server/item.custom.ts), copied into the app before it is generated. The backend is
+// --backend when given (for every target), else target.json's "backend" ("typescript" or "python"; any other value is
+// that target's error line), else TypeScript. A Python target is built with --backend python into
+// out/accept-ui-python/<t>/app/, with custom-python/ copied instead of custom/, and screenshot into
+// out/screenshots-python/<t>/. A --backend that is not one of the two, or given twice, exits 1 before anything else.
+// Before anything else it refuses to start when STEPPER_DIR already holds a path
 // trial/stepper.mjs would install (poms/<t>/, stepper/sites/<t>/) or the run would write
 // (stepper/sites/shared/artifacts/), and when it lacks the stepper's own http domain (stepper/domains/http/, main
 // 491814f or later); that last refusal exits 2, as trial/stepper.mjs does.
@@ -30,8 +36,10 @@ import { fileURLToPath } from "node:url";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const targetsDir = join(repo, "targets");
-const outRoot = join(repo, "out", "accept-ui");
-const shotsRoot = join(repo, "out", "screenshots");
+const BACKENDS = ["typescript", "python"];
+/** Where a target's app and logs go, and its screenshots, per backend. */
+const outRoot = (python) => join(repo, "out", python ? "accept-ui-python" : "accept-ui");
+const shotsRoot = (python) => join(repo, "out", python ? "screenshots-python" : "screenshots");
 const cli = join(repo, "dist", "backend", "build.js");
 const layoutCli = join(repo, "dist", "backend", "check-layout.js");
 const stepperMjs = join(repo, "trial", "stepper.mjs");
@@ -59,7 +67,20 @@ const known = readdirSync(targetsDir, { withFileTypes: true })
   .map((d) => d.name)
   .sort();
 
-const asked = process.argv.slice(2);
+/** --backend typescript|python, at most once; every other argument is a target name. */
+let cliBackend;
+const asked = [];
+const argv = process.argv.slice(2);
+for (let i = 0; i < argv.length; i++) {
+  if (argv[i] !== "--backend") {
+    asked.push(argv[i]);
+    continue;
+  }
+  if (cliBackend !== undefined || !BACKENDS.includes(argv[i + 1])) {
+    fail(`--backend takes "typescript" or "python", once. usage: node trial/accept-ui.mjs [--backend typescript|python] [<target> ...]`);
+  }
+  cliBackend = argv[++i];
+}
 const unknown = asked.filter((n) => !known.includes(n));
 if (unknown.length) fail(`unknown target${unknown.length > 1 ? "s" : ""}: ${unknown.join(", ")}. Known: ${known.join(", ")}`);
 const names = asked.length ? known.filter((n) => asked.includes(n)) : known;
@@ -152,8 +173,9 @@ refuseIfOccupied();
 // ── One target ────────────────────────────────────────────────────────────────
 
 /**
- * The spec as an absolute path (targets/<t>/spec.json when it exists, else target.json's), the custom/ folder
- * (or null) and the workflows, or a message saying what is wrong.
+ * The spec as an absolute path (targets/<t>/spec.json when it exists, else target.json's), whether the target is
+ * built with Python (--backend, else target.json's "backend"), the custom/ folder (custom-python/ for Python; or
+ * null) and the workflows, or a message saying what is wrong.
  */
 function readTarget(name) {
   const file = join(targetsDir, name, "target.json");
@@ -165,8 +187,10 @@ function readTarget(name) {
   }
   const wfDir = join(targetsDir, name, "workflows");
   const workflows = readdirSync(wfDir).filter((f) => f.endsWith(".json")).sort().map((f) => join(wfDir, f));
+  if (t?.backend !== undefined && !BACKENDS.includes(t.backend)) return { error: `${file}: "backend" must be "typescript" or "python"`, workflows };
+  const python = (cliBackend ?? t?.backend ?? "typescript") === "python";
   const uiSpec = join(targetsDir, name, "spec.json");
-  const customDir = join(targetsDir, name, "custom");
+  const customDir = join(targetsDir, name, python ? "custom-python" : "custom");
   const custom = existsSync(customDir) ? customDir : null;
   let spec = uiSpec;
   if (!existsSync(uiSpec)) {
@@ -176,7 +200,7 @@ function readTarget(name) {
   }
   if (custom && !statSync(custom).isDirectory()) return { error: `${custom} is not a folder`, workflows };
   if (!workflows.length) return { error: `${wfDir} holds no workflow`, workflows };
-  return { spec, custom, workflows };
+  return { spec, python, custom, workflows };
 }
 
 const freePort = () => new Promise((res, rej) => {
@@ -249,13 +273,13 @@ async function acceptTarget(name) {
     console.log(target.error);
     return { passed: 0, failed: total, shots: 0, shotsMissing: true };
   }
-  const out = join(outRoot, name);
+  const out = join(outRoot(target.python), name);
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   const app = join(out, "app");
   if (target.custom) cpSync(target.custom, app, { recursive: true });
 
-  const gen = await run(process.execPath, [cli, target.spec, app, "--ui", name],
+  const gen = await run(process.execPath, [cli, target.spec, app, "--ui", name, ...(target.python ? ["--backend", "python"] : [])],
     { timeoutMs: GENERATE_MS, logFile: join(out, "generate.log"), group: true });
   if (gen.code !== 0) {
     console.log(`${name}: generation failed (${gen.timedOut ? "timed out" : `exit ${gen.code ?? gen.signal}`}); see ${relative(repo, join(out, "generate.log"))}:`);
@@ -289,7 +313,7 @@ async function acceptTarget(name) {
   if (stopping) return { passed, failed, shots: 0, shotsMissing: true };
 
   // Screenshots: one more fresh app, sample rows, every page in light and dark.
-  const shotsDir = join(shotsRoot, name);
+  const shotsDir = join(shotsRoot(target.python), name);
   const expected = expectedShots(app);
   let shotsMissing = expected === null || expected.length === 0;
   if (shotsMissing) console.log(`${name}: ${relative(repo, join(app, "ui-pages.json"))} lists no page to capture`);

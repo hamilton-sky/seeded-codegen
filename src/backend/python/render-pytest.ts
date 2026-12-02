@@ -1,6 +1,7 @@
 // Renders tests/test_app.py: pytest checks against the app through FastAPI's TestClient on an in-memory database.
 // Each test is the counterpart of one test of the TypeScript app's test/app.test.ts (src/backend/render-tests.ts),
 // its docstring that test's title word for word, so the CLI's gate proves the Python app keeps the same contract.
+// With --ui it also renders tests/test_web.py, the counterpart of web-runtime/test/web-serve.test.ts (renderPytestWeb).
 import type { ApiModel } from "../../http/generate";
 import type { Formula } from "../../http/business";
 import { declaresCustom } from "../render-custom";
@@ -115,14 +116,33 @@ export function pyTest(title: string, fixtures: string[], body: string[], used: 
   return [``, ``, `def ${testName(title, used)}(${params}) -> None:`, `    ${pyStr(title)}`, ...body.map((l) => `    ${l}`)];
 }
 
-/** The file-level tests of render-tests.ts: the root, the body reader, the tables. */
-function fileTests(model: ApiModel, used: Set<string>): string[] {
-  return [
-    ...pyTest("GET / is 404 with a JSON error", ["client"], [
+/** render-tests.ts's rootTests: `GET /` is the JSON 404, or with `ui` the redirect to `/ui/` and an unknown path's 404. */
+function rootTests(ui: boolean, used: Set<string>): string[] {
+  if (!ui) {
+    return pyTest("GET / is 404 with a JSON error", ["client"], [
       `r = client.get("/")`,
       `assert r.status_code == 404`,
       `assert isinstance(r.json().get("error"), str)`,
+    ], used);
+  }
+  return [
+    ...pyTest("GET / redirects to /ui/", ["client"], [
+      `r = client.get("/", follow_redirects=False)`,
+      `assert r.status_code == 302`,
+      `assert r.headers["location"] == "/ui/"`,
     ], used),
+    ...pyTest("an unknown path is 404 with a JSON error", ["client"], [
+      `r = client.get("/no-such-route")`,
+      `assert r.status_code == 404`,
+      `assert isinstance(r.json().get("error"), str)`,
+    ], used),
+  ];
+}
+
+/** The file-level tests of render-tests.ts: the root, the body reader, the tables. */
+function fileTests(model: ApiModel, used: Set<string>, ui: boolean): string[] {
+  return [
+    ...rootTests(ui, used),
     ...pyTest("a body that is not JSON is 400 with a JSON error", ["client"], [
       `r = client.post("/", headers={"content-type": "application/json"}, content=b"{ nope")`,
       `assert r.status_code == 400`,
@@ -611,7 +631,8 @@ function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): strin
   return out;
 }
 
-export function renderPytest(model: ApiModel): string {
+/** With `ui` (the CLI's `--ui`), the root test checks the redirect to `/ui/`, as renderTests(model, { ui: true }); every other test is the same. */
+export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): string {
   const used = new Set<string>();
   const byModule = [...model.resources].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1));
   const dates = model.resources.some((r) => dateFields(r).length > 0);
@@ -697,8 +718,153 @@ export function renderPytest(model: ApiModel): string {
     `    assert isinstance(row["id"], str)`,
     `    return row`,
     ...model.resources.flatMap((r) => helpers(r, model)),
-    ...fileTests(model, used),
+    ...fileTests(model, used, options.ui === true),
     ...model.resources.flatMap((r) => [...resourceTests(r, used), ...refTests(r, model, used), ...counterTests(r, used), ...rulesTests(r, model, used)]),
+  ];
+  return `${out.join("\n")}\n`;
+}
+
+/** One test of tests/test_web.py: it takes the `port` the app is served on; the title is its docstring. */
+function webTest(title: string, body: string[], used: Set<string>): string[] {
+  return [``, ``, `def ${testName(title, used)}(port: int) -> None:`, `    ${pyStr(title)}`, ...body.map((l) => `    ${l}`)];
+}
+
+/** The paths web-serve.test.ts sends to try to leave dist/web, as written there. */
+const LEAVING = ["/ui/..%2fpackage.json", "/ui/%2e%2e/package.json", "/ui/../package.json", "/ui/assets/..%2f..%2f..%2fpackage.json", "/ui/%2e%2e%2fpackage.json"];
+
+/**
+ * tests/test_web.py, only in a `--ui` app: the counterpart of web-runtime/test/web-serve.test.ts, one test per test
+ * there, its docstring that test's title. The app is served by uvicorn on a loopback port, as `npm start` serves it,
+ * and every path goes out exactly as written through http.client: a URL library would normalise `..` away.
+ */
+export function renderPytestWeb(): string {
+  const used = new Set<string>();
+  const t = (title: string, body: string[]): string[] => webTest(title, body, used);
+  const out: string[] = [
+    HEADER,
+    ``,
+    `The UI on the app's port, the counterpart of the TypeScript app's test/web-serve.test.ts: one test per test there, its`,
+    `docstring that test's title. /ui/ serves the built dist/web (vite build runs before pytest in the CLI gate), client`,
+    `routes get index.html, a missing asset or a path that tries to leave dist/web is the JSON 404. The app runs under`,
+    `uvicorn on a loopback port, as npm start runs it, and each path is sent exactly as written.`,
+    `"""`,
+    ``,
+    `import http.client`,
+    `import json`,
+    `import socket`,
+    `import threading`,
+    `import time`,
+    `import typing`,
+    `from collections.abc import Iterator`,
+    `from pathlib import Path`,
+    ``,
+    `import pytest`,
+    `import uvicorn`,
+    ``,
+    `from server.app import create_app`,
+    `from server.db import open_db`,
+    ``,
+    `APP_DIR = Path(__file__).resolve().parent.parent`,
+    `WEB_DIR = APP_DIR / "dist" / "web"`,
+    `PACKAGE_JSON = (APP_DIR / "package.json").read_text(encoding="utf-8")`,
+    ``,
+    ``,
+    `class Answer(typing.NamedTuple):`,
+    `    """An answer: its status, content type, location header and body text."""`,
+    ``,
+    `    status: int`,
+    `    type: str`,
+    `    location: str | None`,
+    `    text: str`,
+    ``,
+    ``,
+    `@pytest.fixture(scope="module")`,
+    `def port() -> Iterator[int]:`,
+    `    """The app on an in-memory database, served by uvicorn on a free loopback port for the whole file."""`,
+    `    db = open_db(None)`,
+    `    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)`,
+    `    sock.bind(("127.0.0.1", 0))`,
+    `    server = uvicorn.Server(uvicorn.Config(create_app(db), log_level="warning"))`,
+    `    thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)`,
+    `    thread.start()`,
+    `    deadline = time.monotonic() + 30`,
+    `    while not server.started:`,
+    `        if not thread.is_alive() or time.monotonic() > deadline:`,
+    `            raise RuntimeError("the app did not start serving")`,
+    `        time.sleep(0.01)`,
+    `    yield int(sock.getsockname()[1])`,
+    `    server.should_exit = True`,
+    `    thread.join(timeout=30)`,
+    `    sock.close()`,
+    `    db.close()`,
+    ``,
+    ``,
+    `def request(port: int, method: str, path: str) -> Answer:`,
+    `    """One request with \`path\` sent exactly as written: no normalising of \`%2e%2e\` or \`..\`."""`,
+    `    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)`,
+    `    try:`,
+    `        conn.request(method, path)`,
+    `        r = conn.getresponse()`,
+    `        return Answer(r.status, r.getheader("content-type") or "", r.getheader("location"), r.read().decode("utf-8"))`,
+    `    finally:`,
+    `        conn.close()`,
+    ``,
+    ``,
+    `def get(port: int, path: str) -> Answer:`,
+    `    """A GET of \`path\`, as written."""`,
+    `    return request(port, "GET", path)`,
+    ``,
+    ``,
+    `def assert_json_404(r: Answer, what: str) -> None:`,
+    `    """The app's JSON 404: status 404, a JSON body with a string error."""`,
+    `    assert r.status == 404, f"{what}: {r.status} {r.text[:200]}"`,
+    `    assert "application/json" in r.type, what`,
+    `    assert isinstance(json.loads(r.text).get("error"), str), what`,
+    ...t("GET / redirects to /ui/", [
+      `r = get(port, "/")`,
+      `assert r.status == 302`,
+      `assert r.location == "/ui/"`,
+    ]),
+    ...t("GET /ui/ is the built index.html", [
+      `r = get(port, "/ui/")`,
+      `assert r.status == 200`,
+      `assert "text/html" in r.type`,
+      `assert r.text == (WEB_DIR / "index.html").read_text(encoding="utf-8")`,
+    ]),
+    ...t("a client route answers the same index.html", [
+      `index = get(port, "/ui/").text`,
+      `for path in ["/ui/things", "/ui/things/new", "/ui/things/some-id", "/ui/things/some-id/edit"]:`,
+      `    r = get(port, path)`,
+      `    assert r.status == 200, path`,
+      `    assert "text/html" in r.type, path`,
+      `    assert r.text == index, path`,
+    ]),
+    ...t("a built asset is served as is", [
+      `assets = sorted(p.name for p in (WEB_DIR / "assets").iterdir())`,
+      `js = next((a for a in assets if a.endswith(".js")), None)`,
+      `assert js is not None, f"dist/web/assets holds a .js file: {', '.join(assets)}"`,
+      `r = get(port, f"/ui/assets/{js}")`,
+      `assert r.status == 200`,
+      `assert r.text == (WEB_DIR / "assets" / js).read_text(encoding="utf-8")`,
+    ]),
+    ...t("a missing asset is the JSON 404", [
+      `assert_json_404(get(port, "/ui/assets/nope.js"), "/ui/assets/nope.js")`,
+    ]),
+    ...t("a path that tries to leave dist/web never returns a file outside it", [
+      `for path in [`,
+      ...LEAVING.map((path) => `    ${pyStr(path)},`),
+      `]:`,
+      `    r = get(port, path)`,
+      `    assert r.text != PACKAGE_JSON, path`,
+      `    assert '"dependencies"' not in r.text, f"{path}: {r.status} {r.text[:200]}"`,
+      `    assert r.status != 200, path`,
+    ]),
+    ...t("a POST under /ui/ is not answered with the page", [
+      `assert_json_404(request(port, "POST", "/ui/things"), "POST /ui/things")`,
+    ]),
+    ...t("an API route still answers JSON beside the UI", [
+      `assert_json_404(get(port, "/no-such-route"), "/no-such-route")`,
+    ]),
   ];
   return `${out.join("\n")}\n`;
 }
