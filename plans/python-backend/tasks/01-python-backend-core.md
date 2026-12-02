@@ -1,7 +1,7 @@
 # Generate a FastAPI + Pydantic + SQLAlchemy + Alembic app with `--backend python`, and gate it
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -227,3 +227,48 @@ Work started at `08d72408829d23849524ec1877090582e7c0cc98`.
 - 04: `--backend python --ui` exits 1 in `build.ts` today; `renderPythonBackend` takes no options yet.
 - The Python gate runs `pip install` against PyPI. `--backend python` needs the network the first time, and
   again for any new `.venv`.
+
+## Review findings (round 1, acceptance tests)
+
+the acceptance tests this ticket's `Acceptance:` line maps to it fail: `npm run build --silent && node --test plans/python-backend/acceptance/story_1_generate_a_python_backend_with_one_flag.test.mjs plans/python-backend/acceptance/story_2_the_python_app_keeps_the_http_contract.test.mjs`. the tester wrote them from spec.md, so make them pass; you cannot change them. if one asks for something spec.md does not say, add `## Ask: po` naming the test and the spec line, and stop. the last lines:
+
+  ...
+# Subtest: 409 for a unique value taken, a restricted delete and a counter out of bounds (row unchanged); 400 for a ref to a missing row
+ok 29 - 409 for a unique value taken, a restricted delete and a counter out of bounds (row unchanged); 400 for a ref to a missing row
+  ---
+  duration_ms: 45.37713
+  type: 'test'
+  ...
+# Subtest: a cascade ref's children go with their parent
+ok 30 - a cascade ref's children go with their parent
+  ---
+  duration_ms: 20.595107
+  type: 'test'
+  ...
+# Subtest: the database itself holds the rules: SQLITE_PATH tables, columns and constraints refuse raw SQL
+ok 31 - the database itself holds the rules: SQLITE_PATH tables, columns and constraints refuse raw SQL
+  ---
+  duration_ms: 897.695168
+  type: 'test'
+  ...
+# Subtest: anything unexpected is 500 {"error": "internal error"}, logged, with no stack trace, SQL or driver message
+ok 32 - anything unexpected is 500 {"error": "internal error"}, logged, with no stack trace, SQL or driver message
+  ---
+  duration_ms: 1329.816687
+  type: 'test'
+  ...
+# Subtest: no error body holds a stack trace, SQL or a driver message
+ok 33 - no error body holds a stack trace, SQL or a driver message
+  ---
+  duration_ms: 19.497027
+  type: 'test'
+  ...
+1..33
+# tests 33
+# suites 0
+# pass 30
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 139153.366959
