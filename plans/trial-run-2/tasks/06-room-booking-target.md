@@ -1,7 +1,7 @@
 # Add the spec's date and allowed-values options, then wire the room booking target
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 02, 03, 04, 05
 Test first: yes
 Level: 3
@@ -248,6 +248,151 @@ needs the network, the stepper checkout, /home/claude/.stepper-venv and the brow
     (https://developer.mozilla.org/docs/Web/HTML/Element/input/date).
 
 ## Answer
+
+Work started at 6d1a08229c087006bedaed9fb6cb70d1e17a0900 (attempt 2 claimed at bc6fcec). Commits: 7507ab4 reverts
+f693db6's production files and its acceptance file to 6d1a082; 8183944 `test(trial-run-2): 06 failing test` (test files
+only); 180f8c4 part 1's code; the last commit part 2 and this Answer.
+
+**Built**
+
+Part 1, the field options:
+
+- `src/http/spec.ts`: `Field.format?: "email" | "date"` and `values?: string[]`, with the doc comments of spec.md
+  § Interfaces (inside the section `specTypes()` shows). `isDateString()` (exported, outside that section).
+  `validateHouseSpec` adds `fieldOptionErrors()`. It reports:
+  - a format that is not email or date;
+  - values on a non-string field, or together with `format`;
+  - values that are not an array of 1 to 50;
+  - each non-string, blank or repeated entry, as `values[i]`;
+  - a default outside the values;
+  - a date field's default that is not `YYYY-MM-DD`;
+  - a unique field with one value.
+
+  Every message names `<Resource>.<field>`. Any shape is a message, never a crash, and a format on a non-string field
+  stays validateApiSpec's one message. `API_SPEC_JSON_SCHEMA` and `validateApiSpec` are untouched.
+- `src/backend/render-zod.ts`: `format: "date"` adds one `.refine` holding the pattern and the calendar check
+  (`DATE_CHECK`, message `<field> must be a date written YYYY-MM-DD`). `values` adds
+  `.refine((v) => [...].includes(v), ...)` with `<field> must be one of a, b, c`. Both live in `fields`, so create,
+  replace and update use them, and the type stays `string`.
+- `src/backend/render-tests.ts`:
+  - samples: date field `i` of row `n` is `new Date(Date.UTC(2030, 0, 1 + n * K + i)).toISOString().slice(0, 10)`;
+    a values field takes its default, else its first value; a unique one is `[...][n % len]`;
+  - `holdsTwo()`: a values field holds two when it has two values;
+  - new generated tests: `<T>: a|an <f> that is not a date is 400` (`"not-a-date"` and `"2031-02-30"`) and
+    `<T>: a|an <f> outside its values is 400`.
+- `src/web/samples.ts`: `sampleValue(f, n, r)` now takes the resource and follows the same date and values rules.
+- `src/web/render-pages.ts`: `kind()` gives `select` for values and `date` for a date; a values field's page config
+  gets `options: [...]`.
+- `src/web/render-stepper.ts`: `editValue()` never picks a date or values field.
+- `src/web/stepper-site/base_page.py`: `set_value()` uses `_choose(field.locator, str(value))` (no wait) for
+  `select`. The kind comment is updated.
+- `web-runtime/web/config.ts`: `FieldKind` gains `date` and `select`; `FieldConfig.options?: string[]`.
+- `web-runtime/web/form-page.tsx`: a native `SelectField` of the options after `Choose…`, and `type="date"` for a
+  date.
+- `trial/phase4/run-seeded.mjs` `specSchema()`: the copy's field object gets `format: { enum: ["email", "date"] }` and
+  `values: { type: "array", minItems: 1, maxItems: 50, items: { type: "string" } }`.
+- `src/render-golden.test.json`: 15 hashes, the three copied files in each of the five specs.
+- `docs/adapter-manifest.md`: one map row each.
+- `src/fixtures/field-options.spec.json` (new, code commit): Event with `name`, two date fields, `kind` (values, no
+  default) and `level` (values, default `medium`), create/list/get/update/delete.
+- Tests: `src/http/spec.test.ts` (10 new), `src/backend/render-data.test.ts` (3 new; the generated predicates are run
+  with `new Function`), `src/backend/render-tests.test.ts` (4 new; the generated `input<T>()` literal is run),
+  `src/web/pages.test.ts` (4 new), `src/web/stepper-site.test.ts` (3 new), `src/phase4-seeded.test.ts` (the schema test
+  updated for the field options, and the prompt test asserts `values?: string[]`, `format?: "email" | "date"` and
+  `YYYY-MM-DD`).
+
+Part 2, the booking target, resumed from f693db6:
+
+- `targets/booking/spec.json`: `start` and `end` get `format: "date"`. Everything else is as attempt 1 wrote it.
+- `targets/booking/custom/src/server/booking.custom.ts`: `isDate()` and its two calls are removed. The header and the
+  `beforeCreate` comments now leave the date format to the spec. End after start, status forced `active`, overlap and
+  `cancel` stay.
+- `targets/README.md`: booking is "Yes: phase 4 run 2" in the table. The paragraph under the table now names booking's
+  spec, `custom/` and acceptance file. "How to run them" states the `custom/` rule for `accept:backend`.
+- Unchanged from f693db6: `requests.md`, `target.json`, `workflows/booking_overlaps.json`,
+  `trial/accept-backend.mjs`. `trial/acceptance/06-booking.test.mjs` is as attempt 1 wrote it, plus one more refused
+  date, `2031-02-30`.
+
+**Proof** (all run after the last code edit; stepper checkout at 44b0d51, its status still only `?? stepper/sites/db/`)
+
+Part 1:
+
+- Unit tests: `npm run build --silent && node --test dist/http/spec.test.js dist/backend/render-data.test.js
+  dist/backend/render-tests.test.js dist/web/pages.test.js dist/web/stepper-site.test.js dist/phase4-seeded.test.js
+  dist/render-golden.test.js` gave `# tests 202`, `# pass 202`, `# fail 0`.
+  - Also `dist/backend/*.test.js dist/web/*.test.js dist/http/*.test.js`: 332/332.
+  - At 8183944 (the test commit, after `rm -rf dist`) the build passed and exactly the new cases failed: 20 of 166 in
+    the five unit files, and 2 of 24 in the seeded file (the schema test and the prompt test).
+  - The whole Test command: left to the conductor's gate.
+- `render-golden.test.js`: 12/12. Before the update exactly 15 paths moved: `src/web/runtime/config.ts`,
+  `src/web/runtime/form-page.tsx` and `stepper-site/poms/<stem>/pages/base_page.py` × 5. `git diff
+  src/render-golden.test.json` shows 15 lines out and 15 in, exactly those paths. `schema` is unchanged.
+- `node dist/backend/build.js src/fixtures/field-options.spec.json out/check-06 --ui fieldopts --force` printed `ok: 1
+  resources, UI "fieldopts" built, strict tsc clean (server and web), generated tests passed`, exit 0. The generated
+  `test/app.test.ts` holds `Event: a start that is not a date is 400`, `an end ...`, `a kind outside its values ...` and
+  `a level outside its values ...`.
+- `node trial/stepper.mjs run out/check-06 .../fieldopts_smoke.json` printed `fieldopts_smoke: passed` and `1 passed,
+  0 failed`. Its `fieldopts_create` fills `start` 2030-01-03 and `end` 2030-01-04 into the date inputs, chooses `kind`
+  `talk` and `level` `medium` in the selects, and the `fieldopts_edit` step changes `name` to `Name 2`.
+
+Part 2:
+
+- `node --test dist/phase4-requests.test.js dist/phase4-docs.test.js` (booking wired): 16/16.
+  `dist/phase4-driver.test.js dist/phase4-judge.test.js dist/phase4-plain.test.js`: 90/90.
+- `node trial/accept-backend.mjs booking` printed `booking: 10 passed, 0 failed` and `10 passed, 0 failed`.
+  `06-booking.test.mjs` has 10 `test(`. `inventory` (no `custom/` copy) still gives `inventory: 5 passed, 0 failed`.
+- `node trial/stepper.mjs validate --spec targets/booking/spec.json --name booking
+  targets/booking/workflows/booking_overlaps.json` printed `booking_overlaps: valid` and `1 valid, 0 invalid`, exit 0.
+- `node trial/accept-ui.mjs booking` printed `booking_overlaps: passed`, `booking: 1 workflows passed, 0 failed, 18
+  screenshots`, exit 0. That is every page in both themes: rooms list/new/new-invalid/detail/delete and bookings
+  list/new/new-invalid/detail.
+- Extra: `node --test plans/trial-run-2/acceptance/story_6_room_booking_target.test.mjs` gave `# tests 16`, `# pass 16`,
+  `# fail 0`.
+
+**Decisions**
+
+- One `.refine` holds both the pattern and the calendar check, rather than a `.regex` and a `.refine`. Both would fail
+  on `tomorrow` with the same message. The predicate reads the date back through `new Date(Date.parse(v) || 0)`:
+  `Date.parse` of a date not on the calendar is NaN or another day, and `|| 0` keeps `toISOString()` from throwing,
+  which would be a 500.
+- The date check in the generated code is `Date.parse` of the ES date-only form. That form is UTC in every engine, so
+  the browser's zod check and the server agree.
+- The new generated tests use "a"/"an" by the field's first letter (`an end`), as the ref test already does. The
+  test-commit expectation `a end` was corrected in the code commit.
+- A unique values sample is `[...][n % len]`. Row 1 takes the second value, and two consecutive rows always differ.
+- The UI samples (`ui-pages.json`, smoke workflow) use the default or first value even for a unique values field, as
+  the ticket says. Each makes one row per resource.
+- The acceptance file also refuses `2031-02-30`. requests.md says the dates are dates, and attempt 1's file had no
+  check that a date is on the calendar.
+- `validateHouseSpec` checks a date default against the calendar too (`2031-02-30` is refused), with the same
+  `isDateString` the spec module exports.
+
+**Shortcuts taken**
+
+- The generated tests' date sample starts at 2030-01-01 and moves 1 day per date field per row. A hook that refuses
+  dates in the past stays fine until 2030. Past that, a "not in the past" rule would fail the gate. The fix then is a
+  start date computed from today.
+- The values check is a `.refine(... .includes(v))`, not `z.enum`, so the zod type stays `string` and custom files
+  compare plain strings. The cost is that the UI's TypeScript does not narrow the field. It is worth `z.enum` only if a
+  custom file ever needs the union type.
+- `isDateString` exists only for the default check. render-zod writes its own copy of the predicate, because the
+  generated app does not import the generator.
+
+**For later tickets**
+
+- 07 and 08 copy booking's pattern:
+  - a `custom/` folder;
+  - `target.json` pointing at `targets/<t>/spec.json`;
+  - `accept-backend.mjs` copies `custom/` because that spec declares hooks or actions.
+- 08: a task's `status` can be `values: ["todo", "doing", "done"]` with `default: "todo"`. The generated tests then
+  sample `todo` (the default) and generate `a status outside its values is 400`, and zod answers
+  `status must be one of todo, doing, done`.
+  - A `beforeUpdate` that allows only some moves will see the generated PATCH tests send the row's own values. Those
+    only touch unique and immutable fields, so a `status` that is neither unique nor immutable is not sent there.
+  - The stepper site chooses a select with `_choose`, but judge workflows keep status on HTTP (Not in this ticket).
+- 10 (parked): its whole scope is built here.
+- 09: once booking is wired, run 1's `report.mjs --check` (without `--compare`) reports the booking cells missing, as
+  spec.md § Decisions expects.
 
 ## Attempt note
 

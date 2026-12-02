@@ -1,0 +1,229 @@
+{
+  "name": "booking — overlapping bookings refused, back to back allowed, cancelled dates free",
+  "description": "Written from targets/booking/requests.md only. Add a room and a booking in the UI, then over HTTP an overlapping booking is a conflict and is not stored while a back-to-back one is made; cancel the first booking with its action button in the UI, see it cancelled over HTTP, a second cancel refused, and its dates booked again.",
+  "steps": [
+    {
+      "action": "booking_create",
+      "description": "UI: add a room",
+      "extra": {
+        "resource": "rooms",
+        "values": {
+          "Name": "Harbour Room"
+        },
+        "store_id_as": "room_id"
+      }
+    },
+    {
+      "action": "booking_create",
+      "description": "UI: book the room from the 10th to the 15th",
+      "extra": {
+        "resource": "bookings",
+        "values": {
+          "Room": "Harbour Room",
+          "Start": "2031-04-10",
+          "End": "2031-04-15"
+        },
+        "store_id_as": "first_id"
+      }
+    },
+    {
+      "action": "booking_assert_detail",
+      "description": "UI: the new booking is active",
+      "extra": {
+        "resource": "bookings",
+        "values": {
+          "Room": "Harbour Room",
+          "Start": "2031-04-10",
+          "End": "2031-04-15",
+          "Status": "active"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: book the same room from the 12th to the 18th, overlapping it",
+      "extra": {
+        "method": "POST",
+        "path": "/bookings",
+        "json": {
+          "roomId": "{{room_id}}",
+          "start": "2031-04-12",
+          "end": "2031-04-18"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the overlapping booking is a conflict",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: with an error message",
+      "extra": {
+        "path": "error",
+        "exists": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: list the room's bookings",
+      "extra": {
+        "method": "GET",
+        "path": "/rooms/{{room_id}}/bookings"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the overlapping booking was not stored",
+      "extra": {
+        "path": "",
+        "length": 1
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: book the same room from the 15th, the day the first one ends",
+      "extra": {
+        "method": "POST",
+        "path": "/bookings",
+        "json": {
+          "roomId": "{{room_id}}",
+          "start": "2031-04-15",
+          "end": "2031-04-18"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: back to back is not an overlap",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the back-to-back booking is active",
+      "extra": {
+        "path": "status",
+        "equals": "active"
+      }
+    },
+    {
+      "action": "booking_action",
+      "description": "UI: cancel the first booking",
+      "extra": {
+        "resource": "bookings",
+        "id": "{{first_id}}",
+        "action": "cancel",
+        "values": {
+          "Status": "cancelled"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look the cancelled booking up",
+      "extra": {
+        "method": "GET",
+        "path": "/bookings/{{first_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: it is still there",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it says it is cancelled",
+      "extra": {
+        "path": "status",
+        "equals": "cancelled"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: cancel it again",
+      "extra": {
+        "method": "POST",
+        "path": "/bookings/{{first_id}}/cancel"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: cancelling a cancelled booking is a conflict",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: book the room again from the 10th to the 15th, the cancelled booking's dates",
+      "extra": {
+        "method": "POST",
+        "path": "/bookings",
+        "json": {
+          "roomId": "{{room_id}}",
+          "start": "2031-04-10",
+          "end": "2031-04-15"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the freed dates book again",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the new booking is active",
+      "extra": {
+        "path": "status",
+        "equals": "active"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: book the room from the 12th to the 14th once more",
+      "extra": {
+        "method": "POST",
+        "path": "/bookings",
+        "json": {
+          "roomId": "{{room_id}}",
+          "start": "2031-04-12",
+          "end": "2031-04-14"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: it overlaps the new booking, so it is a conflict",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: list the room's bookings again",
+      "extra": {
+        "method": "GET",
+        "path": "/rooms/{{room_id}}/bookings"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the cancelled one, the back-to-back one and the new one",
+      "extra": {
+        "path": "",
+        "length": 3
+      }
+    }
+  ]
+}
