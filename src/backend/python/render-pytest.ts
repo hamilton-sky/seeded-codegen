@@ -167,6 +167,14 @@ function pyBodyWith(model: ApiModel, child: ModelResource, ref: string, value: s
   return givenRef(model, f) ? [`b = input_${cm}(client, {${pyStr(ref)}: ${value}})`] : [`b = input_${cm}(client)`, `b${key(ref)} = ${value}`];
 }
 
+/** render-tests.ts freshParent: make_<parent>() for a ref of a resource with a beforeCreate hook, or None for the shared one. */
+function freshParent(model: ApiModel, r: ModelResource, f: ModelField): string | null {
+  const p = model.resources.find((x) => x.name === f.isRef!.resource)!;
+  if (!(r.hooks ?? []).includes("beforeCreate") || p === r || !p.allFields.filter((x) => x.unique).every((x) => holdsTwo(x, p))) return null;
+  const h = heldState(model, f);
+  return h ? `make_${moduleName(p)}_in(client, ${pyStr(h.state)})` : `make_${moduleName(p)}(client)`;
+}
+
 /** shared_<module>(client) for a ref field, with the state its whileParent needs when a new parent would refuse the child. */
 function sharedCall(model: ApiModel, f: ModelResource["allFields"][number]): string {
   const h = heldState(model, f);
@@ -183,7 +191,7 @@ function helpers(r: ModelResource, model: ApiModel): string[] {
     ...samples.map(({ f, value }) => `${pyStr(f.name)}: ${value}`),
     ...r.allFields
       .filter((f) => f.isRef)
-      .map((f) => `${pyStr(f.name)}: ${givenRef(model, f) ? `given[${pyStr(f.name)}] if ${pyStr(f.name)} in given else ` : ""}${sharedCall(model, f)}["id"]`),
+      .map((f) => `${pyStr(f.name)}: ${givenRef(model, f) ? `given[${pyStr(f.name)}] if ${pyStr(f.name)} in given else ` : ""}${freshParent(model, r, f) ?? sharedCall(model, f)}["id"]`),
   ];
   const given = r.allFields.some((f) => f.isRef && givenRef(model, f));
   const isParent = model.resources.some((c) => c.allFields.some((f) => f.isRef?.resource === r.name));
@@ -233,7 +241,7 @@ function helpers(r: ModelResource, model: ApiModel): string[] {
     ``,
     ``,
     `def input_${m}(client: TestClient${given ? ", given: Row | None = None" : ""}) -> Row:`,
-    `    """A valid ${r.name} body with values counted per test (see seq); its parents are the test's shared ones${given ? ", or the ones in \`given\`" : ""}."""`,
+    `    """A valid ${r.name} body with values counted per test (see seq); ${r.allFields.some((f) => f.isRef && freshParent(model, r, f)) ? "new parents, since its beforeCreate hook may refuse a second row under the same ones" : "its parents are the test's shared ones"}${given ? ", or the ones in \`given\`" : ""}."""`,
     ...(given ? [`    given = given or {}`] : []),
     `    ${usesN ? "n = " : ""}next_call(${pyStr(r.name)})`,
     `    return {${values.join(", ")}}`,

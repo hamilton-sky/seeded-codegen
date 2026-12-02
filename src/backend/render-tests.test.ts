@@ -392,3 +392,14 @@ test("a parent with a beforeCreate hook: a test naming its own parent passes it 
   has(text, "async function inputApplication(): Promise<Record<string, unknown>> {");
   has(block(text, "Application: deleting a Candidate that still has a Application (restrict) is 409"), "const b = await inputApplication();", "b.candidateId = parent.id;");
 });
+
+test("a resource with a beforeCreate hook gets new parents in input<Name>(), so a test that makes two rows never makes them under the same parents", () => {
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "src", "fixtures", "hooked-parent.spec.json"), "utf8")) as ApiSpec;
+  spec.webhooks = [{ name: "hr-system", urlEnv: "HR_WEBHOOK_URL", events: ["Application.created"] }];
+  const text = renderTests(buildApiModel(spec));
+  has(text, "candidateId: (await makeCandidate()).id, openingId: (await makeOpening()).id");
+  // The webhook test makes two applications; each now has its own candidate and opening.
+  has(block(text, "Application: Application.created reaches hr-system, signed with WEBHOOK_SECRET; a failed attempt is retried later"), "const row = await makeApplication();", "await makeApplication();");
+  // A resource without the hook keeps the test's shared parent.
+  has(text, "applicationId: given.applicationId ?? (await sharedApplication()).id");
+});

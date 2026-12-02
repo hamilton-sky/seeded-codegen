@@ -404,3 +404,17 @@ test("field options: the form renders a date as a TextField of type date, a sele
   const branch = form.slice(at, form.indexOf("</SelectField>", at));
   has(branch, "<SelectField {...common} aria-label={field.label}", `<option value="">Choose…</option>`, "(field.options ?? []).map((o) => (", "<option key={o} value={o}>", "{o}");
 });
+
+test("ui-pages.json: a child whose whileParent leaves out the parent's initial state moves the parent sample first", () => {
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "src", "fixtures", "held-parent.spec.json"), "utf8")) as ApiSpec;
+  const claims = uiPages(renderWeb(buildApiModel(spec), "claims"));
+  // in-review through submit for an assessment; closed through close (whose guard wants an assessment, made first) for a verdict.
+  assert.deepEqual(
+    claims.samples.map((s) => [s.resource, (s as { moves?: unknown }).moves]),
+    [
+      ["claims", undefined],
+      ["assessments", [{ resource: "claims", transition: "submit" }]],
+      ["verdicts", [{ resource: "claims", transition: "close" }]],
+    ],
+  );
+});

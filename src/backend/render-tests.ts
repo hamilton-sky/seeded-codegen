@@ -116,7 +116,7 @@ const status = (call: string, code: number, why?: string): string =>
 function helpers(r: ModelResource, model: ApiModel): string[] {
   const values = [
     ...r.allFields.filter((f) => !f.isRef).map((f) => `${f.name}: ${sampleValue(f, r)}`),
-    ...r.allFields.filter((f) => f.isRef).map((f) => `${f.name}: ${givenRef(model, f) ? `given.${f.name} ?? ` : ""}(await ${sharedCall(model, f)}).id`),
+    ...r.allFields.filter((f) => f.isRef).map((f) => `${f.name}: ${givenRef(model, f) ? `given.${f.name} ?? ` : ""}(await ${freshParent(model, r, f) ?? sharedCall(model, f)}).id`),
   ];
   const given = r.allFields.some((f) => f.isRef && givenRef(model, f));
   const isParent = model.resources.some((c) => c.allFields.some((f) => f.isRef?.resource === r.name));
@@ -158,7 +158,9 @@ function helpers(r: ModelResource, model: ApiModel): string[] {
     : [];
   return [
     ``,
-    `/** A valid ${r.name} body with values counted per test (see seq); its parents are the test's shared ones. */`,
+    (r.allFields.some((f) => f.isRef && freshParent(model, r, f))
+      ? `/** A valid ${r.name} body with values counted per test (see seq); new parents, since its beforeCreate hook may refuse a second row under the same ones. */`
+      : `/** A valid ${r.name} body with values counted per test (see seq); its parents are the test's shared ones. */`),
     `async function input${r.name}(${given ? "given: Record<string, unknown> = {}" : ""}): Promise<Record<string, unknown>> {`,
     `  const n = next(${q(r.name)});`,
     `  return { ${values.join(", ")} };`,
@@ -169,6 +171,19 @@ function helpers(r: ModelResource, model: ApiModel): string[] {
     `}`,
     ...shared,
   ];
+}
+
+/**
+ * make<Parent>() (or make<Parent>In(state)) for a ref field of a resource with a beforeCreate hook: such a hook may
+ * refuse a second row under the same parents (one live application per candidate per opening), and a test may make
+ * two rows. Null, so the shared parent is used, when the parent is the resource itself or its unique fields could
+ * not hold the extra rows.
+ */
+function freshParent(model: ApiModel, r: ModelResource, f: ModelField): string | null {
+  const p = model.resources.find((x) => x.name === f.isRef!.resource)!;
+  if (!(r.hooks ?? []).includes("beforeCreate") || p === r || !p.allFields.filter((x) => x.unique).every((x) => holdsTwo(x, p))) return null;
+  const h = heldState(model, f);
+  return h ? `make${p.name}In(${q(h.state)})` : `make${p.name}()`;
 }
 
 /** shared<Parent>() for a ref field, with the state its whileParent needs when a new parent would refuse the child. */
