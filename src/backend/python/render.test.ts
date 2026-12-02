@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildApiModel, type ApiModel } from "../../http/generate";
 import { validateHouseSpec, type ApiSpec } from "../../http/spec";
 import { businessFeatures } from "../../http/business";
-import { PYTHON_FEATURES, renderPythonBackend } from "./render";
+import { PYTHON_FEATURES, renderPythonBackend, runtimeFiles } from "./render";
 
 const repo = join(__dirname, "..", "..", "..");
 const runtimeDir = join(repo, "python-runtime");
@@ -152,4 +153,15 @@ test("a spec using a business rule the Python backend does not render is refused
   assert.throws(() => renderPythonBackend(buildApiModel(hooked)), /does not render webhooks yet/, "one feature: named alone");
   const none = { ...todos, jobs: [], webhooks: [] } as ApiSpec;
   assert.ok(renderPythonBackend(buildApiModel(none)).has("server/app.py"), "empty jobs and webhooks use nothing");
+});
+
+test("tool caches left in python-runtime/ are not copied into an app", () => {
+  const d = mkdtempSync(join(tmpdir(), "runtime-"));
+  try {
+    for (const dir of ["server", "server/__pycache__", ".mypy_cache/3.13", ".ruff_cache", ".pytest_cache", ".venv/bin"]) mkdirSync(join(d, dir), { recursive: true });
+    for (const f of ["server/http.py", "server/__pycache__/http.cpython-313.pyc", "server/old.pyc", ".mypy_cache/3.13/cache.db", ".ruff_cache/CACHEDIR.TAG", ".pytest_cache/README.md", ".venv/bin/python", "pyproject.toml"]) writeFileSync(join(d, f), "x");
+    assert.deepEqual(runtimeFiles(d), ["pyproject.toml", "server/http.py"]);
+  } finally {
+    rmSync(d, { recursive: true, force: true });
+  }
 });

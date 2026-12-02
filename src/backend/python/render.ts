@@ -211,12 +211,15 @@ function renderEnv(model: ApiModel): string {
 /** A generated package's __init__.py: only its docstring. */
 const packageInit = (what: string): string => `${HEADER}\n\n${what}\n"""\n`;
 
-/** Every file under dir, as `/`-separated paths relative to it, in sorted order; Python bytecode is not copied. */
-function runtimeFiles(dir: string): string[] {
+/** Tool output left in python-runtime/ by running a tool there; copying it would hand every app a stale cache. */
+const TOOL_OUTPUT = new Set(["__pycache__", ".mypy_cache", ".ruff_cache", ".pytest_cache", ".venv"]);
+
+/** Every file under dir, as `/`-separated paths relative to it, in sorted order; bytecode and tool caches are not copied. */
+export function runtimeFiles(dir: string): string[] {
   const out: string[] = [];
   const walk = (d: string): void => {
     for (const entry of readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
-      if (entry.name === "__pycache__" || entry.name.endsWith(".pyc")) continue;
+      if (TOOL_OUTPUT.has(entry.name) || entry.name.endsWith(".pyc")) continue;
       const full = join(d, entry.name);
       if (entry.isDirectory()) walk(full);
       else out.push(relative(dir, full).split(sep).join("/"));
