@@ -7,7 +7,7 @@ Test first: no
 Level: 3
 Acceptance: npm run build --silent && node --test plans/trial-run-2/acceptance/story_9_run_2_and_its_report.test.mjs
 Floor: allow config, empty-catch, suppress, skip (only `trial/results-phase4-run2/artifacts/`: the agents' apps kept verbatim as evidence; the user's answer, 2026-12-01 18:17 UTC, same as run 1)
-Touches: trial/results-phase4-run2/, trial/REPORT-phase4-run2.md, README.md, trial/phase4/run-seeded.mjs, trial/phase4/report.mjs, src/phase4-seeded.test.ts, src/phase4-driver.test.ts, src/web/stepper-tools.ts, src/web/stepper-tools.test.ts, trial/stepper.mjs, src/stepper-mjs.test.ts, src/web/samples.ts, src/web/pages.test.ts, src/render-golden.test.json, targets/orders/spec.json
+Touches: trial/results-phase4-run2/, trial/REPORT-phase4-run2.md, README.md, trial/phase4/run-seeded.mjs, trial/phase4/report.mjs, src/phase4-seeded.test.ts, src/phase4-driver.test.ts, src/web/stepper-tools.ts, src/web/stepper-tools.test.ts, trial/stepper.mjs, src/stepper-mjs.test.ts, src/web/samples.ts, src/web/pages.test.ts, src/render-golden.test.json, targets/orders/spec.json, src/web/render-stepper.ts, src/web/stepper-site.test.ts
 
 This ticket builds spec.md § Story 9 and proves the bar (map.md). It spends the run's model budget:
 about $15 to $30 is expected, and the driver starts no new cell past $50 recorded (the user's decision,
@@ -131,6 +131,15 @@ no code: anything that would need a change to the harness stops the ticket (step
 Run 2's PR merges only once GitHub Actions CI (`.github/workflows/ci.yml`: unit, accept:backend,
 accept:ui on the pinned stepper commit, accept:regen) is green on it (the brief, "Also decided"). The
 conductor reads the checks from the PR; this ticket's own checks are the local equivalents below.
+
+
+0d. **A dead smoke check step 0c made (plan repair, 2026-12-02 06:45 UTC, from the review of 09).** `editValue`
+   (src/web/render-stepper.ts) calls `sampleValue(text, 2, r)`, which since 0c gives a non-unique text field's
+   `default`. For a resource whose first editable text field has a string default, the smoke workflow then edits the
+   field to the value the row already has, and the `assert_detail` after it cannot fail.
+   - Fix: `editValue` returns a value that differs from the row's current value. A unit test in
+     `src/web/stepper-site.test.ts` shows the smoke edit of such a field changes it (and fails on the 0c code).
+   - No rejudge: no shipped target has such a field on a resource with `update`.
 
 ## Not in this ticket
 
