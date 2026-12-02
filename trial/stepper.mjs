@@ -21,6 +21,10 @@
 // never outside the target. check and run remove what they installed when they finish, fail, or get SIGINT
 // or SIGTERM. --sandbox (always on for check) works in out/stepper-sandbox/, a copy of STEPPER_DIR without
 // .git, so the real checkout is never written.
+// The checkout lock (acquireStepperLock in the compiled dist/web/stepper-tools.js, so every subcommand needs
+// `npm run build` first): run holds it from before its install (or sandbox copy) until what it installed is removed,
+// install and remove for their own work, check while it copies the sandbox; validate and book while they copy the
+// checkout. A process that holds it makes the others wait, and one that gave up waiting exits 2.
 // run installs <appDir>/stepper-site/ (when present), or with --site <dir> the site in <dir> instead (a folder holding
 // poms/<name>/ and stepper/sites/<name>/, such as the judge's reference site); <name> gives <NAME>_BASE_URL. A <dir>
 // that is not a folder is a usage error.
@@ -78,7 +82,7 @@ const SUITE_MS = 20 * 60_000;
 
 class UsageError extends Error {}
 
-/** A compiled module of this repo (dist/), loaded on first use: install, remove and check need no build. */
+/** A compiled module of this repo (dist/), loaded on first use. */
 function compiled(rel) {
   const file = join(repo, "dist", rel);
   if (!existsSync(file)) throw new UsageError(`${relative(process.cwd(), file)} is missing; run npm run build first`);
@@ -309,6 +313,26 @@ function removeInstalled() {
   return { removed, left };
 }
 
+/**
+ * fn() while this process holds STEPPER_DIR's lock (src/web/stepper-tools.ts), released afterwards whatever fn did; a
+ * lock that stays held too long is a UsageError (exit 2).
+ */
+async function withCheckoutLock(fn) {
+  const { acquireStepperLock, StepperUnavailable } = compiled(join("web", "stepper-tools.js"));
+  let release;
+  try {
+    release = await acquireStepperLock(STEPPER_DIR);
+  } catch (e) {
+    if (e instanceof StepperUnavailable) throw new UsageError(e.message);
+    throw e;
+  }
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
+
 /** A fresh copy of STEPPER_DIR without .git (or __pycache__) at out/stepper-sandbox/. */
 function makeSandbox() {
   if (!existsSync(STEPPER_DIR)) throw new UsageError(`STEPPER_DIR ${STEPPER_DIR} does not exist`);
@@ -352,7 +376,7 @@ async function suite(dir, label) {
 }
 
 async function check(srcs) {
-  const dir = makeSandbox();
+  const dir = await withCheckoutLock(async () => makeSandbox());
   console.log(`sandbox: ${dir}`);
   const plan = planInstall(dir, srcs);
   const before = await suite(dir, "before");
@@ -714,7 +738,7 @@ async function main(argv) {
   switch (cmd) {
     case "install": {
       if (!args.length) throw new UsageError("usage: node trial/stepper.mjs install <src>...");
-      const m = install(STEPPER_DIR, args);
+      const m = await withCheckoutLock(async () => install(STEPPER_DIR, args));
       cleanup = null;   // an explicit install stays until an explicit remove
       console.log(`installed ${m.created.filter((c) => c.type === "file").length} file(s) into ${m.stepperDir}; `
         + `recorded in ${relative(process.cwd(), MANIFEST)}`);
@@ -723,7 +747,7 @@ async function main(argv) {
     case "remove": {
       if (args.length) throw new UsageError("usage: node trial/stepper.mjs remove");
       if (!existsSync(MANIFEST)) { console.log("nothing is installed"); return 0; }
-      const { removed } = removeInstalled();
+      const { removed } = await withCheckoutLock(async () => removeInstalled());
       console.log(`removed ${removed} path(s)`);
       return 0;
     }
@@ -731,7 +755,7 @@ async function main(argv) {
       if (!args.length) throw new UsageError("usage: node trial/stepper.mjs check <src>...");
       return check(args);
     case "run":
-      return runWorkflows(args);
+      return withCheckoutLock(() => runWorkflows(args));
     case "validate":
       return validate(args);
     case "book":

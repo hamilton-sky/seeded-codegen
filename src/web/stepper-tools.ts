@@ -2,8 +2,13 @@
 // mkdtemp copy of STEPPER_DIR (without .git, __pycache__ and stepper/reports) with a site's poms/ and stepper/
 // copied in, removed in every case. trial/stepper.mjs uses it for its validate and book subcommands, and `run`
 // validates in its own install with validateIn().
+// One lock per stepper checkout (acquireStepperLock) keeps a copy from reading the checkout while trial/stepper.mjs has
+// a site installed in it: stepper.mjs holds it from install to remove, and a copy holds it while it copies.
 import { spawn, type ChildProcess } from "node:child_process";
-import { constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
+import {
+  constants, copyFileSync, cpSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync,
+  renameSync, rmSync, statSync, writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 
@@ -53,16 +58,134 @@ interface Where {
 
 const liveCopies = new Set<string>();
 const liveChildren = new Set<ChildProcess>();
+const heldLocks = new Set<string>();
 let exitHooked = false;
 
-/** On exit (a signal handler calling process.exit included): stop what still runs and remove what is still copied. */
+/**
+ * On exit (a signal handler calling process.exit included): stop what still runs, remove what is still copied and
+ * release the checkout locks this process still holds.
+ */
 function hookExit(): void {
   if (exitHooked) return;
   exitHooked = true;
   process.on("exit", () => {
     for (const proc of liveChildren) proc.kill("SIGKILL");
     for (const copy of liveCopies) rmSync(copy, { recursive: true, force: true });
+    for (const lock of heldLocks) if (lockHolder(lock) === process.pid) rmSync(lock, { force: true });
+    heldLocks.clear();
   });
+}
+
+// ── The checkout lock ─────────────────────────────────────────────────────────
+
+/** How long a waiter waits for the checkout lock by default: as long as the generator's own limit. */
+const LOCK_WAIT_MS = 20 * 60_000;
+const LOCK_POLL_MS = 200;
+
+/**
+ * The lock file of a stepper checkout: beside it (never inside, so its git status stays clean), named from its real
+ * path, so every process that names the checkout, by any path, meets the same file whatever its TMPDIR.
+ */
+export function stepperLockPath(stepperDir: string): string {
+  const real = realpathSync(resolve(stepperDir));
+  return join(dirname(real), `.${basename(real)}.stepper-lock`);
+}
+
+/** The pid a lock file holds: undefined when there is no file, null when it holds no pid. */
+function lockHolder(p: string): number | null | undefined {
+  let text: string;
+  try { text = readFileSync(p, "utf8"); } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw e;
+  }
+  const pid = Number(text.trim());
+  return Number.isInteger(pid) && pid > 0 ? pid : null;
+}
+
+/** Whether pid is a running process: kill(pid, 0) finds it and /proc does not show it as a zombie. */
+function pidAlive(pid: number): boolean {
+  try { process.kill(pid, 0); } catch (e) { return (e as NodeJS.ErrnoException).code === "EPERM"; }
+  let stat: string;
+  try { stat = readFileSync(`/proc/${pid}/stat`, "utf8"); } catch { return true; } // no /proc: kill(0) is the answer
+  return stat.slice(stat.lastIndexOf(")") + 2, stat.lastIndexOf(")") + 3) !== "Z";
+}
+
+/** One attempt at the lock: taken, or the live pid that holds it. */
+function tryLock(p: string): { taken: true } | { taken: false; holder: number } {
+  const mine = `${p}.${process.pid}.new`;
+  const aside = `${p}.${process.pid}.stale`;
+  writeFileSync(mine, `${process.pid}\n`);
+  try {
+    for (;;) {
+      // Published whole with link(), which fails when a lock exists: no one ever reads a lock without its pid.
+      try {
+        linkSync(mine, p);
+        return { taken: true };
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+      }
+      const held = lockHolder(p);
+      if (held === undefined) continue; // released meanwhile
+      if (held !== null && pidAlive(held)) return { taken: false, holder: held };
+      // The holder is gone: move its lock aside under a name of our own (of racing takers only one rename finds it),
+      // and put it back if what was moved is a live holder's after all.
+      try {
+        renameSync(p, aside);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === "ENOENT") continue;
+        throw e;
+      }
+      const moved = lockHolder(aside);
+      if (moved !== held && typeof moved === "number" && pidAlive(moved)) {
+        try { linkSync(aside, p); } catch (e) { if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e; }
+        rmSync(aside, { force: true });
+        return { taken: false, holder: moved };
+      }
+      rmSync(aside, { force: true });
+    }
+  } finally {
+    rmSync(mine, { force: true });
+  }
+}
+
+/** STEPPER_LOCK_WAIT_MS when it is a positive number of milliseconds, else LOCK_WAIT_MS. */
+function lockWaitMs(): number {
+  const raw = process.env.STEPPER_LOCK_WAIT_MS;
+  const ms = raw === undefined || raw.trim() === "" ? NaN : Number(raw);
+  return Number.isFinite(ms) && ms > 0 ? ms : LOCK_WAIT_MS;
+}
+
+/**
+ * Takes the lock of the stepper checkout at stepperDir, waiting while a live process holds it (this one included); a
+ * lock whose pid is gone is taken over. Gives up with StepperUnavailable after STEPPER_LOCK_WAIT_MS (default 20
+ * minutes). Returns the release, which removes the lock only while it is still this process's; exit releases it too.
+ */
+export async function acquireStepperLock(stepperDir: string): Promise<() => void> {
+  if (!isDir(stepperDir)) throw new StepperUnavailable(`STEPPER_DIR ${stepperDir} is not a folder`);
+  const p = stepperLockPath(stepperDir);
+  const waitMs = lockWaitMs();
+  const deadline = Date.now() + waitMs;
+  hookExit();
+  for (;;) {
+    // Taken only once this process holds no other claim on it: two copies in one process wait for each other too.
+    const r = heldLocks.has(p) ? { taken: false as const, holder: process.pid } : tryLock(p);
+    if (r.taken) {
+      heldLocks.add(p);
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        heldLocks.delete(p);
+        if (lockHolder(p) === process.pid) rmSync(p, { force: true });
+      };
+    }
+    const left = deadline - Date.now();
+    if (left <= 0) {
+      throw new StepperUnavailable(`the stepper checkout ${stepperDir} stayed locked by pid ${r.holder} (${p}) for `
+        + `${Math.round(waitMs / 1000)} s; another trial/stepper.mjs run or copy is using it`);
+    }
+    await new Promise((done) => setTimeout(done, Math.min(LOCK_POLL_MS, left)));
+  }
 }
 
 const lastLines = (text: string): string => {
@@ -177,7 +300,15 @@ function dropCopy(copy: string): void {
 async function inCopy<T>(where: Where, fn: (dir: string, python: string) => Promise<T>): Promise<T> {
   const stepperDir = resolve(where.stepperDir ?? process.env.STEPPER_DIR ?? DEFAULT_STEPPER_DIR);
   const python = where.python ?? process.env.STEPPER_PYTHON ?? DEFAULT_PYTHON;
-  const copy = makeCopy(stepperDir, where.siteDir === undefined ? undefined : resolve(where.siteDir));
+  checkCheckout(stepperDir);
+  // The checkout is copied only while no trial/stepper.mjs has a site installed in it, nor copies it itself.
+  const release = await acquireStepperLock(stepperDir);
+  let copy: string;
+  try {
+    copy = makeCopy(stepperDir, where.siteDir === undefined ? undefined : resolve(where.siteDir));
+  } finally {
+    release();
+  }
   try {
     return await fn(copy, python);
   } finally {

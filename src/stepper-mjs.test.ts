@@ -4,10 +4,11 @@
 // tested there.
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { stepperLockPath } from "./web/stepper-tools";
 
 const repo = join(__dirname, "..");
 const script = join(repo, "trial", "stepper.mjs");
@@ -686,5 +687,105 @@ test("a failed workflow's verdict names the first failing step out of the workfl
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /^first-failure: failed \(1 failed of 4 steps; first: step 2 of 4 "API: the missing thing is there" http_assert_status failed \(answered 404, expected 200\); log \S+01-first-failure\.log\)$/m);
   assert.match(r.out, /^0 passed, 1 failed$/m);
+  assert.ok(!existsSync(manifest));
+});
+
+// ── The checkout lock ─────────────────────────────────────────────────────────
+
+/**
+ * A STEPPER_PYTHON that records, per call, what the checkout's lock file holds and its own parent's pid (the
+ * trial/stepper.mjs that started it), then hands the call to `inner` and exits as it did.
+ */
+function lockRecordingPython(dir: string, lock: string, inner: string): { path: string; records: () => { lock: string | null; ppid: number; args: string[] }[] } {
+  const py = join(dir, "lock-recording-python");
+  const log = join(dir, "lock-records.jsonl");
+  writeFileSync(py, `#!${process.execPath}
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+const lock = fs.existsSync(${JSON.stringify(lock)}) ? fs.readFileSync(${JSON.stringify(lock)}, "utf8").trim() : null;
+fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ lock, ppid: process.ppid, args }) + "\\n");
+const r = require("node:child_process").spawnSync(${JSON.stringify(inner)}, args, { stdio: "inherit" });
+process.exit(r.status ?? 1);
+`);
+  chmodSync(py, 0o755);
+  const records = () => (existsSync(log) ? read(log).split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
+  return { path: py, records };
+}
+
+test("run holds the checkout lock from before its install until it is removed, and releases it after a pass and after a failure", () => {
+  noManifest();
+  const target = fakeStepper();
+  const before = tree(target);
+  const lock = stepperLockPath(target);
+  assert.ok(!lock.startsWith(target + "/"), "the lock lies outside the checkout");
+  const work = scratch();
+  const app = fakeApp(work);
+  namedSite(join(app, "stepper-site"), "probe");
+  const wf = probeWorkflow(work, "good", { resource: "items" });
+
+  const passing = lockRecordingPython(work, lock, stepperPython(work).path);
+  const ok = stepper(["run", app, wf], target, { STEPPER_PYTHON: passing.path });
+  assert.equal(ok.status, 0, ok.out);
+  const seen = passing.records();
+  assert.deepEqual(seen.map((x) => x.args[1]), ["validate", "run"]);
+  for (const x of seen) assert.equal(x.lock, String(x.ppid), `${x.args[1]} ran while trial/stepper.mjs (pid ${x.ppid}) held the lock`);
+  assert.ok(!existsSync(lock), "released after a pass");
+
+  const failWork = scratch();
+  const failing = lockRecordingPython(failWork, lock, stepperPython(failWork, { runExit: 1, summary: { total_steps: 1, passed: 0, failed: 1,
+    healed: 0, skipped: 0, steps: [{ description: "add one", action: "probe_create", status: "failed", error: "no" }] } }).path);
+  const bad = stepper(["run", app, wf], target, { STEPPER_PYTHON: failing.path });
+  assert.equal(bad.status, 1, bad.out);
+  assert.ok(failing.records().every((x) => x.lock === String(x.ppid)));
+  assert.ok(!existsSync(lock), "released after a failed workflow");
+
+  const refused = stepper(["run", app, probeWorkflow(work, "bad", { store_ide_as: "x" })], target, { STEPPER_PYTHON: stepperPython(scratch()).path });
+  assert.equal(refused.status, 2, refused.out);
+  assert.ok(!existsSync(lock), "released after an invalid workflow's refusal");
+  assert.deepEqual(tree(target), before);
+  assert.ok(!existsSync(manifest));
+});
+
+test("install, remove and run wait for a live holder of the checkout lock and give up with exit 2, writing nothing; install and remove release it", async () => {
+  noManifest();
+  const target = fakeStepper();
+  const before = tree(target);
+  const lock = stepperLockPath(target);
+  const work = scratch();
+  const app = fakeApp(work);
+  const wf = probeWorkflow(work, "good", { resource: "items" });
+  const holder = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });
+  try {
+    writeFileSync(lock, `${holder.pid}\n`);
+    const wait = { STEPPER_LOCK_WAIT_MS: "300" };
+    for (const args of [["install", fakeSite()], ["run", app, wf]]) {
+      const r = stepper(args, target, { ...wait, STEPPER_PYTHON: stepperPython(scratch()).path });
+      assert.equal(r.status, 2, `${args[0]}: ${r.out}`);
+      assert.match(r.out, new RegExp(`locked by pid ${holder.pid}`), args[0]);
+      assert.deepEqual(tree(target), before, `${args[0]} wrote nothing`);
+      assert.ok(!existsSync(manifest));
+    }
+    assert.equal(read(lock), `${holder.pid}\n`, "a live holder's lock is left alone");
+  } finally {
+    holder.kill("SIGKILL");
+    await new Promise((done) => holder.once("exit", done));
+  }
+
+  // The holder is gone: its lock is taken over, and each command releases what it took.
+  const ins = stepper(["install", fakeSite()], target);
+  assert.equal(ins.status, 0, ins.out);
+  assert.ok(!existsSync(lock), "install released the lock");
+  const refused = stepper(["install", fakeSite()], target);
+  assert.equal(refused.status, 2, refused.out);
+  assert.ok(!existsSync(lock), "a refused install released the lock");
+  writeFileSync(lock, `${process.pid}\n`);
+  const held = stepper(["remove"], target, { STEPPER_LOCK_WAIT_MS: "300" });
+  assert.equal(held.status, 2, held.out);
+  assert.ok(existsSync(manifest), "remove removed nothing while the lock was held");
+  rmSync(lock);
+  const rm = stepper(["remove"], target);
+  assert.equal(rm.status, 0, rm.out);
+  assert.ok(!existsSync(lock), "remove released the lock");
+  assert.deepEqual(tree(target), before);
   assert.ok(!existsSync(manifest));
 });

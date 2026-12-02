@@ -3,10 +3,11 @@
 // `stepper/main.py validate --json <paths>` and `stepper/main.py book <chapter>` the way the stepper does.
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
+import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { readBook, StepperUnavailable, UnknownChapter, validateWorkflows } from "./stepper-tools";
+import { acquireStepperLock, readBook, StepperUnavailable, stepperLockPath, UnknownChapter, validateWorkflows } from "./stepper-tools";
 
 /** Where the tests' own folders go: read once, as the tests point TMPDIR elsewhere while the code under test runs. */
 const SCRATCH_BASE = tmpdir();
@@ -283,4 +284,67 @@ test("readBook: a stepper that answers with garbage is StepperUnavailable; a cha
   assert.ok(opt.error instanceof Error, String(opt.error));
   assert.deepEqual(py.calls(), []);
   assert.deepEqual(opt.left, []);
+});
+
+// ── The checkout lock ─────────────────────────────────────────────────────────
+
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+test("a held checkout lock makes validate wait without copying; it validates once the lock is released, and leaves no lock", async () => {
+  const checkout = fakeCheckout();
+  const py = fakePython();
+  const wf = workflow(scratch(), "good", { resource: "items" });
+  const lock = stepperLockPath(checkout);
+  assert.ok(!lock.startsWith(checkout + "/"), `the lock ${lock} lies outside the checkout`);
+
+  const release = await acquireStepperLock(checkout);
+  assert.equal(readFileSync(lock, "utf8").trim(), String(process.pid), "the lock records its holder's pid");
+  const r = settled(() => validateWorkflows({ siteDir: fakeSite(), workflows: [wf], stepperDir: checkout, python: py.path }));
+  await pause(800);
+  assert.equal(py.calls().length, 0, "nothing ran while the lock was held");
+  release();
+  const done = await r;
+  assert.equal(done.error, undefined, String(done.error));
+  assert.equal(done.value!.reports[0]!.ok, true);
+  assert.equal(py.calls().length, 1);
+  assert.deepEqual(done.left, [], "the copy is gone");
+  assert.ok(!existsSync(lock), "validate released the lock");
+});
+
+test("a checkout lock whose pid is gone is taken over at once", async () => {
+  const checkout = fakeCheckout();
+  const py = fakePython();
+  const wf = workflow(scratch(), "good", { resource: "items" });
+  const dead = spawnSync(process.execPath, ["-e", ""]).pid;
+  assert.ok(dead > 0);
+  writeFileSync(stepperLockPath(checkout), `${dead}\n`);
+  const t0 = Date.now();
+  const done = await settled(() => validateWorkflows({ workflows: [wf], stepperDir: checkout, python: py.path }));
+  assert.equal(done.error, undefined, String(done.error));
+  assert.equal(done.value!.reports[0]!.ok, true);
+  assert.ok(Date.now() - t0 < 5000, "no wait for a dead holder");
+  assert.ok(!existsSync(stepperLockPath(checkout)), "the taken-over lock is released");
+});
+
+test("a lock a live process keeps past STEPPER_LOCK_WAIT_MS is StepperUnavailable naming its pid, with no copy made", async () => {
+  const checkout = fakeCheckout();
+  const py = fakePython();
+  const wf = workflow(scratch(), "good", { resource: "items" });
+  const holder = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });
+  const lock = stepperLockPath(checkout);
+  writeFileSync(lock, `${holder.pid}\n`);
+  const saved = process.env.STEPPER_LOCK_WAIT_MS;
+  process.env.STEPPER_LOCK_WAIT_MS = "500";
+  try {
+    const done = await settled(() => validateWorkflows({ workflows: [wf], stepperDir: checkout, python: py.path }));
+    assert.ok(done.error instanceof StepperUnavailable, String(done.error));
+    assert.match((done.error as Error).message, new RegExp(`locked by pid ${holder.pid}`));
+    assert.equal(py.calls().length, 0);
+    assert.deepEqual(done.left, [], "no copy was made");
+    assert.equal(readFileSync(lock, "utf8").trim(), String(holder.pid), "a live holder's lock is left alone");
+  } finally {
+    if (saved === undefined) delete process.env.STEPPER_LOCK_WAIT_MS; else process.env.STEPPER_LOCK_WAIT_MS = saved;
+    holder.kill("SIGKILL");
+    rmSync(lock, { force: true });
+  }
 });
