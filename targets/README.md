@@ -49,6 +49,7 @@ does, for archiving). `npm run accept:backend` always uses `spec`.
 | `blog` | Authors and posts: nested lists, restricted delete | Yes: trial task 5 |
 | `booking` | Room bookings: dates, overlapping bookings refused | Yes: phase 4 run 2 |
 | `orders` | Products, orders and their lines: placing takes stock and totals the order | Yes: phase 4 run 2 |
+| `projects` | Projects and their tasks: allowed status moves, a project closes once every task is done | Yes: phase 4 run 2 |
 | `realworld` | The public RealWorld (Conduit) API, judged by its official API test suite | No: a later phase |
 | `sky-brain-ids` | sky-brain's Identities feature, compared with the hand-written version | No: a later phase |
 
@@ -59,7 +60,10 @@ was wired for phase 4's run 2: its reference spec is `targets/booking/spec.json`
 file is `trial/acceptance/06-booking.test.mjs`. `orders` was wired the same way: its reference spec is
 `targets/orders/spec.json` (order lines as their own resource, hooks, and the `place` and `cancel` actions), its
 stock, total and draft-only rules are in `targets/orders/custom/`, and its acceptance file is
-`trial/acceptance/07-orders.test.mjs`. `realworld` and `sky-brain-ids` have only a `requests.md` for now;
+`trial/acceptance/07-orders.test.mjs`. `projects` was wired the same way: its reference spec is
+`targets/projects/spec.json` (task statuses as `values`, hooks, and the `close` and `reopen` actions), its allowed
+moves, closed-project and close rules are in `targets/projects/custom/`, and its acceptance file is
+`trial/acceptance/08-projects.test.mjs`. `realworld` and `sky-brain-ids` have only a `requests.md` for now;
 their specs and stepper workflows come in later phases.
 
 ## How to run them
@@ -67,9 +71,9 @@ their specs and stepper workflows come in later phases.
 `npm run accept:backend` generates every wired target with the backend generator and runs its acceptance
 file against the app. `node trial/accept-backend.mjs <target> ...` runs only the named targets. When the spec it
 builds (`target.json`'s `spec`) declares hooks or custom actions, it first copies `targets/<t>/custom/` into the app
-folder, so the generator keeps those files and the router calls them (`booking`, `orders`). Otherwise `custom/` is
-not copied: `inventory`'s `target.json` spec declares none, and its `item.custom.ts` imports a `hooks.ts` that is
-then not generated.
+folder, so the generator keeps those files and the router calls them (`booking`, `orders`, `projects`). Otherwise
+`custom/` is not copied: `inventory`'s `target.json` spec declares none, and its `item.custom.ts` imports a
+`hooks.ts` that is then not generated.
 
 `npm run accept:ui` generates every wired target with its UI (`--ui <t>`), installs the generated stepper
 site into the stepper checkout (the `http` domain ships with the stepper, in `stepper/domains/http/`), and runs
