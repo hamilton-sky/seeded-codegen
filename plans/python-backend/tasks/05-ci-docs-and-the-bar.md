@@ -1,7 +1,7 @@
 # Run the Python modes in CI, document the Python backend, and prove the bar
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 04
 Test first: no
 Level: 3
@@ -199,3 +199,23 @@ these commands run)
   half-published. CI will see this as `GATE FAILED (npm install)` with `ETARGET` in the npm log. Re-run rather than
   debug.
 
+
+## Review findings (round 1, single review)
+
+SPEC
+- The commands.md Test command prints `# fail 0`: MET (conductor)
+- The three Python modes pass through their npm scripts (66 passed, 0 failed / 9 workflows passed, 0 failed / accept:regen: ok): MET (conductor)
+- The three TypeScript suites still pass: MET (conductor)
+- `ci.yml` runs each `:python` script and sets up Python 3.13: MET (conductor). Each of the three jobs is a matrix with a guarded `npm run accept:<x>:python` step, and each Python leg sets up 3.13 with the pinned setup-python SHA. The YAML parses.
+- `ci.yml` runs python-runtime's pytest in the Python leg of `accept-backend`, and it passes here with a generated app's venv: MET (conductor).
+- CI is green on the pull request, Python legs included: NOT MET. No pull request exists for feature/python-backend and the check runs for 8c0785c are `total_count 0`; ci.yml runs only on `pull_request`, pushes to main and `workflow_dispatch`, so nothing has run these legs yet. The branch also conflicts with main in README.md (main's PR #16 rewrote it), so a pull request needs main merged in first.
+- scope: OK.
+- test first: n/a (`Test first: no`)
+
+QUALITY
+Level 3, hostile-caller probe: matrix values static, CODEGEN_PYTHON from setup-python's output, pip cache scoped to the PR ref, token `contents: read` and no secrets, pytest with `-p no:cacheprovider` writes nothing. No way through. Docs match the code (pins, SQLite code table, PYTHON_FEATURES, CODEGEN_PYTHON default, custom-python targets, out/ paths, README anchor).
+
+1. minor .github/workflows/ci.yml: the check names changed from `accept:backend`, `accept:ui` and `accept:regen` to `... (typescript)` and `... (python)`. If a branch-protection rule requires the old names it can no longer be met; confirm when the PR opens.
+2. minor .github/workflows/ci.yml (accept-ui, python leg): both setup-python steps set `cache: pip` on the same `~/.cache/pip`, saving it twice under two keys. Drop `cache: pip` from one of the two.
+
+REVIEW: FAIL
