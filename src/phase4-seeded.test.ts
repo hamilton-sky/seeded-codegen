@@ -329,6 +329,29 @@ test("a gate failure after a custom file goes back to the model and counts a ret
   assert.equal(x.run.retries, 1);
 });
 
+test("a custom-exports mismatch asks for the spec once, then the files; the corrected spec is what gets generated", LONG, async () => {
+  const fixed = { ...inventorySpec(), note: "declares cancel" };
+  const mismatch = "GATE FAILED (custom exports):\n- src/server/item.custom.ts exports cancel, but no hook, action or transition effect of Item is exported as cancel, so it never runs.";
+  const x = await seeded({
+    target: "inventory",
+    responses: [
+      { json: cliJson({ structured: inventorySpec(), session: "s1" }) },
+      { json: cliJson({ structured: files([{ path: STUB, content: "// v1\n" }]), session: "s2" }) },
+      { json: cliJson({ structured: fixed, session: "s3" }) },
+      { json: cliJson({ structured: files([{ path: STUB, content: "// v2\n" }]), session: "s4" }) },
+    ],
+    steps: [{ exit: 0, stubs: [STUB] }, { exit: 3, stderr: mismatch }, { exit: 3, stderr: mismatch }, { exit: 0 }],
+  });
+  const calls = x.claude.calls();
+  assert.equal(calls.length, 4);
+  assert.ok(calls[2]!.prompt?.includes("exports cancel") && calls[2]!.prompt?.includes("ApiSpec"), "the mismatch asks for the spec");
+  assert.ok(calls[2]!.schema?.properties?.resources, "with the spec schema");
+  assert.ok(calls[3]!.schema?.properties?.files, "then the files, with the files schema");
+  assert.equal(x.build.calls()[2]!.spec.note, "declares cancel", "the corrected spec is generated");
+  assert.equal(x.run.status, "ok");
+  assert.equal(x.run.retries, 2);
+});
+
 test("gate failures after custom files run out the retry budget as custom_failed", LONG, async () => {
   const x = await seeded({
     target: "inventory",

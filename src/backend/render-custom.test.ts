@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildApiModel, type ApiModel } from "../http/generate";
 import { type ApiSpec, HOOK_NAMES, type Resource, validateHouseSpec } from "../http/spec";
-import { renderCustomStubs } from "./render-custom";
+import { customExportProblems, exportedFunctions, renderCustomStubs } from "./render-custom";
 
 const examples = join(__dirname, "..", "..", "examples", "http");
 
@@ -121,4 +121,35 @@ test("Change names only the input types of the operations the resource has", () 
 test("rendering twice gives the same stubs", () => {
   const m = model(item({ hooks: [...HOOK_NAMES], actions: [{ name: "archive" }] }));
   assert.deepEqual([...renderCustomStubs(m)], [...renderCustomStubs(m)]);
+});
+
+
+test("exportedFunctions reads function declarations, arrow consts and export lists, not types or plain constants", () => {
+  const text = [
+    "export async function beforeCreate(input: X): Promise<X> { return input; }",
+    "export function cancel(row: X) {}",
+    "export const markPaid = async (row: X): Promise<X> => row;",
+    "export const helper = x => x;",
+    "export const ROLES: readonly string[] = [];",
+    "export type Thing = { a: 1 };",
+    "function internal() {}",
+    "export { internal as renamed };",
+  ].join("\n");
+  assert.deepEqual(exportedFunctions(text).sort(), ["beforeCreate", "cancel", "helper", "markPaid", "renamed"]);
+});
+
+test("customExportProblems names a handler the spec does not declare, and accepts every stub as written", () => {
+  const helpdesk = JSON.parse(readFileSync(join(__dirname, "..", "..", "examples", "business", "helpdesk.spec.json"), "utf8")) as ApiSpec;
+  const m = buildApiModel(helpdesk);
+  const stubs = renderCustomStubs(m);
+  assert.deepEqual(customExportProblems(m, (p) => stubs.get(p) ?? null), [], "the generator's own stubs agree with the spec");
+  const ticket = `${stubs.get("src/server/ticket.custom.ts")!}\nexport async function cancel(row: Ticket): Promise<Ticket> { return row; }\n`;
+  const problems = customExportProblems(m, (p) => (p === "src/server/ticket.custom.ts" ? ticket : stubs.get(p) ?? null));
+  assert.equal(problems.length, 1, JSON.stringify(problems));
+  for (const part of ["src/server/ticket.custom.ts", "cancel", "Ticket", "never runs", "escalate"]) assert.ok(problems[0]!.includes(part), `${problems[0]} names ${part}`);
+  const jobs = `${stubs.get("src/server/jobs.custom.ts")!}\nexport async function weeklyReport(): Promise<void> {}\n`;
+  const jobProblems = customExportProblems(m, (p) => (p === "src/server/jobs.custom.ts" ? jobs : stubs.get(p) ?? null));
+  assert.equal(jobProblems.length, 1);
+  assert.match(jobProblems[0]!, /weeklyReport.*custom job/);
+  assert.deepEqual(customExportProblems(m, () => null), [], "a custom file that is not there is not a mismatch");
 });

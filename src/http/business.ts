@@ -18,10 +18,18 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const isScalar = (v: unknown): v is string | number | boolean => typeof v === "string" || typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v));
 const list = (v: unknown): unknown[] | null => (Array.isArray(v) ? v : null);
 
-/** `mark-paid` -> `markPaid`: the custom file's export for a transition effect or a custom job. */
-export const exportName = (name: string): string => name.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+/**
+ * `mark-paid` -> `markPaid`: the custom file's export for a transition effect, an action or a custom job. A name
+ * whose camel case is a reserved word or a hook name (`return`, `delete`, `before-create`) gets `suffix` instead of
+ * being refused: `return` -> `returnAction`, a job `delete` -> `deleteJob`. Two names can still meet on one export
+ * (`return` and `return-action`); the validators report that.
+ */
+export const exportName = (name: string, suffix: "Action" | "Job" = "Action"): string => {
+  const camel = name.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+  return RESERVED.has(camel) ? camel + suffix : camel;
+};
 
-/** Words an exported function cannot be named. */
+/** Words an exported function cannot be named: the ES reserved words, the hook names and auth's `identify`. */
 const RESERVED = new Set(
   ("break case catch class const continue debugger default delete do else enum export extends false finally for function if import in " +
     "instanceof new null return super switch this throw true try typeof var void while with yield let static implements interface package " +
@@ -283,7 +291,6 @@ function stateMachineErrors(r: Resource, resources: Resource[], usedRoutes: Map<
     if (t.effect === true) {
       const ex = exportName(name);
       if (!FIELD_NAME.test(ex)) errors.push(`${tat}: "${name}" has no function name: use single dashes between words.`);
-      else if (RESERVED.has(ex)) errors.push(`${tat}: "${name}" would be exported as ${ex}, a reserved or hook name; rename the transition.`);
       else if (seenExports.has(ex)) errors.push(`${tat}: "${name}" would be exported as ${ex}, the same as ${seenExports.get(ex)}; rename one.`);
       seenExports.set(ex, `transition "${name}"`);
       if (sm.editable === true) errors.push(`${tat}: a transition with an effect cannot also be made by PATCH; drop "editable" or the effect.`);
@@ -490,8 +497,8 @@ export function businessErrors(spec: ApiSpec): string[] {
     else if (jobNames.has(j.name)) errors.push(`${at}: the job name "${j.name}" is used twice.`);
     else {
       jobNames.add(j.name);
-      const ex = exportName(j.name);
-      if (j.custom === true && (!FIELD_NAME.test(ex) || RESERVED.has(ex))) errors.push(`${at}: "${j.name}" would be exported as ${ex}, which cannot be a function name; rename the job.`);
+      const ex = exportName(j.name, "Job");
+      if (j.custom === true && !FIELD_NAME.test(ex)) errors.push(`${at}: "${j.name}" would be exported as ${ex}, which cannot be a function name; rename the job.`);
     }
     const ms = everyMs(j.every);
     if (ms === null || ms < 1000 || ms > 7 * UNIT_MS.d!) errors.push(`${at}.every must be a duration such as "30s", "5m", "1h" or "1d", from 1s to 7d.`);

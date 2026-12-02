@@ -9,18 +9,20 @@
 // would lose a hand edit, or that cannot be made safely, prints one "- " line per path and exits 4, writing nothing.
 // If applying the plan stops halfway (a file changed after planning), it also exits 4, and the "- " line says how
 // many files were already written or deleted and that running the same command again finishes the generation.
+// Before the gate, a custom file that exports a function the spec never calls (an action, hook, effect or custom job it
+// does not declare) is refused: GATE FAILED (custom exports) with one "- " line per function, exit 3.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { buildApiModel } from "../http/generate";
-import { type ApiSpec, type Check, validateHouseSpec } from "../http/spec";
+import { type ApiSpec, type Check, specShapeErrors as shapeErrors, validateHouseSpec } from "../http/spec";
 import { renderWeb, uiNameErrors, uiSpecErrors } from "../web/render";
 import { KITS, uiOptions } from "../web/kits";
 import { type Issue, validateWorkflows } from "../web/stepper-tools";
 import { PFU_TARBALL_NAME, readPfuTarball, REPO_PFU_TARBALL } from "../web/vendor";
 import { renderBackend } from "./render";
-import { renderCustomStubs } from "./render-custom";
+import { customExportProblems, renderCustomStubs } from "./render-custom";
 import { applyRegen, type Content, planRegen } from "./regen";
 
 /** <spec.json> <outDir>, then --ui <name> and --force at most once each, in any order; null when not that. */
@@ -59,21 +61,6 @@ try {
   process.exit(2);
 }
 
-/** validateHouseSpec assumes the schema's shape; check the parts it walks so a wrong shape is a message, not a crash. */
-function shapeErrors(value: unknown): string[] {
-  const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-  if (!isObject(value) || !Array.isArray(value.resources)) return [`The spec must be a JSON object with a "resources" array.`];
-  const errors: string[] = [];
-  value.resources.forEach((r: unknown, i: number) => {
-    if (!isObject(r)) return errors.push(`resources[${i}] must be an object.`);
-    for (const key of ["name", "path"]) if (typeof r[key] !== "string") errors.push(`resources[${i}].${key} must be a string.`);
-    for (const key of ["fields", "refs", "operations", "filters", "counters"]) if (!Array.isArray(r[key])) errors.push(`resources[${i}].${key} must be an array.`);
-    for (const key of ["hooks", "actions"]) if (r[key] !== undefined && !Array.isArray(r[key])) errors.push(`resources[${i}].${key} must be an array when present.`);
-    return undefined;
-  });
-  return errors;
-}
-
 /** The backend's files, with the UI's merged over them when --ui is given. */
 function render(spec: ApiSpec): Map<string, string> {
   const model = buildApiModel(spec);
@@ -85,6 +72,7 @@ function render(spec: ApiSpec): Map<string, string> {
 let files: Map<string, string>;
 let stubs: Map<string, string>;
 let resourceCount: number;
+let model: ReturnType<typeof buildApiModel>;
 try {
   const errors = shapeErrors(spec);
   if (!errors.length) errors.push(...validateHouseSpec(spec));
@@ -92,7 +80,7 @@ try {
     console.log(errors.map((e) => `- ${e}`).join("\n"));
     process.exit(2);
   }
-  const model = buildApiModel(spec);
+  model = buildApiModel(spec);
   if (ui !== undefined) {
     const uiErrors = uiSpecErrors(model);
     if (uiErrors.length) {
@@ -194,6 +182,19 @@ function writeAndGate(): void {
       console.error(`GATE FAILED (${step}):\n${why}${r.stdout ?? ""}${r.stderr ?? ""}`);
       process.exit(3);
     }
+  }
+
+  // A function a custom file exports that the spec never calls is a rule that never runs: refuse it before the gate.
+  const mismatches = customExportProblems(model, (path) => {
+    try {
+      return readFileSync(join(outDir, path), "utf8");
+    } catch {
+      return null;
+    }
+  });
+  if (mismatches.length) {
+    console.error(`GATE FAILED (custom exports):\n${mismatches.map((m) => `- ${m}`).join("\n")}`);
+    process.exit(3);
   }
 
   gate("npm install", "npm", ["install", "--no-audit", "--no-fund"]);

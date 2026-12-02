@@ -1,0 +1,145 @@
+{
+ "request": "editbig",
+ "checks": [
+  {
+   "id": "g1",
+   "desc": "Patient.insuranceNumber optional string",
+   "check": "field",
+   "resource": "Patient",
+   "field": "insuranceNumber",
+   "type": "string",
+   "optional": true
+  },
+  {
+   "id": "g2",
+   "desc": "Appointment reschedule: requested, confirmed -> requested",
+   "check": "transition",
+   "resource": "Appointment",
+   "names": [
+    "reschedule"
+   ],
+   "from": [
+    "requested",
+    "confirmed"
+   ],
+   "to": "requested"
+  },
+  {
+   "id": "g3",
+   "desc": "reschedule only receptionist and admin",
+   "check": "perm",
+   "resource": "Appointment",
+   "key": "action",
+   "names": [
+    "reschedule"
+   ],
+   "exact": [
+    "receptionist",
+    "admin"
+   ]
+  },
+  {
+   "id": "g4",
+   "desc": "Referral resource exists",
+   "check": "resource",
+   "resource": "Referral"
+  },
+  {
+   "id": "g5",
+   "desc": "Referral.reason string",
+   "check": "field",
+   "resource": "Referral",
+   "field": "reason",
+   "type": "string"
+  },
+  {
+   "id": "g6",
+   "desc": "Referral.specialty four values",
+   "check": "field",
+   "resource": "Referral",
+   "field": "specialty",
+   "values": [
+    "general",
+    "pediatrics",
+    "cardiology",
+    "dermatology"
+   ],
+   "valuesExact": true
+  },
+  {
+   "id": "g7",
+   "desc": "Referral.urgent boolean default false",
+   "check": "field",
+   "resource": "Referral",
+   "field": "urgent",
+   "type": "boolean",
+   "default": false
+  },
+  {
+   "id": "g8",
+   "desc": "Referral refs Patient with nested list",
+   "check": "ref",
+   "resource": "Referral",
+   "parent": "Patient",
+   "nestedList": true
+  },
+  {
+   "id": "g9",
+   "desc": "Referral refs Doctor",
+   "check": "ref",
+   "resource": "Referral",
+   "parent": "Doctor"
+  },
+  {
+   "id": "g10",
+   "desc": "Referral create/list/get only",
+   "check": "ops",
+   "resource": "Referral",
+   "include": [
+    "create",
+    "list",
+    "get"
+   ],
+   "exclude": [
+    "update",
+    "replace",
+    "delete"
+   ]
+  },
+  {
+   "id": "g11",
+   "desc": "Referral create: doctor only",
+   "check": "perm",
+   "resource": "Referral",
+   "key": "create",
+   "exact": [
+    "doctor"
+   ]
+  },
+  {
+   "id": "g12",
+   "desc": "Referral read: doctor and admin only",
+   "check": "perm",
+   "resource": "Referral",
+   "key": "read",
+   "exact": [
+    "doctor",
+    "admin"
+   ]
+  },
+  {
+   "id": "g13",
+   "desc": "webhook includes Appointment.complete and keeps the old events",
+   "check": "webhook",
+   "events": [
+    "Appointment.complete",
+    "Appointment.created",
+    "Appointment.cancel",
+    "Appointment.no-show",
+    "Invoice.pay",
+    "Prescription.dispense"
+   ],
+   "urlEnv": "CLINIC_WEBHOOK_URL"
+  }
+ ]
+}

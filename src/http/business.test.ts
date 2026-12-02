@@ -159,3 +159,21 @@ test("the generated tests cover the rules", () => {
   assert.ok(projects.includes(`test("Task: adding one to a Project that is closed is 409, and nothing is stored"`));
   assert.ok(projects.includes(`test("Task: PATCH moving status from todo to done is 409, and nothing changes"`));
 });
+
+test("a transition, an action or a custom job named like a reserved word is exported with a suffix, not refused", () => {
+  const s = helpdesk();
+  const t = ticket(s);
+  t.stateMachine!.transitions.push({ name: "return", from: ["closed"], to: "open", effect: true });
+  t.actions = [{ name: "delete" }];
+  s.jobs!.push({ name: "delete", every: "1d", custom: true } as never);
+  assert.deepEqual(validateHouseSpec(s), []);
+  const model = buildApiModel(s);
+  const stubs = renderCustomStubs(model);
+  assert.match(stubs.get("src/server/ticket.custom.ts")!, /export async function returnAction\(_row: Ticket, _before: Ticket/);
+  assert.match(stubs.get("src/server/ticket.custom.ts")!, /export async function deleteAction\(_row: Ticket, _body: unknown/);
+  assert.match(stubs.get("src/server/jobs.custom.ts")!, /export async function deleteJob\(_ctx: JobContext\)/);
+  const router = renderRouter(model.resources.find((r) => r.name === "Ticket")!, model);
+  assert.match(router, /custom\.returnAction\(moved, row, body/);
+  assert.match(router, /custom\.deleteAction/);
+  assert.match(renderBackend(model).get("src/server/jobs.ts")!, /custom\.deleteJob\(\{ db \}\)/);
+});
