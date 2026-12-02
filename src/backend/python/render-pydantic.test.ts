@@ -141,3 +141,44 @@ test("names that are Python keywords or Pydantic attributes keep their JSON name
 test("rendering is deterministic", () => {
   assert.equal(models("Player"), models("Player"));
 });
+
+// ── Business rules: the fields the server sets ──────────────────────────────────────────────────────────
+
+const rulesModel = (): ApiModel => model(JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "src", "fixtures", "python-rules.spec.json"), "utf8")) as ApiSpec);
+const rulesText = (name: string): string => {
+  const m = rulesModel();
+  return renderPydantic(m.resources.find((x) => x.name === name)!, m);
+};
+
+test("the row model holds the server-set columns after the client ones: the state, readOnly and computed fields", () => {
+  const board = block(rulesText("Board"), "class Board(pydantic.BaseModel):");
+  const fields = [...board.matchAll(/^ {4}([a-z_]+): ([^=\n]+?)(?: = |$)/gm)].map((m) => `${m[1]}: ${m[2]}`);
+  assert.deepEqual(fields, ["id: str", "created_at: datetime.datetime", "name: str", "budget: float", "status: str", "score: int", "weight: float | None"]);
+  assert.ok(board.includes(`@pydantic.field_serializer("budget", "weight")`), "a computed number is written as JavaScript writes it, too");
+});
+
+test("a state or readOnly field sent in a body is checked (a 400 when it is not valid), then dropped", () => {
+  const text = rulesText("Board");
+  assert.deepEqual(messages(block(text, "def _check_status(")), ["status must be a string", "status must not contain a NUL character", "status must be one of draft, live, archived"]);
+  assert.deepEqual(messages(block(text, "def _check_score(")), ["score must be a number", "score must be an integer", "score must be at least 0", "score must be at most 2147483647"]);
+  for (const cls of ["CreateBoard", "UpdateBoard"]) {
+    const b = block(text, `class ${cls}(pydantic.BaseModel):`);
+    assert.doesNotMatch(b, /^ {4}(status|score|weight):/m, `${cls} has no attribute for a server-set field`);
+    assert.ok(b.includes(`        if "status" in data:\n            _check_status(data["status"])\n`), `${cls}:\n${b}`);
+    assert.ok(b.includes(`        if "score" in data:\n            _check_score(data["score"])\n`), cls);
+    assert.ok(b.indexOf(`"name" in data`) < b.indexOf(`"status" in data`), "the client fields' rules first, as the zod object lists them");
+    assert.ok(!b.includes(`"weight"`), "a computed field is in no input: a value sent for it is ignored unchecked");
+  }
+});
+
+test("an editable state field is kept in replace and update (the router checks the move), dropped on create", () => {
+  const text = rulesText("Card");
+  const create = block(text, "class CreateCard(pydantic.BaseModel):");
+  assert.doesNotMatch(create, /^ {4}stage:/m);
+  assert.ok(create.includes(`            _check_stage(data["stage"])\n`));
+  for (const cls of ["ReplaceCard", "UpdateCard"]) {
+    const b = block(text, `class ${cls}(pydantic.BaseModel):`);
+    assert.match(b, /^ {4}stage: str \| None = None$/m, cls);
+    assert.ok(b.includes(`        if "stage" in data:\n            checked["stage"] = _check_stage(data["stage"])\n`), cls);
+  }
+});

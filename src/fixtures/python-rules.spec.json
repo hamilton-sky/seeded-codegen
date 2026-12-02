@@ -1,0 +1,61 @@
+{
+  "resources": [
+    {
+      "name": "Board",
+      "path": "boards",
+      "fields": [
+        { "name": "name", "type": "string" },
+        { "name": "budget", "type": "number", "min": 0, "default": 10 },
+        { "name": "status", "type": "string", "values": ["draft", "live", "archived"], "default": "draft" },
+        { "name": "score", "type": "integer", "min": 0, "default": 0, "readOnly": true }
+      ],
+      "refs": [],
+      "operations": ["create", "list", "get", "update", "delete"],
+      "filters": ["status"],
+      "counters": [],
+      "computed": [{ "name": "weight", "type": "number", "formula": "budget * 2 + 1" }],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          { "name": "publish", "from": ["draft"], "to": "live", "label": "Go live", "guards": [{ "children": "Card", "where": { "stage": { "not": "done" } }, "min": 1 }] },
+          { "name": "archive", "from": ["live"], "to": "archived", "effect": true },
+          { "name": "revive", "from": ["archived"], "to": "draft", "guards": [{ "children": "Card", "where": { "points": { "gte": 5 } }, "max": 3, "message": "a board with more than 3 big cards cannot be revived" }] }
+        ]
+      },
+      "aggregates": [
+        { "name": "cardCount", "op": "count", "children": "Card" },
+        { "name": "totalPoints", "op": "sum", "children": "Card", "field": "points" },
+        { "name": "low", "op": "min", "children": "Card", "field": "points" },
+        { "name": "high", "op": "max", "children": "Card", "field": "points", "where": { "done": true } },
+        { "name": "mean", "op": "avg", "children": "Card", "field": "points", "where": { "stage": { "in": ["doing", "done"] } } }
+      ]
+    },
+    {
+      "name": "Card",
+      "path": "cards",
+      "fields": [
+        { "name": "title", "type": "string" },
+        { "name": "points", "type": "integer", "min": 0, "default": 1 },
+        { "name": "done", "type": "boolean", "default": false },
+        { "name": "stage", "type": "string", "values": ["todo", "doing", "done"], "default": "todo" }
+      ],
+      "refs": [
+        { "resource": "Board", "field": "boardId", "onDelete": "cascade", "nestedList": true, "whileParent": { "states": ["draft", "live"] } }
+      ],
+      "operations": ["create", "list", "get", "replace", "update", "delete"],
+      "filters": ["stage"],
+      "counters": [{ "action": "bump", "field": "points", "input": "by" }],
+      "actions": [{ "name": "flag", "label": "Flag" }],
+      "computed": [{ "name": "double", "type": "integer", "formula": "points * 2" }],
+      "stateMachine": {
+        "field": "stage",
+        "editable": true,
+        "transitions": [
+          { "name": "start", "from": ["todo"], "to": "doing" },
+          { "name": "finish", "from": ["doing"], "to": "done" },
+          { "name": "back", "from": ["doing", "done"], "to": "todo", "label": "Back to do" }
+        ]
+      }
+    }
+  ]
+}

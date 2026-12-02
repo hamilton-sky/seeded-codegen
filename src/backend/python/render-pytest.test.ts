@@ -80,7 +80,7 @@ test("rendering is deterministic", () => {
   assert.equal(renderPytest(m), renderPytest(m));
 });
 
-const HOOKED = ["src/fixtures/hooks.spec.json", "targets/booking/spec.json", "targets/orders/spec.json", "targets/projects/spec.json", "targets/inventory/spec.json"];
+const HOOKED = ["src/fixtures/hooks.spec.json", "targets/booking/spec.json", "targets/orders/spec.json", "targets/projects/spec.json", "targets/inventory/spec.json", "src/fixtures/python-rules.spec.json"];
 
 for (const path of HOOKED) {
   test(`${path} (hooks or actions): the docstrings are the TypeScript titles too`, () => {
@@ -111,4 +111,16 @@ test("input_<module> binds n only when a sample value uses it, so ruff finds no 
   const flags = { resources: [{ name: "Flag", path: "flags", fields: [{ name: "n", type: "boolean" }], refs: [], operations: ["create"], filters: [], counters: [] }] } as unknown as ApiSpec;
   const py = renderPytest(buildApiModel(flags));
   assert.ok(py.includes('    next_call("Flag")\n    return {"n": True}'), "a field named n is not a use of n");
+});
+
+test("the business-rule tests are ported: server-set fields, transitions, guards, editable moves, whileParent, computed, aggregates", () => {
+  const m = load("src/fixtures/python-rules.spec.json");
+  const docs = docstrings(renderPytest(m));
+  const rules = titles(renderTests(m)).filter((t) => /set by the server|publish|archive|revive|start|finish|back|PATCH moving|PATCH may move|adding one to|worked out|with no children|counts its/.test(t));
+  assert.ok(rules.length >= 20, `the TypeScript app has the rule tests: ${rules.length}`);
+  for (const t of rules) assert.ok(docs.includes(t), t);
+  const py = renderPytest(m);
+  assert.ok(py.includes(`conn.execute(sa.update(board_table.boards).where(board_table.boards.c["id"] == parent["id"]).values({"status": "archived"}))`), "a state no plain transition reaches is set in the database");
+  assert.ok(py.includes(`want = ((row["budget"] * 2) + 1)`), "a computed field's formula, over the row");
+  assert.ok(py.includes(`assert call(client, "POST", "/cards/" + row["id"] + "/start").status == 200, "start on the way"`), "a state reached through plain transitions");
 });

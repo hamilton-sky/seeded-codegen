@@ -4,7 +4,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildApiModel, type ApiModel } from "../../http/generate";
 import { validateHouseSpec, type ApiSpec } from "../../http/spec";
-import { renderPythonBackend } from "./render";
+import { businessFeatures } from "../../http/business";
+import { PYTHON_FEATURES, renderPythonBackend } from "./render";
 
 const repo = join(__dirname, "..", "..", "..");
 const runtimeDir = join(repo, "python-runtime");
@@ -105,12 +106,12 @@ test("rendering is deterministic", () => {
   assert.deepEqual([...renderPythonBackend(m)], [...renderPythonBackend(m)]);
 });
 
-test("server/hooks.py is python-runtime/optional/hooks.py as is, only when some resource declares hooks or actions", () => {
+test("server/hooks.py is python-runtime/optional/hooks.py as is, only when some resource declares hooks, actions or effects", () => {
   const hooks = readFileSync(join(runtimeDir, "optional", "hooks.py"), "utf8");
-  for (const path of ["src/fixtures/hooks.spec.json", "targets/booking/spec.json", "targets/orders/spec.json", "targets/projects/spec.json", "targets/inventory/spec.json"]) {
+  for (const path of ["src/fixtures/hooks.spec.json", "targets/booking/spec.json", "targets/orders/spec.json", "targets/inventory/spec.json", "src/fixtures/python-rules.spec.json"]) {
     assert.equal(file(renderPythonBackend(load(path)), "server/hooks.py"), hooks, path);
   }
-  for (const path of SPECS) assert.ok(!renderPythonBackend(load(path)).has("server/hooks.py"), `${path} declares no hooks or actions`);
+  for (const path of [...SPECS, "targets/projects/spec.json"]) assert.ok(!renderPythonBackend(load(path)).has("server/hooks.py"), `${path} declares no hooks, actions or effects`);
   assert.ok(![...renderPythonBackend(load("src/fixtures/hooks.spec.json")).keys()].some((p) => p.startsWith("optional/")), "nothing else of optional/ is copied");
 });
 
@@ -122,4 +123,33 @@ test("the custom files are not part of the render: they are stubs, written once 
 test("a resource whose module would end in _custom is refused: that suffix marks the person's own files", () => {
   const spec = { resources: [{ name: "PriceCustom", path: "price-customs", fields: [{ name: "n", type: "integer" }], refs: [], operations: ["create"], filters: [], counters: [] }] } as unknown as ApiSpec;
   assert.throws(() => renderPythonBackend(buildApiModel(spec)), /PriceCustom.*_custom/);
+});
+
+// ── Business rules: what the Python backend renders, and the refusal of the rest ─────────────────────────
+
+test("the Python backend renders state machines, readOnly, computed fields, aggregates and whileParent; the rules fixture uses each", () => {
+  assert.deepEqual([...PYTHON_FEATURES].sort(), ["aggregates", "computed", "readOnly", "stateMachine", "whileParent"]);
+  const spec = JSON.parse(readFileSync(join(repo, "src/fixtures/python-rules.spec.json"), "utf8")) as ApiSpec;
+  assert.deepEqual(businessFeatures(spec), [...PYTHON_FEATURES].sort());
+  const files = renderPythonBackend(load("src/fixtures/python-rules.spec.json"));
+  for (const p of ["server/routers/board.py", "server/routers/card.py", "server/models/board.py", "server/tables/card.py"]) file(files, p);
+});
+
+test("a spec using a business rule the Python backend does not render is refused, naming each and --backend typescript", () => {
+  const helpdesk = load("examples/business/helpdesk.spec.json");
+  assert.throws(
+    () => renderPythonBackend(helpdesk),
+    (e: Error) => {
+      assert.match(e.message, /does not render auth, jobs, owner, permissions and webhooks\b/, e.message);
+      assert.match(e.message, /--backend typescript/);
+      assert.ok(!e.message.includes("\n"), "one line");
+      return true;
+    },
+  );
+  const todos = JSON.parse(readFileSync(join(repo, "examples/http/todos.spec.json"), "utf8")) as ApiSpec;
+  const hooked = { ...todos, webhooks: [{ name: "out", urlEnv: "OUT_URL", events: ["Todo.created"] }] } as ApiSpec;
+  assert.deepEqual(validateHouseSpec(hooked), []);
+  assert.throws(() => renderPythonBackend(buildApiModel(hooked)), /does not render webhooks yet/, "one feature: named alone");
+  const none = { ...todos, jobs: [], webhooks: [] } as ApiSpec;
+  assert.ok(renderPythonBackend(buildApiModel(none)).has("server/app.py"), "empty jobs and webhooks use nothing");
 });

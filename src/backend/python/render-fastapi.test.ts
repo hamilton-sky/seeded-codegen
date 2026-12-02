@@ -168,7 +168,7 @@ test("a resource with hooks or actions imports its custom module and the runtime
   assert.match(text, /^from server import item_custom$/m);
   assert.match(text, /^from server\.hooks import CounterChange, HookContext, InputChange, action_route$/m);
   const booking = router(load("targets/booking/spec.json"), "Booking");
-  assert.match(booking, /^from server\.hooks import HookContext, action_route$/m, "only what it uses");
+  assert.match(booking, /^from server\.hooks import HookContext$/m, "only what it uses: cancel is a transition now, not an action");
   const room = router(load("targets/booking/spec.json"), "Room");
   assert.ok(!room.includes("_custom") && !room.includes("server.hooks"), "a resource without them in the same spec has none");
 });
@@ -191,9 +191,10 @@ test("POST: before_create may replace the input, then refs are checked, the inse
     assert.ok(i > at, `${s} comes next in:\n${create}`);
     at = i;
   }
-  const lineCreate = handlerText(router(load("targets/orders/spec.json"), "OrderLine"), "create_row");
-  assert.ok(lineCreate.indexOf("order_line_custom.before_create(") < lineCreate.indexOf("check_refs(conn, values)"), "the hook runs before the refs are checked");
-  assert.ok(!lineCreate.includes("after_create"), "an undeclared hook is not called");
+  const bookingCreate = handlerText(router(load("targets/booking/spec.json"), "Booking"), "create_row");
+  assert.ok(bookingCreate.includes("booking_custom.before_create(body, ctx)"), bookingCreate);
+  assert.ok(bookingCreate.indexOf("booking_custom.before_create(") < bookingCreate.indexOf("check_refs(conn, values)"), "the hook runs before the refs are checked");
+  assert.ok(!bookingCreate.includes("after_create"), "an undeclared hook is not called");
 });
 
 test("PUT and PATCH: before_update with the change before the write, after_update with the stored row and the row before", () => {
@@ -219,11 +220,18 @@ test("a counter: before_update with a CounterChange before the write, after_upda
 });
 
 test("DELETE loads the row first only with before_delete, which runs after the restrict guards and before the delete", () => {
-  const lines = handlerText(router(load("targets/orders/spec.json"), "OrderLine"), "delete_row");
+  const m = buildApiModel({
+    resources: [
+      { name: "Team", path: "teams", fields: [{ name: "name", type: "string" }], refs: [], operations: ["create", "delete"], filters: [], counters: [], hooks: ["beforeDelete"] },
+      { name: "Member", path: "members", fields: [{ name: "name", type: "string" }], refs: [{ resource: "Team", field: "teamId", onDelete: "restrict" }], operations: ["create"], filters: [], counters: [] },
+    ],
+  } as unknown as ApiSpec);
+  const lines = handlerText(router(m, "Team"), "delete_row");
   assert.ok(lines.includes("current = load(conn, row_id)"));
-  assert.ok(lines.indexOf("current = load(") < lines.indexOf("order_line_custom.before_delete("));
-  assert.ok(lines.includes("order_line_custom.before_delete(order_line_model.OrderLine.model_validate(current._mapping), HookContext(db=conn))"), lines);
-  assert.ok(lines.indexOf("order_line_custom.before_delete(") < lines.indexOf("sa.delete("));
+  assert.ok(lines.indexOf("current = load(") < lines.indexOf("the row still has members"));
+  assert.ok(lines.indexOf("the row still has members") < lines.indexOf("team_custom.before_delete("), "after the restrict guards");
+  assert.ok(lines.includes("team_custom.before_delete(team_model.Team.model_validate(current._mapping), HookContext(db=conn))"), lines);
+  assert.ok(lines.indexOf("team_custom.before_delete(") < lines.indexOf("sa.delete("));
   const tasks = handlerText(router(load("targets/projects/spec.json"), "Task"), "delete_row");
   assert.ok(!tasks.includes("current = load("), "without before_delete the delete is as before");
   const projects = handlerText(router(load("targets/projects/spec.json"), "Project"), "delete_row");
@@ -231,10 +239,10 @@ test("DELETE loads the row first only with before_delete, which runs after the r
 });
 
 test("one POST /<path>/{id}/<action> per action, through the runtime's action_route with the resource's loader", () => {
-  const orders = router(load("targets/orders/spec.json"), "Order");
-  assert.ok(orders.includes(`    routes.add_api_route("/orders/{id}/place", action_route(db, "Order", load, order_model.Order, order_custom.place), methods=["POST"])`), orders);
-  assert.ok(orders.includes(`    routes.add_api_route("/orders/{id}/cancel", action_route(db, "Order", load, order_model.Order, order_custom.cancel), methods=["POST"])`));
-  assert.match(orders, /^ {4}def load\(conn: sa\.Connection, row_id: str\) -> sa\.Row\[typing\.Any\]:$/m, "the loader exists for the actions");
+  const items = router(hooked(), "Item");
+  assert.ok(items.includes(`    routes.add_api_route("/items/{id}/archive", action_route(db, "Item", load, item_model.Item, item_custom.archive), methods=["POST"])`), items);
+  const m0 = buildApiModel({ resources: [{ name: "Note", path: "notes", fields: [{ name: "title", type: "string" }], refs: [], operations: ["create"], filters: [], counters: [], actions: [{ name: "pin" }] }] } as unknown as ApiSpec);
+  assert.match(router(m0, "Note"), /^ {4}def load\(conn: sa\.Connection, row_id: str\) -> sa\.Row\[typing\.Any\]:$/m, "the loader exists for the actions");
   const m = buildApiModel({ resources: [{ name: "Book", path: "books", fields: [{ name: "title", type: "string" }], refs: [], operations: ["create"], filters: [], counters: [], actions: [{ name: "mark-done" }, { name: "pass" }] }] } as unknown as ApiSpec);
   const books = router(m, "Book");
   assert.ok(books.includes(`"/books/{id}/mark-done", action_route(db, "Book", load, book_model.Book, book_custom.mark_done)`));
@@ -244,4 +252,121 @@ test("one POST /<path>/{id}/<action> per action, through the runtime's action_ro
 test("rendering a spec with hooks is deterministic", () => {
   const m = hooked();
   assert.equal(router(m, "Item"), router(m, "Item"));
+});
+
+// ── Business rules: state machines, guards and effects, aggregates, whileParent, server-set fields ────────
+
+const rules = (): ApiModel => load("src/fixtures/python-rules.spec.json");
+
+test("each transition is POST /<path>/{id}/<name>, besides the declared operations", () => {
+  assert.deepEqual(routes(router(rules(), "Board")), [
+    "DELETE /boards/{id}", "GET /boards", "GET /boards/{id}", "GET /boards/{id}/cards", "PATCH /boards/{id}", "POST /boards",
+    "POST /boards/{id}/archive", "POST /boards/{id}/publish", "POST /boards/{id}/revive",
+  ]);
+  assert.deepEqual(routes(router(load("targets/booking/spec.json"), "Booking")), ["GET /bookings", "GET /bookings/{id}", "POST /bookings", "POST /bookings/{id}/cancel"]);
+});
+
+test("a transition: the row (404 first), then the from-states (409 naming the state), each guard, then one conditional UPDATE", () => {
+  const text = router(rules(), "Board");
+  const route = handlerText(text, "transition_publish");
+  assert.ok(route.indexOf(`row_id = path_id(request, "Board")`) < route.indexOf("current = load(conn, row_id)"));
+  assert.ok(route.includes("done = move_publish(conn, board_model.Board.model_validate(current._mapping))"), route);
+  const move = text.slice(text.indexOf("    def move_publish("), text.indexOf("    def move_archive("));
+  const order = [
+    `if row.status not in ("draft",):`,
+    `raise HttpError(409, f"cannot publish a board that is {row.status}; it must be draft")`,
+    `count = conn.execute(sa.select(sa.func.count()).select_from(card_table.cards).where(card_table.cards.c["board_id"] == row.id, card_table.cards.c["stage"] != "done")).scalar_one()`,
+    `if count < 1:`,
+    `raise HttpError(409, f"cannot publish this board: it has {count} cards with stage not done; it needs at least 1")`,
+    `moved = conn.execute(sa.update(board_table.boards).where(board_table.boards.c["id"] == row.id, board_table.boards.c["status"] == row.status).values({"status": "live"}).returning(*board_table.boards.c)).first()`,
+    `raise HttpError(409, "the board changed while it was being moved; try again")`,
+    `return board_model.Board.model_validate(moved._mapping)`,
+  ];
+  let at = -1;
+  for (const s of order) {
+    const i = move.indexOf(s);
+    assert.ok(i > at, `${s} comes next in:\n${move}`);
+    at = i;
+  }
+  const revive = text.slice(text.indexOf("    def move_revive("));
+  assert.ok(revive.includes(`card_table.cards.c["points"] >= 5`), "a guard's where");
+  assert.ok(revive.includes(`if count > 3:\n            raise HttpError(409, "a board with more than 3 big cards cannot be revived")`), "a guard's own message");
+});
+
+test("an effect runs after the move in the same transaction, with the moved row, the row before and the request body", () => {
+  const text = router(rules(), "Board");
+  assert.match(text, /^ {4}def move_archive\(conn: sa\.Connection, row: board_model\.Board, body: object\) -> board_model\.Board:$/m);
+  assert.ok(text.includes(`return board_custom.archive(board_model.Board.model_validate(moved._mapping), row, body, HookContext(db=conn))`));
+  const route = handlerText(text, "transition_archive");
+  assert.ok(route.includes("body = request_json(request)"));
+  assert.match(text, /^from server\.hooks import HookContext, request_json$/m);
+  assert.match(text, /^from server import board_custom$/m);
+  assert.doesNotMatch(text, /def move_publish\([^)]*body/, "a transition without an effect does not read the body");
+});
+
+test("aggregates: worked out from the children per request and added to every row a route answers", () => {
+  const text = router(rules(), "Board");
+  const present = text.slice(text.indexOf("    def present_all("), text.indexOf("    def present("));
+  assert.ok(present.includes(`values["cardCount"] = {key: value for key, value in conn.execute(sa.select(card_table.cards.c["board_id"], sa.func.count()).where(card_table.cards.c["board_id"].in_(ids)).group_by(card_table.cards.c["board_id"]))}`), present);
+  assert.ok(present.includes(`sa.func.coalesce(sa.func.sum(card_table.cards.c["points"]), 0)`), "a sum of no children is 0");
+  assert.ok(present.includes(`card_table.cards.c["done"] == True`), "an aggregate's where");
+  assert.ok(present.includes(`card_table.cards.c["stage"].in_(["doing", "done"])`));
+  assert.ok(present.includes(`"cardCount": values["cardCount"].get(item["id"], 0), "totalPoints": values["totalPoints"].get(item["id"], 0), "low": values["low"].get(item["id"])`), "count and sum default to 0, min, max and avg to null");
+  assert.ok(present.includes("js_number(value)"), "a number written as JavaScript writes it");
+  assert.ok(handlerText(text, "create_row").includes("return JSONResponse(present(conn, answer(row)), status_code=201)"));
+  assert.ok(handlerText(text, "list_rows").includes("present_all(conn, [answer(row) for row in conn.execute(query).all()])"));
+  assert.ok(handlerText(text, "get_row").includes("present(conn, answer(load(conn, row_id)))"));
+  assert.ok(handlerText(text, "update_row").includes("return JSONResponse(present(conn, answer(row)))"));
+  assert.ok(handlerText(text, "transition_publish").includes(`present(conn, done.model_dump(mode="json", by_alias=True))`));
+  const nested = handlerText(text, "nested_card");
+  assert.ok(!nested.includes("present"), "a nested list answers the children's rows as they are, as the TypeScript router does");
+});
+
+test("whileParent: every write of a child checks its parent's state first; a 409 names the parent's state and the allowed ones", () => {
+  const text = router(rules(), "Card");
+  const check = (parentId: string): string => `parent_state = conn.execute(sa.select(board_table.boards.c["status"]).where(board_table.boards.c["id"] == ${parentId})).scalar_one_or_none()`;
+  const create = handlerText(text, "create_row");
+  assert.ok(create.includes(check(`values["board_id"]`)), create);
+  assert.ok(create.includes(`if parent_state is not None and parent_state not in ("draft", "live"):`));
+  assert.ok(create.includes(`raise HttpError(409, f"the board is {parent_state}; cards can only be added to a board that is draft or live")`));
+  assert.ok(create.indexOf("parent_state =") < create.indexOf("check_refs(conn, values)"), "before the ref is checked: a missing parent is still the 400");
+  const patch = handlerText(text, "update_row");
+  assert.ok(patch.includes(check(`current._mapping["board_id"]`)), patch);
+  assert.ok(patch.includes(`cards can only be changed in a board that is draft or live`));
+  assert.ok(patch.includes(`if "board_id" in values and values["board_id"] != current._mapping["board_id"]:`), "a card moved to another board is added to it");
+  assert.ok(patch.includes(check(`values["board_id"]`)));
+  const del = handlerText(text, "delete_row");
+  assert.ok(del.includes("current = load(conn, row_id)") && del.includes("cards can only be deleted from a board that is draft or live"), del);
+  for (const name of ["counter_bump", "transition_start", "action_flag", "replace_row"]) assert.ok(handlerText(text, name).includes(check(`current._mapping["board_id"]`)), name);
+  assert.ok(handlerText(text, "counter_bump").indexOf("parent_state =") < handlerText(text, "counter_bump").indexOf("integer_input("), "before the input is read, as the TypeScript router");
+});
+
+test("an action on a resource with whileParent or aggregates is written out, with the checks; otherwise it goes through action_route", () => {
+  const text = router(rules(), "Card");
+  assert.ok(!text.includes("action_route"), text);
+  const flag = handlerText(text, "action_flag");
+  assert.match(text, /@routes\.post\("\/cards\/\{id\}\/flag"\)/);
+  assert.ok(flag.includes("body = request_json(request)"));
+  assert.ok(flag.includes("done = card_custom.flag(card_model.Card.model_validate(current._mapping), body, HookContext(db=conn))"), flag);
+  assert.ok(flag.includes(`return JSONResponse(done.model_dump(mode="json", by_alias=True))`));
+});
+
+test("an editable state: a PATCH or PUT that changes it must follow a transition from the current state (409 otherwise)", () => {
+  const text = router(rules(), "Card");
+  const move = text.slice(text.indexOf("    def check_move("), text.indexOf("    def move_start("));
+  assert.ok(move.includes(`def check_move(current: sa.Row[typing.Any], to: object) -> None:`), move);
+  assert.ok(move.includes(`if source == "todo" and to == "doing":\n            return`));
+  assert.ok(move.includes(`if source == "done" and to == "todo":`));
+  assert.ok(move.includes(`raise HttpError(409, f"A card cannot move from {source} to {to}")`));
+  for (const [name, d] of [["update_row", "values"], ["replace_row", "sent"]] as const) {
+    const h = handlerText(text, name);
+    assert.ok(h.includes(`if "stage" in ${d} and ${d}["stage"] != current._mapping["stage"]:\n                check_move(current, ${d}["stage"])`), `${name}:\n${h}`);
+  }
+  const board = router(rules(), "Board");
+  assert.ok(!board.includes("check_move"), "a state that is not editable is never set by PATCH: the input drops it");
+});
+
+test("a list filter may name a server-set field", () => {
+  const orders = router(load("targets/orders/spec.json"), "Order");
+  assert.ok(orders.includes(`filter_where(request.query_params, {"status": (order_table.orders.c["status"], "string")})`), orders);
 });

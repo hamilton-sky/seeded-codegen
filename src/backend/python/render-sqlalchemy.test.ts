@@ -96,3 +96,28 @@ test("resources named Metadata, Now, NewId, Uuid, Datetime and Sa get modules th
   for (const m of ["metadata_", "now_", "new_id_", "uuid_", "datetime_", "sa_"]) assert.ok(files.has(`server/tables/${m}.py`), m);
   for (const m of ["metadata", "now", "new_id", "uuid", "datetime", "sa"]) assert.ok(!files.has(`server/tables/${m}.py`), m);
 });
+
+// ── Business rules: the columns the server sets ─────────────────────────────────────────────────────────
+
+const rules = (): ApiModel => {
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "src", "fixtures", "python-rules.spec.json"), "utf8")) as ApiSpec;
+  assert.deepEqual(validateHouseSpec(spec), []);
+  return buildApiModel(spec);
+};
+
+test("server-set columns come after the client ones, as the drizzle schema has them, with their defaults and CHECKs", () => {
+  const m = rules();
+  const text = renderSqlAlchemy(m.resources.find((x) => x.name === "Board")!, m);
+  assert.deepEqual([...text.matchAll(/_sa\.Column\("([a-z_]+)"/g)].map((x) => x[1]), ["id", "created_at", "name", "budget", "status", "score", "weight"]);
+  assert.ok(text.includes(`_sa.Column("status", _sa.Text(), nullable=False, server_default="draft")`));
+  assert.ok(text.includes(`_sa.Column("score", _sa.Integer(), nullable=False, server_default=_sa.text("0"))`));
+  assert.ok(text.includes(`_sa.CheckConstraint("\\"score\\" >= 0", name="boards_score_min")`), "a readOnly field's bounds are held by the database too");
+});
+
+test("a computed field is a stored generated column over the row's columns, as Postgres stores it for the TypeScript app", () => {
+  const m = rules();
+  const board = renderSqlAlchemy(m.resources.find((x) => x.name === "Board")!, m);
+  assert.ok(board.includes(`_sa.Column("weight", _sa.Float(), _sa.Computed("((\\"budget\\" * 2) + 1)", persisted=True), nullable=True)`), board);
+  const card = renderSqlAlchemy(m.resources.find((x) => x.name === "Card")!, m);
+  assert.ok(card.includes(`_sa.Column("double", _sa.Integer(), _sa.Computed("(\\"points\\" * 2)", persisted=True), nullable=True)`), card);
+});

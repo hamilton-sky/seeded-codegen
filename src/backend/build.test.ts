@@ -248,6 +248,20 @@ test("--backend python with --ui exits 1 saying it is not supported yet, and wri
   assert.ok(nothingWritten(out));
 });
 
+test("--backend python refuses a spec using business rules it does not render: exit 2, one - line naming them and --backend typescript, nothing written", () => {
+  const d = scratch();
+  const out = join(d, "app");
+  const helpdesk = join(__dirname, "..", "..", "examples", "business", "helpdesk.spec.json");
+  const r = run([helpdesk, out, "--backend", "python"], { ...process.env, CODEGEN_PYTHON: join(d, "no-such-python3.13") });
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  const lines = r.stdout.split("\n").filter((l) => l.startsWith("- "));
+  assert.equal(lines.length, 1, r.stdout);
+  for (const feature of ["auth", "jobs", "owner", "permissions", "webhooks"]) assert.ok(lines[0]!.includes(feature), `${feature}: ${lines[0]}`);
+  for (const rendered of ["stateMachine", "readOnly", "computed", "aggregates", "whileParent"]) assert.ok(!lines[0]!.slice(0, lines[0]!.indexOf("(")).includes(rendered), `${rendered} is rendered, so not refused: ${lines[0]}`);
+  assert.ok(lines[0]!.includes("--backend typescript"), lines[0]);
+  assert.ok(nothingWritten(out));
+});
+
 test("--backend python with hooks and actions writes server/<module>_custom.py once, as a stub, before the gate", () => {
   const d = scratch();
   const out = join(d, "app");

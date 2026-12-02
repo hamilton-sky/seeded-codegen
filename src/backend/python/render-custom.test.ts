@@ -34,11 +34,12 @@ function body(text: string, name: string): string {
   return `${(end < 0 ? rest : rest.slice(0, end + 2)).trimEnd()}\n`;
 }
 
-test("one stub per resource that declares hooks or actions, at server/<module>_custom.py", () => {
+test("one stub per resource that declares hooks, actions or transition effects, at server/<module>_custom.py", () => {
   const stubs = renderPythonCustomStubs(load("src/fixtures/hooks.spec.json"));
   assert.deepEqual([...stubs.keys()], ["server/item_custom.py"]);
   const orders = renderPythonCustomStubs(load("targets/orders/spec.json"));
-  assert.deepEqual([...orders.keys()].sort(), ["server/order_custom.py", "server/order_line_custom.py"], "Product declares neither: no stub");
+  assert.deepEqual([...orders.keys()].sort(), ["server/order_custom.py"], "Order's transitions have effects; Product and OrderLine declare none: no stub");
+  assert.equal(renderPythonCustomStubs(load("targets/projects/spec.json")).size, 0, "a state machine without effects needs no custom file");
   assert.equal(renderPythonCustomStubs(load("examples/http/todos.spec.json")).size, 0, "a spec without hooks or actions has no stub");
   const m = model({ resources: [res({ name: "Class", path: "classes", hooks: ["beforeCreate"] })] });
   assert.equal(pythonCustomPath(m.resources[0]!), "server/class__custom.py", "the module name keeps its keyword _");
@@ -56,7 +57,7 @@ test("every declared hook is a function with the § Interfaces signature; an und
   assert.deepEqual([...d.keys()], ["before_create", "after_create", "before_update", "after_update", "before_delete", "archive"]);
 
   const booking = renderPythonCustomStubs(load("targets/booking/spec.json")).get("server/booking_custom.py")!;
-  assert.deepEqual([...defs(booking).keys()], ["before_create", "cancel"]);
+  assert.deepEqual([...defs(booking).keys()], ["before_create"], "cancel is a transition without an effect: the generated router moves the row");
 });
 
 test("the imports: the runtime's names, HttpError, and the models the signatures use", () => {
@@ -136,4 +137,28 @@ test("a docstring cannot be closed early by an action label", () => {
 test("rendering is deterministic", () => {
   const m = load("src/fixtures/hooks.spec.json");
   assert.deepEqual([...renderPythonCustomStubs(m)], [...renderPythonCustomStubs(m)]);
+});
+
+test("a transition's effect is a function (row, before, body, ctx) -> row that raises HttpError(501) naming the effect and the file", () => {
+  const stub = renderPythonCustomStubs(load("targets/orders/spec.json")).get("server/order_custom.py")!;
+  const d = defs(stub);
+  assert.equal(d.get("place"), "def place(row: Order, before: Order, body: object, ctx: HookContext) -> Order:");
+  assert.equal(d.get("cancel"), "def cancel(row: Order, before: Order, body: object, ctx: HookContext) -> Order:");
+  assert.deepEqual([...d.keys()], ["place", "cancel"]);
+  assert.ok(body(stub, "place").includes(`    raise HttpError(501, "the place effect is not implemented: write it in server/order_custom.py")\n`), stub);
+  assert.ok(body(stub, "place").includes("POST /orders/:id/place (draft -> placed)"), "the docstring names the route and the move");
+  assert.ok(body(stub, "cancel").includes("(draft or placed -> cancelled)"));
+  assert.ok(stub.includes("from server.hooks import HookContext\n"));
+  assert.ok(stub.includes("from server.http import HttpError\n"));
+  assert.ok(stub.includes("from server.models.order import Order\n"));
+  const m = model({
+    resources: [
+      res({
+        name: "Doc", path: "docs", fields: [{ name: "state", type: "string", values: ["a", "b"], default: "a" }],
+        stateMachine: { field: "state", transitions: [{ name: "mark-done", from: ["a"], to: "b", effect: true }, { name: "pass", from: ["b"], to: "a", effect: true }] },
+      }),
+    ],
+  });
+  const names = [...defs(renderPythonCustomStubs(m).get("server/doc_custom.py")!).keys()];
+  assert.deepEqual(names, ["mark_done", "pass_"], "the effect's function is its name in snake case, a keyword with a trailing _");
 });
