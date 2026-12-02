@@ -1,7 +1,7 @@
 # Add the spec's date and allowed-values options, then wire the room booking target
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 02, 03, 04, 05
 Test first: yes
 Level: 3
@@ -617,6 +617,103 @@ Part 2:
 - 10 (parked): its whole scope is built here.
 - 09: once booking is wired, run 1's `report.mjs --check` (without `--compare`) reports the booking cells missing, as
   spec.md § Decisions expects.
+
+**Parts 3 and 4 (plan repair 4)**
+
+Claimed at 1de081e. Commits: 565b414 `test(trial-run-2): 06 failing test` (only `src/backend/render-express.test.ts`,
+`src/backend/render-custom.test.ts` and `src/http/spec.test.ts`), then the code commit with this Answer.
+
+Built:
+
+- `backend-runtime/optional/hooks.ts`: `export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]`,
+  `HookContext = { db: Tx }`. The `HookContext` comment now says `db` is the transaction the hook and its write share,
+  that a throw anywhere in it (an after-hook included) undoes the write, that on PGlite transactions run one at a time
+  so a hook's check holds until the write, and that a server Postgres would need SERIALIZABLE or a lock. "There is no
+  transaction" is gone. `actionRoute(load, handler, db)` opens the transaction, loads through `tx` (404 first, handler
+  not called), calls the handler with `{ db: tx }` and answers 200 after the commit.
+- `src/backend/render-express.ts` `renderRouter`:
+  - new `transaction(lines, answer, returns = true)`: `const result = await db.transaction(async (tx) => {`,
+    `const ctx: HookContext = { db: tx };`, the lines, `});`, then the answer;
+  - the router-level `const ctx: HookContext = { db };` is gone;
+  - a custom resource's loader is `(id: string, q: Db | Tx = db)` reading through `q`, and `type Tx` is imported;
+    a resource without hooks or actions keeps the old loader byte for byte;
+  - `POST /` (before/afterCreate), `PATCH` and `PUT` (before/afterUpdate; the empty-body answer is `return row;`),
+    the counter (before/afterUpdate; its 404 re-check loads through `tx`) and `DELETE` (beforeDelete; the restrict
+    guards inside, through `tx`) run in the transaction and answer after it;
+  - a route that calls no hook is unchanged;
+  - `actionRoute(load<T>, custom.<export>, db)`;
+  - `type HookContext` is imported when the resource declares hooks (an actions-only router no longer names it).
+- `src/backend/render-custom.ts`: the `afterCreate`/`afterUpdate` comments say an error thrown there answers the
+  request with it and undoes the insert/write, because the hook and the write run in one transaction (ctx.db). The
+  `before*` and action comments say `ctx.db` is that transaction.
+- `src/http/spec.ts` `fieldOptionErrors`: after the blank check and before the duplicate check, a value whose
+  `v.trim().replace(/\s+/g, " ")` differs from itself is `<Resource>.<field>: values[<i>] <json> has leading, trailing or
+  repeated whitespace.`
+- `trial/acceptance/06-booking.test.mjs`: one more test, two overlapping `POST /bookings` for one room sent at once
+  (`Promise.all`) give one 201 and one 409 (with an `error`), and the room lists one booking. 11 tests now.
+- Tests (565b414): `render-express.test.ts` updates the cases that pinned the old shape (router-level ctx, `db.insert`
+  / `db.update` / `db.delete`, the loader calls, `actionRoute(..., ctx)`, the Tag loader) and adds six: hooks and the
+  write inside one transaction with `ctx.db = tx`; no outer `db.` inside any callback and the loader (and the counter's
+  re-check and a restrict guard) through `tx`; `res.` only after the callback; no transaction in hook-free routes;
+  `actionRoute(loadBook, custom.archive, db)` with the `q: Db | Tx` loader and `type Tx`; no `transaction`/`Tx` in any
+  example spec's router. `render-custom.test.ts` asserts `/undoes the (insert|write)/i` and no "not undo".
+  `spec.test.ts` refuses `" talk"`, `"talk "`, `"a  b"`, `"a\tb"` and accepts `"a b"`.
+
+Proof (all run after the last code edit):
+
+- Part 3, unit tests: `node --test dist/backend/render-express.test.js dist/backend/render-custom.test.js
+  dist/backend/render.test.js dist/http/spec.test.js dist/render-golden.test.js`: `# tests 128`, `# pass 128`,
+  `# fail 0`. Also `dist/backend/*.test.js dist/http/*.test.js dist/phase4-seeded.test.js dist/render-golden.test.js`:
+  257/257. At the test-only state (565b414, built) exactly the changed and new cases failed: 14 of 128 (12 in
+  render-express, the comment case in render-custom, the whitespace case in spec). The hook-free guard case passed
+  there, as it should. The whole Test command: left to the conductor's gate.
+- `render-golden.test.js` passes (in the runs above), and `git diff --quiet 180f8c4 -- src/render-golden.test.json`
+  printed `golden unchanged since part 1`.
+- `node --test --test-name-pattern="share one transaction" plans/trial-run-2/acceptance/story_6_room_booking_target.test.mjs`:
+  `ok 1 - a hook and its write share one transaction ...`, `# pass 1`, `# fail 0`.
+- `node trial/accept-backend.mjs booking`: `booking: 11 passed, 0 failed`.
+- `rm -rf out/check-06-hooks && node dist/backend/build.js src/fixtures/hooks.spec.json out/check-06-hooks`:
+  `ok: 1 resources, strict tsc clean, generated tests passed`.
+- `node trial/accept-ui.mjs inventory`: `inventory: 2 workflows passed, 0 failed, 12 screenshots` (the `adjust` counter
+  and the `archive` action through the transaction).
+- No outer `db` inside a transaction: the unit test above, and an awk over
+  `out/check-06-hooks/src/server/item-router.ts` (5 `db.transaction` callbacks) found no `db.` inside any of them.
+  `out/check-06-hooks/src/server/hooks.ts` has no "There is no transaction".
+- Part 4: the `spec.test.ts` case passes in the runs above.
+- The rest of the check block, rerun: the part 1 unit command 203/203; field-options build `generated tests passed`;
+  `fieldopts_smoke` `1 passed, 0 failed`; booking validate `1 valid, 0 invalid`; `node trial/accept-ui.mjs booking`
+  `booking: 1 workflows passed, 0 failed, 18 screenshots`.
+
+Decisions:
+
+- `validate` (and everything else the handler did before) runs inside the transaction, as the ticket's "today's
+  lines, in today's order" says. A 400 then costs a BEGIN/ROLLBACK, no more.
+- `DELETE` writes `await db.transaction(...)` with no `const result`, since it answers 204 with no body.
+- `type HookContext` is imported only when the resource declares hooks. With the router-level ctx gone, an
+  actions-only router does not use it, and the generator already leaves out an unused `Change`.
+- `type Tx` is imported only when the loader is rendered (a custom resource always has one in practice, but a
+  hooks-only resource with just `create` would not).
+
+Shortcuts taken:
+
+- The serialisation is PGlite's one connection, as planned. On a server Postgres at READ COMMITTED two hook paths
+  could still both pass a check. `hooks.ts` says so. Worth upgrading (SERIALIZABLE plus a retry on 40001, or a
+  lock) only when an app moves off PGlite.
+
+Review fixes:
+
+- Round 1 (single review), finding 1 (major, double booking): Part 3. The overlap check and the insert run in one
+  transaction. Proven by the story 6 yielding-hook test, and by the new `06-booking.test.mjs` concurrency test.
+- Round 1 (single review), finding 2 (minor, whitespace in `values`): Part 4.
+- Rounds 1 and 2 (footprint): already handled by the `Extra file` line below. Nothing outside `Touches:` changed in
+  parts 3 and 4.
+
+For later tickets (parts 3 and 4):
+
+- 07: `place` can rely on `ctx.db` being the transaction. A stock check in `beforeCreate` or the action holds until
+  the write, and a throw after a partial write undoes it all. Run every query in a hook or action through `ctx.db`,
+  never through anything else: a query outside the transaction waits for its lock and hangs.
+- 08: a `values` entry must have no leading, trailing or repeated whitespace (`todo`, `doing`, `done` are fine).
 
 Extra file: src/phase4-plain.test.ts - booking is now a wired target, so the plain runner's unknown-target case moved from booking to realworld (commit 992ace9, a test-only change made while repairing the plan).
 

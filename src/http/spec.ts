@@ -250,6 +250,7 @@ function fieldOptionErrors(r: Resource): string[] {
     raw.values.forEach((v: unknown, i: number) => {
       if (typeof v !== "string") errors.push(`${at}: values[${i}] must be a string; got ${JSON.stringify(v)}.`);
       else if (!v.trim()) errors.push(`${at}: values[${i}] is blank.`);
+      else if (v.trim().replace(/\s+/g, " ") !== v) errors.push(`${at}: values[${i}] ${JSON.stringify(v)} has leading, trailing or repeated whitespace.`);
       else if (seen.has(v)) errors.push(`${at}: values[${i}] ${JSON.stringify(v)} is listed twice.`);
       else seen.add(v);
     });
