@@ -83,10 +83,16 @@ test("Alembic: batch mode, the shared-connection recipe, SQLITE_PATH from the en
   assert.ok(file(files, "migrations/script.py.mako").includes("${upgrades if upgrades else \"pass\"}"));
 });
 
+test("Alembic's autogenerate writes migrations through server/schema.py: each table as its exact DDL, a changed table rebuilt", () => {
+  const env = file(renderPythonBackend(load("src/fixtures/python-computed.spec.json")), "migrations/env.py");
+  assert.ok(env.includes("from server import schema\n"), env);
+  assert.ok(env.includes("process_revision_directives=schema.directives(metadata)"), env);
+});
+
 test("the runtime is copied from python-runtime/ as is", () => {
   const files = renderPythonBackend(load("examples/http/todos.spec.json"));
   const names = readdirSync(join(runtimeDir, "server")).filter((n) => n.endsWith(".py")).sort();
-  assert.deepEqual(names, ["db.py", "http.py", "listing.py", "main.py"]);
+  assert.deepEqual(names, ["db.py", "http.py", "listing.py", "main.py", "schema.py"]);
   for (const n of names) assert.equal(file(files, `server/${n}`), readFileSync(join(runtimeDir, "server", n), "utf8"), n);
 });
 

@@ -140,10 +140,36 @@ test("a computed field's CHECK refuses the rows Postgres cannot work it out for:
   ]);
 });
 
-test("the computed CHECKs come before the min/max ones: Postgres works the value out before it checks the row", () => {
+test("the table module lists the computed CHECKs before the min/max ones, the order its CREATE TABLE has them in (server/schema.py writes that DDL; trial/accept-regen.mjs checks the database)", () => {
   const m = rules();
   const card = renderSqlAlchemy(m.resources.find((x) => x.name === "Card")!, m);
   const names = [...card.matchAll(/_sa\.CheckConstraint\(.*, name="([a-z_]+)"\)/g)].map((x) => x[1]);
   assert.deepEqual(names, ["cards_double_computed", "cards_points_min"]);
   assert.ok(card.includes(`_sa.CheckConstraint("((\\"points\\" * 2) BETWEEN -2147483648 AND 2147483647)", name="cards_double_computed")`), card);
+});
+
+test("a CHECK names each term once: b * b gives one b <> 0", () => {
+  const spec = {
+    resources: [
+      {
+        name: "Calc",
+        path: "calcs",
+        fields: [
+          { name: "a", type: "number", default: 1 },
+          { name: "b", type: "number", default: 1 },
+        ],
+        refs: [],
+        operations: ["create", "get"],
+        filters: [],
+        counters: [],
+        computed: [{ name: "inner", type: "number", formula: "a / (b * b)" }],
+      },
+    ],
+  } as unknown as ApiSpec;
+  assert.deepEqual(validateHouseSpec(spec), []);
+  const m = buildApiModel(spec);
+  const text = renderSqlAlchemy(m.resources[0]!, m);
+  const check = JSON.parse(/_sa\.CheckConstraint\((.*), name="calcs_inner_computed"\)/.exec(text)![1]!) as string;
+  assert.ok(check.includes(`(NOT (("b" * "b") = 0 AND "b" <> 0))`), check);
+  assert.ok(!check.includes(`"b" <> 0 AND "b" <> 0`), check);
 });

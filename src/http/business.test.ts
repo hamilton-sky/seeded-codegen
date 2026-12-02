@@ -98,6 +98,25 @@ test("formulas: the type Postgres gives each value, as it types the TypeScript a
   assert.equal(types("-x"), "float8");
 });
 
+test("formulas: Postgres folds a minus into the literal it stands before, so a negated literal at the boundary is the narrower type", () => {
+  const types = (text: string): string => formulaType(formula(text), fieldType);
+  assert.equal(types("2147483648"), "int8", "2147483648 does not fit int4");
+  assert.equal(types("-2147483648"), "int4", "but -2147483648 does");
+  assert.equal(types("-(-2147483648)"), "int8", "every minus is folded in: back to 2147483648");
+  assert.equal(types("-2147483649"), "int8");
+  assert.equal(types("9223372036854775808"), "numeric", "past int8");
+  assert.equal(formulaSql(formula("-9223372036854775808"), (n) => n), "(-9223372036854776000)", "formulaSql writes a number as JavaScript does");
+  assert.equal(types("-9223372036854775808"), "numeric", "so Postgres reads -9223372036854776000: past int8's lowest value");
+  assert.equal(types("-9007199254740991"), "int8", "a negated literal JavaScript writes exactly, inside int8");
+  assert.equal(types("-1.5"), "numeric");
+  assert.equal(types("i * -2147483648"), "int4", "so the product is int4, and can overflow");
+  assert.equal(types("-i"), "int4", "a negated field is still its field's type");
+  const fails = (text: string, values: Record<string, number | null>): boolean => formulaFails(formula(text), values, fieldType, "integer");
+  assert.equal(fails("i * -2147483648", { i: 2 }), true, "int4 overflow, as the TypeScript app's database raises");
+  assert.equal(fails("i * -2147483648", { i: 1 }), false);
+  assert.equal(fails("i * -2147483648", { i: -1 }), true, "2147483648 is past int4");
+});
+
 test("formulas: the values whose computed field Postgres refuses to work out (the TypeScript app answers 400)", () => {
   const fails = (text: string, values: Record<string, number | null>, column: "integer" | "number" = "number"): boolean =>
     formulaFails(formula(text), values, fieldType, column);
