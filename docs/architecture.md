@@ -52,10 +52,22 @@ halfway), `5` from the separate layout check (`dist/backend/check-layout.js <app
 
 | Path | Role |
 | --- | --- |
-| `src/http/spec.ts` | `ApiSpec` types, `API_SPEC_JSON_SCHEMA` (the model's structured-output schema), `validateApiSpec`, `validateHouseSpec` |
+| `src/model/api-model.ts` | `buildApiModel` (shared by every renderer) and the model types: `ApiModel`, `ModelResource`, `ModelField`, `ModelTransition`, `ModelStateMachine`, `ModelAggregate`, `ChildLink` |
+| `src/model/features.ts` | `specFeatures(model)`: the features a spec uses (`SPEC_FEATURES`, `BUSINESS_FEATURES`), checked against each backend target's `supports` |
+| `src/shared/` | What every backend and the web layer share: `naming.ts` (`kebab`, `snake`, `tableConst`, `tableSqlName`, `exportName`, `JS_RESERVED_WORDS`), `constants.ts` (`INT_MIN`, `INT_MAX`), `headers.ts` (the generated-file notices), `assets.ts` (`repoAsset`) |
+| `src/http/spec.ts` | `ApiSpec` types, `API_SPEC_JSON_SCHEMA` (the model's structured-output schema), `HOUSE_SPEC_JSON_SCHEMA` (the house stack's spec, `ui` included), `validateApiSpec`, `HOUSE_VALIDATORS` (the list `validateHouseSpec` runs), `validateHouseSpec` |
+| `src/http/validate-fields.ts`, `validate-hooks.ts`, `validate-checks.ts` | The house validators for field options, hooks and actions, and `checks` |
+| `src/http/ui-options.ts` | The spec's `ui` options (kit, theme, motion): `KIT_IDS`, `THEME_IDS`, `MOTION_LEVELS`, `DEFAULT_UI`, `uiOptions`, `uiOptionErrors` |
+| `src/http/house-schema.ts` | `houseSpecJsonSchema`, which `spec.ts` calls to build `HOUSE_SPEC_JSON_SCHEMA` from the v2 schema |
 | `src/http/business.ts` | Business rules: state machines, computed and aggregate fields, permissions, jobs and webhooks; their validation, rendering helpers and `businessFeatures(spec)` |
-| `src/http/generate.ts` | `buildApiModel` (shared by every renderer), plus the v2 zero-dependency server renderer |
+| `src/http/generate.ts` | The v2 zero-dependency server renderer (`renderApi`); re-exports `buildApiModel` for older callers |
 | `src/http/build.ts` | v2 CLI (kept as is; the house stack does not use it) |
+| `src/backend/build.ts` | The house-stack CLI (`node dist/backend/build.js`): runs the pipeline's steps in order, prints what they return and exits with their code |
+| `src/backend/pipeline.ts` | The build's steps, each unit-tested and returning a `Step`: `parseArgs`, `checkUiName`, `loadSpec`, `validate`, `render`, `vendorTarball`, `validateChecks`, `plan`, `apply`, `gate` |
+| `src/backend/target.ts` | The `BackendTarget` contract (`supports`, `render`, `stubs`, the custom-file rules, `gate`, `webHost`) and `capabilityErrors`, the refusal for a feature a target does not render |
+| `src/backend/targets.ts` | The registry: `TARGETS` (one line per backend), `DEFAULT_TARGET`, `targetById`. The CLI's `--backend`, the layout check and regen read it |
+| `src/backend/typescript-target.ts`, `src/backend/python/target.ts` | `TYPESCRIPT_TARGET` and `PYTHON_TARGET`: what each backend renders, its custom files and its gate |
+| `src/backend/typescript-web-host.ts`, `src/backend/python/web-host.ts` | The two web hosts, `TYPESCRIPT_WEB_HOST` and `pythonWebHost` (built as `PYTHON_WEB_HOST` in `python/render.ts`): the files a backend adds to serve, build and test a `--ui` app |
 | `src/backend/render.ts` | `renderBackend`: package.json, tsconfig, drizzle config, copies `backend-runtime/` |
 | `src/backend/render-zod.ts` | Per resource: `src/shared/<r>.ts` (zod schemas and types) |
 | `src/backend/render-drizzle.ts` | Per resource: `src/db/<r>-schema.ts`; `src/db/schema.ts` index |
@@ -63,11 +75,13 @@ halfway), `5` from the separate layout check (`dist/backend/check-layout.js <app
 | `src/backend/render-tests.ts` | `test/app.test.ts`: contract tests from the same model |
 | `src/backend/render-custom.ts` | The `*.custom.ts` stubs for hooks and actions |
 | `src/backend/regen.ts`, `layout.ts`, `check-layout.ts` | Safe regeneration (manifest, keep list) and the layout check |
-| `src/web/render.ts` | `renderWeb`: the UI files, the kit, the stepper site, `ui-pages.json`; `uiSpecErrors` |
+| `src/web/render.ts` | `renderUi`: the UI files, the kit, the stepper site, `ui-pages.json`, from the model and the UI options alone; `renderWeb` (`renderUi` plus the TypeScript web host, kept as a thin wrapper: `src/web/`'s one import from `src/backend/`); `uiSpecErrors` |
+| `src/web/host.ts` | The `WebHost` contract each backend target provides, and `UiPackages` |
+| `src/web/packages.ts` | `uiPackages`: the UI's npm packages and scripts, which a host merges into its `package.json` |
 | `src/web/render-pages.ts` | Per resource: `src/web/<r>.tsx` (page config + Zustand store); routes |
 | `src/web/render-stepper.ts` | The app's stepper site (POMs, glue, smoke workflow, spec `checks`) |
 | `src/web/stepper-site/` | The Python templates every stepper site is filled from |
-| `src/web/kits.ts`, `themes.ts`, `vendor.ts` | Kit registry (npm versions, vite plugins), the five themes, the panel-frame-ui tarball |
+| `src/web/kits.ts`, `themes.ts`, `vendor.ts` | Kit registry (npm versions, vite plugins), the five themes, the panel-frame-ui tarball; `kits.ts` and `themes.ts` re-export the UI options from `src/http/ui-options.ts` |
 | `src/web/samples.ts` | Sample rows and the page list for screenshots |
 | `src/web/stepper-tools.ts` | Runs the stepper's `validate` on a spec's `checks` |
 | `backend-runtime/` | Hand-written server runtime copied into every app (db client, columns, HttpError, list paging, main) |

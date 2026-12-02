@@ -73,3 +73,4 @@ CI is green on the PR.
   mermaid diagram and its Python backend section still describe `build.ts` as one script. Ticket 06 updates only
   the module map, as the brief allows.
 - 04 — `WebHost`/`UiPackages` in `src/web/host.ts`, `uiPackages` in `src/web/packages.ts`, `renderUi` in `src/web/render.ts`; hosts `TYPESCRIPT_WEB_HOST` (`backend/typescript-web-host.ts`) and `PYTHON_WEB_HOST` (`pythonWebHost({ package, pyproject })` in `backend/python/web-host.ts`, built in `python/render.ts`); `renderWeb` = `renderUi` + the TypeScript host (07's A, the one `src/web/`→`src/backend/` import); `compose` returns only the host's files.
+- 06 — module map rows for `src/model/`, `src/shared/`, the validators, `ui-options.ts`, `house-schema.ts`, `build.ts`/`pipeline.ts`, `target.ts`/`targets.ts`, both targets and web hosts, `host.ts`/`packages.ts`; the bar ran green here (compare 103/103, all six accepts, helpdesk); CI on the PR waits for a PR, which nothing here opened.
