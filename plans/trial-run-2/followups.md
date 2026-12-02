@@ -38,3 +38,9 @@ What the run left for later: minor findings of passing reviews, the findings a l
 - 2. minor src/web/stepper-tools.ts: `renameSync` is still imported but no longer used. Fix: drop the import. (single review)
 - 3. minor src/web/stepper-tools.ts: a SIGKILL leaves `.<checkout>.stepper-lock.<pid>.new` (and maybe a `.takeover`) beside the checkout, never cleaned up. Fix: sweep files of that shape whose pid is dead, or note it. (single review)
 - 4. minor trial/phase4/run-seeded.mjs: a `GATE FAILED (stepper validate)` outcome is still recorded with `infra: false`. Fix: mark it as infra, or record it in followups. (single review)
+
+## feature review (left for later)
+
+- 1. minor targets/orders/spec.json, targets/projects/spec.json (tickets 07, 08): requests.md says a `status` or `total` sent on create "is ignored", but zod checks the body before `beforeCreate` overwrites it, so `{customer, total: -1}`, `{customer, total: "x"}` or `{name, status: 5}` gets a 400 instead of being ignored. No acceptance test covers it. Options: narrow the two requests.md files to "a valid status/total sent on create is ignored", or keep the wording and record the gap as a generator limit. (feature review)
+- 2. minor src/phase4-requests.test.ts (ticket 03): only statuses written as `.status, NNN` are held to requests.md; `deepEqual(both.map(x => x.status).sort(), [200, 409])` or `.status === 409` are not. Extend the extraction or state the limit in the header comment. (feature review)
+- 3. minor targets/orders/custom/src/server/order.custom.ts (ticket 07): `place` writes an absolute stock computed from an earlier read while `cancel` uses a relative sql update; `place` is correct only because PGlite serialises transactions. Use `sql\`${products.stock} - ${quantity}\``. (feature review)
