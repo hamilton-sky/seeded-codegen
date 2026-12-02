@@ -36,3 +36,9 @@ td a,
 dd a {
   color: var(--pf-accent);
 }
+
+/* A table's selection column (list-page.tsx) is only as wide as its checkbox. */
+th:first-child:has(.pf-checkbox-input),
+td:first-child:has(.pf-checkbox-input) {
+  width: 1%;
+}
