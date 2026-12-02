@@ -1,0 +1,850 @@
+{
+ "request": "big",
+ "checks": [
+  {
+   "id": "b1",
+   "desc": "Patient resource exists (11 resources in all)",
+   "check": "resource",
+   "resource": "Patient"
+  },
+  {
+   "id": "b1b",
+   "desc": "Doctor resource exists (path /Doctor)",
+   "check": "resource",
+   "resource": "Doctor"
+  },
+  {
+   "id": "b1c",
+   "desc": "Room resource exists (path /Room)",
+   "check": "resource",
+   "resource": "Room"
+  },
+  {
+   "id": "b1d",
+   "desc": "Service resource exists (path /Service)",
+   "check": "resource",
+   "resource": "Service"
+  },
+  {
+   "id": "b1e",
+   "desc": "Medication resource exists (path /Medication)",
+   "check": "resource",
+   "resource": "Medication"
+  },
+  {
+   "id": "b1f",
+   "desc": "Appointment resource exists (path /Appointment)",
+   "check": "resource",
+   "resource": "Appointment"
+  },
+  {
+   "id": "b1g",
+   "desc": "ConsultNote resource exists (path /ConsultNote)",
+   "check": "resource",
+   "resource": "ConsultNote"
+  },
+  {
+   "id": "b1h",
+   "desc": "Prescription resource exists (path /Prescription)",
+   "check": "resource",
+   "resource": "Prescription"
+  },
+  {
+   "id": "b1i",
+   "desc": "Invoice resource exists (path /Invoice)",
+   "check": "resource",
+   "resource": "Invoice"
+  },
+  {
+   "id": "b1j",
+   "desc": "InvoiceLine resource exists (path /InvoiceLine)",
+   "check": "resource",
+   "resource": "InvoiceLine"
+  },
+  {
+   "id": "b1k",
+   "desc": "Payment resource exists (path /Payment)",
+   "check": "resource",
+   "resource": "Payment"
+  },
+  {
+   "id": "b2",
+   "desc": "auth roles receptionist/doctor/pharmacist/admin",
+   "check": "auth",
+   "roles": [
+    "receptionist",
+    "doctor",
+    "pharmacist",
+    "admin"
+   ]
+  },
+  {
+   "id": "b3",
+   "desc": "Doctor.specialty values general/pediatrics/cardiology/dermatology default general",
+   "check": "field",
+   "resource": "Doctor",
+   "field": "specialty",
+   "values": [
+    "general",
+    "pediatrics",
+    "cardiology",
+    "dermatology"
+   ],
+   "valuesExact": true,
+   "default": "general"
+  },
+  {
+   "id": "b4",
+   "desc": "Doctor.email is an email and unique",
+   "check": "field",
+   "resource": "Doctor",
+   "field": "email",
+   "format": "email"
+  },
+  {
+   "id": "b5",
+   "desc": "Appointment.startHour integer 8..17",
+   "check": "field",
+   "resource": "Appointment",
+   "field": "startHour",
+   "type": "integer",
+   "min": 8
+  },
+  {
+   "id": "b6",
+   "desc": "Appointment.status states: requested, confirmed, checked-in, completed, cancelled, no-show",
+   "check": "stateField",
+   "resource": "Appointment",
+   "field": "status",
+   "values": [
+    "requested",
+    "confirmed",
+    "checked-in",
+    "completed",
+    "cancelled",
+    "no-show"
+   ]
+  },
+  {
+   "id": "b7",
+   "desc": "confirm: requested -> confirmed",
+   "check": "transition",
+   "resource": "Appointment",
+   "names": [
+    "confirm"
+   ],
+   "from": [
+    "requested"
+   ],
+   "to": "confirmed"
+  },
+  {
+   "id": "b8",
+   "desc": "check-in: confirmed -> checked-in",
+   "check": "transition",
+   "resource": "Appointment",
+   "names": [
+    "check-in",
+    "checkin"
+   ],
+   "from": [
+    "confirmed"
+   ],
+   "to": "checked-in"
+  },
+  {
+   "id": "b9",
+   "desc": "complete: checked-in -> completed",
+   "check": "transition",
+   "resource": "Appointment",
+   "names": [
+    "complete"
+   ],
+   "from": [
+    "checked-in"
+   ],
+   "to": "completed"
+  },
+  {
+   "id": "b10",
+   "desc": "complete guard: at least 1 ConsultNote",
+   "check": "guard",
+   "resource": "Appointment",
+   "names": [
+    "complete"
+   ],
+   "children": "ConsultNote",
+   "min": 1
+  },
+  {
+   "id": "b11",
+   "desc": "cancel: requested, confirmed -> cancelled",
+   "check": "transition",
+   "resource": "Appointment",
+   "names": [
+    "cancel"
+   ],
+   "from": [
+    "requested",
+    "confirmed"
+   ],
+   "to": "cancelled"
+  },
+  {
+   "id": "b12",
+   "desc": "no-show: confirmed -> no-show",
+   "check": "transition",
+   "resource": "Appointment",
+   "names": [
+    "no-show",
+    "noshow"
+   ],
+   "from": [
+    "confirmed"
+   ],
+   "to": "no-show"
+  },
+  {
+   "id": "b13",
+   "desc": "Appointment has no delete operation",
+   "check": "ops",
+   "resource": "Appointment",
+   "include": [
+    "create",
+    "list",
+    "get"
+   ],
+   "exclude": [
+    "delete"
+   ]
+  },
+  {
+   "id": "b14",
+   "desc": "Appointment owner (bookedBy)",
+   "check": "owner",
+   "resource": "Appointment"
+  },
+  {
+   "id": "b15",
+   "desc": "Appointment refs Patient with nested list",
+   "check": "ref",
+   "resource": "Appointment",
+   "parent": "Patient",
+   "nestedList": true
+  },
+  {
+   "id": "b16",
+   "desc": "Appointment refs Doctor with nested list",
+   "check": "ref",
+   "resource": "Appointment",
+   "parent": "Doctor",
+   "nestedList": true
+  },
+  {
+   "id": "b17",
+   "desc": "Appointment refs Room",
+   "check": "ref",
+   "resource": "Appointment",
+   "parent": "Room"
+  },
+  {
+   "id": "b18",
+   "desc": "Appointment filters status, scheduledDate, patientId, doctorId",
+   "check": "filters",
+   "resource": "Appointment",
+   "include": [
+    "status",
+    "scheduledDate",
+    "patientId",
+    "doctorId"
+   ]
+  },
+  {
+   "id": "b19",
+   "desc": "double-booking rule: Appointment beforeCreate hook (or custom action)",
+   "check": "hook",
+   "resource": "Appointment",
+   "hook": "beforeCreate"
+  },
+  {
+   "id": "b20",
+   "desc": "Appointment aggregate: count of ConsultNote",
+   "check": "aggregate",
+   "resource": "Appointment",
+   "op": "count",
+   "children": "ConsultNote"
+  },
+  {
+   "id": "b21",
+   "desc": "Appointment aggregate: count of Prescription",
+   "check": "aggregate",
+   "resource": "Appointment",
+   "op": "count",
+   "children": "Prescription"
+  },
+  {
+   "id": "b22",
+   "desc": "Doctor aggregate: count of completed Appointments",
+   "check": "aggregate",
+   "resource": "Doctor",
+   "op": "count",
+   "children": "Appointment",
+   "where": {
+    "status": "completed"
+   }
+  },
+  {
+   "id": "b23",
+   "desc": "Patient aggregate: count of Appointment",
+   "check": "aggregate",
+   "resource": "Patient",
+   "op": "count",
+   "children": "Appointment"
+  },
+  {
+   "id": "b24",
+   "desc": "ConsultNote refs Appointment, cascade, nested list",
+   "check": "ref",
+   "resource": "ConsultNote",
+   "parent": "Appointment",
+   "onDelete": "cascade",
+   "nestedList": true
+  },
+  {
+   "id": "b25",
+   "desc": "ConsultNote only while appointment checked-in",
+   "check": "whileParent",
+   "resource": "ConsultNote",
+   "parent": "Appointment",
+   "states": [
+    "checked-in"
+   ],
+   "operations": [
+    "create"
+   ]
+  },
+  {
+   "id": "b26",
+   "desc": "ConsultNote owner (author)",
+   "check": "owner",
+   "resource": "ConsultNote"
+  },
+  {
+   "id": "b27",
+   "desc": "ConsultNote no delete operation",
+   "check": "ops",
+   "resource": "ConsultNote",
+   "include": [
+    "create",
+    "list",
+    "get",
+    "update"
+   ],
+   "exclude": [
+    "delete"
+   ]
+  },
+  {
+   "id": "b28",
+   "desc": "ConsultNote create: doctor only",
+   "check": "perm",
+   "resource": "ConsultNote",
+   "key": "create",
+   "exact": [
+    "doctor"
+   ]
+  },
+  {
+   "id": "b29",
+   "desc": "ConsultNote read: doctor and admin only",
+   "check": "perm",
+   "resource": "ConsultNote",
+   "key": "read",
+   "includes": [
+    "doctor",
+    "admin"
+   ],
+   "excludes": [
+    "receptionist",
+    "pharmacist",
+    "anyone",
+    "user"
+   ]
+  },
+  {
+   "id": "b30",
+   "desc": "ConsultNote update: owner only",
+   "check": "perm",
+   "resource": "ConsultNote",
+   "key": "update",
+   "exact": [
+    "owner"
+   ]
+  },
+  {
+   "id": "b31",
+   "desc": "Prescription refs Appointment (cascade, nested) and Medication",
+   "check": "ref",
+   "resource": "Prescription",
+   "parent": "Appointment",
+   "onDelete": "cascade",
+   "nestedList": true
+  },
+  {
+   "id": "b32",
+   "desc": "Prescription refs Medication (restrict)",
+   "check": "ref",
+   "resource": "Prescription",
+   "parent": "Medication",
+   "onDelete": "restrict"
+  },
+  {
+   "id": "b33",
+   "desc": "Prescription only while appointment checked-in or completed",
+   "check": "whileParent",
+   "resource": "Prescription",
+   "parent": "Appointment",
+   "states": [
+    "checked-in",
+    "completed"
+   ],
+   "operations": [
+    "create"
+   ]
+  },
+  {
+   "id": "b34",
+   "desc": "allergy rule: Prescription beforeCreate hook (or action)",
+   "check": "hook",
+   "resource": "Prescription",
+   "hook": "beforeCreate"
+  },
+  {
+   "id": "b35",
+   "desc": "Prescription.status: issued/dispensed/cancelled",
+   "check": "stateField",
+   "resource": "Prescription",
+   "field": "status",
+   "values": [
+    "issued",
+    "dispensed",
+    "cancelled"
+   ]
+  },
+  {
+   "id": "b36",
+   "desc": "dispense: issued -> dispensed",
+   "check": "transition",
+   "resource": "Prescription",
+   "names": [
+    "dispense"
+   ],
+   "from": [
+    "issued"
+   ],
+   "to": "dispensed"
+  },
+  {
+   "id": "b37",
+   "desc": "dispense has custom code (effect) for stock",
+   "check": "effect",
+   "resource": "Prescription",
+   "names": [
+    "dispense"
+   ]
+  },
+  {
+   "id": "b38",
+   "desc": "Prescription cancel: issued -> cancelled",
+   "check": "transition",
+   "resource": "Prescription",
+   "names": [
+    "cancel"
+   ],
+   "from": [
+    "issued"
+   ],
+   "to": "cancelled"
+  },
+  {
+   "id": "b39",
+   "desc": "dispense is pharmacist only",
+   "check": "perm",
+   "resource": "Prescription",
+   "key": "action",
+   "names": [
+    "dispense"
+   ],
+   "exact": [
+    "pharmacist"
+   ]
+  },
+  {
+   "id": "b40",
+   "desc": "Prescription create: doctor only",
+   "check": "perm",
+   "resource": "Prescription",
+   "key": "create",
+   "exact": [
+    "doctor"
+   ]
+  },
+  {
+   "id": "b41",
+   "desc": "Invoice.status: draft/issued/paid/overdue/void",
+   "check": "stateField",
+   "resource": "Invoice",
+   "field": "status",
+   "values": [
+    "draft",
+    "issued",
+    "paid",
+    "overdue",
+    "void"
+   ]
+  },
+  {
+   "id": "b42",
+   "desc": "Invoice.subtotal and discount are read-only",
+   "check": "field",
+   "resource": "Invoice",
+   "field": "subtotal",
+   "type": "number",
+   "readOnly": true
+  },
+  {
+   "id": "b43",
+   "desc": "Invoice.discount is read-only",
+   "check": "field",
+   "resource": "Invoice",
+   "field": "discount",
+   "type": "number",
+   "readOnly": true
+  },
+  {
+   "id": "b44",
+   "desc": "Invoice.total computed subtotal*(1+taxRate)-discount",
+   "check": "computed",
+   "resource": "Invoice",
+   "name": "total",
+   "formulas": [
+    "subtotal * (1 + taxRate) - discount",
+    "subtotal * (1 + taxRate) - discount",
+    "subtotal*(1+taxRate)-discount",
+    "subtotal + subtotal * taxRate - discount",
+    "subtotal * (taxRate + 1) - discount",
+    "(1 + taxRate) * subtotal - discount",
+    "subtotal * taxRate + subtotal - discount"
+   ]
+  },
+  {
+   "id": "b45",
+   "desc": "issue: draft -> issued",
+   "check": "transition",
+   "resource": "Invoice",
+   "names": [
+    "issue"
+   ],
+   "from": [
+    "draft"
+   ],
+   "to": "issued"
+  },
+  {
+   "id": "b46",
+   "desc": "issue guard: at least 1 InvoiceLine",
+   "check": "guard",
+   "resource": "Invoice",
+   "names": [
+    "issue"
+   ],
+   "children": "InvoiceLine",
+   "min": 1
+  },
+  {
+   "id": "b47",
+   "desc": "issue has custom code (effect) for subtotal",
+   "check": "effect",
+   "resource": "Invoice",
+   "names": [
+    "issue"
+   ]
+  },
+  {
+   "id": "b48",
+   "desc": "pay: issued, overdue -> paid",
+   "check": "transition",
+   "resource": "Invoice",
+   "names": [
+    "pay"
+   ],
+   "from": [
+    "issued",
+    "overdue"
+   ],
+   "to": "paid"
+  },
+  {
+   "id": "b49",
+   "desc": "pay guard: at least 1 Payment",
+   "check": "guard",
+   "resource": "Invoice",
+   "names": [
+    "pay"
+   ],
+   "children": "Payment",
+   "min": 1
+  },
+  {
+   "id": "b50",
+   "desc": "mark-overdue: issued -> overdue",
+   "check": "transition",
+   "resource": "Invoice",
+   "names": [
+    "mark-overdue",
+    "overdue"
+   ],
+   "from": [
+    "issued"
+   ],
+   "to": "overdue"
+  },
+  {
+   "id": "b51",
+   "desc": "void: draft, issued -> void",
+   "check": "transition",
+   "resource": "Invoice",
+   "names": [
+    "void"
+   ],
+   "from": [
+    "draft",
+    "issued"
+   ],
+   "to": "void"
+  },
+  {
+   "id": "b52",
+   "desc": "apply-discount custom action on Invoice",
+   "check": "action",
+   "resource": "Invoice",
+   "names": [
+    "apply-discount"
+   ]
+  },
+  {
+   "id": "b53",
+   "desc": "Invoice aggregate: sum of Payment.amount",
+   "check": "aggregate",
+   "resource": "Invoice",
+   "op": "sum",
+   "children": "Payment",
+   "field": "amount"
+  },
+  {
+   "id": "b54",
+   "desc": "Invoice aggregate: count of InvoiceLine",
+   "check": "aggregate",
+   "resource": "Invoice",
+   "op": "count",
+   "children": "InvoiceLine"
+  },
+  {
+   "id": "b55",
+   "desc": "Invoice has no delete operation",
+   "check": "ops",
+   "resource": "Invoice",
+   "include": [
+    "create",
+    "list",
+    "get",
+    "update"
+   ],
+   "exclude": [
+    "delete"
+   ]
+  },
+  {
+   "id": "b56",
+   "desc": "void and mark-overdue are admin only",
+   "check": "perm",
+   "resource": "Invoice",
+   "key": "action",
+   "names": [
+    "void"
+   ],
+   "exact": [
+    "admin"
+   ]
+  },
+  {
+   "id": "b57",
+   "desc": "InvoiceLine.lineTotal computed quantity*unitPrice",
+   "check": "computed",
+   "resource": "InvoiceLine",
+   "name": "lineTotal",
+   "formulas": [
+    "quantity * unitPrice",
+    "unitPrice * quantity"
+   ]
+  },
+  {
+   "id": "b58",
+   "desc": "InvoiceLine only while invoice is draft (create and delete)",
+   "check": "whileParent",
+   "resource": "InvoiceLine",
+   "parent": "Invoice",
+   "states": [
+    "draft"
+   ],
+   "operations": [
+    "create",
+    "delete"
+   ]
+  },
+  {
+   "id": "b59",
+   "desc": "InvoiceLine can't be updated",
+   "check": "ops",
+   "resource": "InvoiceLine",
+   "include": [
+    "create",
+    "list",
+    "get",
+    "delete"
+   ],
+   "exclude": [
+    "update",
+    "replace"
+   ]
+  },
+  {
+   "id": "b60",
+   "desc": "InvoiceLine refs Service (restrict) ",
+   "check": "ref",
+   "resource": "InvoiceLine",
+   "parent": "Service",
+   "onDelete": "restrict"
+  },
+  {
+   "id": "b61",
+   "desc": "Payment only while invoice issued or overdue",
+   "check": "whileParent",
+   "resource": "Payment",
+   "parent": "Invoice",
+   "states": [
+    "issued",
+    "overdue"
+   ],
+   "operations": [
+    "create"
+   ]
+  },
+  {
+   "id": "b62",
+   "desc": "Payment owner (receivedBy)",
+   "check": "owner",
+   "resource": "Payment"
+  },
+  {
+   "id": "b63",
+   "desc": "Payment create/read only (no update/delete)",
+   "check": "ops",
+   "resource": "Payment",
+   "include": [
+    "create",
+    "list",
+    "get"
+   ],
+   "exclude": [
+    "update",
+    "replace",
+    "delete"
+   ]
+  },
+  {
+   "id": "b64",
+   "desc": "Job every 1h: Invoice mark-overdue where dueDate",
+   "check": "job",
+   "every": "1h",
+   "resource": "Invoice",
+   "names": [
+    "mark-overdue",
+    "overdue"
+   ],
+   "whereField": "dueDate"
+  },
+  {
+   "id": "b65",
+   "desc": "Custom job every 1d (reminders)",
+   "check": "job",
+   "every": "1d",
+   "custom": true
+  },
+  {
+   "id": "b66",
+   "desc": "Webhook CLINIC_WEBHOOK_URL: Appointment.created/cancel/no-show, Invoice.pay, Prescription.dispense",
+   "check": "webhook",
+   "events": [
+    "Appointment.created",
+    "Appointment.cancel",
+    "Appointment.no-show",
+    "Invoice.pay",
+    "Prescription.dispense"
+   ],
+   "urlEnv": "CLINIC_WEBHOOK_URL"
+  },
+  {
+   "id": "b67",
+   "desc": "Doctor writes: admin only",
+   "check": "perm",
+   "resource": "Doctor",
+   "key": "create",
+   "exact": [
+    "admin"
+   ]
+  },
+  {
+   "id": "b68",
+   "desc": "Patient delete: admin only",
+   "check": "perm",
+   "resource": "Patient",
+   "key": "delete",
+   "exact": [
+    "admin"
+   ]
+  },
+  {
+   "id": "b69",
+   "desc": "Appointment complete: doctor only",
+   "check": "perm",
+   "resource": "Appointment",
+   "key": "action",
+   "names": [
+    "complete"
+   ],
+   "exact": [
+    "doctor"
+   ]
+  },
+  {
+   "id": "b70",
+   "desc": "Appointment cancel: owner, receptionist, admin",
+   "check": "perm",
+   "resource": "Appointment",
+   "key": "action",
+   "names": [
+    "cancel"
+   ],
+   "includes": [
+    "owner",
+    "receptionist",
+    "admin"
+   ],
+   "excludes": [
+    "doctor",
+    "anyone"
+   ]
+  }
+ ]
+}

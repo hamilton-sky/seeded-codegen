@@ -167,3 +167,57 @@ export function renderCustomStubs(model: ApiModel): Map<string, string> {
   if (jobs !== null) stubs.set(JOBS_CUSTOM, jobs);
   return stubs;
 }
+
+/** The functions a custom file exports: `export [async] function f`, `export const f = [async] (...) =>` or `= [async] function`. */
+export function exportedFunctions(text: string): string[] {
+  const names = new Set<string>();
+  for (const m of text.matchAll(/^\s*export\s+(?:default\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)/gm)) names.add(m[1]!);
+  for (const m of text.matchAll(/^\s*export\s+(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*(?::[^=]+)?=>|[A-Za-z_$][\w$]*\s*=>)/gm))
+    names.add(m[1]!);
+  for (const m of text.matchAll(/^\s*export\s*\{([^}]*)\}/gm))
+    for (const part of m[1]!.split(",")) {
+      const name = part.trim().split(/\s+as\s+/).pop()?.trim();
+      if (name && !name.startsWith("type ")) names.add(name);
+    }
+  return [...names];
+}
+
+/** What each custom file must export, keyed by path: a resource's hooks, actions and transition effects; the custom jobs. */
+export function expectedExports(model: ApiModel): Map<string, { owner: string; names: Map<string, string> }> {
+  const out = new Map<string, { owner: string; names: Map<string, string> }>();
+  for (const r of model.resources) {
+    if (!declaresCustom(r)) continue;
+    const names = new Map<string, string>();
+    for (const h of r.hooks ?? []) names.set(h, `the ${h} hook`);
+    for (const a of r.actions ?? []) names.set(actionExportName(a.name), `the action "${a.name}"`);
+    for (const t of r.sm?.transitions ?? []) if (t.effect) names.set(exportName(t.name), `the effect of the transition "${t.name}"`);
+    out.set(customPath(r), { owner: r.name, names });
+  }
+  const jobs = new Map<string, string>();
+  for (const j of model.jobs) if (j.custom) jobs.set(exportName(j.name, "Job"), `the custom job "${j.name}"`);
+  if (jobs.size) out.set(JOBS_CUSTOM, { owner: "jobs", names: jobs });
+  return out;
+}
+
+/**
+ * Where the custom files and the spec disagree: a function a custom file exports that nothing in the spec calls. The
+ * router only calls what the spec declares, so such a function is a rule that never runs: a handler written for an
+ * action the spec forgot (seeded Opus on booking, trial run 2) or a misspelt name. A declared export that is missing is
+ * left to tsc, which already fails on the router's import. `read` returns a file's text, or null when it is not there.
+ */
+export function customExportProblems(model: ApiModel, read: (path: string) => string | null): string[] {
+  const problems: string[] = [];
+  for (const [path, { owner, names }] of expectedExports(model)) {
+    const text = read(path);
+    if (text === null) continue;
+    for (const fn of exportedFunctions(text)) {
+      if (names.has(fn)) continue;
+      const where = owner === "jobs" ? `no custom job is exported as ${fn}` : `no hook, action or transition effect of ${owner} is exported as ${fn}`;
+      const declare = owner === "jobs"
+        ? `declare the job in the spec's jobs with "custom": true`
+        : `declare it in the spec (an action in ${owner}'s "actions", a hook in its "hooks", or a transition with "effect": true)`;
+      problems.push(`${path} exports ${fn}, but ${where}, so it never runs. Either ${declare}, or stop exporting it (keep helpers unexported). The file's exports the spec calls: ${[...names.keys()].join(", ") || "none"}.`);
+    }
+  }
+  return problems;
+}

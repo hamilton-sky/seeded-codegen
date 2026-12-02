@@ -1,0 +1,141 @@
+{
+ "request": "edit",
+ "checks": [
+  {
+   "id": "e1",
+   "desc": "SlaPolicy resource exists",
+   "check": "resource",
+   "resource": "SlaPolicy"
+  },
+  {
+   "id": "e2",
+   "desc": "SlaPolicy has fields name, lowHours, normalHours, highHours",
+   "check": "field",
+   "resource": "SlaPolicy",
+   "field": "name"
+  },
+  {
+   "id": "e_low",
+   "desc": "SlaPolicy.lowHours integer min 1",
+   "check": "field",
+   "resource": "SlaPolicy",
+   "field": "lowHours",
+   "type": "integer",
+   "min": 1
+  },
+  {
+   "id": "e_normal",
+   "desc": "SlaPolicy.normalHours integer min 1",
+   "check": "field",
+   "resource": "SlaPolicy",
+   "field": "normalHours",
+   "type": "integer",
+   "min": 1
+  },
+  {
+   "id": "e_high",
+   "desc": "SlaPolicy.highHours integer min 1",
+   "check": "field",
+   "resource": "SlaPolicy",
+   "field": "highHours",
+   "type": "integer",
+   "min": 1
+  },
+  {
+   "id": "e6",
+   "desc": "SlaPolicy has all 5 operations",
+   "check": "ops",
+   "resource": "SlaPolicy",
+   "include": [
+    "create",
+    "list",
+    "get",
+    "update",
+    "delete"
+   ]
+  },
+  {
+   "id": "e7",
+   "desc": "SlaPolicy write ops admin only",
+   "check": "perm",
+   "resource": "SlaPolicy",
+   "key": "create",
+   "exact": [
+    "admin"
+   ]
+  },
+  {
+   "id": "e7b",
+   "desc": "SlaPolicy update admin only",
+   "check": "perm",
+   "resource": "SlaPolicy",
+   "key": "update",
+   "exact": [
+    "admin"
+   ]
+  },
+  {
+   "id": "e7c",
+   "desc": "SlaPolicy delete admin only",
+   "check": "perm",
+   "resource": "SlaPolicy",
+   "key": "delete",
+   "exact": [
+    "admin"
+   ]
+  },
+  {
+   "id": "e8",
+   "desc": "SlaPolicy read: signed-in users (not owner-only)",
+   "check": "perm",
+   "resource": "SlaPolicy",
+   "key": "read",
+   "includes": [
+    "user"
+   ]
+  },
+  {
+   "id": "e9",
+   "desc": "Ticket.breached boolean, default false, read-only",
+   "check": "field",
+   "resource": "Ticket",
+   "field": "breached",
+   "type": "boolean",
+   "default": false,
+   "readOnly": true
+  },
+  {
+   "id": "e10",
+   "desc": "Ticket cancel: open -> closed",
+   "check": "transition",
+   "resource": "Ticket",
+   "names": [
+    "cancel"
+   ],
+   "from": [
+    "open"
+   ],
+   "to": "closed"
+  },
+  {
+   "id": "e11",
+   "desc": "cancel is owner-only",
+   "check": "perm",
+   "resource": "Ticket",
+   "key": "action",
+   "names": [
+    "cancel"
+   ],
+   "exact": [
+    "owner"
+   ]
+  },
+  {
+   "id": "e12",
+   "desc": "hourly custom job (marks breached tickets)",
+   "check": "job",
+   "every": "1h",
+   "custom": true
+  }
+ ]
+}
