@@ -48,7 +48,7 @@ test('an overlapping booking is 409, and nothing is stored', async () => {
 test('two overlapping bookings sent at once: one 201, one 409, and one stored', async () => {
   const r = await room();
   const both = await Promise.all([book(r.id, '2031-11-01', '2031-11-05'), book(r.id, '2031-11-03', '2031-11-07')]);
-  assert.deepEqual(both.map(x => x.status).sort(), [201, 409], JSON.stringify(both.map(x => x.body)));
+  assert.deepEqual(both.map(x => x.status).sort(), [201, 409], JSON.stringify(both));
   hasError(both.find(x => x.status === 409));
   assert.equal((await app.call('GET', `/rooms/${r.id}/bookings`)).body.length, 1);
 });
