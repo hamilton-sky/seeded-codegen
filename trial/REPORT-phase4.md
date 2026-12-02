@@ -4,6 +4,8 @@ Run on 2026-12-01. 5 targets (todo, books, contacts, inventory, blog), 2 arms (p
 generator), 2 models (Haiku 5.5, Opus 5.5), one run per cell: 20 cells, all run. Recorded spend $6.90 of the
 $25 limit; no cell was stopped by the budget and no judge result is `infra`.
 
+> **2026-12-02:** run 1's agent apps (`results-phase4/artifacts/`) and screenshots (`results-phase4/screenshots/`) were removed from the repository at the user's request; only the final trial's apps are kept. The screenshot links below no longer resolve; the screenshots are on the published report page, https://claude.ai/artifact/H7v1WrJavcb5ybLH9sr7ZY. The per-cell results (`results-phase4/runs/`, `all-runs.json`) stay.
+
 ## Verdict
 
 On the house stack the seeded generator matched the plain agent with Opus and clearly beat it with Haiku,
