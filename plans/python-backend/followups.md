@@ -17,3 +17,8 @@ What the run left for later: minor findings of passing reviews, the findings a l
 - 1. minor `python-runtime/optional/web.py`: `pick()` calls `built_files()` on every request, so every `/ui` request, including each client route and each 404, walks the whole `dist/web` tree. Any caller can make it repeat that work. Fix: build the file map once (for example, lazily on first use inside `router()`), or keep the per-request walk and note why. (single review)
 - 2. minor `src/backend/python/render.ts`: the `pyproject.toml` for `--ui` apps comes from `PYPROJECT.replace(...)`, which silently does nothing if that line of `PYPROJECT` ever changes. `render.test.ts` would catch it, but it would be sturdier to build the `extend-exclude` list from data, or to throw when the replace finds nothing. (single review)
 - 3. minor `python-runtime/optional/web.py`: `/ui/assets` (a directory, no extension) gets `index.html`, while Express's `static` first redirects it to `/ui/assets/`. The difference is harmless, but the docstring claims the same behaviour as `web.ts`. Mention the difference or leave it. (single review)
+
+## 05-ci-docs-and-the-bar (left for later)
+
+- 1. minor .github/workflows/ci.yml: the check names are now `accept:<x> (typescript|python)`; if a branch-protection rule required the old names it can never be satisfied. mergeable_state is clean, so nothing seems blocked now. (single review)
+- 2. minor .github/workflows/ci.yml (accept-backend, python leg): the runtime-tests step depends on the todo target's venv at out/accept-backend-python/todo/app/.venv; a comment naming that dependency or a path check would make such a failure say what went wrong. (single review)
