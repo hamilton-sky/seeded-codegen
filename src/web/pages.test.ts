@@ -329,16 +329,13 @@ test("custom actions: a resource without them has no actions key in its page con
   }
 });
 
-test("custom actions: the runtime detail page has one header button per action, POSTing {} inside act", () => {
-  const runtime = readFileSync(join(__dirname, "..", "..", "web-runtime", "web", "detail-page.tsx"), "utf8");
-  has(
-    runtime,
-    "resource.actions ?? []",
-    "data-testid={`${p}-action-${a.name}`}",
-    "resource.api.counter(id, a.name, {})",
-  );
+test("custom actions: the runtime detail page has one header button per action, POSTing {} through the row-action mutation", () => {
+  const web = join(__dirname, "..", "..", "web-runtime", "web");
+  const runtime = readFileSync(join(web, "detail-page.tsx"), "utf8");
+  has(runtime, "resource.actions ?? []", "data-testid={`${p}-action-${a.name}`}", "action.mutate({ action: a.name, body: {} })");
   assert.match(runtime, /<Button data-testid=\{`\$\{p\}-action-\$\{a\.name\}`\} disabled=\{busy\}/, "the button is disabled while busy");
-  assert.match(runtime, /act\(async \(\) => \{\s*const updated = await resource\.api\.counter\(id, a\.name, \{\}\);\s*setLoad\(\{ status: "ok", row: updated \}\);/, "inside act, showing the returned row");
+  const queries = readFileSync(join(web, "queries.tsx"), "utf8");
+  has(queries, "resource.api.counter(id, action, body)", "onSuccess: (row) => settleRow(client, resource.path, row)");
   const config = readFileSync(join(__dirname, "..", "..", "web-runtime", "web", "config.ts"), "utf8");
   has(config, "export type ActionConfig = { name: string; label: string };", "actions?: ActionConfig[];");
 });

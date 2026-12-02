@@ -1,40 +1,24 @@
 // /ui/<p>/<id>: the row in a DescriptionList (with its id), the tables of its nestedList children, one form per
 // counter, a button per custom action, and Edit and Delete when the spec has them. Delete asks in a ConfirmDialog;
-// a refusal shows as an Alert.
+// a refusal shows as an Alert. The row and its nested lists come from the shared query cache (queries.tsx).
 // Copied as is into every --ui app (src/web/runtime/detail-page.tsx).
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Button, ConfirmDialog, DescriptionList, PageHeader, TextField } from "panel-frame-ui";
 import { errorText } from "./api.ts";
 import { displayOf, homeUrl, type ActionConfig, type CounterConfig, type ResourceConfig, type Row } from "./config.ts";
-import { DataTable, FieldValue, useRefOptions } from "./data-table.tsx";
+import { DataTable, FieldValue } from "./data-table.tsx";
 import { coerce } from "./form.ts";
 import { navigate } from "./navigation.tsx";
+import { useChildren, useRefOptions, useRemove, useRow, useRowAction } from "./queries.tsx";
 import { routeUrl } from "./router.ts";
 import { ErrorAlert, Loading } from "./states.tsx";
 
-type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ok"; row: Row };
-
 /** The rows of a nestedList child that refer to this row, in the child's table without the ref column. */
 function NestedTable({ parent, id, child, field, resources }: { parent: ResourceConfig; id: string; child: ResourceConfig; field: string; resources: ResourceConfig[] }) {
-  const [rows, setRows] = useState<Row[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    parent.api.children(id, child.path).then(
-      (found) => {
-        if (live) setRows(found as Row[]);
-      },
-      (e: unknown) => {
-        if (live) setError(errorText(e));
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [parent, id, child]);
-  if (error !== null) return <ErrorAlert message={error} path={child.path} />;
-  if (rows === null) return <Loading path={child.path} />;
-  return <DataTable caption={child.title} omit={field} resource={child} resources={resources} rows={rows} />;
+  const rows = useChildren(parent, id, child);
+  if (rows.status === "error") return <ErrorAlert message={errorText(rows.error)} path={child.path} />;
+  if (rows.status === "loading") return <Loading path={child.path} />;
+  return <DataTable caption={child.title} omit={field} resource={child} resources={resources} rows={rows.data} />;
 }
 
 /** A labelled number input and a button named after the counter's action. */
@@ -55,27 +39,13 @@ function Counter({ path, counter, busy, onApply }: { path: string; counter: Coun
 
 export function DetailPage({ resource, resources, id }: { resource: ResourceConfig; resources: ResourceConfig[]; id: string }) {
   const p = resource.path;
-  const [load, setLoad] = useState<Load>({ status: "loading" });
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const load = useRow(resource, id);
+  const action = useRowAction(resource, id);
+  const removal = useRemove(resource);
   const [confirming, setConfirming] = useState(false);
   const refs = useRefOptions(resource, resources);
   const dialog = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let live = true;
-    resource.api.get(id).then(
-      (row) => {
-        if (live) setLoad({ status: "ok", row });
-      },
-      (e: unknown) => {
-        if (live) setLoad({ status: "error", message: errorText(e) });
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [resource, id]);
+  const busy = action.isPending || removal.isPending;
 
   // ConfirmDialog's buttons take no props: its confirm button gets `<p>-confirm-delete` after render.
   useLayoutEffect(() => {
@@ -86,43 +56,32 @@ export function DetailPage({ resource, resources, id }: { resource: ResourceConf
     return (
       <>
         <PageHeader title={resource.singular} />
-        {load.status === "loading" ? <Loading path={p} /> : <ErrorAlert message={load.message} path={p} />}
+        {load.status === "loading" ? <Loading path={p} /> : <ErrorAlert message={errorText(load.error)} path={p} />}
       </>
     );
-  const { row } = load;
+  const row: Row = load.data;
+  /** The last change's refusal, shown in the page's Alert until the next change starts. */
+  const failed = action.isError ? action.error : removal.isError ? removal.error : null;
 
-  /** Runs one change to the row; its error shows in the page's Alert. */
-  const act = async (change: () => Promise<void>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await change();
-    } catch (e) {
-      setError(errorText(e));
-    }
-    setBusy(false);
+  /** Runs one change to the row; the row it answers with replaces the shown one, a refusal shows in the Alert. */
+  const applyCounter = (counter: CounterConfig, amount: unknown) => {
+    removal.reset();
+    action.mutate({ action: counter.action, body: { [counter.input]: amount } });
   };
-  const applyCounter = (counter: CounterConfig, amount: unknown) =>
-    act(async () => {
-      const updated = await resource.api.counter(id, counter.action, { [counter.input]: amount });
-      setLoad({ status: "ok", row: updated });
-    });
-  const runAction = (a: ActionConfig) =>
-    act(async () => {
-      const updated = await resource.api.counter(id, a.name, {});
-      setLoad({ status: "ok", row: updated });
-    });
-  const remove = () =>
-    act(async () => {
-      setConfirming(false);
-      await resource.api.remove(id);
-      navigate(resource.list ? homeUrl(resource) : routeUrl({ page: "home" }));
-    });
+  const runAction = (a: ActionConfig) => {
+    removal.reset();
+    action.mutate({ action: a.name, body: {} });
+  };
+  const remove = () => {
+    setConfirming(false);
+    action.reset();
+    removal.mutate([id], { onSuccess: () => navigate(resource.list ? homeUrl(resource) : routeUrl({ page: "home" })) });
+  };
 
   const actions = (
     <>
       {(resource.actions ?? []).map((a) => (
-        <Button data-testid={`${p}-action-${a.name}`} disabled={busy} key={a.name} onClick={() => void runAction(a)} variant="secondary">
+        <Button data-testid={`${p}-action-${a.name}`} disabled={busy} key={a.name} onClick={() => runAction(a)} variant="secondary">
           {a.label}
         </Button>
       ))}
@@ -142,7 +101,7 @@ export function DetailPage({ resource, resources, id }: { resource: ResourceConf
   return (
     <>
       <PageHeader actions={actions} title={`${resource.singular}: ${displayOf(resource, row)}`} />
-      {error !== null ? <ErrorAlert message={error} path={p} /> : null}
+      {failed !== null ? <ErrorAlert message={errorText(failed)} path={p} /> : null}
       <DescriptionList
         data-testid={`${p}-detail`}
         items={[
@@ -151,7 +110,7 @@ export function DetailPage({ resource, resources, id }: { resource: ResourceConf
         ]}
       />
       {resource.counters.map((c) => (
-        <Counter busy={busy} counter={c} key={c.action} onApply={(amount) => void applyCounter(c, amount)} path={p} />
+        <Counter busy={busy} counter={c} key={c.action} onApply={(amount) => applyCounter(c, amount)} path={p} />
       ))}
       {resource.nested.map(({ child, field }) => {
         const config = resources.find((r) => r.path === child);
@@ -163,7 +122,7 @@ export function DetailPage({ resource, resources, id }: { resource: ResourceConf
             confirmDisabled={busy}
             confirmLabel="Delete"
             description="This cannot be undone."
-            onConfirm={() => void remove()}
+            onConfirm={remove}
             onOpenChange={setConfirming}
             open={confirming}
             title={`Delete this ${resource.singular.toLowerCase()}?`}

@@ -84,7 +84,9 @@ test("the web runtime is copied as is: server/ to src/server/, test/ to test/, w
 test("pure runtime helpers are plain .ts without DOM or JSX, so the app's node --test can import them", () => {
   for (const f of readdirSync(join(webRuntime, "web")).filter((n) => n.endsWith(".ts"))) {
     const text = readFileSync(join(webRuntime, "web", f), "utf8");
-    assert.doesNotMatch(text, /\b(document|window|history|HTMLElement)\b/, `${f} uses the DOM`);
+    // Code, not comments: a comment may say "window" without the file touching it.
+    const code = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+    assert.doesNotMatch(code, /\b(document|window|history|HTMLElement)\b/, `${f} uses the DOM`);
     assert.doesNotMatch(text, /from "react/, `${f} imports React`);
   }
   // The runtime tests import only those pure files.
@@ -119,9 +121,11 @@ test("package.json: Phase 1's, plus the pinned UI packages, panel-frame-ui from 
   const pkg = JSON.parse(file(renderWeb(model, "todo"), "package.json")) as Record<string, Record<string, string>>;
   assert.deepEqual(pkg.dependencies, {
     ...before.dependencies,
+    "@tanstack/react-query": "5.108.4",
     "panel-frame-ui": `file:vendor/${PFU_TARBALL_NAME}`,
     react: "19.3.1",
     "react-dom": "19.3.1",
+    zustand: "5.1.0",
   });
   assert.deepEqual(pkg.devDependencies, {
     ...before.devDependencies,

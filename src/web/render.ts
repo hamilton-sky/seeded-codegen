@@ -56,7 +56,14 @@ const sorted = (o: Record<string, string>): Record<string, string> => Object.fro
 const PACKAGE_UI = {
   ...PACKAGE,
   scripts: { ...PACKAGE.scripts, build: "vite build", typecheck: "tsc -p tsconfig.json && tsc -p tsconfig.web.json" },
-  dependencies: sorted({ ...PACKAGE.dependencies, "panel-frame-ui": `file:vendor/${PFU_TARBALL_NAME}`, react: "19.3.1", "react-dom": "19.3.1" }),
+  dependencies: sorted({
+    ...PACKAGE.dependencies,
+    "@tanstack/react-query": "5.108.4",
+    "panel-frame-ui": `file:vendor/${PFU_TARBALL_NAME}`,
+    react: "19.3.1",
+    "react-dom": "19.3.1",
+    zustand: "5.1.0",
+  }),
   devDependencies: sorted({
     ...PACKAGE.devDependencies,
     "@types/react": "19.3.3",
@@ -133,10 +140,12 @@ function mainTsx(name: string): string {
   return `${HEADER}
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { DashboardShell, ThemeProvider, ThemeSelect, useTheme } from "panel-frame-ui";
 import "panel-frame-ui/styles.css";
 import "./runtime/theme.css";
 import { RESOURCES } from "./routes.tsx";
+import { createQueryClient } from "./runtime/cache.ts";
 import { homeUrl } from "./runtime/config.ts";
 import { Link } from "./runtime/navigation.tsx";
 import { Pages, useCurrentPath } from "./runtime/pages.tsx";
@@ -168,13 +177,18 @@ function App() {
   );
 }
 
+/** The server state of every page: one TanStack Query cache for the app (runtime/cache.ts says how it behaves). */
+const queryClient = createQueryClient();
+
 const root = document.getElementById("root");
 if (root === null) throw new Error("index.html has no #root element");
 createRoot(root).render(
   <StrictMode>
-    <ThemeProvider>
-      <App />
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <App />
+      </ThemeProvider>
+    </QueryClientProvider>
   </StrictMode>,
 );
 `;
