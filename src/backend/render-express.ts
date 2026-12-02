@@ -172,10 +172,16 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
               : []),
             `const [row] = await tx.insert(${table}).values(${insertValues(hook("beforeCreate") ? "input" : "body")}).returning();`,
             ...(hook("afterCreate")
-              ? [bind("afterCreate", "(current: NonNullable<typeof row>, ctx: HookContext) => Promise<void>"), `await afterCreate(found(row, ${q(T)}), ctx);`]
+              ? (drizzle.add("eq"),
+                [
+                  bind("afterCreate", "(current: NonNullable<typeof row>, ctx: HookContext) => Promise<void>"),
+                  `await afterCreate(found(row, ${q(T)}), ctx);`,
+                  `// The hook may have changed the row (a server-set field it settles): answer with what is stored now.`,
+                  `const [stored] = await tx.select().from(${table}).where(eq(${table}.id, found(row, ${q(T)}).id));`,
+                ])
               : []),
-            ...(emits(model, r, "created") ? (http.add("found"), emit("created", `found(row, ${q(T)})`, "tx")) : []),
-            `return row;`,
+            ...(emits(model, r, "created") ? (http.add("found"), emit("created", `found(${hook("afterCreate") ? "stored" : "row"}, ${q(T)})`, "tx")) : []),
+            `return ${hook("afterCreate") ? "stored" : "row"};`,
           ],
           aggs.length ? `res.status(201).json(${show(`found(result, ${q(T)})`)});` : `res.status(201).json(result);`,
         ),

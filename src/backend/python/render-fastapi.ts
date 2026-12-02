@@ -283,7 +283,13 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
             `    values = body.model_dump(by_alias=True, exclude_unset=True)`,
             ...(refs.length ? [`    check_refs(conn, values)`] : []),
             `    row = conn.execute(sa.insert(${tableRef(r)}).values(values).returning(*${tableRef(r)}.c)).one()`,
-            ...(hook("afterCreate") ? [`    ${C}.after_create(${rowModel("row")}, ctx)`] : []),
+            ...(hook("afterCreate")
+              ? [
+                  `    ${C}.after_create(${rowModel("row")}, ctx)`,
+                  `    # The hook may have changed the row (a server-set field it settles): answer with what is stored now.`,
+                  `    row = conn.execute(sa.select(${tableRef(r)}).where(${col(r, "id")} == row.id)).one()`,
+                ]
+              : []),
             `    return JSONResponse(${show("row")}, status_code=201)`,
           ]
         : [

@@ -658,3 +658,12 @@ test("a resource without hooks or actions renders no transaction and no Tx", () 
   assert.ok(plain.includes("const loadBook = async (id: string) => found((await db.select()"), plain);
   assert.ok(!plain.includes("transaction") && !/\bTx\b/.test(plain), plain);
 });
+
+test("POST with an afterCreate hook answers the row as stored after the hook, read again in the same transaction", () => {
+  const model = check(JSON.parse(readFileSync(join(__dirname, "..", "..", "src", "fixtures", "hooks.spec.json"), "utf8")) as ApiSpec);
+  const text = renderRouter(resource(model, "Item"), model);
+  const hookAt = text.indexOf("await afterCreate(found(row, \"Item\"), ctx);");
+  assert.ok(hookAt >= 0, text);
+  const reread = text.indexOf("const [stored] = await tx.select().from(schema.items).where(eq(schema.items.id, found(row, \"Item\").id));");
+  assert.ok(reread > hookAt, `the row is read again after the hook:\n${text}`);
+});

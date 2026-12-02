@@ -383,3 +383,12 @@ test("create_app with --ui: GET (and HEAD) / redirects to /ui/ with a 302, and s
   for (const r of ["team", "player", "head_coach", "class_"]) assert.ok(app.includes(`app.include_router(${r}_router.router(db))`), r);
   assert.equal(renderApp(kitchen(), { ui: true }), app, "deterministic");
 });
+
+test("POST with an afterCreate hook answers the row as stored after the hook, read again in the same transaction", () => {
+  const create = handlerText(router(hooked(), "Item"), "create_row");
+  const hookAt = create.indexOf("item_custom.after_create(");
+  assert.ok(hookAt >= 0, create);
+  const reread = create.indexOf("row = conn.execute(sa.select(item_table.items).where(item_table.items.c[\"id\"] == row.id)).one()");
+  assert.ok(reread > hookAt, `the row is read again after the hook:\n${create}`);
+  assert.ok(create.indexOf("return JSONResponse(", reread) > reread);
+});
