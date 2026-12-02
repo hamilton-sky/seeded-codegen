@@ -75,7 +75,8 @@ function hook(name: HookName, r: ModelResource, t: (n: string) => string, inputs
       return [
         `def after_create(row: ${T}, ctx: HookContext) -> None:`,
         ...docstring(
-          `Runs on POST /${r.path} after the insert, with the stored row; the response is that row. For follow-up work. ` +
+          `Runs on POST /${r.path} after the insert, with the stored row. For follow-up work, such as settling a field only ` +
+            `the server sets: the response is the row as stored after this hook, read again. ` +
             `An error raised here answers the request with it and undoes the insert: the hook and the insert run in one ` +
             `transaction (ctx.db).`,
         ),

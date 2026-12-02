@@ -177,10 +177,11 @@ class __App__ResourcePages(PageModule):
                     return _failed(step, f"{action}: extra.filters must be a mapping of label or name to value")
                 pairs = []
                 for key, value in filters.items():
-                    f = _field(resource, key)
+                    # A filter may be on a field the server sets (a state machine's status), shown but never in the form.
+                    f = _field(resource, key, readable=True)
                     if f is None or f.name not in resource.filters:
                         return _failed(step, f"{action}: {resource.path} has no filter {key!r}; known filters: "
-                                             f"{_known(x for x in resource.fields if x.name in resource.filters) or 'none'}")
+                                             f"{_known(x for x in (*resource.fields, *resource.shown) if x.name in resource.filters) or 'none'}")
                     pairs.append((f, value))
                 number = step.extra.get("page", 1)
                 if isinstance(number, bool) or not isinstance(number, int) or number < 1:

@@ -1,0 +1,6 @@
+{ "resources": [
+  { "name": "Candidate", "path": "candidates", "fields": [ { "name": "name", "type": "string" } ], "refs": [], "operations": ["create","list","get","delete"], "filters": [], "counters": [] },
+  { "name": "Opening", "path": "openings", "fields": [ { "name": "title", "type": "string" } ], "refs": [], "operations": ["create","list","get","delete"], "filters": [], "counters": [] },
+  { "name": "Application", "path": "applications", "fields": [ { "name": "note", "type": "string" } ], "refs": [ { "resource": "Candidate", "field": "candidateId", "onDelete": "restrict" }, { "resource": "Opening", "field": "openingId", "onDelete": "cascade", "nestedList": true } ], "operations": ["create","list","get","delete"], "filters": [], "counters": [], "hooks": ["beforeCreate"],
+    "aggregates": [ { "name": "interviewCount", "op": "count", "children": "Interview" } ] },
+  { "name": "Interview", "path": "interviews", "fields": [ { "name": "slot", "type": "string" } ], "refs": [ { "resource": "Application", "field": "applicationId", "onDelete": "cascade", "nestedList": true } ], "operations": ["create","list","get","delete"], "filters": [], "counters": [] } ] }
