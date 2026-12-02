@@ -1,5 +1,5 @@
 {
-  "name": "claims — a claim from draft to paid, with its items frozen and each step done by the right person",
+  "name": "claims \u2014 a claim from draft to paid, with its items frozen and each step done by the right person",
   "description": "Written from targets/claims/requests.md only. Add and edit a policy in the UI, and see a duplicate number refused. Over HTTP Ann opens a claim and lists two items; the UI shows the draft with its item count and total, and refuses Submit when nobody is signed in. Over HTTP only Ann sends it in, items are then frozen, an adjuster reviews, approval waits for an assessment, and only finance pays. The UI finds the claim by its cause, shows it paid, counts it on the policy, and over HTTP a manager cannot delete the policy while it has the claim.",
   "steps": [
     {
@@ -269,11 +269,12 @@
     },
     {
       "action": "claims_open_list",
-      "description": "UI: list the accident claims",
+      "description": "UI: list the submitted accident claims",
       "extra": {
         "resource": "claims",
         "filters": {
-          "Cause": "accident"
+          "Cause": "accident",
+          "Status": "submitted"
         }
       }
     },

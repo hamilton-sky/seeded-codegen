@@ -1,6 +1,6 @@
 {
-  "name": "hiring — from applying to hired, with two passing interviews, and a role that fills itself",
-  "description": "Written from targets/hiring/requests.md only. Over HTTP a manager posts two roles. In the UI a candidate signs up (a second with the same email is refused) and applies; Start screening is refused with nobody signed in. Over HTTP a recruiter screens and invites, two interviewers pass her, an offer waits for the second pass and only a manager makes it and hires. The UI shows the application's counts and average, and the role filled by itself; a new application to it is refused, and one to the other role is withdrawn with its button. The UI finds candidates by how they found the company.",
+  "name": "hiring \u2014 from applying to hired, with two passing interviews, and a role that fills itself",
+  "description": "Written from targets/hiring/requests.md only. Over HTTP a manager posts two roles. In the UI a candidate signs up (a second with the same email is refused) and applies; Start screening is refused with nobody signed in. Over HTTP a recruiter screens and invites, two interviewers pass her, an offer waits for the second pass and only a manager makes it and hires. The UI shows the application's counts and average, and the role filled by itself, found by its status; a new application to it is refused, and one to the other role is withdrawn with its button. The UI finds candidates by how they found the company.",
   "steps": [
     {
       "action": "http_request",
@@ -356,6 +356,27 @@
           "Status": "filled",
           "Hired count": 1,
           "Application count": 1
+        }
+      }
+    },
+    {
+      "action": "hiring_open_list",
+      "description": "UI: list the filled roles",
+      "extra": {
+        "resource": "openings",
+        "filters": {
+          "Status": "filled"
+        }
+      }
+    },
+    {
+      "action": "hiring_assert_row",
+      "description": "UI: the platform role is among them",
+      "extra": {
+        "resource": "openings",
+        "values": {
+          "Title": "Platform engineer",
+          "Status": "filled"
         }
       }
     },

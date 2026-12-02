@@ -1,7 +1,6 @@
 // Written from targets/courses/requests.md only. Each test is one fact about the registry's rules, so the file also
-// serves as the courses app's behaviour rubric (plans/final-trial-requests.md). A sign-up's seat is read back with a
-// GET as well as from the POST's answer, so an app that settles the seat in the same request is judged by what it
-// stored.
+// serves as the courses app's behaviour rubric (plans/final-trial-requests.md). A sign-up's seat is taken from the
+// POST's answer and read back with a GET, and the two must agree: the answer shows the seat the request settled.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp, APP_DIR } from './harness.mjs';
@@ -16,10 +15,11 @@ const course = async (extra = {}) =>
   ok(await app.call('POST', '/courses', { code: `C${stamp % 100000}-${++n}`, title: `Course ${n}`, department: 'math', level: 101, credits: 3, capacity: 2, ...extra }), 201);
 const student = async (year = 1) => ok(await app.call('POST', '/students', { fullName: `Student ${++n}`, email: `s${n}.${stamp}@college.edu`, year }), 201);
 const signUp = (courseId, studentId) => app.call('POST', '/enrolments', { courseId, studentId });
-/** Signs up and answers the stored status (read back with a GET). */
+/** Signs up and answers the new sign-up; its status must be the one a GET then reads back. */
 const seat = async (courseId, studentId) => {
   const e = ok(await signUp(courseId, studentId), 201);
-  return { ...e, status: (await app.call('GET', `/enrolments/${e.id}`)).body.status };
+  assert.equal((await app.call('GET', `/enrolments/${e.id}`)).body.status, e.status, 'the POST answers the seat it stored');
+  return e;
 };
 const drop = (id) => app.call('POST', `/enrolments/${id}/drop`);
 const move = (id, step) => app.call('POST', `/courses/${id}/${step}`);
