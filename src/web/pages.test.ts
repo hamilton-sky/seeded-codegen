@@ -239,6 +239,32 @@ for (const name of EXAMPLES) {
   });
 }
 
+test("a text field that is not unique, a date or an email is sampled at its default, in ui-pages.json and every row; one with no default stays <Label> <n>", () => {
+  const spec: ApiSpec = {
+    resources: [
+      {
+        name: "Booking",
+        path: "bookings",
+        fields: [
+          { name: "guest", type: "string" },
+          { name: "status", type: "string", default: "active" },
+          { name: "code", type: "string", unique: true },
+          { name: "mail", type: "string", format: "email", unique: true },
+        ],
+        refs: [],
+        operations: ["create", "list"],
+        filters: [],
+        counters: [],
+      },
+    ],
+  };
+  assert.deepEqual(validateApiSpec(spec), []);
+  const model = buildApiModel(spec);
+  const { samples } = uiPages(renderWeb(model, "bookings"));
+  assert.deepEqual(samples[0]!.body, { guest: "Guest 1", status: "active", code: "Code 1", mail: "user1@example.com" });
+  assert.deepEqual(sampleBody(model.resources[0]!, model, 2).body, { guest: "Guest 2", status: "active", code: "Code 2", mail: "user2@example.com" });
+});
+
 test("sample numbers stay within min and max, integers are whole, unique strings are distinct per resource", () => {
   const spec: ApiSpec = {
     resources: [
