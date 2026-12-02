@@ -4,7 +4,7 @@
 // foreign keys with their ON DELETE, and the min/max CHECKs named <table>_<column>_min|max. A computed column has one
 // more CHECK, <table>_<column>_computed, refusing the rows Postgres cannot work it out for.
 import type { ApiModel } from "../../http/generate";
-import { formulaSql, formulaType, type Formula, type SqlNumberType } from "../../http/business";
+import { formulaSql, formulaType, literal, type Formula, type SqlNumberType } from "../../http/business";
 import { columnName, moduleName, pyNum, pyStr, tableSqlName, tableVar } from "./names";
 import { HEADER } from "./render-pydantic";
 
@@ -67,20 +67,25 @@ function computedCheck(f: ModelField, r: ModelResource): string {
   const sql = (g: Formula): string => formulaSql(g, (name) => `"${columnName(name)}"`);
   const conditions = new Set<string>();
   const walk = (g: Formula): void => {
-    if (g.kind === "num" || g.kind === "field") return;
+    // A field is checked by its own column; a literal, its minuses folded in, is one constant to Postgres.
+    if (g.kind === "field" || literal(g) !== undefined) return;
     if (g.kind === "neg") walk(g.arg);
     if (g.kind === "op") {
       walk(g.left);
       walk(g.right);
-      if (g.op === "/" && !(g.right.kind === "num" && g.right.value !== 0))
-        conditions.add(g.left.kind === "num" ? `${sql(g.right)} <> 0` : `${sql(g.right)} <> 0 OR ${sql(g.left)} IS NULL`);
+      const divisor = literal(g.right);
+      if (g.op === "/" && (divisor === undefined || divisor === 0))
+        conditions.add(literal(g.left) !== undefined ? `${sql(g.right)} <> 0` : `${sql(g.right)} <> 0 OR ${sql(g.left)} IS NULL`);
     }
     const t = formulaType(g, fieldType);
     if (RANGE[t]) conditions.add(`${sql(g)} ${RANGE[t]}`);
     if (t === "float8" && g.kind === "op" && (g.op === "*" || g.op === "/")) {
+      // A product (or quotient) underflows when it is 0 though its sides (its numerator) are not: each side named once.
       const sides = g.op === "*" ? [g.left, g.right] : [g.left];
-      if (!sides.some((x) => x.kind === "num" && x.value === 0))
-        conditions.add(`NOT (${[`${sql(g)} = 0`, ...sides.filter((x) => x.kind !== "num").map((x) => `${sql(x)} <> 0`)].join(" AND ")})`);
+      if (!sides.some((x) => literal(x) === 0)) {
+        const terms = new Set([`${sql(g)} = 0`, ...sides.filter((x) => literal(x) === undefined).map((x) => `${sql(x)} <> 0`)]);
+        conditions.add(`NOT (${[...terms].join(" AND ")})`);
+      }
     }
   };
   const formula = f.formula!;
@@ -96,7 +101,8 @@ export function renderSqlAlchemy(r: ModelResource, model: ApiModel): string {
   // Every column: the client fields, then the server-set ones (state, readOnly, computed), as the drizzle schema has them.
   const columns = [...r.allFields, ...r.serverFields];
   // The computed CHECKs first: Postgres works the generated columns out before it checks the row, so its error is the
-  // one the TypeScript app answers with when a row breaks both.
+  // one the TypeScript app answers with when a row breaks both. SQLite checks them in the CREATE TABLE's order, which
+  // is this one: server/schema.py has migrations create each table by SQLAlchemy's DDL for it.
   for (const f of columns.filter((x) => x.formula))
     checks.push(`_sa.CheckConstraint(${pyStr(computedCheck(f, r))}, name=${pyStr(`${sqlName}_${columnName(f.name)}_computed`)})`);
   for (const f of columns) {

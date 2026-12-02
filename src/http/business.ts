@@ -124,8 +124,10 @@ export function formulaSql(f: Formula, column: (name: string) => string): string
 
 /**
  * The Postgres type of a formula's value, as Postgres types the TypeScript app's generated column: an integer field
- * is int4 and a number field float8; a whole literal (as formulaSql writes it) is int4, int8 past 32 bits and numeric
- * past 64, any other literal numeric; an operator takes the wider of its two sides (int4 < int8 < numeric < float8).
+ * is int4 and a number field float8; a literal (as formulaSql writes it), with every minus before it folded in as
+ * Postgres's parser folds it, is int4 when it is whole and fits 32 bits, int8 when it is whole and fits 64 (so
+ * 2147483648 is int8 and -2147483648 int4), else numeric; a negated expression keeps its type; an operator takes the
+ * wider of its two sides (int4 < int8 < numeric < float8).
  */
 export type SqlNumberType = "int4" | "int8" | "numeric" | "float8";
 
@@ -138,18 +140,33 @@ const outside = (t: SqlNumberType, v: number): boolean =>
 /** Thrown inside formulaFails where Postgres raises. */
 class Refused extends Error {}
 
+/** The value of a literal with the minuses before it folded in (one constant to Postgres), or undefined when the formula is not one. */
+export const literal = (f: Formula): number | undefined => {
+  if (f.kind === "num") return f.value;
+  if (f.kind !== "neg") return undefined;
+  const v = literal(f.arg);
+  return v === undefined ? undefined : -v;
+};
+
+/** A literal's type, its minuses folded in: int4 when it is whole and fits 32 bits, int8 when it fits 64, else numeric. */
+function literalType(value: number): SqlNumberType {
+  const text = String(Math.abs(value));
+  if (!/^\d+$/.test(text)) return "numeric";
+  const n = value < 0 ? -BigInt(text) : BigInt(text);
+  if (n >= -2147483648n && n <= 2147483647n) return "int4";
+  return n >= -9223372036854775808n && n <= 9223372036854775807n ? "int8" : "numeric";
+}
+
 export function formulaType(f: Formula, fieldType: (name: string) => string): SqlNumberType {
   switch (f.kind) {
-    case "num": {
-      const text = String(f.value);
-      if (!/^\d+$/.test(text)) return "numeric";
-      const n = BigInt(text);
-      return n <= 2147483647n ? "int4" : n <= 9223372036854775807n ? "int8" : "numeric";
-    }
+    case "num":
+      return literalType(f.value);
     case "field":
       return fieldType(f.name) === "integer" ? "int4" : "float8";
-    case "neg":
-      return formulaType(f.arg, fieldType);
+    case "neg": {
+      const constant = literal(f);
+      return constant === undefined ? formulaType(f.arg, fieldType) : literalType(constant);
+    }
     case "op": {
       const l = formulaType(f.left, fieldType);
       const r = formulaType(f.right, fieldType);
