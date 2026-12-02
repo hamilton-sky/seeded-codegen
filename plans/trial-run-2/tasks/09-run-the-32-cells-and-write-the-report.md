@@ -7,7 +7,7 @@ Test first: no
 Level: 3
 Acceptance: npm run build --silent && node --test plans/trial-run-2/acceptance/story_9_run_2_and_its_report.test.mjs
 Floor: allow config, empty-catch, suppress, skip (only `trial/results-phase4-run2/artifacts/`: the agents' apps kept verbatim as evidence; the user's answer, 2026-12-01 18:17 UTC, same as run 1)
-Touches: trial/results-phase4-run2/, trial/REPORT-phase4-run2.md, README.md, trial/phase4/run-seeded.mjs, trial/phase4/report.mjs, src/phase4-seeded.test.ts, src/phase4-driver.test.ts
+Touches: trial/results-phase4-run2/, trial/REPORT-phase4-run2.md, README.md, trial/phase4/run-seeded.mjs, trial/phase4/report.mjs, src/phase4-seeded.test.ts, src/phase4-driver.test.ts, src/web/stepper-tools.ts, src/web/stepper-tools.test.ts, trial/stepper.mjs, src/stepper-mjs.test.ts
 
 This ticket builds spec.md § Story 9 and proves the bar (map.md). It spends the run's model budget:
 about $15 to $30 is expected, and the driver starts no new cell past $50 recorded (the user's decision,
@@ -23,6 +23,26 @@ no code: anything that would need a change to the harness stops the ticket (step
    - `trial/phase4/report.mjs`: `--compare` without `--report` is refused (exit 2, the usage line), so run 1's
      report can never be overwritten by run-2 tables. A unit test in `src/phase4-driver.test.ts` shows it.
    - The phase4 unit tests (`node --test dist/phase4-*.test.js` after `npm run build`) pass.
+0b. **A harness race the first cells found (plan repair, 2026-12-02 01:40 UTC).** The first run of step 3 had
+   `seeded-opus-todo` end `gate_failed` on `GATE FAILED (stepper validate): the site's poms/todo/__init__.py is
+   already in /home/claude/playwright-stepper-framework`. The judge of `seeded-haiku-todo` was running
+   `trial/stepper.mjs run`, which installs the site into the real stepper checkout, while the opus arm's generator
+   ran `validate`, whose `makeCopy` (src/web/stepper-tools.ts) copies that live checkout. The model never saw a
+   chance; this is a harness failure.
+   - Fix: one cross-process lock per stepper checkout, shared by both. `trial/stepper.mjs` holds it from install to
+     remove (run and install); `src/web/stepper-tools.ts` takes it only around its copy of the checkout (async wait
+     in `inCopy`, before `makeCopy`). The lock path is derived from the resolved stepper folder outside it (for
+     example under `os.tmpdir()`, named from a hash of the path), is created atomically (mkdir or `wx`), records the
+     holder's pid, and is taken over when that pid is gone. A waiter gives up after a bounded time with a clear
+     error (StepperUnavailable on the stepper-tools side). No behaviour changes when nothing else holds it.
+   - Tests: in `src/web/stepper-tools.test.ts`, a held lock makes validate wait, and it proceeds once released; a
+     lock whose pid is dead is taken over. In `src/stepper-mjs.test.ts`, run/install take and release the lock
+     (including on failure). The phase4 and stepper unit tests pass.
+   - Then the run resumes: the driver died in a container restart at about 01:34 UTC (interrupted cells have no
+     result and are redone). `seeded-opus-todo`'s `gate_failed` result is a harness failure: move its result folder
+     and run folder aside (never delete), named `.harness-race-<date>`, so the driver runs that cell again, and say
+     so in the Answer and the report's run notes with its recorded spend. Before restarting, check no driver is
+     running and the stepper checkout's `git status --porcelain` is empty.
 1. **Before spending.**
    - `node trial/phase4/run-plain.mjs --probe` prints `isolation: ok`, and
      `node trial/phase4/run-plain.mjs --smoke` prints `smoke: ok`.
