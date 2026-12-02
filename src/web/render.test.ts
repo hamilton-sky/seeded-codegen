@@ -7,7 +7,9 @@ import { buildApiModel, type ApiModel } from "../http/generate";
 import { renderBackend } from "../backend/render";
 import { renderApp } from "../backend/render-express";
 import { renderTests } from "../backend/render-tests";
+import { KIT_IDS, KITS, modeBootstrapScript, type UiOptions } from "./kits";
 import { RESERVED_UI_NAMES, renderWeb, uiNameErrors, uiSpecErrors } from "./render";
+import { THEMES } from "./themes";
 import { PFU_TARBALL_NAME } from "./vendor";
 
 const examples = join(__dirname, "..", "..", "examples", "http");
@@ -113,25 +115,28 @@ test("uiSpecErrors: a resource whose page file would be main.tsx or routes.tsx i
   }
 });
 
-test("package.json: Phase 1's, plus the pinned UI packages, panel-frame-ui from the vendored tarball, build and typecheck", () => {
+test("package.json: Phase 1's, plus React, the kit's packages (panel-frame-ui from the vendored tarball by default), build and typecheck", () => {
   const model = load("todos");
   const before = JSON.parse(file(renderBackend(model), "package.json")) as Record<string, Record<string, string>>;
-  const pkg = JSON.parse(file(renderWeb(model, "todo"), "package.json")) as Record<string, Record<string, string>>;
-  assert.deepEqual(pkg.dependencies, {
-    ...before.dependencies,
-    "panel-frame-ui": `file:vendor/${PFU_TARBALL_NAME}`,
-    react: "19.3.1",
-    "react-dom": "19.3.1",
+  const react = { "@types/react": "19.3.3", "@types/react-dom": "19.3.0", "@vitejs/plugin-react": "6.3.0", vite: "8.4.0" };
+  const pkg = (ui?: Partial<UiOptions>) => JSON.parse(file(renderWeb(model, "todo", [], ui), "package.json")) as Record<string, Record<string, string>>;
+  const pfu = pkg();
+  assert.deepEqual(pfu.dependencies, { ...before.dependencies, "panel-frame-ui": `file:vendor/${PFU_TARBALL_NAME}`, react: "19.3.1", "react-dom": "19.3.1" });
+  assert.deepEqual(pfu.devDependencies, { ...before.devDependencies, ...react });
+  assert.deepEqual(pfu.scripts, {
+    ...before.scripts,
+    build: "vite build",
+    typecheck: "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
   });
-  assert.deepEqual(pkg.devDependencies, {
-    ...before.devDependencies,
-    "@types/react": "19.3.3",
-    "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.0",
-    vite: "8.4.0",
-  });
-  assert.deepEqual(pkg.scripts, { ...before.scripts, build: "vite build", typecheck: "tsc -p tsconfig.json && tsc -p tsconfig.web.json" });
-  for (const key of ["name", "private", "type"]) assert.deepEqual(pkg[key], before[key], key);
+  for (const key of ["name", "private", "type"]) assert.deepEqual(pfu[key], before[key], key);
+  for (const kit of KIT_IDS) {
+    const p = pkg({ kit });
+    assert.deepEqual(p.dependencies, { ...before.dependencies, ...KITS[kit].dependencies, react: "19.3.1", "react-dom": "19.3.1" }, kit);
+    assert.deepEqual(p.devDependencies, { ...before.devDependencies, ...KITS[kit].devDependencies, ...react }, kit);
+    // Exact versions only: an app builds the same way every time.
+    for (const v of [...Object.values(p.dependencies!), ...Object.values(p.devDependencies!)]) assert.match(v, /^(\d+\.\d+\.\d+|file:vendor\/)/, `${kit}: ${v}`);
+  }
+  assert.equal(pkg({ kit: "mui" }).dependencies!["panel-frame-ui"], undefined);
 });
 
 test("tsconfig.json is Phase 1's with src/web excluded; tsconfig.web.json is strict JSX for the browser", () => {
@@ -148,59 +153,103 @@ test("tsconfig.json is Phase 1's with src/web excluded; tsconfig.web.json is str
   assert.deepEqual(web.include, ["src/web"]);
 });
 
-test("vite.config.ts builds src/web for /ui/ into dist/web", () => {
-  const text = file(renderWeb(load("todos"), "todo"), "vite.config.ts");
-  for (const part of [`root: "src/web"`, `base: "/ui/"`, `outDir: "../../dist/web"`, `import react from "@vitejs/plugin-react";`, "plugins: [react(), themeBootstrap()]"]) {
-    assert.ok(text.includes(part), `${part} in:\n${text}`);
+test("vite.config.ts builds src/web for /ui/ into dist/web, with each kit's plugins", () => {
+  for (const kit of KIT_IDS) {
+    const text = file(renderWeb(load("todos"), "todo", [], { kit }), "vite.config.ts");
+    const plugins = ["react()", ...KITS[kit].vitePlugins, "themeBootstrap()"].join(", ");
+    for (const part of [`root: "src/web"`, `base: "/ui/"`, `outDir: "../../dist/web"`, `import react from "@vitejs/plugin-react";`, `plugins: [${plugins}]`, ...KITS[kit].viteImports]) {
+      assert.ok(text.includes(part), `${kit}: ${part} in:\n${text}`);
+    }
   }
 });
 
-test("vite build inlines the installed panel-frame-ui's theme bootstrap in index.html's <head>", () => {
+test("vite build inlines the light/dark bootstrap in index.html's <head>: panel-frame-ui's own, or the shared rules, starting at the theme's mode", () => {
   const files = renderWeb(load("todos"), "todo");
   const html = file(files, "src/web/index.html");
   assert.ok(html.includes(`<script type="module" src="/main.tsx"></script>`), html);
   assert.ok(html.includes(`<div id="root"></div>`), html);
   assert.ok(html.includes("<title>todo</title>"), html);
-  // No copy of the script in the generator: vite.config.ts asks the installed package for it at build time.
   const vite = file(files, "vite.config.ts");
   for (const part of [
     `import { getThemeBootstrapScript } from "panel-frame-ui";`,
-    `getThemeBootstrapScript({ type: "localStorage", key: "panel-frame-theme" })`,
+    `getThemeBootstrapScript({ type: "localStorage", key: "panel-frame-theme" }, { initialTheme: "system" })`,
     "transformIndexHtml",
     `injectTo: "head"`,
   ]) {
     assert.ok(vite.includes(part), `${part} in:\n${vite}`);
   }
+  const dark = file(renderWeb(load("todos"), "todo", [], { kit: "shadcn", theme: "dark-compact" }), "vite.config.ts");
+  assert.ok(!dark.includes("panel-frame-ui"), dark);
+  assert.ok(dark.includes(JSON.stringify(modeBootstrapScript("dark"))), dark);
   // The app's component test checks the built dist/web/index.html holds it, in <head>, before paint.
   const t = file(files, "test/ui-components.test.ts");
   assert.ok(t.includes(`"../dist/web/index.html"`), t);
-  assert.ok(t.includes("getThemeBootstrapScript({ type: \"localStorage\", key: \"panel-frame-theme\" })"), t);
+  assert.ok(t.includes(`html.indexOf("panel-frame-theme")`), t);
 });
 
-test("main.tsx: the shell with one nav link per resource and the theme select inside the theme wrapper", () => {
+test("modeBootstrapScript: the stored choice wins, else the theme's mode, applied as <html data-theme>", () => {
+  const run = (stored: string | null, initial: "system" | "light" | "dark"): string | undefined => {
+    const html = { dataset: {} as Record<string, string> };
+    const localStorage = { getItem: () => stored };
+    new Function("document", "localStorage", modeBootstrapScript(initial))({ documentElement: html }, localStorage);
+    return html.dataset.theme;
+  };
+  assert.equal(run(null, "dark"), "dark");
+  assert.equal(run("light", "dark"), "light");
+  assert.equal(run("purple", "system"), "system");
+});
+
+test("main.tsx: the kit's shell, provider, mode control and page transition, with one nav link per resource; the same file for every kit", () => {
   const model = load("blog");
   const text = file(renderWeb(model, "blog"), "src/web/main.tsx");
   for (const part of [
     "data-testid={`nav-${r.path}`}",
     "RESOURCES.filter((r) => r.list).map(",
     "to={homeUrl(r)}",
+    "className={navLinkClass}",
     "<Link",
-    `<div data-testid="theme">`,
-    `<ThemeSelect aria-label="Theme" label="Theme" onChange={setTheme} value={theme} />`,
-    "useTheme()",
-    "<ThemeProvider>",
-    "<DashboardShell",
+    "toolbar={<ModeControl />}",
+    "<UiProvider>",
+    "<Shell",
+    "<PageTransition transitionKey={pathname}>",
     `brand="blog"`,
-    `import "panel-frame-ui/styles.css";`,
-    `import "./runtime/theme.css";`,
+    `import { ModeControl, navLinkClass, PageTransition, Shell, UiProvider } from "./ui/index.tsx";`,
   ]) {
     assert.ok(text.includes(part), `${part} in:\n${text}`);
   }
+  assert.ok(!text.includes("panel-frame-ui"), text);
+  for (const kit of KIT_IDS) assert.equal(file(renderWeb(model, "blog", [], { kit }), "src/web/main.tsx"), text, kit);
 });
 
-test("dark theme: the app ships dark values for panel-frame-ui's tokens, keyed on data-theme", () => {
-  const css = file(renderWeb(load("blog"), "blog"), "src/web/runtime/theme.css");
-  assert.match(css, /:root\[data-theme="dark"\]\s*\{[^}]*--pf-background:[^}]*--pf-surface:[^}]*--pf-text:/s);
+test("themes: theme.css carries the theme's tokens as --ui-* for light, dark and system-dark; theme.ts carries the tokens and the motion level", () => {
+  for (const theme of THEMES) {
+    const files = renderWeb(load("blog"), "blog", [], { theme: theme.id, motion: "full" });
+    const css = file(files, "src/web/ui/theme.css");
+    assert.match(css, new RegExp(`:root \\{[^}]*--ui-background: ${theme.light.background};[^}]*--ui-density: ${theme.density};`, "s"));
+    assert.match(css, new RegExp(`:root\\[data-theme="dark"\\] \\{[^}]*--ui-background: ${theme.dark.background};`, "s"));
+    assert.match(css, new RegExp(`prefers-color-scheme: dark[^@]*:root\\[data-theme="system"\\][^}]*--ui-text: ${theme.dark.text};`, "s"));
+    const ts = file(files, "src/web/ui/theme.ts");
+    assert.ok(ts.includes(`export const MOTION: MotionLevel = "full";`), ts);
+    assert.ok(ts.includes(`"id": "${theme.id}"`), ts);
+  }
+});
+
+test("kits: src/web/ui/ holds the contract, the kit's adapter and its shared files, and nothing of another kit", () => {
+  for (const kit of KIT_IDS) {
+    const files = renderWeb(load("blog"), "blog", [], { kit });
+    const ui = [...files.keys()].filter((p) => p.startsWith("src/web/ui/")).sort();
+    const own = readdirSync(join(__dirname, "..", "..", "web-ui", kit)).map((f) => `src/web/ui/${f}`);
+    const shared = KITS[kit].shared.map((f) => `src/web/ui/${f}`);
+    assert.deepEqual(ui, [...own, ...shared, "src/web/ui/contract.ts", "src/web/ui/theme.css", "src/web/ui/theme.ts"].sort(), kit);
+    assert.match(file(files, "src/web/ui/index.tsx"), new RegExp(`name: "${kit}",[\\s\\S]*\\} satisfies UiKit;`));
+  }
+});
+
+test("the web runtime renders only through the contract: no file imports a UI library itself", () => {
+  for (const f of readdirSync(join(webRuntime, "web"))) {
+    const text = readFileSync(join(webRuntime, "web", f), "utf8");
+    for (const m of text.matchAll(/from "([^"]+)"/g)) assert.ok(m[1] === "react" || m[1] === "zod" || m[1]!.startsWith("./") || m[1]!.startsWith("../ui/"), `${f} imports ${m[1]}`);
+  }
 });
 
 test("navigation: a resource without a list page gets no nav link, in main.tsx and the component test", () => {
@@ -216,31 +265,21 @@ test("navigation: a resource without a list page gets no nav link, in main.tsx a
   assert.ok(!t.includes(`path: "authors"`), t);
 });
 
-/** The names a file imports from "panel-frame-ui". */
-function pfuImports(text: string): string[] {
-  return [...text.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*"panel-frame-ui";/g)].flatMap((m) =>
-    m[1]!
-      .split(",")
-      .map((s) => s.trim())
-      .filter((s) => s && !s.startsWith("type ")),
-  );
-}
-
 for (const name of EXAMPLES) {
-  test(`${name}: PFU_COMPONENTS in the app's component test covers every panel-frame-ui component the web code imports`, () => {
+  test(`${name}: UI_COMPONENTS in the app's component test covers every contract component the web code imports`, () => {
     const files = renderWeb(load(name), name.replace(/s$/, ""));
     const t = file(files, "test/ui-components.test.ts");
-    const list = /export const PFU_COMPONENTS[^=]*=\s*\[([\s\S]*?)\n\];/.exec(t);
-    assert.ok(list, `PFU_COMPONENTS is exported in:\n${t}`);
-    const covered = new Set([...list[1]!.matchAll(/^\s*\{\s*name:\s*"([A-Za-z]+)"/gm)].map((m) => m[1]));
-    const web = [...files].filter(([p]) => p.startsWith("src/web/") && p.endsWith(".tsx"));
-    assert.ok(web.length >= 1);
-    // A component starts with a capital letter; hooks (useTheme) and functions (getThemeBootstrapScript) do not.
-    const components = new Set(web.flatMap(([, text]) => pfuImports(text)).filter((n) => /^[A-Z]/.test(n)));
-    assert.ok(components.has("DashboardShell") && components.has("ThemeSelect") && components.has("ThemeProvider"), [...components].join(", "));
-    for (const c of ["Table", "Form", "DescriptionList", "ConfirmDialog", "Pagination", "FilterBar", "EmptyState", "Skeleton", "Badge", "Alert"]) {
-      assert.ok(components.has(c), `the pages import ${c}; imported: ${[...components].join(", ")}`);
+    const list = /export const UI_COMPONENTS[^=]*=\s*\[([\s\S]*?)\n\];/.exec(t);
+    assert.ok(list, `UI_COMPONENTS is exported in:\n${t}`);
+    const covered = new Set([...list[1]!.matchAll(/^\s*\{\s*name:\s*"([^"]+)"/gm)].flatMap((m) => m[1]!.split(" + ")));
+    const web = [...files].filter(([p]) => (p.startsWith("src/web/runtime/") || p === "src/web/main.tsx") && p.endsWith(".tsx"));
+    const imports = web.flatMap(([, text]) =>
+      [...text.matchAll(/import\s*\{([^}]*)\}\s*from\s*"\.\.?\/ui\/index\.tsx";/g)].flatMap((m) => m[1]!.split(",").map((x) => x.trim())),
+    );
+    const components = new Set(imports.filter((n) => /^[A-Z]/.test(n)));
+    for (const c of ["Table", "Form", "DescriptionList", "ConfirmDialog", "Pagination", "FilterBar", "EmptyState", "Skeleton", "Badge", "Alert", "Shell", "UiProvider", "ModeControl", "PageTransition", "InlineForm"]) {
+      assert.ok(components.has(c), `the web code imports ${c}; imported: ${[...components].join(", ")}`);
     }
-    for (const c of components) assert.ok(covered.has(c), `${c} is imported by the web code but not rendered in PFU_COMPONENTS`);
+    for (const c of components) assert.ok(covered.has(c), `${c} is imported by the web code but not rendered in UI_COMPONENTS`);
   });
 }

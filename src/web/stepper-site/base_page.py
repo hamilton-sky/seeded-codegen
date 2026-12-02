@@ -270,7 +270,7 @@ class ListPage(BasePage):
 
     async def page_status(self) -> str | None:
         """The pagination status text (`Page <n>`), or None without pagination."""
-        return await self._text(f"[data-testid='{self.PATH}-pagination'] .pf-pagination-status")
+        return await self._text(f"[data-testid='{self.PATH}-pagination'] [data-pagination-status]")
 
 
 class FormPage(BasePage):
@@ -406,7 +406,8 @@ class DetailPage(BasePage):
         async def dialog_open():
             return await self._eval(
                 f"(() => {{ const b = document.querySelector({_js_str(css)}); "
-                f"return b !== null && b.closest('dialog')?.open === true && b.getClientRects().length > 0; }})()")
+                f"return b !== null && (b.closest('dialog')?.open === true || b.closest('[role=alertdialog]') !== null) "
+                f"&& b.getClientRects().length > 0; }})()")
         if not await self._until(dialog_open):
             return False
         return await self._interact(self.Locators.CONFIRM_DELETE, "click")

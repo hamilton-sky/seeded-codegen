@@ -1,7 +1,7 @@
 // /ui/<p>: a resource's rows in a Table, with its FilterBar and Pagination when the spec has them; loading, empty
 // and error states. Copied as is into every --ui app (src/web/runtime/list-page.tsx).
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, EmptyState, FilterBar, PageHeader, Pagination, SelectField, TextField } from "panel-frame-ui";
+import { Button, EmptyState, FilterBar, PageHeader, Pagination, SelectField, TextField } from "../ui/index.tsx";
 import { errorText } from "./api.ts";
 import type { ResourceConfig, Row } from "./config.ts";
 import { DataTable } from "./data-table.tsx";
