@@ -30,10 +30,16 @@ const hasEdit = (r: ModelResource): boolean => has(r, "get") && editMethod(r) !=
 const hasDelete = (r: ModelResource): boolean => has(r, "get") && has(r, "delete");
 const parentOf = (f: ModelField, model: ApiModel): ModelResource => model.resources.find((p) => p.name === f.isRef!.resource)!;
 /** The custom actions and transitions shown on the detail page (none without one), each with its button label. */
-const actionsOf = (r: ModelResource): { name: string; label: string }[] =>
-  has(r, "get")
-    ? [...(r.actions ?? []), ...(r.sm?.transitions ?? [])].map((a) => ({ name: a.name, label: a.label ?? label(a.name) }))
-    : [];
+/** The detail page's buttons: custom actions, then transitions (with the state field's label and their from-states). */
+const actionsOf = (r: ModelResource): { name: string; label: string; state?: { label: string; from: string[] } }[] => {
+  if (!has(r, "get")) return [];
+  const sm = r.sm;
+  const stateLabel = sm ? fieldLabel(r.serverFields.find((f) => f.name === sm.field)!) : "";
+  return [
+    ...(r.actions ?? []).map((a) => ({ name: a.name, label: a.label ?? label(a.name) })),
+    ...(sm?.transitions ?? []).map((t) => ({ name: t.name, label: t.label ?? label(t.name), state: { label: stateLabel, from: t.from } })),
+  ];
+};
 
 function template(file: string, name: string): string {
   const cap = `${name[0]!.toUpperCase()}${name.slice(1)}`;
@@ -68,6 +74,11 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
   const p = r.path;
   const one = singular(r);
   const actions = actionsOf(r);
+  // Fields the server sets (state, readOnly, owner, computed) and aggregates: shown on the pages, never in the form.
+  const shown = [
+    ...r.serverFields.map((f) => ({ name: f.name, label: fieldLabel(f), kind: kind(f) })),
+    ...r.aggs.map((a) => ({ name: a.name, label: label(a.name), kind: "number" })),
+  ];
   const out: string[] = [
     `"""`,
     `${name}/pages/${pomModule(r)}.py — the ${r.path} pages of ${name}.`,
@@ -170,7 +181,10 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
       ``,
     );
     if (actions.length) {
-      out.push(`    ACTIONS = (`, ...actions.map((a) => `        Action(${py(a.name)}, ${py(a.label)}, Locators.ACTION_${upper(a.name)}),`), `    )`, ``);
+      out.push(`    ACTIONS = (`, ...actions.map(
+        (a) =>
+          `        Action(${py(a.name)}, ${py(a.label)}, Locators.ACTION_${upper(a.name)}${a.state ? `, state_label=${py(a.state.label)}, from_states=(${a.state.from.map((f) => `${py(f)}, `).join("")})` : ""}),`,
+      ), `    )`, ``);
     }
   }
   out.push(
@@ -179,6 +193,7 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
     `    path=${py(p)},`,
     `    singular=${py(label(r.name))},`,
     `    fields=${r.name}FormPage.FIELDS,`,
+    ...(shown.length ? [`    shown=(`, ...shown.map((f) => `        Field(${py(f.name)}, ${py(f.label)}, ${py(f.kind)}, None),`), `    ),`] : []),
     `    form_page=${r.name}FormPage,`,
     `    list_page=${has(r, "list") ? `${r.name}ListPage` : "None"},`,
     `    detail_page=${has(r, "get") ? `${r.name}DetailPage` : "None"},`,
