@@ -31,3 +31,10 @@ What the run left for later: minor findings of passing reviews, the findings a l
 ## 06-room-booking-target (left for later)
 
 - 1. minor /home/claude/seeded-codegen/backend-runtime/optional/hooks.ts: a hook now runs while holding PGlite's only lock, so a slow hook (outside I/O, a long loop) stalls every query in the app, reads included, until it returns. This follows from the design the plan chose, and it is what closes the race. The `HookContext` comment could add one line: keep a hook short, and do no outside I/O in it. (single review)
+
+## 09-run-the-32-cells-and-write-the-report (left for later)
+
+- 1. minor src/web/stepper-tools.ts `tryLock`: a narrow race remains when a taker is SIGKILLed while holding `<lock>.takeover`: two processes can both see the guard dead, one removes the guard the other just re-took, and the second `rmSync(p)` can remove a lock the first just took. Fix: clear a dead guard with a rename to a per-pid name and re-check its contents, or record it in followups. (single review)
+- 2. minor src/web/stepper-tools.ts: `renameSync` is still imported but no longer used. Fix: drop the import. (single review)
+- 3. minor src/web/stepper-tools.ts: a SIGKILL leaves `.<checkout>.stepper-lock.<pid>.new` (and maybe a `.takeover`) beside the checkout, never cleaned up. Fix: sweep files of that shape whose pid is dead, or note it. (single review)
+- 4. minor trial/phase4/run-seeded.mjs: a `GATE FAILED (stepper validate)` outcome is still recorded with `infra: false`. Fix: mark it as infra, or record it in followups. (single review)
