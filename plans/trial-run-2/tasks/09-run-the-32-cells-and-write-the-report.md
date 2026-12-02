@@ -1,7 +1,7 @@
 # Run the 32 cells within $50 and write REPORT-phase4-run2.md
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 02, 03, 04, 05, 06, 07, 08
 Test first: no
 Level: 3
@@ -317,6 +317,30 @@ one (results, report, README).
 leaves out the six documented reruns and allows 30 s of runner timestamp skew. `node --test --test-name-pattern="start order" plans/trial-run-2/acceptance/story_9_run_2_and_its_report.test.mjs`
 gives `# pass 1`, `# fail 0`. No code changed.
 
+
+**Review fixes** (round 1; step 0d is the plan repair for finding 1)
+
+1. major, the dead smoke edit: `editValue` (src/web/render-stepper.ts) appends ` 2` when the second sample is
+   the value the row already has (a non-unique text field's default). New test in `src/web/stepper-site.test.ts`
+   (a Note whose title defaults to "Untitled", with update): it failed on the 0c code (`expected: 'Untitled'`,
+   `actual: 'Untitled'`) and passes now; the edit gives "Untitled 2" and the `assert_detail` after it checks that.
+   No golden hash moved.
+2. minor, the three-taker lock race: a stale lock is now taken over only under a second lock,
+   `<lock>.takeover`, published with `link()` like the lock. Under it the taker reads the holder again and removes
+   the lock only if that holder is still dead, so a live holder's lock is never moved. A live guard is waited for
+   like a live lock; a guard left by a dead pid is cleared. Two new tests in `src/web/stepper-tools.test.ts`.
+3. minor, explicit `install`: the `trial/stepper.mjs` header now says an explicit install does not hold the lock
+   until the matching remove, and to use `run` (as the judge does) when another process may copy the checkout.
+4. minor, `--compare` onto run 1's report: `report.mjs` also refuses `--report` naming
+   `trial/REPORT-phase4.md` (by any spelling, resolved) together with `--compare`, exit 2 with the usage line.
+   The existing refusal test in `src/phase4-driver.test.ts` now covers three spellings.
+5. minor, a first-generation stepper-validate failure stays `gate_failed`, not infra. Kept deliberately: on the
+   first generation the checks being validated are the model's own spec `checks`, so a refusal there is usually
+   the model's to own. The harness race that made it the harness's fault once is fixed by the lock (0b), and the
+   report's run notes keep that race result aside and say so.
+
+Proof: `npm run build --silent && node --test "dist/**/*.test.js"` gives `# tests 519`, `# pass 519`,
+`# fail 0`.
 ## Review findings (round 1, single review)
 
 SPEC

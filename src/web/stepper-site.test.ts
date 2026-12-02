@@ -205,6 +205,33 @@ test("inventory: the smoke workflow adjusts the counter once and never edits the
   }
 });
 
+test("a text field with a default: the smoke edit changes it to a value the row does not already have", () => {
+  const spec: ApiSpec = {
+    resources: [
+      {
+        name: "Note",
+        path: "notes",
+        fields: [{ name: "title", type: "string", default: "Untitled" }],
+        refs: [],
+        operations: ["create", "list", "get", "update", "delete"],
+        filters: [],
+        counters: [],
+      },
+    ],
+  };
+  assert.deepEqual(validateApiSpec(spec), []);
+  const files = renderWeb(buildApiModel(spec), "notes");
+  const workflow = JSON.parse(file(files, "stepper-site/stepper/sites/notes/workflows/notes_smoke.json")) as { steps: Record<string, unknown>[] };
+  const values = (a: string) => workflow.steps.filter((s) => s.action === `notes_${a}`).map((s) => (s.extra as { values: Record<string, unknown> }).values);
+  const [created] = values("create");
+  const [edited] = values("edit");
+  assert.ok(created && edited, `the smoke workflow creates and edits a note: ${JSON.stringify(workflow.steps.map((s) => s.action))}`);
+  assert.equal(created.title, "Untitled", "the row is created with the default");
+  assert.notEqual(edited.title, created.title, "the edit changes the title, so the check after it can fail");
+  const after = workflow.steps.slice(workflow.steps.findIndex((s) => s.action === "notes_edit") + 1).find((s) => s.action === "notes_assert_detail");
+  assert.deepEqual((after!.extra as { values: unknown }).values, edited, "the page is checked for the new title");
+});
+
 /** The escape-hatches desk spec: Task with three custom actions (one labelled), Memo with none. */
 function deskModel(): ApiModel {
   const spec: ApiSpec = {

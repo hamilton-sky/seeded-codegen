@@ -211,7 +211,11 @@ function editValue(r: ModelResource, current: Record<string, Value>): [ModelFiel
   const editable = r.allFields.filter((f) => !f.immutable && !f.isRef);
   const strings = editable.filter((f) => f.type === "string" && f.format !== "date" && !f.values);
   const text = strings.find((f) => f.format !== "email") ?? strings[0];
-  if (text) return [text, sampleValue(text, 2, r)];
+  if (text) {
+    // The second sample is the field's default when it has one, which the row was created with: append to it then.
+    const v = sampleValue(text, 2, r);
+    return [text, v === current[text.name] ? `${String(v)} 2` : v];
+  }
   const num = editable.find((f) => (f.type === "integer" || f.type === "number") && (f.max === undefined || Number(current[f.name]) + 1 <= f.max));
   if (num) return [num, Number(current[num.name]) + 1];
   const bool = editable.find((f) => f.type === "boolean");

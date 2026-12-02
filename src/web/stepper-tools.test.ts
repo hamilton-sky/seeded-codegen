@@ -326,6 +326,43 @@ test("a checkout lock whose pid is gone is taken over at once", async () => {
   assert.ok(!existsSync(stepperLockPath(checkout)), "the taken-over lock is released");
 });
 
+test("a takeover guard and a lock both left by dead pids are cleared, the lock taken at once, and neither is left", async () => {
+  const checkout = fakeCheckout();
+  const py = fakePython();
+  const wf = workflow(scratch(), "good", { resource: "items" });
+  const dead = spawnSync(process.execPath, ["-e", ""]).pid;
+  assert.ok(dead > 0);
+  const lock = stepperLockPath(checkout);
+  writeFileSync(lock, `${dead}\n`);
+  writeFileSync(`${lock}.takeover`, `${dead}\n`);
+  const t0 = Date.now();
+  const done = await settled(() => validateWorkflows({ workflows: [wf], stepperDir: checkout, python: py.path }));
+  assert.equal(done.error, undefined, String(done.error));
+  assert.equal(done.value!.reports[0]!.ok, true);
+  assert.ok(Date.now() - t0 < 5000, "no wait for a dead holder or a dead taker");
+  assert.ok(!existsSync(lock), "the taken-over lock is released");
+  assert.ok(!existsSync(`${lock}.takeover`), "the dead taker's guard is gone");
+});
+
+test("a takeover guard a live process holds is left alone, and the dead lock is not moved under it", async () => {
+  const checkout = fakeCheckout();
+  const py = fakePython();
+  const wf = workflow(scratch(), "good", { resource: "items" });
+  const dead = spawnSync(process.execPath, ["-e", ""]).pid;
+  const lock = stepperLockPath(checkout);
+  writeFileSync(lock, `${dead}\n`);
+  writeFileSync(`${lock}.takeover`, `${process.pid}\n`);
+  const waiting = settled(() => validateWorkflows({ workflows: [wf], stepperDir: checkout, python: py.path }));
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(readFileSync(lock, "utf8").trim(), String(dead), "no one moves the lock while a live taker holds the guard");
+  assert.equal(py.calls().length, 0, "nothing ran meanwhile");
+  rmSync(`${lock}.takeover`);
+  const done = await waiting;
+  assert.equal(done.error, undefined, String(done.error));
+  assert.equal(done.value!.reports[0]!.ok, true);
+  assert.ok(!existsSync(lock) && !existsSync(`${lock}.takeover`), "nothing is left");
+});
+
 test("a lock a live process keeps past STEPPER_LOCK_WAIT_MS is StepperUnavailable naming its pid, with no copy made", async () => {
   const checkout = fakeCheckout();
   const py = fakePython();

@@ -24,7 +24,9 @@
 // The checkout lock (acquireStepperLock in the compiled dist/web/stepper-tools.js, so every subcommand needs
 // `npm run build` first): run holds it from before its install (or sandbox copy) until what it installed is removed,
 // install and remove for their own work, check while it copies the sandbox; validate and book while they copy the
-// checkout. A process that holds it makes the others wait, and one that gave up waiting exits 2.
+// checkout. A process that holds it makes the others wait, and one that gave up waiting exits 2. An explicit install
+// does not keep it until the matching remove: a validate or book copy taken between the two sees the installed site,
+// so use run (as the judge does) whenever another process may copy the checkout meanwhile.
 // run installs <appDir>/stepper-site/ (when present), or with --site <dir> the site in <dir> instead (a folder holding
 // poms/<name>/ and stepper/sites/<name>/, such as the judge's reference site); <name> gives <NAME>_BASE_URL. A <dir>
 // that is not a folder is a usage error.

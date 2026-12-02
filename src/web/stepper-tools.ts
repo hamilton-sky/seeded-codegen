@@ -113,7 +113,6 @@ function pidAlive(pid: number): boolean {
 /** One attempt at the lock: taken, or the live pid that holds it. */
 function tryLock(p: string): { taken: true } | { taken: false; holder: number } {
   const mine = `${p}.${process.pid}.new`;
-  const aside = `${p}.${process.pid}.stale`;
   writeFileSync(mine, `${process.pid}\n`);
   try {
     for (;;) {
@@ -127,21 +126,28 @@ function tryLock(p: string): { taken: true } | { taken: false; holder: number } 
       const held = lockHolder(p);
       if (held === undefined) continue; // released meanwhile
       if (held !== null && pidAlive(held)) return { taken: false, holder: held };
-      // The holder is gone: move its lock aside under a name of our own (of racing takers only one rename finds it),
-      // and put it back if what was moved is a live holder's after all.
+      // The holder is gone. Taking over is done under a second lock, `<lock>.takeover`, so only one taker at a time
+      // reads the holder and moves the lock: it reads the holder again under it, and moves the lock aside only if
+      // that holder is still a dead one. A live holder's lock is never moved (a lock-free takeover could move a lock
+      // another taker had just taken, and two processes would then both hold it).
+      const guard = `${p}.takeover`;
       try {
-        renameSync(p, aside);
+        linkSync(mine, guard);
       } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === "ENOENT") continue;
-        throw e;
+        if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+        const g = lockHolder(guard);
+        if (g !== undefined && g !== null && pidAlive(g)) return { taken: false, holder: g }; // wait for its takeover
+        if (g !== undefined) rmSync(guard, { force: true }); // a taker that died inside its takeover
+        continue;
       }
-      const moved = lockHolder(aside);
-      if (moved !== held && typeof moved === "number" && pidAlive(moved)) {
-        try { linkSync(aside, p); } catch (e) { if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e; }
-        rmSync(aside, { force: true });
-        return { taken: false, holder: moved };
+      try {
+        const again = lockHolder(p);
+        if (again === undefined) continue; // released meanwhile
+        if (again !== null && pidAlive(again)) return { taken: false, holder: again };
+        rmSync(p, { force: true }); // the dead holder's: no live taker can have replaced it while we hold the guard
+      } finally {
+        rmSync(guard, { force: true });
       }
-      rmSync(aside, { force: true });
     }
   } finally {
     rmSync(mine, { force: true });

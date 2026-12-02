@@ -14,7 +14,7 @@
 // all-runs.json) against run 2 on the five old targets: per cell, and per arm and model in total. A cell the file
 // does not hold shows "—". The out-of-coverage table covers every rule target's cells (driver.mjs RULE_WORKFLOWS) and
 // adds "Failing step", outOfCoverage.stoppedAt's description (shown, not required: "—" when null or absent). A file
-// that cannot be read is exit 2, and so is --compare without --report (the default is run 1's report). Without
+// that cannot be read is exit 2, and so is --compare without --report or with run 1's report as --report. Without
 // --compare the output is as before; the outOfCoverage.handling metric covers every rule target either way.
 //
 // --check exits 1 naming each problem: the block differs from what --write would write; fewer than 20 results; a
@@ -445,6 +445,7 @@ function parseArgs(argv) {
   if (!mode) throw new Error(USAGE);
   // The default report is run 1's, which run-2 tables must never overwrite.
   if (compare !== null && report === null) throw new Error(`--compare needs --report: the default is run 1's report\n${USAGE}`);
+  if (compare !== null && resolve(report) === DEFAULT_REPORT) throw new Error(`--compare cannot write run 1's report ${DEFAULT_REPORT}\n${USAGE}`);
   return { mode, reportPath: resolve(report ?? DEFAULT_REPORT), compare: compare === null ? null : resolve(compare) };
 }
 

@@ -1237,7 +1237,7 @@ test("report --compare: --write gives the run-2 title and headings and adds the 
   assert.match(missing.out, /nowhere\.json/);
 });
 
-test("report --compare without --report is refused (exit 2, the usage line), and run 1's report is not touched", LONG, async () => {
+test("report --compare without --report, or with run 1's report as --report, is refused (exit 2, the usage line), and run 1's report is not touched", LONG, async () => {
   const run1Report = join(repo, "trial", "REPORT-phase4.md");
   const before = existsSync(run1Report) ? read(run1Report) : null;
   const run1 = run1File();
@@ -1248,6 +1248,12 @@ test("report --compare without --report is refused (exit 2, the usage line), and
     assert.equal(r.status, 2, `${mode}: ${r.out}`);
     assert.match(r.out, /--compare needs --report/, `${mode}: ${r.out}`);
     assert.equal(lastLine(r.out), "usage: node trial/phase4/report.mjs --write | --check [--report <file>] [--compare <run-1 all-runs.json>]", `${mode}: ${r.out}`);
+    // Naming run 1's report as --report, by any spelling of its path, is refused the same way.
+    for (const named of [run1Report, "trial/REPORT-phase4.md", "trial/../trial/REPORT-phase4.md"]) {
+      const n = await run(process.execPath, [REPORT, mode, "--compare", run1, "--report", named], { ...baseEnv(), PHASE4_RESULTS: nowhere });
+      assert.equal(n.status, 2, `${mode} --report ${named}: ${n.out}`);
+      assert.match(n.out, /--compare cannot write run 1's report/, `${mode} --report ${named}: ${n.out}`);
+    }
   }
   assert.equal(existsSync(run1Report) ? read(run1Report) : null, before, "run 1's report is unchanged");
 });
