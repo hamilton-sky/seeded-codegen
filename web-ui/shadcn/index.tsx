@@ -4,7 +4,7 @@
 // library. Motion comes from motion.tsx. Copied as is into a `ui.kit: "shadcn"` app (src/web/ui/index.tsx).
 import { cva } from "class-variance-authority";
 import { clsx, type ClassValue } from "clsx";
-import { useEffect, useRef, type ReactNode } from "react";
+import { Children, useEffect, useRef, type ReactNode } from "react";
 import { twMerge } from "tailwind-merge";
 import "./theme.css";
 import "./styles.css";
@@ -239,7 +239,9 @@ const Form: UiKit["Form"] = ({ onSubmit, noValidate, busy, error, actions, child
 
 const InlineForm: UiKit["InlineForm"] = ({ children, actions }) => (
   <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4">
-    <div className="min-w-48">{children}</div>
+    {Children.map(children, (field) => (
+      <div className="min-w-48">{field}</div>
+    ))}
     <div className="flex gap-2">{actions}</div>
   </div>
 );

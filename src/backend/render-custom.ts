@@ -44,9 +44,9 @@ function hook(name: HookName, r: ModelResource, inputs: string): string[] {
     case "afterCreate":
       return [
         `/**`,
-        ` * Runs on POST /${r.path} after the insert, with the stored row; the response is that row. For follow-up work.`,
-        ` * An error thrown here answers the request with it and undoes the insert: the hook and the insert run in one`,
-        ` * transaction (ctx.db).`,
+        ` * Runs on POST /${r.path} after the insert, with the stored row. For follow-up work, such as settling a field`,
+        ` * only the server sets: the response is the row as stored after this hook, read again. An error thrown here`,
+        ` * answers the request with it and undoes the insert: the hook and the insert run in one transaction (ctx.db).`,
         ` */`,
         `export async function afterCreate(_row: ${T}, _ctx: HookContext): Promise<void> {`,
         `}`,
