@@ -1,7 +1,7 @@
 # Settle where the TypeScript-composing renderWeb lives once the web layer stops importing the backend
 
 Type: settle
-Status: open
+Status: resolved
 Blocked by: —
 Test first: no
 Level: 1
@@ -63,3 +63,12 @@ Write the choice under Answer as `A` or `B`.
 - src/web/render.ts, src/web/render.test.ts, src/render-golden.test.ts (read-only)
 
 ## Answer
+
+A
+
+The user chose A ("Keep it as a thin wrapper") on 2026-12-02, answering the decision card.
+
+- `renderWeb` stays exported from `src/web/render.ts` with today's signature and output, as `renderUi(...)` composed with the TypeScript target's web host.
+- `src/web/render.ts` keeps exactly one import from `src/backend/`: `../backend/typescript-web-host`. The layering test allows that one import and nothing else.
+- The bar reads: "src/web/ imports nothing from src/backend/ except `renderWeb`'s one compatibility import".
+- Rejected: B. It holds the layering rule with no exception, but it changes the import line in 7 test files, 5 trial scripts and the acceptance helpers of 4 earlier plans, right before the final trial, so "every existing test passes unchanged" would hold for assertions only.
