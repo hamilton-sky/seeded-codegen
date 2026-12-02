@@ -7,7 +7,7 @@ Test first: no
 Level: 3
 Acceptance: npm run build --silent && node --test plans/trial-run-2/acceptance/story_9_run_2_and_its_report.test.mjs
 Floor: allow config, empty-catch, suppress, skip (only `trial/results-phase4-run2/artifacts/`: the agents' apps kept verbatim as evidence; the user's answer, 2026-12-01 18:17 UTC, same as run 1)
-Touches: trial/results-phase4-run2/, trial/REPORT-phase4-run2.md, README.md, trial/phase4/run-seeded.mjs, trial/phase4/report.mjs, src/phase4-seeded.test.ts, src/phase4-driver.test.ts, src/web/stepper-tools.ts, src/web/stepper-tools.test.ts, trial/stepper.mjs, src/stepper-mjs.test.ts, src/web/samples.ts, src/web/pages.test.ts, src/render-golden.test.json
+Touches: trial/results-phase4-run2/, trial/REPORT-phase4-run2.md, README.md, trial/phase4/run-seeded.mjs, trial/phase4/report.mjs, src/phase4-seeded.test.ts, src/phase4-driver.test.ts, src/web/stepper-tools.ts, src/web/stepper-tools.test.ts, trial/stepper.mjs, src/stepper-mjs.test.ts, src/web/samples.ts, src/web/pages.test.ts, src/render-golden.test.json, targets/orders/spec.json
 
 This ticket builds spec.md § Story 9 and proves the bar (map.md). It spends the run's model budget:
 about $15 to $30 is expected, and the driver starts no new cell past $50 recorded (the user's decision,
@@ -56,6 +56,12 @@ no code: anything that would need a change to the harness stops the ticket (step
    - Do it only once no driver is running (dist/ is rebuilt). Then `--rejudge` every cell whose screenshots
      failed on `could not create the sample rows` (no model call), and say which in the Answer and the report's
      run notes. A cell whose rows fail for another reason keeps its result.
+   - A second judge artefact of the same kind: the orders reference gives `OrderLine` a `list` operation that
+     requests.md never asks for, so the judge expects an `order-lines` list page (2 of 30 screenshots) that both
+     plain orders apps and both seeded orders specs rightly leave out (plain-haiku-orders and plain-opus-orders
+     scored 28/30 on exactly that page). Drop `"list"` from `OrderLine` in `targets/orders/spec.json`; then
+     `node trial/accept-backend.mjs orders` and `node trial/accept-ui.mjs orders` still pass, the phase4 and
+     requests unit tests pass, and every orders cell is rejudged with the rest.
 1. **Before spending.**
    - `node trial/phase4/run-plain.mjs --probe` prints `isolation: ok`, and
      `node trial/phase4/run-plain.mjs --smoke` prints `smoke: ok`.
