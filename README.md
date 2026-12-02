@@ -118,6 +118,69 @@ named targets. It needs the network and reads:
 The screenshots land in `out/screenshots/<t>/<resource-path>-<page>-<theme>.png`, for a person to sign off
 the look.
 
+## v3 Python backend (`--backend python`)
+
+```bash
+node dist/backend/build.js <spec.json> <outDir> --backend python [--ui <name>]
+```
+
+The same spec, the same model (`buildApiModel`) and the same HTTP API as the TypeScript backend, written as a
+Python 3.13 app: per resource a Pydantic v2 model (`server/models/<module>.py`), a SQLAlchemy 2 table
+(`server/tables/<module>.py`) and a FastAPI router (`server/routers/<module>.py`), with `server/app.py`
+(`create_app`), Alembic migrations (`alembic.ini`, `migrations/`), the pins in `requirements.txt` (`==` only),
+ruff, mypy and pytest settings in `pyproject.toml`, and generated contract tests in `tests/test_app.py`, one
+pytest test per test of the TypeScript app's `test/app.test.ts`, with the same titles. The hand-written runtime in
+`python-runtime/server/` is copied as it is. `<module>` is the resource name in snake case (`OrderLine` →
+`order_line`). The database is SQLite on one connection, every request inside one lock and one transaction, as
+PGlite is one connection for the TypeScript app. `--backend typescript`, or no `--backend`, writes exactly what it
+wrote before.
+
+The gate makes `<outDir>/.venv` with `CODEGEN_PYTHON` (default `python3.13`; it must be 3.13), then runs, each named
+in `GATE FAILED (<step>):` when it fails (exit 3): `python venv`, `pip install` (the pins, so it needs PyPI),
+`alembic` (a scratch database to head, `alembic check`, and `alembic revision --autogenerate` only when the schema
+changed: a spec change becomes a new revision in `migrations/versions/`), `ruff`, `mypy` (strict), with `--ui`
+`npm install`, `tsc (web)`, `vite build` and `web tests`, and `pytest` last. It prints
+`ok: <N> resources, Python backend, ruff and strict mypy clean, generated tests passed -> <outDir>` (with `--ui`,
+`ok: <N> resources, UI "<name>" built, Python backend, ...`). Exit codes are the TypeScript backend's.
+
+`npm start` in the app folder runs `.venv/bin/python -m server.main`, so every harness starts it as it starts a
+TypeScript app. It listens on `PORT` (default 3000). `SQLITE_PATH` names the database file (unset: in memory); the
+app applies every Alembic revision to it at start, and the gate never touches it.
+
+Custom code goes in `server/<module>_custom.py`, written once as a stub for each resource that declares hooks or
+actions, then never again (`wrote stub: <path>`). A stub hook does nothing; a stub action answers 501. The hooks
+are `before_create(input, ctx)` (returns the input to write), `after_create(row, ctx)`,
+`before_update(row, change, ctx)` (PUT, PATCH and counters; `change` is an `InputChange` or a `CounterChange`),
+`after_update(row, before, ctx)` and `before_delete(row, ctx)`, and each action is a function named after it in
+snake case, `(row, body, ctx)` returning the row (`POST /<path>/:id/<action>`). `ctx.db` is the SQLAlchemy
+connection of the request's one transaction, shared with its write; raising `HttpError(status, message)` (from
+`server.http`) anywhere in it answers that status and undoes every write of the request. Rows and inputs are the
+Pydantic models (`server.models.<module>`; snake_case attributes, camelCase JSON), tables are
+`server.tables.<module>`. Regeneration keeps every `*_custom.py`, and the layout check counts it as custom.
+
+Business rules: the Python backend renders `aggregates`, `computed` (a stored generated column, with a CHECK that
+refuses what Postgres would), `readOnly`, `stateMachine` and `whileParent`, as the TypeScript backend does. A spec
+using any other (`auth`, `owner`, `permissions`, `jobs`, `webhooks`) exits 2 with one `- ` line naming them and
+saying to build with `--backend typescript`, before anything is written. The list is `PYTHON_FEATURES` in
+`src/backend/python/render.ts`.
+
+With `--ui <name>`, the UI is the TypeScript app's, byte for byte: the spec's `ui` (kit, theme, motion) applies as
+on TypeScript, the kit tarball is vendored the same way, and the stepper site is the same. The app serves the built
+UI under `/ui/` (`server/web.py`), `/` redirects there, and `tests/test_web.py` tests that serving.
+
+The three accept runners take `--backend python`, and a `target.json` may name its `backend`
+([targets/README.md](targets/README.md)). `npm run accept:backend:python`, `npm run accept:ui:python` and
+`npm run accept:regen:python` are the Python counterparts of the three `accept:` scripts; they write to
+`out/accept-backend-python/`, `out/accept-ui-python/` (screenshots in `out/screenshots-python/`) and
+`out/accept-regen-python/`, and need Python 3.13 (`CODEGEN_PYTHON`) and PyPI besides what the TypeScript ones need.
+
+python-runtime's own tests (`python-runtime/tests/`) are not copied into apps. Run them with any generated app's
+venv, which holds the pins:
+`cd python-runtime && ../out/accept-backend-python/todo/app/.venv/bin/python -m pytest -p no:cacheprovider -q tests`.
+
+What each spec concept becomes in Pydantic, SQLAlchemy and FastAPI, the SQLite error codes and the full file layout
+are in [docs/adapter-manifest.md](docs/adapter-manifest.md).
+
 ## CI
 
 `.github/workflows/ci.yml` runs on every pull request, on pushes to `main` and on demand (`workflow_dispatch`).
@@ -127,9 +190,18 @@ to a commit SHA. No job uses a secret, and the paid model runs (`trial/phase4/`)
 | Job | Runs | Locally |
 |---|---|---|
 | Build and unit tests (the fast, required one) | `npm ci`, `npm run build` (strict `tsc`), the unit tests, the 1,000-seed gate | `npm ci && npm run build && sudo node --test "dist/**/*.test.js" && node dist/gate.js 1000` (the Phase 4 isolation tests need root and Linux; CI runs the tests with `sudo`) |
-| `accept:backend` | generates every target and runs its acceptance file (needs the npm registry) | `npm run accept:backend` |
-| `accept:ui` | generates every target with its UI, runs its stepper workflows in Chromium, takes the screenshots | `npm run accept:ui`, with the three variables under v3 UI |
-| `accept:regen` | regenerates an app after a spec change and checks the hand-written code is kept | `npm run accept:regen` |
+| `accept:backend (typescript)` | generates every target and runs its acceptance file (needs the npm registry), then builds the helpdesk example | `npm run accept:backend` |
+| `accept:backend (python)` | the same on the Python backend (Python 3.13, needs PyPI too), then python-runtime's own tests (`python-runtime/tests`) with the todo app's venv, as a step of its own | `npm run accept:backend:python`, then the pytest command under v3 Python backend |
+| `accept:ui (typescript)` | generates every target with its UI, runs its stepper workflows in Chromium, takes the screenshots | `npm run accept:ui`, with the three variables under v3 UI |
+| `accept:ui (python)` | the same on the Python backend: the same UI and the same workflows | `npm run accept:ui:python`, with the same three variables |
+| `accept:regen (typescript)` | regenerates an app after a spec change and checks the hand-written code is kept | `npm run accept:regen` |
+| `accept:regen (python)` | the same with `server/todo_custom.py` on the Python backend | `npm run accept:regen:python` |
+
+Each accept job is a matrix over `backend: [typescript, python]`; the two legs run side by side and one failing
+does not cancel the other. The Python legs set up Python 3.13 with the same pinned `actions/setup-python` (the
+`accept:ui` leg keeps 3.11 for the stepper's venv), pass it to the gate as `CODEGEN_PYTHON`, and cache pip keyed on
+`src/backend/python/render.ts`, where the pins live. The helpdesk example uses auth, jobs and webhooks, which the
+Python backend refuses, so only the TypeScript leg builds it.
 
 `accept:ui` checks out `hamilton-sky/playwright-stepper-framework` pinned to commit `44b0d51` (its main, after the
 491814f layout move to `stepper/domains/`), the commit the local stepper checkout is on, so CI runs the workflows
@@ -138,4 +210,5 @@ the stepper's pinned Python requirements without the model and AI-provider packa
 key is used), and Playwright's Chromium. To run it by hand, make a venv from those requirements, run
 `python -m playwright install --with-deps chromium`, and set `STEPPER_DIR`, `STEPPER_PYTHON` and
 `BROWSER_EXECUTABLE_PATH`. On failure the jobs upload their logs as artifacts; `accept:ui` also uploads
-the screenshots on success.
+the screenshots on success. Artifact names end in the backend (`accept-ui-out-python`), and the Python legs upload
+from `out/accept-*-python/` and `out/screenshots-python/`.

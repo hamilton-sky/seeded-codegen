@@ -18,6 +18,9 @@ A target is a sample project with:
   `target.json`'s.
 - Optionally, `custom/`: hand-written files for what a spec cannot express, laid out as in the generated app
   (for example `custom/src/server/item.custom.ts`, the hooks and custom actions of `Item`).
+- Beside each `custom/`, `custom-python/`: the same rules for the Python backend, with the same statuses and
+  messages, laid out as in the Python app (for example `custom-python/server/item_custom.py`). `booking`, `orders`
+  and `inventory` have both; no target has one without the other.
 
 The acceptance file and the workflows are written from the request, never from the spec, so they check what
 was asked for.
@@ -30,11 +33,14 @@ was asked for.
 
 - `spec`: the `ApiSpec` file the generator builds the target from.
 - `acceptance`: the `node:test` file that checks the running app over HTTP.
+- `backend` (optional): `"typescript"` or `"python"`, the backend the runners build the target with. Without it
+  the target is TypeScript, as every shipped target is. Any other value is that target's error line, counted as
+  failed, and the other targets still run. A runner's `--backend` wins over it for every target.
 
 Both paths are relative to the repo root. They point at the existing files; nothing is copied here, so there
 is one copy of each.
 
-`target.json` has exactly these two keys. A target whose UI trial needs a different spec does not add a key:
+`target.json` has these keys and no others. A target whose UI trial needs a different spec does not add a key:
 it holds that spec as `targets/<t>/spec.json`, which `npm run accept:ui` uses instead of `spec` (`inventory`
 does, for archiving). `npm run accept:backend` always uses `spec`.
 
@@ -82,3 +88,13 @@ against a fresh app with healing off (added in ticket 06 of `plans/ui-generator/
 `targets/<t>/spec.json` when that file exists, else from `target.json`'s `spec`, and copies `targets/<t>/custom/`
 (when it exists) into the app folder before generating, so the generator keeps those files and the router calls
 them. A target with neither is generated exactly as before.
+
+### On the Python backend
+
+Each runner takes `--backend python` (`npm run accept:backend:python`, `npm run accept:ui:python`,
+`npm run accept:regen:python`). It builds with `--backend python` and copies `targets/<t>/custom-python/` where it
+would copy `custom/`, under the same rules. The apps go to `out/accept-backend-python/<t>/app/` and
+`out/accept-ui-python/<t>/app/`, the screenshots to `out/screenshots-python/<t>/`, and the lines printed are the
+TypeScript runs' lines. The same acceptance files and the same workflows judge both backends: all 8 targets give
+`66 passed, 0 failed` and all 9 workflows pass. The runs need Python 3.13 (`CODEGEN_PYTHON`, default `python3.13`)
+and PyPI. See the README's "v3 Python backend" section.

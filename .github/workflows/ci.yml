@@ -49,43 +49,92 @@ jobs:
       - name: Generator gate (1000 seed specs)
         run: node dist/gate.js 1000
 
-  # Generates every target app (npm install, drizzle-kit, strict tsc) and runs
-  # its acceptance file against it. Needs the npm registry.
+  # Generates every target app and runs its acceptance file against it, once per
+  # backend: TypeScript (npm install, drizzle-kit, strict tsc) and Python (a
+  # 3.13 venv with the pinned requirements, Alembic, ruff, strict mypy, pytest).
+  # Both serve the same HTTP API, so both answer the same acceptance files.
+  # Needs the npm registry, and PyPI for the Python leg.
   accept-backend:
-    name: accept:backend
+    name: accept:backend (${{ matrix.backend }})
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      # One backend failing says nothing about the other: let both finish.
+      fail-fast: false
+      matrix:
+        backend: [typescript, python]
+        include:
+          - backend: typescript
+            suffix: ""
+          - backend: python
+            suffix: "-python"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: npm
+      # The generated Python app is pinned to 3.13 (the gate refuses any other).
+      # The repo has no requirements file: the pins are PINS in render.ts, so
+      # pip's cache is keyed on that file.
+      - name: Set up Python 3.13
+        if: matrix.backend == 'python'
+        id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: src/backend/python/render.ts
       - run: npm ci
-      - run: npm run accept:backend
+      - if: matrix.backend == 'typescript'
+        run: npm run accept:backend
+      - if: matrix.backend == 'python'
+        run: npm run accept:backend:python
+        env:
+          CODEGEN_PYTHON: ${{ steps.python.outputs.python-path }}
+      # python-runtime/ is copied into every Python app but its own tests are
+      # not (a generated app's tests/ holds only its contract tests), so nothing
+      # else runs them. The todo app's venv, made by the run above, holds the
+      # pins they need. A step of its own, so a failure names it.
+      - name: Python runtime tests (python-runtime/tests)
+        if: matrix.backend == 'python'
+        working-directory: python-runtime
+        run: ../out/accept-backend-python/todo/app/.venv/bin/python -m pytest -p no:cacheprovider -q tests
       # The business-rules example: state machines, computed fields, aggregates, auth, jobs and webhooks in one spec.
-      # The build runs strict tsc (server and web), the vite build and the app's generated tests.
+      # The build runs strict tsc (server and web), the vite build and the app's generated tests. TypeScript only:
+      # the Python backend refuses auth, jobs and webhooks (exit 2).
       - name: Build the helpdesk example
+        if: matrix.backend == 'typescript'
         run: node dist/backend/build.js examples/business/helpdesk.spec.json out/helpdesk --ui helpdesk
       - name: Upload logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: accept-backend-logs
+          name: accept-backend-logs-${{ matrix.backend }}
           path: |
-            out/accept-backend/*/acceptance.tap
-            out/accept-backend/*/*.log
+            out/accept-backend${{ matrix.suffix }}/*/acceptance.tap
+            out/accept-backend${{ matrix.suffix }}/*/*.log
           if-no-files-found: ignore
           retention-days: 7
 
   # Generates each target with its UI, runs its stepper workflows in a real
-  # Chromium, and screenshots every page in light and dark.
+  # Chromium, and screenshots every page in light and dark, once per backend:
+  # the same UI and the same workflows must pass on both.
   accept-ui:
-    name: accept:ui
+    name: accept:ui (${{ matrix.backend }})
     # Playwright 1.56 (what the stepper pins) has no Chromium build for
     # ubuntu-latest once it moves past 24.04, so the runner is pinned.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [typescript, python]
+        include:
+          - backend: typescript
+            suffix: ""
+          - backend: python
+            suffix: "-python"
     env:
       STEPPER_DIR: ${{ github.workspace }}/.stepper
       STEPPER_PYTHON: ${{ github.workspace }}/.stepper-venv/bin/python
@@ -106,6 +155,17 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      # The Python app needs 3.13; the stepper keeps 3.11 below. Set up first,
+      # so the 3.11 step after it is the `python` on PATH for the stepper's venv;
+      # the gate finds 3.13 through CODEGEN_PYTHON.
+      - name: Set up Python 3.13 (the app)
+        if: matrix.backend == 'python'
+        id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: src/backend/python/render.ts
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
@@ -133,40 +193,68 @@ jobs:
           "$STEPPER_PYTHON" -m playwright install --with-deps chromium
           chromium_path="$("$STEPPER_PYTHON" -c "from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()")"
           echo "BROWSER_EXECUTABLE_PATH=$chromium_path" >> "$GITHUB_ENV"
-      - run: npm run accept:ui
+      - if: matrix.backend == 'typescript'
+        run: npm run accept:ui
+      - if: matrix.backend == 'python'
+        run: npm run accept:ui:python
+        env:
+          CODEGEN_PYTHON: ${{ steps.python.outputs.python-path }}
       - name: Upload screenshots and logs
         # Also on success: the screenshots are for a person to sign off the look.
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: accept-ui-out
+          name: accept-ui-out-${{ matrix.backend }}
           path: |
-            out/screenshots/
-            out/accept-ui/*/*.log
-            out/accept-ui/*/stepper-run/
+            out/screenshots${{ matrix.suffix }}/
+            out/accept-ui${{ matrix.suffix }}/*/*.log
+            out/accept-ui${{ matrix.suffix }}/*/stepper-run/
           if-no-files-found: ignore
           retention-days: 7
 
-  # Regenerates an app after a spec change and checks hand-written code is kept.
+  # Regenerates an app after a spec change and checks hand-written code is kept,
+  # once per backend (*.custom.ts on TypeScript, *_custom.py on Python).
   accept-regen:
-    name: accept:regen
+    name: accept:regen (${{ matrix.backend }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [typescript, python]
+        include:
+          - backend: typescript
+            suffix: ""
+          - backend: python
+            suffix: "-python"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: Set up Python 3.13
+        if: matrix.backend == 'python'
+        id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: src/backend/python/render.ts
       - run: npm ci
-      - run: npm run accept:regen
+      - if: matrix.backend == 'typescript'
+        run: npm run accept:regen
+      - if: matrix.backend == 'python'
+        run: npm run accept:regen:python
+        env:
+          CODEGEN_PYTHON: ${{ steps.python.outputs.python-path }}
       - name: Upload logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: accept-regen-logs
+          name: accept-regen-logs-${{ matrix.backend }}
           path: |
-            out/accept-regen/*.json
-            out/accept-regen/*.log
+            out/accept-regen${{ matrix.suffix }}/*.json
+            out/accept-regen${{ matrix.suffix }}/*.log
           if-no-files-found: ignore
           retention-days: 7

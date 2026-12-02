@@ -151,6 +151,141 @@ test/ui-components.test.ts  renders every contract component of the kit and chec
 test/web-serve.test.ts, web-router.test.ts, web-api.test.ts, web-form.test.ts            (runtime)
 ```
 
+## Python backend (`--backend python`)
+
+The same spec and model, built with `--backend python`: Pydantic v2 in place of zod, SQLAlchemy 2 and Alembic in
+place of drizzle and drizzle-kit, FastAPI in place of Express, on SQLite and Python 3.13. The HTTP API, the
+statuses and the messages are the TypeScript app's, so the UI and the stepper workflows do not change. The UI
+column above holds for both backends. `<module>` is the resource name in snake case with a trailing `_` after a
+Python keyword or a name `server/tables/__init__.py` binds (`OrderLine` → `order_line`, `Class` → `class_`), `<T>`
+is the resource name, and `<table>` is the path with `_` for `-` (`order-lines` → `order_lines`).
+
+### The map, Python column
+
+| Spec concept | Pydantic | SQLAlchemy (Alembic migrates it) | FastAPI |
+| --- | --- | --- | --- |
+| resource | One module `server/models/<module>.py`: the row model `<T>` and the inputs `Create<T>`, `Replace<T>`, `Update<T>`; snake_case attributes, camelCase JSON (aliases) | One `Table` `<table>` in `server/tables/<module>.py` on the shared `metadata` of `server/tables/__init__.py` (its naming convention names every constraint) | One `APIRouter` in `server/routers/<module>.py`, built by `router(db)` and included by `create_app(db)` in `server/app.py` |
+| id (generated) | `id: str` on the row model, never read from a body | `Column("id", Text, primary_key=True, default=new_id)`: a random UUID as text | `{id}` takes any string, decoded from the raw path as `decodeURIComponent` decodes it; an unknown id is 404 `<T> not found` |
+| createdAt (generated) | `created_at`, written as `createdAt` the way JavaScript's `toISOString()` writes it | `created_at` `DateTime`, UTC to the microsecond | Default list order is `created_at`, then `id` |
+| path | — | The table name `<table>` | The route base `/<p>` |
+| field type `string` | A check that it is a `str` with no NUL; a required string must not be blank after trimming | `Text` | — |
+| field type `number` | A JSON number (never a bool); whole values are written as JavaScript writes them (`5`, not `5.0`) | `Float` | — |
+| field type `integer` | A safe integer (`Number.isSafeInteger`), bounded to 32 bits as zod's `.int()` | `Integer` | — |
+| field type `boolean` | `true` or `false` only | `Boolean` | — |
+| `optional` | Not required in any input; `None` on the row | `nullable=True`; an unset field comes back as `null` | `PUT` without the field clears it to `null` |
+| `default` | Left out on create takes the default; required on `PUT` | `server_default` | — |
+| `unique` | At most 800 characters for a string (as on TypeScript) | `unique=True` (`<table>_<column>_unique`) | SQLite 2067 → 409 `<f> must be unique` |
+| `min` / `max` | 400 `<f> must be at least <n>` / `at most <n>` | `CheckConstraint` `<table>_<column>_min` / `_max` (a backstop) | SQLite 275 → 400 |
+| `format: "email"` | v2's regex, `<f> must be an email` | — | — |
+| `format: "date"` | `YYYY-MM-DD` in ASCII digits, and the same day read back, else `<f> must be a date written YYYY-MM-DD` | `Text` | — |
+| `values` | One of the list, else `<f> must be one of <a>, <b>, ...` | `Text` | — |
+| `immutable` | In `Create<T>` only; sent to `PUT` or `PATCH`, 400 `<f> cannot be changed` | — | — |
+| ref `field` | A required string | `ForeignKey("<parent table>.id", ondelete=...)`, `nullable=False` | The router checks the parent exists first: 400 `<f> does not match an existing row in <parent path>` |
+| ref `onDelete: restrict` | — | `ondelete="RESTRICT"` | The router checks for children first: 409 `the row still has <child path>; delete them first` (SQLite 1811 behind it) |
+| ref `onDelete: cascade` | — | `ondelete="CASCADE"` (foreign keys are switched on for the connection) | — (the database deletes the children) |
+| ref `nestedList` | — | `select(<child>).where(<child>.c[<ref column>] == id)` | `GET /<parent path>/{id}/<p>`; 404 for an unknown parent |
+| operation `create` | `Create<T>` | `insert(...).returning(...)` | `POST /<p>` → 201 with the row |
+| operation `list` | `<T>` per row | `select(...)` | `GET /<p>` (and `HEAD`) → 200 with an array |
+| operation `get` | `<T>` | `select(...).where(id == ...)` | `GET /<p>/{id}` → 200, or 404 |
+| operation `replace` | `Replace<T>` | `update(...).returning(...)` | `PUT /<p>/{id}` → 200, or 404 |
+| operation `update` | `Update<T>` (every field optional) | `update(...).returning(...)` | `PATCH /<p>/{id}` → 200, or 404 |
+| operation `delete` | — | `delete(...).returning(id)` | `DELETE /<p>/{id}` → 204 with no body, or 404 |
+| `filters` | — | `and_(column == value, ...)` from `filter_where()` in `server/listing.py` | `?<field>=<value>`, parsed as `src/server/list.ts` parses it |
+| `sort` / `caseInsensitive` | — | `order_by(column, created_at, id)`; `func.lower(column)` for `caseInsensitive` (SQLite folds ASCII only) | — |
+| `paginate` | — | `.limit(limit).offset(offset)` plus a `func.count()` | `page_params()` in `server/listing.py` → `{"items": [...], "total": N}`; a bad value or a limit above `maxLimit` is 400 |
+| counter | A whole-number input, else 400 `<input> must be an integer` | One conditional `UPDATE ... SET <field> = <field> + delta WHERE id = ... AND <bounds> RETURNING *` | `POST /<p>/{id}/<action>` → 200 with the row; 404 for an unknown id |
+| counter `floor` / `ceiling` | — | The bounds in the `UPDATE`'s `WHERE` | 409 `<f> cannot go below <floor>` / `above <ceiling>`; the value is unchanged |
+
+Every request's database work runs inside one process-wide lock and one transaction on one SQLite connection
+(`server/db.py`), as PGlite is one connection for the TypeScript app; hooks and actions share that transaction
+(`ctx.db`). Errors answer `{"error": "<message>"}`, never with SQL, a driver message or a stack trace; anything
+unexpected is 500 `internal error` and is logged. Unknown keys in a body are ignored.
+
+**Alembic.** The gate brings a scratch database to head, runs `alembic check`, and writes a new revision into
+`migrations/versions/` (`alembic revision --autogenerate`) only when the schema changed, so a spec change is a new
+incremental revision and a `SQLITE_PATH` database upgrades instead of breaking. `migrations/env.py` hands the
+revision to `server/schema.py`: a new table is created by its exact SQLAlchemy DDL, and a table whose stored
+`CREATE TABLE` differs from its DDL is rebuilt with its rows copied back (Alembic itself never compares CHECKs or
+generated columns). The app applies every revision to its database at start.
+
+### Python pinned versions
+
+`requirements.txt`, `==` only (`PINS` in `src/backend/python/render.ts`), installed by the gate into the app's
+`.venv` with Python 3.13 (`CODEGEN_PYTHON`, default `python3.13`).
+
+| Package | Version | Why |
+| --- | --- | --- |
+| `fastapi` | 0.165.0 | routes |
+| `starlette` | 1.10.0 | FastAPI's own, pinned with it |
+| `pydantic` | 2.14.4 | models and rules |
+| `sqlalchemy` | 2.1.9 | tables and queries |
+| `alembic` | 1.20.1 | migrations |
+| `uvicorn` | 0.55.0 | the server `npm start` runs |
+| `ruff` | 0.17.6 | gate: lint (its default rule set) |
+| `mypy` | 2.4.1 | gate: strict type check |
+| `pytest` | 9.2.0 | gate: the generated tests |
+| `httpx2` | 2.17.0 | Starlette 1.10's `TestClient` refuses to load without it |
+
+A `--ui` app also has a `package.json` with the UI's packages: the TypeScript `--ui` app's dependencies and
+devDependencies minus `express`, `@electric-sql/pglite`, `drizzle-kit` and `@types/express`.
+
+### SQLite error code to HTTP status
+
+SQLAlchemy wraps the driver's error, so the extended code is read from `IntegrityError.orig.sqlite_errorcode`
+(`server/http.py`). The routers check refs and restrict children themselves first, so the field and the path are
+named; the codes are the backstop.
+
+| SQLite code | Name | When | HTTP status |
+| --- | --- | --- | --- |
+| 2067 (and 1555) | SQLITE_CONSTRAINT_UNIQUE (_PRIMARYKEY) | A duplicate value in a `unique` field: `<f> must be unique` | 409 |
+| 1811 | SQLITE_CONSTRAINT_TRIGGER | Deleting a parent that still has `restrict` children | 409 |
+| 787 | SQLITE_CONSTRAINT_FOREIGNKEY | A ref names no existing parent row (the message names no column) | 400 |
+| 275 | SQLITE_CONSTRAINT_CHECK | A `min`/`max` check (`<table>_<column>_min`/`_max`): `<f> is out of range`; a computed field's (`<table>_<column>_computed`): `a value is not valid for the database` | 400 |
+| 1299 | SQLITE_CONSTRAINT_NOTNULL | A required column left empty (only if validation were bypassed) | 400 |
+
+### Python file layout
+
+```
+package.json            scripts.start runs .venv/bin/python -m server.main (with --ui also build, and the UI packages)
+pyproject.toml          ruff, mypy (strict; files server, tests, migrations/env.py) and pytest settings
+requirements.txt        the pins above                                                    (generated)
+alembic.ini, migrations/env.py, migrations/script.py.mako                                  (generated)
+migrations/versions/    written by the gate's alembic autogenerate (tool output, like drizzle/)
+server/__init__.py, server/models/__init__.py, server/routers/__init__.py                  (generated)
+server/tables/__init__.py  metadata with its naming convention, new_id(), now()           (generated)
+server/models/<module>.py   the row model and the create, replace and update inputs       (generated)
+server/tables/<module>.py   the SQLAlchemy Table                                         (generated)
+server/routers/<module>.py  the FastAPI router for one resource                          (generated)
+server/app.py           create_app(db): every router plus the runtime's handlers          (generated)
+server/main.py          PORT, open_db(SQLITE_PATH), uvicorn                                (runtime)
+server/db.py            one connection, the lock, transactions, migrating at start        (runtime)
+server/http.py          HttpError, the body reader, validate(), path_id(), errors to JSON (runtime)
+server/listing.py       page_params(), filter_where()                                      (runtime)
+server/schema.py        the migrations' table create and rebuild                           (runtime)
+server/hooks.py         HookContext, the changes, action_route() (only with hooks or actions)  (runtime, optional/)
+server/web.py           serves dist/web at /ui (only with --ui)                            (runtime, optional/)
+server/<module>_custom.py   the person's hooks and actions (a stub written once)          (custom)
+tests/test_app.py       generated contract tests, one per test of the TypeScript app's test/app.test.ts
+tests/test_web.py       with --ui: the /ui serving tests, one per test of web-serve.test.ts   (generated)
+```
+
+Runtime files are copied as they are from `python-runtime/server/` (and `python-runtime/optional/`);
+`python-runtime/tests/` holds the runtime's own tests and is not copied. The layout check treats `*_custom.py` as
+custom and ignores the Python tool output (`.venv/`, `migrations/versions/`, `__pycache__/` and `*.pyc`,
+`.mypy_cache/`, `.ruff_cache/`, `.pytest_cache/`).
+
+With `--ui <name>` the app also has every UI file of the TypeScript `--ui` app listed above, byte for byte
+(`src/web/`, `stepper-site/`, `vendor/`, `ui-pages.json`, `vite.config.ts`, `tsconfig.web.json` and the web tests
+under `test/`), but not `test/app.test.ts`, `test/web-serve.test.ts` or `src/server/`, which test and serve
+Express. It also has `src/shared/<n>.ts`, `src/db/<n>-schema.ts` and `src/db/columns.ts`.
+
+**Why a Python `--ui` app carries `src/shared/` and `src/db/*-schema.ts`.** The generated pages import the zod
+schemas from `src/shared/<n>.ts` (the forms check a body with them before any request) and the row type from
+`src/db/<n>-schema.ts`. Keeping those files, rendered by the same `renderZod` and `renderDrizzle`, keeps the UI
+byte-equal to the TypeScript app's and the TypeScript output untouched; rendering a UI-only types file instead
+would change the page imports for both backends. They are used only by the web build: the Python server never
+reads them, and `package.json` keeps `zod` and `drizzle-orm` for that build alone.
+
 ## Not yet
 
 Spec v3 adds these. None of the five trial targets needs them, so no adapter handles them yet:

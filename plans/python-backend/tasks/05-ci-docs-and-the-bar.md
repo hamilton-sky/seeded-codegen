@@ -1,7 +1,7 @@
 # Run the Python modes in CI, document the Python backend, and prove the bar
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 04
 Test first: no
 Level: 3
@@ -95,3 +95,107 @@ needs the network (npm install)
 - followups.md (01-1: nothing ran python-runtime/tests)
 
 ## Answer
+
+Work started at `3fd2fcbda60fa32d0f6954f6eef665b1f60b031f`.
+
+**Built**
+
+- `package.json`: the scripts `accept:backend:python`, `accept:ui:python` and `accept:regen:python`, each
+  `npm run build && node trial/accept-<x>.mjs --backend python`. The existing scripts are unchanged.
+- `.github/workflows/ci.yml`: `accept-backend`, `accept-ui` and `accept-regen` are matrix jobs over
+  `backend: [typescript, python]`, with `fail-fast: false`, and named `accept:<x> (<backend>)`.
+  - Each run step is a pair of steps guarded by `if: matrix.backend == ...`: `npm run accept:<x>` or
+    `npm run accept:<x>:python`. The Python one sets `CODEGEN_PYTHON` from the 3.13 setup step's `python-path`.
+  - The Python legs set up 3.13 with the action already pinned (`actions/setup-python@6d4fd22…`, v7.1.0), with
+    `cache: pip` keyed on `src/backend/python/render.ts`, where `PINS` live. The repo has no requirements file for
+    setup-python to find.
+  - `accept-ui` sets up 3.13 first and keeps the 3.11 step after it, so `python` on PATH is still 3.11 for the
+    stepper's venv.
+  - The Python leg of `accept-backend` has its own step, "Python runtime tests (python-runtime/tests)", which runs
+    `../out/accept-backend-python/todo/app/.venv/bin/python -m pytest -p no:cacheprovider -q tests` in
+    `python-runtime`.
+  - The helpdesk build stays in the TypeScript leg only. It uses auth, jobs and webhooks, which Python refuses with
+    exit 2.
+  - Artifact names end in `-${{ matrix.backend }}`. Paths use `${{ matrix.suffix }}` (`""` / `"-python"`), so the
+    TypeScript legs upload exactly what they did before and the Python legs upload `out/accept-*-python/` and
+    `out/screenshots-python/`. The `unit` job is untouched.
+- `README.md`: a new section, "v3 Python backend (`--backend python`)", between "v3 UI" and "CI". It covers what
+  the build writes, the gate and its steps, the `ok:` lines, `CODEGEN_PYTHON`, `npm start`, `PORT` and
+  `SQLITE_PATH`, the custom file API in one paragraph, the business rules rendered and refused (`PYTHON_FEATURES`,
+  exit 2), `--ui` taking the spec's kit, theme and motion, the npm scripts and output folders, and how to run
+  python-runtime's tests. The CI table has a row per leg, with the runtime-test step in `accept:backend (python)`,
+  plus a paragraph on the matrix and a sentence on artifact names.
+- `targets/README.md`: the optional `backend` key, which replaces "exactly these two keys"; `custom-python/` beside
+  each `custom/` (booking, orders, inventory); and an "On the Python backend" subsection for the `--backend python`
+  runs.
+- `docs/adapter-manifest.md`: one new section, "Python backend (`--backend python`)", before "Not yet". It holds the
+  map's Python column (Pydantic, SQLAlchemy with Alembic migrating it, FastAPI) plus a paragraph on Alembic, the
+  Python pins, the SQLite error code to HTTP status table, the Python file layout, and why a `--ui` app carries
+  `src/shared/` and `src/db/*-schema.ts`.
+- `docs/PLAN-house-stack.md`: Phase 5's row now says it is built and links to the README section.
+
+**Proof** (all run fresh in this session, after the package.json change; the doc and ci.yml edits change no code
+these commands run)
+
+- Unit tests: `npm run build --silent && node --test "dist/**/*.test.js"` printed `# tests 735`, `# pass 735`,
+  `# fail 0`, exit 0.
+- `npm run accept:backend:python --silent` printed blog 5/0, booking 11/0, books 6/0, contacts 5/0, inventory 5/0,
+  orders 14/0, projects 14/0, todo 6/0 and `66 passed, 0 failed`, exit 0 (about 3 minutes).
+- `sh -c 'cd python-runtime && ../out/accept-backend-python/todo/app/.venv/bin/python -m pytest -p no:cacheprovider -q tests && echo runtime-tests-pass'`
+  printed `40 passed in 0.86s` and `runtime-tests-pass`, exit 0. It used the venv the run above made.
+- `npm run accept:regen:python --silent` printed `accept:regen: ok — custom edit kept, 10 generated files changed,
+  app built and tested; computed fields regenerated 3 times, the database's row kept and its schema a fresh
+  build's`, exit 0.
+- `npm run accept:ui:python --silent`:
+  - The first run printed `accept:ui: 8 workflows passed, 1 failed`: `orders: GATE FAILED (npm install)`. The cause
+    was outside this repo. Babel published 7.29.17 at 17:15:17 UTC, during the run, and for some minutes
+    `@babel/traverse@7.29.17` required `@babel/code-frame@^7.29.17` (then `@babel/helper-string-parser@^7.29.17`),
+    which the registry did not have yet. `npm install` in that app gave `ETARGET No matching version found for
+    @babel/code-frame@^7.29.17`, and `npm view @babel/code-frame@7.29.17` gave E404. The TypeScript `accept:ui`,
+    run right after, failed on orders the same way: only the mui kit's dependency tree reaches that babel package.
+  - Once `npm install --dry-run` resolved in that app (17:28), I ran the script again in full. It printed blog 1/0
+    (22 screenshots), booking 1/0 (18), books 1/0 (12), contacts 1/0 (10), inventory 2/0 (12), orders 1/0 (28),
+    projects 1/0 (22), todo 1/0 (12) and `accept:ui: 9 workflows passed, 0 failed, 136 screenshots`, exit 0.
+  - No code changed between the two runs.
+- `npm run accept:backend --silent` printed the same eight lines and `66 passed, 0 failed`, exit 0.
+- `npm run accept:ui --silent` (the run after the registry caught up) printed the same per-target lines and
+  `accept:ui: 9 workflows passed, 0 failed, 136 screenshots`, exit 0.
+- `npm run accept:regen --silent` printed `accept:regen: ok — custom edit kept, 8 generated files changed, app built
+  and tested; computed fields regenerated 3 times`, exit 0.
+- ci.yml runs each `:python` script and sets up 3.13: the check printed `ci-runs-python`, exit 0.
+- ci.yml runs python-runtime's pytest: the check printed `ci-runs-runtime-tests`, exit 0. It passes here with a
+  generated app's venv (40 passed, above).
+- I also ran `actionlint` (actionlint-py, in a scratch venv, then deleted) on ci.yml: no findings, exit 0.
+- CI green on the pull request: left to the reviewer, on the PR's checks page. I was told not to push, so no CI run
+  exists for this commit yet.
+
+**Decisions**
+
+- **Run steps are guarded per backend, not built from the matrix.** `npm run accept:<x>${{ matrix.… }}` would be
+  one line, but the check block (and the acceptance test `goal_and_the_bar`) look for the literal
+  `npm run accept:<x>:python`. Two guarded steps also read plainly. The matrix only carries `suffix`, for the
+  upload paths.
+- **`fail-fast: false`.** A failing Python leg must not cancel the TypeScript leg, and the other way round. They
+  test different code.
+- **pip's cache is keyed on `src/backend/python/render.ts`.** No `requirements.txt` exists in the repo (each app
+  gets its own from `PINS`), and setup-python's pip cache needs a dependency path. That file holds the pins, so a
+  pin change gives a new key.
+- **The runtime tests use the todo app's venv**, as map.md decides. todo is the last target built, so its venv is
+  the newest. Every target's venv holds the same pins.
+- **The docs are self-contained sections**, as the coordinator asked, so they can move into main's rewritten
+  `docs/guide.md` § 9 stub when main is merged. The README's Python section and the adapter manifest's Python
+  section are each one block. Only the CI table rows and the targets/README key list are edits in place.
+
+**Shortcuts taken**
+
+- The Python legs install 3.13 separately in each job, with no shared venv across jobs. Each target makes its own
+  venv anyway, and pip's cache makes that about 5 s, so a shared one would save little.
+
+**For later tickets**
+
+- After main is merged: move the README's "v3 Python backend" section into `docs/guide.md` § 9 (the stub), and the
+  CI rows into main's README CI table. The coordinator said it will reconcile this.
+- `npm install` on a fresh app can fail for a few minutes while an upstream package (here Babel 7.29.17) is
+  half-published. CI will see this as `GATE FAILED (npm install)` with `ETARGET` in the npm log. Re-run rather than
+  debug.
+

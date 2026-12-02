@@ -137,6 +137,7 @@ venv, and from the sources linked below.
   of `accept-backend`, with the venv the accept run made (`out/accept-backend-python/todo/app/.venv`, the pins),
   as learnings.md (01) runs them.
 - 04 — `--backend python --ui`: `renderPythonBackend(model, { ui, checks, uiOptions })` keeps `renderWeb`'s UI files minus the Express ones, adds the zod/drizzle type sources and `src/db/columns.ts`, takes the UI deps from renderWeb's package.json minus the four Express-only packages; `server/web.py` serves `/ui` from a listing of `dist/web` (never a path built from the URL); `tests/test_web.py` ports web-serve.test.ts against a real uvicorn; the gate adds npm install, tsc (web), vite build, web tests before pytest; ruff excludes `stepper-site/` in `--ui` apps; accept-ui and accept-regen take the Python UI path.
+- 05 — CI's three accept jobs are matrices over `backend: [typescript, python]` (run steps guarded per backend so `npm run accept:<x>:python` is literal; 3.13 via the pinned setup-python, `CODEGEN_PYTHON` from its python-path, pip cache keyed on render.ts); python-runtime/tests run in the Python accept-backend leg with the todo app's venv; README, targets/README, adapter-manifest and PLAN document the Python backend in self-contained sections.
 
 ## Open questions
 
