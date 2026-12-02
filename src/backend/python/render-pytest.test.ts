@@ -213,3 +213,13 @@ test("whileParent leaving out the parent's initial state: the pytest file moves 
   const orders = renderPytest(load("targets/orders/spec.json"));
   assert.ok(!orders.includes("make_order_in") && !orders.includes("test_db"));
 });
+
+test("a parent with a beforeCreate hook: the pytest file passes a test's own parent to input_<child>(), as the TypeScript tests do", () => {
+  const m = load("src/fixtures/hooked-parent.spec.json");
+  const py = renderPytest(m);
+  assert.ok(py.includes("def input_interview(client: TestClient, given: Row | None = None) -> Row:"));
+  assert.ok(py.includes(`"applicationId": given["applicationId"] if "applicationId" in given else shared_application(client)["id"]`));
+  assert.ok(py.includes(`b = input_interview(client, {"applicationId": parent["id"]})`));
+  assert.ok(py.includes("def input_application(client: TestClient) -> Row:"));
+  assert.deepEqual(docstrings(py), titles(renderTests(m)));
+});

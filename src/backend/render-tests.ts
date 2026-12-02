@@ -4,7 +4,7 @@
 import type { ApiModel } from "../http/generate";
 import { tableConst, tableSqlName } from "./names";
 import { declaresCustom } from "./render-custom";
-import { extraTables, heldState, heldStates, jobTests, moveLines, rulesHelpers, rulesImports, rulesTests } from "./render-tests-rules";
+import { bodyWith, extraTables, givenRef, heldState, heldStates, jobTests, moveLines, rulesHelpers, rulesImports, rulesTests } from "./render-tests-rules";
 
 type ModelResource = ApiModel["resources"][number];
 type ModelField = ModelResource["allFields"][number];
@@ -116,8 +116,9 @@ const status = (call: string, code: number, why?: string): string =>
 function helpers(r: ModelResource, model: ApiModel): string[] {
   const values = [
     ...r.allFields.filter((f) => !f.isRef).map((f) => `${f.name}: ${sampleValue(f, r)}`),
-    ...r.allFields.filter((f) => f.isRef).map((f) => `${f.name}: (await ${sharedCall(model, f)}).id`),
+    ...r.allFields.filter((f) => f.isRef).map((f) => `${f.name}: ${givenRef(model, f) ? `given.${f.name} ?? ` : ""}(await ${sharedCall(model, f)}).id`),
   ];
+  const given = r.allFields.some((f) => f.isRef && givenRef(model, f));
   const isParent = model.resources.some((c) => c.allFields.some((f) => f.isRef?.resource === r.name));
   const held = heldStates(model, r);
   const shared = held.size
@@ -158,7 +159,7 @@ function helpers(r: ModelResource, model: ApiModel): string[] {
   return [
     ``,
     `/** A valid ${r.name} body with values counted per test (see seq); its parents are the test's shared ones. */`,
-    `async function input${r.name}(): Promise<Record<string, unknown>> {`,
+    `async function input${r.name}(${given ? "given: Record<string, unknown> = {}" : ""}): Promise<Record<string, unknown>> {`,
     `  const n = next(${q(r.name)});`,
     `  return { ${values.join(", ")} };`,
     `}`,
@@ -336,7 +337,7 @@ function refTests(c: ModelResource, model: ApiModel): string[] {
     const ref = f.isRef!;
     const p = model.resources.find((x) => x.name === ref.resource)!;
     const P = p.name;
-    const withParent = [`const parent = await ${sharedCall(model, f)};`, `const b = await input${c.name}();`, `b.${f.name} = parent.id;`, `const child = await post(${q(`/${c.path}`)}, b);`];
+    const withParent = [`const parent = await ${sharedCall(model, f)};`, ...bodyWith(model, c, f.name, "parent.id"), `const child = await post(${q(`/${c.path}`)}, b);`];
     const parentAt = `\`/${p.path}/\${parent.id}\``;
     out.push(
       ...block(`${c.name}: a${/^[aeiou]/.test(f.name) ? "n" : ""} ${f.name} naming a missing ${P} is 400`, [
@@ -362,9 +363,9 @@ function refTests(c: ModelResource, model: ApiModel): string[] {
     if (p.operations.includes("delete") && ref.onDelete === "cascade" && (restrictToSame.length === 0 || twoParents))
       out.push(
         ...block(`${c.name}: deleting a${/^[AEIOU]/.test(P) ? "n" : ""} ${P} deletes its ${c.path} (cascade)`, [
-          ...withParent.slice(0, 3),
+          ...withParent.slice(0, -1),
           ...restrictToSame.map((x) => `b.${x.name} = (await ${heldState(model, x) ? `make${P}In(${q(heldState(model, x)!.state)})` : `make${P}()`}).id;`),
-          withParent[3]!,
+          withParent.at(-1)!,
           status(`call("DELETE", ${parentAt})`, 204),
           `assert.equal((await db.select().from(${childTable})).some((x) => x.id === child.id), false);`,
         ]),

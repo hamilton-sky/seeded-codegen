@@ -380,3 +380,15 @@ test("whileParent that allows the initial state changes nothing: orders keeps th
   assert.ok(!text.includes("makeOrderIn"), "no moved parent");
   has(text, "async function sharedOrder(): Promise<Row> {", "orderId: (await sharedOrder()).id");
 });
+
+test("a parent with a beforeCreate hook: a test naming its own parent passes it to input<Child>(), so no second parent is made", () => {
+  // The hook may refuse a second Application of the same Candidate to the same Opening, and the shared parents are the same.
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "src", "fixtures", "hooked-parent.spec.json"), "utf8")) as ApiSpec;
+  const text = renderTests(buildApiModel(spec));
+  has(text, "async function inputInterview(given: Record<string, unknown> = {}): Promise<Record<string, unknown>> {", "applicationId: given.applicationId ?? (await sharedApplication()).id");
+  has(block(text, "Application: interviewCount counts its interviews"), "const parent = await makeApplication();", "const b = await inputInterview({ applicationId: parent.id });");
+  has(block(text, "Interview: GET /applications/:id/interviews lists the Application's interviews; an unknown Application is 404"), "const b = await inputInterview({ applicationId: parent.id });");
+  // Parents with no hook keep the plain body: input, then the ref set on it.
+  has(text, "async function inputApplication(): Promise<Record<string, unknown>> {");
+  has(block(text, "Application: deleting a Candidate that still has a Application (restrict) is 409"), "const b = await inputApplication();", "b.candidateId = parent.id;");
+});

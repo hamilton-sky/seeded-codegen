@@ -79,6 +79,20 @@ export function heldIn(model: ApiModel, child: ModelResource, ref: string, make:
   return h ? `${make}In(${q(h.state)})` : `${make}()`;
 }
 
+/**
+ * Whether a body's `f` (a ref) is passed to input<Child>() rather than set after it: when the parent runs a
+ * beforeCreate hook. Such a hook may refuse a second parent under the same grandparents (one live application per
+ * candidate per opening), so a test that names its own parent must not have input<Child>() make the shared one too.
+ */
+export const givenRef = (model: ApiModel, f: ModelField): boolean =>
+  (model.resources.find((p) => p.name === f.isRef?.resource)?.hooks ?? []).includes("beforeCreate");
+
+/** The lines that make the body `b` of a `child` whose ref field `ref` names `value`. */
+export function bodyWith(model: ApiModel, child: ModelResource, ref: string, value: string): string[] {
+  const f = child.allFields.find((x) => x.name === ref)!;
+  return givenRef(model, f) ? [`const b = await input${child.name}({ ${ref}: ${value} });`] : [`const b = await input${child.name}();`, `b.${ref} = ${value};`];
+}
+
 /** The JS expression of a formula over `row`: null when a field it uses is null. */
 function formulaJs(f: Formula, row: string): string {
   switch (f.kind) {
@@ -311,8 +325,7 @@ export function rulesTests(r: ModelResource, model: ApiModel): string[] {
         ...(blocked.p
           ? walk(parent, "parent", blocked.p)
           : [`await db.update(${parentTable}).set({ ${parent.sm!.field}: ${q(blocked.s)} }).where(eq(${parentTable}.id, parent.id));`]),
-        `const b = await input${T}();`,
-        `b.${f.name} = parent.id;`,
+        ...bodyWith(model, r, f.name, "parent.id"),
         `const before = (await db.select().from(${table})).length;`,
         `const r = await call("POST", ${q(path)}, b);`,
         `assert.equal(r.status, 409, JSON.stringify(r.body));`,
@@ -361,8 +374,7 @@ export function rulesTests(r: ModelResource, model: ApiModel): string[] {
     out.push(
       ...block(`${T}: ${a.name} counts its ${child.path}`, [
         `const parent = await ${heldIn(model, child, a.ref, `make${T}`)};`,
-        `const b = await input${child.name}();`,
-        `b.${a.ref} = parent.id;`,
+        ...bodyWith(model, child, a.ref, "parent.id"),
         `await post(${q(`/${child.path}`)}, b);`,
         `const r = await call("GET", \`${path}/\${parent.id}\`);`,
         `assert.equal((r.body as Row).${a.name}, 1);`,
