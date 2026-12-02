@@ -6,7 +6,7 @@ Blocked by: 02
 Test first: yes
 Level: 3
 Builder: backend
-Acceptance: npm run build --silent && node --test plans/python-backend/acceptance/story_4_hooks_custom_actions_and_safe_regeneration_in_python.test.mjs plans/python-backend/acceptance/story_5_every_target_s_http_acceptance_passes_on_python.test.mjs
+Acceptance: npm run build --silent && node --test plans/python-backend/acceptance/story_1_generate_a_python_backend_with_one_flag.test.mjs plans/python-backend/acceptance/story_4_hooks_custom_actions_and_safe_regeneration_in_python.test.mjs plans/python-backend/acceptance/story_5_every_target_s_http_acceptance_passes_on_python.test.mjs
 Touches: src/backend/python/, python-runtime/, src/backend/build.ts, src/backend/build.test.ts, src/backend/regen.ts, src/backend/regen.test.ts, trial/accept-regen.mjs, targets/booking/custom-python/, targets/orders/custom-python/, targets/projects/custom-python/, targets/inventory/custom-python/
 
 Builds spec.md § Story 4 and § Story 5, with the custom file API of spec.md § Interfaces. Blocked by 02 because

@@ -6,7 +6,7 @@ Blocked by: —
 Test first: yes
 Level: 3
 Builder: backend
-Acceptance: npm run build --silent && node --test plans/python-backend/acceptance/story_1_generate_a_python_backend_with_one_flag.test.mjs plans/python-backend/acceptance/story_2_the_python_app_keeps_the_http_contract.test.mjs
+Acceptance: npm run build --silent && node --test plans/python-backend/acceptance/story_2_the_python_app_keeps_the_http_contract.test.mjs
 Touches: src/backend/build.ts, src/backend/build.test.ts, src/backend/python/, python-runtime/, src/backend/layout.ts, src/backend/layout.test.ts, src/fixtures/python-kitchen.spec.json, trial/accept-backend.mjs, src/accept-backend.test.ts
 
 Builds spec.md § Story 1 and § Story 2 for specs without hooks or actions, with the layout, pins and decisions in
