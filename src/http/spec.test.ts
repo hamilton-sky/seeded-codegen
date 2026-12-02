@@ -275,6 +275,13 @@ test("values holds 1 to 50 distinct, non-blank strings; any other shape is a mes
   only(withField({ name: "kind", type: "string", values: ["talk", "workshop", "talk"] }), "Event.kind", "values[2]", '"talk"', "twice");
 });
 
+test("a value with leading, trailing or repeated whitespace is refused, naming the field and the entry", () => {
+  for (const bad of [" talk", "talk ", "a  b", "a\tb"]) {
+    only(withField({ name: "kind", type: "string", values: ["workshop", bad] }), "Event.kind", "values[1]", JSON.stringify(bad), "whitespace");
+  }
+  assert.deepEqual(validateHouseSpec(withField({ name: "kind", type: "string", values: ["a b", "talk"] })), []);
+});
+
 test("a default must be one of the values", () => {
   only(withField({ name: "kind", type: "string", values: ["talk", "workshop"], default: "party" }), "Event.kind", '"party"', "talk, workshop");
 });

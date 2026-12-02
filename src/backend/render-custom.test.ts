@@ -75,7 +75,8 @@ test("every hook and an action: typed per the interfaces, each with a comment", 
   for (const name of ["afterCreate", "afterUpdate"]) {
     const at = text.indexOf(`export async function ${name}(`);
     const comment = text.slice(text.lastIndexOf("/**", at), at);
-    assert.match(comment, /not undo/i, `${name}'s comment says an error does not undo the write`);
+    assert.match(comment, /undoes the (insert|write)/i, `${name}'s comment says an error undoes the write (the hook and the write share one transaction)`);
+    assert.doesNotMatch(comment, /not undo/i, `${name}'s comment no longer says an error leaves the write`);
   }
 });
 
