@@ -4,6 +4,7 @@
 import type { ZodType } from "zod";
 import type { ResourceApi } from "./api.ts";
 import { routeUrl } from "./router.ts";
+import type { PageStore } from "./store.ts";
 
 /**
  * How a field is edited: text (email: an email input; date: a date input), a TextArea, a number, a Checkbox, a select
@@ -58,6 +59,8 @@ export type ResourceConfig = {
   createSchema: ZodType;
   editSchema: ZodType | null;
   api: ResourceApi<Row, Body, Body>;
+  /** The pages' UI state (filters, selection, the new-row draft): a store the page file makes, never sent anywhere. */
+  store: PageStore;
 };
 
 /** How a row is named on other pages: its display field when set and not blank, else its id. */

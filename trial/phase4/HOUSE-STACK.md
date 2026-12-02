@@ -54,6 +54,11 @@ The judge works in your app folder. It changes nothing in it.
   It is not on the npm registry. Install it from the tarball the run has already put in your app folder,
   `vendor/panel-frame-ui-0.2.5-2bf131c.tgz`, exactly as the `package.json` below does. Import its styles
   once: `import "panel-frame-ui/styles.css";`.
+- **TanStack Query** (`@tanstack/react-query`) for server state: every read from and change to the API goes
+  through one `QueryClient`, so pages share a cache, refetch what a change made stale and can update
+  optimistically.
+- **Zustand** (`zustand`) for UI state the server never sees, such as ticked rows, filter drafts and a form
+  left half done: a small store per page, not one global store.
 
 ## package.json
 
@@ -74,12 +79,14 @@ You may add packages, but do not swap these out.
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.1",
+    "@tanstack/react-query": "5.108.4",
     "drizzle-orm": "0.45.4",
     "express": "5.3.0",
     "panel-frame-ui": "file:vendor/panel-frame-ui-0.2.5-2bf131c.tgz",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "zustand": "5.1.0"
   },
   "devDependencies": {
     "@types/express": "5.0.6",
