@@ -1,4 +1,4 @@
-// CLI: node dist/backend/build.js <spec.json> <outDir> [--ui <name>] [--force]
+// CLI: node dist/backend/build.js <spec.json> <outDir> [--ui <name>] [--backend typescript|python] [--force]
 // Validates the spec (printing model-readable errors and exiting 2 if invalid), renders the house-stack app,
 // then gates it in the app folder: npm install, drizzle-kit generate, strict tsc and the generated tests.
 // With --ui it also checks the name and the vendored panel-frame-ui tarball, renders the UI over the backend,
@@ -9,8 +9,11 @@
 // would lose a hand edit, or that cannot be made safely, prints one "- " line per path and exits 4, writing nothing.
 // If applying the plan stops halfway (a file changed after planning), it also exits 4, and the "- " line says how
 // many files were already written or deleted and that running the same command again finishes the generation.
+// With --backend python it renders the Python app (src/backend/python/render.ts) instead, writes it through the same
+// plan, and gates it with Python: a venv made with CODEGEN_PYTHON (default python3.13), the pinned requirements,
+// Alembic, ruff, mypy (strict) and the generated pytest tests. --backend typescript, or none, is today's code path.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { buildApiModel } from "../http/generate";
@@ -18,30 +21,43 @@ import { type ApiSpec, type Check, validateHouseSpec } from "../http/spec";
 import { renderWeb, uiNameErrors, uiSpecErrors } from "../web/render";
 import { type Issue, validateWorkflows } from "../web/stepper-tools";
 import { PFU_TARBALL_NAME, readPfuTarball, REPO_PFU_TARBALL } from "../web/vendor";
+import { renderPythonBackend } from "./python/render";
 import { renderBackend } from "./render";
 import { renderCustomStubs } from "./render-custom";
 import { applyRegen, type Content, planRegen } from "./regen";
 
-/** <spec.json> <outDir>, then --ui <name> and --force at most once each, in any order; null when not that. */
-function parseArgs(argv: string[]): { specPath: string; outArg: string; ui?: string; force: boolean } | null {
+type Backend = "typescript" | "python";
+
+/**
+ * <spec.json> <outDir>, then --ui <name>, --backend typescript|python and --force at most once each, in any order;
+ * null when not that.
+ */
+function parseArgs(argv: string[]): { specPath: string; outArg: string; ui?: string; backend?: Backend; force: boolean } | null {
   const [specPath, outArg, ...rest] = argv;
   if (!specPath || !outArg || specPath.startsWith("--") || outArg.startsWith("--")) return null;
   let ui: string | undefined;
+  let backend: Backend | undefined;
   let force = false;
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === "--force" && !force) force = true;
     else if (rest[i] === "--ui" && ui === undefined && i + 1 < rest.length) ui = rest[++i]!;
+    else if (rest[i] === "--backend" && backend === undefined && (rest[i + 1] === "typescript" || rest[i + 1] === "python")) backend = rest[++i] as Backend;
     else return null;
   }
-  return { specPath, outArg, ui, force };
+  return { specPath, outArg, ui, backend, force };
 }
 
 const args = parseArgs(process.argv.slice(2));
 if (!args) {
-  console.error("usage: build <spec.json> <outDir> [--ui <name>] [--force]");
+  console.error("usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript|python] [--force]");
   process.exit(1);
 }
 const { specPath, outArg, ui, force } = args;
+const python = args.backend === "python";
+if (python && ui !== undefined) {
+  console.error("--backend python does not take --ui yet: build the UI with --backend typescript, or leave --ui out.");
+  process.exit(1);
+}
 if (ui !== undefined) {
   const errors = uiNameErrors(ui);
   if (errors.length) {
@@ -76,6 +92,7 @@ function shapeErrors(value: unknown): string[] {
 /** The backend's files, with the UI's merged over them when --ui is given. */
 function render(spec: ApiSpec): Map<string, string> {
   const model = buildApiModel(spec);
+  if (python) return renderPythonBackend(model);
   const files = renderBackend(model);
   if (ui !== undefined) for (const [path, text] of renderWeb(model, ui, spec.checks)) files.set(path, text);
   return files;
@@ -99,9 +116,14 @@ try {
       process.exit(2);
     }
   }
+  const custom = model.resources.filter((r) => (r.hooks?.length ?? 0) > 0 || (r.actions?.length ?? 0) > 0);
+  if (python && custom.length) {
+    console.error(`--backend python does not support hooks or actions yet (${custom.map((r) => r.name).join(", ")} declare${custom.length === 1 ? "s" : ""} them): build with --backend typescript.`);
+    process.exit(1);
+  }
   resourceCount = model.resources.length;
   files = render(spec);
-  stubs = renderCustomStubs(model);
+  stubs = python ? new Map() : renderCustomStubs(model);
 } catch (e) {
   // A spec the schema allows but the generator cannot turn into code (e.g. two paths giving one table name).
   console.log(`- ${(e as Error).message}`);
@@ -194,6 +216,11 @@ function writeAndGate(): void {
     }
   }
 
+  if (python) {
+    pythonGate(gate);
+    console.log(`ok: ${resourceCount} resources, Python backend, ruff and strict mypy clean, generated tests passed -> ${outDir}`);
+    return;
+  }
   gate("npm install", "npm", ["install", "--no-audit", "--no-fund"]);
   gate("drizzle-kit", "npm", ["run", "db:generate"]);
   gate("tsc", join(outDir, "node_modules", ".bin", "tsc"), ["-p", "tsconfig.json"]);
@@ -205,6 +232,55 @@ function writeAndGate(): void {
   gate("generated tests", process.execPath, ["--test", "test/**/*.test.ts"], testEnv);
   if (ui !== undefined) console.log(`ok: ${resourceCount} resources, UI "${ui}" built, strict tsc clean (server and web), generated tests passed -> ${outDir}`);
   else console.log(`ok: ${resourceCount} resources, strict tsc clean, generated tests passed -> ${outDir}`);
+}
+
+/**
+ * The Python app's gate (spec.md § Story 3), each step named in GATE FAILED: the app's .venv (reused when it is a
+ * Python 3.13 one, else made with CODEGEN_PYTHON, which must be 3.13), the pinned requirements, Alembic on a scratch
+ * database (to head, then `alembic check`, and a new autogenerated revision only when the schema changed), ruff,
+ * mypy (strict, as pyproject.toml says) and pytest.
+ */
+function pythonGate(gate: (step: string, command: string, args: string[], env?: NodeJS.ProcessEnv) => void): void {
+  const fail = (step: string, message: string): never => {
+    console.error(`GATE FAILED (${step}):\n${message}`);
+    process.exit(3);
+  };
+  const { SQLITE_PATH: _db, ...base } = process.env; // the gate never touches the person's database
+  const env: NodeJS.ProcessEnv = { ...base, PYTHONDONTWRITEBYTECODE: "1", PIP_DISABLE_PIP_VERSION_CHECK: "1" };
+  /** "3.13" for an interpreter that runs, else why it does not. */
+  const version = (interpreter: string): { version: string } | { error: string } => {
+    const r = spawnSync(interpreter, ["-c", "import sys; print('%d.%d' % sys.version_info[:2])"], { cwd: outDir, env, encoding: "utf8" });
+    if (r.error || r.status !== 0) return { error: r.error ? r.error.message : `${r.stdout ?? ""}${r.stderr ?? ""}`.trim() || `exit ${r.status ?? r.signal}` };
+    return { version: r.stdout.trim() };
+  };
+  const venvPython = join(outDir, ".venv", "bin", "python");
+  const existing = existsSync(venvPython) ? version(venvPython) : undefined;
+  if (!(existing && "version" in existing && existing.version === "3.13")) {
+    const interpreter = process.env.CODEGEN_PYTHON || "python3.13";
+    const found = version(interpreter);
+    if ("error" in found) fail("python venv", `could not run ${interpreter} (CODEGEN_PYTHON, default python3.13): ${found.error}\nThe gate needs Python 3.13: install it, or set CODEGEN_PYTHON to a Python 3.13 interpreter.`);
+    else if (found.version !== "3.13") fail("python venv", `${interpreter} (CODEGEN_PYTHON, default python3.13) is Python ${found.version}; the gate needs Python 3.13: set CODEGEN_PYTHON to a Python 3.13 interpreter.`);
+    gate("python venv", interpreter, ["-m", "venv", "--clear", ".venv"], env);
+  }
+  gate("pip install", venvPython, ["-m", "pip", "install", "--no-input", "-q", "-r", "requirements.txt"], env);
+
+  // Alembic on a scratch database, never the app's: bring it to head, then a new revision only when the spec changed.
+  const scratch = mkdtempSync(join(tmpdir(), "build-alembic-"));
+  process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
+  const alembicEnv = { ...env, SQLITE_PATH: join(scratch, "scratch.sqlite") };
+  const alembic = (...a: string[]) => gate("alembic", venvPython, ["-m", "alembic", ...a], alembicEnv);
+  alembic("upgrade", "head");
+  const check = spawnSync(venvPython, ["-m", "alembic", "check"], { cwd: outDir, env: alembicEnv, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  if (check.error || check.status !== 0) {
+    const output = `${check.error ? `${check.error.message}\n` : ""}${check.stdout ?? ""}${check.stderr ?? ""}`;
+    if (!output.includes("New upgrade operations detected")) fail("alembic", output);
+    alembic("revision", "--autogenerate", "-m", "schema");
+    alembic("upgrade", "head");
+    alembic("check");
+  }
+  gate("ruff", venvPython, ["-m", "ruff", "check", "."], env);
+  gate("mypy", venvPython, ["-m", "mypy"], env);
+  gate("pytest", venvPython, ["-m", "pytest", "-q"], env);
 }
 
 if (checks.length) {

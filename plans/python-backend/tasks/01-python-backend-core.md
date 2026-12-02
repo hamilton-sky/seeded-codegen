@@ -1,7 +1,7 @@
 # Generate a FastAPI + Pydantic + SQLAlchemy + Alembic app with `--backend python`, and gate it
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -114,3 +114,116 @@ needs the network (pip install) and python3.13
 - map.md § Decisions so far (SQLite, FastAPI and Alembic facts, with sources)
 
 ## Answer
+
+Work started at `08d72408829d23849524ec1877090582e7c0cc98`.
+
+**Built**
+
+- `src/backend/python/` (new): `names.ts`, `render-pydantic.ts`, `render-sqlalchemy.ts`, `render-fastapi.ts`,
+  `render-pytest.ts`, `render.ts` (`renderPythonBackend(model)`), each with a `*.test.ts` beside it (offline text
+  tests per rule and route, plus determinism).
+- `python-runtime/server/` (new): `main.py`, `db.py`, `http.py`, `listing.py`. `render.ts` copies them as they are
+  and skips `python-runtime/optional/`, which does not exist yet (tickets 03 and 04).
+- `src/backend/build.ts`: `--backend typescript|python`, the Python gate, and the `ok:` line naming Python.
+  `src/backend/build.test.ts`: the new `USAGE` line plus 7 tests.
+- `src/backend/layout.ts` and `layout.test.ts`: `*_custom.py` counts as custom; the Python tool output is ignored;
+  the stray line for a `.py` file now says `*_custom.py`; every other line keeps its text.
+- `src/fixtures/python-kitchen.spec.json` (new): 4 resources covering every field type and option, both ref kinds,
+  `nestedList`, filters of each type, a case-insensitive sort, `paginate`, a counter, and the resource `Class` with
+  fields `from`, `json`, `import` and `schema`.
+- `trial/accept-backend.mjs`: `--backend`; the `backend` key in `target.json`; `out/accept-backend-python/`;
+  `custom-python/`. `src/accept-backend.test.ts` (new) tests these offline against a recording stand-in `build.js`.
+
+**Proof** (the check block, run fresh after the last code change)
+
+- Unit tests: `npm run build --silent && node --test "dist/**/*.test.js"` printed `# tests 581`, `# pass 581`,
+  `# fail 0`, exit 0. `git diff --stat 08d7240 -- src/render-golden.test.ts src/render-golden.test.json` is empty.
+- `node dist/backend/build.js examples/http/todos.spec.json out/check-py-01-bad --backend ruby` printed
+  `usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript|python] [--force]` and exited 1.
+- The kitchen fixture printed `ok: 4 resources, Python backend, ruff and strict mypy clean, generated tests passed
+  -> .../out/check-py-01` (exit 0). Todos printed `ok: 1 resources, Python backend, ...` (exit 0).
+- `node trial/accept-backend.mjs --backend python todo books contacts inventory blog` printed blog 5/0, books 6/0,
+  contacts 5/0, inventory 5/0, todo 6/0, then `27 passed, 0 failed`, exit 0. The layout check passed for each.
+- The acceptance files, run as a progress check (not changed):
+  - story_2: `# pass 17`, `# fail 0`.
+  - story_1: 13 pass. The 3 that fail are the ruff, mypy and pytest gate-failure tests. They build a spec with
+    hooks, which this ticket refuses with exit 1 (ticket 03).
+  - edge_cases: 19 pass, and every row marked 01 is among them. The 8 that fail are rows marked 03 and 04.
+  - story_3: 6 pass. The one that fails is the docstring-set test, which needs ticket 02's per-resource tests.
+
+**Decisions**
+
+- **Test first, done late.** I wrote the renderers and the runtime before the tests. Before committing the tests,
+  I moved that code out of the tree. Then I wrote the tests from spec.md and committed them alone (`2a62703`).
+  `tsc` failed with `Cannot find module './render…'`, and the build, layout and accept-backend tests failed 13 of
+  46. After that I put the code back. It was moved aside, not deleted and rewritten. After the commit I fixed one
+  mistake in a test: wrong expected indentation in render-fastapi.test.ts. The check is no weaker.
+- **Validation is the model's own `model_validator(mode="before")`.** It runs straight-line rules per field, in
+  zod's order, and raises `PydanticCustomError` with the exact message. The primitives live in `server/http.py`
+  (`rule`, `is_number`, `is_safe_integer`, `js_length`, `js_blank`, `is_email`, `is_date`), as `validate()` lives
+  in the TypeScript app's `http.ts`.
+- **JSON numbers are read as JavaScript reads them** (`parse_int`/`parse_float`). A value is a double; a whole one
+  within ±2^53 becomes an `int`. That makes `1.0`/`1e2` the integers 1 and 100, makes a 400-digit literal infinite
+  (`must be a number`), and keeps the TypeScript answers for oversized literals. I measured the TypeScript app:
+  zod's `.int()` is `Number.isSafeInteger`, so `1.23e29` and `9007199254740993` give `must be an integer`, while
+  the counter's input check is `Number.isInteger`, so they give 409.
+- **The body is read before routing**, by an ASGI middleware (`BodyReader`), as `express.json()` reads it. So
+  `POST /` with bad JSON or bad gzip is 400 rather than 404, which the ported file-level tests need. It handles
+  only `application/json` (any case), a 102400-byte limit before and after inflating, gzip and deflate (anything
+  else is 415), charsets that are not `utf-*` (415), BOM stripping, an empty body as `{}`, and refusing
+  NaN/Infinity. It drops one trailing slash, as Express does.
+- **An id is decoded from `raw_path` the way `decodeURIComponent` decodes it** (`path_id`). A bad escape is 400
+  `the URL is not valid`; NUL is the resource's 404.
+- **Lone surrogates are refused in the body reader** with 400 `a text value holds a character the database cannot
+  store`, as spec.md's row asks. The TypeScript app does not do this: it stores U+FFFD (measured).
+- **Migrations run on one connection inside the lock** (`migration_connection`), with foreign keys off while they
+  run and `PRAGMA foreign_key_check` before commit. The point is that a batch rebuild of a parent table cannot
+  cascade-delete child rows. `env.py` uses the same function from the command line. I checked by hand that data
+  survives a restart on a `SQLITE_PATH` file: a team and a player were still there after a restart.
+- **Imports are module-qualified** (`team_model.Team`, `team_table.teams`) so a resource name can never clash with
+  an imported name. Model files import only modules. `attrName` adds a trailing `_` after Python keywords,
+  BaseModel's public attributes, and the names used in annotations (`str`, `datetime`, …).
+- **Ruff 0.17's default rule set is wide** (it includes isort, PYI, PLR, BLE, B and others). I did not configure
+  it; the generated code meets it. Import names follow isort's order-by-type (`importNames`).
+- **GET routes also answer HEAD**, as Express does. `create_app` turns off the docs routes and
+  `redirect_slashes`.
+- **A spec with hooks or actions under `--backend python` exits 1** with `--backend python does not support hooks
+  or actions yet (...)`. `--backend python --ui` also exits 1 with a "not yet" message. Both write nothing.
+
+**Express behaviour the edge-case table missed, and what the Python app does**
+
+- Trailing slash: Express ignores it. Matched, by dropping it in the middleware.
+- HEAD on a GET route: Express answers 200. Matched.
+- Not matched:
+  - Express routes case-insensitively (`GET /TEAMS` is the list); the Python app answers 404.
+  - `OPTIONS /teams`: Express answers 200 `GET, HEAD, POST`; the Python app answers 404.
+  - `GET /teams/a%2Fb`: Express answers `Team not found`; the Python app answers `not found`. Both are 404.
+  - JSON nested 5000 to 50000 deep: Express answers `name must be a string`; the Python app answers 400 `the body
+    is not valid JSON` (RecursionError).
+  - `content-encoding: br`: Express decodes it; the Python app answers 415.
+  - A body with both a duplicate unique value and a missing ref: Postgres answers 409 first; the Python app
+    answers 400 first, because the ticket says refs are checked before the write.
+
+**Shortcuts taken**
+
+- `whole()` and the number rules assume values from the body reader (ints within ±2^53, or floats). A hook could
+  call `model_validate` with a huge Python `int`. That still fails as `must be an integer`, but a counter delta
+  given as an `int` above 2^63 would overflow SQLite's bind. This only matters once ticket 03 lets hooks call the
+  rules.
+- `caseInsensitive` sorts with SQLite's ASCII-only `lower()`, the risk spec.md names. No Unicode `lower` is
+  registered. It is worth adding if a target sorts non-ASCII text.
+- The Express differences listed above are not matched.
+
+**For later tickets**
+
+- 02: add the per-resource tests in `render-pytest.ts`. `pyTest(title, fixtures, body, used)` gives a test with
+  its docstring and a unique name. The fixtures are `client` (TestClient, `raise_server_exceptions=False`) and
+  `db` (`with db.transaction() as conn`). Every table is emptied before each test.
+- 03:
+  - Remove the hooks/actions refusal in `build.ts`. Pass `renderPythonCustomStubs` instead of the empty stub map.
+  - Put `hooks.py` in `python-runtime/optional/`. `render.ts` skips `optional/` today.
+  - Routers take everything inside one `with db.transaction() as conn:`. `ctx.db` should be that `conn`.
+  - `planRegen`'s custom rule (`regen.ts` `isCustom`) still knows only `*.custom.ts`.
+- 04: `--backend python --ui` exits 1 in `build.ts` today; `renderPythonBackend` takes no options yet.
+- The Python gate runs `pip install` against PyPI. `--backend python` needs the network the first time, and
+  again for any new `.venv`.

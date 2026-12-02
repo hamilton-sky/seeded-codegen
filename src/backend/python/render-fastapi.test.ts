@@ -72,7 +72,7 @@ test("PUT clears the optional fields left out, keeping an immutable one; PATCH c
   assert.ok(put.indexOf("current = load(conn, row_id)") < put.indexOf("validate("), "an unknown id is 404 before the body is checked");
   const patch = team.slice(team.indexOf("def update_row("), team.indexOf("def delete_row("));
   assert.ok(patch.includes("validate(team_model.UpdateTeam, request).model_dump(by_alias=True, exclude_unset=True)"));
-  assert.ok(patch.includes("if not values:\n            return JSONResponse(answer(current))"));
+  assert.ok(patch.includes("            if not values:\n                return JSONResponse(answer(current))"));
 });
 
 test("restrict children are checked before a delete (409); DELETE answers 204 with no body", () => {

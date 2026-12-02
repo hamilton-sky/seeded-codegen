@@ -4,11 +4,12 @@
 //
 // A file is fine when it is:
 // - generated: listed in the manifest, with the same sha256 on disk (a hand edit to it is a problem);
-// - custom: any *.custom.ts (the person's code, written once as a stub and never overwritten);
+// - custom: any *.custom.ts or *_custom.py (the person's code, written once as a stub and never overwritten);
 // - kept: listed in .codegen-keep (a file the person says is theirs);
 // - the manifest or .codegen-keep itself;
 // - tool output under an ignored folder or name: node_modules/, dist/, drizzle/ (drizzle-kit owns it), .git/,
-//   package-lock.json (npm writes it) and *.tsbuildinfo.
+//   package-lock.json (npm writes it) and *.tsbuildinfo; for a Python app .venv/, migrations/versions/ (Alembic owns
+//   it), .mypy_cache/, .ruff_cache/, .pytest_cache/, and __pycache__/ and *.pyc at any depth.
 // Anything else is a stray file, and a manifest-listed file missing from disk is a problem too.
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
@@ -19,7 +20,9 @@ export const MANIFEST = MANIFEST_FILE;
 export const KEEP = KEEP_FILE;
 
 /** Top-level folders tools write into; nothing under them is checked. */
-const IGNORED_DIRS = new Set(["node_modules", "dist", "drizzle", ".git"]);
+const IGNORED_DIRS = new Set(["node_modules", "dist", "drizzle", ".git", ".venv", ".mypy_cache", ".ruff_cache", ".pytest_cache"]);
+/** Folders below the top level that a tool owns: Alembic writes the revisions of a Python app. */
+const IGNORED_PATHS = new Set(["migrations/versions"]);
 /** Top-level files tools write. */
 const IGNORED_FILES = new Set(["package-lock.json"]);
 
@@ -30,7 +33,7 @@ export type LayoutProblem =
   | { kind: "missing"; path: string }
   | { kind: "stray"; path: string };
 
-const isCustom = (path: string): boolean => path.endsWith(".custom.ts");
+const isCustom = (path: string): boolean => path.endsWith(".custom.ts") || path.endsWith("_custom.py");
 
 /** Every file under appDir as an app-relative path with `/` separators, skipping the ignored folders and files. */
 export function listAppFiles(appDir: string): string[] {
@@ -43,10 +46,11 @@ export function listAppFiles(appDir: string): string[] {
       const st = lstatSync(full);
       if (st.isDirectory()) {
         if (top && IGNORED_DIRS.has(name)) continue;
+        if (IGNORED_PATHS.has(rel) || name === "__pycache__") continue;
         walk(full);
       } else {
         if (top && IGNORED_FILES.has(name)) continue;
-        if (name.endsWith(".tsbuildinfo")) continue;
+        if (name.endsWith(".tsbuildinfo") || name.endsWith(".pyc")) continue;
         out.push(rel);
       }
     }
@@ -91,7 +95,9 @@ export function describe(problem: LayoutProblem): string {
       return `- ${problem.path} is a generated file and was edited by hand. Change the spec instead, move the code to a *.custom.ts file, or list the path in ${KEEP} to own it.`;
     case "missing":
       return `- ${problem.path} is a generated file and is missing. Generate again to restore it.`;
-    case "stray":
-      return `- ${problem.path} is not generated, not a *.custom.ts file and not in ${KEEP}. Remove it, rename it to *.custom.ts, or list it in ${KEEP}.`;
+    case "stray": {
+      const custom = problem.path.endsWith(".py") ? "*_custom.py" : "*.custom.ts";
+      return `- ${problem.path} is not generated, not a ${custom} file and not in ${KEEP}. Remove it, rename it to ${custom}, or list it in ${KEEP}.`;
+    }
   }
 }

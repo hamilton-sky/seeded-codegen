@@ -3,3 +3,5 @@
 Things a fresh worker would otherwise waste time rediscovering: a command that works, a
 trap, a quirk of the environment. Append one or two lines, newest last, tagged with your
 ticket number. Never edit or delete another line. Keep it short; a human prunes it.
+- (01) Ruff 0.17.6's *default* rule set is wide (isort, PYI041, PLR0124, BLE001, B, …): run `.venv/bin/python -m ruff check --no-cache .` on a rendered app early. A quick loop needs no gate: render with `renderPythonBackend` into a scratch folder, symlink a ready venv as `.venv`, and run ruff, mypy and pytest there.
+- (01) Do not `pkill -f server.main` while an accept runner is going: every generated Python app runs as `.venv/bin/python -m server.main`.
