@@ -10,7 +10,7 @@ import { buildApiModel } from "../model/api-model";
 import { SPEC_FEATURES, type SpecFeature } from "../model/features";
 import type { ApiSpec } from "../http/spec";
 import { checkLayout, describe, listAppFiles } from "./layout";
-import { parseArgs } from "./pipeline";
+import { type BuildArgs, parseArgs, validate } from "./pipeline";
 import { PYTHON_FEATURES } from "./python/render";
 import { applyRegen, manifestText, planRegen, readManifest } from "./regen";
 import { type BackendTarget, capabilityErrors } from "./target";
@@ -189,6 +189,32 @@ test("capabilityErrors names the missing features, the target's label and the fi
   ]);
   assert.deepEqual(capabilityErrors(hooked, bare, { ui: false }, TARGETS), []);
   for (const t of TARGETS) assert.deepEqual(capabilityErrors(model, t, { ui: true }, TARGETS), [], t.id);
+});
+
+test("both targets host the UI: each has a webHost, and supports ui exactly when it has one", () => {
+  for (const t of TARGETS) {
+    assert.equal(typeof t.webHost?.compose, "function", `${t.id} has a webHost`);
+    assert.equal(t.supports.has("ui"), t.webHost !== undefined, `${t.id}: ui exactly when there is a webHost`);
+  }
+});
+
+test("--ui with a target that has no webHost fails validate with exit 2 and one line naming ui, its label and typescript", () => {
+  const cobol = standIn();
+  assert.equal(cobol.webHost, undefined);
+  const spec = { resources: [{ name: "Note", path: "notes", fields: [{ name: "title", type: "string" }], refs: [], filters: [], counters: [], operations: ["create", "list", "get", "update", "delete"] }] };
+  const args: BuildArgs = { specPath: "spec.json", outDir: resolve("out"), ui: undefined, target: TYPESCRIPT_TARGET, force: false };
+  const refused = validate(spec, { ...args, ui: "app", target: cobol }, [TYPESCRIPT_TARGET, cobol]);
+  assert.ok(!refused.ok, JSON.stringify(refused));
+  assert.equal(refused.exit, 2);
+  assert.deepEqual(refused.stderr, []);
+  assert.equal(refused.stdout.length, 1, JSON.stringify(refused.stdout));
+  const line = refused.stdout[0]!;
+  assert.ok(line.startsWith("- "), line);
+  for (const word of [/\bui\b/, /\bCOBOL\b/, /--backend typescript\b/]) assert.match(line, word);
+  assert.equal(line, "- The COBOL backend does not render ui yet (it renders aggregates, auth, computed, jobs, owner, permissions, readOnly, stateMachine, webhooks and whileParent): build this spec with --backend typescript, or take that out of the spec.");
+  // Without --ui the stand-in renders the spec; TypeScript and Python take it with --ui.
+  assert.equal(validate(spec, { ...args, target: cobol }, [TYPESCRIPT_TARGET, cobol]).ok, true);
+  for (const t of TARGETS) assert.equal(validate(spec, { ...args, ui: "app", target: t }).ok, true, t.id);
 });
 
 /** The relative require() targets of a compiled module, as absolute .js paths. */
