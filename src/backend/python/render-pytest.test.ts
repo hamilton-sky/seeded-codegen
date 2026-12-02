@@ -29,17 +29,39 @@ const FILE_LEVEL = [
   "every table exists and starts empty",
 ];
 
-for (const path of ["src/fixtures/python-kitchen.spec.json", "examples/http/todos.spec.json", "examples/http/blog.spec.json"]) {
-  test(`${path}: the file-level tests of test/app.test.ts, each docstring its TypeScript title word for word`, () => {
+const PARITY = [
+  "src/fixtures/python-kitchen.spec.json",
+  "examples/http/blog.spec.json",
+  "examples/http/books.spec.json",
+  "examples/http/contacts.spec.json",
+  "examples/http/inventory.spec.json",
+  "examples/http/todos.spec.json",
+];
+
+for (const path of PARITY) {
+  test(`${path}: tests/test_app.py has one test per test of test/app.test.ts, each docstring its TypeScript title word for word`, () => {
     const m = load(path);
     const py = renderPytest(m);
     const docs = docstrings(py);
-    assert.deepEqual(docs, FILE_LEVEL);
-    const ts = new Set(titles(renderTests(m)));
-    for (const d of docs) assert.ok(ts.has(d), `"${d}" is a title of the TypeScript app's test/app.test.ts`);
+    const ts = titles(renderTests(m));
+    assert.ok(ts.length > FILE_LEVEL.length, "the TypeScript app has per-resource tests");
+    assert.deepEqual([...docs].sort(), [...ts].sort(), "the docstrings are the TypeScript titles, as a multiset");
+    for (const t of FILE_LEVEL) assert.ok(docs.includes(t), t);
     assert.equal(new Set(py.match(/^def (test_[a-z0-9_]+)/gm)).size, docs.length, "every test function has its own name");
+    assert.equal((py.match(/^def test_/gm) ?? []).length, docs.length, "every test function has a docstring");
   });
 }
+
+test("the sample values follow render-tests.ts: dates in declaration order, unique values per call, within the counter's range", () => {
+  const py = renderPytest(load("src/fixtures/python-kitchen.spec.json"));
+  assert.ok(py.includes('"born": (datetime.date(2030, 1, 1) + datetime.timedelta(days=n * 1 + 0)).isoformat()'), "date i of row n is 2030-01-01 + n*K + i");
+  assert.ok(py.includes('"email": "user" + str(n) + "@example.com"'), "a unique email per call");
+  assert.ok(py.includes('"position": "forward"'), "a values field takes its default");
+  assert.ok(py.includes('"goals": 1'), "a counter field starts at 1 inside its floor 0 and ceiling 50");
+  assert.ok(py.includes('"teamId": shared_team(client)["id"]'), "a ref names the test's shared parent");
+  const inventory = renderPytest(load("examples/http/inventory.spec.json"));
+  assert.ok(inventory.includes('"sku": "sku-" + str(n)'), "a unique string differs per call");
+});
 
 test("the fixtures: one migrated in-memory database, the app through TestClient, every table emptied before each test", () => {
   const m = load("src/fixtures/python-kitchen.spec.json");
