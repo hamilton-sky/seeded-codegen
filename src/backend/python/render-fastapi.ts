@@ -61,7 +61,8 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const wpDelete = whileParentRefs(r, "delete");
   // An action with a rule on its way (whileParent, aggregates) is written out here, not through action_route.
   const richActions = wpUpdate.length > 0 || aggs.length > 0;
-  const uses: { today?: boolean } = {};
+  // What a where in this router needs imported: datetime, when a where compares with "today".
+  const needs: { today?: boolean } = {};
 
   const http = new Set<string>();
   const listing = new Set<string>();
@@ -164,7 +165,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       const child = model.resources.find((x) => x.name === a.child)!;
       if (child !== r) others.set(child.name, child);
       const key = col(child, a.ref);
-      const conds = [`${key}.in_(ids)`, ...pyWhere(a.where, child, (name) => col(child, name), uses)];
+      const conds = [`${key}.in_(ids)`, ...pyWhere(a.where, child, (name) => col(child, name), needs)];
       const value =
         a.op === "count" ? "sa.func.count()" : a.op === "sum" ? `sa.func.coalesce(sa.func.sum(${col(child, a.field!)}), 0)` : `sa.func.${a.op}(${col(child, a.field!)})`;
       const query = `sa.select(${key}, ${value}).where(${conds.join(", ")}).group_by(${key})`;
@@ -202,7 +203,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     const countLine = (g: (typeof transitions)[number]["guards"][number], rowId: string): string => {
       const child = model.resources.find((x) => x.name === g.child)!;
       if (child !== r) others.set(child.name, child);
-      const conds = [`${col(child, g.field)} == ${rowId}`, ...pyWhere(g.where, child, (name) => col(child, name), uses)];
+      const conds = [`${col(child, g.field)} == ${rowId}`, ...pyWhere(g.where, child, (name) => col(child, name), needs)];
       return `count = conn.execute(sa.select(sa.func.count()).select_from(${tableRef(child)}).where(${conds.join(", ")})).scalar_one()`;
     };
     const bounds = (g: (typeof transitions)[number]["guards"][number]): string =>
@@ -503,7 +504,8 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     );
   }
 
-  const uses2 = [r, ...others.values()].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : moduleName(a) > moduleName(b) ? 1 : 0));
+  // The resources whose model and table modules the router imports, in module order.
+  const modules = [r, ...others.values()].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : moduleName(a) > moduleName(b) ? 1 : 0));
   const modelUses = new Set<ModelResource>([r, ...nested.map((n) => n.child)]);
   const out: string[] = [
     HEADER,
@@ -511,7 +513,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     `${T} rows at /${r.path}: only the operations the spec declares.`,
     `"""`,
     ``,
-    ...(uses.today ? [`import datetime`] : []),
+    ...(needs.today ? [`import datetime`] : []),
     `import typing`,
     ``,
     `import sqlalchemy as sa`,
@@ -524,8 +526,8 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     `from server.http import ${importNames(http)}`,
   ];
   if (listing.size) out.push(`from server.listing import ${importNames(listing)}`);
-  for (const u of uses2) if (modelUses.has(u)) out.push(`from server.models import ${moduleName(u)} as ${modelMod(u)}`);
-  for (const u of uses2) out.push(`from server.tables import ${moduleName(u)} as ${tableMod(u)}`);
+  for (const u of modules) if (modelUses.has(u)) out.push(`from server.models import ${moduleName(u)} as ${modelMod(u)}`);
+  for (const u of modules) out.push(`from server.tables import ${moduleName(u)} as ${tableMod(u)}`);
   out.push(
     ``,
     ``,

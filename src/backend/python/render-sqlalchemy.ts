@@ -1,9 +1,10 @@
 // Renders server/tables/<module>.py (one SQLAlchemy Core Table per resource) and server/tables/__init__.py (the
 // MetaData they share, with a naming convention so Alembic can match and drop named constraints). The database holds
 // the rules as the TypeScript app's drizzle schema does (src/backend/render-drizzle.ts): NOT NULL, defaults, unique,
-// foreign keys with their ON DELETE, and the min/max CHECKs named <table>_<column>_min|max.
+// foreign keys with their ON DELETE, and the min/max CHECKs named <table>_<column>_min|max. A computed column has one
+// more CHECK, <table>_<column>_computed, refusing the rows Postgres cannot work it out for.
 import type { ApiModel } from "../../http/generate";
-import { formulaSql } from "../../http/business";
+import { formulaSql, formulaType, type Formula, type SqlNumberType } from "../../http/business";
 import { columnName, moduleName, pyNum, pyStr, tableSqlName, tableVar } from "./names";
 import { HEADER } from "./render-pydantic";
 
@@ -46,12 +47,58 @@ function column(f: ModelField, model: ApiModel): string {
   return `_sa.Column(${args.join(", ")})`;
 }
 
+/** SQLite's test that a value fits the Postgres type of a formula step; numeric has no bounds to check. */
+const RANGE: Partial<Record<SqlNumberType, string>> = {
+  int4: "BETWEEN -2147483648 AND 2147483647",
+  int8: "BETWEEN -9223372036854775808 AND 9223372036854775807",
+  float8: "BETWEEN -1.7976931348623157e308 AND 1.7976931348623157e308",
+};
+
+/**
+ * The CHECK of a computed column. SQLite works out a formula where Postgres raises (a division by zero is null,
+ * integers run to 64 bits, a float overflows to infinity or underflows to 0), so the CHECK refuses the rows the
+ * TypeScript app's database refuses (business.ts formulaFails): each division's divisor is not 0 unless its numerator
+ * is null; each int4, int8 and float8 step is inside its type; a float8 product or quotient of non-zero values is not
+ * 0; the value fits the column. A step with a null side is null, and a CHECK that is null passes, as Postgres does.
+ */
+function computedCheck(f: ModelField, r: ModelResource): string {
+  const types = new Map([...r.allFields, ...r.serverFields].map((x) => [x.name, x.type]));
+  const fieldType = (name: string): string => types.get(name)!;
+  const sql = (g: Formula): string => formulaSql(g, (name) => `"${columnName(name)}"`);
+  const conditions = new Set<string>();
+  const walk = (g: Formula): void => {
+    if (g.kind === "num" || g.kind === "field") return;
+    if (g.kind === "neg") walk(g.arg);
+    if (g.kind === "op") {
+      walk(g.left);
+      walk(g.right);
+      if (g.op === "/" && !(g.right.kind === "num" && g.right.value !== 0))
+        conditions.add(g.left.kind === "num" ? `${sql(g.right)} <> 0` : `${sql(g.right)} <> 0 OR ${sql(g.left)} IS NULL`);
+    }
+    const t = formulaType(g, fieldType);
+    if (RANGE[t]) conditions.add(`${sql(g)} ${RANGE[t]}`);
+    if (t === "float8" && g.kind === "op" && (g.op === "*" || g.op === "/")) {
+      const sides = g.op === "*" ? [g.left, g.right] : [g.left];
+      if (!sides.some((x) => x.kind === "num" && x.value === 0))
+        conditions.add(`NOT (${[`${sql(g)} = 0`, ...sides.filter((x) => x.kind !== "num").map((x) => `${sql(x)} <> 0`)].join(" AND ")})`);
+    }
+  };
+  const formula = f.formula!;
+  walk(formula);
+  if (formula.kind !== "field") conditions.add(`${sql(formula)} ${RANGE[f.type === "integer" ? "int4" : "float8"]}`);
+  return [...conditions].map((c) => `(${c})`).join(" AND ");
+}
+
 export function renderSqlAlchemy(r: ModelResource, model: ApiModel): string {
   checkPythonNames(model);
   const sqlName = tableSqlName(r.path);
   const checks: string[] = [];
   // Every column: the client fields, then the server-set ones (state, readOnly, computed), as the drizzle schema has them.
   const columns = [...r.allFields, ...r.serverFields];
+  // The computed CHECKs first: Postgres works the generated columns out before it checks the row, so its error is the
+  // one the TypeScript app answers with when a row breaks both.
+  for (const f of columns.filter((x) => x.formula))
+    checks.push(`_sa.CheckConstraint(${pyStr(computedCheck(f, r))}, name=${pyStr(`${sqlName}_${columnName(f.name)}_computed`)})`);
   for (const f of columns) {
     const col = columnName(f.name);
     if (f.min !== undefined) checks.push(`_sa.CheckConstraint(${pyStr(`"${col}" >= ${pyNum(f.min)}`)}, name=${pyStr(`${sqlName}_${col}_min`)})`);

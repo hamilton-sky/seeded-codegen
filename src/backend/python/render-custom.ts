@@ -1,8 +1,8 @@
 // Renders the stub of server/<module>_custom.py for each resource that declares hooks, custom actions or transition
-// effects: the
-// hand-written half of the Python app (src/backend/render-custom.ts is the TypeScript counterpart). build.ts writes a
-// stub only when the file does not exist yet, and never again. A stub hook does nothing; a stub action answers 501,
-// so a rule nobody wrote fails visibly. Every stub passes the app's ruff and strict mypy as written.
+// effects: the hand-written half of the Python app (src/backend/render-custom.ts is the TypeScript counterpart).
+// build.ts writes a stub only when the file does not exist yet, and never again. A stub hook does nothing; a stub
+// action or effect answers 501, so a rule nobody wrote fails visibly. Every stub passes the app's ruff and strict mypy
+// as written.
 import type { ApiModel } from "../../http/generate";
 import { HOOK_NAMES, type HookName } from "../../http/spec";
 import { declaresCustom } from "../render-custom";

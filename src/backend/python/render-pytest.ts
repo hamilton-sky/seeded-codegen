@@ -4,7 +4,7 @@
 import type { ApiModel } from "../../http/generate";
 import type { Formula } from "../../http/business";
 import { declaresCustom } from "../render-custom";
-import { pathTo } from "../render-tests-rules";
+import { DATA_EXCEPTION, pathTo, unworkable } from "../render-tests-rules";
 import { columnName, moduleName, pyNum, pyStr, tableVar, testName } from "./names";
 import { HEADER, INT_MAX, INT_MIN } from "./render-pydantic";
 import { pyValue } from "./render-rules";
@@ -574,6 +574,16 @@ function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): strin
       `assert isinstance(row${key(c.name)}, int | float), row`,
       `assert abs(row${key(c.name)} - want) < 1e-9, (row${key(c.name)}, want)`,
     ]);
+    // Values the database cannot work the field out from (a division by zero, a value outside its type): 400.
+    const bad = unworkable(r, c);
+    if (bad)
+      t(`${T}: a POST whose ${c.name} cannot be worked out is 400`, [
+        `b = input_${m}(client)`,
+        ...Object.entries(bad).map(([k, v]) => `b${key(k)} = ${pyNum(v)}`),
+        `r = call(client, "POST", ${P}, b)`,
+        `assert r.status == 400, r.body`,
+        `assert r.body == {"error": ${pyStr(DATA_EXCEPTION)}}`,
+      ]);
   }
 
   // Aggregates: a row with no children has count and sum 0, min, max and avg null.

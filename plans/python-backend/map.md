@@ -111,6 +111,7 @@ venv, and from the sources linked below.
 - 02 — `tests/test_app.py` ports every per-resource, per-ref and per-counter test of render-tests.ts with the same sample values (rules copied into render-pytest.ts); helpers take `client`, db reads sit inside `db.transaction()`; no emitter or runtime fix was needed.
 - 03 — hooks and actions in Python: `server/<module>_custom.py` stubs through planRegen; routers call hooks in the request's one `db.transaction()` with `HookContext(db=conn)`; actions via `server/hooks.py` `action_route`; `*_custom.py` is custom at any depth and noted orphans are left out of ruff/mypy; targets have `custom-python/`.
 - business rules (after merging main's PR #14) — Python renders stateMachine (guards, effects, editable), readOnly, computed (SQLite stored generated column), aggregates and whileParent, as render-express does (`src/backend/python/render-rules.ts`, fixture `src/fixtures/python-rules.spec.json`); auth, owner, permissions, jobs and webhooks are refused by `renderPythonBackend` (`PYTHON_FEATURES`), exit 2 with one `- ` line; projects has no `custom-python/` any more, like its `custom/`.
+- business rules (review) — a computed column has a CHECK `<table>_<column>_computed` refusing what Postgres refuses (`business.ts` `formulaType`/`formulaFails`: division by zero, int4/int8/float8 out of range, float8 underflow), mapped by the runtime to 400 `a value is not valid for the database`; both test renderers add `<T>: a POST whose <c> cannot be worked out is 400`.
 
 ## Open questions
 

@@ -416,6 +416,9 @@ def _integrity(exc: IntegrityError, metadata: MetaData) -> tuple[int, str] | Non
                 for column in table.columns:
                     if m.group(1) in (f"{table.name}_{column.name}_min", f"{table.name}_{column.name}_max"):
                         return 400, f"{_field(column.name)} is out of range"
+                    if m.group(1) == f"{table.name}_{column.name}_computed":
+                        # A computed column Postgres could not work out: its data exception, as the TypeScript app says.
+                        return 400, "a value is not valid for the database"
         return 400, "a value is out of range"
     if code == 1299:  # SQLITE_CONSTRAINT_NOTNULL
         return 400, "a value is not valid for the database"
