@@ -11,6 +11,16 @@ test("a resource's module is its name in snake case, with a trailing _ after a P
   assert.equal(moduleName({ name: "Lambda" }), "lambda_");
 });
 
+test("a resource's module never takes a name server/tables/__init__.py binds (the submodule would replace it)", () => {
+  assert.equal(moduleName({ name: "Metadata" }), "metadata_");
+  assert.equal(moduleName({ name: "Now" }), "now_");
+  assert.equal(moduleName({ name: "NewId" }), "new_id_");
+  assert.equal(moduleName({ name: "Uuid" }), "uuid_");
+  assert.equal(moduleName({ name: "Datetime" }), "datetime_");
+  assert.equal(moduleName({ name: "Sa" }), "sa_");
+  assert.equal(moduleName({ name: "Meta" }), "meta");
+});
+
 test("a field's attribute is snake case, safe against keywords and Pydantic's own attributes", () => {
   assert.equal(attrName("title"), "title");
   assert.equal(attrName("teamId"), "team_id");

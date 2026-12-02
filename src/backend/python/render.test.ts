@@ -88,6 +88,12 @@ test("the runtime is copied from python-runtime/ as is", () => {
   for (const n of names) assert.equal(file(files, `server/${n}`), readFileSync(join(runtimeDir, "server", n), "utf8"), n);
 });
 
+test("the runtime's own tests (python-runtime/tests/) are not copied: the app's only test file is tests/test_app.py", () => {
+  const files = renderPythonBackend(load("examples/http/todos.spec.json"));
+  assert.ok(readdirSync(join(runtimeDir, "tests")).includes("test_runtime.py"));
+  assert.deepEqual([...files.keys()].filter((p) => p.startsWith("tests/")), ["tests/test_app.py"]);
+});
+
 test("the main module checks PORT with the TypeScript app's message", () => {
   const main = file(renderPythonBackend(load("examples/http/todos.spec.json")), "server/main.py");
   assert.ok(main.includes(`PORT must be a whole number from 0 to 65535; got "{raw}"`));

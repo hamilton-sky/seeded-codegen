@@ -15,7 +15,7 @@ from typing import Any
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Connection, Engine, create_engine, event
+from sqlalchemy import URL, Connection, Engine, create_engine, event
 from sqlalchemy.pool import StaticPool
 
 #: The app's folder: server/ -> ..
@@ -25,9 +25,12 @@ APP_DIR = Path(__file__).resolve().parent.parent
 LOCK = threading.Lock()
 
 
-def database_url(path: str | None) -> str:
-    """The SQLAlchemy URL of the database file at ``path``, or of an in-memory database when it is unset or empty."""
-    return f"sqlite+pysqlite:///{path}" if path else "sqlite+pysqlite://"
+def database_url(path: str | None) -> URL:
+    """
+    The SQLAlchemy URL of the database file at ``path``, or of an in-memory database when it is unset or empty. Built,
+    not pasted into a string, so a path holding ``?``, ``#`` or ``%`` names that very file.
+    """
+    return URL.create("sqlite+pysqlite", database=path or None)
 
 
 def _set_foreign_keys(dbapi_connection: Any, on: bool) -> None:

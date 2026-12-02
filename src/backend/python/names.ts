@@ -29,8 +29,14 @@ export const MODEL_TAKEN: ReadonlySet<string> = new Set([
 export const safe = (name: string, taken: ReadonlySet<string> = new Set()): string =>
   PYTHON_KEYWORDS.has(name) || taken.has(name) ? `${name}_` : name;
 
-/** A resource's module: its name in snake case, `OrderLine` -> `order_line`, `Class` -> `class_`. */
-export const moduleName = (r: Pick<ModelResource, "name">): string => safe(kebab(r.name).replace(/-/g, "_"));
+/**
+ * Names a resource's module must not take: every name server/tables/__init__.py binds. Importing the submodule
+ * `server.tables.<module>` sets that attribute on the package, so a module named `metadata` would replace the MetaData.
+ */
+export const PACKAGE_TAKEN: ReadonlySet<string> = new Set(["metadata", "new_id", "now", "uuid", "datetime", "UTC", "sa"]);
+
+/** A resource's module: its name in snake case, `OrderLine` -> `order_line`, `Class` -> `class_`, `Metadata` -> `metadata_`. */
+export const moduleName = (r: Pick<ModelResource, "name">): string => safe(kebab(r.name).replace(/-/g, "_"), PACKAGE_TAKEN);
 
 /** A field's Python attribute on the generated models: `teamId` -> `team_id`, `from` -> `from_`, `json` -> `json_`. */
 export const attrName = (field: string): string => safe(snake(field), MODEL_TAKEN);

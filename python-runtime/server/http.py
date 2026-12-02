@@ -17,6 +17,7 @@ import zlib
 from collections.abc import Awaitable, Callable, MutableMapping
 from datetime import datetime
 from typing import Any, TypeIs
+from urllib.parse import unquote
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -242,10 +243,15 @@ def _unencodable(value: object) -> bool:
 
 
 def parse_json(raw: bytes, charset: str) -> object:
-    """The body's JSON value. Raises HttpError: 400 when it is not JSON, a 4xx when it cannot be read."""
+    """
+    The body's JSON value. Raises HttpError: 400 when it is not JSON, a 4xx when it cannot be read. As express.json(),
+    only a ``utf-`` charset is read (RFC 7159 sec 8.1); any other, or one with no codec, is a 415.
+    """
+    if not charset.startswith("utf-"):
+        raise HttpError(415, "the body could not be read")
     try:
         text = raw.decode(codecs.lookup(charset).name, "replace")
-    except LookupError:
+    except (LookupError, UnicodeError, ValueError):
         raise HttpError(415, "the body could not be read") from None
     text = text.removeprefix("﻿")
     if text == "":
@@ -321,6 +327,21 @@ async def _read(scope: Scope, receive: Receive) -> bytes:
     return b"".join(chunks)
 
 
+def _route_path(raw_path: bytes) -> str | None:
+    """
+    The path to route on, cut at the raw path's own ``/``: Express routes on the path as sent, so an encoded slash
+    (``%2F``) stays inside its segment (``/teams/a%2Fb`` is the ``:id`` route) and is never a trailing slash. Each
+    segment is decoded once, a ``/`` in it kept as ``%2F``. None when the raw path is not ASCII or not absolute.
+    """
+    try:
+        text = raw_path.split(b"?", 1)[0].decode("ascii")
+    except UnicodeDecodeError:
+        return None
+    if not text.startswith("/"):
+        return None
+    return "/".join(unquote(segment).replace("/", "%2F") for segment in text.split("/"))
+
+
 class BodyReader:
     """
     ASGI middleware, outermost but for errors: reads a JSON body for every request (any method, any path) before
@@ -335,6 +356,10 @@ class BodyReader:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        raw_path = scope.get("raw_path")
+        routed = _route_path(raw_path) if isinstance(raw_path, bytes) else None
+        if routed is not None:
+            scope["path"] = routed
         path = str(scope.get("path", "/"))
         if len(path) > 1 and path.endswith("/"):
             scope["path"] = path[:-1]

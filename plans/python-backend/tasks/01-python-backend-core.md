@@ -1,7 +1,7 @@
 # Generate a FastAPI + Pydantic + SQLAlchemy + Alembic app with `--backend python`, and gate it
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -123,7 +123,8 @@ Work started at `08d72408829d23849524ec1877090582e7c0cc98`.
   `render-pytest.ts`, `render.ts` (`renderPythonBackend(model)`), each with a `*.test.ts` beside it (offline text
   tests per rule and route, plus determinism).
 - `python-runtime/server/` (new): `main.py`, `db.py`, `http.py`, `listing.py`. `render.ts` copies them as they are
-  and skips `python-runtime/optional/`, which does not exist yet (tickets 03 and 04).
+  and skips `python-runtime/optional/`, which does not exist yet (tickets 03 and 04), and `python-runtime/tests/`
+  (the runtime's own pytest file, added in the review round).
 - `src/backend/build.ts`: `--backend typescript|python`, the Python gate, and the `ok:` line naming Python.
   `src/backend/build.test.ts`: the new `USAGE` line plus 7 tests.
 - `src/backend/layout.ts` and `layout.test.ts`: `*_custom.py` counts as custom; the Python tool output is ignored;
@@ -193,11 +194,12 @@ Work started at `08d72408829d23849524ec1877090582e7c0cc98`.
 **Express behaviour the edge-case table missed, and what the Python app does**
 
 - Trailing slash: Express ignores it. Matched, by dropping it in the middleware.
+- An encoded slash (`GET /teams/a%2Fb`): Express routes on the raw path, so it is the `:id` route and answers
+  `Team not found`. Matched since the review round (see Review fixes, 4).
 - HEAD on a GET route: Express answers 200. Matched.
 - Not matched:
   - Express routes case-insensitively (`GET /TEAMS` is the list); the Python app answers 404.
   - `OPTIONS /teams`: Express answers 200 `GET, HEAD, POST`; the Python app answers 404.
-  - `GET /teams/a%2Fb`: Express answers `Team not found`; the Python app answers `not found`. Both are 404.
   - JSON nested 5000 to 50000 deep: Express answers `name must be a string`; the Python app answers 400 `the body
     is not valid JSON` (RecursionError).
   - `content-encoding: br`: Express decodes it; the Python app answers 415.
@@ -227,6 +229,64 @@ Work started at `08d72408829d23849524ec1877090582e7c0cc98`.
 - 04: `--backend python --ui` exits 1 in `build.ts` today; `renderPythonBackend` takes no options yet.
 - The Python gate runs `pip install` against PyPI. `--backend python` needs the network the first time, and
   again for any new `.venv`.
+
+**Review fixes** (round 1, single review; work for this round started at `54ceb03`)
+
+1. **charset (major).** `parse_json` in `python-runtime/server/http.py` now refuses any charset that does not
+   start with `utf-` with 415 `the body could not be read`, the check `express.json()` makes
+   (`body-parser/lib/types/json.js` `isValidCharset`, read in `out/accept-backend/blog/app/node_modules/`). It also
+   catches `UnicodeError` and `ValueError` from the decode, besides `LookupError`. Test:
+   `python-runtime/tests/test_runtime.py` covers `idna`, `undefined`, `latin-1`, `iso-8859-1`, `utf8`, `ascii`,
+   `cp1252` and the empty charset (415, nothing logged), and `utf-9` (415). It also checks that `utf-8`, `UTF-8`,
+   `"utf-8"`, `utf-16le` and `utf-16be` are still read. Before the fix, 7 of those cases failed: `idna` and
+   `undefined` gave 500, the rest 201. Proof against real servers, with curl on the todos app: the TypeScript app
+   (`out/accept-backend/todo/app`) and the Python app gave the same status and body for `idna`, `undefined`,
+   `latin-1`, `utf8` and `utf-9`: 415 `{"error":"the body could not be read"}`. The Python log had 0 ERROR lines.
+2. **module names (minor).** `names.ts` has a new `PACKAGE_TAKEN`: every name `server/tables/__init__.py` binds
+   (`metadata`, `new_id`, `now`, `uuid`, `datetime`, `UTC`, `sa`). `moduleName` adds `_` after these, as it does
+   after keywords, so `Metadata` becomes `metadata_`. Tests:
+   - `names.test.ts` checks the six names.
+   - `render-sqlalchemy.test.ts` parses the rendered `__init__.py` for every name it binds and requires each to be
+     in `PACKAGE_TAKEN`, so the two cannot drift apart. It also renders a spec with all six resources.
+   Both tests failed with the old `moduleName` (2 failures) and pass now. Proof through the gate: a scratch spec
+   with resources `Metadata`, `Now` (cascade ref to Metadata, `nestedList`), `NewId`, `Uuid`, `Datetime` and `Sa`
+   printed `ok: 6 resources, Python backend, ruff and strict mypy clean, generated tests passed`.
+3. **SQLITE_PATH (minor).** `database_url` in `python-runtime/server/db.py` now returns
+   `URL.create("sqlite+pysqlite", database=path or None)`. `env.py` passes it to `context.configure(url=...)`,
+   which takes a `URL`. Test: `test_runtime.py` creates a table through `database_url` on `a?b.db`, `a#b.db`,
+   `a%20b.db` and `a b.db` and reads it back from that exact file with `sqlite3`. Before the fix, `?` and `%20`
+   failed. By hand: `open_db` on `.../a?b#c%20.db` wrote a row, reopened the file (migrations ran again) and read
+   the row back. The file on disk had exactly that name.
+4. **`/players/a%2Fb` (minor).** The cause was routing, not `path_id`. Starlette routes on the decoded path
+   (`/players/a/b`), which matches no route, so the answer was the app's `not found`. The test client also decodes
+   `%252F` twice. `BodyReader` now builds the path to route on from `raw_path` (`_route_path`): it splits at the
+   raw path's own `/`, decodes each segment once and keeps a `/` inside a segment as `%2F`. This is how Express
+   routes. So `/players/a%2Fb` reaches the `:id` route and `path_id` answers `Player not found`. `/players%2F` is
+   no longer read as a trailing slash, so it is `not found`, as in Express. Test: `test_runtime.py` covers
+   `a%2Fb`, `a%2fb`, `a%252Fb`, `a%2F` and `%2F` inside the id, `/items%2F` as 404, and that plain paths, a
+   trailing slash, `%20` and a bad escape (400) behave as before. Before the fix, 5 of these failed. Proof with
+   curl against both real servers: `/todos/a%2Fb`, `/todos/a%252Fb` and `/todos/a%2F` gave
+   `{"error":"Todo not found"}` 404, and `/todos%2F` gave `{"error":"not found"}` 404. The bodies were identical
+   on both apps.
+
+Where the runtime tests live: `python-runtime/tests/test_runtime.py` is new. `render.ts` skips `tests/` as it
+skips `optional/`, so no generated app gets it. A generated app's `tests/` must hold only `test_app.py`, whose
+docstrings must equal the TypeScript titles (spec.md § Story 3). `render.test.ts` has a new test for this. To run
+them: `cd python-runtime && <app>/.venv/bin/python -m pytest -p no:cacheprovider tests`. Result: 28 passed. The
+unit suite cannot run them, because commands.md says Test needs no Python. Ticket 05 could add them to CI. The
+updated runtime and this file are clean under ruff and strict mypy inside a rendered todos app (`All checks
+passed!`, `Success: no issues found in 15 source files`).
+
+**Proof after the review fixes** (the check block, run fresh after the last code change)
+
+- `npm run build --silent && node --test "dist/**/*.test.js"`: `# tests 585`, `# pass 585`, `# fail 0`,
+  exit 0. `git diff --stat 08d7240 -- src/render-golden.test.ts src/render-golden.test.json` is empty.
+- `--backend ruby`: printed the usage line, exit 1, `out/check-py-01-bad` not created.
+- Kitchen: `ok: 4 resources, Python backend, ruff and strict mypy clean, generated tests passed`, exit 0. Todos:
+  `ok: 1 resources, ...`, exit 0.
+- `node trial/accept-backend.mjs --backend python todo books contacts inventory blog`: blog 5/0, books 6/0,
+  contacts 5/0, inventory 5/0, todo 6/0, `27 passed, 0 failed`, exit 0.
+- Acceptance (story 2): `# tests 17`, `# pass 17`, `# fail 0`.
 
 ## Review findings (round 1, acceptance tests)
 

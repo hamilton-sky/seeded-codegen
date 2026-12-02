@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildApiModel, type ApiModel } from "../../http/generate";
 import { validateHouseSpec, type ApiSpec } from "../../http/spec";
+import { PACKAGE_TAKEN } from "./names";
+import { renderPythonBackend } from "./render";
 import { renderSqlAlchemy, renderTablesIndex } from "./render-sqlalchemy";
 
 const kitchen = (): ApiModel => {
@@ -69,4 +71,28 @@ test("a field named createdAt is refused, naming it", () => {
   const spec: ApiSpec = { resources: [{ name: "Thing", path: "things", fields: [{ name: "createdAt", type: "string" }], refs: [], operations: ["create"], filters: [], counters: [] }] };
   const m = buildApiModel(spec);
   assert.throws(() => renderSqlAlchemy(m.resources[0]!, m), /Thing\.createdAt is generated/);
+});
+
+test("every name server/tables/__init__.py binds is one a resource's module cannot take", () => {
+  const index = renderTablesIndex(kitchen());
+  const bound = [
+    ...[...index.matchAll(/^import ([A-Za-z_][A-Za-z0-9_]*)(?: as ([A-Za-z_][A-Za-z0-9_]*))?$/gm)].map((m) => m[2] ?? m[1]!),
+    ...[...index.matchAll(/^from [A-Za-z_.]+ import (.+)$/gm)].flatMap((m) => m[1]!.split(",").map((n) => n.trim().split(" as ").pop()!)),
+    ...[...index.matchAll(/^([A-Za-z_][A-Za-z0-9_]*) = /gm)].map((m) => m[1]!),
+    ...[...index.matchAll(/^def ([A-Za-z_][A-Za-z0-9_]*)\(/gm)].map((m) => m[1]!),
+  ];
+  assert.deepEqual([...bound].sort(), ["UTC", "datetime", "metadata", "new_id", "now", "sa", "uuid"]);
+  for (const name of bound) assert.ok(PACKAGE_TAKEN.has(name), `${name} is taken`);
+});
+
+test("resources named Metadata, Now, NewId, Uuid, Datetime and Sa get modules that leave the package's names alone", () => {
+  const spec = {
+    resources: ["Metadata", "Now", "NewId", "Uuid", "Datetime", "Sa"].map((name) => ({
+      name, path: name.toLowerCase(), fields: [{ name: "title", type: "string" }], refs: [], operations: ["create", "list", "get"], filters: [], counters: [],
+    })),
+  } as unknown as ApiSpec;
+  assert.deepEqual(validateHouseSpec(spec), []);
+  const files = renderPythonBackend(buildApiModel(spec));
+  for (const m of ["metadata_", "now_", "new_id_", "uuid_", "datetime_", "sa_"]) assert.ok(files.has(`server/tables/${m}.py`), m);
+  for (const m of ["metadata", "now", "new_id", "uuid", "datetime", "sa"]) assert.ok(!files.has(`server/tables/${m}.py`), m);
 });

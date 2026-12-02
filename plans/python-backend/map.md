@@ -107,6 +107,7 @@ venv, and from the sources linked below.
   (`.feature-flow/feature_flow/verify/floorguard.py`), so the npm scripts and CI edits live in ticket 05, which
   allows it.
 - 01 — `--backend python` renders FastAPI + Pydantic + SQLAlchemy + Alembic from `src/backend/python/` and gates it (venv, pip, alembic, ruff, mypy, pytest); runtime in `python-runtime/server/`; body read before routing by an ASGI middleware; JSON numbers read as JavaScript reads them; hooks/actions and `--ui` refused with exit 1 until tickets 03 and 04.
+- 01 (review) — runtime tests live in `python-runtime/tests/` (not copied into apps); only `utf-` charsets are read; routing splits on the raw path so `%2F` stays in the id; resource modules avoid the names `server/tables/__init__.py` binds.
 
 ## Open questions
 
