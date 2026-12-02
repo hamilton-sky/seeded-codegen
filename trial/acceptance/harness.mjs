@@ -50,8 +50,9 @@ export async function startApp(dir, readyPath) {
     }
     await new Promise(r => setTimeout(r, 200));
   }
-  const call = async (method, path, body) => {
-    const r = await fetch(base + path, { method, headers: body !== undefined ? { 'content-type': 'application/json' } : {}, body: body !== undefined ? JSON.stringify(body) : undefined });
+  // headers: extra request headers, such as who is calling (x-user-id, x-user-role) for an app with users.
+  const call = async (method, path, body, headers = {}) => {
+    const r = await fetch(base + path, { method, headers: { ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...headers }, body: body !== undefined ? JSON.stringify(body) : undefined });
     const text = await r.text();
     let json; try { json = text ? JSON.parse(text) : undefined; } catch { json = undefined; }
     return { status: r.status, body: json };

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The seeded arm of the phase 4 trial (spec.md Story 3): the model, with no tools and structured output, fills a
-// house-stack ApiSpec for targets/<target>/requests.md (with HOUSE-STACK.md and UI-CONTRACT.md in the prompt), and
+// house-stack ApiSpec for targets/<target>/requests.md (with HOUSE-STACK.md (HOUSE-STACK-PYTHON.md for a Python target, see stack.mjs) and UI-CONTRACT.md in the prompt), and
 // the generator, `node <PHASE4_BUILD> spec.<n>.json app --ui <target>`, writes the whole app in
 // <PHASE4_RUNS>/seeded/<target>/<model>/app/. Validator messages (exit 2) go back to the model in the same session.
 // When the spec declares hooks or actions, the model is shown each stub the generator wrote and returns the full
@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, normalize, posix, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CALL_CAP, MODELS, lastLines, runClaude, spawnGroup } from "./claude.mjs";
+import { targetStack } from "./stack.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -47,6 +48,8 @@ const GENERATOR_ENV = [
   "PATH", "HOME", "USER", "LANG", "LC_ALL", "TZ", "TERM", "TMPDIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy",
   "https_proxy", "no_proxy", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "npm_config_cache",
   "npm_config_https_proxy", "npm_config_noproxy", "NODE_OPTIONS", "STEPPER_DIR", "STEPPER_PYTHON",
+  // A Python target's gate: the interpreter its venv is made with, and pip's certificate and settings.
+  "CODEGEN_PYTHON", "PIP_CERT", "PIP_CONFIG_FILE", "PIP_INDEX_URL",
 ];
 const generatorEnv = () => Object.fromEntries(GENERATOR_ENV.filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]]));
 
@@ -195,10 +198,17 @@ async function readBookChapters(target) {
   }
 }
 
-function specPrompt(target, book) {
+/** What the spec prompt says the generator writes, and where a resource's custom file goes, per backend. */
+const BACKEND_TEXT = {
+  typescript: { server: "the Express + zod + drizzle server on PGlite with its migrations and tests", custom: "`src/server/<name>.custom.ts`" },
+  python: { server: "the FastAPI + Pydantic + SQLAlchemy server on SQLite with its Alembic migrations and pytest tests", custom: "`server/<name>_custom.py` (Python)" },
+};
+
+function specPrompt(target, book, stack = targetStack(target)) {
   const read = (...p) => readFileSync(join(REPO, ...p), "utf8").trim();
   const chapters = book.map((c) => `### book ${c.chapter}\n\n${c.text.trim()}`).join("\n\n");
-  return `You configure a code generator. You fill in one house-stack ApiSpec, and the generator writes the whole app from it: the Express + zod + drizzle server on PGlite with its migrations and tests, and the React + panel-frame-ui UI with its pages. You never write the app's code. The one exception: a resource that declares \`hooks\` or \`actions\` gets a file \`src/server/<name>.custom.ts\`. The generator writes a stub of it, and you are then asked for its full contents. You write nothing else.
+  const b = BACKEND_TEXT[stack.backend];
+  return `You configure a code generator. You fill in one house-stack ApiSpec, and the generator writes the whole app from it: ${b.server}, and the React UI with its pages. You never write the app's code. The one exception: a resource that declares \`hooks\` or \`actions\` gets a file ${b.custom}. The generator writes a stub of it, and you are then asked for its full contents. You write nothing else.
 
 A rule the request asks for that the spec cannot express (its fields, refs, operations, filters and counters) belongs in a hook or an action, which you then write in that resource's custom file. Do not leave such a rule out.
 
@@ -209,7 +219,9 @@ ${specTypes()}
 
 The two documents below describe the app the generator writes from your spec and how it is checked. You do not build any of it yourself: the resource paths, field names and actions you choose become the routes, labels and page elements they describe.
 
-${read("trial", "phase4", "HOUSE-STACK.md")}
+${stack.house.trim()}${stack.kitNote ? `\n\n${stack.kitNote.trim()}` : ""}
+
+The request may ask for a look (a UI kit, a theme, an amount of motion): the spec's \`ui\` sets it.
 
 ---
 
@@ -242,7 +254,8 @@ Return the corrected ApiSpec, whole, as your structured output.`;
  * each under a heading with its path: src/server/hooks.ts, the HttpError export line of src/server/http.ts, every
  * other app module a stub imports, then every src/db/<x>-schema.ts not shown yet. A file that is not there is left out.
  */
-function appContext(app, stubs) {
+function appContext(app, stubs, python = false) {
+  if (python) return pythonContext(app, stubs);
   const read = (rel) => {
     const file = resolve(app, rel);
     if (!inside(file, app) || !existsSync(file)) return null;
@@ -272,8 +285,43 @@ function appContext(app, stubs) {
   return `\n\nWhat the stubs build on, as generated in this app:\n\n${shown.join("\n\n")}`;
 }
 
+/**
+ * appContext for a Python app: server/hooks.py, the HttpError class line of server/http.py, every server module a stub
+ * imports (`from server.x import ...`), then every server/tables/<x>.py not shown yet.
+ */
+function pythonContext(app, stubs) {
+  const read = (rel) => {
+    const file = resolve(app, rel);
+    if (!inside(file, app) || !existsSync(file)) return null;
+    try { return readFileSync(file, "utf8"); } catch { return null; }
+  };
+  const shown = [];
+  const seen = new Set(stubs.map((s) => s.path));
+  const show = (rel, heading, text) => {
+    seen.add(rel);
+    if (text !== null) shown.push(`### ${heading}\n\`\`\`python\n${text.trimEnd()}\n\`\`\``);
+  };
+  show("server/hooks.py", "server/hooks.py", read("server/hooks.py"));
+  const http = read("server/http.py");
+  const line = http === null ? null : /^class HttpError\b.*$/m.exec(http)?.[0] ?? null;
+  show("server/http.py", "server/http.py (its HttpError class line)", line);
+  for (const s of stubs) {
+    for (const m of s.text.matchAll(/^\s*from\s+(server(?:\.[A-Za-z_]\w*)+)\s+import\b/gm)) {
+      const rel = `${m[1].split(".").join("/")}.py`;
+      if (seen.has(rel)) continue;
+      show(rel, rel, read(rel));
+    }
+  }
+  const tables = join(app, "server", "tables");
+  const files = existsSync(tables) ? readdirSync(tables).filter((f) => f.endsWith(".py") && f !== "__init__.py").sort() : [];
+  for (const f of files) if (!seen.has(`server/tables/${f}`)) show(`server/tables/${f}`, `server/tables/${f}`, read(`server/tables/${f}`));
+  if (!shown.length) return "";
+  return `\n\nWhat the stubs build on, as generated in this app:\n\n${shown.join("\n\n")}`;
+}
+
 function customPrompt(stubs, context) {
-  const shown = stubs.map((s) => `### ${s.path}\n\`\`\`ts\n${s.text.trimEnd()}\n\`\`\``).join("\n\n");
+  const fence = (p) => (p.endsWith(".py") ? "python" : "ts");
+  const shown = stubs.map((s) => `### ${s.path}\n\`\`\`${fence(s.path)}\n${s.text.trimEnd()}\n\`\`\``).join("\n\n");
   return `The generator accepted the spec and wrote the app. For the hooks and actions the spec declares, it wrote ${stubs.length === 1 ? "this stub" : "these stubs"}:
 
 ${shown}${context}
@@ -332,7 +380,9 @@ async function runCell(target, model) {
 
   const schema = JSON.stringify(specSchema());
   const files = JSON.stringify(FILES_SCHEMA);
-  const firstPrompt = specPrompt(target, await readBookChapters(target));
+  const stack = targetStack(target);
+  const python = stack.backend === "python";
+  const firstPrompt = specPrompt(target, await readBookChapters(target), stack);
   const modelId = MODELS[model];
   const cap = CALL_CAP.seeded[model];
 
@@ -392,7 +442,7 @@ async function runCell(target, model) {
   let generations = 0;
   /** `node <PHASE4_BUILD> <spec> <app> --ui <target>`, its output kept in build.<n>.log beside the spec. */
   async function generate(specFile) {
-    const r = await spawnGroup(process.execPath, [buildScript, specFile, app, "--ui", target], { cwd: cell, env: generatorEnv(), timeoutMs: buildLimit * 60_000 });
+    const r = await spawnGroup(process.execPath, [buildScript, specFile, app, "--ui", target, ...(python ? ["--backend", "python"] : [])], { cwd: cell, env: generatorEnv(), timeoutMs: buildLimit * 60_000 });
     const output = `${r.stdout}${r.stderr}`;
     const log = `build.${generations++}.log`;
     writeFileSync(join(cell, log), output);
@@ -454,7 +504,7 @@ async function runCell(target, model) {
   // The custom files: the stubs to the model, its files written over them, the app generated again.
   if (!outcome && stubs.length) {
     run.custom = stubs.map((s) => ({ path: s.path, written: false }));
-    prompt = customPrompt(stubs, appContext(app, stubs));
+    prompt = customPrompt(stubs, appContext(app, stubs, python));
     let askSpec = false; // the next call asks for the spec (after a custom-exports mismatch), not the files
     let specAsked = false; // a mismatch sends the spec back once; after that it is the files' to fix
     for (;;) {
@@ -474,7 +524,7 @@ async function runCell(target, model) {
         run.retries++;
         if (b.code === 2) { askSpec = true; prompt = retryPrompt(b.problems || b.output.trim()); continue; }
         collectStubs(b);
-        prompt = gatePrompt(gateOutput(b.output), stubs, appContext(app, stubs));
+        prompt = gatePrompt(gateOutput(b.output), stubs, appContext(app, stubs, python));
         continue;
       }
       const c = await call(prompt, files);
@@ -506,7 +556,7 @@ async function runCell(target, model) {
           prompt = mismatchPrompt(gateOutput(b.output));
           continue;
         }
-        prompt = gatePrompt(gateOutput(b.output), stubs, appContext(app, stubs));
+        prompt = gatePrompt(gateOutput(b.output), stubs, appContext(app, stubs, python));
         continue;
       }
       outcome = end("gate_failed", failed(b));

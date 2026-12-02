@@ -1,0 +1,480 @@
+{
+  "name": "hiring — from applying to hired, with two passing interviews, and a role that fills itself",
+  "description": "Written from targets/hiring/requests.md only. Over HTTP a manager posts two roles. In the UI a candidate signs up (a second with the same email is refused) and applies; Start screening is refused with nobody signed in. Over HTTP a recruiter screens and invites, two interviewers pass her, an offer waits for the second pass and only a manager makes it and hires. The UI shows the application's counts and average, and the role filled by itself; a new application to it is refused, and one to the other role is withdrawn with its button. The UI finds candidates by how they found the company.",
+  "steps": [
+    {
+      "action": "http_request",
+      "description": "API: a manager opens a role for one platform engineer",
+      "extra": {
+        "method": "POST",
+        "path": "/openings",
+        "json": {
+          "title": "Platform engineer",
+          "department": "engineering",
+          "location": "Lisbon",
+          "headcount": 1
+        },
+        "headers": {
+          "x-user-id": "mia",
+          "x-user-role": "manager"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the role is posted",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it is open",
+      "extra": {
+        "path": "status",
+        "equals": "open"
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep the role's id",
+      "extra": {
+        "path": "id",
+        "store_as": "opening_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: and a support role",
+      "extra": {
+        "method": "POST",
+        "path": "/openings",
+        "json": {
+          "title": "Support lead",
+          "department": "support",
+          "location": "Remote",
+          "headcount": 1
+        },
+        "headers": {
+          "x-user-id": "mia",
+          "x-user-role": "manager"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: posted",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "support_id"
+      }
+    },
+    {
+      "action": "hiring_create",
+      "description": "UI: Lena adds herself as a candidate",
+      "extra": {
+        "resource": "candidates",
+        "values": {
+          "Full name": "Lena Ortiz",
+          "Email": "lena.ortiz@example.com",
+          "Source": "referral"
+        },
+        "store_id_as": "lena_id"
+      }
+    },
+    {
+      "action": "hiring_create",
+      "description": "UI: a second candidate with Lena's email is refused",
+      "extra": {
+        "resource": "candidates",
+        "values": {
+          "Full name": "L. Ortiz",
+          "Email": "lena.ortiz@example.com",
+          "Source": "agency"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "hiring_create",
+      "description": "UI: Lena applies to the platform role",
+      "extra": {
+        "resource": "applications",
+        "values": {
+          "Opening": "Platform engineer",
+          "Candidate": "Lena Ortiz",
+          "Cover note": "I run our CI fleet today."
+        },
+        "store_id_as": "app_id"
+      }
+    },
+    {
+      "action": "hiring_assert_detail",
+      "description": "UI: the application is applied, with no interviews yet",
+      "extra": {
+        "resource": "applications",
+        "values": {
+          "Opening": "Platform engineer",
+          "Candidate": "Lena Ortiz",
+          "Stage": "applied",
+          "Interview count": 0
+        }
+      }
+    },
+    {
+      "action": "hiring_action",
+      "description": "UI: Start screening with nobody signed in is refused",
+      "extra": {
+        "resource": "applications",
+        "id": "{{app_id}}",
+        "action": "screen",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a recruiter screens her",
+      "extra": {
+        "method": "POST",
+        "path": "/applications/{{app_id}}/screen",
+        "headers": {
+          "x-user-id": "rex",
+          "x-user-role": "recruiter"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: and invites her to interview",
+      "extra": {
+        "method": "POST",
+        "path": "/applications/{{app_id}}/invite",
+        "headers": {
+          "x-user-id": "rex",
+          "x-user-role": "recruiter"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: she is at interview",
+      "extra": {
+        "path": "stage",
+        "equals": "interview"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Ivy passes her with a 4",
+      "extra": {
+        "method": "POST",
+        "path": "/interviews",
+        "json": {
+          "applicationId": "{{app_id}}",
+          "score": 4,
+          "passed": true,
+          "notes": "Strong on systems"
+        },
+        "headers": {
+          "x-user-id": "ivy",
+          "x-user-role": "interviewer"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: written",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: an offer after one pass is refused",
+      "extra": {
+        "method": "POST",
+        "path": "/applications/{{app_id}}/offer",
+        "headers": {
+          "x-user-id": "mia",
+          "x-user-role": "manager"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: two passes are needed",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Ike passes her with a 5",
+      "extra": {
+        "method": "POST",
+        "path": "/interviews",
+        "json": {
+          "applicationId": "{{app_id}}",
+          "score": 5,
+          "passed": true
+        },
+        "headers": {
+          "x-user-id": "ike",
+          "x-user-role": "interviewer"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: written",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a recruiter cannot make the offer",
+      "extra": {
+        "method": "POST",
+        "path": "/applications/{{app_id}}/offer",
+        "headers": {
+          "x-user-id": "rex",
+          "x-user-role": "recruiter"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: forbidden",
+      "extra": {
+        "expected": 403
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the manager makes the offer",
+      "extra": {
+        "method": "POST",
+        "path": "/applications/{{app_id}}/offer",
+        "headers": {
+          "x-user-id": "mia",
+          "x-user-role": "manager"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: and hires her",
+      "extra": {
+        "method": "POST",
+        "path": "/applications/{{app_id}}/hire",
+        "headers": {
+          "x-user-id": "mia",
+          "x-user-role": "manager"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: she is hired",
+      "extra": {
+        "path": "stage",
+        "equals": "hired"
+      }
+    },
+    {
+      "action": "hiring_open_detail",
+      "description": "UI: open Lena's application",
+      "extra": {
+        "resource": "applications",
+        "id": "{{app_id}}"
+      }
+    },
+    {
+      "action": "hiring_assert_detail",
+      "description": "UI: hired, two interviews, both passed, averaging 4.5",
+      "extra": {
+        "resource": "applications",
+        "values": {
+          "Stage": "hired",
+          "Interview count": 2,
+          "Pass count": 2,
+          "Average score": 4.5
+        }
+      }
+    },
+    {
+      "action": "hiring_open_detail",
+      "description": "UI: open the platform role",
+      "extra": {
+        "resource": "openings",
+        "id": "{{opening_id}}"
+      }
+    },
+    {
+      "action": "hiring_assert_detail",
+      "description": "UI: its one place is taken, so it filled by itself",
+      "extra": {
+        "resource": "openings",
+        "values": {
+          "Title": "Platform engineer",
+          "Status": "filled",
+          "Hired count": 1,
+          "Application count": 1
+        }
+      }
+    },
+    {
+      "action": "hiring_create",
+      "description": "UI: Sam adds himself as a candidate",
+      "extra": {
+        "resource": "candidates",
+        "values": {
+          "Full name": "Sam Reyes",
+          "Email": "sam.reyes@example.com",
+          "Source": "job-board"
+        },
+        "store_id_as": "sam_id"
+      }
+    },
+    {
+      "action": "hiring_create",
+      "description": "UI: Sam applying to the filled role is refused",
+      "extra": {
+        "resource": "applications",
+        "values": {
+          "Opening": "Platform engineer",
+          "Candidate": "Sam Reyes"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "hiring_create",
+      "description": "UI: Sam applies to the support role",
+      "extra": {
+        "resource": "applications",
+        "values": {
+          "Opening": "Support lead",
+          "Candidate": "Sam Reyes"
+        },
+        "store_id_as": "sam_app_id"
+      }
+    },
+    {
+      "action": "hiring_action",
+      "description": "UI: Sam withdraws with the Withdraw button",
+      "extra": {
+        "resource": "applications",
+        "id": "{{sam_app_id}}",
+        "action": "withdraw",
+        "values": {
+          "Stage": "withdrawn"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a withdrawn application cannot be screened",
+      "extra": {
+        "method": "POST",
+        "path": "/applications/{{sam_app_id}}/screen",
+        "headers": {
+          "x-user-id": "rex",
+          "x-user-role": "recruiter"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "hiring_open_list",
+      "description": "UI: list the candidates who came by referral",
+      "extra": {
+        "resource": "candidates",
+        "filters": {
+          "Source": "referral"
+        }
+      }
+    },
+    {
+      "action": "hiring_assert_row",
+      "description": "UI: Lena is there, with one application",
+      "extra": {
+        "resource": "candidates",
+        "values": {
+          "Email": "lena.ortiz@example.com",
+          "Source": "referral",
+          "Application count": 1
+        }
+      }
+    },
+    {
+      "action": "hiring_assert_row",
+      "description": "UI: Sam (from a job board) is not",
+      "extra": {
+        "resource": "candidates",
+        "values": {
+          "Full name": "Sam Reyes"
+        },
+        "present": false
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the support role counts Sam's application",
+      "extra": {
+        "method": "GET",
+        "path": "/openings/{{support_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: one application",
+      "extra": {
+        "path": "applicationCount",
+        "equals": 1
+      }
+    }
+  ]
+}

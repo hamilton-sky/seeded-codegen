@@ -7,12 +7,16 @@ usage: STEPPER_PYTHON trial/screenshots.py <appDir> <baseUrl> <outDir>
 <outDir>   where the PNGs go (removed first), e.g. out/screenshots/todo
 
 env: BROWSER_EXECUTABLE_PATH  the browser (default /opt/pw-browsers/chromium)
+     SCREENSHOT_ROLES         for an app with sign-in: its roles, comma separated, the broadest last (optional)
 
 Creates the sample rows over HTTP first (parents first, each ref filled with its parent's new id), then saves
 <outDir>/<resource-path>-<page>-<theme>.png for each page and each theme (light, dark; set through
 localStorage "panel-frame-theme" before the page loads). new-invalid is the new form after submitting it
 empty; delete is the detail page with the confirm dialog open. Prints one line per PNG and
-"<N> screenshots" last. Exit 0 when every page was captured, 1 naming each page that was not, 2 on bad input.
+"<N> screenshots" last. With SCREENSHOT_ROLES set, a sample the app refuses
+(401 or 403) is sent again as the user "screenshots" (x-user-id), with no role and then each role (x-user-role),
+and the pages are loaded signed in as that user with the last role (localStorage "codegen-user-id" and
+"codegen-user-role", which the generated UI reads). Exit 0 when every page was captured, 1 naming each page that was not, 2 on bad input.
 """
 
 import json
@@ -54,8 +58,27 @@ def read_pages(app_dir):
     return pages, samples
 
 
-def create_samples(base_url, samples):
-    """POSTs each sample in order; returns {resource path: new id}. Raises RuntimeError saying which failed."""
+SHOT_USER = "screenshots"
+
+
+def read_roles():
+    """SCREENSHOT_ROLES as a list; [] when unset (an app with no sign-in)."""
+    return [r.strip() for r in os.environ.get("SCREENSHOT_ROLES", "").split(",") if r.strip()]
+
+
+def post_json(url, body, headers):
+    req = urllib.request.Request(
+        url, data=json.dumps(body).encode("utf-8"), method="POST", headers={"content-type": "application/json", **headers},
+    )
+    with urllib.request.urlopen(req, timeout=15) as res:
+        return json.loads(res.read().decode("utf-8"))
+
+
+def create_samples(base_url, samples, roles=()):
+    """POSTs each sample in order; returns {resource path: new id}. Raises RuntimeError saying which failed.
+
+    With roles, a 401 or 403 is retried as SHOT_USER with no role, then with each role in turn."""
+    users = [{}] + ([{"x-user-id": SHOT_USER}] + [{"x-user-id": SHOT_USER, "x-user-role": r} for r in roles] if roles else [])
     ids = {}
     for s in samples:
         body = dict(s["body"])
@@ -63,17 +86,16 @@ def create_samples(base_url, samples):
             if parent not in ids:
                 raise RuntimeError(f"sample {s['resource']}: its ref {field} names {parent}, which has no sample before it")
             body[field] = ids[parent]
-        req = urllib.request.Request(
-            f"{base_url}/{s['resource']}", data=json.dumps(body).encode("utf-8"), method="POST",
-            headers={"content-type": "application/json"},
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=15) as res:
-                row = json.loads(res.read().decode("utf-8"))
-        except urllib.error.HTTPError as e:
-            raise RuntimeError(f"POST /{s['resource']} answered {e.code}: {e.read().decode('utf-8', 'replace')[:300]}") from e
-        except (urllib.error.URLError, ValueError, OSError) as e:
-            raise RuntimeError(f"POST /{s['resource']} failed: {e}") from e
+        for n, headers in enumerate(users):
+            try:
+                row = post_json(f"{base_url}/{s['resource']}", body, headers)
+                break
+            except urllib.error.HTTPError as e:
+                if e.code in (401, 403) and n + 1 < len(users):
+                    continue
+                raise RuntimeError(f"POST /{s['resource']} answered {e.code}: {e.read().decode('utf-8', 'replace')[:300]}") from e
+            except (urllib.error.URLError, ValueError, OSError) as e:
+                raise RuntimeError(f"POST /{s['resource']} failed: {e}") from e
         if not isinstance(row, dict) or "id" not in row:
             raise RuntimeError(f"POST /{s['resource']} answered without an id: {json.dumps(row)[:300]}")
         ids.setdefault(s["resource"], row["id"])
@@ -125,8 +147,9 @@ def main(argv):
         shutil.rmtree(out_dir)
     os.makedirs(out_dir)
 
+    roles = read_roles()
     try:
-        ids = create_samples(base_url, samples)
+        ids = create_samples(base_url, samples, roles)
     except RuntimeError as e:
         print(f"could not create the sample rows: {e}", file=sys.stderr)
         print(f"not captured: every page ({len(pages) * len(THEMES)})", file=sys.stderr)
@@ -148,6 +171,11 @@ def main(argv):
                     # A fresh context per shot: the theme is in localStorage before the page's own script runs.
                     context = browser.new_context(viewport={"width": 1280, "height": 800})
                     context.add_init_script(f"localStorage.setItem('panel-frame-theme', {json.dumps(theme)})")
+                    if roles:
+                        context.add_init_script(
+                            f"localStorage.setItem('codegen-user-id', {json.dumps(SHOT_USER)});"
+                            f"localStorage.setItem('codegen-user-role', {json.dumps(roles[-1])})"
+                        )
                     try:
                         capture(context.new_page(), base_url, entry, theme, ids, png)
                         taken += 1

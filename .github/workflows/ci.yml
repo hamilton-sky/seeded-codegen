@@ -54,6 +54,7 @@ jobs:
   # 3.13 venv with the pinned requirements, Alembic, ruff, strict mypy, pytest).
   # Both serve the same HTTP API, so both answer the same acceptance files.
   # Needs the npm registry, and PyPI for the Python leg.
+  # A target whose target.json names a backend runs only on that leg (trial/targets-for.mjs).
   accept-backend:
     name: accept:backend (${{ matrix.backend }})
     runs-on: ubuntu-24.04
@@ -87,9 +88,9 @@ jobs:
           cache-dependency-path: src/backend/python/render.ts
       - run: npm ci
       - if: matrix.backend == 'typescript'
-        run: npm run accept:backend
+        run: npm run accept:backend -- --backend typescript $(node trial/targets-for.mjs typescript)
       - if: matrix.backend == 'python'
-        run: npm run accept:backend:python
+        run: npm run accept:backend:python -- $(node trial/targets-for.mjs python)
         env:
           CODEGEN_PYTHON: ${{ steps.python.outputs.python-path }}
       # python-runtime/ is copied into every Python app but its own tests are
@@ -196,9 +197,9 @@ jobs:
           chromium_path="$("$STEPPER_PYTHON" -c "from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()")"
           echo "BROWSER_EXECUTABLE_PATH=$chromium_path" >> "$GITHUB_ENV"
       - if: matrix.backend == 'typescript'
-        run: npm run accept:ui
+        run: npm run accept:ui -- --backend typescript $(node trial/targets-for.mjs typescript)
       - if: matrix.backend == 'python'
-        run: npm run accept:ui:python
+        run: npm run accept:ui:python -- $(node trial/targets-for.mjs python)
         env:
           CODEGEN_PYTHON: ${{ steps.python.outputs.python-path }}
       - name: Upload screenshots and logs

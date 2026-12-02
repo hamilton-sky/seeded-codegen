@@ -23,6 +23,12 @@
 // (`npm start` on a free port, `trial/screenshots.py <out>/reference <base> <out>/screenshots`, light and dark);
 // the dependencies of spec.md § Decisions in package.json; `npm run typecheck`; `npm test`. An app with no
 // package.json is judged without starting anything: every check fails with "no package.json".
+// A Python target (target.json "backend": "python", HOUSE-STACK-PYTHON.md) is judged the same way, with three
+// differences: after npm install, `<CODEGEN_PYTHON or python3.13> -m venv .venv` and `pip install -r requirements.txt`
+// when <app>/.venv/ is missing; typecheck is `.venv/bin/python -m mypy` (then `npx tsc -p tsconfig.web.json` when that
+// file is there) and test is `.venv/bin/python -m pytest -q`, not npm scripts; and the dependencies are react, the
+// kit's package and fastapi, pydantic, sqlalchemy and alembic (requirements.txt or pyproject.toml). For either backend
+// the UI package checked is the reference spec's `ui.kit`'s (KIT_PACKAGE), panel-frame-ui when it names none.
 // Every child gets the allowlisted environment of spec.md § Interfaces ("Child environment"; CHILD_ENV below), never
 // a copy of ours, and runs in its own process group under its timeout and is killed on SIGINT/SIGTERM; trial/stepper.mjs
 // gets SIGINT forwarded and is waited for, so it removes what it installed. Logs land in <out>/logs/.
@@ -40,6 +46,7 @@ import { createRequire } from "node:module";
 import net from "node:net";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { shotRoles } from "../shot-roles.mjs";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const TARGETS = join(REPO, "targets");
@@ -47,8 +54,14 @@ const SCREENSHOTS_PY = join(REPO, "trial", "screenshots.py");
 const STEPPER_MJS = resolve(process.env.PHASE4_STEPPER_MJS || join(REPO, "trial", "stepper.mjs"));
 const PYTHON = process.env.STEPPER_PYTHON || "/home/claude/.stepper-venv/bin/python";
 const BROWSER = process.env.BROWSER_EXECUTABLE_PATH || "/opt/pw-browsers/chromium";
-/** spec.md § Decisions, "Fits the stack": the house stack's dependencies. */
+/** spec.md § Decisions, "Fits the stack": the house stack's dependencies (a TypeScript target on panel-frame-ui). */
 export const DEPS = ["express", "zod", "drizzle-orm", "@electric-sql/pglite", "react", "panel-frame-ui"];
+/** The package that shows an app uses a UI kit (the reference spec's `ui.kit`), in place of panel-frame-ui. */
+export const KIT_PACKAGE = Object.freeze({ "panel-frame-ui": "panel-frame-ui", shadcn: "tailwindcss", mui: "@mui/material" });
+/** A Python target's dependencies: in package.json (the UI) and in requirements.txt or pyproject.toml (the server). */
+export const PY_DEPS = ["fastapi", "pydantic", "sqlalchemy", "alembic"];
+/** The interpreter a Python app's .venv is made with, when it has none (HOUSE-STACK-PYTHON.md). */
+const APP_PYTHON = process.env.CODEGEN_PYTHON || "python3.13";
 const MIN = 60_000;
 const INSTALL_MS = 15 * MIN;
 const BUILD_MS = 10 * MIN;
@@ -70,7 +83,7 @@ const USAGE = "usage: node trial/phase4/judge.mjs --arm <plain|seeded> --target 
 const CHILD_ENV = [
   "PATH", "HOME", "USER", "LANG", "LC_ALL", "TZ", "TERM", "TMPDIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy",
   "https_proxy", "no_proxy", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "npm_config_cache",
-  "npm_config_https_proxy", "npm_config_noproxy", "NODE_OPTIONS",
+  "npm_config_https_proxy", "npm_config_noproxy", "NODE_OPTIONS", "PIP_CERT", "PIP_CONFIG_FILE", "PIP_INDEX_URL",
 ];
 /** What the workflow run (trial/stepper.mjs) is passed on, when set here: it reads them for its own children. */
 const STEPPER_ENV = ["STEPPER_DIR", "STEPPER_PYTHON", "BROWSER_EXECUTABLE_PATH"];
@@ -167,7 +180,22 @@ export function readTarget(name) {
     spec = join(REPO, t.spec);
     if (!existsSync(spec)) throw new Usage(`${file}: "spec" names ${t.spec}, which does not exist`);
   }
-  return { name, acceptance, workflows, spec };
+  const backend = t.backend ?? "typescript";
+  if (backend !== "typescript" && backend !== "python") throw new Usage(`${file}: "backend" must be "typescript" or "python"`);
+  let kit = "panel-frame-ui";
+  try {
+    kit = JSON.parse(readFileSync(spec, "utf8"))?.ui?.kit ?? kit;
+  } catch {
+    // An unreadable spec is the reference renderer's to report.
+  }
+  if (!Object.hasOwn(KIT_PACKAGE, kit)) throw new Usage(`${spec}: ui.kit ${JSON.stringify(kit)} is not one of ${Object.keys(KIT_PACKAGE).join(", ")}`);
+  return { name, acceptance, workflows, spec, backend, kit, deps: depsOf(backend, kit) };
+}
+
+/** The packages an app of this backend and kit must name: package.json's, then (Python) the server's. */
+export function depsOf(backend = "typescript", kit = "panel-frame-ui") {
+  const ui = KIT_PACKAGE[kit] ?? KIT_PACKAGE["panel-frame-ui"];
+  return backend === "python" ? ["react", ui, ...PY_DEPS] : [...DEPS.filter((d) => d !== "panel-frame-ui"), ui];
 }
 
 // ── Children and signals ──────────────────────────────────────────────────────
@@ -444,14 +472,14 @@ async function workflows(target, app, siteDir, logs) {
 }
 
 /** A fresh `npm start` and trial/screenshots.py over <out>/reference/ui-pages.json, counted against its pages. */
-async function screenshots(app, refDir, shotsDir, pages, logs) {
+async function screenshots(app, refDir, shotsDir, pages, logs, roles = "") {
   const want = pages.flatMap((p) => ["light", "dark"].map((th) => `${p.resource}-${p.page}-${th}.png`));
   let problem = "";
   try {
     const server = await startApp(app, join(logs, "screenshots.app.log"));
     try {
       const py = await run(PYTHON, [SCREENSHOTS_PY, refDir, server.base, shotsDir], {
-        add: { BROWSER_EXECUTABLE_PATH: BROWSER, PYTHONDONTWRITEBYTECODE: "1" },
+        add: { BROWSER_EXECUTABLE_PATH: BROWSER, PYTHONDONTWRITEBYTECODE: "1", SCREENSHOT_ROLES: roles },
         timeoutMs: SHOTS_MS, logFile: join(logs, "screenshots.log"),
       });
       if (py.code !== 0 || py.timedOut) {
@@ -475,13 +503,79 @@ async function screenshots(app, refDir, shotsDir, pages, logs) {
   return { ok, ran: true, taken: files.length, expected, files, reason };
 }
 
-/** The house stack's dependencies not named in package.json's dependencies or devDependencies. */
-function missingDeps(pkg) {
+/** A Python distribution name as pip compares them: lower case, runs of -_. as one -. */
+const pyName = (n) => n.toLowerCase().replace(/[-_.]+/g, "-");
+
+/** The distributions requirements.txt and pyproject.toml name (any line or quoted entry that starts with a name). */
+function pythonNames(app) {
+  const names = new Set();
+  for (const f of ["requirements.txt", "pyproject.toml"]) {
+    let text;
+    try { text = readFileSync(join(app, f), "utf8"); } catch { continue; }
+    const found = f === "requirements.txt"
+      ? text.split("\n").map((l) => /^\s*([A-Za-z0-9][A-Za-z0-9._-]*)/.exec(l.replace(/#.*/, ""))?.[1])
+      : [...text.matchAll(/["']([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(?:[<>=!~;].*?)?["']/g)].map((m) => m[1]);
+    for (const n of found) if (n) names.add(pyName(n));
+  }
+  return names;
+}
+
+/**
+ * The target's dependencies not named: npm packages in package.json's dependencies or devDependencies, and for a
+ * Python target the server's in requirements.txt or pyproject.toml.
+ */
+function missingDeps(pkg, target, app) {
   const named = new Set();
   for (const k of ["dependencies", "devDependencies"]) {
     if (pkg[k] && typeof pkg[k] === "object" && !Array.isArray(pkg[k])) for (const d of Object.keys(pkg[k])) named.add(d);
   }
-  return DEPS.filter((d) => !named.has(d));
+  const py = target.backend === "python" ? pythonNames(app) : new Set();
+  return (target.deps ?? DEPS).filter((d) => (PY_DEPS.includes(d) ? !py.has(pyName(d)) : !named.has(d)));
+}
+
+/** The app's own interpreter, <app>/.venv/bin/python. */
+const venvPython = (app) => join(app, ".venv", "bin", "python");
+
+/**
+ * A Python app's .venv, made when it is missing (HOUSE-STACK-PYTHON.md): `<CODEGEN_PYTHON or python3.13> -m venv .venv`,
+ * then `pip install -r requirements.txt` (or `pip install .` with only a pyproject.toml). The checks that need it say so
+ * when it could not be made.
+ */
+async function pythonInstall(app, logs) {
+  if (existsSync(venvPython(app))) return;
+  const log = join(logs, "venv.log");
+  const venv = await run(APP_PYTHON, ["-m", "venv", ".venv"], { cwd: app, timeoutMs: INSTALL_MS, logFile: log });
+  if (venv.code !== 0 || venv.timedOut) { console.log(`python venv: ${how(venv, INSTALL_MS)}; see ${log}`); return; }
+  const args = existsSync(join(app, "requirements.txt")) ? ["-r", "requirements.txt"] : existsSync(join(app, "pyproject.toml")) ? ["."] : null;
+  if (!args) { console.log("pip install: no requirements.txt or pyproject.toml"); return; }
+  const pipLog = join(logs, "pip.log");
+  const r = await run(venvPython(app), ["-m", "pip", "install", "--no-input", "-q", ...args], { cwd: app, timeoutMs: INSTALL_MS, logFile: pipLog });
+  console.log(r.code === 0 && !r.timedOut ? "pip install: ok" : `pip install: ${how(r, INSTALL_MS)}; see ${pipLog}`);
+}
+
+/** A command as { ok, reason }, like script(): its exit status, and the tail of its output when it failed. */
+async function check(name, cmd, args, app, logs) {
+  const r = await run(cmd, args, { cwd: app, timeoutMs: FITS_MS, logFile: join(logs, `${name}.log`) });
+  if (r.code === 0 && !r.timedOut) return { ok: true, reason: "" };
+  const tail = lastLines(r.output, 15);
+  return { ok: false, reason: `${how(r, FITS_MS)}${tail ? `\n${tail}` : ""}` };
+}
+
+/**
+ * A Python app's typecheck and tests (HOUSE-STACK-PYTHON.md): `.venv/bin/python -m mypy`, then the UI's
+ * `npx tsc -p tsconfig.web.json` when that file is there; `.venv/bin/python -m pytest -q`.
+ */
+async function pythonFits(app, logs) {
+  if (!existsSync(venvPython(app))) {
+    const step = { ok: false, reason: "no .venv/bin/python (the venv could not be made; see venv.log and pip.log)" };
+    return { typecheck: step, test: { ...step } };
+  }
+  let typecheck = await check("typecheck", venvPython(app), ["-m", "mypy"], app, logs);
+  if (typecheck.ok && existsSync(join(app, "tsconfig.web.json"))) {
+    typecheck = await check("typecheck-web", "npx", ["--no-install", "tsc", "-p", "tsconfig.web.json"], app, logs);
+  }
+  const test = await check("test", venvPython(app), ["-m", "pytest", "-q"], app, logs);
+  return { typecheck, test };
 }
 
 /** Every check failed, not attempted, for the same reason (no package.json, an unreadable one, no reference). */
@@ -491,7 +585,7 @@ export function notJudged(target, expected, reason) {
     acceptance: { ok: false, ran: false, pass: 0, fail: 0, reason },
     workflows: { ok: false, ran: false, passed: 0, failed: target.workflows.length,
       results: target.workflows.map((w) => ({ workflow: workflowName(w), passed: false, reason })), reason },
-    fits: { ok: false, ran: false, missingDeps: [...DEPS], typecheck: step, test: { ...step }, build: { ...step }, reason },
+    fits: { ok: false, ran: false, missingDeps: [...(target.deps ?? DEPS)], typecheck: step, test: { ...step }, build: { ...step }, reason },
     screenshots: { ok: false, ran: false, taken: 0, expected, files: [], reason },
   };
 }
@@ -535,6 +629,7 @@ async function judge({ arm, target, app, out }) {
         const r = await run("npm", ["install", "--no-audit", "--no-fund"], { cwd: app, timeoutMs: INSTALL_MS, logFile: join(logs, "install.log") });
         console.log(r.code === 0 && !r.timedOut ? "npm install: ok" : `npm install: ${how(r, INSTALL_MS)}; see ${join(logs, "install.log")}`);
       }
+      if (target.backend === "python") await pythonInstall(app, logs);
       const build = await script("build", app, scripts, logs);
       console.log(`build: ${build.ok ? "ok" : firstLine(build.reason)}`);
       const acc = await acceptance(target, app, logs);
@@ -542,11 +637,12 @@ async function judge({ arm, target, app, out }) {
       const wf = await workflows(target, app, join(refDir, "stepper-site"), logs);
       infra = wf.infra;
       console.log(`workflows: ${wf.check.passed}/${target.workflows.length}${wf.check.reason ? ` (${wf.check.reason})` : ""}`);
-      const shots = await screenshots(app, refDir, shotsDir, pages, logs);
+      const shots = await screenshots(app, refDir, shotsDir, pages, logs, shotRoles(target.spec));
       console.log(`screenshots: ${shots.taken}/${shots.expected}${shots.reason ? ` (${shots.reason})` : ""}`);
-      const missing = missingDeps(pkg);
-      const typecheck = await script("typecheck", app, scripts, logs);
-      const test = await script("test", app, scripts, logs);
+      const missing = missingDeps(pkg, target, app);
+      const { typecheck, test } = target.backend === "python"
+        ? await pythonFits(app, logs)
+        : { typecheck: await script("typecheck", app, scripts, logs), test: await script("test", app, scripts, logs) };
       const sub = [["build", build], ["typecheck", typecheck], ["test", test]];
       const badSub = sub.find(([, s]) => !s.ok);
       let fitsReason = "";

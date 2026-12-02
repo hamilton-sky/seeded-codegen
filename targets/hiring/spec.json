@@ -1,0 +1,511 @@
+{
+  "auth": {
+    "roles": [
+      "recruiter",
+      "interviewer",
+      "manager"
+    ]
+  },
+  "resources": [
+    {
+      "name": "Opening",
+      "path": "openings",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "department",
+          "type": "string",
+          "values": [
+            "engineering",
+            "sales",
+            "design",
+            "support"
+          ]
+        },
+        {
+          "name": "location",
+          "type": "string"
+        },
+        {
+          "name": "headcount",
+          "type": "integer",
+          "min": 1,
+          "default": 1
+        },
+        {
+          "name": "closesOn",
+          "type": "string",
+          "format": "date",
+          "optional": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "open",
+            "on-hold",
+            "filled",
+            "closed"
+          ],
+          "default": "open"
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "department",
+        "status",
+        "location"
+      ],
+      "counters": [],
+      "aggregates": [
+        {
+          "name": "applicationCount",
+          "op": "count",
+          "children": "Application"
+        },
+        {
+          "name": "hiredCount",
+          "op": "count",
+          "children": "Application",
+          "where": {
+            "stage": "hired"
+          }
+        }
+      ],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          {
+            "name": "hold",
+            "from": [
+              "open"
+            ],
+            "to": "on-hold",
+            "label": "Put on hold"
+          },
+          {
+            "name": "resume",
+            "from": [
+              "on-hold"
+            ],
+            "to": "open"
+          },
+          {
+            "name": "fill",
+            "from": [
+              "open",
+              "on-hold"
+            ],
+            "to": "filled",
+            "guards": [
+              {
+                "children": "Application",
+                "where": {
+                  "stage": "hired"
+                },
+                "min": 1,
+                "message": "nobody has been hired for this opening yet"
+              }
+            ]
+          },
+          {
+            "name": "close",
+            "from": [
+              "open",
+              "on-hold"
+            ],
+            "to": "closed"
+          },
+          {
+            "name": "reopen",
+            "from": [
+              "closed"
+            ],
+            "to": "open"
+          }
+        ]
+      },
+      "permissions": {
+        "create": [
+          "manager"
+        ],
+        "update": [
+          "recruiter",
+          "manager"
+        ],
+        "delete": [
+          "manager"
+        ],
+        "actions": {
+          "hold": [
+            "recruiter",
+            "manager"
+          ],
+          "resume": [
+            "recruiter",
+            "manager"
+          ],
+          "fill": [
+            "manager"
+          ],
+          "close": [
+            "manager"
+          ],
+          "reopen": [
+            "manager"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Candidate",
+      "path": "candidates",
+      "fields": [
+        {
+          "name": "fullName",
+          "type": "string"
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "format": "email",
+          "unique": true
+        },
+        {
+          "name": "source",
+          "type": "string",
+          "values": [
+            "referral",
+            "job-board",
+            "agency",
+            "careers-site"
+          ]
+        },
+        {
+          "name": "phone",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "source"
+      ],
+      "counters": [],
+      "aggregates": [
+        {
+          "name": "applicationCount",
+          "op": "count",
+          "children": "Application"
+        }
+      ],
+      "permissions": {
+        "update": [
+          "recruiter",
+          "manager"
+        ],
+        "delete": [
+          "manager"
+        ]
+      }
+    },
+    {
+      "name": "Application",
+      "path": "applications",
+      "fields": [
+        {
+          "name": "coverNote",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "stage",
+          "type": "string",
+          "values": [
+            "applied",
+            "screening",
+            "interview",
+            "offer",
+            "hired",
+            "rejected",
+            "withdrawn"
+          ],
+          "default": "applied"
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Opening",
+          "field": "openingId",
+          "onDelete": "restrict",
+          "nestedList": true,
+          "whileParent": {
+            "states": [
+              "open"
+            ],
+            "operations": [
+              "create"
+            ]
+          }
+        },
+        {
+          "resource": "Candidate",
+          "field": "candidateId",
+          "onDelete": "cascade",
+          "nestedList": true
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "stage",
+        "openingId",
+        "candidateId"
+      ],
+      "paginate": {
+        "defaultLimit": 20,
+        "maxLimit": 100
+      },
+      "counters": [],
+      "aggregates": [
+        {
+          "name": "interviewCount",
+          "op": "count",
+          "children": "Interview"
+        },
+        {
+          "name": "passCount",
+          "op": "count",
+          "children": "Interview",
+          "where": {
+            "passed": true
+          }
+        },
+        {
+          "name": "averageScore",
+          "op": "avg",
+          "children": "Interview",
+          "field": "score"
+        }
+      ],
+      "stateMachine": {
+        "field": "stage",
+        "transitions": [
+          {
+            "name": "screen",
+            "from": [
+              "applied"
+            ],
+            "to": "screening",
+            "label": "Start screening"
+          },
+          {
+            "name": "invite",
+            "from": [
+              "screening"
+            ],
+            "to": "interview",
+            "label": "Invite to interview"
+          },
+          {
+            "name": "offer",
+            "from": [
+              "interview"
+            ],
+            "to": "offer",
+            "label": "Make an offer",
+            "guards": [
+              {
+                "children": "Interview",
+                "where": {
+                  "passed": true
+                },
+                "min": 2,
+                "message": "two interviewers must pass the candidate before an offer"
+              }
+            ]
+          },
+          {
+            "name": "hire",
+            "from": [
+              "offer"
+            ],
+            "to": "hired",
+            "effect": true
+          },
+          {
+            "name": "reject",
+            "from": [
+              "applied",
+              "screening",
+              "interview",
+              "offer"
+            ],
+            "to": "rejected"
+          },
+          {
+            "name": "withdraw",
+            "from": [
+              "applied",
+              "screening",
+              "interview",
+              "offer"
+            ],
+            "to": "withdrawn"
+          }
+        ]
+      },
+      "permissions": {
+        "update": [
+          "recruiter",
+          "manager"
+        ],
+        "delete": [
+          "manager"
+        ],
+        "actions": {
+          "screen": [
+            "recruiter",
+            "manager"
+          ],
+          "invite": [
+            "recruiter",
+            "manager"
+          ],
+          "reject": [
+            "recruiter",
+            "manager"
+          ],
+          "offer": [
+            "manager"
+          ],
+          "hire": [
+            "manager"
+          ],
+          "withdraw": [
+            "anyone"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Interview",
+      "path": "interviews",
+      "fields": [
+        {
+          "name": "score",
+          "type": "integer",
+          "min": 1,
+          "max": 5
+        },
+        {
+          "name": "passed",
+          "type": "boolean"
+        },
+        {
+          "name": "notes",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Application",
+          "field": "applicationId",
+          "onDelete": "cascade",
+          "nestedList": true,
+          "whileParent": {
+            "states": [
+              "applied",
+              "screening",
+              "interview"
+            ],
+            "operations": [
+              "create",
+              "update",
+              "delete"
+            ]
+          }
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "applicationId",
+        "passed"
+      ],
+      "counters": [],
+      "owner": "interviewerId",
+      "permissions": {
+        "create": [
+          "interviewer",
+          "manager"
+        ],
+        "update": [
+          "owner"
+        ],
+        "delete": [
+          "owner",
+          "manager"
+        ]
+      }
+    }
+  ],
+  "jobs": [
+    {
+      "name": "close-expired-openings",
+      "every": "1d",
+      "transition": {
+        "resource": "Opening",
+        "name": "close",
+        "where": {
+          "closesOn": {
+            "lt": "today"
+          }
+        }
+      }
+    }
+  ],
+  "webhooks": [
+    {
+      "name": "hr-system",
+      "urlEnv": "HR_WEBHOOK_URL",
+      "events": [
+        "Application.created",
+        "Application.hire"
+      ]
+    }
+  ],
+  "ui": {
+    "kit": "panel-frame-ui",
+    "theme": "terminal",
+    "motion": "full"
+  }
+}
