@@ -1,7 +1,7 @@
 # Add the spec's date and allowed-values options, then wire the room booking target
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 02, 03, 04, 05
 Test first: yes
 Level: 3
@@ -469,3 +469,7 @@ Options I see:
 I lean to B as a small new ticket ahead of 06 and 08 (a spec-level or custom-file sample hook in render-tests), since
 A only fixes the reference and leaves the seeded arm measuring a generator limit, not the model. That is your call,
 and possibly the user's, since § Scope rules it out today.
+
+## Review findings (round 1, footprint check)
+
+the build changed paths outside the ticket's `Touches:` line (targets/booking/ trial/acceptance/06-booking.test.mjs trial/accept-backend.mjs targets/README.md src/http/spec.ts src/http/spec.test.ts src/backend/render-zod.ts src/backend/render-data.test.ts src/backend/render-tests.ts src/backend/render-tests.test.ts src/web/render-pages.ts src/web/pages.test.ts src/web/samples.ts src/web/render-stepper.ts src/web/stepper-site/base_page.py src/web/stepper-site.test.ts src/web/render.test.ts web-runtime/web/config.ts web-runtime/web/form-page.tsx src/render-golden.test.json trial/phase4/run-seeded.mjs src/phase4-seeded.test.ts src/fixtures/field-options.spec.json docs/adapter-manifest.md): src/phase4-plain.test.ts. tickets run side by side because their Touches do not overlap, so change only what Touches names. if the ticket cannot be done inside it, say so in the Answer and stop: the plan has to change, not the footprint. one file the ticket truly needs (a test that pins the old behaviour, a generator) may be named in the Answer as `Extra file: <path> - <why>`, when it is the only one
