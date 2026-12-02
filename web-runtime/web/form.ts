@@ -43,12 +43,15 @@ export function readOnlyText(field: FieldConfig, value: string | boolean, option
 
 /**
  * The body a form sends. An empty optional text or number is left out (on PUT that clears it); an empty required
- * text is sent blank so the check names it. On edit an immutable field is never sent.
+ * text is sent blank so the check names it. On edit an immutable field is never sent, and a server-set field never is
+ * (an editOnly one is, on edit).
  */
 export function formBody(fields: FieldConfig[], values: FormValues, mode: "create" | "edit"): Body {
   const body: Body = {};
   for (const f of fields) {
     if (mode === "edit" && f.immutable) continue;
+    // A server-set field is never sent, but an editOnly one on edit.
+    if (f.server === "readOnly" || (mode === "create" && f.server === "editOnly")) continue;
     const raw = values[f.name] ?? (f.kind === "boolean" ? false : "");
     const value = coerce(f, raw);
     if (value === undefined) continue;

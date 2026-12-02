@@ -191,7 +191,7 @@ function FormView({
         noValidate
         onSubmit={submit}
       >
-        {resource.fields.map((f) => (
+        {resource.fields.filter((f) => f.server !== "readOnly" && !(mode === "create" && f.server === "editOnly")).map((f) => (
           <Control
             error={errors[f.name]}
             field={f}

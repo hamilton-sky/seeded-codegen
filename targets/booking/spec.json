@@ -1,4 +1,5 @@
 { "resources": [
   { "name": "Room", "path": "rooms", "fields": [ { "name": "name", "type": "string" } ], "refs": [], "operations": ["create","list","get","delete"], "filters": [], "counters": [] },
-  { "name": "Booking", "path": "bookings", "fields": [ { "name": "start", "type": "string", "format": "date" }, { "name": "end", "type": "string", "format": "date" }, { "name": "status", "type": "string", "default": "active" } ], "refs": [ { "resource": "Room", "field": "roomId", "onDelete": "restrict", "nestedList": true } ], "operations": ["create","list","get"], "filters": [], "counters": [], "hooks": ["beforeCreate"], "actions": [ { "name": "cancel" } ] } ],
+  { "name": "Booking", "path": "bookings", "fields": [ { "name": "start", "type": "string", "format": "date" }, { "name": "end", "type": "string", "format": "date" }, { "name": "status", "type": "string", "values": ["active", "cancelled"], "default": "active" } ], "refs": [ { "resource": "Room", "field": "roomId", "onDelete": "restrict", "nestedList": true } ], "operations": ["create","list","get"], "filters": [], "counters": [], "hooks": ["beforeCreate"],
+    "stateMachine": { "field": "status", "transitions": [ { "name": "cancel", "from": ["active"], "to": "cancelled" } ] } } ],
   "ui": {"kit": "shadcn", "theme": "terminal", "motion": "none"} }

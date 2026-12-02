@@ -4,9 +4,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiModel } from "../http/generate";
 import { kebab } from "./names";
-import { declaresCustom } from "./render-custom";
 import { renderDrizzle, renderSchemaIndex } from "./render-drizzle";
 import { renderApp, renderRouter } from "./render-express";
+import { renderJobs, renderMain, renderWebhooks } from "./render-jobs";
 import { renderTests } from "./render-tests";
 import { renderZod } from "./render-zod";
 
@@ -76,10 +76,26 @@ export function renderBackend(model: ApiModel): Map<string, string> {
     if (files.has(path)) throw new Error(`backend-runtime/${f} would overwrite the generated ${path}`);
     files.set(path, readFileSync(join(RUNTIME_DIR, f), "utf8"));
   }
-  // The hooks runtime only when something uses it, so an app without hooks or actions is what it was before.
-  if (model.resources.some(declaresCustom)) {
-    if (files.has("src/server/hooks.ts")) throw new Error("backend-runtime/optional/hooks.ts would overwrite the generated src/server/hooks.ts");
-    files.set("src/server/hooks.ts", readFileSync(join(RUNTIME_DIR, "optional", "hooks.ts"), "utf8"));
+  // Each optional runtime file only when something uses it, so an app without hooks, actions or business rules is what
+  // it was before.
+  const optional = (name: string, path: string): void => {
+    if (files.has(path)) throw new Error(`backend-runtime/optional/${name} would overwrite the generated ${path}`);
+    files.set(path, readFileSync(join(RUNTIME_DIR, "optional", name), "utf8"));
+  };
+  const routers = [...files].filter(([path]) => path.endsWith("-router.ts")).map(([, text]) => text);
+  const webhooks = model.webhooks.length > 0;
+  const jobs = model.jobs.length > 0 || webhooks;
+  if (webhooks || routers.some((t) => t.includes(`from "./hooks.ts"`))) optional("hooks.ts", "src/server/hooks.ts");
+  if (model.auth) optional("auth.ts", "src/server/auth.ts");
+  if (webhooks) {
+    optional("events.ts", "src/server/events.ts");
+    optional("webhook-outbox-schema.ts", "src/db/webhook-outbox-schema.ts");
+    files.set("src/server/webhooks.ts", renderWebhooks(model));
+  }
+  if (jobs) {
+    optional("scheduler.ts", "src/server/scheduler.ts");
+    files.set("src/server/jobs.ts", renderJobs(model));
+    files.set("src/server/main.ts", renderMain(files.get("src/server/main.ts")!));
   }
   return files;
 }

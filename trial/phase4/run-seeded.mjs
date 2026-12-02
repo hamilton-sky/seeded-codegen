@@ -83,7 +83,8 @@ function wiredTargets() {
 /**
  * A deep copy of API_SPEC_JSON_SCHEMA whose resource object also allows `hooks` (array of HOOK_NAMES) and `actions`
  * (array of {name, label?}), whose field object also allows `format: "date"` and `values` (spec.md § Interfaces, the
- * field options), and which allows `checks`; validateHouseSpec checks the rest. API_SPEC_JSON_SCHEMA itself is not
+ * field options), and which allows `checks` and the business rules (BUSINESS_JSON_SCHEMA); validateHouseSpec checks
+ * the rest. API_SPEC_JSON_SCHEMA itself is not
  * changed.
  */
 function specSchema() {
@@ -103,6 +104,13 @@ function specSchema() {
       properties: { name: { type: "string", pattern: "^[a-z][a-z0-9-]*$" }, label: { type: "string" } },
     },
   };
+  // The business rules (src/http/business.ts): state machines, read-only and computed fields, aggregates, owner and
+  // permissions on resources, whileParent on refs, and auth, jobs and webhooks at the top.
+  const rules = createRequire(import.meta.url)(join(REPO, "dist", "http", "business.js")).BUSINESS_JSON_SCHEMA;
+  Object.assign(field.properties, rules.field);
+  Object.assign(item.properties.refs.items.properties, rules.ref);
+  Object.assign(item.properties, rules.resource);
+  Object.assign(schema.properties, rules.top);
   schema.properties.checks = {
     type: "array",
     items: {

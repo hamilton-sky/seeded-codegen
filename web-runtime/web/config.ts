@@ -25,12 +25,20 @@ export type FieldConfig = {
   ref?: string;
   /** For a select: the values the field takes, each shown as itself. */
   options?: string[];
+  /**
+   * Set by the server: "readOnly" is in no form (a state, a read-only, owner or computed field, an aggregate); "editOnly"
+   * is not in the new form but may be changed on edit (an editable state, whose moves the server checks).
+   */
+  server?: "readOnly" | "editOnly";
 };
 
 export type CounterConfig = { action: string; label: string; input: string; inputLabel: string };
 
-/** A custom action (src/server/<n>.custom.ts): `POST /<path>/<id>/<name>`, a button on the detail page. */
-export type ActionConfig = { name: string; label: string };
+/**
+ * A custom action (src/server/<n>.custom.ts) or a state machine's transition: `POST /<path>/<id>/<name>`, a button on
+ * the detail page. A transition names its state `field` and the states it moves `from`: its button is enabled only then.
+ */
+export type ActionConfig = { name: string; label: string; field?: string; from?: string[] };
 
 export type Row = { id: string } & Record<string, unknown>;
 export type Body = Record<string, unknown>;
