@@ -7,13 +7,22 @@ Test first: no
 Level: 3
 Acceptance: npm run build --silent && node --test plans/trial-run-2/acceptance/story_9_run_2_and_its_report.test.mjs
 Floor: allow config, empty-catch, suppress, skip (only `trial/results-phase4-run2/artifacts/`: the agents' apps kept verbatim as evidence; the user's answer, 2026-12-01 18:17 UTC, same as run 1)
-Touches: trial/results-phase4-run2/, trial/REPORT-phase4-run2.md, README.md
+Touches: trial/results-phase4-run2/, trial/REPORT-phase4-run2.md, README.md, trial/phase4/run-seeded.mjs, trial/phase4/report.mjs, src/phase4-seeded.test.ts, src/phase4-driver.test.ts
 
 This ticket builds spec.md § Story 9 and proves the bar (map.md). It spends the run's model budget:
 about $15 to $30 is expected, and the driver starts no new cell past $50 recorded (the user's decision,
 2026-12-01). It takes a few hours, so run it in the background and resume rather than restart. It changes
 no code: anything that would need a change to the harness stops the ticket (step 3), as in run 1.
 
+0. **Two follow-ups first (plan repair, before any money is spent).** These are the only code changes this
+   ticket makes. Commit them as their own commit, with their tests, before step 1.
+   - `trial/phase4/run-seeded.mjs`: in the custom-file loop, a regeneration that exits 3 with output starting
+     `GATE FAILED (stepper validate)` (the stepper became unavailable or timed out after passing once) must end the
+     arm as `gate_failed` with no retry, instead of going back to the model as a gate failure it cannot fix. A
+     unit test in `src/phase4-seeded.test.ts` shows that case makes no further model call.
+   - `trial/phase4/report.mjs`: `--compare` without `--report` is refused (exit 2, the usage line), so run 1's
+     report can never be overwritten by run-2 tables. A unit test in `src/phase4-driver.test.ts` shows it.
+   - The phase4 unit tests (`node --test dist/phase4-*.test.js` after `npm run build`) pass.
 1. **Before spending.**
    - `node trial/phase4/run-plain.mjs --probe` prints `isolation: ok`, and
      `node trial/phase4/run-plain.mjs --smoke` prints `smoke: ok`.
