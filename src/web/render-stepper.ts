@@ -6,18 +6,17 @@
 // POM modules and the smoke workflow are generated here.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ApiModel } from "../http/generate";
+import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
 import type { Check } from "../http/spec";
-import { kebab } from "../backend/names";
+import { repoAsset } from "../shared/assets";
+import { kebab } from "../shared/naming";
 import { displayField, editMethod, fieldLabel, kind, label } from "./render-pages";
 import { sampleBody, sampleValue } from "./samples";
 
-type ModelResource = ApiModel["resources"][number];
-type ModelField = ModelResource["allFields"][number];
 type Value = string | number | boolean;
 type Step = { action: string; description: string; extra: Record<string, unknown> };
 
-const TEMPLATES = join(__dirname, "..", "..", "src", "web", "stepper-site");
+const TEMPLATES = repoAsset("src", "web", "stepper-site");
 
 /** A Python string literal (JSON's double-quoted strings are valid Python). */
 const py = (s: string): string => JSON.stringify(s);

@@ -2,7 +2,7 @@
 // SQLAlchemy; src/backend/render-express.ts is the reference) and server/app.py: create_app(db) with the body reader,
 // every router and the error handlers of server/http.py. Handlers are sync `def`s (FastAPI runs them in its
 // threadpool); each one's database work runs inside db.transaction(): the process-wide lock and one transaction.
-import type { ApiModel } from "../../http/generate";
+import type { ApiModel, ModelResource } from "../../model/api-model";
 import type { HookName } from "../../http/spec";
 import { declaresCustom } from "../render-custom";
 import { columnOf, whereWords, whileParentRefs, type WriteOp } from "../render-rules";
@@ -10,8 +10,6 @@ import { attrName, columnName, importNames, moduleName, pyNum, pyStr, tableVar }
 import { actionFunctionName, customModule } from "./render-custom";
 import { HEADER, INT_MAX, INT_MIN } from "./render-pydantic";
 import { article, fstr, pyTuple, pyWhere } from "./render-rules";
-
-type ModelResource = ApiModel["resources"][number];
 
 const modelMod = (r: ModelResource): string => `${moduleName(r)}_model`;
 const tableMod = (r: ModelResource): string => `${moduleName(r)}_table`;

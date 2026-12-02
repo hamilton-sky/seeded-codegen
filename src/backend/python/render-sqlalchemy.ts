@@ -3,13 +3,10 @@
 // the rules as the TypeScript app's drizzle schema does (src/backend/render-drizzle.ts): NOT NULL, defaults, unique,
 // foreign keys with their ON DELETE, and the min/max CHECKs named <table>_<column>_min|max. A computed column has one
 // more CHECK, <table>_<column>_computed, refusing the rows Postgres cannot work it out for.
-import type { ApiModel } from "../../http/generate";
+import type { ApiModel, ModelResource, ModelField } from "../../model/api-model";
 import { formulaSql, formulaType, literal, type Formula, type SqlNumberType } from "../../http/business";
 import { columnName, moduleName, pyNum, pyStr, tableSqlName, tableVar } from "./names";
 import { HEADER } from "./render-pydantic";
-
-type ModelResource = ApiModel["resources"][number];
-type ModelField = ModelResource["allFields"][number];
 
 const COLUMN_TYPE = { string: "Text", number: "Float", integer: "Integer", boolean: "Boolean" } as const;
 

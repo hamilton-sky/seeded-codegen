@@ -2,7 +2,8 @@
 // drizzle/ (written by drizzle-kit in the app) and node_modules/. Paths are relative to the app folder.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ApiModel } from "../http/generate";
+import type { ApiModel } from "../model/api-model";
+import { repoAsset } from "../shared/assets";
 import { kebab } from "./names";
 import { renderDrizzle, renderSchemaIndex } from "./render-drizzle";
 import { renderApp, renderRouter } from "./render-express";
@@ -11,7 +12,7 @@ import { renderTests } from "./render-tests";
 import { renderZod } from "./render-zod";
 
 /** The hand-written runtime, copied as is: backend-runtime/ beside dist/ and src/. */
-const RUNTIME_DIR = join(__dirname, "..", "..", "backend-runtime");
+const RUNTIME_DIR = repoAsset("backend-runtime");
 
 /** Runtime files that belong to the database layer; every other runtime file goes to src/server/. */
 const DB_RUNTIME = new Set(["columns.ts", "client.ts"]);

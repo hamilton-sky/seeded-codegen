@@ -22,7 +22,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { buildApiModel } from "../http/generate";
+import { buildApiModel } from "../model/api-model";
 import { type ApiSpec, type Check, specShapeErrors as shapeErrors, validateHouseSpec } from "../http/spec";
 import { renderWeb, uiNameErrors, uiSpecErrors } from "../web/render";
 import { KITS, uiOptions } from "../web/kits";

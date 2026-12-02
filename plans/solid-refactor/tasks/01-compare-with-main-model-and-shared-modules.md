@@ -1,7 +1,7 @@
 # Add the comparison with main, and move the model and the shared names into their own modules
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: no
 Level: 2
@@ -114,3 +114,89 @@ prints one-home
 - trial/accept-backend.mjs (style of a trial script), src/backend/build.test.ts (how a test stubs `npm` on `PATH`)
 
 ## Answer
+
+Work started at `b7dc906364b6b10b2dfbb0fd2feb9def29dece0a`.
+
+**Built**
+
+- `trial/compare-generated.mjs` (new): the byte-identity check as the ticket describes. Base from `git archive` of the
+  build paths present at the base (`git ls-tree --name-only`), `node_modules` symlinked, compiled with the repo's
+  `tsc`; branch side is the repo's `dist/`. 21 specs x 2 backends x (no `--ui` / `--ui <target or app>`) = 84 build
+  cases, each run twice into one folder per side, with exit code, stdout, stderr (`<out>` masked) and the tree after
+  each run compared, then the eight extras added and `check-layout` compared; plus 19 v2 cases (each spec whose
+  `validateApiSpec` accepts on either side). Cases run 4 at a time (cpu count), both sides of a case in parallel; the
+  temp folder is removed on exit and on SIGINT/SIGTERM.
+- `src/model/api-model.ts` (new): `buildApiModel` and `ApiModel`, `ModelResource` (no `store`), `ModelField`,
+  `ModelTransition`, `ModelStateMachine`, `ModelAggregate`, `ChildLink`.
+- `src/http/generate.ts`: keeps only the v2 renderer; re-exports `buildApiModel`, `type ApiModel` (and the two types
+  it exported before, `ModelTransition`, `ModelStateMachine`); derives `${camel(r.name)}Rows` through a local
+  `store(r)` where it read `r.store`, `parent.store`, `c.store`.
+- `src/shared/naming.ts` (new): `kebab`, `snake`, `tableConst`, `tableSqlName`, `exportName`, `JS_RESERVED_WORDS`
+  (the 48 words); the export-name `RESERVED` set is `JS_RESERVED_WORDS` + the five hook names + `identify`.
+  `src/backend/names.ts` re-exports the four; `src/http/business.ts` imports and re-exports `exportName`;
+  `render-drizzle.ts` `TAKEN` is its schema names + `JS_RESERVED_WORDS`.
+- `src/shared/constants.ts` (new): `INT_MIN`, `INT_MAX`, used by `render-zod.ts`, `render-express.ts`,
+  `render-tests.ts` (a fourth copy the ticket did not list) and `python/render-pydantic.ts` (which re-exports them and
+  `HEADER` for the other Python renderers).
+- `src/shared/headers.ts` (new): `generatedNotice(part, change)`, `TS_BACKEND_HEADER` (render-zod, -express, -jobs,
+  -drizzle, -tests), `TS_WEB_HEADER` (web render.ts, render-pages.ts), `UI_KIT_NOTICE` (kits.ts),
+  `PY_BACKEND_DOCSTRING` (render-pydantic's `HEADER`), `PY_BACKEND_HASH_HEADER` (pyproject.toml, alembic.ini).
+- `src/shared/assets.ts` (new): `repoAsset(...parts)`, replacing the `__dirname` math in `backend/render.ts`,
+  `backend/python/render.ts` (both), `web/render.ts`, `web/kits.ts`, `web/render-stepper.ts`, `web/vendor.ts`.
+- Model import moved to `src/model/api-model` and local `ApiModel["resources"][number]` aliases replaced by the
+  exported types in: backend render.ts, render-zod, -drizzle, -express, -jobs, -rules, -tests, -tests-rules, -custom,
+  build.ts, edit.ts; python names, render, render-custom, -fastapi, -pydantic, -pytest, -rules, -sqlalchemy; web
+  render.ts, render-pages.ts, render-stepper.ts, samples.ts. Web's three renderers and `python/names.ts` import
+  naming from `src/shared/naming`.
+- Tests (new): `src/shared/naming.test.ts`, `src/model/api-model.test.ts`.
+
+**Proof**
+
+- Test command `# fail 0`, no existing test file changed: the whole Test command is left to the conductor's gate.
+  The tests of every module changed ran here: `node --test "dist/backend/**/*.test.js" "dist/web/**/*.test.js"
+  "dist/http/**/*.test.js" "dist/shared/**/*.test.js" "dist/model/**/*.test.js" dist/render-golden.test.js
+  dist/accept-backend.test.js` -> `# tests 604`, `# pass 604`, `# fail 0`. `git status` lists no changed `*.test.ts`.
+- `npm run build --silent && node trial/compare-generated.mjs` -> `compare: 103 of 103 cases identical (187 trees)`,
+  exit 0 (84 build cases x 2 trees + 19 v2 trees = 187).
+- `node trial/compare-generated.mjs --base 8b64587` -> exit 1, last line `compare: 84 of 103 cases differ` (every
+  Python case, plus TypeScript cases changed by PR #19/#20/#22).
+- `grep -rn 'ApiModel\["resources"\]' src --include=*.ts | grep -v '\.test\.ts'` -> nothing (check block prints
+  `none-left`). `grep -rnE "const INT_(MIN|MAX) =" ... | grep -v "^src/shared/"` -> `one-home`.
+- Outside `src/shared/`: no reserved-word list (`grep '"instanceof"'` finds only `src/shared/naming.ts`), and
+  `__dirname` remains only in `src/http/build.ts` (v2) and `src/gate.ts` (v1), neither a listed renderer.
+- Acceptance (`node --test plans/solid-refactor/acceptance/story_1_...test.mjs`): `# pass 7`, `# fail 0` (2 min).
+- Edges: `--base nosuchref` and an unknown argument each print one line and exit 1; no `compare-generated-*` folder
+  is left in the temp dir afterwards.
+
+**Decisions**
+
+- The base: local `main` here is stale at `2f2d769` while `origin/main` is `0e6b345` (PR #20 and #22), which this
+  branch merged in `b7dc906`. `git merge-base HEAD main` therefore gives `2f2d769`, and the comparison charged the
+  branch with PR #20/#22 (41 of 103 cases differed before any refactor). The script takes `git merge-base HEAD main`
+  and, when `origin/main` is known and its branch point with HEAD descends from that one, uses the later one: main as
+  of this branch's last merge of it, which is what map.md's base decision says. `--base` overrides both.
+- v2 cases: a spec is a case when `validateApiSpec` accepts it on either side (a throw counts as refusal, since the v1
+  specs `examples/library.spec.json` and `broken.spec.json` make it throw); a spec only one side accepts is a
+  differing case; a `renderApi` that throws is compared by message.
+- `T` counts compared trees: the tree after each of the two runs per build case, and one per v2 case.
+- Headers: `render-stepper.ts`'s `(--ui <name>)` notices are wrapped across lines and worded differently, so they stay
+  (the ticket allows it); `kits.ts` uses `UI_KIT_NOTICE`. `generatedNotice` builds every variant from one sentence.
+- The export-name `RESERVED` set lives beside `exportName` in `src/shared/naming.ts` and names the five hook names
+  literally (shared cannot import `src/http/spec.ts`); `naming.test.ts` walks `HOOK_NAMES` so the two cannot drift.
+- `render-tests.ts` had a fourth `INT_MIN`/`INT_MAX` copy; it imports the shared one too (same file list in Touches).
+
+**Shortcuts taken**
+
+- The v2 comparison loads both sides' `dist/http/*.js` into the comparing process (`createRequire`), not a child:
+  fine while those modules have no import-time side effects; a module that started doing work at import would need
+  a child process instead.
+
+**For later tickets**
+
+- Every later ticket's `node trial/compare-generated.mjs` takes about 15 s here. If local `main` is fast-forwarded to
+  `origin/main` nothing changes (the same base is chosen).
+- The acceptance helpers' `branchPoint()` (`plans/solid-refactor/acceptance/helpers.mjs`) takes `main` first and so
+  gets the stale `2f2d769`: acceptance tests that compare against "today" through `baseline()` (stories 2-7) will see
+  PR #20/#22's changes as differences until local `main` is updated to `origin/main` (`git fetch . origin/main:main`
+  or similar). That is an environment fix for the conductor or user, not a code change; this ticket did not touch it.
+- `src/shared/headers.ts` and `src/shared/assets.ts` are ready for the target and web-host tickets (03, 04).
