@@ -97,4 +97,4 @@ would copy `custom/`, under the same rules. The apps go to `out/accept-backend-p
 `out/accept-ui-python/<t>/app/`, the screenshots to `out/screenshots-python/<t>/`, and the lines printed are the
 TypeScript runs' lines. The same acceptance files and the same workflows judge both backends: all 8 targets give
 `66 passed, 0 failed` and all 9 workflows pass. The runs need Python 3.13 (`CODEGEN_PYTHON`, default `python3.13`)
-and PyPI. See the README's "v3 Python backend" section.
+and PyPI. See [docs/guide.md §9](../docs/guide.md#9-python-backend-fastapi).
