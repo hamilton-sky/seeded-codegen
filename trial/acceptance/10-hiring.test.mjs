@@ -97,6 +97,20 @@ test('nobody applies to a role on hold or closed', async () => {
   assert.equal((await apply(o.id, c.id)).status, 201);
 });
 
+test('a candidate applies to a role once, and again only after being turned down or withdrawing', async () => {
+  const o = await opening(); const other = await opening();
+  const c = await candidate();
+  const first = ok(await apply(o.id, c.id), 201);
+  const twice = await apply(o.id, c.id);
+  assert.equal(twice.status, 409, JSON.stringify(twice.body)); hasError(twice);
+  ok(await apply(other.id, c.id), 201);
+  ok(await move('applications', first.id, 'reject', REC), 200);
+  const again = ok(await apply(o.id, c.id), 201);
+  ok(await move('applications', again.id, 'withdraw', NOBODY), 200);
+  ok(await apply(o.id, c.id), 201);
+  assert.equal((await app.call('GET', `/openings/${o.id}`)).body.applicationCount, 3);
+});
+
 test('who moves a role: recruiters hold and resume, managers close and reopen', async () => {
   const o = await opening();
   assert.equal((await move('openings', o.id, 'hold', INT1)).status, 403);

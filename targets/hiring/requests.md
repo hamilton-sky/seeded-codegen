@@ -11,7 +11,8 @@ roles whose closing date has passed should close.
 
 Candidates are people: their full name, their email (one candidate per email address), how they found us (a referral,
 a job board, an agency or our careers site) and a phone number if they give one. Anyone can add themselves as a
-candidate and apply to a role, with a cover note if they like, but only while the role is open. Each role and each
+candidate and apply to a role, with a cover note if they like, but only while the role is open, and only once per role: someone can apply again only after their earlier
+application there was turned down or withdrawn. Each role and each
 candidate shows how many applications it has, and each role how many people it has hired.
 
 An application goes through our stages. It starts as applied; a recruiter starts screening it and then invites the

@@ -185,6 +185,18 @@ test('no decision without an assessment; adjusters and managers decide, nobody e
   assert.equal(ok(await move(d.id, 'deny', MGR), 200).status, 'denied');
 });
 
+test('assessments wait for the review: none on a draft or a submitted claim', async () => {
+  const p = await policy();
+  const c = await claim(p.id);
+  ok(await item(c.id, 1, 100), 201);
+  const early = await assess(c.id);
+  assert.equal(early.status, 409, JSON.stringify(early.body)); hasError(early);
+  ok(await move(c.id, 'submit', ANN), 200);
+  assert.equal((await assess(c.id)).status, 409);
+  ok(await move(c.id, 'review', ADJ), 200);
+  ok(await assess(c.id), 201);
+});
+
 test('assessments stop once the claim is decided', async () => {
   const c = await inReview();
   const a = ok(await assess(c.id), 201);

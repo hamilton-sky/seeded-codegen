@@ -15,8 +15,9 @@ been sent in, its items are frozen: nobody adds, changes or removes an item afte
 A claim starts as a draft. The customer sends it in when it is ready, and it can't be sent in with nothing on it. They
 can pull it back while it is still a draft or has been sent in, but not once we have started looking at it. An
 adjuster picks it up and starts the review. Before anyone approves or denies a claim an adjuster has to write down an
-assessment: what they recommend (pay, decline, or pay part of it), how much, and a note if they like. Assessments can
-be written until the claim is decided, not after, and the claim shows how many it has. Adjusters and managers approve
+assessment: what they recommend (pay, decline, or pay part of it), how much, and a note if they like. Assessments are
+written only while the claim is under review: not on a draft or a claim nobody has picked up, and not once it is
+decided. The claim shows how many it has. Adjusters and managers approve
 or deny. A denied claim can be appealed by the customer, which puts it back under review. Only our finance people pay
 out an approved claim. Nothing else moves a claim: a paid claim stays paid.
 

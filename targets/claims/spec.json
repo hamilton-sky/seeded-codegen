@@ -374,8 +374,6 @@
           "nestedList": true,
           "whileParent": {
             "states": [
-              "draft",
-              "submitted",
               "in-review"
             ],
             "operations": [

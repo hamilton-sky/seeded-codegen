@@ -408,7 +408,10 @@
             "anyone"
           ]
         }
-      }
+      },
+      "hooks": [
+        "beforeCreate"
+      ]
     },
     {
       "name": "Interview",

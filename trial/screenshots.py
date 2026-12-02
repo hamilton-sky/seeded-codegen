@@ -14,7 +14,7 @@ Creates the sample rows over HTTP first (parents first, each ref filled with its
 localStorage "panel-frame-theme" before the page loads). new-invalid is the new form after submitting it
 empty; delete is the detail page with the confirm dialog open. Prints one line per PNG and
 "<N> screenshots" last. With SCREENSHOT_ROLES set, a sample the app refuses
-(401 or 403) is sent again as the user "screenshots" (x-user-id), with no role and then each role (x-user-role),
+(401 or 403), or a move of its parent the app refuses, is sent again as the user "screenshots" (x-user-id), with no role and then each role (x-user-role),
 and the pages are loaded signed in as that user with the last role (localStorage "codegen-user-id" and
 "codegen-user-role", which the generated UI reads). Exit 0 when every page was captured, 1 naming each page that was not, 2 on bad input.
 """
@@ -74,10 +74,21 @@ def post_json(url, body, headers):
         return json.loads(res.read().decode("utf-8"))
 
 
+def post_as(url, body, users):
+    """POSTs body as each user in turn until one is not refused (401 or 403); the last refusal is raised."""
+    for n, headers in enumerate(users):
+        try:
+            return post_json(url, body, headers)
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403) and n + 1 < len(users):
+                continue
+            raise
+
+
 def create_samples(base_url, samples, roles=()):
     """POSTs each sample in order; returns {resource path: new id}. Raises RuntimeError saying which failed.
 
-    With roles, a 401 or 403 is retried as SHOT_USER with no role, then with each role in turn."""
+    With roles, a 401 or 403 (on a sample or a move) is retried as SHOT_USER with no role, then with each role in turn."""
     users = [{}] + ([{"x-user-id": SHOT_USER}] + [{"x-user-id": SHOT_USER, "x-user-role": r} for r in roles] if roles else [])
     ids = {}
     for s in samples:
@@ -86,30 +97,23 @@ def create_samples(base_url, samples, roles=()):
             parent, transition = move.get("resource"), move.get("transition")
             if parent not in ids:
                 raise RuntimeError(f"sample {s['resource']}: its move {transition} is on {parent}, which has no sample before it")
-            req = urllib.request.Request(f"{base_url}/{parent}/{ids[parent]}/{transition}", data=b"{}", method="POST",
-                                         headers={"content-type": "application/json"})
             try:
-                with urllib.request.urlopen(req, timeout=15):
-                    pass
+                post_as(f"{base_url}/{parent}/{ids[parent]}/{transition}", {}, users)
             except urllib.error.HTTPError as e:
                 raise RuntimeError(f"POST /{parent}/<id>/{transition} answered {e.code}: {e.read().decode('utf-8', 'replace')[:300]}") from e
-            except (urllib.error.URLError, OSError) as e:
+            except (urllib.error.URLError, ValueError, OSError) as e:
                 raise RuntimeError(f"POST /{parent}/<id>/{transition} failed: {e}") from e
         body = dict(s["body"])
         for field, parent in s.get("refs", {}).items():
             if parent not in ids:
                 raise RuntimeError(f"sample {s['resource']}: its ref {field} names {parent}, which has no sample before it")
             body[field] = ids[parent]
-        for n, headers in enumerate(users):
-            try:
-                row = post_json(f"{base_url}/{s['resource']}", body, headers)
-                break
-            except urllib.error.HTTPError as e:
-                if e.code in (401, 403) and n + 1 < len(users):
-                    continue
-                raise RuntimeError(f"POST /{s['resource']} answered {e.code}: {e.read().decode('utf-8', 'replace')[:300]}") from e
-            except (urllib.error.URLError, ValueError, OSError) as e:
-                raise RuntimeError(f"POST /{s['resource']} failed: {e}") from e
+        try:
+            row = post_as(f"{base_url}/{s['resource']}", body, users)
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(f"POST /{s['resource']} answered {e.code}: {e.read().decode('utf-8', 'replace')[:300]}") from e
+        except (urllib.error.URLError, ValueError, OSError) as e:
+            raise RuntimeError(f"POST /{s['resource']} failed: {e}") from e
         if not isinstance(row, dict) or "id" not in row:
             raise RuntimeError(f"POST /{s['resource']} answered without an id: {json.dumps(row)[:300]}")
         ids.setdefault(s["resource"], row["id"])
