@@ -1,7 +1,7 @@
 # Run the 32 cells within $50 and write REPORT-phase4-run2.md
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 01, 02, 03, 04, 05, 06, 07, 08
 Test first: no
 Level: 3
@@ -307,3 +307,24 @@ one (results, report, README).
 **After the fourth plan repair** (27f02be, the user's choice on the decision card): story 9's start-order check
 leaves out the six documented reruns and allows 30 s of runner timestamp skew. `node --test --test-name-pattern="start order" plans/trial-run-2/acceptance/story_9_run_2_and_its_report.test.mjs`
 gives `# pass 1`, `# fail 0`. No code changed.
+
+## Review findings (round 1, single review)
+
+SPEC
+- `driver.mjs --validate` prints `validate: 9 workflows valid, 0 invalid`: MET (conductor)
+- `--status` with the run-2 folders prints `phase4: 32 of 32 cells have a result`: MET (conductor)
+- `report.mjs --check --compare` prints `report: 32 cells, every metric filled`: MET (conductor)
+- `accept:ui` 9 passed, 0 failed; `accept:backend` passed, 0 failed; unit tests `# fail 0`: MET (conductor)
+- Secret scan finds nothing: MET (conductor)
+- Every run 1 finding is under `## Fixes since run 1`: MET
+- scope: OK
+- test first: n/a (`Test first: no`)
+
+QUALITY
+1. major src/web/samples.ts (affects src/web/render-stepper.ts `editValue`): the new rule, "a non-unique text field with a default samples as its default", also feeds `editValue`, which promises a value that differs from `current` and calls `sampleValue(text, 2, r)`. For a resource whose first editable text field has a string default, rows 1 and 2 get the same value, so the generated smoke workflow edits the field to the value it already has and the following `assert_detail` cannot fail (reproduced: `title: string, default "Untitled"` with update gives `demo_edit {"title":"Untitled"}` then `demo_assert_detail {"title":"Untitled"}`; before, "Title 2"). Fix: have `editValue` pick a value that really differs, or keep the default only for ui-pages / sample rows; add a test showing the smoke edit changes the value.
+2. minor src/web/stepper-tools.ts `tryLock`: the stale-lock takeover can lose a live lock when three processes race (B renames A's fresh lock aside, C links into the gap, B's re-link fails EEXIST and is ignored). Fix: re-check the file after taking the lock, or take over through one compare-and-rename on the dead holder's exact content.
+3. minor trial/stepper.mjs: explicit `install` holds the lock only while it installs, not from install to remove. Fix: say so in the header, or refuse validate copies while out/stepper-installed.json exists.
+4. minor trial/phase4/report.mjs: `--compare ... --report trial/REPORT-phase4.md` would still overwrite run 1's report. Fix: also refuse when the resolved `--report` equals `DEFAULT_REPORT` together with `--compare`.
+5. minor trial/phase4/run-seeded.mjs: a stepper-validate failure on the first generation is still recorded as `gate_failed` with `infra: false`. Fix: mark a `GATE FAILED (stepper validate)` outcome as infra, or note it in followups.
+
+REVIEW: FAIL
