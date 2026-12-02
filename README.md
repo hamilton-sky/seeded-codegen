@@ -37,6 +37,7 @@ with the ocean theme; its hand-written archive rule is in `targets/inventory/cus
 | --- | --- |
 | [docs/guide.md](docs/guide.md) | **How to use it**: writing a spec, generating, UI looks, business rules, state, custom code, testing with the stepper |
 | [docs/architecture.md](docs/architecture.md) | **How it's built**: the pipeline, module map, generated vs hand-written code, where to change what |
+| [docs/architecture-review.md](docs/architecture-review.md) | The SOLID review and the planned refactor |
 | [docs/ui-kits.md](docs/ui-kits.md) | UI kits (panel-frame-ui, shadcn, MUI), the five themes and motion levels |
 | [docs/business-rules.md](docs/business-rules.md) | State machines, computed and aggregate fields, permissions, jobs and webhooks |
 | [docs/adapter-manifest.md](docs/adapter-manifest.md) | What each spec concept becomes in zod, drizzle, Express and the UI |

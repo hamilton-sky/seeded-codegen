@@ -2,8 +2,8 @@
 
 How seeded-codegen is built. For how to use it, see [guide.md](guide.md).
 
-> **Keep this page current.** It describes `main` as of the README/docs PR (after #13, with #14's business
-> rules). A SOLID review of `src/` is running and may move modules. Each section below stands alone and names the
+> **Keep this page current.** It describes `main` as of the README/docs PR (after #14's business rules). The SOLID
+> review ([architecture-review.md](architecture-review.md)) proposes a refactor that will move modules. Each section below stands alone and names the
 > files it describes, so a refactor only has to update the section it touches. The [module map](#module-map) is the
 > one table to update when a file moves.
 
