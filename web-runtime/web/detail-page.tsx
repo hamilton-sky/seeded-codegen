@@ -1,5 +1,6 @@
 // /ui/<p>/<id>: the row in a DescriptionList (with its id), the tables of its nestedList children, one form per
-// counter, a button per custom action, and Edit and Delete when the spec has them. Delete asks in a ConfirmDialog;
+// counter, a button per custom action and per transition (enabled only in its from-states), and Edit and Delete when
+// the spec has them. Delete asks in a ConfirmDialog;
 // a refusal shows as an Alert.
 // Copied as is into every --ui app (src/web/runtime/detail-page.tsx).
 import { useEffect, useState } from "react";
@@ -117,7 +118,13 @@ export function DetailPage({ resource, resources, id }: { resource: ResourceConf
   const actions = (
     <>
       {(resource.actions ?? []).map((a) => (
-        <Button data-testid={`${p}-action-${a.name}`} disabled={busy} key={a.name} onClick={() => void runAction(a)} variant="secondary">
+        <Button
+          data-testid={`${p}-action-${a.name}`}
+          disabled={busy || (a.field !== undefined && a.from !== undefined && !a.from.includes(String(row[a.field])))}
+          key={a.name}
+          onClick={() => void runAction(a)}
+          variant="secondary"
+        >
           {a.label}
         </Button>
       ))}

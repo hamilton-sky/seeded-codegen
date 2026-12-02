@@ -63,6 +63,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run accept:backend
+      # The business-rules example: state machines, computed fields, aggregates, auth, jobs and webhooks in one spec.
+      # The build runs strict tsc (server and web), the vite build and the app's generated tests.
+      - name: Build the helpdesk example
+        run: node dist/backend/build.js examples/business/helpdesk.spec.json out/helpdesk --ui helpdesk
       - name: Upload logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -1,18 +1,36 @@
 // v2 generator: ApiSpec -> typed model -> a zero-dependency Node HTTP server (server.ts) and tests (app.test.ts)
 // rendered from the same model. The runtime (router, body parsing, errors) is a hand-written stamp;
 // everything per resource is generated as plain straight-line code.
-import type { ApiSpec, Field, Ref, Resource } from "./spec";
+import { type Formula, parseFormula } from "./business";
+import type { Aggregate, ApiSpec, Auth, Field, Guard, Job, Ref, Resource, Transition, Webhook } from "./spec";
 
 // ---------- 1. The model ----------
-type ModelField = Field & { required: boolean; isRef?: Ref };
+/**
+ * `server` marks a column no client writes (house stack): "readOnly" (a readOnly field), "state" (a stateMachine's
+ * field), "owner" (set from the caller) or "computed" (worked out by the database from `formula`).
+ */
+type ModelField = Field & { required: boolean; isRef?: Ref; server?: "readOnly" | "state" | "owner" | "computed"; formula?: Formula };
+/** A guard or aggregate's children: the child resource and its ref field to this resource. */
+type ChildLink = { child: string; field: string };
+export type ModelTransition = Omit<Transition, "guards"> & { guards: (Guard & ChildLink)[] };
+export type ModelStateMachine = { field: string; initial: string; states: string[]; editable: boolean; transitions: ModelTransition[] };
 type ModelResource = Resource & {
+  /** The fields a client sends: the spec's fields (but server-set ones) and the ref fields. */
   allFields: ModelField[];
+  /** The columns no client writes: readOnly fields, the state field, the owner field and computed fields. */
+  serverFields: ModelField[];
   store: string;
   children: { child: string; ref: Ref }[];
+  sm?: ModelStateMachine;
+  /** Each aggregate with its child resource (`child`) and the child's ref field to this resource (`ref`). */
+  aggs: (Aggregate & { child: string; ref: string })[];
 };
-export type ApiModel = { resources: ModelResource[] };
+export type ApiModel = { resources: ModelResource[]; auth?: Auth; jobs: Job[]; webhooks: Webhook[] };
 
 const camel = (s: string) => `${s[0]!.toLowerCase()}${s.slice(1)}`;
+
+/** The one ref field of resource `child` that points at `parent` (validateHouseSpec makes sure there is exactly one). */
+const refField = (byName: Map<string, Resource>, child: string, parent: string): string => byName.get(child)!.refs.find((r) => r.resource === parent)!.field;
 
 /** Fill the gaps (ref fields become fields, children are linked) and order parents before children. */
 export function buildApiModel(spec: ApiSpec): ApiModel {
@@ -26,18 +44,43 @@ export function buildApiModel(spec: ApiSpec): ApiModel {
     ordered.push(r);
   };
   spec.resources.forEach(visit);
-  const resources: ModelResource[] = ordered.map((r) => ({
-    ...r,
-    allFields: [
-      ...r.fields.map((f) => ({ ...f, required: !f.optional && f.default === undefined })),
-      ...r.refs.map((ref) => ({ name: ref.field, type: "string" as const, required: true, isRef: ref })),
-    ],
-    store: `${camel(r.name)}Rows`,
-    children: [],
-  }));
+  const resources: ModelResource[] = ordered.map((r) => {
+    const stateField = r.stateMachine?.field;
+    const serverOf = (f: Field): ModelField["server"] => (f.name === stateField ? "state" : f.readOnly ? "readOnly" : undefined);
+    const sm = r.stateMachine;
+    const smField = sm ? r.fields.find((f) => f.name === sm.field) : undefined;
+    return {
+      ...r,
+      allFields: [
+        ...r.fields.filter((f) => !serverOf(f)).map((f) => ({ ...f, required: !f.optional && f.default === undefined })),
+        ...r.refs.map((ref) => ({ name: ref.field, type: "string" as const, required: true, isRef: ref })),
+      ],
+      serverFields: [
+        ...r.fields.filter((f) => serverOf(f)).map((f) => ({ ...f, required: false, server: serverOf(f) })),
+        ...(r.owner ? [{ name: r.owner, type: "string" as const, required: false, server: "owner" as const }] : []),
+        ...(r.computed ?? []).map((c) => ({ name: c.name, type: c.type, optional: true, required: false, server: "computed" as const, formula: parseFormula(c.formula) as Formula })),
+      ],
+      store: `${camel(r.name)}Rows`,
+      children: [],
+      sm:
+        sm && smField
+          ? {
+              field: sm.field,
+              initial: String(smField.default),
+              states: smField.values ?? [],
+              editable: sm.editable === true,
+              transitions: sm.transitions.map((t) => ({
+                ...t,
+                guards: (t.guards ?? []).map((g) => ({ ...g, child: g.children, field: refField(byName, g.children, r.name) })),
+              })),
+            }
+          : undefined,
+      aggs: (r.aggregates ?? []).map((a) => ({ ...a, child: a.children, ref: refField(byName, a.children, r.name) })),
+    };
+  });
   for (const r of resources)
     for (const ref of r.refs) resources.find((p) => p.name === ref.resource)!.children.push({ child: r.name, ref });
-  return { resources };
+  return { resources, auth: spec.auth, jobs: spec.jobs ?? [], webhooks: spec.webhooks ?? [] };
 }
 
 // ---------- 2. The runtime stamp (hand-written once, tested by every generated project) ----------

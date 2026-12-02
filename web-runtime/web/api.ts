@@ -27,11 +27,33 @@ function serverMessage(text: string): string | undefined {
   }
 }
 
+/** Where the UI keeps who it acts as, in an app whose spec has auth (see signedIn). */
+export const USER_KEYS = { id: "codegen-user-id", role: "codegen-user-role" } as const;
+
+/** The user the UI acts as: the x-user-id and x-user-role headers it sends, from localStorage; none when unset. */
+export function signedIn(): Record<string, string> {
+  if (typeof localStorage === "undefined") return {};
+  const headers: Record<string, string> = {};
+  try {
+    const id = localStorage.getItem(USER_KEYS.id);
+    const role = localStorage.getItem(USER_KEYS.role);
+    if (id) headers["x-user-id"] = id;
+    if (id && role) headers["x-user-role"] = role;
+  } catch {
+    // Storage the browser refuses (private browsing) signs nobody in.
+  }
+  return headers;
+}
+
 /** Sends `body` as JSON and returns the parsed answer (undefined for an empty one); any non-2xx is an ApiError. */
 export async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, body === undefined ? { method } : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const user = signedIn();
+    res = await fetch(
+      url,
+      body === undefined ? { method, headers: user } : { method, headers: { ...user, "content-type": "application/json" }, body: JSON.stringify(body) },
+    );
   } catch (e) {
     throw new ApiError(0, `${method} ${url} did not reach the server: ${errorText(e)}`);
   }

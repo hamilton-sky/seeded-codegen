@@ -60,12 +60,13 @@ export function displayField(r: ModelResource): string | null {
   return r.allFields.find((f) => f.type === "string" && f.required && !f.isRef)?.name ?? null;
 }
 
-function fieldLiteral(f: ModelField, model: ApiModel): string {
+function fieldLiteral(f: ModelField, model: ApiModel, r?: ModelResource): string {
   const parts = [`name: ${q(f.name)}`, `label: ${q(fieldLabel(f))}`, `kind: ${q(kind(f))}`, `required: ${f.required}`];
   if (f.default !== undefined) parts.push(`default: ${JSON.stringify(f.default)}`);
   if (f.immutable) parts.push(`immutable: true`);
   if (f.isRef) parts.push(`ref: ${q(model.resources.find((p) => p.name === f.isRef!.resource)!.path)}`);
   if (f.values) parts.push(`options: [${f.values.map(q).join(", ")}]`);
+  if (f.server) parts.push(`server: ${q(f.server === "state" && r?.sm?.editable ? "editOnly" : "readOnly")}`);
   return `{ ${parts.join(", ")} }`;
 }
 
@@ -85,7 +86,14 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
   const nested = r.children
     .filter(({ ref }) => ref.nestedList)
     .map(({ child, ref }) => `{ child: ${q(model.resources.find((c) => c.name === child)!.path)}, field: ${q(ref.field)} }`);
-  const actions = (r.actions ?? []).map((a) => `{ name: ${q(a.name)}, label: ${q(a.label ?? label(a.name))} }`);
+  const actions = [
+    ...(r.actions ?? []).map((a) => `{ name: ${q(a.name)}, label: ${q(a.label ?? label(a.name))} }`),
+    ...(r.sm?.transitions ?? []).map(
+      (t) => `{ name: ${q(t.name)}, label: ${q(t.label ?? label(t.name))}, field: ${q(r.sm!.field)}, from: [${t.from.map(q).join(", ")}] }`,
+    ),
+  ];
+  // Aggregates are read-only numbers the server adds to every row.
+  const aggregates = r.aggs.map((a) => `{ name: ${q(a.name)}, label: ${q(label(a.name))}, kind: "number", required: false, server: "readOnly" }`);
   const display = displayField(r);
   return `${[
     HEADER,
@@ -105,6 +113,8 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     `  display: ${display === null ? "null" : q(display)},`,
     `  fields: [`,
     ...r.allFields.map((f) => `    ${fieldLiteral(f, model)},`),
+    ...r.serverFields.map((f) => `    ${fieldLiteral(f, model, r)},`),
+    ...aggregates.map((a) => `    ${a},`),
     `  ],`,
     `  list: ${r.operations.includes("list")},`,
     `  get: ${r.operations.includes("get")},`,

@@ -337,10 +337,11 @@ test("custom actions: the runtime detail page has one header button per action, 
     "data-testid={`${p}-action-${a.name}`}",
     "resource.api.counter(id, a.name, {})",
   );
-  assert.match(runtime, /<Button data-testid=\{`\$\{p\}-action-\$\{a\.name\}`\} disabled=\{busy\}/, "the button is disabled while busy");
+  assert.match(runtime, /data-testid=\{`\$\{p\}-action-\$\{a\.name\}`\}\s+disabled=\{busy \|\| /, "the button is disabled while busy");
+  assert.ok(runtime.includes("!a.from.includes(String(row[a.field]))"), "a transition's button is disabled outside its from-states");
   assert.match(runtime, /act\(async \(\) => \{\s*const updated = await resource\.api\.counter\(id, a\.name, \{\}\);\s*setLoad\(\{ status: "ok", row: updated \}\);/, "inside act, showing the returned row");
   const config = readFileSync(join(__dirname, "..", "..", "web-runtime", "web", "config.ts"), "utf8");
-  has(config, "export type ActionConfig = { name: string; label: string };", "actions?: ActionConfig[];");
+  has(config, "export type ActionConfig = { name: string; label: string; field?: string; from?: string[] };", "actions?: ActionConfig[];");
 });
 
 // ---------- field options (spec.md § Interfaces, "The spec's field options") ----------

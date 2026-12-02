@@ -29,9 +29,11 @@ const has = (r: ModelResource, op: string): boolean => (r.operations as string[]
 const hasEdit = (r: ModelResource): boolean => has(r, "get") && editMethod(r) !== null;
 const hasDelete = (r: ModelResource): boolean => has(r, "get") && has(r, "delete");
 const parentOf = (f: ModelField, model: ApiModel): ModelResource => model.resources.find((p) => p.name === f.isRef!.resource)!;
-/** The custom actions shown on the detail page (none without one), each with its button label. */
+/** The custom actions and transitions shown on the detail page (none without one), each with its button label. */
 const actionsOf = (r: ModelResource): { name: string; label: string }[] =>
-  has(r, "get") ? (r.actions ?? []).map((a) => ({ name: a.name, label: a.label ?? label(a.name) })) : [];
+  has(r, "get")
+    ? [...(r.actions ?? []), ...(r.sm?.transitions ?? [])].map((a) => ({ name: a.name, label: a.label ?? label(a.name) }))
+    : [];
 
 function template(file: string, name: string): string {
   const cap = `${name[0]!.toUpperCase()}${name.slice(1)}`;
@@ -89,7 +91,7 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
     ``,
   ];
   if (has(r, "list")) {
-    const filters = r.filters.map((n) => r.allFields.find((f) => f.name === n)!);
+    const filters = r.filters.map((n) => [...r.allFields, ...r.serverFields].find((f) => f.name === n)!);
     out.push(
       ``,
       `class ${r.name}ListPage(ListPage):`,
