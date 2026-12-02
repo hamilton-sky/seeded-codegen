@@ -538,3 +538,100 @@ test("empty input: no generated files and no manifest writes an empty manifest",
   applyRegen(dir, plan, new Map(), new Map());
   assert.equal(read(dir, MANIFEST_FILE), `{\n  "generator": "seeded-codegen",\n  "files": {}\n}\n`);
 });
+
+// ── Python custom files: *_custom.py ────────────────────────────────────────────────────────────────────
+
+const PY_STUB = "server/note_custom.py";
+const PY_STUB_TEXT = '"""Stub."""\n';
+const PY_OLD = new Map<string, string>([
+  ["package.json", '{"name":"notes"}\n'],
+  ["server/app.py", "# app v1\n"],
+  ["server/routers/note.py", "# router v1\n"],
+  ["server/routers/tag.py", "# tag router\n"],
+]);
+const PY_NEXT = new Map<string, string>([
+  ["package.json", '{"name":"notes"}\n'],
+  ["server/app.py", "# app v2\n"],
+  ["server/routers/note.py", "# router v2\n"],
+]);
+const PY_STUBS = new Map([[PY_STUB, PY_STUB_TEXT]]);
+
+/** A folder as a successful generation of PY_OLD left it: files, stub and manifest. */
+function generatedPython(): string {
+  const dir = join(scratch(), "app");
+  const plan = planRegen(dir, PY_OLD, PY_STUBS, false);
+  assert.deepEqual(plan.refused, []);
+  assert.deepEqual(plan.stubs, [PY_STUB], "the stub is written when absent");
+  applyRegen(dir, plan, PY_OLD, PY_STUBS);
+  assert.equal(read(dir, PY_STUB), PY_STUB_TEXT);
+  return dir;
+}
+
+test("a *_custom.py stub is written only when absent, never again, and never listed in the manifest", () => {
+  const dir = generatedPython();
+  assert.ok(!(PY_STUB in readManifestFiles(dir)));
+  writeFileSync(join(dir, PY_STUB), "# my rules\n");
+  for (const force of [false, true]) {
+    const plan = planRegen(dir, PY_NEXT, new Map([[PY_STUB, '"""A new stub."""\n']]), force);
+    assert.deepEqual(plan.refused, []);
+    assert.deepEqual(plan.stubs, [], force ? "not with --force either" : "the file exists");
+    applyRegen(dir, plan, PY_NEXT, PY_STUBS);
+    assert.equal(read(dir, PY_STUB), "# my rules\n");
+  }
+});
+
+test("a *_custom.py at any depth is the person's: never written, deleted or refused, even when the render names it", () => {
+  const dir = generatedPython();
+  put(dir, { "server/models/deeper_custom.py": "# mine\n" });
+  const files = new Map([...PY_NEXT, ["server/models/deeper_custom.py", "# generated?\n"], [PY_STUB, "# generated?\n"]]);
+  const plan = planRegen(dir, files, PY_STUBS, true);
+  for (const p of ["server/models/deeper_custom.py", PY_STUB]) assert.ok(![...plan.write, ...plan.delete, ...plan.refused].includes(p), p);
+  applyRegen(dir, plan, files, PY_STUBS);
+  assert.equal(read(dir, "server/models/deeper_custom.py"), "# mine\n");
+  assert.equal(read(dir, PY_STUB), PY_STUB_TEXT);
+  assert.ok(!("server/models/deeper_custom.py" in readManifestFiles(dir)));
+});
+
+test("a server/*_custom.py no resource declares hooks or actions for any more is left as it is and noted", () => {
+  const dir = generatedPython();
+  put(dir, { "server/models/deeper_custom.py": "# mine\n" });
+  const plan = planRegen(dir, PY_NEXT, new Map(), false);
+  assert.deepEqual(plan.notes, [PY_STUB], "only server/*_custom.py, as only src/server/*.custom.ts for TypeScript");
+  applyRegen(dir, plan, PY_NEXT, new Map());
+  assert.equal(read(dir, PY_STUB), PY_STUB_TEXT);
+  assert.deepEqual(planRegen(dir, PY_NEXT, PY_STUBS, false).notes, [], "no note while the resource still declares them");
+});
+
+test("both stacks' custom files are scanned for notes, sorted", () => {
+  const dir = generatedPython();
+  put(dir, { [STUB]: STUB_TEXT, "server/other_custom.py": "# mine\n", "server/not-custom.py.txt": "x\n" });
+  assert.deepEqual(planRegen(dir, PY_NEXT, PY_STUBS, false).notes, ["server/other_custom.py", STUB]);
+});
+
+test("a TypeScript app regenerated as a Python app (and back): the listed, unedited files of the other stack go; custom files stay", () => {
+  const dir = generated();
+  const tsCustom = read(dir, STUB);
+  const toPython = planRegen(dir, PY_OLD, PY_STUBS, false);
+  assert.deepEqual(toPython.refused, []);
+  assert.deepEqual([...toPython.delete].sort(), ["src/server/note-router.ts", "src/server/tag-router.ts", "src/shared/note.ts", "src/shared/tag.ts"]);
+  assert.deepEqual(toPython.notes, [STUB], "the TypeScript custom file is noted, not deleted");
+  applyRegen(dir, toPython, PY_OLD, PY_STUBS);
+  assert.equal(read(dir, STUB), tsCustom);
+  assert.equal(read(dir, PY_STUB), PY_STUB_TEXT);
+  for (const p of PY_OLD.keys()) assert.equal(read(dir, p), PY_OLD.get(p));
+
+  const back = planRegen(dir, OLD, STUBS, false);
+  assert.deepEqual(back.refused, []);
+  assert.deepEqual([...back.delete].sort(), ["server/app.py", "server/routers/note.py", "server/routers/tag.py"]);
+  assert.deepEqual(back.notes, [PY_STUB]);
+  applyRegen(dir, back, OLD, STUBS);
+  assert.equal(read(dir, PY_STUB), PY_STUB_TEXT, "the Python custom file stays");
+  assert.equal(read(dir, STUB), tsCustom);
+});
+
+test("an edited file of the other stack is refused on a switch, as any edited stale file", () => {
+  const dir = generated();
+  append(dir, "src/shared/tag.ts", "// mine\n");
+  const plan = planRegen(dir, PY_OLD, PY_STUBS, false);
+  assert.deepEqual(plan.refused, ["src/shared/tag.ts"]);
+});

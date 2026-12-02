@@ -104,3 +104,22 @@ test("rendering is deterministic", () => {
   const m = load("src/fixtures/python-kitchen.spec.json");
   assert.deepEqual([...renderPythonBackend(m)], [...renderPythonBackend(m)]);
 });
+
+test("server/hooks.py is python-runtime/optional/hooks.py as is, only when some resource declares hooks or actions", () => {
+  const hooks = readFileSync(join(runtimeDir, "optional", "hooks.py"), "utf8");
+  for (const path of ["src/fixtures/hooks.spec.json", "targets/booking/spec.json", "targets/orders/spec.json", "targets/projects/spec.json", "targets/inventory/spec.json"]) {
+    assert.equal(file(renderPythonBackend(load(path)), "server/hooks.py"), hooks, path);
+  }
+  for (const path of SPECS) assert.ok(!renderPythonBackend(load(path)).has("server/hooks.py"), `${path} declares no hooks or actions`);
+  assert.ok(![...renderPythonBackend(load("src/fixtures/hooks.spec.json")).keys()].some((p) => p.startsWith("optional/")), "nothing else of optional/ is copied");
+});
+
+test("the custom files are not part of the render: they are stubs, written once by build", () => {
+  const files = renderPythonBackend(load("src/fixtures/hooks.spec.json"));
+  assert.ok(![...files.keys()].some((p) => p.endsWith("_custom.py")));
+});
+
+test("a resource whose module would end in _custom is refused: that suffix marks the person's own files", () => {
+  const spec = { resources: [{ name: "PriceCustom", path: "price-customs", fields: [{ name: "n", type: "integer" }], refs: [], operations: ["create"], filters: [], counters: [] }] } as unknown as ApiSpec;
+  assert.throws(() => renderPythonBackend(buildApiModel(spec)), /PriceCustom.*_custom/);
+});

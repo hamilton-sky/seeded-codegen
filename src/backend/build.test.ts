@@ -248,13 +248,47 @@ test("--backend python with --ui exits 1 saying it is not supported yet, and wri
   assert.ok(nothingWritten(out));
 });
 
-test("--backend python with a spec that declares hooks or actions exits 1 saying it is not supported yet, and writes nothing", () => {
+test("--backend python with hooks and actions writes server/<module>_custom.py once, as a stub, before the gate", () => {
   const d = scratch();
   const out = join(d, "app");
-  const r = run([join(__dirname, "..", "..", "src", "fixtures", "hooks.spec.json"), out, "--backend", "python"]);
-  assert.equal(r.status, 1, r.stdout + r.stderr);
-  assert.match(r.stderr, /--backend python does not support hooks or actions yet/);
-  assert.ok(nothingWritten(out));
+  const hooks = join(__dirname, "..", "..", "src", "fixtures", "hooks.spec.json");
+  const env = { ...process.env, CODEGEN_PYTHON: join(d, "no-such-python3.13") };
+  const r = run([hooks, out, "--backend", "python"], env);
+  assert.equal(r.status, 3, `the stand-in interpreter stops the gate: ${r.stdout}${r.stderr}`);
+  assert.ok(r.stdout.split("\n").includes("wrote stub: server/item_custom.py"), r.stdout);
+  assert.ok(!r.stdout.includes("src/server/"), "no TypeScript stub");
+  const stub = readFileSync(join(out, "server", "item_custom.py"), "utf8");
+  assert.ok(stub.includes(`raise HttpError(501, "archive is not implemented: write it in server/item_custom.py")`), stub);
+  for (const p of ["server/hooks.py", "server/routers/item.py"]) assert.ok(existsSync(join(out, p)), p);
+  assert.ok(!("server/item_custom.py" in JSON.parse(readFileSync(join(out, ".codegen-manifest.json"), "utf8")).files), "the stub is not a generated file");
+
+  writeFileSync(join(out, "server", "item_custom.py"), `${stub}\n# edited by hand\n`);
+  const again = run([hooks, out, "--backend", "python"], env);
+  assert.equal(again.status, 3, again.stdout + again.stderr);
+  assert.ok(!again.stdout.includes("wrote stub:"), again.stdout);
+  assert.equal(readFileSync(join(out, "server", "item_custom.py"), "utf8"), `${stub}\n# edited by hand\n`, "never written again");
+});
+
+test("regenerating a Python app whose spec no longer declares hooks or actions prints note: for its server/*_custom.py and leaves it", () => {
+  const d = scratch();
+  const out = join(d, "app");
+  const env = { ...process.env, CODEGEN_PYTHON: join(d, "no-such-python3.13") };
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "src", "fixtures", "hooks.spec.json"), "utf8")) as { resources: Record<string, unknown>[] };
+  const first = join(d, "hooks.json");
+  writeFileSync(first, JSON.stringify(spec));
+  assert.equal(run([first, out, "--backend", "python"], env).status, 3);
+  const stub = readFileSync(join(out, "server", "item_custom.py"), "utf8");
+  for (const r of spec.resources) {
+    delete r.hooks;
+    delete r.actions;
+  }
+  const second = join(d, "plain.json");
+  writeFileSync(second, JSON.stringify(spec));
+  const r = run([second, out, "--backend", "python"], env);
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.ok(r.stdout.split("\n").some((l) => l.startsWith("note: server/item_custom.py ")), r.stdout);
+  assert.equal(readFileSync(join(out, "server", "item_custom.py"), "utf8"), stub);
+  assert.equal(existsSync(join(out, "server", "hooks.py")), false, "the hooks runtime is gone with the last hook");
 });
 
 /** A stand-in interpreter: an executable sh script that prints `version` for the gate's version check. */

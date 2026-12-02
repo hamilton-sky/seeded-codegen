@@ -79,3 +79,27 @@ test("rendering is deterministic", () => {
   const m = load("examples/http/blog.spec.json");
   assert.equal(renderPytest(m), renderPytest(m));
 });
+
+const HOOKED = ["src/fixtures/hooks.spec.json", "targets/booking/spec.json", "targets/orders/spec.json", "targets/projects/spec.json", "targets/inventory/spec.json"];
+
+for (const path of HOOKED) {
+  test(`${path} (hooks or actions): the docstrings are the TypeScript titles too`, () => {
+    const m = load(path);
+    assert.deepEqual([...docstrings(renderPytest(m))].sort(), [...titles(renderTests(m))].sort());
+  });
+}
+
+test("on a resource with hooks or actions a boolean with a default is sampled at its default, as render-tests.ts does", () => {
+  const hooked = renderPytest(load("src/fixtures/hooks.spec.json"));
+  assert.ok(hooked.includes('"archived": False'), "the archived flag the person's rules key on is the ordinary case");
+  assert.ok(!hooked.includes('"archived": True'));
+  const inventory = renderPytest(load("targets/inventory/spec.json"));
+  assert.ok(inventory.includes('"archived": False'));
+  const spec = JSON.parse(readFileSync(join(repo, "src/fixtures/hooks.spec.json"), "utf8")) as { resources: Record<string, unknown>[] };
+  for (const r of spec.resources) {
+    delete r.hooks;
+    delete r.actions;
+  }
+  const plain = renderPytest(buildApiModel(spec as unknown as ApiSpec));
+  assert.ok(plain.includes('"archived": True'), "without hooks or actions the sample is True, as before");
+});
