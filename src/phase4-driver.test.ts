@@ -1237,6 +1237,21 @@ test("report --compare: --write gives the run-2 title and headings and adds the 
   assert.match(missing.out, /nowhere\.json/);
 });
 
+test("report --compare without --report is refused (exit 2, the usage line), and run 1's report is not touched", LONG, async () => {
+  const run1Report = join(repo, "trial", "REPORT-phase4.md");
+  const before = existsSync(run1Report) ? read(run1Report) : null;
+  const run1 = run1File();
+  // PHASE4_RESULTS points nowhere, so even a regression could not write tables: it would exit 1, not 2.
+  const nowhere = join(temp("p4-report-norep-"), "res");
+  for (const mode of ["--write", "--check"]) {
+    const r = await run(process.execPath, [REPORT, mode, "--compare", run1], { ...baseEnv(), PHASE4_RESULTS: nowhere });
+    assert.equal(r.status, 2, `${mode}: ${r.out}`);
+    assert.match(r.out, /--compare needs --report/, `${mode}: ${r.out}`);
+    assert.equal(lastLine(r.out), "usage: node trial/phase4/report.mjs --write | --check [--report <file>] [--compare <run-1 all-runs.json>]", `${mode}: ${r.out}`);
+  }
+  assert.equal(existsSync(run1Report) ? read(run1Report) : null, before, "run 1's report is unchanged");
+});
+
 test("report --compare: the out-of-coverage table covers the rule targets with a Failing step column, stoppedAt's description or — when null or absent; without --compare it stays inventory's four columns", LONG, async () => {
   const all = fixtureResults();
   const inv = all.find((x) => x.cell === "seeded-haiku-inventory");

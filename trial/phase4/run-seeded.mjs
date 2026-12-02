@@ -5,7 +5,8 @@
 // <PHASE4_RUNS>/seeded/<target>/<model>/app/. Validator messages (exit 2) go back to the model in the same session.
 // When the spec declares hooks or actions, the model is shown each stub the generator wrote and returns the full
 // contents of those files only; the app is generated again, and a gate failure (exit 3) after that goes back to the
-// model too. One budget of 3 retries covers both. targets/<t>/custom/ is never copied in: the model writes its own.
+// model too, unless it is `GATE FAILED (stepper validate)`: that ends the run as gate_failed. One budget of 3 retries
+// covers both. targets/<t>/custom/ is never copied in: the model writes its own.
 // The custom-file prompts also show, read from the app each time, its hooks.ts, HttpError's export line of http.ts,
 // every module the stubs import and every src/db/<x>-schema.ts. Before the first call, the runner reads the stepper
 // book's chapters for spec `checks` (BOOK_CHAPTERS, a site rendered from src/fixtures/hooks.spec.json under the
@@ -447,7 +448,9 @@ async function runCell(target, model) {
       const b = await generate(run.spec);
       if (b.timedOut) { outcome = end("gate_failed", failed(b)); break; }
       if (b.code === 0) break;
-      if (b.code === 3 && run.custom.some((e) => e.written)) {
+      // The stepper could not validate the checks this time (it passed the first generation): not the model's to fix.
+      const stepperDown = b.output.trimStart().startsWith("GATE FAILED (stepper validate)");
+      if (b.code === 3 && !stepperDown && run.custom.some((e) => e.written)) {
         if (run.retries >= MAX_RETRIES) { outcome = end("custom_failed", `the gate still failed after ${MAX_RETRIES} retries: ${failed(b)}`); break; }
         run.retries++;
         prompt = gatePrompt(gateOutput(b.output), stubs, appContext(app, stubs));

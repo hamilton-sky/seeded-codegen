@@ -338,6 +338,24 @@ test("gate failures after custom files run out the retry budget as custom_failed
   assert.equal(x.run.calls, 5);
 });
 
+test("a regeneration whose stepper validate fails after custom files is gate_failed with no further model call", LONG, async () => {
+  const x = await seeded({
+    target: "inventory",
+    responses: [
+      { json: cliJson({ structured: inventorySpec(), session: "s1" }) },
+      { json: cliJson({ structured: files([{ path: STUB, content: "// v1\n" }]), session: "s2" }) },
+      { json: cliJson({ structured: files([{ path: STUB, content: "// v2\n" }]), session: "s3" }) },
+    ],
+    steps: [{ exit: 0, stubs: [STUB] }, { exit: 3, stderr: "GATE FAILED (stepper validate): the stepper timed out after 120s" }, { exit: 0 }],
+  });
+  assert.equal(x.claude.calls().length, 2, "the spec call and the custom-file call, and no call for the stepper's failure");
+  assert.equal(x.build.calls().length, 2);
+  assert.equal(x.run.status, "gate_failed");
+  assert.equal(x.run.retries, 0);
+  assert.match(x.run.reason, /GATE FAILED \(stepper validate\): the stepper timed out/);
+  assert.deepEqual(x.run.custom, [{ path: STUB, written: true }]);
+});
+
 test("a gate failure with no custom file written is gate_failed with no retry", LONG, async () => {
   const plain = await seeded({ responses: [{ json: cliJson({ structured: todoSpec() }) }], steps: [{ exit: 3, stderr: "GATE FAILED (tsc):\nboom" }] });
   assert.equal(plain.claude.calls().length, 1);
