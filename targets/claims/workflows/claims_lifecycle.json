@@ -1,0 +1,500 @@
+{
+  "name": "claims \u2014 a claim from draft to paid, with its items frozen and each step done by the right person",
+  "description": "Written from targets/claims/requests.md only. Add and edit a policy in the UI, and see a duplicate number refused. Over HTTP Ann opens a claim and lists two items; the UI shows the draft with its item count and total, and refuses Submit when nobody is signed in. Over HTTP only Ann sends it in, items are then frozen, an adjuster reviews, approval waits for an assessment, and only finance pays. The UI finds the claim by its cause, shows it paid, counts it on the policy, and over HTTP a manager cannot delete the policy while it has the claim.",
+  "steps": [
+    {
+      "action": "claims_create",
+      "description": "UI: add a car policy",
+      "extra": {
+        "resource": "policies",
+        "values": {
+          "Number": "CAR-7781",
+          "Holder": "Ann Example",
+          "Product": "car",
+          "Coverage limit": 20000
+        },
+        "store_id_as": "policy_id"
+      }
+    },
+    {
+      "action": "claims_assert_detail",
+      "description": "UI: the policy has no claims yet",
+      "extra": {
+        "resource": "policies",
+        "values": {
+          "Number": "CAR-7781",
+          "Holder": "Ann Example",
+          "Claim count": 0
+        }
+      }
+    },
+    {
+      "action": "claims_edit",
+      "description": "UI: raise its cover",
+      "extra": {
+        "resource": "policies",
+        "id": "{{policy_id}}",
+        "values": {
+          "Coverage limit": 25000
+        }
+      }
+    },
+    {
+      "action": "claims_assert_detail",
+      "description": "UI: the new cover is shown",
+      "extra": {
+        "resource": "policies",
+        "values": {
+          "Coverage limit": 25000
+        }
+      }
+    },
+    {
+      "action": "claims_create",
+      "description": "UI: a second policy with the same number is refused",
+      "extra": {
+        "resource": "policies",
+        "values": {
+          "Number": "CAR-7781",
+          "Holder": "Someone Else",
+          "Product": "home",
+          "Coverage limit": 1000
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Ann opens a claim on the policy",
+      "extra": {
+        "method": "POST",
+        "path": "/claims",
+        "json": {
+          "policyId": "{{policy_id}}",
+          "summary": "Rear-ended at a junction",
+          "cause": "accident",
+          "incidentDate": "2026-11-20"
+        },
+        "headers": {
+          "x-user-id": "ann"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the claim is made",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it is a draft",
+      "extra": {
+        "path": "status",
+        "equals": "draft"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it is Ann's",
+      "extra": {
+        "path": "claimantId",
+        "equals": "ann"
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep the claim's id",
+      "extra": {
+        "path": "id",
+        "store_as": "claim_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Ann lists a new bumper",
+      "extra": {
+        "method": "POST",
+        "path": "/claim-items",
+        "json": {
+          "claimId": "{{claim_id}}",
+          "description": "Rear bumper",
+          "quantity": 1,
+          "unitPrice": 640
+        },
+        "headers": {
+          "x-user-id": "ann"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the item is added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: and two tail lights",
+      "extra": {
+        "method": "POST",
+        "path": "/claim-items",
+        "json": {
+          "claimId": "{{claim_id}}",
+          "description": "Tail light",
+          "quantity": 2,
+          "unitPrice": 85.5
+        },
+        "headers": {
+          "x-user-id": "ann"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the item is added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the lights come to 2 x 85.5",
+      "extra": {
+        "path": "amount",
+        "equals": 171
+      }
+    },
+    {
+      "action": "claims_open_detail",
+      "description": "UI: open the claim",
+      "extra": {
+        "resource": "claims",
+        "id": "{{claim_id}}"
+      }
+    },
+    {
+      "action": "claims_assert_detail",
+      "description": "UI: the claim is a draft with two items worth 811",
+      "extra": {
+        "resource": "claims",
+        "values": {
+          "Summary": "Rear-ended at a junction",
+          "Policy": "CAR-7781",
+          "Status": "draft",
+          "Item count": 2,
+          "Claimed total": 811
+        }
+      }
+    },
+    {
+      "action": "claims_action",
+      "description": "UI: Submit with no user signed in is refused",
+      "extra": {
+        "resource": "claims",
+        "id": "{{claim_id}}",
+        "action": "submit",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: someone else cannot send Ann's claim in",
+      "extra": {
+        "method": "POST",
+        "path": "/claims/{{claim_id}}/submit",
+        "headers": {
+          "x-user-id": "bob"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: forbidden",
+      "extra": {
+        "expected": 403
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Ann sends it in",
+      "extra": {
+        "method": "POST",
+        "path": "/claims/{{claim_id}}/submit",
+        "headers": {
+          "x-user-id": "ann"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it is submitted",
+      "extra": {
+        "path": "status",
+        "equals": "submitted"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: an item added now is refused",
+      "extra": {
+        "method": "POST",
+        "path": "/claim-items",
+        "json": {
+          "claimId": "{{claim_id}}",
+          "description": "Late extra",
+          "quantity": 1,
+          "unitPrice": 10
+        },
+        "headers": {
+          "x-user-id": "ann"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the items are frozen",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "claims_open_list",
+      "description": "UI: list the submitted accident claims",
+      "extra": {
+        "resource": "claims",
+        "filters": {
+          "Cause": "accident",
+          "Status": "submitted"
+        }
+      }
+    },
+    {
+      "action": "claims_assert_row",
+      "description": "UI: Ann's claim is in the list, submitted",
+      "extra": {
+        "resource": "claims",
+        "values": {
+          "Cause": "accident",
+          "Status": "submitted",
+          "Claimed total": 811
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: an adjuster starts the review",
+      "extra": {
+        "method": "POST",
+        "path": "/claims/{{claim_id}}/review",
+        "headers": {
+          "x-user-id": "ada",
+          "x-user-role": "adjuster"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: approving with no assessment",
+      "extra": {
+        "method": "POST",
+        "path": "/claims/{{claim_id}}/approve",
+        "headers": {
+          "x-user-id": "ada",
+          "x-user-role": "adjuster"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused until assessed",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the adjuster writes an assessment",
+      "extra": {
+        "method": "POST",
+        "path": "/assessments",
+        "json": {
+          "claimId": "{{claim_id}}",
+          "recommendation": "pay",
+          "amount": 811
+        },
+        "headers": {
+          "x-user-id": "ada",
+          "x-user-role": "adjuster"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: written",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the adjuster approves",
+      "extra": {
+        "method": "POST",
+        "path": "/claims/{{claim_id}}/approve",
+        "headers": {
+          "x-user-id": "ada",
+          "x-user-role": "adjuster"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: approved",
+      "extra": {
+        "path": "status",
+        "equals": "approved"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the adjuster cannot pay it",
+      "extra": {
+        "method": "POST",
+        "path": "/claims/{{claim_id}}/pay",
+        "headers": {
+          "x-user-id": "ada",
+          "x-user-role": "adjuster"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: forbidden",
+      "extra": {
+        "expected": 403
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: finance pays it",
+      "extra": {
+        "method": "POST",
+        "path": "/claims/{{claim_id}}/pay",
+        "headers": {
+          "x-user-id": "fin",
+          "x-user-role": "finance"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: paid",
+      "extra": {
+        "path": "status",
+        "equals": "paid"
+      }
+    },
+    {
+      "action": "claims_open_detail",
+      "description": "UI: open the claim again",
+      "extra": {
+        "resource": "claims",
+        "id": "{{claim_id}}"
+      }
+    },
+    {
+      "action": "claims_assert_detail",
+      "description": "UI: it shows paid, with one assessment",
+      "extra": {
+        "resource": "claims",
+        "values": {
+          "Status": "paid",
+          "Assessment count": 1
+        }
+      }
+    },
+    {
+      "action": "claims_open_detail",
+      "description": "UI: open the policy",
+      "extra": {
+        "resource": "policies",
+        "id": "{{policy_id}}"
+      }
+    },
+    {
+      "action": "claims_assert_detail",
+      "description": "UI: it counts one claim",
+      "extra": {
+        "resource": "policies",
+        "values": {
+          "Claim count": 1
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a manager tries to delete the policy",
+      "extra": {
+        "method": "DELETE",
+        "path": "/policies/{{policy_id}}",
+        "headers": {
+          "x-user-id": "meg",
+          "x-user-role": "manager"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused, it still has a claim",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the policy is still there",
+      "extra": {
+        "method": "GET",
+        "path": "/policies/{{policy_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: found",
+      "extra": {
+        "expected": 200
+      }
+    }
+  ]
+}

@@ -33,6 +33,7 @@ import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, re
 import net from "node:net";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { shotRoles } from "./shot-roles.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const targetsDir = join(repo, "targets");
@@ -321,7 +322,7 @@ async function acceptTarget(name) {
     const server = await startApp(app, join(out, "screenshots.app.log"));
     try {
       const py = await run(PYTHON, [screenshotsPy, app, server.base, shotsDir], {
-        env: { ...process.env, BROWSER_EXECUTABLE_PATH: BROWSER, PYTHONDONTWRITEBYTECODE: "1" },
+        env: { ...process.env, BROWSER_EXECUTABLE_PATH: BROWSER, PYTHONDONTWRITEBYTECODE: "1", SCREENSHOT_ROLES: shotRoles(target.spec) },
         timeoutMs: SHOTS_MS, logFile: join(out, "screenshots.log"), group: true,
       });
       if (py.code !== 0) {

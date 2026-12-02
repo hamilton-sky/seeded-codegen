@@ -20,7 +20,8 @@ A target is a sample project with:
   (for example `custom/src/server/item.custom.ts`, the hooks and custom actions of `Item`).
 - Beside each `custom/`, `custom-python/`: the same rules for the Python backend, with the same statuses and
   messages, laid out as in the Python app (for example `custom-python/server/item_custom.py`). `booking`, `orders`
-  and `inventory` have both; no target has one without the other.
+  and `inventory` have both. A target whose `target.json` names a backend holds only that backend's folder:
+  `claims` and `hiring` have `custom/` only, `freight` and `courses` `custom-python/` only.
 
 The acceptance file and the workflows are written from the request, never from the spec, so they check what
 was asked for.
@@ -35,7 +36,8 @@ was asked for.
 - `acceptance`: the `node:test` file that checks the running app over HTTP.
 - `backend` (optional): `"typescript"` or `"python"`, the backend the runners build the target with. Without it
   the target is TypeScript, as every shipped target is. Any other value is that target's error line, counted as
-  failed, and the other targets still run. A runner's `--backend` wins over it for every target.
+  failed, and the other targets still run. A runner's `--backend` wins over it for every target, so CI gives each
+  leg its own list: `node trial/targets-for.mjs <backend>` names the targets with no `backend` key or that one.
 
 Both paths are relative to the repo root. They point at the existing files; nothing is copied here, so there
 is one copy of each.
@@ -56,6 +58,10 @@ does, for archiving). `npm run accept:backend` always uses `spec`.
 | `booking` | Room bookings: dates, overlapping bookings refused | Yes: phase 4 run 2 |
 | `orders` | Products, orders and their lines: placing takes stock and totals the order | Yes: phase 4 run 2 |
 | `projects` | Projects and their tasks: allowed status moves, a project closes once every task is done | Yes: phase 4 run 2 |
+| `claims` | Insurance claims: roles, owners, a claim's allowed moves, items only while drafted, a nightly lapse, payment webhooks (TypeScript, MUI) | Yes: the final trial |
+| `hiring` | Openings, candidates, applications and interviews: roles, a hiring pipeline, an offer after two passed interviews, an opening that fills itself (TypeScript, terminal look) | Yes: the final trial |
+| `freight` | Trucks, shipments and packages: weight against capacity on departure, a truck that goes on route and comes back (Python, shadcn) | Yes: the final trial |
+| `courses` | Courses, students and sign-ups: seats and waiting lists, credit and year limits, seats that fill when capacity grows (Python) | Yes: the final trial |
 | `realworld` | The public RealWorld (Conduit) API, judged by its official API test suite | No: a later phase |
 | `sky-brain-ids` | sky-brain's Identities feature, compared with the hand-written version | No: a later phase |
 
@@ -71,6 +77,13 @@ way: its reference spec is `targets/projects/spec.json` (state machines for proj
 tasks, no new task on a closed project, task counts). It needs no custom code. Its acceptance file is
 `trial/acceptance/08-projects.test.mjs`. See `docs/business-rules.md` for these spec features. `realworld` and `sky-brain-ids` have only a `requests.md` for now;
 their specs and stepper workflows come in later phases.
+
+`claims`, `hiring`, `freight` and `courses` are the final trial's held-out apps (`plans/final-trial-requests.md`). Each
+has its spec in `targets/<t>/spec.json`, its acceptance file in `trial/acceptance/09-claims.test.mjs` to
+`12-courses.test.mjs`, one stepper workflow, and its rules a spec cannot say in `custom/` (TypeScript) or
+`custom-python/` (Python). `claims` and `hiring` sign users in (`x-user-id`, `x-user-role`), so their spec has `auth`,
+which the Python backend refuses; `freight` and `courses` are built only with Python, and the plain arm gets
+`trial/phase4/HOUSE-STACK-PYTHON.md` for them (`trial/phase4/stack.mjs` picks the brief and the UI kit).
 
 ## How to run them
 
