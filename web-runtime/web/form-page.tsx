@@ -137,7 +137,8 @@ function FormView({
   const [formError, setFormError] = useState<string | null>(null);
   const create = useCreate(resource);
   const edit = useEdit(resource, id ?? "");
-  const busy = create.isPending || edit.isPending;
+  // Set in the submit handler itself, so the button is disabled before the click returns (see detail-page.tsx).
+  const [busy, setBusy] = useState(false);
   const options = useRefOptions(resource, resources);
   const store = resource.store.getState();
   const back = id === undefined ? homeUrl(resource) : routeUrl({ page: "detail", path: p, id });
@@ -160,12 +161,14 @@ function FormView({
     setErrors(problems);
     setFormError(problems[""] ?? null);
     if (Object.keys(problems).length) return;
+    setBusy(true);
     try {
       const row = mode === "create" ? await create.mutateAsync(body) : await edit.mutateAsync(body);
       if (mode === "create") store.clearFormDraft();
       navigate(resource.get ? routeUrl({ page: "detail", path: p, id: row.id }) : homeUrl(resource));
     } catch (e) {
       setFormError(errorText(e));
+      setBusy(false);
     }
   };
 

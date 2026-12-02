@@ -42,10 +42,13 @@ export function DetailPage({ resource, resources, id }: { resource: ResourceConf
   const load = useRow(resource, id);
   const action = useRowAction(resource, id);
   const removal = useRemove(resource);
+  // Busy and the error are set in the click handler itself, so the button is disabled before the click returns
+  // and enabled again only once the page shows the outcome (the stepper waits on exactly that).
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const refs = useRefOptions(resource, resources);
   const dialog = useRef<HTMLDivElement>(null);
-  const busy = action.isPending || removal.isPending;
 
   // ConfirmDialog's buttons take no props: its confirm button gets `<p>-confirm-delete` after render.
   useLayoutEffect(() => {
@@ -60,28 +63,36 @@ export function DetailPage({ resource, resources, id }: { resource: ResourceConf
       </>
     );
   const row: Row = load.data;
-  /** The last change's refusal, shown in the page's Alert until the next change starts. */
-  const failed = action.isError ? action.error : removal.isError ? removal.error : null;
-
   /** Runs one change to the row; the row it answers with replaces the shown one, a refusal shows in the Alert. */
-  const applyCounter = (counter: CounterConfig, amount: unknown) => {
-    removal.reset();
-    action.mutate({ action: counter.action, body: { [counter.input]: amount } });
+  const act = async (change: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await change();
+    } catch (e) {
+      setError(errorText(e));
+    }
+    setBusy(false);
   };
-  const runAction = (a: ActionConfig) => {
-    removal.reset();
-    action.mutate({ action: a.name, body: {} });
-  };
-  const remove = () => {
-    setConfirming(false);
-    action.reset();
-    removal.mutate([id], { onSuccess: () => navigate(resource.list ? homeUrl(resource) : routeUrl({ page: "home" })) });
-  };
+  const applyCounter = (counter: CounterConfig, amount: unknown) =>
+    act(async () => {
+      await action.mutateAsync({ action: counter.action, body: { [counter.input]: amount } });
+    });
+  const runAction = (a: ActionConfig) =>
+    act(async () => {
+      await action.mutateAsync({ action: a.name, body: {} });
+    });
+  const remove = () =>
+    act(async () => {
+      setConfirming(false);
+      await removal.mutateAsync([id]);
+      navigate(resource.list ? homeUrl(resource) : routeUrl({ page: "home" }));
+    });
 
   const actions = (
     <>
       {(resource.actions ?? []).map((a) => (
-        <Button data-testid={`${p}-action-${a.name}`} disabled={busy} key={a.name} onClick={() => runAction(a)} variant="secondary">
+        <Button data-testid={`${p}-action-${a.name}`} disabled={busy} key={a.name} onClick={() => void runAction(a)} variant="secondary">
           {a.label}
         </Button>
       ))}
@@ -101,7 +112,7 @@ export function DetailPage({ resource, resources, id }: { resource: ResourceConf
   return (
     <>
       <PageHeader actions={actions} title={`${resource.singular}: ${displayOf(resource, row)}`} />
-      {failed !== null ? <ErrorAlert message={errorText(failed)} path={p} /> : null}
+      {error !== null ? <ErrorAlert message={error} path={p} /> : null}
       <DescriptionList
         data-testid={`${p}-detail`}
         items={[
@@ -110,7 +121,7 @@ export function DetailPage({ resource, resources, id }: { resource: ResourceConf
         ]}
       />
       {resource.counters.map((c) => (
-        <Counter busy={busy} counter={c} key={c.action} onApply={(amount) => applyCounter(c, amount)} path={p} />
+        <Counter busy={busy} counter={c} key={c.action} onApply={(amount) => void applyCounter(c, amount)} path={p} />
       ))}
       {resource.nested.map(({ child, field }) => {
         const config = resources.find((r) => r.path === child);
@@ -122,7 +133,7 @@ export function DetailPage({ resource, resources, id }: { resource: ResourceConf
             confirmDisabled={busy}
             confirmLabel="Delete"
             description="This cannot be undone."
-            onConfirm={remove}
+            onConfirm={() => void remove()}
             onOpenChange={setConfirming}
             open={confirming}
             title={`Delete this ${resource.singular.toLowerCase()}?`}

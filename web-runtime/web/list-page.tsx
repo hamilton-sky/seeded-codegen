@@ -25,6 +25,9 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
   const state = useList(resource, filters, page);
   const remove = useRemove(resource);
   const [confirming, setConfirming] = useState(false);
+  // Set in the handler itself, so Delete selected is disabled before the click returns (see detail-page.tsx).
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
 
   // ConfirmDialog's buttons take no props: its confirm button gets `<p>-confirm-delete-selected` after render.
@@ -41,7 +44,7 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
   );
   const deleteSelected =
     resource.delete && selected.length > 0 ? (
-      <Button data-testid={`${p}-delete-selected`} disabled={remove.isPending} onClick={() => setConfirming(true)} variant="danger">
+      <Button data-testid={`${p}-delete-selected`} disabled={busy} onClick={() => setConfirming(true)} variant="danger">
         {`Delete ${selected.length} selected`}
       </Button>
     ) : null;
@@ -52,9 +55,17 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
     store.applyFilters();
     if (page !== 1) navigate(routeUrl({ page: "list", path: p }));
   };
-  const removeSelected = () => {
+  const removeSelected = async () => {
     setConfirming(false);
-    remove.mutate(selected, { onSuccess: () => store.setSelected([]) });
+    setBusy(true);
+    setError(null);
+    try {
+      await remove.mutateAsync(selected);
+      store.setSelected([]);
+    } catch (e) {
+      setError(errorText(e));
+    }
+    setBusy(false);
   };
   const filterBar = resource.filters.length ? (
     <FilterBar
@@ -110,7 +121,7 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
         title={resource.title}
       />
       {filterBar}
-      {remove.isError ? <ErrorAlert message={errorText(remove.error)} path={p} /> : null}
+      {error !== null ? <ErrorAlert message={error} path={p} /> : null}
       {state.status === "loading" ? <Loading path={p} /> : null}
       {state.status === "error" ? <ErrorAlert message={errorText(state.error)} path={p} /> : null}
       {empty ? (
@@ -132,10 +143,10 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
       {resource.delete ? (
         <div ref={dialog}>
           <ConfirmDialog
-            confirmDisabled={remove.isPending}
+            confirmDisabled={busy}
             confirmLabel="Delete"
             description="This cannot be undone."
-            onConfirm={removeSelected}
+            onConfirm={() => void removeSelected()}
             onOpenChange={setConfirming}
             open={confirming}
             title={`Delete ${selected.length} ${selected.length === 1 ? resource.singular.toLowerCase() : resource.title.toLowerCase()}?`}
