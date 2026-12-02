@@ -1,7 +1,7 @@
 # Add the spec's date and allowed-values options, then wire the room booking target
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 02, 03, 04, 05
 Test first: yes
 Level: 3
@@ -853,3 +853,50 @@ Notes:
 - I created no files.
 
 REVIEW: FAIL
+
+## Review findings (round 1, gate (full))
+
+gate: output in /home/claude/seeded-codegen/.feature-flow/state/gate-trial-run-2.log
+gate: Build: npm run build
+gate: Test: npm run build && node --test "dist/**/*.test.js"
+gate: Test failed after 1m08s. the last lines of its output:
+  ...
+# Subtest: a site file that is already in the checkout is refused, and the copy is removed
+ok 502 - a site file that is already in the checkout is refused, and the copy is removed
+  ---
+  duration_ms: 9.5288
+  type: 'test'
+  ...
+# Subtest: a workflow that is not a file is refused before anything is copied
+ok 503 - a workflow that is not a file is refused before anything is copied
+  ---
+  duration_ms: 3.899548
+  type: 'test'
+  ...
+# Subtest: readBook: each chapter in turn, with the site installed, and the copy removed
+ok 504 - readBook: each chapter in turn, with the site installed, and the copy removed
+  ---
+  duration_ms: 62.906941
+  type: 'test'
+  ...
+# Subtest: readBook: an unknown chapter throws UnknownChapter with the stepper's suggestion, and the copy is removed
+ok 505 - readBook: an unknown chapter throws UnknownChapter with the stepper's suggestion, and the copy is removed
+  ---
+  duration_ms: 34.426848
+  type: 'test'
+  ...
+# Subtest: readBook: a stepper that answers with garbage is StepperUnavailable; a chapter that looks like an option is refused
+ok 506 - readBook: a stepper that answers with garbage is StepperUnavailable; a chapter that looks like an option is refused
+  ---
+  duration_ms: 40.164809
+  type: 'test'
+  ...
+1..506
+# tests 506
+# suites 0
+# pass 505
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 64224.285025
