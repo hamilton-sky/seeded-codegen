@@ -53,7 +53,7 @@ def read_pages(app_dir):
             fail_input(f"{path}: not a page entry: {json.dumps(p)}")
     for s in samples:
         if not (isinstance(s, dict) and isinstance(s.get("resource"), str) and isinstance(s.get("body"), dict)
-                and isinstance(s.get("refs", {}), dict)):
+                and isinstance(s.get("refs", {}), dict) and isinstance(s.get("moves", []), list)):
             fail_input(f"{path}: not a sample entry: {json.dumps(s)}")
     return pages, samples
 
@@ -81,6 +81,20 @@ def create_samples(base_url, samples, roles=()):
     users = [{}] + ([{"x-user-id": SHOT_USER}] + [{"x-user-id": SHOT_USER, "x-user-role": r} for r in roles] if roles else [])
     ids = {}
     for s in samples:
+        # A parent moved into the state a child's whileParent allows (ui-pages.json "moves"), before the child.
+        for move in s.get("moves", []):
+            parent, transition = move.get("resource"), move.get("transition")
+            if parent not in ids:
+                raise RuntimeError(f"sample {s['resource']}: its move {transition} is on {parent}, which has no sample before it")
+            req = urllib.request.Request(f"{base_url}/{parent}/{ids[parent]}/{transition}", data=b"{}", method="POST",
+                                         headers={"content-type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=15):
+                    pass
+            except urllib.error.HTTPError as e:
+                raise RuntimeError(f"POST /{parent}/<id>/{transition} answered {e.code}: {e.read().decode('utf-8', 'replace')[:300]}") from e
+            except (urllib.error.URLError, OSError) as e:
+                raise RuntimeError(f"POST /{parent}/<id>/{transition} failed: {e}") from e
         body = dict(s["body"])
         for field, parent in s.get("refs", {}).items():
             if parent not in ids:

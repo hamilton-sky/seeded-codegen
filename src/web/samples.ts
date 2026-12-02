@@ -8,7 +8,9 @@ type ModelResource = ApiModel["resources"][number];
 type ModelField = ModelResource["allFields"][number];
 
 export type UiPage = { resource: string; page: "list" | "new" | "new-invalid" | "detail" | "edit" | "delete"; url: string };
-export type Sample = { resource: string; body: Record<string, string | number | boolean>; refs: Record<string, string> };
+export type Sample = { resource: string; body: Record<string, string | number | boolean>; refs: Record<string, string>; moves?: Move[] };
+/** Before a sample is created: POST /<resource>/<the parent sample's id>/<transition>, in order. */
+export type Move = { resource: string; transition: string };
 export type UiPages = { pages: UiPage[]; samples: Sample[] };
 
 /** The pages a resource's operations allow, in the order a person meets them. */
@@ -69,7 +71,55 @@ export function sampleBody(r: ModelResource, model: ApiModel, n = 1): Sample {
   return { resource: r.path, body, refs };
 }
 
-/** The contents of ui-pages.json, in model order (parents first). */
+type ModelTransition = NonNullable<ModelResource["sm"]>["transitions"][number];
+
+/** The shortest list of transitions (any: the app runs their guards and effects) from `from` to one of `to`. */
+function pathFrom(r: ModelResource, from: string, to: string[]): ModelTransition[] | null {
+  const seen = new Map<string, ModelTransition[]>([[from, []]]);
+  const queue = [from];
+  while (queue.length) {
+    const s = queue.shift()!;
+    if (to.includes(s)) return seen.get(s)!;
+    for (const t of r.sm!.transitions.filter((x) => x.from.includes(s) && !seen.has(x.to))) {
+      seen.set(t.to, [...seen.get(s)!, t]);
+      queue.push(t.to);
+    }
+  }
+  return null;
+}
+
+/**
+ * The contents of ui-pages.json: parents first. A child whose whileParent leaves out its parent's initial state gets
+ * `moves`, the transitions that take the parent sample into an allowed state before the child is created; a child a
+ * move's guard asks for (one with `min`) is created before that move. With no such child, the samples are in model
+ * order and carry no moves.
+ */
 export function uiPages(model: ApiModel): UiPages {
-  return { pages: model.resources.flatMap(resourcePages), samples: model.resources.map((r) => sampleBody(r, model)) };
+  const byName = new Map(model.resources.map((r) => [r.name, r]));
+  const state = new Map<string, string>();
+  const done = new Set<string>();
+  const samples: Sample[] = [];
+  const emit = (r: ModelResource): void => {
+    if (done.has(r.name)) return;
+    done.add(r.name);
+    for (const f of r.allFields) if (f.isRef && f.isRef.resource !== r.name) emit(byName.get(f.isRef.resource)!);
+    const moves: Move[] = [];
+    for (const f of r.allFields) {
+      const wp = f.isRef?.whileParent;
+      const p = f.isRef && byName.get(f.isRef.resource);
+      if (!wp || !p?.sm) continue;
+      const now = state.get(p.name) ?? p.sm.initial;
+      if (wp.states.includes(now)) continue;
+      const path = pathFrom(p, now, wp.states);
+      if (!path) continue;
+      for (const t of path) {
+        for (const g of t.guards) if ((g.min ?? 0) > 0 && g.child !== r.name) emit(byName.get(g.child)!);
+        moves.push({ resource: p.path, transition: t.name });
+      }
+      state.set(p.name, path.at(-1)!.to);
+    }
+    samples.push({ ...sampleBody(r, model), ...(moves.length ? { moves } : {}) });
+  };
+  for (const r of model.resources) emit(r);
+  return { pages: model.resources.flatMap(resourcePages), samples };
 }
