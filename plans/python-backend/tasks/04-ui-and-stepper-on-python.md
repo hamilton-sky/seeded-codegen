@@ -1,7 +1,7 @@
 # Serve the unchanged UI from the Python app, and run the stepper workflows against it
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 03
 Test first: yes
 Level: 3
@@ -256,6 +256,27 @@ Work started at `6565279aa26811ae32be6b9dc17493c2b3c30946` (the plan repair, on 
   scripts `accept:ui:python` and `accept:regen:python`, and the CI legs.
   - The Python `accept-ui` leg needs Node and npm as well as Python 3.13.
   - The Python `accept-regen` leg now also runs `npm install`.
+
+**Review fixes**
+
+- Round 1, acceptance test 13 ("accept-ui --backend python <target> builds into out/accept-ui-python/<t>/app/ …"),
+  `GATE FAILED (npm install): … ENOSPC: no space left on device`. **The cause was the environment, not the code**: the
+  machine's disk was full while that run went. About 31 GB of throwaway apps were then deleted, and `df -h /` now
+  shows `252G 36G 33G 53%`. No code was changed. Rerun at HEAD `128e163`:
+  - `npm run build --silent && node --test plans/python-backend/acceptance/story_6_the_same_ui_and_stepper_workflows_on_the_python_backend.test.mjs`
+    printed `ok 13 - accept-ui --backend python <target> builds into out/accept-ui-python/<t>/app/, runs the
+    workflows and screenshots into out/screenshots-python/<t>/` and `# tests 15`, `# pass 15`, `# fail 0`,
+    `# skipped 0`, exit 0.
+  - I then ran the Done when again in full:
+    - unit tests: `# tests 735`, `# pass 735`, `# fail 0`.
+    - `ui-unmoved`, and no `BackendTarget` (`git grep` exit 1).
+    - the todos `--backend python --ui todo` build printed `ok: 1 resources, UI "todo" built, Python backend, ruff and
+      strict mypy clean, web and generated tests passed -> …/out/check-py-04`.
+    - `node trial/accept-regen.mjs --backend python` printed `accept:regen: ok — custom edit kept, 10 generated files
+      changed, …`.
+    - `node trial/accept-ui.mjs --backend python` printed `accept:ui: 9 workflows passed, 0 failed, 136 screenshots`,
+      exit 0, with blog 22, booking 18, books 12, contacts 10, inventory 12 (2 workflows), orders 28, projects 22
+      and todo 12.
 
 ## Review findings (round 1, acceptance tests)
 
