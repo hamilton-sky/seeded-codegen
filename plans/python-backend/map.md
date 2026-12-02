@@ -109,6 +109,7 @@ venv, and from the sources linked below.
 - 01 — `--backend python` renders FastAPI + Pydantic + SQLAlchemy + Alembic from `src/backend/python/` and gates it (venv, pip, alembic, ruff, mypy, pytest); runtime in `python-runtime/server/`; body read before routing by an ASGI middleware; JSON numbers read as JavaScript reads them; hooks/actions and `--ui` refused with exit 1 until tickets 03 and 04.
 - 01 (review) — runtime tests live in `python-runtime/tests/` (not copied into apps); only `utf-` charsets are read; routing splits on the raw path so `%2F` stays in the id; resource modules avoid the names `server/tables/__init__.py` binds.
 - 02 — `tests/test_app.py` ports every per-resource, per-ref and per-counter test of render-tests.ts with the same sample values (rules copied into render-pytest.ts); helpers take `client`, db reads sit inside `db.transaction()`; no emitter or runtime fix was needed.
+- 03 — hooks and actions in Python: `server/<module>_custom.py` stubs through planRegen; routers call hooks in the request's one `db.transaction()` with `HookContext(db=conn)`; actions via `server/hooks.py` `action_route`; `*_custom.py` is custom at any depth and noted orphans are left out of ruff/mypy; targets have `custom-python/`.
 
 ## Open questions
 

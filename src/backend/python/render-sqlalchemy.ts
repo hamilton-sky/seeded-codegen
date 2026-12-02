@@ -13,9 +13,12 @@ const COLUMN_TYPE = { string: "Text", number: "Float", integer: "Integer", boole
 
 /** Fails, naming the resource, when a field would take one of the two generated columns. */
 export function checkPythonNames(model: ApiModel): void {
-  for (const r of model.resources)
+  for (const r of model.resources) {
+    // A path ending in _custom.py is the person's file to regeneration and the layout check: never written over.
+    if (moduleName(r).endsWith("_custom")) throw new Error(`${r.name}: its Python module would be ${moduleName(r)}, and a file ending in _custom.py is the person's own, never generated; rename the resource.`);
     for (const f of r.allFields)
       if (f.name === "id" || f.name === "createdAt") throw new Error(`${r.name}.${f.name} is generated; rename the field or ref that uses it.`);
+  }
 }
 
 /** The server default of a field with a spec default: SQL the database fills in when the insert leaves it out. */

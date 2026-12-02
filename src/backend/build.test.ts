@@ -291,6 +291,35 @@ test("regenerating a Python app whose spec no longer declares hooks or actions p
   assert.equal(existsSync(join(out, "server", "hooks.py")), false, "the hooks runtime is gone with the last hook");
 });
 
+test("the Python gate leaves a noted server/*_custom.py out of ruff and mypy: nothing imports it, and what it imports may be gone", () => {
+  const d = scratch();
+  const out = join(d, "app");
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "src", "fixtures", "hooks.spec.json"), "utf8")) as { resources: Record<string, unknown>[] };
+  const first = join(d, "hooks.json");
+  writeFileSync(first, JSON.stringify(spec));
+  assert.equal(run([first, out, "--backend", "python"], { ...process.env, CODEGEN_PYTHON: join(d, "no-such-python3.13") }).status, 3);
+  // A stand-in .venv/bin/python: answers the gate's version check with 3.13 and records every other call.
+  const log = join(d, "calls.log");
+  mkdirSync(join(out, ".venv", "bin"), { recursive: true });
+  writeFileSync(join(out, ".venv", "bin", "python"), `#!/bin/sh\necho "$*" >> ${JSON.stringify(log)}\necho 3.13\n`);
+  chmodSync(join(out, ".venv", "bin", "python"), 0o755);
+  const gateCalls = (): string[] => readFileSync(log, "utf8").split("\n").filter((l) => l.startsWith("-m ruff") || l.startsWith("-m mypy"));
+
+  assert.equal(run([first, out, "--backend", "python"]).status, 0);
+  assert.deepEqual(gateCalls(), ["-m ruff check .", "-m mypy"], "nothing is left out while the resource declares hooks");
+  writeFileSync(log, "");
+  for (const r of spec.resources) {
+    delete r.hooks;
+    delete r.actions;
+  }
+  const second = join(d, "plain.json");
+  writeFileSync(second, JSON.stringify(spec));
+  const r = run([second, out, "--backend", "python"]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.ok(r.stdout.includes("note: server/item_custom.py "), r.stdout);
+  assert.deepEqual(gateCalls(), ["-m ruff check . --extend-exclude server/item_custom.py", "-m mypy --exclude ^server/item_custom\\.py$"]);
+});
+
 /** A stand-in interpreter: an executable sh script that prints `version` for the gate's version check. */
 function fakePython(dir: string, version: string): string {
   const f = join(dir, `python-${version}`);

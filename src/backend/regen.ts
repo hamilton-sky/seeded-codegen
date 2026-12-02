@@ -3,7 +3,7 @@
 // decision would lose a hand edit. planRegen only reads; applyRegen writes only a plan that refused nothing.
 //
 // The record is <outDir>/.codegen-manifest.json: every generated file the last run wrote, with its sha256. A file
-// the manifest does not list is never written or deleted; custom files (*.custom.ts) and paths in
+// the manifest does not list is never written or deleted; custom files (*.custom.ts, *_custom.py) and paths in
 // <outDir>/.codegen-keep are skipped entirely. --force changes only the two "listed and edited" outcomes.
 import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -31,14 +31,15 @@ export type RegenPlan = {
   refusals: Refusal[];
   /** Stub paths to write: custom files that do not exist yet and are not kept. */
   stubs: string[];
-  /** src/server/*.custom.ts files on disk that no resource declares hooks or actions for any more. */
+  /** src/server/*.custom.ts and server/*_custom.py files on disk that no resource declares hooks or actions for any more. */
   notes: string[];
   /** Each path to write or delete -> the sha256 on disk when planned (null: absent); applyRegen rechecks it. */
   seen: Record<string, string | null>;
 };
 
 const sha256 = (content: Content): string => createHash("sha256").update(content).digest("hex");
-const isCustom = (path: string): boolean => path.endsWith(".custom.ts");
+/** The person's own code at any depth: a TypeScript app's *.custom.ts, a Python app's *_custom.py. */
+const isCustom = (path: string): boolean => path.endsWith(".custom.ts") || path.endsWith("_custom.py");
 const byPath = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The manifest's text: generator and files, keys sorted, two-space JSON, trailing newline. */
@@ -139,17 +140,19 @@ function onDisk(outDir: string, path: string): OnDisk {
   }
 }
 
-/** The src/server/*.custom.ts files on disk. */
+/** The custom files on disk where each stack's stubs go: src/server/*.custom.ts and server/*_custom.py. */
 function customFilesOnDisk(outDir: string): string[] {
-  try {
-    return readdirSync(join(outDir, "src", "server"), { withFileTypes: true })
-      .filter((e) => e.isFile() && isCustom(e.name))
-      .map((e) => `src/server/${e.name}`)
-      .sort(byPath);
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT" || (e as NodeJS.ErrnoException).code === "ENOTDIR") return [];
-    throw e;
-  }
+  const inFolder = (folder: string, suffix: string): string[] => {
+    try {
+      return readdirSync(join(outDir, ...folder.split("/")), { withFileTypes: true })
+        .filter((e) => e.isFile() && e.name.endsWith(suffix))
+        .map((e) => `${folder}/${e.name}`);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOENT" || (e as NodeJS.ErrnoException).code === "ENOTDIR") return [];
+      throw e;
+    }
+  };
+  return [...inFolder("src/server", ".custom.ts"), ...inFolder("server", "_custom.py")].sort(byPath);
 }
 
 const KEEP_HINT = `list it in ${KEEP_FILE} to keep it as it is`;

@@ -1,0 +1,167 @@
+// Renders the stub of server/<module>_custom.py for each resource that declares hooks or custom actions: the
+// hand-written half of the Python app (src/backend/render-custom.ts is the TypeScript counterpart). build.ts writes a
+// stub only when the file does not exist yet, and never again. A stub hook does nothing; a stub action answers 501,
+// so a rule nobody wrote fails visibly. Every stub passes the app's ruff and strict mypy as written.
+import type { ApiModel } from "../../http/generate";
+import { HOOK_NAMES, type HookName } from "../../http/spec";
+import { declaresCustom } from "../render-custom";
+import { importNames, moduleName, pyStr, safe } from "./names";
+
+type ModelResource = ApiModel["resources"][number];
+
+/** The custom file's path in the Python app: `server/<module>_custom.py`. */
+export const pythonCustomPath = (r: Pick<ModelResource, "name">): string => `server/${moduleName(r)}_custom.py`;
+
+/** The custom module the router imports: `server.<module>_custom`. */
+export const customModule = (r: Pick<ModelResource, "name">): string => `${moduleName(r)}_custom`;
+
+/** An action's Python function: its name in snake case, `mark-done` -> `mark_done`, `pass` -> `pass_`. */
+export const actionFunctionName = (name: string): string => safe(name.replace(/-/g, "_"));
+
+/** Each hook's Python function name (§ Interfaces). */
+export const HOOK_FUNCTIONS: Readonly<Record<HookName, string>> = {
+  beforeCreate: "before_create",
+  afterCreate: "after_create",
+  beforeUpdate: "before_update",
+  afterUpdate: "after_update",
+  beforeDelete: "before_delete",
+};
+
+/** Names a stub imports from the runtime and typing: a model class named like one is imported through its module. */
+const RUNTIME_NAMES: ReadonlySet<string> = new Set(["Change", "CounterChange", "HookContext", "HttpError", "InputChange", "Never"]);
+
+/** The routes the resource has that write the row: what before_update and after_update run on. */
+function updateRoutes(r: ModelResource): string[] {
+  return [
+    ...(r.operations.includes("replace") ? [`PUT /${r.path}/:id`] : []),
+    ...(r.operations.includes("update") ? [`PATCH /${r.path}/:id`] : []),
+    ...r.counters.map((c) => `POST /${r.path}/:id/${c.action}`),
+  ];
+}
+
+/** A docstring of `text`, its lines wrapped at 116 columns inside a function (4 spaces in). */
+function docstring(text: string): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(" ")) {
+    if (line !== "" && 4 + line.length + 1 + word.length > 116) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line === "" ? word : `${line} ${word}`;
+    }
+  }
+  if (line !== "") lines.push(line);
+  return [`    """`, ...lines.map((l) => `    ${l}`), `    """`];
+}
+
+/** One hook's `def`, docstring and no-op body; `t` names the stub's types (plain or module-qualified). */
+function hook(name: HookName, r: ModelResource, t: (n: string) => string, inputs: string): string[] {
+  const T = t(r.name);
+  const routes = updateRoutes(r).join(", ");
+  switch (name) {
+    case "beforeCreate":
+      return [
+        `def before_create(input: ${t(`Create${r.name}`)}, ctx: HookContext) -> ${t(`Create${r.name}`)}:`,
+        ...docstring(
+          `Runs on POST /${r.path} after the body validated, before the insert. Return the input to insert, as is or ` +
+            `changed (input.model_copy(update={...})). Raise HttpError(status, message) to refuse the request: nothing ` +
+            `is written. ctx.db is the transaction this hook and the insert share.`,
+        ),
+        `    return input`,
+      ];
+    case "afterCreate":
+      return [
+        `def after_create(row: ${T}, ctx: HookContext) -> None:`,
+        ...docstring(
+          `Runs on POST /${r.path} after the insert, with the stored row; the response is that row. For follow-up work. ` +
+            `An error raised here answers the request with it and undoes the insert: the hook and the insert run in one ` +
+            `transaction (ctx.db).`,
+        ),
+      ];
+    case "beforeUpdate":
+      return [
+        `def before_update(row: ${T}, change: Change[${inputs}], ctx: HookContext) -> None:`,
+        ...docstring(
+          `Runs on ${routes} after the body validated, before anything is written, with the current row and the change ` +
+            `(change.op is "replace", "update" or "counter"). Raise HttpError(status, message) to refuse the request: ` +
+            `nothing is written. ctx.db is the transaction this hook and the write share.`,
+        ),
+      ];
+    case "afterUpdate":
+      return [
+        `def after_update(row: ${T}, before: ${T}, ctx: HookContext) -> None:`,
+        ...docstring(
+          `Runs on ${routes} after the write, with the stored row and the row before. For follow-up work. An error ` +
+            `raised here answers the request with it and undoes the write: the hook and the write run in one ` +
+            `transaction (ctx.db).`,
+        ),
+      ];
+    case "beforeDelete":
+      return [
+        `def before_delete(row: ${T}, ctx: HookContext) -> None:`,
+        ...docstring(
+          `Runs on DELETE /${r.path}/:id with the current row, before the delete. Raise HttpError(status, message) to ` +
+            `refuse the request: nothing is deleted. ctx.db is the transaction this hook and the delete share.`,
+        ),
+      ];
+  }
+}
+
+function renderStub(r: ModelResource): string {
+  const hooks = r.hooks ?? [];
+  const actions = r.actions ?? [];
+  const has = (h: HookName): boolean => hooks.includes(h);
+  const updateInputs = [...(r.operations.includes("replace") ? [`Replace${r.name}`] : []), ...(r.operations.includes("update") ? [`Update${r.name}`] : [])];
+
+  // The model classes the signatures use, imported by name unless one is named like a runtime name.
+  const models = new Set<string>();
+  if (has("beforeCreate")) models.add(`Create${r.name}`);
+  if (has("beforeUpdate")) for (const i of updateInputs) models.add(i);
+  if (actions.length > 0 || hooks.some((h) => h !== "beforeCreate")) models.add(r.name);
+  const qualified = [...models].some((n) => RUNTIME_NAMES.has(n));
+  const alias = `${moduleName(r)}_model`;
+  const t = (n: string): string => (qualified ? `${alias}.${n}` : n);
+  const inputs = updateInputs.length ? updateInputs.map(t).join(" | ") : "Never";
+
+  const out: string[] = [
+    `"""Hand-written rules for ${r.name}: the hooks the generated router calls and the handlers of its custom actions.`,
+    ``,
+    `seeded-codegen wrote this stub once and never touches this file again; it is yours to edit. A raised`,
+    `HttpError(status, message) answers that status with {"error": message}; any other error answers 500. Either way`,
+    `every write of the request is undone.`,
+    `"""`,
+    ``,
+  ];
+  if (has("beforeUpdate") && !updateInputs.length) out.push(`from typing import Never`, ``);
+  out.push(`from server.hooks import ${importNames([...(has("beforeUpdate") ? ["Change"] : []), "HookContext"])}`);
+  // Every before_* hook's docstring and every action's body says to raise it; an after_*-only stub never mentions it.
+  if (actions.length || hooks.some((h) => h.startsWith("before"))) out.push(`from server.http import HttpError`);
+  if (qualified) out.push(`from server.models import ${moduleName(r)} as ${alias}`);
+  else if (models.size) out.push(`from server.models.${moduleName(r)} import ${importNames(models)}`);
+
+  for (const h of HOOK_NAMES.filter(has)) out.push(``, ``, ...hook(h, r, t, inputs));
+  for (const a of actions) {
+    const label = a.label === undefined ? "" : ` (${JSON.stringify(a.label)})`;
+    out.push(
+      ``,
+      ``,
+      `def ${actionFunctionName(a.name)}(row: ${t(r.name)}, body: object, ctx: HookContext) -> ${t(r.name)}:`,
+      ...docstring(
+        `POST /${r.path}/:id/${a.name}${label}: runs with the row (404 before this when there is none), the request ` +
+          `body (any JSON value; {} when none was sent) and the context (ctx.db is the transaction the action runs in; ` +
+          `a raise undoes its writes). The response is the row it returns: ${t(r.name)}.model_validate(result._mapping) ` +
+          `builds one from a query result.`,
+      ),
+      `    raise HttpError(501, ${pyStr(`${a.name} is not implemented: write it in ${pythonCustomPath(r)}`)})`,
+    );
+  }
+  return `${out.join("\n")}\n`;
+}
+
+/** One stub per resource with hooks or actions, keyed by its app-relative path. */
+export function renderPythonCustomStubs(model: ApiModel): Map<string, string> {
+  const stubs = new Map<string, string>();
+  for (const r of model.resources) if (declaresCustom(r)) stubs.set(pythonCustomPath(r), renderStub(r));
+  return stubs;
+}

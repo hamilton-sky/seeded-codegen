@@ -3,7 +3,10 @@
 // every router and the error handlers of server/http.py. Handlers are sync `def`s (FastAPI runs them in its
 // threadpool); each one's database work runs inside db.transaction(): the process-wide lock and one transaction.
 import type { ApiModel } from "../../http/generate";
+import type { HookName } from "../../http/spec";
+import { declaresCustom } from "../render-custom";
 import { columnName, importNames, moduleName, pyNum, pyStr, tableVar } from "./names";
+import { actionFunctionName, customModule } from "./render-custom";
 import { HEADER, INT_MAX, INT_MIN } from "./render-pydantic";
 
 type ModelResource = ApiModel["resources"][number];
@@ -33,12 +36,23 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const refs = r.allFields.filter((f) => f.isRef);
   const parents = refs.map((f) => ({ field: f, parent: model.resources.find((p) => p.name === f.isRef!.resource)! }));
   const byId = `${col(r, "id")} == row_id`;
+  // Hooks and actions (server/<module>_custom.py): a resource without them renders exactly as before.
+  const custom = declaresCustom(r);
+  const C = customModule(r);
+  const hook = (h: HookName): boolean => r.hooks?.includes(h) ?? false;
+  const actions = r.actions ?? [];
+  const updateHooks = hook("beforeUpdate") || hook("afterUpdate");
+  /** A query row as the resource's row model, the type every hook and action takes. */
+  const rowModel = (row: string): string => `${M}.model_validate(${row}._mapping)`;
 
   const http = new Set<string>();
   const listing = new Set<string>();
+  const hooks = new Set<string>();
   const others = new Map<string, ModelResource>(); // other resources whose model or table this router uses
   const body: string[] = [];
-  const needsLoad = ops.has("get") || ops.has("replace") || ops.has("update") || r.counters.length > 0 || nested.length > 0;
+  const needsLoad =
+    ops.has("get") || ops.has("replace") || ops.has("update") || r.counters.length > 0 || nested.length > 0 || hook("beforeDelete") || actions.length > 0;
+  if (r.hooks?.length) hooks.add("HookContext");
   if (needsLoad || ops.has("delete")) http.add("path_id");
 
   body.push(
@@ -72,14 +86,33 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
 
   // POST /<path>
   http.add("validate");
+  const createHooks = hook("beforeCreate") || hook("afterCreate");
   body.push(
-    ...handler(`@routes.post(${pyStr(`/${r.path}`)})`, "create_row", "JSONResponse", `POST /${r.path}: 201 and the new row.`, [
-      `values = validate(${modelMod(r)}.Create${T}, request).model_dump(by_alias=True, exclude_unset=True)`,
-      `with db.transaction() as conn:`,
-      ...(refs.length ? [`    check_refs(conn, values)`] : []),
-      `    row = conn.execute(sa.insert(${tableRef(r)}).values(values).returning(*${tableRef(r)}.c)).one()`,
-      `    return JSONResponse(answer(row), status_code=201)`,
-    ]),
+    ...handler(
+      `@routes.post(${pyStr(`/${r.path}`)})`,
+      "create_row",
+      "JSONResponse",
+      `POST /${r.path}: 201 and the new row.`,
+      createHooks
+        ? [
+            `body = validate(${modelMod(r)}.Create${T}, request)`,
+            `with db.transaction() as conn:`,
+            `    ctx = HookContext(db=conn)`,
+            ...(hook("beforeCreate") ? [`    body = ${C}.before_create(body, ctx)`] : []),
+            `    values = body.model_dump(by_alias=True, exclude_unset=True)`,
+            ...(refs.length ? [`    check_refs(conn, values)`] : []),
+            `    row = conn.execute(sa.insert(${tableRef(r)}).values(values).returning(*${tableRef(r)}.c)).one()`,
+            ...(hook("afterCreate") ? [`    ${C}.after_create(${rowModel("row")}, ctx)`] : []),
+            `    return JSONResponse(answer(row), status_code=201)`,
+          ]
+        : [
+            `values = validate(${modelMod(r)}.Create${T}, request).model_dump(by_alias=True, exclude_unset=True)`,
+            `with db.transaction() as conn:`,
+            ...(refs.length ? [`    check_refs(conn, values)`] : []),
+            `    row = conn.execute(sa.insert(${tableRef(r)}).values(values).returning(*${tableRef(r)}.c)).one()`,
+            `    return JSONResponse(answer(row), status_code=201)`,
+          ],
+    ),
   );
 
   if (ops.has("list")) {
@@ -122,14 +155,23 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       ]),
     );
 
-  /** The write of PUT and PATCH: an empty change answers the row as it is. */
+  /** after_update, when declared, with the stored row `row` and the row before, `current`. */
+  const afterUpdate = (): string[] => (hook("afterUpdate") ? [`    ${C}.after_update(${rowModel("row")}, ${rowModel("current")}, ctx)`] : []);
+  /** The write of PUT and PATCH: an empty change answers the row as it is; after_update, when declared, after it. */
   const write = (values: string): string[] => [
     `    if not values:`,
     `        return JSONResponse(answer(current))`,
     ...(refs.length ? [`    check_refs(conn, values)`] : []),
     `    row = conn.execute(sa.update(${tableRef(r)}).where(${byId}).values(${values}).returning(*${tableRef(r)}.c)).one()`,
+    ...afterUpdate(),
     `    return JSONResponse(answer(row))`,
   ];
+  /** The context, then before_update when declared, with the current row and `change`. */
+  const beforeUpdate = (change: string): string[] => [
+    `    ctx = HookContext(db=conn)`,
+    ...(hook("beforeUpdate") ? [`    ${C}.before_update(${rowModel("current")}, ${change}, ctx)`] : []),
+  ];
+  if (hook("beforeUpdate") && (ops.has("replace") || ops.has("update"))) hooks.add("InputChange");
 
   if (ops.has("replace")) {
     // Optional fields left out are cleared; an immutable one keeps its value.
@@ -139,7 +181,13 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         `row_id = path_id(request, ${pyStr(T)})`,
         `with db.transaction() as conn:`,
         `    current = load(conn, row_id)`,
-        `    sent = validate(${modelMod(r)}.Replace${T}, request).model_dump(by_alias=True, exclude_unset=True)`,
+        ...(updateHooks
+          ? [
+              `    body = validate(${modelMod(r)}.Replace${T}, request)`,
+              ...beforeUpdate(`InputChange(op="replace", input=body)`),
+              `    sent = body.model_dump(by_alias=True, exclude_unset=True)`,
+            ]
+          : [`    sent = validate(${modelMod(r)}.Replace${T}, request).model_dump(by_alias=True, exclude_unset=True)`]),
         `    values: dict[str, typing.Any] = {${[...cleared, "**sent"].join(", ")}}`,
         ...write("values"),
       ]),
@@ -152,7 +200,13 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         `row_id = path_id(request, ${pyStr(T)})`,
         `with db.transaction() as conn:`,
         `    current = load(conn, row_id)`,
-        `    values = validate(${modelMod(r)}.Update${T}, request).model_dump(by_alias=True, exclude_unset=True)`,
+        ...(updateHooks
+          ? [
+              `    body = validate(${modelMod(r)}.Update${T}, request)`,
+              ...beforeUpdate(`InputChange(op="update", input=body)`),
+              `    values = body.model_dump(by_alias=True, exclude_unset=True)`,
+            ]
+          : [`    values = validate(${modelMod(r)}.Update${T}, request).model_dump(by_alias=True, exclude_unset=True)`]),
         ...write("values"),
       ]),
     );
@@ -167,10 +221,12 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       ...handler(`@routes.delete(${pyStr(`/${r.path}/{id}`)})`, "delete_row", "Response", `DELETE /${r.path}/:id: 204 and no body.`, [
         `row_id = path_id(request, ${pyStr(T)})`,
         `with db.transaction() as conn:`,
+        ...(hook("beforeDelete") ? [`    current = load(conn, row_id)`] : []),
         ...restrict.flatMap(({ child, ref }) => [
           `    if conn.execute(sa.select(${col(child, "id")}).where(${col(child, ref.field)} == row_id).limit(1)).first() is not None:`,
           `        raise HttpError(409, ${pyStr(`the row still has ${child.path}; delete them first`)})`,
         ]),
+        ...(hook("beforeDelete") ? [`    ${C}.before_delete(${rowModel("current")}, HookContext(db=conn))`] : []),
         `    found(conn.execute(sa.delete(${tableRef(r)}).where(${byId}).returning(${col(r, "id")})).first(), ${pyStr(T)})`,
         `return Response(status_code=204)`,
       ]),
@@ -195,20 +251,33 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     const floor = Math.max(counter.floor ?? f.min ?? INT_MIN, INT_MIN);
     const ceiling = Math.min(counter.ceiling ?? f.max ?? INT_MAX, INT_MAX);
     http.add("HttpError").add("integer_input");
+    if (hook("beforeUpdate")) hooks.add("CounterChange");
     const c = col(r, counter.field);
     body.push(
       ...handler(`@routes.post(${pyStr(`/${r.path}/{id}/${counter.action}`)})`, `counter_${counter.action.replace(/-/g, "_")}`, "JSONResponse", `POST /${r.path}/:id/${counter.action}: adds ${counter.input} to ${counter.field} within ${floor} and ${ceiling}, in one conditional UPDATE.`, [
         `row_id = path_id(request, ${pyStr(T)})`,
         `with db.transaction() as conn:`,
-        `    load(conn, row_id)`,
+        updateHooks ? `    current = load(conn, row_id)` : `    load(conn, row_id)`,
         `    delta = integer_input(request, ${pyStr(counter.input)})`,
+        ...(updateHooks ? beforeUpdate(`CounterChange(action=${pyStr(counter.action)}, delta=int(delta))`) : []),
         `    nxt = ${c} + delta`,
         `    row = conn.execute(sa.update(${tableRef(r)}).where(${byId}, nxt.between(${pyNum(floor)}, ${pyNum(ceiling)})).values({${pyStr(columnName(counter.field))}: nxt}).returning(*${tableRef(r)}.c)).first()`,
         `    if row is None:`,
         `        load(conn, row_id)`,
         `        raise HttpError(409, ${pyStr(`${counter.field} cannot go below ${floor}`)} if delta < 0 else ${pyStr(`${counter.field} cannot go above ${ceiling}`)})`,
+        ...afterUpdate(),
         `    return JSONResponse(answer(row))`,
       ]),
+    );
+  }
+
+  // POST /<path>/{id}/<action>: the runtime's action_route loads the row (404 first) and runs the handler in one
+  // transaction.
+  if (actions.length) hooks.add("action_route");
+  for (const a of actions) {
+    body.push(
+      ``,
+      `    routes.add_api_route(${pyStr(`/${r.path}/{id}/${a.name}`)}, action_route(db, ${pyStr(T)}, load, ${M}, ${C}.${actionFunctionName(a.name)}), methods=["POST"])`,
     );
   }
   const uses = [r, ...others.values()].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : moduleName(a) > moduleName(b) ? 1 : 0));
@@ -225,7 +294,9 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     `from fastapi import APIRouter, Request`,
     `from fastapi.responses import JSONResponse${ops.has("delete") ? ", Response" : ""}`,
     ``,
+    ...(custom ? [`from server import ${C}`] : []),
     `from server.db import Database`,
+    ...(hooks.size ? [`from server.hooks import ${importNames(hooks)}`] : []),
     `from server.http import ${importNames(http)}`,
   ];
   if (listing.size) out.push(`from server.listing import ${importNames(listing)}`);

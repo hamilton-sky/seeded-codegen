@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import type { ApiModel } from "../../http/generate";
+import { declaresCustom } from "../render-custom";
 import { moduleName, tableVar } from "./names";
 import { renderApp, renderRouter } from "./render-fastapi";
 import { HEADER, renderPydantic } from "./render-pydantic";
@@ -230,10 +231,15 @@ export function renderPythonBackend(model: ApiModel): Map<string, string> {
   files.set("server/app.py", renderApp(model));
   files.set("tests/test_app.py", renderPytest(model));
   for (const path of runtimeFiles(RUNTIME_DIR)) {
-    if (path.startsWith("optional/")) continue; // copied only when something uses it (hooks: ticket 03, web: ticket 04)
+    if (path.startsWith("optional/")) continue; // copied only when something uses it (hooks below; web: ticket 04)
     if (path.startsWith("tests/")) continue; // the runtime's own tests, run from python-runtime/; the app has tests/test_app.py
     if (files.has(path)) throw new Error(`python-runtime/${path} would overwrite the generated ${path}`);
     files.set(path, readFileSync(join(RUNTIME_DIR, path), "utf8"));
+  }
+  // The hooks runtime only when something uses it, so an app without hooks or actions is what it was before.
+  if (model.resources.some(declaresCustom)) {
+    if (files.has("server/hooks.py")) throw new Error("python-runtime/optional/hooks.py would overwrite the generated server/hooks.py");
+    files.set("server/hooks.py", readFileSync(join(RUNTIME_DIR, "optional", "hooks.py"), "utf8"));
   }
   return files;
 }

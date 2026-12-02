@@ -31,7 +31,7 @@ function body(text: string, name: string): string {
   assert.ok(start >= 0, `def ${name} is in the stub`);
   const rest = text.slice(start + 1);
   const end = rest.slice(1).search(/\n(?=[^\s])/);
-  return end < 0 ? rest : rest.slice(0, end + 2);
+  return `${(end < 0 ? rest : rest.slice(0, end + 2)).trimEnd()}\n`;
 }
 
 test("one stub per resource that declares hooks or actions, at server/<module>_custom.py", () => {
@@ -65,7 +65,7 @@ test("the imports: the runtime's names, HttpError, and the models the signatures
   assert.ok(stub.includes("from server.http import HttpError\n"));
   assert.ok(stub.includes("from server.models.item import CreateItem, Item, ReplaceItem, UpdateItem\n"));
   const afterOnly = renderPythonCustomStubs(model({ resources: [res({ name: "Note", path: "notes", hooks: ["afterCreate"] })] })).get("server/note_custom.py")!;
-  assert.ok(!afterOnly.includes("HttpError"), "an after-only stub never mentions HttpError, so ruff finds no unused import");
+  assert.ok(!afterOnly.includes("import HttpError"), "an after-only stub never uses HttpError, so it does not import it (ruff: no unused import)");
   assert.ok(afterOnly.includes("from server.hooks import HookContext\n"));
   assert.ok(afterOnly.includes("from server.models.note import Note\n"));
   assert.ok(!afterOnly.includes("CreateNote"), "a model the stub does not use is not imported");

@@ -2,6 +2,7 @@
 // Each test is the counterpart of one test of the TypeScript app's test/app.test.ts (src/backend/render-tests.ts),
 // its docstring that test's title word for word, so the CLI's gate proves the Python app keeps the same contract.
 import type { ApiModel } from "../../http/generate";
+import { declaresCustom } from "../render-custom";
 import { columnName, moduleName, pyNum, pyStr, tableVar, testName } from "./names";
 import { HEADER, INT_MAX, INT_MIN } from "./render-pydantic";
 
@@ -60,7 +61,7 @@ const dateFields = (r: ModelResource): ModelField[] => r.allFields.filter((f) =>
 /**
  * The Python expression of a field's sample value in `input_<module>()`, where `n` counts the calls for this resource
  * since the test began: render-tests.ts's sampleValue. Date field `i` of row `n` is 2030-01-01 plus `n × K + i` days.
- * The hook-aware rule for booleans comes with the hooks.
+ * On a resource with hand-written hooks or actions, a non-unique boolean with a default is sampled at its default.
  */
 function sampleValue(f: ModelField, r: ModelResource): string {
   switch (f.type) {
@@ -75,7 +76,8 @@ function sampleValue(f: ModelField, r: ModelResource): string {
       }
       return f.format === "email" ? `"user" + str(n) + "@example.com"` : `${pyStr(`${f.name}-`)} + str(n)`;
     case "boolean":
-      return f.unique ? "n % 2 == 0" : "True";
+      if (f.unique) return "n % 2 == 0";
+      return declaresCustom(r) && typeof f.default === "boolean" ? (f.default ? "True" : "False") : "True";
     default: {
       const { lo, hi } = sampleRange(f, r);
       const start = Math.min(Math.max(f.min ?? 1, lo), hi);
@@ -134,8 +136,11 @@ function fileTests(model: ApiModel, used: Set<string>): string[] {
 /** input_<module>, make_<module> and, for a parent, shared_<module>: render-tests.ts's helpers. */
 function helpers(r: ModelResource, model: ApiModel): string[] {
   const m = moduleName(r);
+  const samples = r.allFields.filter((f) => !f.isRef).map((f) => ({ f, value: sampleValue(f, r) }));
+  // Every sample may be a constant (an OrderLine of only a quantity): then `n` would be unused, which ruff refuses.
+  const usesN = samples.some(({ value }) => /\bn\b/.test(value.replace(/"(?:[^"\\]|\\.)*"/g, '""')));
   const values = [
-    ...r.allFields.filter((f) => !f.isRef).map((f) => `${pyStr(f.name)}: ${sampleValue(f, r)}`),
+    ...samples.map(({ f, value }) => `${pyStr(f.name)}: ${value}`),
     ...r.allFields.filter((f) => f.isRef).map((f) => `${pyStr(f.name)}: shared_${moduleName(model.resources.find((p) => p.name === f.isRef!.resource)!)}(client)["id"]`),
   ];
   const isParent = model.resources.some((c) => c.allFields.some((f) => f.isRef?.resource === r.name));
@@ -157,7 +162,7 @@ function helpers(r: ModelResource, model: ApiModel): string[] {
     ``,
     `def input_${m}(client: TestClient) -> Row:`,
     `    """A valid ${r.name} body with values counted per test (see seq); its parents are the test's shared ones."""`,
-    `    n = next_call(${pyStr(r.name)})`,
+    `    ${usesN ? "n = " : ""}next_call(${pyStr(r.name)})`,
     `    return {${values.join(", ")}}`,
     ``,
     ``,

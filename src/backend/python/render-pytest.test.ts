@@ -103,3 +103,12 @@ test("on a resource with hooks or actions a boolean with a default is sampled at
   const plain = renderPytest(buildApiModel(spec as unknown as ApiSpec));
   assert.ok(plain.includes('"archived": True'), "without hooks or actions the sample is True, as before");
 });
+
+test("input_<module> binds n only when a sample value uses it, so ruff finds no unused variable", () => {
+  const orders = renderPytest(load("targets/orders/spec.json"));
+  assert.ok(orders.includes('    next_call("OrderLine")\n    return {"quantity": 1, '), "every OrderLine sample is a constant");
+  assert.ok(orders.includes('    n = next_call("Product")\n'), "Product's name differs per call");
+  const flags = { resources: [{ name: "Flag", path: "flags", fields: [{ name: "n", type: "boolean" }], refs: [], operations: ["create"], filters: [], counters: [] }] } as unknown as ApiSpec;
+  const py = renderPytest(buildApiModel(flags));
+  assert.ok(py.includes('    next_call("Flag")\n    return {"n": True}'), "a field named n is not a use of n");
+});
