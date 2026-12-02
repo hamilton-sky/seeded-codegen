@@ -118,12 +118,16 @@ test("an action named like a nestedList child's path names the route it clashes 
   assert.deepEqual(validateHouseSpec(spec(shelf, plain)), [], "a child without nestedList adds no route");
 });
 
-test("an action whose export name equals a hook name", () => {
-  only(spec(item({ actions: [{ name: "before-create" }] })), "Item", "before-create", "beforeCreate");
+test("an action whose camel case is a hook name or a reserved word gets an Action suffix, not a refusal", () => {
+  assert.deepEqual(validateHouseSpec(spec(item({ actions: [{ name: "before-create" }, { name: "delete" }, { name: "return" }] }))), []);
+  assert.equal(actionExportName("before-create"), "beforeCreateAction");
+  assert.equal(actionExportName("delete"), "deleteAction");
+  assert.equal(actionExportName("return"), "returnAction");
+  assert.equal(actionExportName("mark-done"), "markDone");
 });
 
-test("an action whose export name is a reserved word", () => {
-  only(spec(item({ actions: [{ name: "delete" }] })), "Item", "delete", "reserved");
+test("two actions that meet on one export name are still refused", () => {
+  only(spec(item({ actions: [{ name: "delete" }, { name: "delete-action" }] })), "Item", "deleteAction", "rename one");
 });
 
 test("hooks or actions that are not arrays are a message, not a crash", () => {

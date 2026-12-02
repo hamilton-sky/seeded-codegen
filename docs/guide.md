@@ -300,3 +300,35 @@ Give the model `API_SPEC_JSON_SCHEMA` (`src/http/spec.ts`) as its structured-out
 Run the build; while it exits `2`, send the `- ` lines back and ask for a fixed spec. Keep its own code to the custom
 files. `trial/phase4/HOUSE-STACK.md` is the brief the seeded agents get in the trials, and the trial reports
 (`trial/REPORT*.md`) compare this loop with a plain coding agent.
+
+### Creating the spec: one call
+
+Keep spec creation to one structured-output call followed by validator retries. A builder tool API, an experiment
+comparing the two (`trial/builder-experiment/`), and the research behind both are in the
+[spec-authoring report](https://claude.ai/artifact/HtxKtffm147Bu4hCXMfn1e). In that experiment, every way of writing
+the spec produced valid, complete specs, and one-shot cost about half as much.
+
+The generator now handles two mistakes models make again and again:
+
+- **A reserved name.** A transition, action or custom job whose name is a reserved word or a hook name
+  (`return`, `delete`, `before-create`) is exported with a suffix: `returnAction` or `deleteJob`.
+- **A handler the spec does not declare.** If a custom file exports a function the spec never calls, the gate fails
+  with `GATE FAILED (custom exports)` before `npm install`. The trial runner then asks for the spec first, since the
+  spec is usually what forgot the action.
+
+### Changing an app: a patch, not a rewrite
+
+To change an app the generator built, have the model return a patch to the spec, not a new spec:
+
+```sh
+node dist/backend/edit.js spec.json patch.json      # prints one line per change, rewrites spec.json
+node dist/backend/build.js spec.json app            # regenerates; custom files are kept
+```
+
+- **The patch.** A patch is RFC 6902 operations. In a path, an array element may be named instead of numbered:
+  `/resources/Ticket/fields/priority/default`, or `/resources/Comment/refs/ticketId` (a ref is named by its field).
+  `PATCH_JSON_SCHEMA` in `src/http/patch.ts` is the structured-output schema for it.
+- **The custom files.** The model then sees only the custom files the change touches.
+- **The runner.** `trial/edit/run-edit.mjs` does all of it end to end.
+
+For apps the generator did not build, see [existing-apps.md](existing-apps.md).
