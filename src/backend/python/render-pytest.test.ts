@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { buildApiModel, type ApiModel } from "../../http/generate";
 import { validateHouseSpec, type ApiSpec } from "../../http/spec";
 import { renderTests } from "../render-tests";
-import { renderPytest } from "./render-pytest";
+import { renderPytest, renderPytestWeb } from "./render-pytest";
 
 const repo = join(__dirname, "..", "..", "..");
 
@@ -148,4 +148,53 @@ test("a computed field's test POSTs values the database cannot work it out from,
     ].join("\n");
     assert.ok(text.includes(`(client: TestClient) -> None:\n${body}`), `${title}:\n${body}`);
   }
+});
+
+// ── --ui: the redirect as the root test, and tests/test_web.py for web-serve.test.ts ─────────────────────
+
+const EXAMPLES = PARITY.filter((p) => p.startsWith("examples/http/"));
+
+for (const path of EXAMPLES) {
+  test(`${path} --ui: tests/test_app.py's docstrings are renderTests(model, { ui: true })'s titles, word for word`, () => {
+    const m = load(path);
+    const py = renderPytest(m, { ui: true });
+    const docs = docstrings(py);
+    const ts = titles(renderTests(m, { ui: true }));
+    assert.deepEqual([...docs].sort(), [...ts].sort(), "the docstrings are the TypeScript --ui titles, as a multiset");
+    for (const t of ["GET / redirects to /ui/", "an unknown path is 404 with a JSON error"]) assert.ok(docs.includes(t), t);
+    assert.ok(!docs.includes("GET / is 404 with a JSON error"), "the backend-only root test is replaced");
+    assert.equal(new Set(py.match(/^def (test_[a-z0-9_]+)/gm)).size, docs.length, "every test function has its own name");
+    assert.equal(renderPytest(m, {}), renderPytest(m), "no options is no --ui");
+  });
+}
+
+test("--ui: the redirect test asks for GET / without following it: 302 to /ui/", () => {
+  const py = renderPytest(load("examples/http/todos.spec.json"), { ui: true });
+  const at = py.indexOf(`"""GET / redirects to /ui/"""`);
+  assert.ok(at > 0, py);
+  const body = py.slice(at, py.indexOf("\n\n\n", at));
+  assert.ok(body.includes(`client.get("/", follow_redirects=False)`), body);
+  assert.ok(body.includes("assert r.status_code == 302"), body);
+  assert.ok(body.includes(`assert r.headers["location"] == "/ui/"`), body);
+});
+
+test("tests/test_web.py has one test per test(...) of web-runtime/test/web-serve.test.ts, its docstring that title word for word", () => {
+  const serve = readFileSync(join(repo, "web-runtime", "test", "web-serve.test.ts"), "utf8");
+  const ts = titles(serve);
+  assert.ok(ts.length >= 8, "fixture sanity: web-serve.test.ts has its tests");
+  const py = renderPytestWeb();
+  const docs = docstrings(py);
+  assert.deepEqual(docs, ts, "one test per title, in the same order");
+  assert.equal(new Set(py.match(/^def (test_[a-z0-9_]+)/gm)).size, docs.length, "every test function has its own name");
+  assert.equal((py.match(/^def test_/gm) ?? []).length, docs.length, "every test function has a docstring");
+  assert.equal(renderPytestWeb(), py, "deterministic");
+});
+
+test("tests/test_web.py sends the paths that try to leave dist/web exactly as written, to a real server", () => {
+  const py = renderPytestWeb();
+  for (const path of ["/ui/..%2fpackage.json", "/ui/%2e%2e/package.json", "/ui/../package.json", "/ui/assets/..%2f..%2f..%2fpackage.json", "/ui/%2e%2e%2fpackage.json"]) {
+    assert.ok(py.includes(JSON.stringify(path)), path);
+  }
+  assert.ok(py.includes("http.client"), "a raw HTTP client: a URL library would normalise the dots away");
+  assert.ok(py.includes("uvicorn"), "the app served by uvicorn, as npm start serves it");
 });

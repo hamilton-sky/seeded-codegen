@@ -370,3 +370,16 @@ test("a list filter may name a server-set field", () => {
   const orders = router(load("targets/orders/spec.json"), "Order");
   assert.ok(orders.includes(`filter_where(request.query_params, {"status": (order_table.orders.c["status"], "string")})`), orders);
 });
+
+test("create_app with --ui: GET (and HEAD) / redirects to /ui/ with a 302, and server/web.py's router serves /ui", () => {
+  const plain = renderApp(kitchen());
+  const app = renderApp(kitchen(), { ui: true });
+  assert.equal(renderApp(kitchen(), {}), plain, "no options is no --ui");
+  assert.ok(!plain.includes("web") && !plain.includes("RedirectResponse"), "without --ui nothing of the UI");
+  assert.ok(app.includes("from server import web\n"), app);
+  assert.ok(app.includes(`RedirectResponse("/ui/", status_code=302)`), app);
+  assert.ok(app.includes(`app.add_api_route("/", to_ui, methods=["GET", "HEAD"])`), app);
+  assert.ok(app.includes("app.include_router(web.router())"), app);
+  for (const r of ["team", "player", "head_coach", "class_"]) assert.ok(app.includes(`app.include_router(${r}_router.router(db))`), r);
+  assert.equal(renderApp(kitchen(), { ui: true }), app, "deterministic");
+});

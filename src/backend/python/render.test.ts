@@ -2,10 +2,12 @@ import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { buildApiModel, type ApiModel } from "../../http/generate";
 import { validateHouseSpec, type ApiSpec } from "../../http/spec";
 import { businessFeatures } from "../../http/business";
+import { renderBackend } from "../render";
+import { renderWeb } from "../../web/render";
 import { PYTHON_FEATURES, renderPythonBackend, runtimeFiles } from "./render";
 
 const repo = join(__dirname, "..", "..", "..");
@@ -170,4 +172,116 @@ test("tool caches left in python-runtime/ are not copied into an app", () => {
   } finally {
     rmSync(d, { recursive: true, force: true });
   }
+});
+
+// ── --ui: the TypeScript --ui app's UI files, byte for byte, and the Express-only files left out ──────────
+
+/** The TypeScript --ui app, as build.ts renders it: renderBackend, then renderWeb with the spec's checks and ui. */
+function renderTsUi(spec: ApiSpec, ui: string): Map<string, string> {
+  const model = buildApiModel(spec);
+  const files = renderBackend(model);
+  for (const [p, t] of renderWeb(model, ui, spec.checks, spec.ui)) files.set(p, t);
+  return files;
+}
+
+/** The Python --ui app, with the spec's checks and ui as build.ts passes them. */
+function renderPyUi(spec: ApiSpec, ui: string): Map<string, string> {
+  return renderPythonBackend(buildApiModel(spec), { ui, checks: spec.checks, uiOptions: spec.ui });
+}
+
+const UI_TOP_FILES = [
+  "ui-pages.json", "vite.config.ts", "tsconfig.web.json", "test/ui-components.test.ts", "test/web-api.test.ts", "test/web-cache.test.ts",
+  "test/web-form.test.ts", "test/web-router.test.ts", "test/web-store.test.ts",
+];
+
+/**
+ * The UI files of a TypeScript --ui app (spec.md § Story 6): everything under src/web/ and stepper-site/, the listed
+ * top files, and the src/shared/ and src/db/ files the pages import, followed through their own relative imports.
+ */
+function tsUiFiles(ts: Map<string, string>): Map<string, string> {
+  const pick = new Map<string, string>();
+  for (const [p, t] of ts) if (p.startsWith("src/web/") || p.startsWith("stepper-site/")) pick.set(p, t);
+  for (const p of UI_TOP_FILES) pick.set(p, file(ts, p));
+  const queue = [...pick.keys()].filter((p) => p.startsWith("src/web/"));
+  const seen = new Set(queue);
+  while (queue.length) {
+    const p = queue.shift()!;
+    for (const m of (ts.get(p) ?? "").matchAll(/^\s*import\s[^'"]*?["'](\.{1,2}\/[^"']+)["']/gm)) {
+      const target = posix.normalize(posix.join(posix.dirname(p), m[1]!));
+      if (!/^src\/(shared|db)\//.test(target) || seen.has(target)) continue;
+      seen.add(target);
+      queue.push(target);
+      pick.set(target, file(ts, target));
+    }
+  }
+  return pick;
+}
+
+const UI_SPECS: [string, string][] = [
+  ["examples/http/blog.spec.json", "blog"],
+  ["examples/http/books.spec.json", "books"],
+  ["examples/http/contacts.spec.json", "contacts"],
+  ["examples/http/inventory.spec.json", "inventory"],
+  ["examples/http/todos.spec.json", "todo"],
+  ["targets/inventory/spec.json", "inventory"], // ui.kit shadcn
+  ["targets/orders/spec.json", "orders"], // ui.kit mui
+];
+
+test("the kits: the --ui specs cover panel-frame-ui (no ui), shadcn and mui", () => {
+  const kits = UI_SPECS.map(([path]) => (JSON.parse(readFileSync(join(repo, path), "utf8")) as ApiSpec).ui?.kit ?? "panel-frame-ui");
+  assert.deepEqual([...new Set(kits)].sort(), ["mui", "panel-frame-ui", "shadcn"]);
+});
+
+for (const [path, ui] of UI_SPECS) {
+  test(`${path} --ui ${ui}: every UI file of the TypeScript --ui app is byte-equal in the Python --ui app`, () => {
+    const spec = JSON.parse(readFileSync(join(repo, path), "utf8")) as ApiSpec;
+    const want = tsUiFiles(renderTsUi(spec, ui));
+    assert.ok([...want.keys()].some((p) => p.startsWith("src/shared/")) && [...want.keys()].some((p) => p.startsWith("src/db/")), "the pages import src/shared and src/db files");
+    assert.ok(want.has("src/db/columns.ts"), "the drizzle schemas import src/db/columns.ts");
+    const py = renderPyUi(spec, ui);
+    for (const [p, text] of want) assert.equal(py.get(p), text, `${p} is byte-equal to the TypeScript --ui app's`);
+    for (const p of py.keys()) {
+      if (p.startsWith("src/web/") || p.startsWith("stepper-site/")) assert.ok(want.has(p), `${p} is not in the TypeScript --ui app`);
+    }
+    for (const p of ["test/app.test.ts", "test/web-serve.test.ts", "tsconfig.json", "drizzle.config.ts", "src/db/schema.ts", "src/db/client.ts"]) {
+      assert.ok(!py.has(p), `${p} belongs to the Express app`);
+    }
+    assert.deepEqual([...py.keys()].filter((p) => p.startsWith("src/server/")), [], "nothing of the Express server");
+    for (const p of ["tests/test_app.py", "tests/test_web.py", "server/web.py", "server/app.py"]) file(py, p);
+  });
+}
+
+const EXPRESS_ONLY = ["express", "@electric-sql/pglite", "drizzle-kit", "@types/express"];
+const without = (deps: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(deps).filter(([name]) => !EXPRESS_ONLY.includes(name)));
+
+for (const [path, ui] of [["examples/http/todos.spec.json", "todo"], ["targets/inventory/spec.json", "inventory"], ["targets/orders/spec.json", "orders"]] as const) {
+  test(`${path} --ui ${ui}: package.json's dependencies are the TypeScript --ui app's minus the Express-only ones; start runs Python, build runs vite`, () => {
+    const spec = JSON.parse(readFileSync(join(repo, path), "utf8")) as ApiSpec;
+    type Pkg = { scripts: Record<string, string>; dependencies: Record<string, string>; devDependencies: Record<string, string>; type?: string };
+    const ts = JSON.parse(file(renderTsUi(spec, ui), "package.json")) as Pkg;
+    const py = JSON.parse(file(renderPyUi(spec, ui), "package.json")) as Pkg;
+    for (const name of EXPRESS_ONLY) assert.ok(name in ts.dependencies || name in ts.devDependencies, `fixture sanity: the TypeScript app has ${name}`);
+    assert.deepEqual(py.dependencies, without(ts.dependencies));
+    assert.deepEqual(py.devDependencies, without(ts.devDependencies));
+    assert.deepEqual(py.scripts, { start: ".venv/bin/python -m server.main", build: "vite build" });
+    assert.equal(py.type, ts.type, "the web tests and vite.config.ts are ES modules, as in the TypeScript app");
+  });
+}
+
+test("without --ui the Python app has no UI file, no server/web.py and no tests/test_web.py", () => {
+  for (const path of SPECS) {
+    const files = renderPythonBackend(load(path));
+    assert.ok(![...files.keys()].some((p) => p.startsWith("src/") || p.startsWith("stepper-site/") || p.startsWith("test/") || p.endsWith(".ts")), path);
+    for (const p of ["server/web.py", "tests/test_web.py", "ui-pages.json"]) assert.ok(!files.has(p), `${path}: ${p}`);
+    assert.deepEqual(renderPythonBackend(load(path), {}), files, `${path}: no options is no --ui`);
+  }
+});
+
+test("server/web.py is python-runtime/optional/web.py as is, only with --ui; the --ui render is deterministic", () => {
+  const m = load("examples/http/todos.spec.json");
+  const files = renderPythonBackend(m, { ui: "todo" });
+  assert.equal(file(files, "server/web.py"), readFileSync(join(runtimeDir, "optional", "web.py"), "utf8"));
+  assert.ok(!files.has("server/hooks.py"), "the hooks runtime still only with hooks");
+  assert.deepEqual([...files.keys()].filter((p) => p.startsWith("tests/")).sort(), ["tests/test_app.py", "tests/test_web.py"]);
+  assert.deepEqual([...renderPythonBackend(m, { ui: "todo" })], [...files]);
 });

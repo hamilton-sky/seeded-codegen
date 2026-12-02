@@ -239,13 +239,55 @@ test("an invalid spec exits 2 with the same - lines whatever the backend, and wr
   }
 });
 
-test("--backend python with --ui exits 1 saying it is not supported yet, and writes nothing", () => {
+test("--backend python --ui on a panel-frame-ui spec with an unreadable PFU_TARBALL exits 2 with the same - line as --ui without --backend, and writes nothing", () => {
+  const d = scratch();
+  const missing = join(d, "missing.tgz");
+  const env = { ...process.env, PFU_TARBALL: missing, CODEGEN_PYTHON: join(d, "no-such-python3.13") };
+  const ts = run([todos, join(d, "ts"), "--ui", "todo"], env);
+  const py = run([todos, join(d, "py"), "--backend", "python", "--ui", "todo"], env);
+  assert.equal(ts.status, 2, ts.stdout + ts.stderr);
+  assert.equal(py.status, 2, py.stdout + py.stderr);
+  assert.match(py.stdout, /^- .*missing\.tgz/m);
+  assert.equal(py.stdout, ts.stdout, "the same refusal for both backends");
+  assert.ok(nothingWritten(join(d, "py")));
+  assert.ok(nothingWritten(join(d, "ts")));
+});
+
+test("--backend python --ui writes the UI, the kit tarball, server/web.py and tests/test_web.py through the plan, and no Express file", () => {
   const d = scratch();
   const out = join(d, "app");
-  const r = run([todos, out, "--backend", "python", "--ui", "todo"]);
-  assert.equal(r.status, 1, r.stdout + r.stderr);
-  assert.match(r.stderr, /--backend python does not take --ui yet/);
-  assert.ok(nothingWritten(out));
+  const r = run([todos, out, "--backend", "python", "--ui", "todo"], { ...process.env, CODEGEN_PYTHON: join(d, "no-such-python3.13") });
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.ok(r.stderr.includes("GATE FAILED (python venv):"), r.stderr);
+  assert.ok(readFileSync(join(out, "vendor", PFU_TARBALL_NAME)).equals(readFileSync(repoTarball)), "the kit tarball is copied, as for TypeScript");
+  for (const p of ["src/web/main.tsx", "src/web/todo.tsx", "src/shared/todo.ts", "src/db/todo-schema.ts", "src/db/columns.ts", "stepper-site/stepper/sites/todo/register.py", "ui-pages.json", "vite.config.ts", "tsconfig.web.json", "server/web.py", "server/app.py", "tests/test_app.py", "tests/test_web.py"]) {
+    assert.ok(existsSync(join(out, p)), p);
+  }
+  for (const p of ["test/app.test.ts", "test/web-serve.test.ts", "tsconfig.json", "drizzle.config.ts", "src/server"]) assert.ok(!existsSync(join(out, p)), `${p} belongs to the Express app`);
+  const manifest = JSON.parse(readFileSync(join(out, ".codegen-manifest.json"), "utf8")) as { files: Record<string, string> };
+  assert.ok(`vendor/${PFU_TARBALL_NAME}` in manifest.files && "src/web/main.tsx" in manifest.files, "the UI files and the tarball are in the manifest");
+});
+
+test("--backend python --ui gates the UI after mypy and before pytest: npm install, tsc (web), vite build, then the web tests", () => {
+  const d = scratch();
+  const out = join(d, "app");
+  assert.equal(run([todos, out, "--backend", "python", "--ui", "todo"], { ...process.env, CODEGEN_PYTHON: join(d, "no-such-python3.13") }).status, 3);
+  // Stand-ins that record each call in one log: the app's .venv/bin/python (3.13 for the version check), npm on PATH,
+  // and the tsc npm install would have put in node_modules/.bin/. The web tests are real and fail without node_modules.
+  const log = join(d, "calls.log");
+  const bin = join(d, "bin");
+  mkdirSync(bin);
+  mkdirSync(join(out, ".venv", "bin"), { recursive: true });
+  writeFileSync(join(out, ".venv", "bin", "python"), `#!/bin/sh\necho "python $*" >> ${JSON.stringify(log)}\necho 3.13\n`);
+  const tsc = `#!/bin/sh\necho "tsc $*" >> ${JSON.stringify(log)}\n`;
+  writeFileSync(join(bin, "npm"), `#!/bin/sh\necho "npm $*" >> ${JSON.stringify(log)}\nmkdir -p node_modules/.bin\nprintf '%s' ${JSON.stringify(tsc)} > node_modules/.bin/tsc\nchmod +x node_modules/.bin/tsc\n`);
+  for (const f of [join(out, ".venv", "bin", "python"), join(bin, "npm")]) chmodSync(f, 0o755);
+  const r = run([todos, out, "--backend", "python", "--ui", "todo"], { ...process.env, PATH: `${bin}:${process.env.PATH ?? ""}` });
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.ok(r.stderr.includes("GATE FAILED (web tests):"), r.stderr);
+  const steps = readFileSync(log, "utf8").split("\n").filter((l) => /^(python -m (ruff|mypy|pytest)|npm |tsc )/.test(l)).map((l) => l.replace(/ --no-audit --no-fund$/, ""));
+  assert.deepEqual(steps, ["python -m ruff check .", "python -m mypy", "npm install", "tsc -p tsconfig.web.json", "npm run build"], "pytest comes after the web tests");
+  assert.ok(!r.stdout.split("\n").some((l) => l.startsWith("ok: ")), r.stdout);
 });
 
 test("--backend python refuses a spec using business rules it does not render: exit 2, one - line naming them and --backend typescript, nothing written", () => {
