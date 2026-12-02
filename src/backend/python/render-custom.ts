@@ -1,4 +1,5 @@
-// Renders the stub of server/<module>_custom.py for each resource that declares hooks or custom actions: the
+// Renders the stub of server/<module>_custom.py for each resource that declares hooks, custom actions or transition
+// effects: the
 // hand-written half of the Python app (src/backend/render-custom.ts is the TypeScript counterpart). build.ts writes a
 // stub only when the file does not exist yet, and never again. A stub hook does nothing; a stub action answers 501,
 // so a rule nobody wrote fails visibly. Every stub passes the app's ruff and strict mypy as written.
@@ -111,6 +112,7 @@ function hook(name: HookName, r: ModelResource, t: (n: string) => string, inputs
 function renderStub(r: ModelResource): string {
   const hooks = r.hooks ?? [];
   const actions = r.actions ?? [];
+  const effects = r.sm?.transitions.filter((t) => t.effect) ?? [];
   const has = (h: HookName): boolean => hooks.includes(h);
   const updateInputs = [...(r.operations.includes("replace") ? [`Replace${r.name}`] : []), ...(r.operations.includes("update") ? [`Update${r.name}`] : [])];
 
@@ -118,7 +120,7 @@ function renderStub(r: ModelResource): string {
   const models = new Set<string>();
   if (has("beforeCreate")) models.add(`Create${r.name}`);
   if (has("beforeUpdate")) for (const i of updateInputs) models.add(i);
-  if (actions.length > 0 || hooks.some((h) => h !== "beforeCreate")) models.add(r.name);
+  if (actions.length > 0 || effects.length > 0 || hooks.some((h) => h !== "beforeCreate")) models.add(r.name);
   const qualified = [...models].some((n) => RUNTIME_NAMES.has(n));
   const alias = `${moduleName(r)}_model`;
   const t = (n: string): string => (qualified ? `${alias}.${n}` : n);
@@ -136,7 +138,7 @@ function renderStub(r: ModelResource): string {
   if (has("beforeUpdate") && !updateInputs.length) out.push(`from typing import Never`, ``);
   out.push(`from server.hooks import ${importNames([...(has("beforeUpdate") ? ["Change"] : []), "HookContext"])}`);
   // Every before_* hook's docstring and every action's body says to raise it; an after_*-only stub never mentions it.
-  if (actions.length || hooks.some((h) => h.startsWith("before"))) out.push(`from server.http import HttpError`);
+  if (actions.length || effects.length || hooks.some((h) => h.startsWith("before"))) out.push(`from server.http import HttpError`);
   if (qualified) out.push(`from server.models import ${moduleName(r)} as ${alias}`);
   else if (models.size) out.push(`from server.models.${moduleName(r)} import ${importNames(models)}`);
 
@@ -156,10 +158,24 @@ function renderStub(r: ModelResource): string {
       `    raise HttpError(501, ${pyStr(`${a.name} is not implemented: write it in ${pythonCustomPath(r)}`)})`,
     );
   }
+  for (const e of effects) {
+    out.push(
+      ``,
+      ``,
+      `def ${actionFunctionName(e.name)}(row: ${t(r.name)}, before: ${t(r.name)}, body: object, ctx: HookContext) -> ${t(r.name)}:`,
+      ...docstring(
+        `The effect of the transition POST /${r.path}/:id/${e.name} (${e.from.join(" or ")} -> ${e.to}): runs after the ` +
+          `row moved, in the same transaction (ctx.db), with the moved row, the row before and the request body. Do ` +
+          `what else the move means (other fields, other tables) and return the row to answer with. A raise (e.g. ` +
+          `HttpError(409, ...)) undoes the move too.`,
+      ),
+      `    raise HttpError(501, ${pyStr(`the ${e.name} effect is not implemented: write it in ${pythonCustomPath(r)}`)})`,
+    );
+  }
   return `${out.join("\n")}\n`;
 }
 
-/** One stub per resource with hooks or actions, keyed by its app-relative path. */
+/** One stub per resource with hooks, actions or transition effects, keyed by its app-relative path. */
 export function renderPythonCustomStubs(model: ApiModel): Map<string, string> {
   const stubs = new Map<string, string>();
   for (const r of model.resources) if (declaresCustom(r)) stubs.set(pythonCustomPath(r), renderStub(r));

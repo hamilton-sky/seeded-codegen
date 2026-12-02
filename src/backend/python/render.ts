@@ -5,12 +5,30 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import type { ApiModel } from "../../http/generate";
+import { businessFeatures } from "../../http/business";
+import type { ApiSpec } from "../../http/spec";
 import { declaresCustom } from "../render-custom";
 import { moduleName, tableVar } from "./names";
 import { renderApp, renderRouter } from "./render-fastapi";
 import { HEADER, renderPydantic } from "./render-pydantic";
 import { renderPytest } from "./render-pytest";
 import { checkPythonNames, renderSqlAlchemy, renderTablesIndex } from "./render-sqlalchemy";
+
+/**
+ * The business rules (src/http/business.ts businessFeatures) the Python backend renders. A spec that uses any other is
+ * refused before anything is written (renderPythonBackend throws; build.ts prints it as a "- " line and exits 2), never
+ * rendered with that part silently left out.
+ */
+export const PYTHON_FEATURES: ReadonlySet<string> = new Set(["aggregates", "computed", "readOnly", "stateMachine", "whileParent"]);
+
+/** The business rules a spec (as its model) uses that the Python backend does not render, sorted. */
+export function unsupportedFeatures(model: ApiModel): string[] {
+  const spec = { resources: model.resources, auth: model.auth, jobs: model.jobs, webhooks: model.webhooks } as unknown as ApiSpec;
+  return businessFeatures(spec).filter((f) => !PYTHON_FEATURES.has(f));
+}
+
+/** The words for a list: `a`, `a and b`, `a, b and c`. */
+const and = (xs: string[]): string => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 /** The hand-written runtime, copied as is: python-runtime/ beside dist/ and src/. */
 const RUNTIME_DIR = join(__dirname, "..", "..", "..", "python-runtime");
@@ -211,6 +229,12 @@ function runtimeFiles(dir: string): string[] {
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
 export function renderPythonBackend(model: ApiModel): Map<string, string> {
+  const unsupported = unsupportedFeatures(model);
+  if (unsupported.length)
+    throw new Error(
+      `The Python backend does not render ${and(unsupported)} yet (it renders ${and([...PYTHON_FEATURES].sort())}): ` +
+        `build this spec with --backend typescript, or take ${unsupported.length > 1 ? "those" : "that"} out of the spec.`,
+    );
   checkPythonNames(model);
   const files = new Map<string, string>();
   files.set("package.json", json(PACKAGE));
@@ -236,8 +260,10 @@ export function renderPythonBackend(model: ApiModel): Map<string, string> {
     if (files.has(path)) throw new Error(`python-runtime/${path} would overwrite the generated ${path}`);
     files.set(path, readFileSync(join(RUNTIME_DIR, path), "utf8"));
   }
-  // The hooks runtime only when something uses it, so an app without hooks or actions is what it was before.
-  if (model.resources.some(declaresCustom)) {
+  // The hooks runtime only when a router or a custom file uses it, so an app without hooks, actions or effects is what it
+  // was before.
+  const routers = [...files].filter(([path]) => path.startsWith("server/routers/")).map(([, text]) => text);
+  if (model.resources.some(declaresCustom) || routers.some((t) => t.includes("from server.hooks import"))) {
     if (files.has("server/hooks.py")) throw new Error("python-runtime/optional/hooks.py would overwrite the generated server/hooks.py");
     files.set("server/hooks.py", readFileSync(join(RUNTIME_DIR, "optional", "hooks.py"), "utf8"));
   }

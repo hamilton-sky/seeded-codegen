@@ -71,6 +71,12 @@ function checkFunction(f: ModelField): string[] {
   }
 }
 
+/** The server-set fields a body may hold (a state machine's field, readOnly fields): checked when sent, then dropped. */
+export const checkedServerFields = (r: ModelResource): ModelField[] => r.serverFields.filter((f) => f.server === "state" || f.server === "readOnly");
+
+/** Whether a checked server-set field is kept in a mode's input: an editable state field, in replace and update. */
+const keptServerField = (r: ModelResource, f: ModelField, mode: Mode): boolean => f.server === "state" && r.sm?.editable === true && mode !== "create";
+
 /** Whether a field is in the model of a mode at all: an immutable field cannot be sent to replace or update. */
 const inMode = (f: ModelField, mode: Mode): boolean => mode === "create" || !f.immutable;
 
@@ -109,12 +115,17 @@ function inputModel(r: ModelResource, mode: Mode): string[] {
     `    model_config = _CONFIG`,
     ``,
   ];
+  const kept = checkedServerFields(r).filter((f) => keptServerField(r, f, mode));
   for (const f of fields) {
     const attr = attrName(f.name);
     const send = mustSend(f, mode);
     out.push(`    ${attr}: ${PY_TYPE[f.type]}${send ? "" : " | None"}${fieldArgs(attr, f.name, columnName(f.name), !send)}`);
   }
-  if (fields.length) out.push(``);
+  for (const f of kept) {
+    const attr = attrName(f.name);
+    out.push(`    ${attr}: ${PY_TYPE[f.type]} | None${fieldArgs(attr, f.name, columnName(f.name), true)}`);
+  }
+  if (fields.length || kept.length) out.push(``);
   out.push(
     `    @pydantic.model_validator(mode="before")`,
     `    @classmethod`,
@@ -133,13 +144,21 @@ function inputModel(r: ModelResource, mode: Mode): string[] {
     out.push(`        if ${key} in data:`, `            checked[${key}] = ${checkName(f)}(data[${key}])`);
     if (mustSend(f, mode)) out.push(`        else:`, `            raise rules.rule(${pyStr(`${f.name} is required`)})`);
   }
+  // A server-set field sent anyway is checked (a value that is not valid is a 400), then dropped unless it is kept.
+  for (const f of checkedServerFields(r)) {
+    const key = pyStr(f.name);
+    const check = `${checkName(f)}(data[${key}])`;
+    out.push(`        if ${key} in data:`, keptServerField(r, f, mode) ? `            checked[${key}] = ${check}` : `            ${check}`);
+  }
   out.push(`        return checked`);
   return out;
 }
 
 /** The row model: every column, read from a query row (column names) and written as the API's JSON (field names). */
 function rowModel(r: ModelResource): string[] {
-  const numbers = r.allFields.filter((f) => f.type === "number");
+  // Every column: the client fields, then the server-set ones (state, readOnly, computed), as the table has them.
+  const columns = [...r.allFields, ...r.serverFields];
+  const numbers = columns.filter((f) => f.type === "number");
   const out: string[] = [
     ``,
     ``,
@@ -151,7 +170,7 @@ function rowModel(r: ModelResource): string[] {
     `    id: str`,
     `    created_at: datetime.datetime = pydantic.Field(serialization_alias="createdAt")`,
   ];
-  for (const f of r.allFields) {
+  for (const f of columns) {
     const attr = attrName(f.name);
     out.push(`    ${attr}: ${PY_TYPE[f.type]}${f.optional ? " | None" : ""}${fieldArgs(attr, columnName(f.name), f.name, false)}`);
   }
@@ -190,7 +209,7 @@ export function renderPydantic(r: ModelResource, _model: ApiModel): string {
     ``,
     `_CONFIG = pydantic.ConfigDict(validate_by_name=True, validate_by_alias=True, protected_namespaces=())`,
   ];
-  for (const f of r.allFields) out.push(...checkFunction(f));
+  for (const f of [...r.allFields, ...checkedServerFields(r)]) out.push(...checkFunction(f));
   out.push(...rowModel(r));
   for (const mode of ["create", "replace", "update"] as const) out.push(...inputModel(r, mode));
   return `${out.join("\n")}\n`;

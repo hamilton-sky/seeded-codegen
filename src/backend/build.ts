@@ -12,6 +12,8 @@
 // With --backend python it renders the Python app (src/backend/python/render.ts) instead, writes it and the
 // server/<module>_custom.py stubs through the same plan, and gates it with Python: a venv made with CODEGEN_PYTHON (default python3.13), the pinned requirements,
 // Alembic, ruff, mypy (strict) and the generated pytest tests. --backend typescript, or none, is today's code path.
+// A spec using a business rule the Python backend does not render (src/backend/python/render.ts PYTHON_FEATURES) is
+// refused with --backend python: one "- " line naming those rules and --backend typescript, exit 2, nothing written.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

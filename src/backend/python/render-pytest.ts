@@ -2,13 +2,20 @@
 // Each test is the counterpart of one test of the TypeScript app's test/app.test.ts (src/backend/render-tests.ts),
 // its docstring that test's title word for word, so the CLI's gate proves the Python app keeps the same contract.
 import type { ApiModel } from "../../http/generate";
+import type { Formula } from "../../http/business";
 import { declaresCustom } from "../render-custom";
+import { pathTo } from "../render-tests-rules";
 import { columnName, moduleName, pyNum, pyStr, tableVar, testName } from "./names";
 import { HEADER, INT_MAX, INT_MIN } from "./render-pydantic";
+import { pyValue } from "./render-rules";
 
 type ModelResource = ApiModel["resources"][number];
 type ModelField = ModelResource["allFields"][number];
 type Counter = ModelResource["counters"][number];
+type ModelTransition = NonNullable<ModelResource["sm"]>["transitions"][number];
+
+/** A transition a test may take: no guard (its children are unknown) and no effect (custom code), as render-tests-rules.ts. */
+const plain = (t: ModelTransition): boolean => t.guards.length === 0 && !t.effect;
 
 const tableMod = (r: ModelResource): string => `${moduleName(r)}_table`;
 const tableRef = (r: ModelResource): string => `${tableMod(r)}.${tableVar(r)}`;
@@ -401,6 +408,199 @@ function counterTests(r: ModelResource, used: Set<string>): string[] {
   return out;
 }
 
+/** A formula over the row `row` (a JSON dict) as a Python expression. */
+function formulaPy(f: Formula, row: string): string {
+  switch (f.kind) {
+    case "num":
+      return pyNum(f.value);
+    case "field":
+      return `${row}[${pyStr(f.name)}]`;
+    case "neg":
+      return `(-${formulaPy(f.arg, row)})`;
+    case "op":
+      return `(${formulaPy(f.left, row)} ${f.op} ${formulaPy(f.right, row)})`;
+  }
+}
+
+/**
+ * render-tests-rules.ts's rulesTests, for the rules the Python backend renders (render.ts PYTHON_FEATURES): server-set
+ * fields, the state machine, whileParent, computed fields and aggregates. Each test sets up only what the spec alone
+ * guarantees: a state reached through transitions with no guard and no effect, rows the test created.
+ */
+function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): string[] {
+  const T = r.name;
+  const m = moduleName(r);
+  const path = `/${r.path}`;
+  const P = pyStr(path);
+  const at = (row: string): string => `${pyStr(`${path}/`)} + ${row}["id"]`;
+  const out: string[] = [];
+  const t = (title: string, body: string[], fixtures: string[] = ["client"]): void => void out.push(...pyTest(title, fixtures, body, used));
+  const sm = r.sm;
+  /** The stored state of `row` (a JSON dict), read straight from the database inside `conn`'s transaction. */
+  const stateOf = (row: string): string => `conn.execute(sa.select(${col(r, sm!.field)}).where(${col(r, "id")} == ${row}["id"])).scalar_one_or_none()`;
+  /** POST /<path>/<id>/<name> for the JSON dict `row`. */
+  const route = (res: ModelResource, row: string, name: string): string => `${pyStr(`/${res.path}/`)} + ${row}["id"] + ${pyStr(`/${name}`)}`;
+  /** The lines that move `row` along `steps`, each answering 200. */
+  const walk = (res: ModelResource, row: string, steps: ModelTransition[]): string[] =>
+    steps.map((s) => `assert call(client, "POST", ${route(res, row, s.name)}).status == 200, ${pyStr(`${s.name} on the way`)}`);
+
+  // Server-set fields: a valid value sent on create is ignored.
+  for (const f of r.serverFields.filter((x) => x.server === "state" || x.server === "readOnly")) {
+    const start = f.server === "state" ? sm!.initial : f.default;
+    let other: unknown;
+    if (f.values) other = f.values.find((v) => v !== start);
+    else if (f.type === "boolean") other = !start;
+    else if (f.type === "string") other = `${String(start ?? "")}-sent`;
+    else if (typeof start === "number" && (f.max === undefined || start + 1 <= f.max)) other = start + 1;
+    if (other === undefined) continue;
+    t(`${T}: ${f.name} is set by the server: ${/^[aeiou]/i.test(f.name) ? "an" : "a"} ${f.name} sent on create is ignored`, [
+      `b = input_${m}(client)`,
+      `b${key(f.name)} = ${pyValue(other)}`,
+      `row = post(client, ${P}, b)`,
+      start === undefined ? `assert row${key(f.name)} is None` : `assert row${key(f.name)} == ${pyValue(start)}`,
+    ]);
+  }
+
+  if (sm && r.operations.includes("get")) {
+    for (const tr of sm.transitions) {
+      const outsideState = sm.states.filter((s) => !tr.from.includes(s)).map((s) => ({ s, p: pathTo(r, s) })).find((x) => x.p !== null);
+      if (outsideState)
+        t(
+          `${T}: ${tr.name} from ${outsideState.s} is 409 and leaves the row as it was`,
+          [
+            `row = make_${m}(client)`,
+            ...walk(r, "row", outsideState.p!),
+            `r = call(client, "POST", ${route(r, "row", tr.name)})`,
+            `assert r.status == 409, r.body`,
+            `assert isinstance(r.body.get("error"), str)`,
+            `with db.transaction() as conn:`,
+            `    assert ${stateOf("row")} == ${pyStr(outsideState.s)}`,
+          ],
+          ["client", "db"],
+        );
+      const inside = tr.from.map((s) => ({ s, p: pathTo(r, s) })).find((x) => x.p !== null);
+      if (inside && plain(tr))
+        t(`${T}: ${tr.name} moves ${inside.s} to ${tr.to}`, [
+          `row = make_${m}(client)`,
+          ...walk(r, "row", inside.p!),
+          `r = call(client, "POST", ${route(r, "row", tr.name)})`,
+          `assert r.status == 200, r.body`,
+          `assert r.body${key(sm.field)} == ${pyStr(tr.to)}`,
+          `assert r.body["id"] == row["id"]`,
+        ]);
+      // A guard needing at least one child, on a row that has none.
+      const needsChild = tr.guards.find((g) => (g.min ?? 0) >= 1);
+      if (inside && needsChild)
+        t(
+          `${T}: ${tr.name} with no ${needsChild.child} is 409`,
+          [
+            `row = make_${m}(client)`,
+            ...walk(r, "row", inside.p!),
+            `r = call(client, "POST", ${route(r, "row", tr.name)})`,
+            `assert r.status == 409, r.body`,
+            `with db.transaction() as conn:`,
+            `    assert ${stateOf("row")} == ${pyStr(inside.s)}`,
+          ],
+          ["client", "db"],
+        );
+      t(`${T}: ${tr.name} on an unknown id is 404`, [status(`call(client, "POST", ${pyStr(`${path}/missing/${tr.name}`)})`, 404)]);
+    }
+    if (sm.editable && r.operations.includes("update")) {
+      const moves = new Set(sm.transitions.filter((x) => x.from.includes(sm.initial)).map((x) => x.to));
+      const refused = sm.states.find((s) => s !== sm.initial && !moves.has(s));
+      if (refused !== undefined)
+        t(
+          `${T}: PATCH moving ${sm.field} from ${sm.initial} to ${refused} is 409, and nothing changes`,
+          [
+            `row = make_${m}(client)`,
+            `r = call(client, "PATCH", ${at("row")}, {${pyStr(sm.field)}: ${pyStr(refused)}})`,
+            `assert r.status == 409, r.body`,
+            `with db.transaction() as conn:`,
+            `    assert ${stateOf("row")} == ${pyStr(sm.initial)}`,
+          ],
+          ["client", "db"],
+        );
+      const allowed = sm.transitions.find((x) => x.from.includes(sm.initial) && plain(x) && x.to !== sm.initial);
+      if (allowed)
+        t(`${T}: PATCH may move ${sm.field} along ${allowed.name}, or send the ${sm.field} it has`, [
+          `row = make_${m}(client)`,
+          status(`call(client, "PATCH", ${at("row")}, {${pyStr(sm.field)}: ${pyStr(sm.initial)}})`, 200),
+          `r = call(client, "PATCH", ${at("row")}, {${pyStr(sm.field)}: ${pyStr(allowed.to)}})`,
+          `assert r.status == 200, r.body`,
+          `assert r.body${key(sm.field)} == ${pyStr(allowed.to)}`,
+        ]);
+    }
+  }
+
+  // whileParent: a parent moved out of the allowed states refuses new children.
+  for (const f of r.allFields.filter((x) => x.isRef?.whileParent)) {
+    const ref = f.isRef!;
+    const wp = ref.whileParent!;
+    if (!(wp.operations ?? ["create"]).includes("create")) continue;
+    const parent = model.resources.find((p) => p.name === ref.resource)!;
+    const outsideStates = parent.sm!.states.filter((s) => !wp.states.includes(s));
+    if (!outsideStates.length) continue;
+    // A plain path through the API when there is one; else the state is set in the database (a guard or an effect
+    // stands in the way, and this test is about the child's rule, not the parent's).
+    const blocked = outsideStates.map((s) => ({ s, p: pathTo(parent, s) })).find((x) => x.p !== null) ?? { s: outsideStates[0]!, p: null };
+    t(
+      `${T}: adding one to a ${parent.name} that is ${blocked.s} is 409, and nothing is stored`,
+      [
+        `parent = make_${moduleName(parent)}(client)`,
+        ...(blocked.p
+          ? walk(parent, "parent", blocked.p)
+          : [
+              `with db.transaction() as conn:`,
+              `    conn.execute(sa.update(${tableRef(parent)}).where(${col(parent, "id")} == parent["id"]).values({${pyStr(columnName(parent.sm!.field))}: ${pyStr(blocked.s)}}))`,
+            ]),
+        `b = input_${m}(client)`,
+        `b${key(f.name)} = parent["id"]`,
+        `with db.transaction() as conn:`,
+        `    before = len(conn.execute(sa.select(${tableRef(r)})).all())`,
+        `r = call(client, "POST", ${P}, b)`,
+        `assert r.status == 409, r.body`,
+        `with db.transaction() as conn:`,
+        `    assert len(conn.execute(sa.select(${tableRef(r)})).all()) == before`,
+      ],
+      ["client", "db"],
+    );
+  }
+
+  // Computed fields: the stored value is the formula over the row.
+  for (const c of r.serverFields.filter((x) => x.formula)) {
+    t(`${T}: ${c.name} is worked out from the row`, [
+      `row = make_${m}(client)`,
+      `want = ${formulaPy(c.formula!, "row")}`,
+      `assert isinstance(row${key(c.name)}, int | float), row`,
+      `assert abs(row${key(c.name)} - want) < 1e-9, (row${key(c.name)}, want)`,
+    ]);
+  }
+
+  // Aggregates: a row with no children has count and sum 0, min, max and avg null.
+  const empty = (a: ModelResource["aggs"][number], v: string): string => (a.op === "count" || a.op === "sum" ? `assert ${v}${key(a.name)} == 0` : `assert ${v}${key(a.name)} is None`);
+  if (r.aggs.length && r.operations.includes("get"))
+    t(`${T}: with no children, ${r.aggs.map((a) => a.name).join(", ")} ${r.aggs.length > 1 ? "are" : "is"} empty`, [
+      `row = make_${m}(client)`,
+      ...r.aggs.map((a) => empty(a, "row")),
+      `r = call(client, "GET", ${at("row")})`,
+      ...r.aggs.map((a) => empty(a, "r.body")),
+    ]);
+  // Aggregates over every child: one child with the sample values counts.
+  for (const a of r.aggs.filter((x) => x.op === "count" && !x.where)) {
+    const child = model.resources.find((x) => x.name === a.child)!;
+    if (!r.operations.includes("get")) continue;
+    t(`${T}: ${a.name} counts its ${child.path}`, [
+      `parent = make_${m}(client)`,
+      `b = input_${moduleName(child)}(client)`,
+      `b${key(a.ref)} = parent["id"]`,
+      `post(client, ${pyStr(`/${child.path}`)}, b)`,
+      `r = call(client, "GET", ${at("parent")})`,
+      `assert r.body${key(a.name)} == 1`,
+    ]);
+  }
+  return out;
+}
+
 export function renderPytest(model: ApiModel): string {
   const used = new Set<string>();
   const byModule = [...model.resources].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1));
@@ -488,7 +688,7 @@ export function renderPytest(model: ApiModel): string {
     `    return row`,
     ...model.resources.flatMap((r) => helpers(r, model)),
     ...fileTests(model, used),
-    ...model.resources.flatMap((r) => [...resourceTests(r, used), ...refTests(r, model, used), ...counterTests(r, used)]),
+    ...model.resources.flatMap((r) => [...resourceTests(r, used), ...refTests(r, model, used), ...counterTests(r, used), ...rulesTests(r, model, used)]),
   ];
   return `${out.join("\n")}\n`;
 }

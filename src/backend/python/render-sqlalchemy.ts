@@ -3,6 +3,7 @@
 // the rules as the TypeScript app's drizzle schema does (src/backend/render-drizzle.ts): NOT NULL, defaults, unique,
 // foreign keys with their ON DELETE, and the min/max CHECKs named <table>_<column>_min|max.
 import type { ApiModel } from "../../http/generate";
+import { formulaSql } from "../../http/business";
 import { columnName, moduleName, pyNum, pyStr, tableSqlName, tableVar } from "./names";
 import { HEADER } from "./render-pydantic";
 
@@ -16,7 +17,7 @@ export function checkPythonNames(model: ApiModel): void {
   for (const r of model.resources) {
     // A path ending in _custom.py is the person's file to regeneration and the layout check: never written over.
     if (moduleName(r).endsWith("_custom")) throw new Error(`${r.name}: its Python module would be ${moduleName(r)}, and a file ending in _custom.py is the person's own, never generated; rename the resource.`);
-    for (const f of r.allFields)
+    for (const f of [...r.allFields, ...r.serverFields])
       if (f.name === "id" || f.name === "createdAt") throw new Error(`${r.name}.${f.name} is generated; rename the field or ref that uses it.`);
   }
 }
@@ -31,6 +32,9 @@ function serverDefault(f: ModelField): string {
 
 function column(f: ModelField, model: ApiModel): string {
   const args = [pyStr(columnName(f.name)), `_sa.${COLUMN_TYPE[f.type]}()`];
+  // A computed field: the database works it out from the row's other columns and stores it, as Postgres does for the
+  // TypeScript app (GENERATED ALWAYS AS ... STORED).
+  if (f.formula) return `_sa.Column(${[...args, `_sa.Computed(${pyStr(formulaSql(f.formula, (name) => `"${columnName(name)}"`))}, persisted=True)`, "nullable=True"].join(", ")})`;
   if (f.isRef) {
     const parent = model.resources.find((p) => p.name === f.isRef!.resource)!;
     args.push(`_sa.ForeignKey(${pyStr(`${tableSqlName(parent.path)}.id`)}, ondelete=${pyStr(f.isRef.onDelete.toUpperCase())})`, "nullable=False");
@@ -46,7 +50,9 @@ export function renderSqlAlchemy(r: ModelResource, model: ApiModel): string {
   checkPythonNames(model);
   const sqlName = tableSqlName(r.path);
   const checks: string[] = [];
-  for (const f of r.allFields) {
+  // Every column: the client fields, then the server-set ones (state, readOnly, computed), as the drizzle schema has them.
+  const columns = [...r.allFields, ...r.serverFields];
+  for (const f of columns) {
     const col = columnName(f.name);
     if (f.min !== undefined) checks.push(`_sa.CheckConstraint(${pyStr(`"${col}" >= ${pyNum(f.min)}`)}, name=${pyStr(`${sqlName}_${col}_min`)})`);
     if (f.max !== undefined) checks.push(`_sa.CheckConstraint(${pyStr(`"${col}" <= ${pyNum(f.max)}`)}, name=${pyStr(`${sqlName}_${col}_max`)})`);
@@ -68,7 +74,7 @@ export function renderSqlAlchemy(r: ModelResource, model: ApiModel): string {
     `    _metadata,`,
     `    _sa.Column("id", _sa.Text(), primary_key=True, default=_new_id),`,
     `    _sa.Column("created_at", _sa.DateTime(), nullable=False, default=_now),`,
-    ...r.allFields.map((f) => `    ${column(f, model)},`),
+    ...columns.map((f) => `    ${column(f, model)},`),
     ...checks.map((c) => `    ${c},`),
     `)`,
   ];
