@@ -1,7 +1,7 @@
 # Add the spec's date and allowed-values options, then wire the room booking target
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 02, 03, 04, 05
 Test first: yes
 Level: 3
@@ -479,3 +479,56 @@ the build changed paths outside the ticket's `Touches:` line (targets/booking/ t
 ## Review findings (round 2, footprint check)
 
 the build changed paths outside the ticket's `Touches:` line (targets/booking/ trial/acceptance/06-booking.test.mjs trial/accept-backend.mjs targets/README.md src/http/spec.ts src/http/spec.test.ts src/backend/render-zod.ts src/backend/render-data.test.ts src/backend/render-tests.ts src/backend/render-tests.test.ts src/web/render-pages.ts src/web/pages.test.ts src/web/samples.ts src/web/render-stepper.ts src/web/stepper-site/base_page.py src/web/stepper-site.test.ts src/web/render.test.ts web-runtime/web/config.ts web-runtime/web/form-page.tsx src/render-golden.test.json trial/phase4/run-seeded.mjs src/phase4-seeded.test.ts src/fixtures/field-options.spec.json docs/adapter-manifest.md): src/phase4-plain.test.ts. tickets run side by side because their Touches do not overlap, so change only what Touches names. if the ticket cannot be done inside it, say so in the Answer and stop: the plan has to change, not the footprint. one file the ticket truly needs (a test that pins the old behaviour, a generator) may be named in the Answer as `Extra file: <path> - <why>`, when it is the only one
+
+## Review findings (round 1, single review)
+
+SPEC
+- Part 1, the unit tests pass (new spec, zod, generated-test, samples, pages, stepper-site and seeded-schema cases; `render-golden` with only the named hashes moved and `schema` unchanged): MET (conductor). Check-block commands 1 and 2.
+- Part 1, `node dist/backend/build.js src/fixtures/field-options.spec.json out/check-06 --ui fieldopts --force` prints `generated tests passed`: MET (conductor).
+- Part 1, that app's smoke workflow passes on the new stepper main, creating a row through the date inputs and the select and then editing it: MET (conductor). I also read /home/claude/seeded-codegen/out/check-06/stepper-site/stepper/sites/fieldopts/workflows/fieldopts_smoke.json. `fieldopts_create` sets `start`/`end` to `2030-01-03`/`2030-01-04` and `kind`/`level` to `talk`/`medium`, and `fieldopts_edit` changes `name`.
+- Part 1, the `git diff` of `src/render-golden.test.json` shows only the three copied files' hashes in each of the five specs: MET. I walked both JSON trees. The only changed keys are `web/src/web/runtime/config.ts`, `web/src/web/runtime/form-page.tsx` and `web/stepper-site/poms/<spec>/pages/base_page.py`, for each of blog, books, contacts, inventory and todos. `schema` and all other entries are unchanged.
+- Part 2, the unit tests pass, with the requests test and booking wired: MET (conductor).
+- Part 2, `node trial/accept-backend.mjs booking` prints `booking: <N> passed, 0 failed`: MET (conductor). N is 10 tests in `06-booking.test.mjs`.
+- Part 2, `node trial/stepper.mjs validate ... booking_overlaps.json` prints `1 valid, 0 invalid`: MET (conductor).
+- Part 2, `node trial/accept-ui.mjs booking` prints `booking: 1 workflows passed, 0 failed`: MET (conductor).
+- Every booking rule in spec.md § Interfaces has a test in `06-booking.test.mjs`: MET, checked by reading. Each rule maps to a test:
+  - room `name` required, and add, list, look up and delete;
+  - delete refused while the room has any booking, active or cancelled (409);
+  - unknown `roomId` is 400;
+  - missing, malformed or non-calendar `start`/`end` is 400;
+  - `end` on or before `start` is 400;
+  - `status` forced to `active`;
+  - overlap is 409 and nothing is stored;
+  - back-to-back is allowed;
+  - the three GETs, and 404 for an unknown room;
+  - cancel answers `cancelled`, a second cancel is 409, and the freed dates book again;
+  - a booking cannot be changed or deleted;
+  - common rules: `error` body, 201, 200, 204 with no body, 404.
+- scope: OK. Every code file is in the repaired `Touches:`. `plans/trial-run-2/{learnings,map}.md` are flow bookkeeping. `src/phase4-plain.test.ts` is the conductor's 992ace9 and is now in Touches. The f693db6 build was undone by its revert 7507ab4. The plan files come from the conductor's plan-repair commits. `$END` is 89e78c5, which is HEAD, so no later commits were left out.
+- test first: OK. 8183944 adds the spec, zod, generated-test, pages, stepper-site and seeded-schema tests ahead of the code in 180f8c4. They check real behaviour: for example, the generated zod `.refine` predicates are pulled out and run against valid and invalid dates. They cannot pass without the production change, and the conductor saw them fail.
+
+QUALITY
+1. major /home/claude/seeded-codegen/targets/booking/custom/src/server/booking.custom.ts: a client can double-book a room by racing two requests.
+   - The overlap rule is checked, then written, in two separate steps. `beforeCreate` runs a SELECT for a clashing active booking and returns. The generated router (/home/claude/seeded-codegen/src/backend/render-express.ts, around line 74) then runs the INSERT as a separate statement.
+   - There is no transaction around the two. /home/claude/seeded-codegen/backend-runtime/optional/hooks.ts says so outright: "There is no transaction".
+   - The app is async Express on PGlite, so two concurrent `POST /bookings` for the same room and overlapping dates can interleave as select A, select B, insert A, insert B. Both answer 201 and the room is booked twice for the same days, which breaks requests.md's "A room can't be booked twice for the same time".
+   - This is from reading the code. I did not start the app to demonstrate it, because that is outside my allowed commands.
+   - By contrast, `cancel` is race-safe: its conditional `UPDATE ... WHERE status = 'active'` makes a second concurrent cancel a 409.
+   - The fix is outside this ticket's Touches. Either the router runs `beforeCreate` and the insert in one `db.transaction` and passes the transaction as `ctx.db` (PGlite serializes a transaction), or the database gets an exclusion constraint. Both are generator or contract changes, so this needs a plan decision by the architect: make the fix, or record it as a known limit of the reference and of every seeded booking cell in the plan's Risks and follow-ups. Ticket 07's `place`/stock rule will hit the same limit.
+2. minor /home/claude/seeded-codegen/src/http/spec.ts (`fieldOptionErrors`): `values` entries with leading, trailing or repeated inner whitespace (`" talk"`, `"a  b"`) pass validation. The UI renders them as `<option>` text, which the DOM collapses, and the stepper site's `_choose` matches `x.text.trim() === option_text`. So such a value can never be chosen in the UI. Fix: refuse a value whose whitespace-collapsed, trimmed form differs from itself.
+
+Inputs probed as a hostile caller (level 3), none exploitable except finding 1:
+- Spec `values` and `format` strings (model output) flowing into generated TS, TSX, tests and Python: every one goes through `JSON.stringify` (`q()`, `_js_str`), so none can inject code.
+- Wrong shapes reaching `validateHouseSpec`: `build.ts` `shapeErrors` runs first, and the new checks only report errors, never crash.
+- Generated sample dates and cycled unique values: they stay valid for the number of rows the generated tests create.
+- An empty optional select or date: `formBody` omits it.
+- The `POST /bookings` body, including a client `status`: overwritten by the hook.
+- The `cancel` route: checked above, race-safe.
+- The `accept-backend.mjs` target-name argument feeding `cpSync`: limited to the directories listed under `targets/`.
+
+Notes:
+- I did not read `## Answer`. I did read the ticket's "Attempt note", "Ask: architect" and both "Review findings" sections, which follow the Answer in the file. I took them only by line range, skipping the Answer.
+- The ticket was repaired three times inside the range, so I reviewed against its current pre-Answer text (Level 3, Test first: yes) rather than the base-commit version.
+- I created no files.
+
+REVIEW: FAIL
