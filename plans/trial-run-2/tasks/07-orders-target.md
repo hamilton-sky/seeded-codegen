@@ -36,8 +36,10 @@ it, and for `accept-backend.mjs` copying `custom/`). `Test first: no`, for the r
 - `targets/orders/custom/src/server/*.custom.ts`:
   - server-set fields;
   - draft-only lines;
-  - `place`: check every line's stock first, then write each product, then the order (no transaction:
-    check before any write);
+  - `place`: check every line's stock first, then write each product, then the order. Since ticket 06's part 3,
+    an action runs in one transaction with `ctx.db` as that transaction, so a throw after a write undoes it and two
+    concurrent places cannot both pass the stock check. Still check every line before any write: the 409 path then
+    writes nothing to undo;
   - `cancel`.
 - `targets/orders/target.json` and `targets/orders/workflows/orders_stock.json` (both new), built with the book's
   blocks and validated with `trial/stepper.mjs validate`:

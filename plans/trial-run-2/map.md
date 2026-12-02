@@ -110,7 +110,8 @@ fetched into the local checkout.
   `trial/stepper.mjs` and `judge.mjs` have their own `startApp` with `redirect: "manual"`, which are fine
   and unchanged.
 - The spec language has no date, enum or array field type (`src/http/spec.ts`). Hooks get
-  `HookContext = { db }` and no transaction.
+  `HookContext = { db }` and no transaction. (Plan repair 4: ticket 06's part 3 changes this. Hooks and their
+  write share one transaction, and `ctx.db` is that transaction.)
 - Run 1 per-cell spend (`trial/results-phase4/all-runs.json`): plain Opus $0.88 to $1.25, plain Haiku
   $0.03 to $0.05, seeded Opus $0.09 to $0.41, seeded Haiku up to $0.01. Caps (`trial/phase4/claude.mjs`):
   plain $1/$4 a call, seeded $0.25/$1 a call × 5.

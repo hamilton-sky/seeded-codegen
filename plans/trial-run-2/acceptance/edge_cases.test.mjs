@@ -396,6 +396,7 @@ describe('the complex targets\' edge cases', () => {
   // | An overlapping booking whose room is free only because the earlier booking was cancelled | 201: a cancelled
   //   booking's dates are free | 06 |
   // | A booking that ends on the day another starts | not an overlap: 201 | 06 |
+  // | Two overlapping bookings for one room sent at the same moment | one 201 and one 409; one booking stored | 06 |
   describe('booking', () => {
     const ref = referenceApp('booking', '/rooms');
     before(async () => { await ref.start(); }, { timeout: 20 * MIN });
@@ -417,6 +418,20 @@ describe('the complex targets\' edge cases', () => {
       assert.equal((await ref.call('POST', '/bookings', { roomId: room.id, start: '2032-02-10', end: '2032-02-12' })).status, 201);
       assert.equal((await ref.call('POST', '/bookings', { roomId: room.id, start: '2032-02-08', end: '2032-02-10' })).status, 201);
       assert.equal((await ref.call('POST', '/bookings', { roomId: room.id, start: '2032-02-12', end: '2032-02-14' })).status, 201);
+    });
+
+    // Plan repair 4. With the reference hook this passes with or without ticket 06's part 3 (in-memory PGlite runs
+    // the check and the insert without yielding); story 6's "share one transaction" test is the one that fails
+    // without it.
+    test('two overlapping bookings sent at the same moment: one 201, one 409, one booking stored', async () => {
+      ref.need();
+      const room = (await ref.call('POST', '/rooms', { name: 'Edge C' })).body;
+      const both = await Promise.all([
+        ref.call('POST', '/bookings', { roomId: room.id, start: '2032-03-10', end: '2032-03-14' }),
+        ref.call('POST', '/bookings', { roomId: room.id, start: '2032-03-12', end: '2032-03-16' }),
+      ]);
+      assert.deepEqual(both.map((x) => x.status).sort(), [201, 409], both.map((x) => `${x.status} ${x.text}`).join('\n'));
+      assert.equal((await ref.call('GET', `/rooms/${room.id}/bookings`)).body.length, 1);
     });
   });
 

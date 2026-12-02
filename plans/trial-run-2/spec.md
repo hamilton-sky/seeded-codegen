@@ -211,6 +211,9 @@ the arms are measured on a rule across rows.
       before generating whenever the spec it builds declares hooks or actions.
 - [ ] `node trial/accept-ui.mjs booking` passes `booking_overlaps`, and `trial/stepper.mjs validate`
       reports it valid.
+- [ ] A rule a hook checks holds under concurrent requests: in a generated app, the hooks and the write they
+      guard run in one transaction (§ Decisions, "Hooks and their write in one transaction"). Two overlapping
+      bookings sent at once give one 201 and one 409, and one booking is stored.
 
 ### Story 7: Orders target
 
@@ -273,6 +276,9 @@ In:
 - Two field options in the house spec, so the new targets' date and status rules can pass the generator's
   own gate: `format: "date"` and `values` (§ Decisions, "New targets and the generator"; plan repair after
   ticket 06).
+- Hooks, custom actions and the write they guard in one transaction, so a rule across rows holds under
+  concurrent requests (§ Decisions, "Hooks and their write in one transaction"; plan repair 4, after ticket 06's
+  review).
 - Run 2 (32 cells, $50), its results and `trial/REPORT-phase4-run2.md`.
 
 Not in scope:
@@ -284,7 +290,7 @@ Not in scope:
 - The final trial with four new apps: a later phase.
 - Editing run 1's results or report: `trial/results-phase4/` and `trial/REPORT-phase4.md` stay as they
   are.
-- Growing the generator to fit the new targets beyond those two field options: a rule the spec cannot say
+- Growing the generator to fit the new targets beyond those two field options and the hook transaction: a rule the spec cannot say
   (across fields, rows or resources) goes in a custom file, and the report says so.
 - The open minors in `followups.md` that are not on the brief's list. Each stays in that file:
   - run-seeded's `stubPathProblem` doc comment sitting above the wrong function;
@@ -340,6 +346,7 @@ Not in scope:
 | A seeded cell with hooks and custom files fails its rule workflow at step 11 of 15 | its result gets `stoppedAt` `{step: 11, of: 15, description}` and the label `declared, failed at step 11 of 15`; the report's row shows both | 05 |
 | An overlapping booking whose room is free only because the earlier booking was cancelled | 201: a cancelled booking's dates are free | 06 |
 | A booking that ends on the day another starts | not an overlap: 201 | 06 |
+| Two overlapping bookings for one room sent at the same moment | one 201 and one 409; one booking stored | 06 |
 | Placing an order with one line whose product lacks stock | 409; no product's stock changed; the order stays `draft` | 07 |
 | A task moved from `todo` straight to `done` | 409; the task unchanged | 08 |
 | The $50 limit binds before cell 32 | the rest get `budget_stop`; `--status` still prints 32 of 32 | 09 |
@@ -458,6 +465,18 @@ and validates there with the same parser.
     them.
 
   The report says which seeded cells declared hooks, actions or the new options, and whether they worked.
+- **Hooks and their write in one transaction (plan repair 4, after ticket 06's review).** Ticket 06's review found
+  that two concurrent `POST /bookings` can both pass the overlap check: the generated router runs `beforeCreate` and
+  the insert as separate statements, with no transaction (the escape-hatches feature chose that, because drizzle's
+  transaction handle is a different type from `Db`). Ticket 07's `place` meets the same limit.
+  - Option A: every generated handler that calls a hook or a custom action runs the hook(s) and the write in one
+    `db.transaction`, and the hooks get the transaction as `ctx.db` (`HookContext = { db: Tx }`).
+  - Option B: keep the generator, and record the race as a known limit of the reference and of every seeded cell.
+
+  Chosen: A, the architect's call (made by the conductor). A generator whose hooks cannot hold an invariant is a
+  flaw in the generator, not in the target. On PGlite a transaction holds the database's only connection until it
+  ends, so concurrent hook paths run one at a time (ticket 06 names the installed source). A throw anywhere inside,
+  an after-hook included, undoes the write. Handlers that call no hook stay as they are, so no golden hash moves.
 - **`accept-backend.mjs` and `custom/`.** Option A: copy `custom/` whenever the spec it builds declares
   hooks or actions. Option B: always copy it. Chosen: A. Inventory's `target.json` spec declares none,
   and its `item.custom.ts` imports `./hooks.ts`, which is then not generated.
@@ -658,7 +677,8 @@ values?: string[];
 
 - `validateHouseSpec` rules:
   - `format` is `email` or `date`;
-  - `values` only on a string field, not with `format`, with 1 to 50 distinct non-blank strings;
+  - `values` only on a string field, not with `format`, with 1 to 50 distinct non-blank strings, none with
+    leading, trailing or repeated whitespace;
   - a `default` is one of the `values`, or is a date for `format: "date"`;
   - a unique `values` field has at least two.
 - The generated zod schema answers 400 with `<field> must be a date written YYYY-MM-DD` (pattern and calendar)
@@ -696,6 +716,9 @@ values?: string[];
 - The field options (ticket 06) change three files that are copied as they are into every app:
   `web-runtime/web/config.ts`, `web-runtime/web/form-page.tsx` and `src/web/stepper-site/base_page.py`.
   Their hashes move in all five specs. No per-resource file moves, and the `schema` hash stays.
+- The hook transaction (ticket 06) changes the generated router of a resource with hooks or actions and the
+  `hooks.ts` copied beside it. `HookContext.db` becomes the transaction. A custom file that only queries through
+  `ctx.db` compiles as before. None of the five example specs declares hooks or actions, so no golden hash moves.
 
 ## Risks
 

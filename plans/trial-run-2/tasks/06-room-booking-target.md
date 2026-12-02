@@ -6,7 +6,7 @@ Blocked by: 02, 03, 04, 05
 Test first: yes
 Level: 3
 Acceptance: npm run build --silent && node --test plans/trial-run-2/acceptance/story_6_room_booking_target.test.mjs
-Touches: targets/booking/, trial/acceptance/06-booking.test.mjs, trial/accept-backend.mjs, targets/README.md, src/http/spec.ts, src/http/spec.test.ts, src/backend/render-zod.ts, src/backend/render-data.test.ts, src/backend/render-tests.ts, src/backend/render-tests.test.ts, src/web/render-pages.ts, src/web/pages.test.ts, src/web/samples.ts, src/web/render-stepper.ts, src/web/stepper-site/base_page.py, src/web/stepper-site.test.ts, src/web/render.test.ts, web-runtime/web/config.ts, web-runtime/web/form-page.tsx, src/render-golden.test.json, trial/phase4/run-seeded.mjs, src/phase4-seeded.test.ts, src/fixtures/field-options.spec.json, docs/adapter-manifest.md, src/phase4-plain.test.ts
+Touches: targets/booking/, trial/acceptance/06-booking.test.mjs, trial/accept-backend.mjs, targets/README.md, src/http/spec.ts, src/http/spec.test.ts, src/backend/render-zod.ts, src/backend/render-data.test.ts, src/backend/render-tests.ts, src/backend/render-tests.test.ts, src/web/render-pages.ts, src/web/pages.test.ts, src/web/samples.ts, src/web/render-stepper.ts, src/web/stepper-site/base_page.py, src/web/stepper-site.test.ts, src/web/render.test.ts, web-runtime/web/config.ts, web-runtime/web/form-page.tsx, src/render-golden.test.json, trial/phase4/run-seeded.mjs, src/phase4-seeded.test.ts, src/fixtures/field-options.spec.json, docs/adapter-manifest.md, src/phase4-plain.test.ts, src/backend/render-express.ts, src/backend/render-express.test.ts, backend-runtime/optional/hooks.ts, src/backend/render-custom.ts, src/backend/render-custom.test.ts
 
 This ticket builds, in this order:
 
@@ -14,6 +14,19 @@ This ticket builds, in this order:
    the house spec's `format: "date"` and `values`. It is the one generator change run 2 allows.
 2. spec.md § Story 6: the room booking target, on top of part 1. It is the first complex target, and it
    sets the pattern that tickets 07 and 08 copy.
+3. spec.md § Decisions, "Hooks and their write in one transaction": every generated handler that calls a hook or a
+   custom action runs the hook(s) and the write in one transaction, and the hooks get that transaction as `ctx.db`.
+4. Review round 1's minor finding 2: `validateHouseSpec` refuses a `values` entry with leading, trailing or repeated
+   whitespace.
+
+Plan repair 4: parts 1 and 2 are built and reviewed (see the Answer, and round 1 of the single review). The review
+failed on a race that no file in the old `Touches:` could close: two concurrent `POST /bookings` for the same room
+can both pass the overlap check in `beforeCreate` before either inserts, because the generated router runs the hook
+and the insert as separate statements (`backend-runtime/optional/hooks.ts`: "There is no transaction"). The
+architect's call, made by the conductor: fix it in the generator, not as a known limit, because ticket 07's `place`
+meets the same limit. Keep everything parts 1 and 2 built as it is. Do parts 3 and 4 with one more failing-test
+commit (`test(trial-run-2): 06 failing test`, holding only `src/backend/render-express.test.ts`,
+`src/backend/render-custom.test.ts` and `src/http/spec.test.ts`), then the code commit.
 
 Plan repair 2: the first repair put part 1 in a separate ticket that this one was blocked on
 (`10-date-and-allowed-values-in-the-spec.md`, now parked). The flow restarts a stopped ticket after a
@@ -169,6 +182,170 @@ The full list for the target, as the files must end up:
 - `targets/README.md`: in the table, booking becomes wired ("Yes: phase 4 run 2"). Mention the `custom/`
   rule for `accept:backend`.
 
+## Part 3: hooks and their write run in one transaction
+
+What is true today (`src/backend/render-express.ts`, `renderRouter`): a resource that declares hooks or actions
+gets one router-level `const ctx: HookContext = { db };`. Its hooks run on the app's `db`, and the write after them
+is a separate statement. `backend-runtime/optional/hooks.ts` says so: "There is no transaction: a write a hook makes
+stands on its own." The stubs (`src/backend/render-custom.ts`) say an error thrown in `afterCreate` or `afterUpdate`
+"does not undo" the write, and `src/backend/render-custom.test.ts` pins that wording.
+
+**Does a PGlite transaction serialise concurrent requests? Yes**, and that is why no lock of our own is needed.
+Generated apps pin `@electric-sql/pglite` 0.6.1 and `drizzle-orm` 0.45.4 (`src/backend/render.ts`, `PACKAGE`).
+Read from the installed copies in `out/check-06/node_modules/`:
+
+- drizzle's `PgliteSession.transaction` hands the callback to `client.transaction` (`out/check-06/node_modules/drizzle-orm/pglite/session.js`, `transaction()`);
+- PGlite's `transaction()` holds its transaction mutex from `BEGIN` to `COMMIT`/`ROLLBACK`, and its public `query()`
+  and `exec()`, which every plain drizzle call goes through, wait on that same mutex. Its own comment: "only one
+  query can be executed at a time and not concurrently with a transaction". Source: PGlite's own base.ts and
+  pglite.ts (`_runExclusiveTransaction`), as embedded in the source maps of
+  `out/check-06/node_modules/@electric-sql/pglite/dist/chunk-BMPCZ74R.js.map` and `chunk-GE4YWJAD.js.map`.
+
+So while one request's hook and write run, every other query in the process waits. Two consequences the builder must
+respect:
+
+- **Inside a transaction, every query goes through `tx`.** A query on the outer `db` inside the callback waits for
+  the mutex its own transaction holds, so the request hangs for good. That includes the loader, the restrict-delete
+  guards and a counter's 404 re-check.
+- **The guarantee is PGlite's (one connection).** On a server Postgres at its default READ COMMITTED, two
+  transactions could still both pass an overlap check. `backend-runtime/client.ts` calls itself "the one place to
+  switch to a real Postgres later", so the new `hooks.ts` comment says this.
+
+Experiments (planner, in a scratch copy of `out/accept-backend/booking/app`, not committed):
+
+- As generated today, with `await new Promise((r) => setTimeout(r, 20))` added to `beforeCreate` between the overlap
+  SELECT and its return, 8 concurrent overlapping `POST /bookings` stored 8 bookings in each of 20 rooms. With the
+  reference hook as it is (no yield), the same burst gave one 201 and seven 409s every time: in-memory PGlite runs the
+  check and the insert without yielding to the event loop. So **a concurrency test against the reference booking app
+  passes with or without the fix**. The test that fails without it uses a hook that yields (the plan's story 6
+  acceptance test, below).
+- With the router and `hooks.ts` hand-written in the shape below: strict `tsc` clean, including the unchanged
+  `booking.custom.ts`; the generated tests 24/24; `trial/acceptance/06-booking.test.mjs` 10/10; the yielding burst
+  gave one 201 and the rest 409 in all 20 rooms. On the story 6 race fixture, the same shape gave 201+409 for each
+  pair, and a refusing `afterCreate` left no row. On `src/fixtures/hooks.spec.json` (all five hooks, the `adjust`
+  counter and the `archive` action), the whole shape below, written by hand into the built app, gave strict `tsc`
+  clean and the generated tests 16/16.
+
+**Options for what `ctx.db` is**
+
+- A. `HookContext = { db: Tx }`, where `Tx` is drizzle's transaction handle, derived in `hooks.ts` as
+  `Parameters<Parameters<Db["transaction"]>[0]>[0]`. A transaction is a `PgDatabase` (select, insert, update, delete,
+  `$count`, nested `transaction`), so hand-written hooks keep compiling. Verified with booking's and inventory's
+  custom files.
+- B. Keep `HookContext = { db: Db }` and pass `tx as unknown as Db`. No type change, but the type lies: a transaction
+  has no `$client`, and a hook that uses it compiles and then fails at run time.
+
+Chosen: A. The escape-hatches plan rejected the transaction only because the handle's type differs from `Db`
+(`plans/escape-hatches/spec.md`, "No transaction around hooks"). Changing the context's type is the honest form of
+the fix. `Tx` lives in `hooks.ts`, not in `backend-runtime/client.ts`. `client.ts` is copied into every app, so its
+hash is in all five golden specs, while `hooks.ts` is copied only when a resource declares hooks or actions.
+
+**Options for what serialises**
+
+- A. drizzle's `db.transaction` on PGlite, as read above.
+- B. A per-process mutex in the generated router around every hook path.
+
+Chosen: A. B would add code that duplicates what PGlite already does. It would also not roll back the write when an
+after-hook throws, which the transaction gives for free.
+
+**The generated shape** (`renderRouter`; only for a resource that declares hooks or actions)
+
+- The loader takes the handle to read through:
+  `const load<T> = async (id: string, q: Db | Tx = db) => found((await q.select()...`. `type Tx` joins the
+  `hooks.ts` import. A resource without hooks or actions keeps today's loader byte for byte.
+- The router-level `const ctx: HookContext = { db };` goes away.
+- Every handler that calls a hook gets this body:
+  ```ts
+  const result = await db.transaction(async (tx) => {
+    const ctx: HookContext = { db: tx };
+    // today's lines, in today's order: every db. becomes tx., every load<T>(id) becomes load<T>(id, tx),
+    // and the res.json / res.status(...).json / early return becomes `return <value>;`
+  });
+  res.<status>.json(result); // DELETE: res.status(204).end();
+  ```
+  The handlers are:
+  - `POST /` with `beforeCreate` and/or `afterCreate`;
+  - `PATCH /:id` and `PUT /:id` with `beforeUpdate` and/or `afterUpdate`. The empty-body early answer becomes
+    `return row;` inside the callback;
+  - each counter's `POST /:id/<action>` with `beforeUpdate` and/or `afterUpdate`. Its `if (!updated)` 404 re-check reads
+    through `tx`;
+  - `DELETE /:id` with `beforeDelete`, with its restrict guards inside the callback.
+
+  The response is sent only after the transaction resolves, so a failed `COMMIT` never follows a 2xx.
+- A handler that calls no hook (list, get, and any route of a resource whose declared hooks it does not call) stays
+  exactly as it is.
+- Custom actions: `router.post("/:id/<name>", actionRoute(load<T>, custom.<export>, db));`. In
+  `backend-runtime/optional/hooks.ts`, `actionRoute(load, handler, db)` opens the transaction, loads the row through
+  `tx` (the loader's 404 still comes first and the handler is not called), calls the handler with `{ db: tx }`, and
+  answers 200 with its row after the commit.
+- Errors: nothing new to write. A throw inside the callback rolls the transaction back (PGlite's `transaction()`
+  catches, runs `ROLLBACK` and rethrows), and Express 5 hands the rejected handler to the app's error handler. An
+  `HttpError` still answers its status, and a database error still maps through `http.ts`.
+
+**`backend-runtime/optional/hooks.ts`**: export `type Tx`, `HookContext = { db: Tx }`, and the new `actionRoute`.
+The doc comment on `HookContext` says what is now true:
+
+- `db` is the transaction the hook and its write share;
+- a throw anywhere in it, an after-hook included, undoes the write;
+- on PGlite (one connection) transactions run one at a time, so a check a hook makes holds until the write;
+- on a server Postgres that would need `SERIALIZABLE` or a lock.
+
+**`src/backend/render-custom.ts`**: the `afterCreate` and `afterUpdate` stub comments say that an error thrown there
+answers the request with it and undoes the insert (the write), because the hook and the write run in one
+transaction. The `before*` and action comments may say `ctx.db` is that transaction. Nothing else in the stubs changes.
+
+**Unit tests** (failing-test commit), in `src/backend/render-express.test.ts`. Update the cases that pin today's shape:
+"one ctx per router", the `db.insert(...)` / `db.update(` / `db.delete(` order checks, and the `actionRoute(..., ctx)`
+line. Add:
+
+- for `hooked({ hooks: [...HOOK_NAMES], actions: [...] })`, each hook route (`POST /`, `PATCH /:id`, `PUT /:id`,
+  `POST /:id/lend`, `DELETE /:id`) contains `await db.transaction(async (tx) => {` and `const ctx: HookContext = { db: tx };`,
+  with the hook call and the `tx.insert(` / `tx.update(` / `tx.delete(` write inside the callback;
+- inside each callback, no query names the outer `db` (no `db.` that is not `tx.`), and the loader is called with
+  `tx`;
+- `res.` appears in that route only after the callback closes;
+- routes that call no hook have no `transaction`: `GET /` and `GET /:id` always, and `PATCH`/`PUT`/`DELETE`/the
+  counter when only `afterCreate` is declared;
+- `actionRoute(loadBook, custom.archive, db)`, and the loader is `(id: string, q: Db | Tx = db)` with `type Tx` imported;
+- a resource without hooks or actions renders no `transaction` and no `Tx` (the golden test holds the bytes).
+
+In `src/backend/render-custom.test.ts`, the `afterCreate`/`afterUpdate` comment case now asserts that the comment
+says the error undoes the write (`/undoes the (insert|write)/i`), and that "not undo" is gone.
+
+**Golden hashes**: none move. The five example specs (`examples/http/*.spec.json`) declare no hooks and no actions
+(checked), `hooks.ts` is not rendered for them, and every file they render keeps its bytes: client.ts, http.ts,
+their routers (no custom resource, so the same loader and handlers). `git diff` of `src/render-golden.test.json`
+across part 3's commits must be empty. If a hash moves, the change leaked into the hook-free path. Fix the code, not
+the hash.
+
+**Proof beyond the unit tests**
+
+- `plans/trial-run-2/acceptance/story_6_room_booking_target.test.mjs` (the plan's, already written):
+  - "a hook and its write share one transaction ...": builds a one-resource spec (`Slot`, hooks `beforeCreate` and
+    `afterCreate`). Its custom file checks, waits 50 ms and refuses a taken day, and its `afterCreate` refuses one
+    day. The test fires three pairs of concurrent creates (each must give one 201 and one 409), then posts the
+    refused day (409) and checks that no row of it is stored. It fails today (both of each pair answer 201) and passed
+    against the hand-written shape above;
+  - "two overlapping bookings sent at once ..." against the reference app (passes with or without the fix; it guards
+    the rule).
+- `trial/acceptance/06-booking.test.mjs`: add one test, written from requests.md's overlap rule: two overlapping
+  `POST /bookings` for one room sent at once (`Promise.all`) give one 201 and one 409, and the room's list has one
+  booking. Put it in the code commit. It passes before the fix too (see Experiments), so it is not the failing test.
+- `src/fixtures/hooks.spec.json` (all five hooks, a counter and an action; escape-hatches) builds clean: strict `tsc`
+  over every hook path in the new shape, and the gate's generated tests.
+- `node trial/accept-ui.mjs inventory`: `targets/inventory/spec.json` declares `beforeCreate`, `beforeUpdate` on the
+  `adjust` counter and the `archive` action, so its workflows drive the counter and action paths through the
+  transaction in a running app.
+
+## Part 4: no stray whitespace in `values` (review round 1, minor finding 2)
+
+`src/http/spec.ts` `fieldOptionErrors`: a `values` entry whose trimmed, whitespace-collapsed form
+(`v.trim().replace(/\s+/g, " ")`) differs from itself is refused, naming the entry:
+`<Resource>.<field>: values[<i>] <json> has leading, trailing or repeated whitespace.`. The UI renders a value as
+`<option>` text, which the DOM collapses, and the stepper site's `_choose` compares `text.trim()`, so such a value can
+never be chosen. Check it after the blank check and before the duplicate check. Test it in `src/http/spec.test.ts`
+with `" talk"`, `"talk "`, `"a  b"` and `"a\tb"` refused, and `"a b"` accepted.
+
 ## Not in this ticket
 
 - Orders and projects: tickets 07 and 08. Ticket 08 uses `values` for a task's status.
@@ -180,6 +357,11 @@ The full list for the target, as the files must end up:
 - The driver's `RULE_WORKFLOWS` entry: already there (ticket 05).
 - A hand-owned `custom/test/app.test.ts` with `.codegen-keep` (the Ask's option A): not chosen (spec.md
   § Decisions).
+- A transaction around handlers that call no hook: the list and its `$count`, and the restrict-delete guard of a
+  resource without `beforeDelete`. They stay as they are, and the golden hashes hold them.
+- Server-Postgres isolation (`SERIALIZABLE`, retries on 40001): the apps run on PGlite. The `hooks.ts` comment names
+  the limit.
+- `docs/adapter-manifest.md` for part 3: it does not describe hooks (checked).
 
 ## Done when
 
@@ -206,6 +388,27 @@ Part 2:
 - Every booking rule in spec.md § Interfaces has a test in `06-booking.test.mjs` (the reviewer checks by
   reading).
 
+Part 3:
+
+- The unit tests pass, with the new and updated `render-express.test.ts` and `render-custom.test.ts` cases, and the
+  failing-test commit showed exactly those failing.
+- `render-golden.test.js` passes, and `git diff` of `src/render-golden.test.json` across part 3's commits is empty.
+- The plan's story 6 test "a hook and its write share one transaction ..." passes: each concurrent pair gives one
+  201 and one 409, and the day refused by `afterCreate` is not stored.
+- `node trial/accept-backend.mjs booking` still prints `booking: <N> passed, 0 failed`, with N now 11.
+- `node dist/backend/build.js src/fixtures/hooks.spec.json out/check-06-hooks` (after `rm -rf out/check-06-hooks`)
+  prints `generated tests passed`.
+- `node trial/accept-ui.mjs inventory` prints `inventory: <W> workflows passed, 0 failed`.
+- `backend-runtime/optional/hooks.ts` no longer says "There is no transaction", and its `HookContext` comment says
+  what part 3 makes true (the reviewer checks by reading).
+- In each hook route of a generated router, no query inside the transaction names the outer `db` (the unit test, and
+  the reviewer reads the item router the hooks fixture check writes under out/check-06-hooks).
+
+Part 4:
+
+- `validateHouseSpec` refuses a `values` entry with leading, trailing or repeated whitespace, naming
+  `<Resource>.<field>` and `values[<i>]`, and the new `spec.test.ts` cases pass.
+
 ```check
 # The conductor runs this block before review.
 $ npm run build --silent && node --test "dist/**/*.test.js"
@@ -227,6 +430,19 @@ needs the stepper checkout on main 491814f or later and /home/claude/.stepper-ve
 $ npm run build --silent && node trial/accept-ui.mjs booking
 prints 1 workflows passed, 0 failed
 needs the network, the stepper checkout, /home/claude/.stepper-venv and the browser at /opt/pw-browsers/chromium
+$ npm run build --silent && node --test dist/backend/render-express.test.js dist/backend/render-custom.test.js dist/backend/render.test.js dist/http/spec.test.js dist/render-golden.test.js
+prints # fail 0
+$ git diff --quiet 180f8c4 -- src/render-golden.test.json && echo golden unchanged since part 1
+prints golden unchanged since part 1
+$ rm -rf out/check-06-hooks && npm run build --silent && node dist/backend/build.js src/fixtures/hooks.spec.json out/check-06-hooks
+prints generated tests passed
+needs the network
+$ npm run build --silent && node --test --test-name-pattern="share one transaction" plans/trial-run-2/acceptance/story_6_room_booking_target.test.mjs
+prints # fail 0
+needs the network
+$ npm run build --silent && node trial/accept-ui.mjs inventory
+prints workflows passed, 0 failed
+needs the network, the stepper checkout, /home/claude/.stepper-venv and the browser at /opt/pw-browsers/chromium
 ```
 
 ## Reference
@@ -241,6 +457,14 @@ needs the network, the stepper checkout, /home/claude/.stepper-venv and the brow
 - `targets/inventory/` (spec.json, custom/, workflows/) and `trial/acceptance/04-inventory.test.mjs`
   (read-only patterns)
 - Book chapters: `node trial/stepper.mjs book --spec targets/booking/spec.json --name booking site/booking rules`
+- Part 3: `src/backend/render-express.ts` (`renderRouter`: `custom`, `bind`, `beforeUpdate`, `answerUpdate`, the counter
+  and delete blocks, the action loop), `backend-runtime/optional/hooks.ts`, `src/backend/render-custom.ts` (`hook()`),
+  `src/backend/render-express.test.ts` (`hooked()`, `route()`, `inOrder()`, `BIND`), `src/fixtures/hooks.spec.json`,
+  `plans/escape-hatches/spec.md` § Decisions ("No transaction around hooks", the choice this reverses)
+- Installed dependency facts (part 3), from `out/check-06/node_modules/` (PGlite 0.6.1, drizzle-orm 0.45.4, the
+  versions `src/backend/render.ts` pins): PGlite's `query()`, `exec()` and `transaction()` in its base.ts and
+  `_runExclusiveTransaction` in its pglite.ts (from the dist source maps), and drizzle's
+  `out/check-06/node_modules/drizzle-orm/pglite/session.js` `transaction()`. No web search was needed.
 - Outside facts:
   - Playwright's input guide fills a date input with `fill('2020-02-02')`
     (https://docs.w3cub.com/playwright/input, a mirror of playwright.dev/docs/input);
