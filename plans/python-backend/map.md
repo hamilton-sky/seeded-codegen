@@ -7,8 +7,8 @@ SQLAlchemy 2 + Alembic app on Python 3.13, from the same `buildApiModel` model t
 the same HTTP contract, the same escape hatches in Python (`server/<module>_custom.py`, one transaction with the
 write, safe regeneration, the layout check), and with `--ui` the same React UI and stepper site, byte for byte.
 The app passes its own gate (venv, pins, Alembic autogenerate, ruff, mypy strict, generated pytest tests). The
-three accept runners take `--backend python`, a `target.json` may name its backend, the four targets with custom
-rules have `custom-python/` counterparts, and CI runs every accept job for both backends. TypeScript stays the
+three accept runners take `--backend python`, a `target.json` may name its backend, the targets with custom
+rules (booking, orders, inventory) have `custom-python/` counterparts, and CI runs every accept job for both backends. TypeScript stays the
 default and its output does not move.
 
 **The bar.** Ticket 05 runs all of these:
@@ -113,6 +113,29 @@ venv, and from the sources linked below.
 - business rules (after merging main's PR #14) — Python renders stateMachine (guards, effects, editable), readOnly, computed (SQLite stored generated column), aggregates and whileParent, as render-express does (`src/backend/python/render-rules.ts`, fixture `src/fixtures/python-rules.spec.json`); auth, owner, permissions, jobs and webhooks are refused by `renderPythonBackend` (`PYTHON_FEATURES`), exit 2 with one `- ` line; projects has no `custom-python/` any more, like its `custom/`.
 - business rules (review) — a computed column has a CHECK `<table>_<column>_computed` refusing what Postgres refuses (`business.ts` `formulaType`/`formulaFails`: division by zero, int4/int8/float8 out of range, float8 underflow), mapped by the runtime to 400 `a value is not valid for the database`; both test renderers add `<T>: a POST whose <c> cannot be worked out is 400`.
 - business rules (re-review) — migrations go through `server/schema.py` (env.py `process_revision_directives`): a new table is created by its exact SQLAlchemy DDL (CHECKs in table-module order, computed first), and a table whose stored CREATE TABLE differs from its DDL is rebuilt (rows copied aside, table recreated, non-generated common columns copied back); Alembic's own ops for existing tables are dropped. Tables created by older apps get one rebuild on their next regeneration. `formulaType` folds a minus into a literal, as Postgres does.
+
+- Repair (2026-12-02, after main was merged at b8f3ffe, the user's "Merge main now, move baseline"): the
+  acceptance tests' "unchanged since the start" checks (`helpers.mjs` `START`, used by `changedSinceStart` and
+  `baseline()`) compare against a1ce2c7, main's tip as merged, not bf08c97: main's PRs #12 to #14 moved
+  `renderWeb` (kits, themes, Motion, TanStack Query, Zustand), `src/render-golden.test.json` and the targets after
+  bf08c97, which this feature did not do. Checked here: `trial/acceptance/`, `targets/*/workflows/`, the golden
+  files, `src/web/` and `web-runtime/` are unchanged from a1ce2c7 to bed8be8, and `renderWeb` with each target's
+  `spec.ui` renders the same files at both. The same repair makes `renderTs` and the goal test pass `spec.ui`, as
+  `build.ts` does, and adds `test/web-cache.test.ts` and `test/web-store.test.ts` (main's PR #13) to Story 6's
+  byte-equal list.
+- Repair: Story 5's custom-python test now asks that the targets with `custom-python/` be exactly those with
+  `custom/` (at least one), each mirrored file for file as before; projects has neither since PR #14.
+- Business rules on Python were done outside the flow and reviewed by hand (commits 9b05309, 8c5b979, e34e4db,
+  33581c9, 98d6052, then 47593ad, 1fc7cf5, bed8be8): see the three "business rules" lines above and spec.md
+  § Decisions. Tickets 04 and 05 build on it; nothing of it is re-done.
+- Ticket 04 on the merged main: `renderWeb(model, name, checks, spec.ui)`; the Python renderer passes the spec's
+  `ui` through (`uiOptions`), takes its UI dependencies from that call's `package.json`, and `build.ts`'s kit
+  tarball step (already outside the TypeScript-only branch: `tarball` is read before rendering and added to the
+  plan for any `--ui`) serves both backends once `--backend python --ui` is allowed. No `BackendTarget` (review
+  P1-1) or `WebHost` (P1-3): neither is needed to avoid copying `build.ts` or `renderWeb` logic (spec.md § Decisions).
+- Ticket 05: CI also runs python-runtime's own tests (`python-runtime/tests/`, followups.md 01-1) in the Python leg
+  of `accept-backend`, with the venv the accept run made (`out/accept-backend-python/todo/app/.venv`, the pins),
+  as learnings.md (01) runs them.
 
 ## Open questions
 

@@ -41,8 +41,9 @@ test('the bar: node trial/accept-ui.mjs --backend python ends "accept:ui: 9 work
     const target = readJson(join(REPO, 'targets', t, 'target.json'));
     const specPath = existsSync(join(REPO, 'targets', t, 'spec.json')) ? join(REPO, 'targets', t, 'spec.json') : join(REPO, target.spec);
     const spec = readJson(specPath);
-    const now = renderWeb(buildApiModel(spec), t, spec.checks);
-    const then = before(beforeModel(spec), t, spec.checks);
+    // With the spec's own `ui` (kit, theme, motion), as build passes it.
+    const now = renderWeb(buildApiModel(spec), t, spec.checks, spec.ui);
+    const then = before(beforeModel(spec), t, spec.checks, spec.ui);
     assert.deepEqual([...now.keys()].sort(), [...then.keys()].sort(), `${t}: renderWeb should render the same files as at the start commit`);
     for (const [p, text] of then) assert.equal(now.get(p), text, `${t}: ${p} should render as at the start commit`);
   }

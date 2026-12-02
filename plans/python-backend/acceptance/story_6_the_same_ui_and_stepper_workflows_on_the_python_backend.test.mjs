@@ -24,7 +24,7 @@ function tsUiFiles(spec, ui) {
   for (const [p, text] of files) {
     if (p.startsWith('src/web/') || p.startsWith('stepper-site/')) pick.set(p, Buffer.from(text));
   }
-  for (const p of ['ui-pages.json', 'vite.config.ts', 'tsconfig.web.json', 'test/ui-components.test.ts', 'test/web-api.test.ts', 'test/web-form.test.ts', 'test/web-router.test.ts']) {
+  for (const p of ['ui-pages.json', 'vite.config.ts', 'tsconfig.web.json', 'test/ui-components.test.ts', 'test/web-api.test.ts', 'test/web-cache.test.ts', 'test/web-form.test.ts', 'test/web-router.test.ts', 'test/web-store.test.ts']) {
     assert.ok(files.has(p), `fixture sanity: the TypeScript --ui app has ${p}`);
     pick.set(p, Buffer.from(files.get(p)));
   }
@@ -49,7 +49,8 @@ function tsUiFiles(spec, ui) {
 
 // - [ ] With `--backend python --ui <name>`, every UI file the TypeScript `--ui` app has under `src/web/`,
 //   `stepper-site/` and `vendor/`, plus `ui-pages.json`, `vite.config.ts`, `tsconfig.web.json`,
-//   `test/ui-components.test.ts`, `test/web-api.test.ts`, `test/web-form.test.ts` and `test/web-router.test.ts`, is
+//   `test/ui-components.test.ts`, `test/web-api.test.ts`, `test/web-cache.test.ts`, `test/web-form.test.ts`,
+//   `test/web-router.test.ts` and `test/web-store.test.ts` (the last two came with main's PR #13), is
 //   byte-equal to it, and so are the `src/shared/*.ts` and `src/db/*.ts` files the pages import their types and
 //   schemas from. `test/app.test.ts` and `test/web-serve.test.ts` test the Express server and are not in the Python
 //   app; two pytest files take their place.
@@ -84,7 +85,7 @@ test('with --ui the ok: line names the UI: UI "<name>" built; the UI is built an
   assert.ok(existsSync(join(g.dir, 'node_modules')), 'npm install should have run');
   assert.ok(existsSync(join(g.dir, 'dist', 'web', 'index.html')), 'vite build should have written dist/web/index.html');
   const { NODE_TEST_CONTEXT: _c, ...env } = ENV;
-  const web = await run(process.execPath, ['--test', 'test/ui-components.test.ts', 'test/web-api.test.ts', 'test/web-form.test.ts', 'test/web-router.test.ts'], { cwd: g.dir, env });
+  const web = await run(process.execPath, ['--test', 'test/ui-components.test.ts', 'test/web-api.test.ts', 'test/web-cache.test.ts', 'test/web-form.test.ts', 'test/web-router.test.ts', 'test/web-store.test.ts'], { cwd: g.dir, env });
   assert.equal(web.status, 0, `the app's web tests should pass:\n${tail(out(web))}`);
 });
 

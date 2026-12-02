@@ -24,8 +24,12 @@ export const REPO = join(ACCEPTANCE, '..', '..', '..');
 export const FIXTURES = join(ACCEPTANCE, 'fixtures');
 export const CLI = join(REPO, 'dist', 'backend', 'build.js');
 export const LAYOUT_CLI = join(REPO, 'dist', 'backend', 'check-layout.js');
-/** The commit the work starts from (the prompt names it). */
-export const START = 'bf08c97486e67408c7895db1f3a94343dd070c1b';
+/**
+ * The commit the "unchanged since the start" checks compare against: main's tip as merged into this branch at b8f3ffe
+ * (a1ce2c7, PR #14), not the original start bf08c97, since main's UI kits, TanStack/Zustand and business rules moved
+ * renderWeb, the golden file and the targets after it (map.md § Decisions).
+ */
+export const START = 'a1ce2c7951f1df2e6f72055f726a492152b81733';
 export const STEPPER_DIR = '/home/claude/playwright-stepper-framework';
 export const LONG = { timeout: 3 * 60 * 60 * 1000 };
 /** The usage line spec.md Story 1 gives. */
@@ -139,12 +143,12 @@ export function dist(rel) {
   return createRequire(import.meta.url)(join(REPO, 'dist', rel));
 }
 
-/** What `build` writes for the TypeScript backend: renderBackend, with renderWeb merged when `ui` is given. */
+/** What `build` writes for the TypeScript backend: renderBackend, with renderWeb (and the spec's `ui` options) merged when `ui` is given. */
 export function renderTs(spec, ui) {
   const { buildApiModel } = dist('http/generate.js');
   const model = buildApiModel(spec);
   const files = dist('backend/render.js').renderBackend(model);
-  if (ui !== undefined) for (const [p, t] of dist('web/render.js').renderWeb(model, ui, spec.checks)) files.set(p, t);
+  if (ui !== undefined) for (const [p, t] of dist('web/render.js').renderWeb(model, ui, spec.checks, spec.ui)) files.set(p, t);
   return files;
 }
 

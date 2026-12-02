@@ -17,8 +17,8 @@ it: the **same** stepper workflows pass against the Python backend with no chang
 `build` takes `--backend python` (TypeScript stays the default, and a target's `target.json` may name its
 backend). With it, the generator writes a FastAPI + Pydantic v2 + SQLAlchemy 2 + Alembic app on Python 3.13
 with the same HTTP contract as the TypeScript app, the same escape hatches in Python (`*_custom.py` hooks and
-custom actions, safe regeneration, the layout check), and, with `--ui`, the same React + panel-frame-ui UI and
-stepper site, byte for byte. The generated Python app passes its own gate: ruff, mypy and generated pytest
+custom actions, safe regeneration, the layout check), and, with `--ui`, the same React UI (in the spec's `ui` kit,
+theme and motion, since main's PR #12) and stepper site, byte for byte. The generated Python app passes its own gate: ruff, mypy and generated pytest
 contract tests.
 
 **The bar** (ticket 05 runs all of it):
@@ -150,8 +150,9 @@ code, **so that** they run with the write and survive regeneration.
 **As** the plan's judge, **I want** each wired target's acceptance file to pass against its Python app,
 **so that** the contract is proven on real requests, not only on generated tests.
 
-- [ ] `targets/<t>/custom-python/` holds, for booking, orders, projects and inventory, the Python counterparts of
-  `targets/<t>/custom/` (the same rules, laid out as in the Python app: `server/<module>_custom.py`).
+- [ ] `targets/<t>/custom-python/` exists for exactly the targets that have `targets/<t>/custom/` (booking, orders
+  and inventory: main's PR #14 moved projects' rules into its spec, and projects has neither folder now), and holds
+  their Python counterparts (the same rules, laid out as in the Python app: `server/<module>_custom.py`).
 - [ ] `node trial/accept-backend.mjs --backend python [<target> ...]` generates each target with
   `--backend python` into `out/accept-backend-python/<t>/app/` (copying `custom-python/` first when the spec
   declares hooks or actions), runs the layout check and the target's acceptance file, and prints the same
@@ -162,10 +163,11 @@ code, **so that** they run with the write and survive regeneration.
 **As** a user of the generated UI, **I want** it to work unchanged on the Python backend, **so that** the backend
 is a choice, not a rewrite.
 
-- [ ] With `--backend python --ui <name>`, every UI file the TypeScript `--ui` app has under `src/web/`,
-  `stepper-site/` and `vendor/`, plus `ui-pages.json`, `vite.config.ts`, `tsconfig.web.json`,
-  `test/ui-components.test.ts`, `test/web-api.test.ts`, `test/web-form.test.ts` and `test/web-router.test.ts`, is
-  byte-equal to it, and so are the `src/shared/*.ts` and `src/db/*.ts` files the pages import their types and
+- [ ] With `--backend python --ui <name>` and the spec's `ui` (kit, theme, motion) as given, every UI file the
+  TypeScript `--ui` app has under `src/web/`, `stepper-site/` and `vendor/` (the kit tarball, when `KITS[kit].tarball`
+  is set), plus `ui-pages.json`, `vite.config.ts`, `tsconfig.web.json`, `test/ui-components.test.ts`,
+  `test/web-api.test.ts`, `test/web-cache.test.ts`, `test/web-form.test.ts`, `test/web-router.test.ts` and
+  `test/web-store.test.ts`, is byte-equal to it, and so are the `src/shared/*.ts` and `src/db/*.ts` files the pages import their types and
   schemas from. `test/app.test.ts` and `test/web-serve.test.ts` test the Express server and are not in the Python
   app; two pytest files take their place.
 - [ ] With `--ui`, the gate adds `npm install`, `tsc (web)`, `vite build` and `web tests` (the `node --test` run of
@@ -195,12 +197,12 @@ In:
 - Python emitters from `buildApiModel`: Pydantic models, SQLAlchemy tables, FastAPI routers, the Alembic setup,
   generated pytest tests, `*_custom.py` stubs; a hand-written `python-runtime/` copied into apps as
   `backend-runtime/` is.
-- Python counterparts of the four targets' custom files; the regeneration manifest, `.codegen-keep` and
+- Python counterparts of the targets' custom files (booking, orders, inventory); the regeneration manifest, `.codegen-keep` and
   check-layout for Python apps; CI jobs; README, `targets/README.md` and `docs/adapter-manifest.md`.
 
 Not in scope:
 - Any change to the TypeScript backend's output or behaviour (held by `src/render-golden.test.ts`).
-- A Python frontend; the UI stays React + panel-frame-ui.
+- A Python frontend; the UI stays the React UI `renderWeb` writes, in the spec's kit.
 - A trial cell or a model run against the Python backend: the final held-out trial is a later feature.
 - The `realworld` and `sky-brain-ids` targets (no spec yet), and authentication.
 - A server database (Postgres) for the Python app: SQLite only (see Decisions).
@@ -352,6 +354,23 @@ Python keyword.
   either way.
 - **CI runs each accept job for both backends as a matrix.** Options: a matrix leg per backend, or three new
   jobs. Chosen: the matrix: one copy of each job's steps.
+- **Business rules on Python were built outside the flow, after main was merged (b8f3ffe).** Main's PR #14 put
+  business rules in the spec (`src/http/business.ts`; `ApiModel.allFields` is client fields only, beside
+  `serverFields`, `sm`, `aggs`, `auth`, `jobs`, `webhooks`). Commits 9b05309, 8c5b979, e34e4db, 33581c9 and 98d6052
+  (plus 47593ad, 1fc7cf5, bed8be8), reviewed by hand: the Python backend renders aggregates, computed, readOnly,
+  stateMachine and whileParent (`src/backend/python/render-rules.ts`), and refuses the rest with exit 2
+  (`PYTHON_FEATURES`); a computed field has a CHECK refusing what Postgres refuses, and both test renderers add a
+  test for it (the only change to TypeScript output, in the generated tests of specs with computed fields;
+  `src/render-golden.test.json` did not move); `targets/*/custom-python/` were re-ported, and projects has no custom
+  code on either backend. Python `accept-backend` gives 66/66. Stories 5 and 6 and tickets 04 and 05 build on it.
+- **The UI's look, packages and kit tarball come from the TypeScript path, unchanged.** Options: (a) the Python
+  renderer calls `renderWeb(model, ui, checks, spec.ui)`, keeps its UI files, takes the UI dependencies from the
+  `package.json` that call renders (minus the Express-only packages), and `build.ts`'s existing kit-tarball step
+  (`KITS[uiOptions(spec.ui).kit].tarball`) runs for both backends; (b) a `BackendTarget` registry with a `WebHost`
+  per backend (`docs/architecture-review.md` P1-1, P1-3). Chosen: (a): nothing in `src/web/` or `web-runtime/`
+  moves, no composition logic is copied (the web files, `package.json` and tarball all come from the code that
+  makes them for TypeScript), and (b) would restructure `src/web/render.ts` and `build.ts`, which this feature
+  must not move.
 
 Pins (`requirements.txt`; read from PyPI with `pip index versions` and installed together on Python 3.13.18,
 2026-12-02): `fastapi==0.165.0` (with `starlette==1.10.0`), `pydantic==2.14.4`, `sqlalchemy==2.1.9`,
@@ -362,7 +381,9 @@ is Starlette's, which on 1.10 refuses to load without `httpx2`; map.md). The bui
 
 **CLI.** `node dist/backend/build.js <spec.json> <outDir> [--ui <name>] [--backend typescript|python] [--force]`,
 options at most once each, in any order. Exit codes as today: 0 `ok: ...`, 1 usage, 2 spec, 3 gate, 4 regeneration
-refused. Env: `CODEGEN_PYTHON` (default `python3.13`), the interpreter the gate makes the venv with.
+refused. With `--backend python`, a spec using a business rule the Python backend does not render (auth, owner,
+permissions, jobs, webhooks: everything outside `PYTHON_FEATURES` in `src/backend/python/render.ts`) exits 2 with
+one `- ` line naming them and `--backend typescript`, before anything is written. Env: `CODEGEN_PYTHON` (default `python3.13`), the interpreter the gate makes the venv with.
 
 `node dist/backend/check-layout.js <appDir>`: unchanged interface; Python apps per Story 4.
 
@@ -375,9 +396,11 @@ as today. npm scripts: `accept:backend:python`, `accept:ui:python`, `accept:rege
 
 **`target.json`.** `{"spec": "...", "acceptance": "...", "backend": "typescript" | "python"}`; `backend` optional.
 
-**Renderer.** `renderPythonBackend(model: ApiModel, options?: { ui?: string; checks?: Check[] }): Map<string, string>`
+**Renderer.** `renderPythonBackend(model: ApiModel, options?: { ui?: string; checks?: Check[]; uiOptions?: Partial<UiOptions> }): Map<string, string>`
 in `src/backend/python/render.ts` (compiled to `dist/backend/python/render.js`): every file of the Python app
-except tool output, with the UI files merged when `ui` is given. `renderPythonCustomStubs(model): Map<string,
+except tool output and the kit tarball (which `build.ts` adds, for both backends), with the UI files merged when `ui`
+is given: `renderWeb(model, ui, checks, uiOptions)`'s, where `uiOptions` is the spec's `ui` as `build.ts` passes it
+to the TypeScript side. `renderPythonCustomStubs(model): Map<string,
 string>`: one `server/<module>_custom.py` per resource with hooks or actions.
 
 **Running app.** `npm start` (needs `.venv/`, made by the gate). Env: `PORT` (default 3000), `SQLITE_PATH`

@@ -10,14 +10,20 @@ import {
   targetLine,
 } from './helpers.mjs';
 
-const CUSTOM_TARGETS = ['booking', 'orders', 'projects', 'inventory'];
+/** The targets that hold the named folder: targets/<t>/<folder>/. */
+const targetsWith = (folder) => readdirSync(join(REPO, 'targets')).filter((t) => existsSync(join(REPO, 'targets', t, folder))).sort();
 
 const declaresCustom = (specPath) => (readJson(specPath).resources ?? []).some((r) => (r.hooks?.length ?? 0) > 0 || (r.actions?.length ?? 0) > 0);
 
-// - [ ] `targets/<t>/custom-python/` holds, for booking, orders, projects and inventory, the Python counterparts of
+// - [ ] `targets/<t>/custom-python/` exists for exactly the targets that have `targets/<t>/custom/` (booking, orders
+//   and inventory since main's PR #14 moved projects' rules into its spec), and holds the Python counterparts of
 //   `targets/<t>/custom/` (the same rules, laid out as in the Python app: `server/<module>_custom.py`).
-test('targets/<t>/custom-python/ holds server/<module>_custom.py for each custom file of booking, orders, projects and inventory', () => {
-  for (const t of CUSTOM_TARGETS) {
+test('the targets with custom-python/ are the targets with custom/, and each custom-python/ holds server/<module>_custom.py for each custom file', () => {
+  const tsTargets = targetsWith('custom');
+  const pyTargets = targetsWith('custom-python');
+  assert.ok(tsTargets.length >= 1, 'fixture sanity: at least one target has custom/');
+  assert.deepEqual(pyTargets, tsTargets, 'targets/<t>/custom-python/ should exist for exactly the targets that have targets/<t>/custom/');
+  for (const t of tsTargets) {
     const ts = listFiles(join(REPO, 'targets', t, 'custom'));
     assert.ok(ts.length >= 1, `fixture sanity: targets/${t}/custom/ has files`);
     const dir = join(REPO, 'targets', t, 'custom-python');
