@@ -1,0 +1,31 @@
+{
+  "cell": "plain-haiku-books",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "books",
+  "status": "arm_failed",
+  "reason": "the plain runner started at 2026-12-02T01:27:46.205Z by a driver that is gone ended without writing run.json; counted at its cell cap $1.00; see /home/claude/trial-phase4-run2/logs/plain-haiku-books.arm.log",
+  "infra": true,
+  "seconds": null,
+  "judgeSeconds": null,
+  "calls": null,
+  "costUsd": 1,
+  "costEstimated": true,
+  "tokens": {
+    "input": null,
+    "output": null,
+    "cacheRead": null,
+    "cacheCreation": null
+  },
+  "turns": null,
+  "retries": null,
+  "subtype": null,
+  "isError": null,
+  "startedAt": "2026-12-02T01:27:46.205Z",
+  "acceptance": null,
+  "workflows": null,
+  "fits": null,
+  "screenshots": null,
+  "outOfCoverage": null
+}

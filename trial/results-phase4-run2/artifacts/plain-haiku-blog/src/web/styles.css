@@ -1,0 +1,157 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: var(--pf-background, #f7f8f7);
+  color: var(--pf-text, #1d2420);
+}
+
+.site-header {
+  display: flex;
+  gap: 1.5rem;
+  align-items: center;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--pf-border, #d6dcd9);
+}
+
+.site-header nav a {
+  margin-right: 0.75rem;
+  color: var(--pf-accent, #2f6f5e);
+}
+
+main {
+  padding: 1.5rem;
+  max-width: 60rem;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  background: var(--pf-surface, #ffffff);
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--pf-border, #d6dcd9);
+}
+
+a {
+  color: var(--pf-accent, #2f6f5e);
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1rem;
+}
+
+dt {
+  font-weight: 600;
+}
+
+dd {
+  margin: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.field.checkbox label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  box-sizing: border-box;
+  max-width: 30rem;
+  width: 100%;
+  padding: 0.4rem;
+  border: 1px solid var(--pf-border, #b8c2be);
+  border-radius: 4px;
+  background: var(--pf-surface, #ffffff);
+  color: var(--pf-text, #1d2420);
+}
+
+input[type="checkbox"] {
+  width: auto;
+}
+
+[aria-invalid="true"] {
+  border-color: var(--pf-danger, #b42318);
+}
+
+.field-error {
+  margin: 0;
+  color: var(--pf-danger, #b42318);
+}
+
+button {
+  font: inherit;
+  padding: 0.45rem 0.9rem;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  background: var(--pf-accent, #2f6f5e);
+  color: var(--pf-accent-contrast, #ffffff);
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--pf-text, #1d2420);
+  border: 1px solid var(--pf-border, #b8c2be);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.filters {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-end;
+  margin: 1rem 0;
+}
+
+.alert {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  background: var(--pf-danger-surface, #fdecea);
+  color: var(--pf-danger, #b42318);
+}
+
+.busy {
+  min-height: 3rem;
+  padding: 0.75rem;
+  color: var(--pf-muted, #5b6661);
+}
+
+dialog.confirm-dialog {
+  background: var(--pf-surface-raised, #ffffff);
+  color: var(--pf-text, #1d2420);
+  border: 1px solid var(--pf-border, #b8c2be);
+  border-radius: 8px;
+  box-shadow: var(--pf-shadow, 0 2px 8px rgba(0, 0, 0, 0.15));
+}

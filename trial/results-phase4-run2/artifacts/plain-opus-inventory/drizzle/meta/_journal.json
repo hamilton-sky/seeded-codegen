@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796176753312,
+      "tag": "0000_majestic_madame_web",
+      "breakpoints": true
+    }
+  ]
+}

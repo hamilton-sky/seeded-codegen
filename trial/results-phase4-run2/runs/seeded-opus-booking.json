@@ -1,0 +1,116 @@
+{
+  "cell": "seeded-opus-booking",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "booking",
+  "status": "ok",
+  "reason": "2 of 11 failed; first: cancel, and the dates are free again (Expected values to be strictly equal:)",
+  "infra": false,
+  "seconds": 65,
+  "judgeSeconds": 26,
+  "calls": 2,
+  "costUsd": 0.5001904,
+  "costEstimated": false,
+  "tokens": {
+    "input": 4,
+    "output": 3202,
+    "cacheRead": 9138,
+    "cacheCreation": 34701
+  },
+  "turns": 4,
+  "retries": 0,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-02T02:07:52.398Z",
+  "spec": "/home/claude/trial-phase4-run2/seeded/booking/opus/spec.0.json",
+  "custom": [
+    {
+      "path": "src/server/booking.custom.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 9,
+    "fail": 2,
+    "reason": "2 of 11 failed; first: cancel, and the dates are free again (Expected values to be strictly equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "booking_overlaps",
+        "passed": false,
+        "reason": "1 failed of 24 steps; first: step 12 of 24 \"UI: cancel the first booking\" booking_action failed (booking_action: DetailPage.click_action() did not act — the Cancel button (cancel) is missing or could not be clicked); log out/stepper-run/01-booking_overlaps.log"
+      }
+    ],
+    "reason": "booking_overlaps: 1 failed of 24 steps; first: step 12 of 24 \"UI: cancel the first booking\" booking_action failed (booking_action: DetailPage.click_action() did not act — the Cancel button (cancel) is missing or could not be clicked); log out/stepper-run/01-booking_overlaps.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 18,
+    "expected": 18,
+    "files": [
+      "screenshots/seeded-opus-booking/rooms-list-light.png",
+      "screenshots/seeded-opus-booking/rooms-list-dark.png",
+      "screenshots/seeded-opus-booking/rooms-new-light.png",
+      "screenshots/seeded-opus-booking/rooms-new-dark.png",
+      "screenshots/seeded-opus-booking/rooms-new-invalid-light.png",
+      "screenshots/seeded-opus-booking/rooms-new-invalid-dark.png",
+      "screenshots/seeded-opus-booking/rooms-detail-light.png",
+      "screenshots/seeded-opus-booking/rooms-detail-dark.png",
+      "screenshots/seeded-opus-booking/rooms-delete-light.png",
+      "screenshots/seeded-opus-booking/rooms-delete-dark.png",
+      "screenshots/seeded-opus-booking/bookings-list-light.png",
+      "screenshots/seeded-opus-booking/bookings-list-dark.png",
+      "screenshots/seeded-opus-booking/bookings-new-light.png",
+      "screenshots/seeded-opus-booking/bookings-new-dark.png",
+      "screenshots/seeded-opus-booking/bookings-new-invalid-light.png",
+      "screenshots/seeded-opus-booking/bookings-new-invalid-dark.png",
+      "screenshots/seeded-opus-booking/bookings-detail-light.png",
+      "screenshots/seeded-opus-booking/bookings-detail-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": {
+    "handling": "declared, failed at step 12 of 24",
+    "declared": {
+      "hooks": [
+        "beforeCreate"
+      ],
+      "actions": []
+    },
+    "archivedField": false,
+    "customWritten": true,
+    "ruleWorkflowPassed": false,
+    "stoppedAt": {
+      "step": 12,
+      "of": 24,
+      "description": "UI: cancel the first booking"
+    }
+  }
+}

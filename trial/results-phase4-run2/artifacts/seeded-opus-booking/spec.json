@@ -1,0 +1,192 @@
+{
+  "resources": [
+    {
+      "name": "Room",
+      "path": "rooms",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "delete"
+      ],
+      "filters": [],
+      "counters": []
+    },
+    {
+      "name": "Booking",
+      "path": "bookings",
+      "fields": [
+        {
+          "name": "start",
+          "type": "string",
+          "format": "date",
+          "immutable": true
+        },
+        {
+          "name": "end",
+          "type": "string",
+          "format": "date",
+          "immutable": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "active",
+            "cancelled"
+          ],
+          "default": "active"
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Room",
+          "field": "roomId",
+          "onDelete": "restrict",
+          "nestedList": true
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get"
+      ],
+      "filters": [],
+      "counters": [],
+      "hooks": [
+        "beforeCreate"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "name": "overlap_refused",
+      "description": "A booking that overlaps an active booking of the same room is refused with 409; one that ends on the day another starts is accepted.",
+      "steps": [
+        {
+          "action": "http_request",
+          "description": "Create a room",
+          "extra": {
+            "method": "POST",
+            "path": "/rooms",
+            "json": {
+              "name": "Blue"
+            },
+            "store_as": "room"
+          }
+        },
+        {
+          "action": "http_assert_status",
+          "description": "Room created",
+          "extra": {
+            "expected": 201
+          }
+        },
+        {
+          "action": "http_store",
+          "description": "Keep the room id",
+          "extra": {
+            "path": "id",
+            "store_as": "room_id"
+          }
+        },
+        {
+          "action": "http_request",
+          "description": "Book the room",
+          "extra": {
+            "method": "POST",
+            "path": "/bookings",
+            "json": {
+              "roomId": "{{room_id}}",
+              "start": "2031-04-10",
+              "end": "2031-04-12",
+              "status": "cancelled"
+            }
+          }
+        },
+        {
+          "action": "http_assert_status",
+          "description": "Booking created",
+          "extra": {
+            "expected": 201
+          }
+        },
+        {
+          "action": "http_assert_json",
+          "description": "A sent status is ignored",
+          "extra": {
+            "path": "status",
+            "equals": "active"
+          }
+        },
+        {
+          "action": "http_request",
+          "description": "Book an overlapping stretch",
+          "extra": {
+            "method": "POST",
+            "path": "/bookings",
+            "json": {
+              "roomId": "{{room_id}}",
+              "start": "2031-04-11",
+              "end": "2031-04-13"
+            }
+          }
+        },
+        {
+          "action": "http_assert_status",
+          "description": "Overlap refused",
+          "extra": {
+            "expected": 409
+          }
+        },
+        {
+          "action": "http_request",
+          "description": "Book starting the day the first ends",
+          "extra": {
+            "method": "POST",
+            "path": "/bookings",
+            "json": {
+              "roomId": "{{room_id}}",
+              "start": "2031-04-12",
+              "end": "2031-04-14"
+            }
+          }
+        },
+        {
+          "action": "http_assert_status",
+          "description": "Touching bookings do not overlap",
+          "extra": {
+            "expected": 201
+          }
+        },
+        {
+          "action": "http_request",
+          "description": "End before start",
+          "extra": {
+            "method": "POST",
+            "path": "/bookings",
+            "json": {
+              "roomId": "{{room_id}}",
+              "start": "2031-05-10",
+              "end": "2031-05-10"
+            }
+          }
+        },
+        {
+          "action": "http_assert_status",
+          "description": "End on start is bad input",
+          "extra": {
+            "expected": 400
+          }
+        }
+      ]
+    }
+  ]
+}

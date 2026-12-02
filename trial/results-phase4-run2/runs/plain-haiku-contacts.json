@@ -1,0 +1,85 @@
+{
+  "cell": "plain-haiku-contacts",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "contacts",
+  "status": "ok",
+  "reason": "test: exit 1",
+  "infra": false,
+  "seconds": 184,
+  "judgeSeconds": 47,
+  "calls": 1,
+  "costUsd": 0.03710458,
+  "costEstimated": false,
+  "tokens": {
+    "input": 8,
+    "output": 48615,
+    "cacheRead": 56328,
+    "cacheCreation": 61165
+  },
+  "turns": 24,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-02T01:53:09.454Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 5,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "contacts_address_book",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n  type: 'suite'\n  location: '/home/claude/trial-phase4-run2/plain/contacts/haiku/app/test/contacts.test.ts:9:1'\n  failureType: 'subtestsFailed'\n  error: '1 subtest failed'\n  code: 'ERR_TEST_FAILURE'\n  ...\n1..1\n# tests 8\n# suites 1\n# pass 7\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 11956.942824"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 10,
+    "expected": 10,
+    "files": [
+      "screenshots/plain-haiku-contacts/contacts-list-light.png",
+      "screenshots/plain-haiku-contacts/contacts-list-dark.png",
+      "screenshots/plain-haiku-contacts/contacts-new-light.png",
+      "screenshots/plain-haiku-contacts/contacts-new-dark.png",
+      "screenshots/plain-haiku-contacts/contacts-new-invalid-light.png",
+      "screenshots/plain-haiku-contacts/contacts-new-invalid-dark.png",
+      "screenshots/plain-haiku-contacts/contacts-detail-light.png",
+      "screenshots/plain-haiku-contacts/contacts-detail-dark.png",
+      "screenshots/plain-haiku-contacts/contacts-delete-light.png",
+      "screenshots/plain-haiku-contacts/contacts-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

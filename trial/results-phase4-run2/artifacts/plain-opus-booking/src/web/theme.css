@@ -1,0 +1,56 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #111715;
+  --pf-surface: #18201d;
+  --pf-surface-raised: #1f2925;
+  --pf-text: #e4ebe8;
+  --pf-muted: #9aa8a3;
+  --pf-border: #2e3a35;
+  --pf-accent: #5cc4a2;
+  --pf-accent-contrast: #0b1512;
+  --pf-danger: #f08a80;
+  --pf-danger-surface: #3a1f1d;
+  --pf-success: #7fd0a4;
+  --pf-success-surface: #1a3226;
+  --pf-warning: #e6c27a;
+  --pf-warning-surface: #3a3020;
+  --pf-shadow: 0 14px 38px rgb(0 0 0 / 40%);
+}
+
+body {
+  margin: 0;
+  background: var(--pf-background);
+  color: var(--pf-text);
+}
+
+.app-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.app-loading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.app-loading .pf-skeleton {
+  height: 1.4rem;
+}
+
+.app-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.app-section-title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.pf-table a,
+.pf-description-list a {
+  color: var(--pf-accent);
+}

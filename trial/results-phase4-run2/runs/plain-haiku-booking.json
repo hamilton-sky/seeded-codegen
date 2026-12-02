@@ -1,0 +1,103 @@
+{
+  "cell": "plain-haiku-booking",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "booking",
+  "status": "ok",
+  "reason": "typecheck: exit 2",
+  "infra": false,
+  "seconds": 238.3,
+  "judgeSeconds": 36,
+  "calls": 1,
+  "costUsd": 0.04986041,
+  "costEstimated": false,
+  "tokens": {
+    "input": 18,
+    "output": 62161,
+    "cacheRead": 385551,
+    "cacheCreation": 74613
+  },
+  "turns": 36,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-02T02:04:09.615Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 11,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "booking_overlaps",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\ntest/booking.test.ts(29,14): error TS2339: Property '$client' does not exist on type 'Db'."
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 2"
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 18,
+    "expected": 18,
+    "files": [
+      "screenshots/plain-haiku-booking/rooms-list-light.png",
+      "screenshots/plain-haiku-booking/rooms-list-dark.png",
+      "screenshots/plain-haiku-booking/rooms-new-light.png",
+      "screenshots/plain-haiku-booking/rooms-new-dark.png",
+      "screenshots/plain-haiku-booking/rooms-new-invalid-light.png",
+      "screenshots/plain-haiku-booking/rooms-new-invalid-dark.png",
+      "screenshots/plain-haiku-booking/rooms-detail-light.png",
+      "screenshots/plain-haiku-booking/rooms-detail-dark.png",
+      "screenshots/plain-haiku-booking/rooms-delete-light.png",
+      "screenshots/plain-haiku-booking/rooms-delete-dark.png",
+      "screenshots/plain-haiku-booking/bookings-list-light.png",
+      "screenshots/plain-haiku-booking/bookings-list-dark.png",
+      "screenshots/plain-haiku-booking/bookings-new-light.png",
+      "screenshots/plain-haiku-booking/bookings-new-dark.png",
+      "screenshots/plain-haiku-booking/bookings-new-invalid-light.png",
+      "screenshots/plain-haiku-booking/bookings-new-invalid-dark.png",
+      "screenshots/plain-haiku-booking/bookings-detail-light.png",
+      "screenshots/plain-haiku-booking/bookings-detail-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": {
+    "handling": "plain",
+    "declared": {
+      "hooks": [],
+      "actions": []
+    },
+    "archivedField": false,
+    "customWritten": false,
+    "ruleWorkflowPassed": true,
+    "stoppedAt": null
+  }
+}

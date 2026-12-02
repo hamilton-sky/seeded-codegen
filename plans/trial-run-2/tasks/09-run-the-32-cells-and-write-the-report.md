@@ -1,7 +1,7 @@
 # Run the 32 cells within $50 and write REPORT-phase4-run2.md
 
 Type: task
-Status: claimed
+Status: resolved
 Blocked by: 01, 02, 03, 04, 05, 06, 07, 08
 Test first: no
 Level: 3
@@ -180,3 +180,126 @@ prints scan-clean
 - The brief's fix list (spec.md § Scope)
 
 ## Answer
+
+Work started at 45fb838 (HEAD was 45ff3aa, the first plan repair). The ticket was reopened and claimed again
+after each of three plan repairs (0b, 0c). Commits: cf50495 (step 0), 1dd50aa (0b), 0826a9e (0c), and this
+one (results, report, README).
+
+**Built**
+
+- Step 0 (cf50495):
+  - `trial/phase4/run-seeded.mjs`: a regeneration in the custom-file loop that exits 3 with output starting
+    `GATE FAILED (stepper validate)` ends the arm `gate_failed`, with no retry.
+  - `trial/phase4/report.mjs`: `--compare` without `--report` exits 2 with the usage line.
+  - Tests in `src/phase4-seeded.test.ts` and `src/phase4-driver.test.ts`; both fail on the old code.
+- Step 0b (1dd50aa): one cross-process lock per stepper checkout.
+  - `src/web/stepper-tools.ts` adds `acquireStepperLock` and `stepperLockPath`. The lock file sits beside the
+    checkout, `.<name>.stepper-lock`, named from its real path. It is published whole with `link()`, holds the
+    holder's pid, is taken over when that pid is gone, and is released on exit. A waiter gives up after
+    `STEPPER_LOCK_WAIT_MS` (default 20 min) with `StepperUnavailable`. `inCopy` holds it only around the copy.
+  - `trial/stepper.mjs`: `run` holds it from before install (or the sandbox copy) to remove; `install` and
+    `remove` hold it for their own work, `check` while it copies the sandbox. Giving up is exit 2.
+  - Tests: 3 in `src/web/stepper-tools.test.ts`, 2 in `src/stepper-mjs.test.ts`.
+- Step 0c (0826a9e):
+  - `src/web/samples.ts` `sampleValue`: a text field's `default` when it has one and is not unique (date and
+    email keep their own samples). Test in `src/web/pages.test.ts`.
+  - `targets/orders/spec.json`: `OrderLine` without `"list"`.
+  - No golden hash moved: none of the five golden specs has such a default.
+- This commit:
+  - `trial/results-phase4-run2/` (32 results, `all-runs.json`, artifacts, screenshots, and the two
+    moved-aside folders `.harness-race-2026-12-02/` and `.restart-killed-2026-12-02/`);
+  - `trial/REPORT-phase4-run2.md`;
+  - one line in `README.md`.
+
+**Proof** (all run fresh after the last code edit, stepper checkout at
+`44b0d51ef7767fe6a895d37802a374c22ef2058c`, `git status --porcelain` empty, no install record)
+
+- `node trial/phase4/driver.mjs --validate` prints `validate: 9 workflows valid, 0 invalid`.
+- `PHASE4_RUNS=/home/claude/trial-phase4-run2 PHASE4_RESULTS=trial/results-phase4-run2 node trial/phase4/driver.mjs --status`
+  prints `phase4: 32 of 32 cells have a result`.
+  - No result is `infra` and none is `budget_stop`, so step 3's `--rejudge` of infra results had nothing to
+    do.
+  - The 0c rejudge covered 8 cells: the 6 seeded booking/orders/projects cells, whose judge logs all say
+    `could not create the sample rows: POST ... answered 400`, plus both plain orders cells. The before and
+    after table is in the report's run notes.
+- `PHASE4_RESULTS=trial/results-phase4-run2 node trial/phase4/report.mjs --check --report trial/REPORT-phase4-run2.md --compare trial/results-phase4/all-runs.json`
+  prints `report: 32 cells, every metric filled`.
+- `npm run accept:ui --silent`: `accept:ui: 9 workflows passed, 0 failed, 136 screenshots`.
+  `npm run accept:backend --silent`: `66 passed, 0 failed`.
+  Unit tests: the whole `npm run build && node --test "dist/**/*.test.js"` gives `# tests 516`, `# pass 516`,
+  `# fail 0`. The suites touched:
+  - phase4 134/134;
+  - stepper-tools and stepper-mjs 36/36;
+  - pages, golden and requests 55/55;
+  - phase4 plus web 256/256;
+  - build 23/23.
+- The secret scan finds nothing:
+  - the `grep -rlE "sk-ant-|gh[pousr]_...|AKIA...|-----BEGIN ... PRIVATE KEY"` over `trial/results-phase4-run2`,
+    the report and `README.md` exits 1;
+  - the `find` for token, credential, `.pem`, `.env*` and `.npmrc` files and symlinks prints `scan-clean`;
+  - a looser `grep -rlE "sk-ant|oauth|ingress_token|credentials\.json"` over the results finds nothing.
+
+  Every run 1 finding is under `## Fixes since run 1`: What the numbers leave out 1 to 5, the hooks.ts
+  prompt, and the six follow-ups of spec.md § Scope, the judge refusal's first line marked explained.
+- Step 1 before spending: `isolation: ok`; `smoke: ok cost=0.00087956`. The stepper checkout's one untracked
+  leftover, `stepper/sites/db/`, was moved by the conductor to `/home/claude/stepper-sites-db.old-2026-12-02`,
+  leaving its porcelain empty.
+- Step 2: neither run-2 folder existed, so nothing was moved aside; `--status` printed
+  `phase4: 0 of 32 cells have a result`.
+- Step 3's host sign-in check after the last cell: `claude -p "Reply with OK." --model claude-haiku-5-5
+  --output-format json` gave `subtype success`, `is_error false`, `result OK`.
+- The ticket's Acceptance command (`story_9_run_2_and_its_report.test.mjs`), before this commit: 5 of 7
+  pass. "is committed" fails only because the results were not yet committed.
+  - "the 32 cells ran in the start order" fails, and will keep failing. It sorts the counted results by
+    `startedAt`, and the six cells rerun at 02:32 after the container restarts start last.
+  - A second, smaller cause: a seeded runner sets its `startedAt` after reading the book, so
+    seeded-haiku-contacts (01:53:13) sorts after plain-opus-contacts (01:53:09). Yet
+    `/home/claude/trial-phase4-run2/driver.out` shows the driver started it first.
+  - Every driver launch started its cells in the start order (its `start <cell>` lines). The acceptance file
+    may not be changed, and a rerun to fix the order is out of scope. A human has to judge this one.
+
+**Run notes** (the report says the same, plainly)
+
+- A harness race made seeded-opus-todo's first run `gate_failed` ($0.18 recorded). It is kept in
+  `trial/results-phase4-run2/.harness-race-2026-12-02/` and `/home/claude/trial-phase4-run2/.harness-race-2026-12-02/`.
+- Two container restarts killed six arm runs, each counted at its cap: $20.00 estimated, as `arm_failed`.
+  - The six were plain-haiku-todo, plain-opus-todo, plain-haiku-books, seeded-opus-todo, plain-opus-books
+    and seeded-opus-books.
+  - Their results are in `trial/results-phase4-run2/.restart-killed-2026-12-02/runs/`. Their run folders
+    and arm logs are in `/home/claude/trial-phase4-run2/.restart-killed-2026-12-02/`.
+  - The six were rerun once from 02:32 UTC with no driver running, on the conductor's instruction.
+- Ledger: $34.46, of which $20.00 is estimated and $14.46 recorded (the 32 counted runs $14.28, plus the
+  race run). The last six started at $32.08 recorded; the cap never refused a cell.
+
+**Decisions**
+
+- The checkout lock sits beside the checkout, not under `os.tmpdir()`. The tests change TMPDIR, and
+  the processes that must meet on the lock (generator, judge, driver) do not all pass TMPDIR the same way. A
+  fixed path derived from the real path cannot miss.
+- `sampleValue` applies the default for every row, not only row 1, so a second sample row stays acceptable
+  to a strict app too. Side effect: `render-stepper.ts` `editValue` uses `sampleValue(f, 2)` for an edit
+  that should differ. For booking, whose only editable plain string is `status`, the reference site's own
+  smoke workflow now "edits" status to the same `active`. That workflow is never run or scored here, and
+  `render-stepper.ts` is outside Touches.
+- The moved-aside results stay under `trial/results-phase4-run2/` as evidence the report cites. They sit in
+  dot folders that neither the driver nor the report reads. The moved-aside run folders sit outside
+  `<PHASE4_RUNS>/plain|seeded/`, so `allRunFiles` never mistakes them for cells.
+- seeded-haiku-inventory's archive failure is reported as a request ambiguity as well as a model choice.
+  `requests.md` says "archive an item that is no longer stocked", and the judge workflow archives an item
+  holding 15. Nothing was changed: changing a target because an arm failed is out of scope.
+
+**Shortcuts taken**
+
+- The plain apps' cleanup estimates come from their imports, page files, stylesheets and the judge's
+  failure output, not from reading every line of every page. That is said in the report. Worth a line-by-line
+  read only if those numbers are ever used for more than order of magnitude.
+
+**For later tickets**
+
+- The acceptance check on start order (above) cannot pass for this run as made. Either the human accepts
+  it with the driver log as evidence, or the test reads the driver's start lines instead of `startedAt`.
+- Run 1's `report.mjs --check` (no `--compare`) now reports 20 of 32 cells, because the wired targets grew.
+  That is said in the report's What the numbers leave out. It is not a regression.
+- `requests.md` for inventory: "no longer stocked" should say whether the item may hold stock when archived.
+- Not ticketed: the seeded loop does not notice a custom file exporting an action handler the spec never
+  declares (seeded-opus-booking). A gate warning for unused exports in `*.custom.ts` would have caught it.

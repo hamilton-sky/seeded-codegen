@@ -1,0 +1,94 @@
+{
+  "cell": "seeded-opus-todo",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "todo",
+  "status": "ok",
+  "reason": "all checks passed",
+  "infra": false,
+  "seconds": 49.4,
+  "judgeSeconds": 30,
+  "calls": 2,
+  "costUsd": 0.2592628,
+  "costEstimated": false,
+  "tokens": {
+    "input": 6,
+    "output": 2112,
+    "cacheRead": 43219,
+    "cacheCreation": 20143
+  },
+  "turns": 5,
+  "retries": 0,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-02T02:32:23.320Z",
+  "spec": "/home/claude/trial-phase4-run2/seeded/todo/opus/spec.0.json",
+  "custom": [
+    {
+      "path": "src/server/todo.custom.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 6,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "todo_lifecycle",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 12,
+    "expected": 12,
+    "files": [
+      "screenshots/seeded-opus-todo/todos-list-light.png",
+      "screenshots/seeded-opus-todo/todos-list-dark.png",
+      "screenshots/seeded-opus-todo/todos-new-light.png",
+      "screenshots/seeded-opus-todo/todos-new-dark.png",
+      "screenshots/seeded-opus-todo/todos-new-invalid-light.png",
+      "screenshots/seeded-opus-todo/todos-new-invalid-dark.png",
+      "screenshots/seeded-opus-todo/todos-detail-light.png",
+      "screenshots/seeded-opus-todo/todos-detail-dark.png",
+      "screenshots/seeded-opus-todo/todos-edit-light.png",
+      "screenshots/seeded-opus-todo/todos-edit-dark.png",
+      "screenshots/seeded-opus-todo/todos-delete-light.png",
+      "screenshots/seeded-opus-todo/todos-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

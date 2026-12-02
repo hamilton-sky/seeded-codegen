@@ -1,0 +1,116 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: var(--pf-background);
+  color: var(--pf-text);
+}
+
+.page {
+  max-width: 760px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+.page-header,
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.actions {
+  justify-content: flex-start;
+  margin-top: 1rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--pf-border);
+}
+
+a {
+  color: var(--pf-accent);
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1rem;
+}
+
+dt {
+  font-weight: 600;
+  color: var(--pf-muted);
+}
+
+dd {
+  margin: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.checkbox-field {
+  flex-direction: row;
+  align-items: center;
+}
+
+.field input[type="text"] {
+  font: inherit;
+  padding: 0.4rem;
+  background: var(--pf-surface);
+  color: var(--pf-text);
+  border: 1px solid var(--pf-border);
+  border-radius: 4px;
+}
+
+.field-error {
+  color: var(--pf-danger);
+}
+
+.alert {
+  padding: 0.75rem;
+  margin: 0.75rem 0;
+  border-radius: 6px;
+  background: var(--pf-danger-surface);
+  color: var(--pf-danger);
+}
+
+.loading {
+  color: var(--pf-muted);
+}
+
+button {
+  font: inherit;
+  padding: 0.4rem 0.8rem;
+  border-radius: 4px;
+  border: 1px solid var(--pf-border);
+  background: var(--pf-accent);
+  color: var(--pf-accent-contrast);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+dialog.confirm {
+  background: var(--pf-surface-raised);
+  color: var(--pf-text);
+  border: 1px solid var(--pf-border);
+  border-radius: 8px;
+  box-shadow: var(--pf-shadow);
+}

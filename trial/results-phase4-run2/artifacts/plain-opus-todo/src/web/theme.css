@@ -1,0 +1,43 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #111715;
+  --pf-surface: #18201d;
+  --pf-surface-raised: #1f2925;
+  --pf-text: #e4ebe8;
+  --pf-muted: #9aa8a3;
+  --pf-border: #2e3a36;
+  --pf-accent: #5cc4a0;
+  --pf-accent-contrast: #0b1310;
+  --pf-danger: #f08a80;
+  --pf-danger-surface: #3a1d1b;
+  --pf-success: #74d19d;
+  --pf-success-surface: #17321f;
+  --pf-warning: #e5c06a;
+  --pf-warning-surface: #3a2f14;
+  --pf-shadow: 0 14px 38px rgb(0 0 0 / 45%);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background: var(--pf-background);
+  color: var(--pf-text);
+}
+
+.app-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.app-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.app-link {
+  color: var(--pf-accent);
+}

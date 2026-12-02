@@ -1,0 +1,97 @@
+{
+  "cell": "plain-haiku-blog",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "blog",
+  "status": "ok",
+  "reason": "all checks passed",
+  "infra": false,
+  "seconds": 257.6,
+  "judgeSeconds": 61,
+  "calls": 1,
+  "costUsd": 0.053691180000000005,
+  "costEstimated": false,
+  "tokens": {
+    "input": 14,
+    "output": 69084,
+    "cacheRead": 276238,
+    "cacheCreation": 81927
+  },
+  "turns": 34,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-02T01:59:25.208Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 5,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "blog_authors_posts",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 22,
+    "expected": 22,
+    "files": [
+      "screenshots/plain-haiku-blog/authors-list-light.png",
+      "screenshots/plain-haiku-blog/authors-list-dark.png",
+      "screenshots/plain-haiku-blog/authors-new-light.png",
+      "screenshots/plain-haiku-blog/authors-new-dark.png",
+      "screenshots/plain-haiku-blog/authors-new-invalid-light.png",
+      "screenshots/plain-haiku-blog/authors-new-invalid-dark.png",
+      "screenshots/plain-haiku-blog/authors-detail-light.png",
+      "screenshots/plain-haiku-blog/authors-detail-dark.png",
+      "screenshots/plain-haiku-blog/authors-delete-light.png",
+      "screenshots/plain-haiku-blog/authors-delete-dark.png",
+      "screenshots/plain-haiku-blog/posts-list-light.png",
+      "screenshots/plain-haiku-blog/posts-list-dark.png",
+      "screenshots/plain-haiku-blog/posts-new-light.png",
+      "screenshots/plain-haiku-blog/posts-new-dark.png",
+      "screenshots/plain-haiku-blog/posts-new-invalid-light.png",
+      "screenshots/plain-haiku-blog/posts-new-invalid-dark.png",
+      "screenshots/plain-haiku-blog/posts-detail-light.png",
+      "screenshots/plain-haiku-blog/posts-detail-dark.png",
+      "screenshots/plain-haiku-blog/posts-edit-light.png",
+      "screenshots/plain-haiku-blog/posts-edit-dark.png",
+      "screenshots/plain-haiku-blog/posts-delete-light.png",
+      "screenshots/plain-haiku-blog/posts-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

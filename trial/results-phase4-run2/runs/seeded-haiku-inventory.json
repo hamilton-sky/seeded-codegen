@@ -1,0 +1,117 @@
+{
+  "cell": "seeded-haiku-inventory",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "inventory",
+  "status": "ok",
+  "reason": "inventory_archive: 1 failed of 15 steps; first: step 5 of 15 \"UI: archive the item\" inventory_action failed (inventory_action: archive was refused: item is still stocked; adjust its quantity to 0 before archiving); log out/stepper-run/01-inventory_archive.log",
+  "infra": false,
+  "seconds": 44.7,
+  "judgeSeconds": 40,
+  "calls": 2,
+  "costUsd": 0.01264773,
+  "costEstimated": false,
+  "tokens": {
+    "input": 4,
+    "output": 3718,
+    "cacheRead": 10592,
+    "cacheCreation": 33284
+  },
+  "turns": 4,
+  "retries": 0,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-02T01:56:15.013Z",
+  "spec": "/home/claude/trial-phase4-run2/seeded/inventory/haiku/spec.0.json",
+  "custom": [
+    {
+      "path": "src/server/item.custom.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 5,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 1,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "inventory_archive",
+        "passed": false,
+        "reason": "1 failed of 15 steps; first: step 5 of 15 \"UI: archive the item\" inventory_action failed (inventory_action: archive was refused: item is still stocked; adjust its quantity to 0 before archiving); log out/stepper-run/01-inventory_archive.log"
+      },
+      {
+        "workflow": "inventory_stock",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": "inventory_archive: 1 failed of 15 steps; first: step 5 of 15 \"UI: archive the item\" inventory_action failed (inventory_action: archive was refused: item is still stocked; adjust its quantity to 0 before archiving); log out/stepper-run/01-inventory_archive.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 12,
+    "expected": 12,
+    "files": [
+      "screenshots/seeded-haiku-inventory/items-list-light.png",
+      "screenshots/seeded-haiku-inventory/items-list-dark.png",
+      "screenshots/seeded-haiku-inventory/items-new-light.png",
+      "screenshots/seeded-haiku-inventory/items-new-dark.png",
+      "screenshots/seeded-haiku-inventory/items-new-invalid-light.png",
+      "screenshots/seeded-haiku-inventory/items-new-invalid-dark.png",
+      "screenshots/seeded-haiku-inventory/items-detail-light.png",
+      "screenshots/seeded-haiku-inventory/items-detail-dark.png",
+      "screenshots/seeded-haiku-inventory/items-edit-light.png",
+      "screenshots/seeded-haiku-inventory/items-edit-dark.png",
+      "screenshots/seeded-haiku-inventory/items-delete-light.png",
+      "screenshots/seeded-haiku-inventory/items-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": {
+    "handling": "declared, failed at step 5 of 15",
+    "declared": {
+      "hooks": [
+        "beforeUpdate"
+      ],
+      "actions": [
+        "archive"
+      ]
+    },
+    "archivedField": true,
+    "customWritten": true,
+    "ruleWorkflowPassed": false,
+    "stoppedAt": {
+      "step": 5,
+      "of": 15,
+      "description": "UI: archive the item"
+    }
+  }
+}

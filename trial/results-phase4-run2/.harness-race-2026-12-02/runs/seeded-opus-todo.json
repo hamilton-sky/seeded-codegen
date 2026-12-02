@@ -1,0 +1,83 @@
+{
+  "cell": "seeded-opus-todo",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "todo",
+  "status": "gate_failed",
+  "reason": "the generator failed (exit 3):\nGATE FAILED (stepper validate): the site's poms/todo/__init__.py is already in /home/claude/playwright-stepper-framework; a site must not replace the stepper's files",
+  "infra": false,
+  "seconds": 8.5,
+  "judgeSeconds": 0,
+  "calls": 1,
+  "costUsd": 0.177072,
+  "costEstimated": false,
+  "tokens": {
+    "input": 2,
+    "output": 810,
+    "cacheRead": 0,
+    "cacheCreation": 20108
+  },
+  "turns": 2,
+  "retries": 0,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-02T01:27:37.739Z",
+  "spec": "/home/claude/trial-phase4-run2/seeded/todo/opus/spec.0.json",
+  "custom": [],
+  "acceptance": {
+    "ok": false,
+    "ran": false,
+    "pass": 0,
+    "fail": 0,
+    "reason": "no app"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": false,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "todo_lifecycle",
+        "passed": false,
+        "reason": "no app"
+      }
+    ],
+    "reason": "no app"
+  },
+  "fits": {
+    "ok": false,
+    "ran": false,
+    "missingDeps": [
+      "express",
+      "zod",
+      "drizzle-orm",
+      "@electric-sql/pglite",
+      "react",
+      "panel-frame-ui"
+    ],
+    "typecheck": {
+      "ok": false,
+      "reason": "no app"
+    },
+    "test": {
+      "ok": false,
+      "reason": "no app"
+    },
+    "build": {
+      "ok": false,
+      "reason": "no app"
+    },
+    "reason": "no app"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": false,
+    "taken": 0,
+    "expected": 12,
+    "files": [],
+    "reason": "no app"
+  },
+  "outOfCoverage": null
+}

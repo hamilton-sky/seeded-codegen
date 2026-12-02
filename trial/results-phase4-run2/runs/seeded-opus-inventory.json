@@ -1,0 +1,113 @@
+{
+  "cell": "seeded-opus-inventory",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "inventory",
+  "status": "ok",
+  "reason": "all checks passed",
+  "infra": false,
+  "seconds": 51.2,
+  "judgeSeconds": 42,
+  "calls": 2,
+  "costUsd": 0.4619024,
+  "costEstimated": false,
+  "tokens": {
+    "input": 4,
+    "output": 2110,
+    "cacheRead": 9138,
+    "cacheCreation": 33757
+  },
+  "turns": 4,
+  "retries": 0,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-02T01:58:33.977Z",
+  "spec": "/home/claude/trial-phase4-run2/seeded/inventory/opus/spec.0.json",
+  "custom": [
+    {
+      "path": "src/server/item.custom.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 5,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 2,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "inventory_archive",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "workflow": "inventory_stock",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 12,
+    "expected": 12,
+    "files": [
+      "screenshots/seeded-opus-inventory/items-list-light.png",
+      "screenshots/seeded-opus-inventory/items-list-dark.png",
+      "screenshots/seeded-opus-inventory/items-new-light.png",
+      "screenshots/seeded-opus-inventory/items-new-dark.png",
+      "screenshots/seeded-opus-inventory/items-new-invalid-light.png",
+      "screenshots/seeded-opus-inventory/items-new-invalid-dark.png",
+      "screenshots/seeded-opus-inventory/items-detail-light.png",
+      "screenshots/seeded-opus-inventory/items-detail-dark.png",
+      "screenshots/seeded-opus-inventory/items-edit-light.png",
+      "screenshots/seeded-opus-inventory/items-edit-dark.png",
+      "screenshots/seeded-opus-inventory/items-delete-light.png",
+      "screenshots/seeded-opus-inventory/items-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": {
+    "handling": "implemented",
+    "declared": {
+      "hooks": [
+        "beforeUpdate"
+      ],
+      "actions": [
+        "archive"
+      ]
+    },
+    "archivedField": true,
+    "customWritten": true,
+    "ruleWorkflowPassed": true,
+    "stoppedAt": null
+  }
+}

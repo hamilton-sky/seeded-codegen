@@ -1,0 +1,103 @@
+{
+  "cell": "plain-opus-booking",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "booking",
+  "status": "ok",
+  "reason": "all checks passed",
+  "infra": false,
+  "seconds": 326.7,
+  "judgeSeconds": 35,
+  "calls": 1,
+  "costUsd": 1.4106999999999998,
+  "costEstimated": false,
+  "tokens": {
+    "input": 54,
+    "output": 32554,
+    "cacheRead": 1112980,
+    "cacheCreation": 67101
+  },
+  "turns": 61,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-02T02:07:05.530Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 11,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "booking_overlaps",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 18,
+    "expected": 18,
+    "files": [
+      "screenshots/plain-opus-booking/rooms-list-light.png",
+      "screenshots/plain-opus-booking/rooms-list-dark.png",
+      "screenshots/plain-opus-booking/rooms-new-light.png",
+      "screenshots/plain-opus-booking/rooms-new-dark.png",
+      "screenshots/plain-opus-booking/rooms-new-invalid-light.png",
+      "screenshots/plain-opus-booking/rooms-new-invalid-dark.png",
+      "screenshots/plain-opus-booking/rooms-detail-light.png",
+      "screenshots/plain-opus-booking/rooms-detail-dark.png",
+      "screenshots/plain-opus-booking/rooms-delete-light.png",
+      "screenshots/plain-opus-booking/rooms-delete-dark.png",
+      "screenshots/plain-opus-booking/bookings-list-light.png",
+      "screenshots/plain-opus-booking/bookings-list-dark.png",
+      "screenshots/plain-opus-booking/bookings-new-light.png",
+      "screenshots/plain-opus-booking/bookings-new-dark.png",
+      "screenshots/plain-opus-booking/bookings-new-invalid-light.png",
+      "screenshots/plain-opus-booking/bookings-new-invalid-dark.png",
+      "screenshots/plain-opus-booking/bookings-detail-light.png",
+      "screenshots/plain-opus-booking/bookings-detail-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": {
+    "handling": "plain",
+    "declared": {
+      "hooks": [],
+      "actions": []
+    },
+    "archivedField": false,
+    "customWritten": false,
+    "ruleWorkflowPassed": true,
+    "stoppedAt": null
+  }
+}

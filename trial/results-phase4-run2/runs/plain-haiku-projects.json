@@ -1,0 +1,107 @@
+{
+  "cell": "plain-haiku-projects",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "projects",
+  "status": "ok",
+  "reason": "typecheck: exit 2",
+  "infra": false,
+  "seconds": 271.5,
+  "judgeSeconds": 40,
+  "calls": 1,
+  "costUsd": 0.05587381,
+  "costEstimated": false,
+  "tokens": {
+    "input": 14,
+    "output": 72767,
+    "cacheRead": 280671,
+    "cacheCreation": 83411
+  },
+  "turns": 33,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-02T02:13:25.966Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 14,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "projects_workflow",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\nsrc/db/client.ts(3,24): error TS2724: '\"drizzle-orm/pglite\"' has no exported member named 'PGliteDatabase'. Did you mean 'PgliteDatabase'?\nsrc/server/projects.ts(38,33): error TS7006: Parameter 'tx' implicitly has an 'any' type.\nsrc/server/projects.ts(55,48): error TS7006: Parameter 'tx' implicitly has an 'any' type.\nsrc/server/projects.ts(77,50): error TS7006: Parameter 'tx' implicitly has an 'any' type.\nsrc/server/tasks.ts(23,49): error TS7006: Parameter 'tx' implicitly has an 'any' type.\nsrc/server/tasks.ts(49,49): error TS7006: Parameter 'tx' implicitly has an 'any' type."
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 2"
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 22,
+    "expected": 22,
+    "files": [
+      "screenshots/plain-haiku-projects/projects-list-light.png",
+      "screenshots/plain-haiku-projects/projects-list-dark.png",
+      "screenshots/plain-haiku-projects/projects-new-light.png",
+      "screenshots/plain-haiku-projects/projects-new-dark.png",
+      "screenshots/plain-haiku-projects/projects-new-invalid-light.png",
+      "screenshots/plain-haiku-projects/projects-new-invalid-dark.png",
+      "screenshots/plain-haiku-projects/projects-detail-light.png",
+      "screenshots/plain-haiku-projects/projects-detail-dark.png",
+      "screenshots/plain-haiku-projects/projects-delete-light.png",
+      "screenshots/plain-haiku-projects/projects-delete-dark.png",
+      "screenshots/plain-haiku-projects/tasks-list-light.png",
+      "screenshots/plain-haiku-projects/tasks-list-dark.png",
+      "screenshots/plain-haiku-projects/tasks-new-light.png",
+      "screenshots/plain-haiku-projects/tasks-new-dark.png",
+      "screenshots/plain-haiku-projects/tasks-new-invalid-light.png",
+      "screenshots/plain-haiku-projects/tasks-new-invalid-dark.png",
+      "screenshots/plain-haiku-projects/tasks-detail-light.png",
+      "screenshots/plain-haiku-projects/tasks-detail-dark.png",
+      "screenshots/plain-haiku-projects/tasks-edit-light.png",
+      "screenshots/plain-haiku-projects/tasks-edit-dark.png",
+      "screenshots/plain-haiku-projects/tasks-delete-light.png",
+      "screenshots/plain-haiku-projects/tasks-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": {
+    "handling": "plain",
+    "declared": {
+      "hooks": [],
+      "actions": []
+    },
+    "archivedField": false,
+    "customWritten": false,
+    "ruleWorkflowPassed": true,
+    "stoppedAt": null
+  }
+}

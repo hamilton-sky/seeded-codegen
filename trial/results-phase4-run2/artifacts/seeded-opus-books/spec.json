@@ -1,0 +1,107 @@
+{
+  "resources": [
+    {
+      "name": "Book",
+      "path": "books",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "author",
+          "type": "string"
+        },
+        {
+          "name": "isbn",
+          "type": "string",
+          "unique": true
+        },
+        {
+          "name": "price",
+          "type": "number",
+          "min": 0
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "replace",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "author"
+      ],
+      "counters": []
+    }
+  ],
+  "checks": [
+    {
+      "name": "isbn_unique",
+      "description": "A second book with a taken ISBN is refused with 409",
+      "steps": [
+        {
+          "action": "http_request",
+          "description": "Create the first book",
+          "extra": {
+            "method": "POST",
+            "path": "/books",
+            "json": {
+              "title": "Dune",
+              "author": "Frank Herbert",
+              "isbn": "978-0441013593",
+              "price": 9.99
+            }
+          }
+        },
+        {
+          "action": "http_assert_status",
+          "description": "Created",
+          "extra": {
+            "expected": 201
+          }
+        },
+        {
+          "action": "http_request",
+          "description": "Create a second book with the same ISBN",
+          "extra": {
+            "method": "POST",
+            "path": "/books",
+            "json": {
+              "title": "Other",
+              "author": "Someone",
+              "isbn": "978-0441013593",
+              "price": 5
+            }
+          }
+        },
+        {
+          "action": "http_assert_status",
+          "description": "Conflict",
+          "extra": {
+            "expected": 409
+          }
+        },
+        {
+          "action": "http_request",
+          "description": "List books by Frank Herbert",
+          "extra": {
+            "method": "GET",
+            "path": "/books?author=Frank%20Herbert"
+          }
+        },
+        {
+          "action": "http_assert_json",
+          "description": "One book by that author",
+          "extra": {
+            "path": "",
+            "length": 1
+          }
+        }
+      ]
+    }
+  ]
+}

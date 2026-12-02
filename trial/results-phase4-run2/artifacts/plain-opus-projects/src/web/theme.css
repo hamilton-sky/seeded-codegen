@@ -1,0 +1,62 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #111715;
+  --pf-surface: #18201d;
+  --pf-surface-raised: #202a26;
+  --pf-text: #e4ebe8;
+  --pf-muted: #9aa8a3;
+  --pf-border: #2f3b37;
+  --pf-accent: #5cc5a2;
+  --pf-accent-contrast: #0b1310;
+  --pf-danger: #f08a80;
+  --pf-danger-surface: #3a1d1a;
+  --pf-success: #7fd3a4;
+  --pf-success-surface: #17301f;
+  --pf-warning: #e7c26e;
+  --pf-warning-surface: #33290f;
+  --pf-shadow: 0 14px 38px rgb(0 0 0 / 45%);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background: var(--pf-background);
+  color: var(--pf-text);
+}
+
+a {
+  color: var(--pf-accent);
+}
+
+.app-stack {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.app-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.app-loading {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.app-loading .pf-skeleton {
+  height: 1.4rem;
+}
+
+.app-section-title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.app-fixed-value {
+  padding: 0.5rem 0;
+}

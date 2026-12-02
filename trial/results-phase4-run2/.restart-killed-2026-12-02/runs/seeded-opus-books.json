@@ -1,0 +1,31 @@
+{
+  "cell": "seeded-opus-books",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "books",
+  "status": "arm_failed",
+  "reason": "the seeded runner started at 2026-12-02T01:46:26.605Z by a driver that is gone ended without writing run.json; counted at its cell cap $5.00; see /home/claude/trial-phase4-run2/logs/seeded-opus-books.arm.log",
+  "infra": true,
+  "seconds": null,
+  "judgeSeconds": null,
+  "calls": null,
+  "costUsd": 5,
+  "costEstimated": true,
+  "tokens": {
+    "input": null,
+    "output": null,
+    "cacheRead": null,
+    "cacheCreation": null
+  },
+  "turns": null,
+  "retries": null,
+  "subtype": null,
+  "isError": null,
+  "startedAt": "2026-12-02T01:46:26.605Z",
+  "acceptance": null,
+  "workflows": null,
+  "fits": null,
+  "screenshots": null,
+  "outOfCoverage": null
+}
