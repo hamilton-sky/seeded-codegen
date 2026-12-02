@@ -37,7 +37,7 @@ import {
   Toolbar,
   Typography,
 } from "@mui/material";
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { Children, createContext, useContext, useMemo, type ReactNode } from "react";
 import "./theme.css";
 import type { ColorMode, TableProps, ThemeColors, UiKit } from "./contract.ts";
 import { useColorMode } from "./mode.ts";
@@ -95,7 +95,19 @@ const Shell: UiKit["Shell"] = ({ brand, navigation, toolbar, children }) => (
         <Typography component="div" sx={{ flexGrow: 1, fontWeight: 700 }} variant="h6">
           {brand}
         </Typography>
-        {toolbar}
+        {/* The toolbar holds controls (a sign-in form, the theme), not panels: no card around them and one row,
+            so the fixed bar keeps its height and the 64px spacers below it stay right. */}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 2,
+            "& .MuiPaper-root": { p: 0, bgcolor: "transparent", boxShadow: "none", border: 0, backgroundImage: "none" },
+            "& .MuiStack-root": { flexWrap: "nowrap", alignItems: "center" },
+          }}
+        >
+          {toolbar}
+        </Box>
       </Toolbar>
     </AppBar>
     <Drawer
@@ -296,10 +308,13 @@ const Form: UiKit["Form"] = ({ onSubmit, noValidate, busy, error, actions, child
   </Paper>
 );
 
+/** The fields side by side, each at least 200px wide, then the actions: one row while the width allows. */
 const InlineForm: UiKit["InlineForm"] = ({ children, actions }) => (
   <Paper sx={{ p: 2 }}>
     <Stack direction="row" sx={{ alignItems: "flex-end", flexWrap: "wrap", gap: 2 }}>
-      <Box sx={{ minWidth: 200 }}>{children}</Box>
+      {Children.map(children, (field) => (
+        <Box sx={{ minWidth: 200 }}>{field}</Box>
+      ))}
       {actions}
     </Stack>
   </Paper>

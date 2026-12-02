@@ -359,3 +359,47 @@ test("a computed field has a test that POSTs values Postgres cannot work it out 
     );
   }
 });
+
+test("whileParent leaving out the parent's initial state: children are made under a parent moved into an allowed state", () => {
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "src", "fixtures", "held-parent.spec.json"), "utf8")) as ApiSpec;
+  const text = renderTests(buildApiModel(spec));
+  // in-review is reached through submit (no guard, no effect); closed only through a guarded close, so it is set in the database.
+  has(text, "async function makeClaimIn(state: string): Promise<Row> {", '  if (state === "in-review") {', "/claims/${row.id}/submit");
+  has(text, '  if (state === "closed") {', 'await db.update(schema.claims).set({ status: "closed" }).where(eq(schema.claims.id, row.id));', 'import { eq } from "drizzle-orm";');
+  has(text, 'claimId: (await sharedClaim("in-review")).id', 'claimId: (await sharedClaim("closed")).id');
+  has(block(text, "Assessment: GET /claims/:id/assessments lists the Claim's assessments; an unknown Claim is 404"), 'const parent = await sharedClaim("in-review");');
+  has(block(text, "Verdict: deleting a Claim that still has a Verdict (restrict) is 409"), 'const parent = await sharedClaim("closed");');
+  has(block(text, "Claim: assessmentCount counts its assessments"), 'const parent = await makeClaimIn("in-review");');
+  // The rule's own test still makes a new parent and moves it out of the allowed states.
+  has(block(text, "Assessment: adding one to a Claim that is draft is 409, and nothing is stored"), "const parent = await makeClaim();");
+});
+
+test("whileParent that allows the initial state changes nothing: orders keeps the plain shared parent", () => {
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "targets", "orders", "spec.json"), "utf8")) as ApiSpec;
+  const text = renderTests(buildApiModel(spec));
+  assert.ok(!text.includes("makeOrderIn"), "no moved parent");
+  has(text, "async function sharedOrder(): Promise<Row> {", "orderId: (await sharedOrder()).id");
+});
+
+test("a parent with a beforeCreate hook: a test naming its own parent passes it to input<Child>(), so no second parent is made", () => {
+  // The hook may refuse a second Application of the same Candidate to the same Opening, and the shared parents are the same.
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "src", "fixtures", "hooked-parent.spec.json"), "utf8")) as ApiSpec;
+  const text = renderTests(buildApiModel(spec));
+  has(text, "async function inputInterview(given: Record<string, unknown> = {}): Promise<Record<string, unknown>> {", "applicationId: given.applicationId ?? (await sharedApplication()).id");
+  has(block(text, "Application: interviewCount counts its interviews"), "const parent = await makeApplication();", "const b = await inputInterview({ applicationId: parent.id });");
+  has(block(text, "Interview: GET /applications/:id/interviews lists the Application's interviews; an unknown Application is 404"), "const b = await inputInterview({ applicationId: parent.id });");
+  // Parents with no hook keep the plain body: input, then the ref set on it.
+  has(text, "async function inputApplication(): Promise<Record<string, unknown>> {");
+  has(block(text, "Application: deleting a Candidate that still has a Application (restrict) is 409"), "const b = await inputApplication();", "b.candidateId = parent.id;");
+});
+
+test("a resource with a beforeCreate hook gets new parents in input<Name>(), so a test that makes two rows never makes them under the same parents", () => {
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "src", "fixtures", "hooked-parent.spec.json"), "utf8")) as ApiSpec;
+  spec.webhooks = [{ name: "hr-system", urlEnv: "HR_WEBHOOK_URL", events: ["Application.created"] }];
+  const text = renderTests(buildApiModel(spec));
+  has(text, "candidateId: (await makeCandidate()).id, openingId: (await makeOpening()).id");
+  // The webhook test makes two applications; each now has its own candidate and opening.
+  has(block(text, "Application: Application.created reaches hr-system, signed with WEBHOOK_SECRET; a failed attempt is retried later"), "const row = await makeApplication();", "await makeApplication();");
+  // A resource without the hook keeps the test's shared parent.
+  has(text, "applicationId: given.applicationId ?? (await sharedApplication()).id");
+});

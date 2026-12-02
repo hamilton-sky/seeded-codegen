@@ -5,7 +5,7 @@
 import type { ApiModel } from "../../http/generate";
 import type { Formula } from "../../http/business";
 import { declaresCustom } from "../render-custom";
-import { DATA_EXCEPTION, pathTo, unworkable } from "../render-tests-rules";
+import { DATA_EXCEPTION, givenRef, heldState, heldStates, pathTo, unworkable } from "../render-tests-rules";
 import { columnName, moduleName, pyNum, pyStr, tableVar, testName } from "./names";
 import { HEADER, INT_MAX, INT_MIN } from "./render-pydantic";
 import { pyValue } from "./render-rules";
@@ -160,6 +160,27 @@ function fileTests(model: ApiModel, used: Set<string>, ui: boolean): string[] {
   ];
 }
 
+/** The lines that make the body `b` of a `child` whose ref field `ref` names `value`: render-tests-rules.ts bodyWith. */
+function pyBodyWith(model: ApiModel, child: ModelResource, ref: string, value: string): string[] {
+  const f = child.allFields.find((x) => x.name === ref)!;
+  const cm = moduleName(child);
+  return givenRef(model, f) ? [`b = input_${cm}(client, {${pyStr(ref)}: ${value}})`] : [`b = input_${cm}(client)`, `b${key(ref)} = ${value}`];
+}
+
+/** render-tests.ts freshParent: make_<parent>() for a ref of a resource with a beforeCreate hook, or None for the shared one. */
+function freshParent(model: ApiModel, r: ModelResource, f: ModelField): string | null {
+  const p = model.resources.find((x) => x.name === f.isRef!.resource)!;
+  if (!(r.hooks ?? []).includes("beforeCreate") || p === r || !p.allFields.filter((x) => x.unique).every((x) => holdsTwo(x, p))) return null;
+  const h = heldState(model, f);
+  return h ? `make_${moduleName(p)}_in(client, ${pyStr(h.state)})` : `make_${moduleName(p)}(client)`;
+}
+
+/** shared_<module>(client) for a ref field, with the state its whileParent needs when a new parent would refuse the child. */
+function sharedCall(model: ApiModel, f: ModelResource["allFields"][number]): string {
+  const h = heldState(model, f);
+  return `shared_${moduleName(model.resources.find((p) => p.name === f.isRef!.resource)!)}(client${h ? `, ${pyStr(h.state)}` : ""})`;
+}
+
 /** input_<module>, make_<module> and, for a parent, shared_<module>: render-tests.ts's helpers. */
 function helpers(r: ModelResource, model: ApiModel): string[] {
   const m = moduleName(r);
@@ -168,10 +189,42 @@ function helpers(r: ModelResource, model: ApiModel): string[] {
   const usesN = samples.some(({ value }) => /\bn\b/.test(value.replace(/"(?:[^"\\]|\\.)*"/g, '""')));
   const values = [
     ...samples.map(({ f, value }) => `${pyStr(f.name)}: ${value}`),
-    ...r.allFields.filter((f) => f.isRef).map((f) => `${pyStr(f.name)}: shared_${moduleName(model.resources.find((p) => p.name === f.isRef!.resource)!)}(client)["id"]`),
+    ...r.allFields
+      .filter((f) => f.isRef)
+      .map((f) => `${pyStr(f.name)}: ${givenRef(model, f) ? `given[${pyStr(f.name)}] if ${pyStr(f.name)} in given else ` : ""}${freshParent(model, r, f) ?? sharedCall(model, f)}["id"]`),
   ];
+  const given = r.allFields.some((f) => f.isRef && givenRef(model, f));
   const isParent = model.resources.some((c) => c.allFields.some((f) => f.isRef?.resource === r.name));
-  const shared = isParent
+  const held = heldStates(model, r);
+  const shared = held.size
+    ? [
+        ``,
+        ``,
+        `def make_${m}_in(client: TestClient, state: str) -> Row:`,
+        `    """A ${r.name} moved into \`state\`: a child's whileParent refuses one in its initial ${r.sm!.initial}."""`,
+        `    row = make_${m}(client)`,
+        ...[...held].flatMap(([state, path]) => [
+          `    if state == ${pyStr(state)}:`,
+          ...(path
+            ? path.map((t) => `        assert call(client, "POST", ${pyStr(`/${r.path}/`)} + row["id"] + ${pyStr(`/${t.name}`)}).status == 200, ${pyStr(`${t.name} on the way`)}`)
+            : [
+                `        with test_db[0].transaction() as conn:`,
+                `            conn.execute(sa.update(${tableRef(r)}).where(${col(r, "id")} == row["id"]).values({${pyStr(columnName(r.sm!.field))}: ${pyStr(state)}}))`,
+              ]),
+        ]),
+        `    return row`,
+        ``,
+        ``,
+        `def shared_${m}(client: TestClient, state: str | None = None) -> Row:`,
+        `    """The ${r.name} this test's children refer to, one per state they need: made once per test, so its unique fields never run out of values."""`,
+        `    k = ${pyStr(r.name)} if state is None else ${pyStr(`${r.name}:`)} + state`,
+        `    row = parents.get(k)`,
+        `    if row is None:`,
+        `        row = make_${m}(client) if state is None else make_${m}_in(client, state)`,
+        `        parents[k] = row`,
+        `    return row`,
+      ]
+    : isParent
     ? [
         ``,
         ``,
@@ -187,8 +240,9 @@ function helpers(r: ModelResource, model: ApiModel): string[] {
   return [
     ``,
     ``,
-    `def input_${m}(client: TestClient) -> Row:`,
-    `    """A valid ${r.name} body with values counted per test (see seq); its parents are the test's shared ones."""`,
+    `def input_${m}(client: TestClient${given ? ", given: Row | None = None" : ""}) -> Row:`,
+    `    """A valid ${r.name} body with values counted per test (see seq); ${r.allFields.some((f) => f.isRef && freshParent(model, r, f)) ? "new parents, since its beforeCreate hook may refuse a second row under the same ones" : "its parents are the test's shared ones"}${given ? ", or the ones in \`given\`" : ""}."""`,
+    ...(given ? [`    given = given or {}`] : []),
     `    ${usesN ? "n = " : ""}next_call(${pyStr(r.name)})`,
     `    return {${values.join(", ")}}`,
     ``,
@@ -335,7 +389,7 @@ function refTests(c: ModelResource, model: ApiModel, used: Set<string>): string[
     const p = model.resources.find((x) => x.name === ref.resource)!;
     const P = p.name;
     const pm = moduleName(p);
-    const withParent = [`parent = shared_${pm}(client)`, `b = input_${cm}(client)`, `b${key(f.name)} = parent["id"]`, `child = post(client, ${pyStr(`/${c.path}`)}, b)`];
+    const withParent = [`parent = ${sharedCall(model, f)}`, ...pyBodyWith(model, c, f.name, `parent["id"]`), `child = post(client, ${pyStr(`/${c.path}`)}, b)`];
     const parentAt = `${pyStr(`/${p.path}/`)} + parent["id"]`;
     out.push(
       ...pyTest(`${c.name}: a${/^[aeiou]/.test(f.name) ? "n" : ""} ${f.name} naming a missing ${P} is 400`, ["client"], [
@@ -361,9 +415,9 @@ function refTests(c: ModelResource, model: ApiModel, used: Set<string>): string[
     if (p.operations.includes("delete") && ref.onDelete === "cascade" && (restrictToSame.length === 0 || twoParents))
       out.push(
         ...pyTest(`${c.name}: deleting a${/^[AEIOU]/.test(P) ? "n" : ""} ${P} deletes its ${c.path} (cascade)`, ["client", "db"], [
-          ...withParent.slice(0, 3),
-          ...restrictToSame.map((x) => `b${key(x.name)} = make_${pm}(client)["id"]`),
-          withParent[3]!,
+          ...withParent.slice(0, -1),
+          ...restrictToSame.map((x) => `b${key(x.name)} = ${heldState(model, x) ? `make_${pm}_in(client, ${pyStr(heldState(model, x)!.state)})` : `make_${pm}(client)`}["id"]`),
+          withParent.at(-1)!,
           status(`call(client, "DELETE", ${parentAt})`, 204),
           `with db.transaction() as conn:`,
           `    assert child["id"] not in ${ids(c)}`,
@@ -573,8 +627,7 @@ function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): strin
               `with db.transaction() as conn:`,
               `    conn.execute(sa.update(${tableRef(parent)}).where(${col(parent, "id")} == parent["id"]).values({${pyStr(columnName(parent.sm!.field))}: ${pyStr(blocked.s)}}))`,
             ]),
-        `b = input_${m}(client)`,
-        `b${key(f.name)} = parent["id"]`,
+        ...pyBodyWith(model, r, f.name, `parent["id"]`),
         `with db.transaction() as conn:`,
         `    before = len(conn.execute(sa.select(${tableRef(r)})).all())`,
         `r = call(client, "POST", ${P}, b)`,
@@ -620,9 +673,8 @@ function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): strin
     const child = model.resources.find((x) => x.name === a.child)!;
     if (!r.operations.includes("get")) continue;
     t(`${T}: ${a.name} counts its ${child.path}`, [
-      `parent = make_${m}(client)`,
-      `b = input_${moduleName(child)}(client)`,
-      `b${key(a.ref)} = parent["id"]`,
+      `parent = ${heldState(model, child.allFields.find((x) => x.name === a.ref)!) ? `make_${m}_in(client, ${pyStr(heldState(model, child.allFields.find((x) => x.name === a.ref)!)!.state)})` : `make_${m}(client)`}`,
+      ...pyBodyWith(model, child, a.ref, `parent["id"]`),
       `post(client, ${pyStr(`/${child.path}`)}, b)`,
       `r = call(client, "GET", ${at("parent")})`,
       `assert r.body${key(a.name)} == 1`,
@@ -636,6 +688,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
   const used = new Set<string>();
   const byModule = [...model.resources].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1));
   const dates = model.resources.some((r) => dateFields(r).length > 0);
+  const setsInDb = model.resources.some((r) => [...heldStates(model, r).values()].some((p) => p === null));
   const out: string[] = [
     HEADER,
     ``,
@@ -661,6 +714,9 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `seq: dict[str, int] = {}`,
     `#: Per parent resource, the one row this test's children refer to (see shared_<module>()).`,
     `parents: dict[str, Row] = {}`,
+    ...(setsInDb
+      ? [`#: The test database, for make_<module>_in() when no transition without a guard or an effect reaches the state.`, `test_db: list[Database] = []`]
+      : []),
     ``,
     ``,
     `class Reply(typing.NamedTuple):`,
@@ -674,6 +730,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `def db() -> Iterator[Database]:`,
     `    """One in-memory database, migrated, for the whole file."""`,
     `    database = open_db(None)`,
+    ...(setsInDb ? [`    test_db.append(database)`] : []),
     `    yield database`,
     `    database.close()`,
     ``,

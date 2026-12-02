@@ -1,6 +1,6 @@
 {
   "name": "orders — placing takes stock and totals the order, a short order is refused, cancelling gives stock back",
-  "description": "Written from targets/orders/requests.md only. Add a product with stock, an order and a line in the UI and place the order with its button; over HTTP the stock went down and the total is right, and a second order wanting more than is left is a conflict that changes nothing. Cancel the first order with its button in the UI; over HTTP its stock is back, and the second order now places.",
+  "description": "Written from targets/orders/requests.md only. Add a product with stock, an order and a line in the UI and place the order with its button; over HTTP the stock went down and the total is right, and a second order wanting more than is left is a conflict that changes nothing. Cancel the first order with its button in the UI; over HTTP its stock is back, and the second order now places. The orders list filtered to placed shows Bo's order.",
   "steps": [
     {
       "action": "orders_create",
@@ -292,6 +292,27 @@
       "extra": {
         "path": "stock",
         "equals": 1
+      }
+    },
+    {
+      "action": "orders_open_list",
+      "description": "UI: only the placed orders, filtered by status",
+      "extra": {
+        "resource": "orders",
+        "filters": {
+          "Status": "placed"
+        }
+      }
+    },
+    {
+      "action": "orders_assert_row",
+      "description": "UI: Bo's placed order is listed",
+      "extra": {
+        "resource": "orders",
+        "values": {
+          "Customer": "Bo",
+          "Status": "placed"
+        }
       }
     }
   ]
