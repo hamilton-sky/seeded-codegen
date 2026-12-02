@@ -1,7 +1,7 @@
 # Run the 32 cells within $50 and write REPORT-phase4-run2.md
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 01, 02, 03, 04, 05, 06, 07, 08
 Test first: no
 Level: 3
