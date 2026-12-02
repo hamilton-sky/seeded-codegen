@@ -1,7 +1,7 @@
 # Make the house validators a list, move the UI options to the spec side, and add the house-stack JSON Schema
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01
 Test first: yes
 Level: 2
@@ -91,3 +91,93 @@ prints spec-free-of-web
 - ajv: https://ajv.js.org/options.html (`allowUnionTypes`), https://ajv.js.org/guide/schema-language.html (draft-07)
 
 ## Answer
+
+Work started at `e6572a0180962a0b09eff8bcb1677780787dcddd`. Test-only commit: `5e16d98` (`npm run build` failed there:
+`HOUSE_SPEC_JSON_SCHEMA`, `HOUSE_VALIDATORS`, `RESOURCE_VALIDATORS` and `./ui-options` did not exist).
+
+**Built**
+
+- `src/http/ui-options.ts` (new): `KitId`, `MotionLevel`, `UiOptions`, `KIT_IDS`, `MOTION_LEVELS`, `THEME_IDS` (the
+  five ids, `THEMES`' order), `DEFAULT_UI`, `uiOptions`, `uiOptionErrors(raw)` (today's messages; the theme check is
+  `THEME_IDS.includes` where it was `themeById`).
+- `src/http/validate-fields.ts` (new): `isDateString`, `fieldOptionErrors(resource, spec)` (today's body).
+- `src/http/validate-hooks.ts` (new): `ACTION_NAME` (`^[a-z][a-z0-9-]*$`, used in the message and the schema),
+  `actionExportName`, and `hookAndActionValidator(hookNames)`, which returns the function named
+  `hookAndActionErrors(resource, spec)` (today's loop body, unchanged but for the hook list coming in as an argument).
+- `src/http/validate-checks.ts` (new): `CHECK_NAME`, `MAX_CHECK_STEPS`, `STEP_KEYS`, `checkErrors(spec)` (reads
+  `spec.checks`; today's messages).
+- `src/http/house-schema.ts` (new): `houseSpecJsonSchema(apiSchema, hookNames)`: a `structuredClone` of the v2 schema
+  plus field `format`/`values`, resource `hooks`/`actions`, `BUSINESS_JSON_SCHEMA`'s four parts (cloned too), `checks`
+  from `CHECK_NAME`/`MAX_CHECK_STEPS`/`STEP_KEYS`, and `ui` as `{ kit, theme, motion }` enums with
+  `additionalProperties: false`.
+- `src/http/spec.ts`: imports nothing from `src/web/`; `HOUSE_SPEC_JSON_SCHEMA = houseSpecJsonSchema(API_SPEC_JSON_SCHEMA,
+  HOOK_NAMES)`; `RESOURCE_VALIDATORS = [fieldOptionErrors, hookAndActionValidator(HOOK_NAMES)]`; `resourceOptionErrors`;
+  `HOUSE_VALIDATORS = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, <uiOptionErrors of spec.ui>]`;
+  `validateHouseSpec` is their `flatMap`; re-exports `actionExportName` and `isDateString`. The type section the trial
+  prompt reads (`export type FieldType` up to `const fieldSchema`) is byte-identical, `HOOK_NAMES` included.
+- `src/web/kits.ts`: imports the UI options from `../http/ui-options` and re-exports all nine names.
+  `src/web/themes.ts`: `THEME_IDS` is re-exported from the spec side instead of derived from `THEMES`.
+- `package.json` / `package-lock.json`: `ajv` `^8.20.0` in `devDependencies` only. `npm install` rewrote the one-line
+  `scripts` object over ten lines; I restored the original line, so the `package.json` diff is the one
+  `devDependencies` line.
+- Tests (new): `src/http/validators.test.ts`, `house-schema.test.ts`, `ui-options.test.ts`, `layering.test.ts`.
+
+**Proof**
+
+- Test command `# fail 0`, no existing test file changed: the whole command is left to the conductor's gate. I ran the
+  tests of every module I changed: `rm -rf dist && npm run build --silent && node --test "dist/http/**/*.test.js"
+  "dist/web/**/*.test.js" "dist/backend/**/*.test.js" "dist/shared/**/*.test.js" "dist/model/**/*.test.js"
+  dist/render-golden.test.js dist/phase4-seeded.test.js` -> `# tests 677`, `# pass 677`, `# fail 0`. `git status` shows
+  no existing `*.test.ts` changed.
+- `npm run build --silent && node trial/compare-generated.mjs` -> `compare: 103 of 103 cases identical (187 trees)`,
+  exit 0.
+- `node --test dist/http/house-schema.test.js dist/http/validators.test.js dist/http/ui-options.test.js
+  dist/http/layering.test.js` -> `# tests 14`, `# pass 14`, `# fail 0`.
+- `sh -c 'grep -nE "from \"\.\./web/" src/http/spec.ts || echo spec-free-of-web'` -> `spec-free-of-web`.
+- `ajv` devDependency: `git diff package.json` is the one line
+  `"devDependencies": { "@types/node": "^24.0.0", "ajv": "^8.20.0", "typescript": "^5.9.0" }`; `npm ls ajv` ->
+  `ajv@8.20.0`.
+- Acceptance (the ticket's line, stories 6 and 7): `# tests 8`, `# pass 8`, `# fail 0`. The two 05 rows of
+  `edge_cases.test.mjs` (`--test-name-pattern="ui.theme|field-option"`): `# pass 2`, `# fail 0`.
+- `HOUSE_SPEC_JSON_SCHEMA` without `ui` equals what `trial/phase4/run-seeded.mjs`'s `specSchema()` builds today: I
+  evaluated that function's own source against this `dist/` in a scratch script: `isDeepStrictEqual` true and the
+  same `JSON.stringify` text, key order included.
+
+**Decisions**
+
+- **No import cycles, so `HOOK_NAMES` and `API_SPEC_JSON_SCHEMA` are passed in.** My first version had
+  `validate-hooks.ts` and `house-schema.ts` import them from `spec.ts`, which imports both files back.
+  `src/backend/targets.test.ts` ("the CommonJS import graph ... has no cycle", ticket 03) failed on it, and spec.md's
+  "Import cycles" decision rules cycles out. Both declarations have to stay in `spec.ts`: the ticket says so, and the
+  trial prompt's type section (`specTypes()`) contains the `HOOK_NAMES` line and ends at `const fieldSchema`, which
+  `API_SPEC_JSON_SCHEMA` uses. So `spec.ts` hands them in: `hookAndActionValidator(HOOK_NAMES)` returns
+  `hookAndActionErrors`, and `houseSpecJsonSchema(API_SPEC_JSON_SCHEMA, HOOK_NAMES)` builds the schema. The cost is that
+  `house-schema.ts` exports the builder and `spec.ts` holds the `HOUSE_SPEC_JSON_SCHEMA` constant. The ticket said the
+  constant lives in house-schema.ts and spec.ts re-exports it; every caller and test reads it from `spec.js`, as
+  spec.md § Interfaces names it.
+- **`uiOptionErrors` has two forms.** `ui-options.ts`'s `uiOptionErrors(raw)` keeps today's signature: `themes.test.ts`
+  (through `kits`) and the acceptance tests call it with the `ui` value. A `HOUSE_VALIDATORS` entry takes the spec, so
+  that entry is a one-line adapter that reads `spec.ui`, with its `name` set to `"uiOptionErrors"`
+  (`Object.defineProperty`). `checkErrors` was never exported, so it takes the spec directly.
+- The action-name pattern is `ACTION_NAME` in `validate-hooks.ts`. Its `.source` is the literal the message printed
+  before, so the message bytes are the same.
+- `themes.ts` re-exports `THEME_IDS` rather than keeping a second, derived array under the same name.
+  `ui-options.test.ts` checks that the two are the same value and equal to `THEMES`' ids.
+- `layering.test.ts` goes past the ticket's import check. It also loads each spec-side module first in a fresh `node`,
+  so a module read too early would show up, and it checks that no module `spec.ts` imports requires `./spec`.
+
+**Shortcuts taken**
+
+- The house schema's field `values` limits (1 to 50) and `format` enum are literals in `house-schema.ts`, as in
+  `specSchema()`. `validate-fields.ts` has the same limits inline in its messages. The ticket did not list them among
+  the shared declarations. If they ever change, export them from `validate-fields.ts` as I did for the checks.
+
+**For later tickets**
+
+- After the test-only commit I changed one of my own new test files, `layering.test.ts`: the expected exports for
+  `validate-hooks.js` and `house-schema.js` (builder rather than constant), plus the no-require-back check.
+- Ticket 06's module map should list `src/http/ui-options.ts`, `validate-fields.ts`, `validate-hooks.ts`,
+  `validate-checks.ts` and `house-schema.ts`, and say that `src/web/kits.ts` and `themes.ts` re-export the UI options
+  from the spec side.
+- The open question about `trial/phase4/run-seeded.mjs` can now use `require(dist/http/spec.js).HOUSE_SPEC_JSON_SCHEMA`
+  directly: it is that function's output plus `ui`.

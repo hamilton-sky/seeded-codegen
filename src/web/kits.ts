@@ -4,39 +4,14 @@
 // the motion level are kit-neutral: theme.ts and theme.css below carry them, and each kit maps them onto its styling.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { type KitId, type UiOptions } from "../http/ui-options";
 import { repoAsset } from "../shared/assets";
 import { UI_KIT_NOTICE as HEADER } from "../shared/headers";
-import { THEMES, themeById, type Theme, type ThemeColors } from "./themes";
+import { themeById, type Theme, type ThemeColors } from "./themes";
 import { PFU_TARBALL_NAME } from "./vendor";
 
-export type KitId = "panel-frame-ui" | "shadcn" | "mui";
-export type MotionLevel = "none" | "subtle" | "full";
-
-/** What a spec's `ui` asks for, every part filled in. */
-export type UiOptions = { kit: KitId; theme: string; motion: MotionLevel };
-
-export const KIT_IDS: readonly KitId[] = ["panel-frame-ui", "shadcn", "mui"];
-export const MOTION_LEVELS: readonly MotionLevel[] = ["none", "subtle", "full"];
-export const DEFAULT_UI: UiOptions = { kit: "panel-frame-ui", theme: "default", motion: "subtle" };
-
-/** The spec's `ui` (any part may be left out) with the defaults filled in. */
-export function uiOptions(ui: Partial<UiOptions> | undefined): UiOptions {
-  return { ...DEFAULT_UI, ...(ui ?? {}) };
-}
-
-/** Why a spec's `ui` is not usable, as messages (none when it is). */
-export function uiOptionErrors(raw: unknown): string[] {
-  if (raw === undefined) return [];
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return [`ui must be an object { kit?, theme?, motion? }.`];
-  const errors: string[] = [];
-  const ui = raw as Record<string, unknown>;
-  for (const key of Object.keys(ui)) if (!["kit", "theme", "motion"].includes(key)) errors.push(`ui.${key} is not a ui option (kit, theme, motion).`);
-  if (ui.kit !== undefined && !KIT_IDS.includes(ui.kit as KitId)) errors.push(`ui.kit must be one of ${KIT_IDS.join(", ")}.`);
-  if (ui.theme !== undefined && (typeof ui.theme !== "string" || themeById(ui.theme) === undefined))
-    errors.push(`ui.theme must be one of ${THEMES.map((t) => t.id).join(", ")}.`);
-  if (ui.motion !== undefined && !MOTION_LEVELS.includes(ui.motion as MotionLevel)) errors.push(`ui.motion must be one of ${MOTION_LEVELS.join(", ")}.`);
-  return errors;
-}
+// The UI options are declared on the spec side (src/http/ui-options.ts); callers keep importing them from here.
+export { DEFAULT_UI, KIT_IDS, type KitId, MOTION_LEVELS, type MotionLevel, THEME_IDS, type UiOptions, uiOptionErrors, uiOptions } from "../http/ui-options";
 
 type Kit = {
   dependencies: Record<string, string>;

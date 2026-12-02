@@ -57,6 +57,7 @@ CI is green on the PR.
   `src/backend/python/target.ts`; tests keep their import paths.
 - 01 — `trial/compare-generated.mjs` (103 cases, 187 trees, ~15 s; base = the later of the merge-bases with `main` and `origin/main`); model in `src/model/api-model.ts` (no `store`), names/constants/headers/assets in `src/shared/`; `generate.ts`, `backend/names.ts`, `business.ts`, `python/render-pydantic.ts` re-export for old callers.
 - 03 — `BackendTarget` + registry (`src/backend/target.ts`, `targets.ts`, `typescript-target.ts`, `python/target.ts`), `specFeatures` in `src/model/features.ts` checked by `capabilityErrors` in `validate`; `build.ts` is a thin CLI over `pipeline.ts` steps returning `Step<T>`; layout/regen take `targets = TARGETS`; Python's capability declaration is `PYTHON_CAPABILITIES` in `python/render.ts` (keeps the graph acyclic).
+- 05 — `HOUSE_VALIDATORS`/`RESOURCE_VALIDATORS` in `spec.ts` over `validate-fields.ts`, `validate-hooks.ts` (`hookAndActionValidator(HOOK_NAMES)`), `validate-checks.ts`, `ui-options.ts` (`kits.ts`/`themes.ts` re-export); `spec.ts` builds `HOUSE_SPEC_JSON_SCHEMA` with `house-schema.ts`'s `houseSpecJsonSchema(API_SPEC_JSON_SCHEMA, HOOK_NAMES)`. The declarations are passed in because an import would close a cycle; `ajv` is a devDependency.
 
 ## Open questions
 

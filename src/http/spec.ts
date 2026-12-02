@@ -1,6 +1,10 @@
 // v2 spec: an HTTP CRUD API. As in v1, the AI model only fills in this object; it never writes code.
-import { uiOptionErrors } from "../web/kits";
-import { businessErrors, exportName } from "./business";
+import { businessErrors } from "./business";
+import { houseSpecJsonSchema } from "./house-schema";
+import { uiOptionErrors } from "./ui-options";
+import { checkErrors } from "./validate-checks";
+import { fieldOptionErrors } from "./validate-fields";
+import { hookAndActionValidator } from "./validate-hooks";
 
 export type FieldType = "string" | "number" | "integer" | "boolean";
 export type Operation = "create" | "list" | "get" | "replace" | "update" | "delete";
@@ -343,178 +347,39 @@ export function validateApiSpec(spec: ApiSpec): string[] {
   return errors;
 }
 
-/** The custom file's export for an action: its name in camel case, `mark-done` -> `markDone`; `delete` -> `deleteAction`. */
-export const actionExportName = (name: string): string => exportName(name, "Action");
+/** JSON Schema of a house-stack spec: API_SPEC_JSON_SCHEMA plus the house stack's additions (src/http/house-schema.ts). */
+export const HOUSE_SPEC_JSON_SCHEMA = houseSpecJsonSchema(API_SPEC_JSON_SCHEMA, HOOK_NAMES);
 
-/** A calendar date written YYYY-MM-DD (2031-02-30 is not one): the pattern, then the same day read back in UTC. */
-export function isDateString(value: unknown): boolean {
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(Date.parse(value) || 0).toISOString().slice(0, 10) === value;
+// Moved beside the validators that use them; callers keep importing them from here.
+export { actionExportName } from "./validate-hooks";
+export { isDateString } from "./validate-fields";
+
+/** The checks each resource gets, in turn: its field options, then its hooks and actions. */
+export const RESOURCE_VALIDATORS: readonly ((resource: Resource, spec: ApiSpec) => string[])[] = [fieldOptionErrors, hookAndActionValidator(HOOK_NAMES)];
+
+/** RESOURCE_VALIDATORS for each resource in turn, so each resource's messages stay together. */
+function resourceOptionErrors(spec: ApiSpec): string[] {
+  return spec.resources.flatMap((r) => RESOURCE_VALIDATORS.flatMap((validate) => validate(r, spec)));
 }
 
-/**
- * The house stack's field options, `format: "date"` and `values` (spec.md § Interfaces). Tolerates any shape (a
- * message, never a crash); a format on a non-string field is validateApiSpec's message, not repeated here.
- */
-function fieldOptionErrors(r: Resource): string[] {
-  const errors: string[] = [];
-  for (const f of r.fields) {
-    const at = `${r.name}.${f.name}`;
-    const raw = f as unknown as { format?: unknown; values?: unknown };
-    if (raw.format !== undefined && raw.format !== "email" && raw.format !== "date" && f.type === "string") {
-      errors.push(`${at}: format must be "email" or "date"; got ${JSON.stringify(raw.format)}.`);
-    }
-    if (f.type === "string" && raw.format === "date" && typeof f.default === "string" && !isDateString(f.default)) {
-      errors.push(`${at}: default must be a date written YYYY-MM-DD; got ${JSON.stringify(f.default)}.`);
-    }
-    if (raw.values === undefined) continue;
-    if (f.type !== "string") {
-      errors.push(`${at}: values only apply to string fields.`);
-      continue;
-    }
-    if (raw.format !== undefined) {
-      errors.push(`${at}: use either format or values, not both.`);
-      continue;
-    }
-    if (!Array.isArray(raw.values) || raw.values.length < 1 || raw.values.length > 50) {
-      errors.push(`${at}: values must be an array of 1 to 50 distinct, non-blank strings.`);
-      continue;
-    }
-    const seen = new Set<string>();
-    const before = errors.length;
-    raw.values.forEach((v: unknown, i: number) => {
-      if (typeof v !== "string") errors.push(`${at}: values[${i}] must be a string; got ${JSON.stringify(v)}.`);
-      else if (!v.trim()) errors.push(`${at}: values[${i}] is blank.`);
-      else if (v.trim().replace(/\s+/g, " ") !== v) errors.push(`${at}: values[${i}] ${JSON.stringify(v)} has leading, trailing or repeated whitespace.`);
-      else if (seen.has(v)) errors.push(`${at}: values[${i}] ${JSON.stringify(v)} is listed twice.`);
-      else seen.add(v);
-    });
-    if (errors.length > before) continue;
-    if (typeof f.default === "string" && !seen.has(f.default)) {
-      errors.push(`${at}: default ${JSON.stringify(f.default)} is not one of the values: ${[...seen].join(", ")}.`);
-    }
-    if (f.unique && seen.size < 2) errors.push(`${at}: a unique field with values needs at least two values; it has one.`);
-  }
-  return errors;
-}
+/** The list's entry for `ui`: uiOptionErrors (src/http/ui-options.ts) reads the `ui` value, this reads it off the spec. */
+const specUiOptionErrors = Object.defineProperty(
+  (spec: ApiSpec): string[] => uiOptionErrors((spec as unknown as { ui?: unknown }).ui),
+  "name",
+  { value: "uiOptionErrors" },
+);
+
+/** The house stack's validators, in the order validateHouseSpec reports their messages. A spec feature adds one. */
+export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors];
 
 /**
  * validateApiSpec plus the house stack's checks of `hooks`, `actions`, `checks` and the field options (`format: "date"`,
- * `values`), which validateApiSpec ignores. Called only by src/backend/build.ts, so the v2 generator and the seeded
- * trial behave as before. Messages are written for the model to read and fix. Tolerates hooks/actions of the wrong
- * shape (a message, never a crash).
+ * `values`), which validateApiSpec ignores: HOUSE_VALIDATORS' messages, in order. Called only by src/backend/build.ts,
+ * so the v2 generator and the seeded trial behave as before. Messages are written for the model to read and fix.
+ * Tolerates hooks/actions of the wrong shape (a message, never a crash).
  */
 export function validateHouseSpec(spec: ApiSpec): string[] {
-  const errors = validateApiSpec(spec);
-  errors.push(...businessErrors(spec));
-  for (const r of spec.resources) {
-    errors.push(...fieldOptionErrors(r));
-    const raw = r as unknown as { hooks?: unknown; actions?: unknown };
-    const hooks: unknown[] = raw.hooks === undefined ? [] : Array.isArray(raw.hooks) ? raw.hooks : (errors.push(`${r.name}: hooks must be an array of hook names.`), []);
-    const actions: unknown[] = raw.actions === undefined ? [] : Array.isArray(raw.actions) ? raw.actions : (errors.push(`${r.name}: actions must be an array of { name, label? }.`), []);
-
-    const seenHooks = new Set<string>();
-    const canUpdate = r.operations.includes("update") || r.operations.includes("replace") || r.counters.length > 0;
-    for (const h of hooks) {
-      if (typeof h !== "string" || !(HOOK_NAMES as readonly string[]).includes(h)) {
-        errors.push(`${r.name}: hook ${JSON.stringify(h)} is not a hook. Hooks: ${HOOK_NAMES.join(", ")}.`);
-        continue;
-      }
-      if (seenHooks.has(h)) {
-        errors.push(`${r.name}: hook "${h}" is listed twice.`);
-        continue;
-      }
-      seenHooks.add(h);
-      if ((h === "beforeUpdate" || h === "afterUpdate") && !canUpdate)
-        errors.push(`${r.name}: hook "${h}" would never run: the resource has no "update" or "replace" operation and no counter.`);
-      if (h === "beforeDelete" && !r.operations.includes("delete")) errors.push(`${r.name}: hook "${h}" would never run: the resource has no "delete" operation.`);
-    }
-
-    // The routes an action's POST /<path>/:id/<name> must not shadow.
-    const routes = new Map<string, string>();
-    for (const c of r.counters) routes.set(c.action, `the counter route POST /${r.path}/:id/${c.action}`);
-    for (const child of spec.resources)
-      for (const ref of child.refs) if (ref.resource === r.name && ref.nestedList) routes.set(child.path, `the nested list route GET /${r.path}/:id/${child.path}`);
-    const names = new Set<string>();
-    const exportNames = new Map<string, string>();
-    actions.forEach((a, i) => {
-      if (typeof a !== "object" || a === null || Array.isArray(a) || typeof (a as { name?: unknown }).name !== "string") {
-        errors.push(`${r.name}: actions[${i}] must be an object with a string "name" (and an optional string "label").`);
-        return;
-      }
-      const { name, label } = a as { name: string; label?: unknown };
-      if (label !== undefined && typeof label !== "string") errors.push(`${r.name}: action "${name}": label must be a string.`);
-      if (!/^[a-z][a-z0-9-]*$/.test(name)) {
-        errors.push(`${r.name}: action name ${JSON.stringify(name)} must match ^[a-z][a-z0-9-]*$ (lower-case letters, digits and dashes, starting with a letter).`);
-        return;
-      }
-      if (names.has(name)) {
-        errors.push(`${r.name}: action "${name}" is declared twice.`);
-        return;
-      }
-      names.add(name);
-      const route = routes.get(name);
-      if (route) errors.push(`${r.name}: action "${name}" clashes with ${route}; rename the action.`);
-      const exported = actionExportName(name);
-      if (!/^[a-z][A-Za-z0-9]*$/.test(exported)) {
-        errors.push(`${r.name}: action name ${JSON.stringify(name)} has no function name: use single dashes between words and no dash at the end.`);
-        return;
-      }
-      const other = exportNames.get(exported);
-      if (other !== undefined) errors.push(`${r.name}: actions "${other}" and "${name}" would both be exported as ${exported}; rename one.`);
-      else exportNames.set(exported, name);
-    });
-  }
-  errors.push(...checkErrors((spec as unknown as { checks?: unknown }).checks));
-  errors.push(...uiOptionErrors((spec as unknown as { ui?: unknown }).ui));
-  return errors;
-}
-
-const CHECK_NAME = /^[a-z][a-z0-9_]{0,40}$/;
-const STEP_KEYS = new Set(["action", "description", "extra"]);
-const isPlainObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-
-/**
- * The shape of `checks` (a check's `name` becomes a file name in the app). Whether each step's block and params exist
- * is the stepper's to say: src/backend/build.ts validates them with it. Tolerates any shape (a message, never a crash).
- */
-function checkErrors(raw: unknown): string[] {
-  if (raw === undefined) return [];
-  if (!Array.isArray(raw)) return [`checks must be an array of { name, description, steps }.`];
-  const errors: string[] = [];
-  const seen = new Map<string, number>();
-  raw.forEach((c: unknown, i: number) => {
-    if (!isPlainObject(c)) {
-      errors.push(`checks[${i}] must be an object with name, description and steps.`);
-      return;
-    }
-    const { name, description, steps } = c;
-    let at = `checks[${i}]`;
-    if (typeof name !== "string" || !CHECK_NAME.test(name)) errors.push(`checks[${i}]: name must match ${CHECK_NAME.source}`);
-    else {
-      at = `checks[${i}] "${name}"`;
-      const first = seen.get(name);
-      if (first !== undefined) errors.push(`checks[${i}]: name "${name}" is already used by checks[${first}]; check names must be unique.`);
-      else seen.set(name, i);
-    }
-    if (typeof description !== "string" || !description.trim()) errors.push(`${at}: description must be a non-empty string.`);
-    if (!Array.isArray(steps) || steps.length < 1 || steps.length > 50) {
-      errors.push(`${at}: steps must be an array of 1 to 50 steps.`);
-      return;
-    }
-    steps.forEach((s: unknown, j: number) => {
-      if (!isPlainObject(s)) {
-        errors.push(`${at}: steps[${j}] must be an object with a string action and description, and an optional object extra.`);
-        return;
-      }
-      if (typeof s.action !== "string") errors.push(`${at}: steps[${j}].action must be a string, the name of a block in the stepper book.`);
-      if (typeof s.description !== "string") errors.push(`${at}: steps[${j}].description must be a string.`);
-      if (s.extra !== undefined && !isPlainObject(s.extra)) errors.push(`${at}: steps[${j}].extra must be an object of the block's params.`);
-      for (const key of Object.keys(s)) {
-        if (!STEP_KEYS.has(key)) errors.push(`${at}: steps[${j}] has the key "${key}"; a step has only action, description and extra.`);
-      }
-    });
-  });
-  return errors;
+  return HOUSE_VALIDATORS.flatMap((validate) => validate(spec));
 }
 
 /** validateHouseSpec assumes the schema's shape; check the parts it walks so a wrong shape is a message, not a crash. */

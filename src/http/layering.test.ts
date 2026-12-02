@@ -37,10 +37,10 @@ test("each spec-side module loads on its own, with its exports defined", () => {
   const expected: Record<string, string[]> = {
     "spec.js": ["HOUSE_VALIDATORS", "RESOURCE_VALIDATORS", "HOUSE_SPEC_JSON_SCHEMA", "API_SPEC_JSON_SCHEMA", "HOOK_NAMES", "isDateString", "actionExportName"],
     "validate-fields.js": ["fieldOptionErrors", "isDateString"],
-    "validate-hooks.js": ["hookAndActionErrors", "actionExportName"],
+    "validate-hooks.js": ["hookAndActionValidator", "actionExportName", "ACTION_NAME"],
     "validate-checks.js": ["checkErrors"],
     "ui-options.js": ["KIT_IDS", "MOTION_LEVELS", "THEME_IDS", "DEFAULT_UI", "uiOptions", "uiOptionErrors"],
-    "house-schema.js": ["HOUSE_SPEC_JSON_SCHEMA"],
+    "house-schema.js": ["houseSpecJsonSchema"],
   };
   for (const [file, names] of Object.entries(expected)) {
     // A fresh process per module, so each is the first one loaded: a cycle read too early shows as undefined or a throw.
@@ -52,5 +52,12 @@ test("each spec-side module loads on its own, with its exports defined", () => {
     const r = spawnSync(process.execPath, ["-e", script], { encoding: "utf8", env });
     assert.equal(r.status, 0, `${file} loads first: ${r.stderr}`);
     assert.deepEqual(JSON.parse(r.stdout), { missing: [], lists: 0, schema: "object" }, file);
+  }
+});
+
+test("the modules spec.ts imports do not import spec.ts back at run time (the import graph stays acyclic)", () => {
+  for (const file of SPEC_SIDE.filter((f) => f !== "spec.ts")) {
+    const js = readFileSync(join(distHttp, file.replace(/\.ts$/, ".js")), "utf8");
+    assert.deepEqual(specifiers(js).filter((s) => s === "./spec"), [], `${file} requires ./spec`);
   }
 });
