@@ -72,3 +72,4 @@ CI is green on the PR.
 - For the docs step after this merges (not here): `docs/architecture.md`'s stage table under "The pipeline", its
   mermaid diagram and its Python backend section still describe `build.ts` as one script. Ticket 06 updates only
   the module map, as the brief allows.
+- 04 — `WebHost`/`UiPackages` in `src/web/host.ts`, `uiPackages` in `src/web/packages.ts`, `renderUi` in `src/web/render.ts`; hosts `TYPESCRIPT_WEB_HOST` (`backend/typescript-web-host.ts`) and `PYTHON_WEB_HOST` (`pythonWebHost({ package, pyproject })` in `backend/python/web-host.ts`, built in `python/render.ts`); `renderWeb` = `renderUi` + the TypeScript host (07's A, the one `src/web/`→`src/backend/` import); `compose` returns only the host's files.

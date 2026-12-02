@@ -217,6 +217,20 @@ test("--ui with a target that has no webHost fails validate with exit 2 and one 
   for (const t of TARGETS) assert.equal(validate(spec, { ...args, ui: "app", target: t }).ok, true, t.id);
 });
 
+test("a web host refuses to write over one of renderUi's files, and the Python app refuses a UI file it already has", () => {
+  const model = buildApiModel({ resources: [{ name: "Note", path: "notes", fields: [{ name: "title", type: "string" }], refs: [], filters: [], counters: [], operations: ["create", "list"] }] } as unknown as ApiSpec);
+  const packages = { dependencies: {}, devDependencies: {}, scripts: { build: "vite build" } };
+  const ui = (path: string) => ({ name: "app", files: new Map([[path, "x"]]), packages });
+  assert.throws(() => TYPESCRIPT_TARGET.webHost!.compose(model, ui("src/server/web.ts")), /web-runtime\/server\/web\.ts would overwrite the generated src\/server\/web\.ts/);
+  assert.throws(() => TYPESCRIPT_TARGET.webHost!.compose(model, ui("test/web-serve.test.ts")), /would overwrite the generated test\/web-serve\.test\.ts/);
+  assert.throws(() => PYTHON_TARGET.webHost!.compose(model, ui("server/web.py")), /python-runtime\/optional\/web\.py would overwrite the generated server\/web\.py/);
+  assert.throws(() => PYTHON_TARGET.webHost!.compose(model, ui("src/db/columns.ts")), /would overwrite the generated src\/db\/columns\.ts/);
+  assert.equal(TYPESCRIPT_TARGET.webHost!.compose(model, ui("src/web/x.tsx")).size, 6);
+  const py = PYTHON_TARGET.webHost!.compose(model, ui("src/web/x.tsx"));
+  assert.deepEqual([...py.keys()], ["package.json", "pyproject.toml", "server/web.py", "tests/test_web.py", "src/shared/note.ts", "src/db/note-schema.ts", "src/db/columns.ts"]);
+  assert.deepEqual(JSON.parse(py.get("package.json")!).scripts, { start: ".venv/bin/python -m server.main", build: "vite build" });
+});
+
 /** The relative require() targets of a compiled module, as absolute .js paths. */
 function requires(file: string): string[] {
   const text = readFileSync(file, "utf8");

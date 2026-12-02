@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type BackendTarget, type GateContext, gateFailure, gateStep } from "../target";
-import { PYTHON_CAPABILITIES, renderPythonBackend } from "./render";
+import { PYTHON_CAPABILITIES, PYTHON_WEB_HOST, renderPythonBackend } from "./render";
 import { renderPythonCustomStubs } from "./render-custom";
 
 const isCustomFile = (path: string): boolean => path.endsWith("_custom.py");
@@ -110,4 +110,5 @@ export const PYTHON_TARGET: BackendTarget = {
     suffixes: [".pyc"],
   },
   gate,
+  webHost: PYTHON_WEB_HOST,
 };

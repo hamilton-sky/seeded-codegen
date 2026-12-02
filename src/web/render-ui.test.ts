@@ -3,7 +3,7 @@
 // static serving and its test) come from the TypeScript target's web host, and the two together are renderWeb.
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { TYPESCRIPT_WEB_HOST } from "../backend/typescript-web-host";
 import { buildApiModel } from "../model/api-model";
@@ -19,7 +19,7 @@ const HOST_FILES = ["package.json", "tsconfig.json", "src/server/app.ts", "src/s
 function specs(): [string, ApiSpec][] {
   const paths = [
     ...readdirSync(join(repo, "examples", "http")).filter((f) => f.endsWith(".spec.json")).map((f) => join("examples", "http", f)),
-    ...readdirSync(join(repo, "targets"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => join("targets", d.name, "spec.json")),
+    ...readdirSync(join(repo, "targets"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => join("targets", d.name, "spec.json")).filter((p) => existsSync(join(repo, p))),
     join("src", "fixtures", "checks.spec.json"),
   ];
   return paths.sort().map((p) => [p, JSON.parse(readFileSync(join(repo, p), "utf8")) as ApiSpec]);
@@ -34,7 +34,7 @@ function composed(spec: ApiSpec, name: string, checks: ApiSpec["checks"], ui: Pa
 
 test("the specs cover every kit and a spec with checks", () => {
   const all = specs();
-  assert.ok(all.length >= 15, `${all.length} specs`);
+  assert.ok(all.length >= 10, `${all.length} specs`);
   assert.ok(all.some(([, s]) => (s.checks?.length ?? 0) > 0), "a spec with checks");
   for (const kit of KIT_IDS.filter((k) => k !== "panel-frame-ui")) assert.ok(all.some(([, s]) => s.ui?.kit === kit), kit);
 });

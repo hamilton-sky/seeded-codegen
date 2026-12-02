@@ -1,12 +1,15 @@
-// The TypeScript backend as a target: Express + Drizzle + zod (render.ts), with --ui the UI merged over it
-// (src/web/render.ts renderWeb), *.custom.ts custom files and the npm / drizzle-kit / tsc / node --test gate.
+// The TypeScript backend as a target: Express + Drizzle + zod (render.ts), with --ui the UI's files (src/web/render.ts
+// renderUi) and its web host's (typescript-web-host.ts) merged over it, *.custom.ts custom files and the npm /
+// drizzle-kit / tsc / node --test gate.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SPEC_FEATURES } from "../model/features";
-import { renderWeb } from "../web/render";
+import { uiPackages } from "../web/packages";
+import { renderUi } from "../web/render";
 import { renderBackend } from "./render";
 import { customExportProblems, renderCustomStubs } from "./render-custom";
 import { type BackendTarget, type GateContext, gateFailure, gateStep } from "./target";
+import { TYPESCRIPT_WEB_HOST } from "./typescript-web-host";
 
 /**
  * The gate (spec.md § Story 4 keeps today's steps and order): a custom file exporting a function the spec never calls
@@ -58,7 +61,10 @@ export const TYPESCRIPT_TARGET: BackendTarget = {
   supports: new Set(SPEC_FEATURES),
   render(model, { ui, checks, uiOptions }) {
     const files = renderBackend(model);
-    if (ui !== undefined) for (const [path, text] of renderWeb(model, ui, checks, uiOptions)) files.set(path, text);
+    if (ui === undefined) return files;
+    const web = renderUi(model, ui, checks, uiOptions);
+    for (const [path, text] of web) files.set(path, text);
+    for (const [path, text] of TYPESCRIPT_WEB_HOST.compose(model, { name: ui, files: web, packages: uiPackages(uiOptions) })) files.set(path, text);
     return files;
   },
   stubs: (model) => renderCustomStubs(model),
@@ -68,4 +74,5 @@ export const TYPESCRIPT_TARGET: BackendTarget = {
   customDirs: ["src/server"],
   ignored: { dirs: ["node_modules", "dist", "drizzle", ".git"], paths: [], files: ["package-lock.json"], anyDepthDirs: [], suffixes: [".tsbuildinfo"] },
   gate,
+  webHost: TYPESCRIPT_WEB_HOST,
 };

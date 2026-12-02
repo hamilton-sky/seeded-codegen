@@ -1,30 +1,34 @@
-// renderWeb(model, name): the files a `--ui <name>` app adds to, or replaces in, renderBackend(model): the UI build
-// (package.json, both tsconfigs, vite.config.ts), the app shell (src/web/index.html, src/web/main.tsx), one page
-// file per resource and src/web/routes.tsx, ui-pages.json, app.ts and the app test in their `ui` variants, the web
-// runtime (web-runtime/, copied as is), the component test and the stepper site (stepper-site/, render-stepper.ts).
+// renderUi(model, name): the UI's own files, from the model and the UI options alone: the web build
+// (tsconfig.web.json, vite.config.ts), the app shell (src/web/index.html, src/web/main.tsx), one page file per
+// resource and src/web/routes.tsx, ui-pages.json, the web runtime (web-runtime/, copied as is), the kit and theme, the
+// component test and the stepper site (stepper-site/, render-stepper.ts). How a backend serves them is its target's
+// WebHost (host.ts). renderWeb(model, name) is renderUi composed with the TypeScript backend's host, kept for its
+// callers: the files a TypeScript `--ui <name>` app adds to, or replaces in, renderBackend(model).
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiModel } from "../model/api-model";
 import type { Check } from "../http/spec";
-import { PACKAGE, TSCONFIG } from "../backend/render";
-import { renderApp } from "../backend/render-express";
-import { renderTests } from "../backend/render-tests";
+import { TYPESCRIPT_WEB_HOST } from "../backend/typescript-web-host";
 import { repoAsset } from "../shared/assets";
 import { TS_WEB_HEADER as HEADER } from "../shared/headers";
 import { kebab } from "../shared/naming";
 import { RESERVED_PAGE_FILES, renderResourcePage, renderRoutes, titleOf } from "./render-pages";
 import { renderStepperSite } from "./render-stepper";
 import { uiPages } from "./samples";
-import { KITS, kitFiles, themeTs, themeCss, uiOptions, viteConfig, type UiOptions } from "./kits";
+import { kitFiles, themeTs, themeCss, uiOptions, viteConfig, type UiOptions } from "./kits";
+import { uiPackages } from "./packages";
 import { themeById } from "./themes";
 
-/** The hand-written web runtime, copied as is: web-runtime/<folder>/ to the app's folder beside it here. */
+/**
+ * The hand-written web runtime, copied as is: web-runtime/<folder>/ to the app's folder beside it here. web-runtime/server/
+ * and test/web-serve.test.ts (Express static serving and its test) are the TypeScript backend's host's, not the UI's.
+ */
 const RUNTIME_DIR = repoAsset("web-runtime");
 const RUNTIME_FOLDERS: [string, string][] = [
-  ["server", "src/server"],
   ["test", "test"],
   ["web", "src/web/runtime"],
 ];
+const HOSTED_RUNTIME_FILES: readonly string[] = ["test/web-serve.test.ts"];
 
 /** Site names the stepper already has (or the http domain takes): a generated site must not clash with them. */
 export const RESERVED_UI_NAMES: readonly string[] = ["shared", "http", "db", "mac", "ti", "pathly", "openlibrary", "saucedemo", "phptravels"];
@@ -51,38 +55,6 @@ export function uiSpecErrors(model: ApiModel): string[] {
 
 const q = (s: string): string => JSON.stringify(s);
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
-const sorted = (o: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
-
-
-/** package.json for a --ui app: the backend's, plus React, the kit's packages and the two-step web build. */
-function packageUi(options: UiOptions) {
-  const kit = KITS[options.kit];
-  return {
-    ...PACKAGE,
-    scripts: {
-      ...PACKAGE.scripts,
-      build: "vite build",
-      typecheck: "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
-    },
-    dependencies: sorted({
-      ...PACKAGE.dependencies,
-      ...kit.dependencies,
-      // Server state (runtime/cache.ts, queries.tsx) and per-page UI state (runtime/store.ts), in every kit.
-      "@tanstack/react-query": "5.108.4",
-      react: "19.3.1",
-      "react-dom": "19.3.1",
-      zustand: "5.1.0",
-    }),
-    devDependencies: sorted({
-      ...PACKAGE.devDependencies,
-      ...kit.devDependencies,
-      "@types/react": "19.3.3",
-      "@types/react-dom": "19.3.0",
-      "@vitejs/plugin-react": "6.3.0",
-      vite: "8.4.0",
-    }),
-  };
-}
 
 const TSCONFIG_WEB = {
   compilerOptions: {
@@ -418,18 +390,15 @@ test("the built index.html applies the stored light/dark choice inline, before p
 }
 
 /**
- * Every file a `--ui <name>` app adds to renderBackend(model) or replaces there. Paths are relative to the app. A
- * spec's `checks` go to the stepper site as workflows; the judge's and the driver's reference sites never pass any.
+ * The UI's own files, whatever backend hosts them: no package.json, tsconfig.json or anything under src/server/ (the
+ * host's, WebHost in host.ts). Paths are relative to the app. A spec's `checks` go to the stepper site as workflows;
+ * the judge's and the driver's reference sites never pass any.
  */
-export function renderWeb(model: ApiModel, name: string, checks: Check[] = [], ui?: Partial<UiOptions>): Map<string, string> {
+export function renderUi(model: ApiModel, name: string, checks: Check[] = [], ui?: Partial<UiOptions>): Map<string, string> {
   const options = uiOptions(ui);
   const files = new Map<string, string>();
-  files.set("package.json", json(packageUi(options)));
-  files.set("tsconfig.json", json({ ...TSCONFIG, exclude: ["src/web"] }));
   files.set("tsconfig.web.json", json(TSCONFIG_WEB));
   files.set("vite.config.ts", viteConfig(options, HEADER));
-  files.set("src/server/app.ts", renderApp(model, { ui: true }));
-  files.set("test/app.test.ts", renderTests(model, { ui: true }));
   files.set("src/web/index.html", indexHtml(name));
   files.set("src/web/main.tsx", mainTsx(name, model.auth?.roles));
   files.set("src/web/routes.tsx", renderRoutes(model));
@@ -442,10 +411,21 @@ export function renderWeb(model: ApiModel, name: string, checks: Check[] = [], u
   for (const [path, text] of renderStepperSite(model, name, checks)) files.set(path, text);
   for (const [from, to] of RUNTIME_FOLDERS) {
     for (const f of readdirSync(join(RUNTIME_DIR, from)).filter((n) => n.endsWith(".ts") || n.endsWith(".tsx") || n.endsWith(".css")).sort()) {
+      if (HOSTED_RUNTIME_FILES.includes(`${from}/${f}`)) continue;
       const path = `${to}/${f}`;
       if (files.has(path)) throw new Error(`web-runtime/${from}/${f} would overwrite the generated ${path}`);
       files.set(path, readFileSync(join(RUNTIME_DIR, from, f), "utf8"));
     }
   }
+  return files;
+}
+
+/**
+ * Every file a TypeScript `--ui <name>` app adds to renderBackend(model) or replaces there: renderUi's files with the
+ * TypeScript backend's host composed over them. The one place src/web/ reaches into src/backend/ (ticket 07's A).
+ */
+export function renderWeb(model: ApiModel, name: string, checks: Check[] = [], ui?: Partial<UiOptions>): Map<string, string> {
+  const files = renderUi(model, name, checks, ui);
+  for (const [path, text] of TYPESCRIPT_WEB_HOST.compose(model, { name, files, packages: uiPackages(ui) })) files.set(path, text);
   return files;
 }

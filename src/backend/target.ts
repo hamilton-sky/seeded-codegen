@@ -6,6 +6,7 @@
 import type { Check } from "../http/spec";
 import type { ApiModel } from "../model/api-model";
 import { BUSINESS_FEATURES, type SpecFeature, specFeatures } from "../model/features";
+import type { WebHost } from "../web/host";
 import type { UiOptions } from "../web/kits";
 
 /** A pipeline step's result: its value, or the exit code and the exact lines the CLI prints for the failure. */
@@ -44,7 +45,7 @@ export interface BackendTarget {
   id: string;
   /** The backend's name in a refusal: "The <label> backend does not render ...". */
   label: string;
-  /** The spec features it renders; a spec using another is refused before rendering. */
+  /** The spec features it renders; a spec using another is refused before rendering. "ui" exactly when webHost is set. */
   supports: ReadonlySet<SpecFeature>;
   render(model: ApiModel, options: RenderOptions): Map<string, string>;
   /** The custom files the spec asks for (path -> stub), written only where none exists yet. */
@@ -59,8 +60,8 @@ export interface BackendTarget {
   customDirs: readonly string[];
   ignored: IgnoredOutput;
   gate(context: GateContext): Step<{ okLine: string }>;
-  /** How the backend hosts a --ui app (ticket 04 fills it in). */
-  webHost?: unknown;
+  /** How the backend hosts a --ui app: the files it adds to renderUi's. Absent: no --ui on this backend. */
+  webHost?: WebHost;
 }
 
 /** The words for a list: `a`, `a and b`, `a, b and c`. */
