@@ -1,0 +1,180 @@
+# Architecture
+
+How seeded-codegen is built. For how to use it, see [guide.md](guide.md).
+
+> **Keep this page current.** It describes `main` as of the README/docs PR (after #13, with #14's business
+> rules). A SOLID review of `src/` is running and may move modules. Each section below stands alone and names the
+> files it describes, so a refactor only has to update the section it touches. The [module map](#module-map) is the
+> one table to update when a file moves.
+
+## The pipeline
+
+```mermaid
+flowchart LR
+  R[Request] --> A[Agent writes spec.json]
+  A --> V{validateHouseSpec}
+  V -- "- plain-word errors (exit 2)" --> A
+  V -- ok --> M[buildApiModel: typed model]
+  M --> B[renderBackend]
+  M --> W[renderWeb, with --ui]
+  M --> S[renderCustomStubs]
+  B & W & S --> P{planRegen: would a hand edit be lost?}
+  P -- yes (exit 4) --> A
+  P -- no --> O[Files written + .codegen-manifest.json]
+  O --> G[Gate in the app: npm install, drizzle-kit, tsc, generated tests, vite build]
+  G -- fails (exit 3) --> A
+  G -- ok (exit 0) --> APP[Running app + stepper site]
+  R --> WF[Stepper workflows written from the request]
+  WF & APP --> ST[playwright-stepper-framework: browser + HTTP]
+```
+
+Every step is deterministic: the same spec gives byte-identical files (`build.ts` renders twice and refuses to
+continue if they differ). The model never writes code; it only fills the spec, and every refusal is a sentence it can
+act on.
+
+The entry point is `src/backend/build.ts` (`node dist/backend/build.js <spec.json> <outDir> [--ui <name>] [--force]`).
+It runs these stages in order:
+
+| Stage | What it does | Where |
+| --- | --- | --- |
+| 1. Parse | Reads the JSON; checks the rough shape so a wrong shape is a message, not a crash | `build.ts` (`shapeErrors`) |
+| 2. Validate | Field types and constraints, refs and cycles, operations, hooks, actions, checks, `ui`, business rules | `src/http/spec.ts` (`validateHouseSpec`), `src/http/business.ts`, `src/web/kits.ts` (`uiOptionErrors`) |
+| 3. Model | Fills the gaps: ref fields become fields, children are linked, parents ordered before children | `src/http/generate.ts` (`buildApiModel`) |
+| 4. Render | One `Map<path, text>` for the whole app | `src/backend/render*.ts`, `src/web/render*.ts` |
+| 5. Plan | Compares with the last run's manifest and `.codegen-keep`; refuses to overwrite a hand edit | `src/backend/regen.ts` |
+| 6. Write | Applies the plan, writes custom stubs once, copies the vendored panel-frame-ui tarball when the kit needs it | `build.ts`, `src/web/vendor.ts` |
+| 7. Gate | `npm install`, `drizzle-kit generate`, strict `tsc`, the generated tests; with `--ui` also `tsc -p tsconfig.web.json` and `vite build` | `build.ts` |
+
+Exit codes: `0` ok, `1` usage, `2` invalid spec, `3` gate failed, `4` a hand edit would be lost (or the write stopped
+halfway), `5` from the separate layout check (`dist/backend/check-layout.js <appDir>`).
+
+## Module map
+
+| Path | Role |
+| --- | --- |
+| `src/http/spec.ts` | `ApiSpec` types, `API_SPEC_JSON_SCHEMA` (the model's structured-output schema), `validateApiSpec`, `validateHouseSpec` |
+| `src/http/business.ts` | Business rules: state machines, computed and aggregate fields, permissions, jobs and webhooks; their validation, rendering helpers and `businessFeatures(spec)` |
+| `src/http/generate.ts` | `buildApiModel` (shared by every renderer), plus the v2 zero-dependency server renderer |
+| `src/http/build.ts` | v2 CLI (kept as is; the house stack does not use it) |
+| `src/backend/render.ts` | `renderBackend`: package.json, tsconfig, drizzle config, copies `backend-runtime/` |
+| `src/backend/render-zod.ts` | Per resource: `src/shared/<r>.ts` (zod schemas and types) |
+| `src/backend/render-drizzle.ts` | Per resource: `src/db/<r>-schema.ts`; `src/db/schema.ts` index |
+| `src/backend/render-express.ts` | Per resource: `src/server/<r>-router.ts`; `src/server/app.ts` |
+| `src/backend/render-tests.ts` | `test/app.test.ts`: contract tests from the same model |
+| `src/backend/render-custom.ts` | The `*.custom.ts` stubs for hooks and actions |
+| `src/backend/regen.ts`, `layout.ts`, `check-layout.ts` | Safe regeneration (manifest, keep list) and the layout check |
+| `src/web/render.ts` | `renderWeb`: the UI files, the kit, the stepper site, `ui-pages.json`; `uiSpecErrors` |
+| `src/web/render-pages.ts` | Per resource: `src/web/<r>.tsx` (page config + Zustand store); routes |
+| `src/web/render-stepper.ts` | The app's stepper site (POMs, glue, smoke workflow, spec `checks`) |
+| `src/web/stepper-site/` | The Python templates every stepper site is filled from |
+| `src/web/kits.ts`, `themes.ts`, `vendor.ts` | Kit registry (npm versions, vite plugins), the five themes, the panel-frame-ui tarball |
+| `src/web/samples.ts` | Sample rows and the page list for screenshots |
+| `src/web/stepper-tools.ts` | Runs the stepper's `validate` on a spec's `checks` |
+| `backend-runtime/` | Hand-written server runtime copied into every app (db client, columns, HttpError, list paging, main) |
+| `web-runtime/web/`, `web-runtime/server/`, `web-runtime/test/` | Hand-written React runtime (pages, router, TanStack Query cache, Zustand store helper), the static file server, and their tests, copied into every `--ui` app |
+| `web-ui/contract.ts`, `web-ui/<kit>/`, `web-ui/shared/` | The UI component contract and one adapter per kit |
+| `src/gate.ts`, `src/generate.ts`, `src/spec.ts`, `src/rng.ts` | v1, the seed-driven proof of concept (`node dist/gate.js 1000`) |
+| `trial/` | Acceptance runners (`accept-backend.mjs`, `accept-ui.mjs`, `accept-regen.mjs`) and the plain-agent trials |
+| `targets/` | The sample projects the generator is judged against |
+
+## Generated vs hand-written
+
+The design rule is that **the generator owns the app's file layout**, and code is one of three kinds:
+
+1. **Generated per spec**: zod schemas, drizzle tables, Express routers, page configs, POMs. Rendered from the model as
+   straight-line code, recorded with its sha256 in `.codegen-manifest.json`.
+2. **Copied runtime**: `backend-runtime/`, `web-runtime/`, `web-ui/<kit>/`. Hand-written once, tested here and in every
+   generated app (the `web-*.test.ts` files ship with the app), the same in every app.
+3. **The app's own code**: `<resource>.custom.ts` (hooks, actions, transition effects), `jobs.custom.ts`,
+   `auth.custom.ts`, and files listed in `.codegen-keep`. Written once as a stub, never overwritten.
+
+The layout check refuses anything else: an edited generated file, a missing one, or a stray file.
+
+## Backend
+
+A generated app is Express 5 + zod 4 + drizzle on an embedded PGlite (Postgres in WASM), run with Node's type
+stripping (`node src/server/main.ts`, no build step). The database is built from drizzle-kit migrations when the app
+starts. Per resource:
+
+```
+src/shared/<r>.ts        zod: Create/Replace/Update schemas and types (shared with the UI)
+src/db/<r>-schema.ts     drizzle pgTable, FKs with onDelete, unique indexes, generated columns
+src/server/<r>-router.ts routes: CRUD, filters, sort, paging, counters, actions, transitions, nested lists
+```
+
+Errors are one shape everywhere: `{ "error": "<message>" }` with 400 (validation, naming the field), 404, 409
+(unique, restrict, floor or ceiling, a disallowed transition), 401/403 (permissions). Hooks and transition effects run
+in the same transaction as the write.
+
+### Python backend (Phase 5)
+
+> **Stub: to be filled in by the Phase 5 thread.** FastAPI + Pydantic + SQLAlchemy + Alembic from the same model,
+> exposing the same HTTP API so the same UI and the same stepper workflows pass unchanged. Until it lands, a spec using
+> a business rule it does not support is refused with the name of that feature (`businessFeatures(spec)`).
+>
+> To fill in: module map rows, the generated file layout, how the backend is chosen, how custom code is written in
+> Python, and the gate steps.
+
+## UI
+
+With `--ui <name>`, the app also gets a React 19 + Vite UI served under `/ui/` on the same port.
+
+```
+src/web/<r>.tsx          generated: the resource's page config (fields, labels, kinds) and its Zustand store
+src/web/routes.tsx       generated: the route table
+src/web/runtime/*        copied: list, form and detail pages, router, api client, TanStack Query cache, store helper
+src/web/ui/*             the chosen kit's adapter, contract, theme.css / theme.ts, motion
+```
+
+The generated part is data; the behaviour lives in the runtime, which is written and tested once.
+
+- **Component contract.** The runtime imports only `src/web/ui/index.tsx`. Each kit's adapter implements
+  `web-ui/contract.ts` and ends with `satisfies UiKit`, so a missing component fails `tsc`. The contract also fixes the
+  DOM the stepper reads (testids on native controls, `#<id>-error`, native `<table>` and `<select>`,
+  `data-pagination-status`, `alertdialog`). See [ui-kits.md](ui-kits.md).
+- **Server state**: one TanStack Query cache (`runtime/cache.ts`, `runtime/queries.tsx`). Optimistic edits and deletes
+  with rollback; any change invalidates every list, row and nested list of that resource; refused requests are not
+  retried.
+- **UI state**: one small Zustand store per resource page (`runtime/store.ts`): applied filters and the filter draft,
+  ticked rows, a half-done new-row form. Lives while the tab is open.
+- **HTTP calls are the same for both backends**, so either backend serves the same UI.
+
+## Stepper site
+
+Every `--ui` app ships a site for [playwright-stepper-framework](https://github.com/hamilton-sky/playwright-stepper-framework)
+under `stepper-site/`, laid out as the stepper's `docs/adding-your-app.md` asks, and following its three-layer rules:
+
+```
+stepper-site/poms/<name>/pages/<r>_page.py           POM: Locator objects for every field and button
+stepper-site/stepper/sites/<name>/pages/resource_actions.py   glue: generic <name>_* actions over every resource
+stepper-site/stepper/sites/<name>/workflows/          <name>_smoke.json + one workflow per spec `check`
+```
+
+The generic actions are `<name>_open_list`, `_create`, `_edit`, `_open_detail`, `_assert_detail`, `_delete`,
+`_counter`, `_assert_row` and `_action`. They take labels and values, never selectors. HTTP checks use the stepper's own
+`http` domain (`http_request`, `http_assert_status`, `http_assert_json`, `http_store`).
+
+## Tests and CI
+
+| Layer | What proves it | Where |
+| --- | --- | --- |
+| Generator | Unit and golden tests of every renderer and validator; 1,000 seed specs through v1's gate | `src/**/*.test.ts`, `src/render-golden.test.json` |
+| Generated code matches the spec | Generated contract tests, run by the gate | `test/app.test.ts` in each app |
+| Copied runtime | Its own tests, shipped in each app | `web-runtime/test/` |
+| Kit DOM | Server-renders every component and checks the contract DOM | `test/ui-components.test.ts` in each app |
+| App matches the request | HTTP acceptance files and stepper workflows, written from `requests.md` only | `trial/acceptance/`, `targets/<t>/workflows/` |
+| Regeneration keeps hand edits | Regenerates after a spec change | `trial/accept-regen.mjs` |
+
+CI (`.github/workflows/ci.yml`) runs four jobs on every PR: build + unit tests + gate, `accept:backend`, `accept:ui`
+(stepper pinned to a commit, healing off, no AI key), and `accept:regen`. The README's CI section has the details.
+
+## Where to change what
+
+| To add | Change |
+| --- | --- |
+| A spec option | `src/http/spec.ts` (type, schema, validation), the renderers that use it, a golden test, [guide.md](guide.md) |
+| A business rule | `src/http/business.ts` and its renderers; mark it in `businessFeatures` so other backends can refuse it; [business-rules.md](business-rules.md) |
+| A UI kit | `web-ui/<kit>/index.tsx` + a `KITS` entry in `src/web/kits.ts`; [ui-kits.md](ui-kits.md) |
+| A theme | `src/web/themes.ts` (the contrast test checks it) |
+| A stepper action | `src/web/stepper-site/resource_actions.py` (keep its params declared; the stepper validates them) |
+| A target | `targets/<t>/` with `requests.md`, `target.json`, `workflows/`; [targets/README.md](../targets/README.md) |

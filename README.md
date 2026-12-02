@@ -1,122 +1,87 @@
-# seeded-codegen (proof of concept)
+# seeded-codegen
 
-**What we are building next:** [docs/WHAT-WE-ARE-BUILDING.md](docs/WHAT-WE-ARE-BUILDING.md).
-
-The Shifting Front map-generation pattern applied to code: a spec (from a seed **or** from an AI model)
-goes through phases into a typed model, then the generator renders the code **and its tests** from that
-same model, and a gate accepts nothing that does not compile and pass.
+A code generator that an AI agent drives with a **spec** instead of writing the code itself, plus a checker that
+proves the generated app does what was asked.
 
 ```
-src/rng.ts       named random streams (same idea as shiftingfront lib/seed/rng.ts)
-src/spec.ts      ProjectSpec: the only thing an AI model fills in, its JSON Schema, and validateSpec()
-src/generate.ts  specFromSeed() -> buildModel() -> render() code + app.test.ts, hand-written stamps
-src/gate.ts      determinism + affordances per spec, one strict tsc over everything, then all generated tests
-examples/        library.spec.json (valid, as a model would write it) and broken.spec.json (rejected)
+request ──> agent writes spec.json ──> generator ──> backend (Express + zod + drizzle, migrations)
+                 ^            │                   └─> UI (React + one of three UI kits) + stepper site
+                 └─ plain-word errors              app ──> playwright-stepper-framework workflows,
+                                                           written from the request: browser + HTTP
 ```
 
-## Run
+The agent fills a small, typed spec: resources, fields and their rules, refs, operations, lists, business rules and
+the UI's look. A validator answers every problem in one plain sentence until the spec is right. The generator then
+writes the whole app the same way every time, with its own contract tests, and refuses it unless it compiles and
+passes them. Finally [playwright-stepper-framework](https://github.com/hamilton-sky/playwright-stepper-framework)
+workflows written **from the request, not the spec** drive the UI in a browser and call the API, so they check that
+the app does what was asked and that the UI is really wired to the backend.
+
+Anything the spec cannot say goes into hand-written `*.custom.ts` files that regeneration never touches.
+
+## Quick start
 
 ```bash
-npm i -D typescript@5 @types/node
-npx tsc -p tsconfig.json
-node dist/gate.js 1000     # 1,000 seed specs + every examples/*.spec.json
+npm ci && npm run build
+node dist/backend/build.js targets/inventory/spec.json out/inventory --ui inventory
+cd out/inventory && npm start            # http://localhost:3000/ui/
 ```
 
-Result on the build machine: 1,000 seed specs + 1 model-filled spec, all deterministic, strict `tsc` clean,
-1,001 generated test files passing, in about 18 seconds. `broken.spec.json` is rejected with:
+The build validates the spec, writes the app, runs `npm install`, the migrations, strict `tsc`, the generated tests
+and `vite build`, and prints `ok: ...` (it needs the npm registry). The inventory target's spec uses the shadcn kit
+with the ocean theme; its hand-written archive rule is in `targets/inventory/custom/`.
+
+## Docs
+
+| Read | For |
+| --- | --- |
+| [docs/guide.md](docs/guide.md) | **How to use it**: writing a spec, generating, UI looks, business rules, state, custom code, testing with the stepper |
+| [docs/architecture.md](docs/architecture.md) | **How it's built**: the pipeline, module map, generated vs hand-written code, where to change what |
+| [docs/ui-kits.md](docs/ui-kits.md) | UI kits (panel-frame-ui, shadcn, MUI), the five themes and motion levels |
+| [docs/business-rules.md](docs/business-rules.md) | State machines, computed and aggregate fields, permissions, jobs and webhooks |
+| [docs/adapter-manifest.md](docs/adapter-manifest.md) | What each spec concept becomes in zod, drizzle, Express and the UI |
+| [targets/README.md](targets/README.md) | The sample projects the generator is judged against |
+| [docs/WHAT-WE-ARE-BUILDING.md](docs/WHAT-WE-ARE-BUILDING.md), [docs/PLAN-house-stack.md](docs/PLAN-house-stack.md) | The goal and the original plan |
+
+## Stack
+
+| Part | Today | Next |
+| --- | --- | --- |
+| Backend | TypeScript: Express 5, zod 4, drizzle on embedded PGlite, drizzle-kit migrations | Python: FastAPI, Pydantic, SQLAlchemy, Alembic (Phase 5, same HTTP API) |
+| UI | React 19 + Vite; kits `panel-frame-ui` ([our fork](https://github.com/hamilton-sky/hamilton-sky-panel-frame-ui)), `shadcn` (Tailwind), `mui`; TanStack Query + Zustand | |
+| Checks | Generated contract tests; HTTP acceptance tests and stepper workflows from each target's request | |
+
+## Does it work?
+
+Each trial runs the same requests through a plain AI coding agent and through an agent that only writes the spec,
+with a cheap and a strong model, judged by tests written from the request:
+
+- [trial/REPORT.md](trial/REPORT.md): v2, five CRUD APIs. The spec route met the requests as reliably at about a tenth
+  of the model cost.
+- [trial/REPORT-phase4.md](trial/REPORT-phase4.md): the house stack (backend + UI) on five targets.
+- [trial/REPORT-phase4-run2.md](trial/REPORT-phase4-run2.md): eight targets, three of them complex.
+
+## Repository layout
 
 ```
-- Invoice.id is generated; remove it from fields.
-- Invoice refers to unknown entity "Customer". Known: Invoice, Payment, Refund.
-- Reference cycle: Payment -> Refund -> Payment.
+src/http/        the spec (types, JSON Schema, validation), business rules, the typed model
+src/backend/     the build CLI and backend renderers; safe regeneration and the layout check
+src/web/         UI and stepper-site renderers, kits, themes
+backend-runtime/ web-runtime/ web-ui/    hand-written code copied into every generated app
+targets/         sample projects: requests, specs, custom code, stepper workflows
+trial/           acceptance runners and the plain-agent trials
+examples/        example specs
+src/gate.ts, src/generate.ts, src/spec.ts    v1, the seed-driven proof of concept (see below)
 ```
 
-## Using it with a model
+## History
 
-Pass `SPEC_JSON_SCHEMA` (src/spec.ts) as the structured-output or tool input schema, send the request,
-run `validateSpec` on the reply, and send any messages back to the model until the list is empty.
-Then `render(buildModel(spec))`.
-
-Generated tests prove the code matches the spec. They cannot prove the spec matches the request,
-so keep acceptance tests written from the request itself.
-
-## v2: HTTP CRUD APIs (`src/http/`)
-
-The model fills an `ApiSpec` (resources, typed fields with constraints, operations, filters, sort, paging,
-refs with restrict/cascade, counters). `node dist/http/build.js <spec.json> <outDir>` validates it (errors
-are written for the model to fix), renders a zero-dependency `server.ts` plus `app.test.ts` from the same model,
-and gates it with strict `tsc` and the generated tests. `examples/http/` holds hand-written specs.
-
-`trial/` compares this workflow with a plain AI coding agent on 5 tasks, judged by acceptance tests written
-from the requests. See [trial/REPORT.md](trial/REPORT.md).
-The Phase 4 trial, on the house stack across the five wired targets: [trial/REPORT-phase4.md](trial/REPORT-phase4.md).
-Its run 2, after run 1's fixes, on eight targets with three complex ones: [trial/REPORT-phase4-run2.md](trial/REPORT-phase4-run2.md).
-
-## v3 backend (`src/backend/`)
-
-A second generator for the same `ApiSpec`, with the same HTTP behaviour as v2 (which stays as it is). It
-writes a house-stack app: per resource a zod schema module (`src/shared/`), a drizzle table (`src/db/`) and
-an Express router (`src/server/`), plus generated contract tests (`test/app.test.ts`). The app builds its
-own embedded PGlite database from drizzle-kit migrations when it starts.
-
-```bash
-npm run build
-node dist/backend/build.js <spec.json> <outDir>
-```
-
-Exit codes, as in v2: 0 when the app passes the gate (`ok: <N> resources, strict tsc clean, generated tests
-passed -> <outDir>`); 1 for a usage error; 2 for a spec that is not JSON or not valid (each problem printed
-as `- <message>`, nothing written); 3 when a gate step fails (`GATE FAILED (<step>):`). The gate runs
-`npm install`, drizzle-kit, strict `tsc` and the generated tests, so it needs the network.
-
-`npm run accept:backend` builds the repo, generates every wired target into `out/accept-backend/<target>/`
-and runs that target's acceptance file against it. It prints one line per target and a total line, and
-exits 1 on any failure. `node trial/accept-backend.mjs <target> ...` runs only the named targets.
-
-- [docs/adapter-manifest.md](docs/adapter-manifest.md): what each spec concept becomes in zod, drizzle,
-  Express and (later) panel-frame-ui.
-- [targets/README.md](targets/README.md): the sample projects the generator is judged against.
-
-## v3 UI (`--ui`)
-
-```bash
-node dist/backend/build.js <spec.json> <outDir> --ui <name>
-```
-
-`--ui <name>` adds a React 19 + Vite UI on panel-frame-ui to the v3 backend, and a stepper site for the
-app (`stepper-site/poms/<name>/`, `stepper-site/stepper/sites/<name>/`). `npm start` serves everything on
-one port (`PORT`): the API routes as before, the built UI under `/ui/`, and `/` redirects to `/ui/`. The
-gate also runs the web `tsc` and `vite build`.
-
-State in a generated UI comes in two kinds, and the generator handles both, so a spec never mentions either:
-
-- **Server state** goes through one TanStack Query cache (`src/web/runtime/cache.ts`, hooks in
-  `queries.tsx`). Pages share it, so a parent's rows for ref selects are fetched once. Edits and deletes
-  update every cached copy at once and roll back if the server refuses. After any change, every list,
-  row and nested list holding that resource refetches (if shown) or is dropped (if not). A refused request
-  is not retried. The HTTP calls are the same as before, so either backend serves the UI as it is.
-- **UI state** lives in a small Zustand store per resource, made in its page file (`src/web/<n>.tsx`,
-  `runtime/store.ts`). It holds the applied filters and the FilterBar's draft, the rows ticked on the list
-  (with **Delete selected** when the spec allows delete), and a new-row form left half done. It lasts
-  while the tab is open: it survives moving between pages and is gone after a reload.
-
-`npm run accept:ui` builds the repo, generates every wired target with `--ui <t>` into
-`out/accept-ui/<t>/`, runs `targets/<t>/workflows/*.json` in the stepper checkout with healing off
-(installing the generated site and removing it again; the `http` domain ships with the stepper, in
-`stepper/domains/http/` since its main 491814f), and
-takes a full-page screenshot of every page in `ui-pages.json` in light and dark. It prints
-`<t>: <W> workflows passed, <F> failed, <S> screenshots` per target and an `accept:ui: ...` total line, and
-exits 1 on any failed workflow or missing screenshot. `node trial/accept-ui.mjs <target> ...` runs only the
-named targets. It needs the network and reads:
-
-- `STEPPER_DIR`: the stepper checkout (default `/home/claude/playwright-stepper-framework`), on its main
-  491814f or later; it refuses to start when a path it would install is already there, and when the checkout
-  has no `stepper/domains/http/register.py` (an older layout).
-- `STEPPER_PYTHON`: the stepper's Python, with playwright (default `/home/claude/.stepper-venv/bin/python`).
-- `BROWSER_EXECUTABLE_PATH`: the browser (default `/opt/pw-browsers/chromium`).
-
-The screenshots land in `out/screenshots/<t>/<resource-path>-<page>-<theme>.png`, for a person to sign off
-the look.
+- **v1** (`src/spec.ts`, `src/generate.ts`, `src/gate.ts`): the idea, borrowed from seeded map generation. Specs from a
+  random seed or a model go through a typed model to code and its tests; `node dist/gate.js 1000` checks 1,000 seed
+  specs for determinism, strict `tsc` and passing tests.
+- **v2** (`src/http/`): HTTP CRUD APIs as a zero-dependency server, `node dist/http/build.js <spec> <outDir>`. Kept as
+  it was; the house stack shares its spec and model.
+- **v3** (`src/backend/`, `src/web/`): the house stack described above.
 
 ## CI
 
@@ -128,7 +93,7 @@ to a commit SHA. No job uses a secret, and the paid model runs (`trial/phase4/`)
 |---|---|---|
 | Build and unit tests (the fast, required one) | `npm ci`, `npm run build` (strict `tsc`), the unit tests, the 1,000-seed gate | `npm ci && npm run build && sudo node --test "dist/**/*.test.js" && node dist/gate.js 1000` (the Phase 4 isolation tests need root and Linux; CI runs the tests with `sudo`) |
 | `accept:backend` | generates every target and runs its acceptance file (needs the npm registry) | `npm run accept:backend` |
-| `accept:ui` | generates every target with its UI, runs its stepper workflows in Chromium, takes the screenshots | `npm run accept:ui`, with the three variables under v3 UI |
+| `accept:ui` | generates every target with its UI, runs its stepper workflows in Chromium, takes the screenshots | `npm run accept:ui`, with the variables in [docs/guide.md](docs/guide.md#running-workflows) |
 | `accept:regen` | regenerates an app after a spec change and checks the hand-written code is kept | `npm run accept:regen` |
 
 `accept:ui` checks out `hamilton-sky/playwright-stepper-framework` pinned to commit `44b0d51` (its main, after the
