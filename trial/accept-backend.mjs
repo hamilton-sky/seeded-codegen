@@ -1,9 +1,12 @@
 // Phase 1's done-when in one command: generate every wired target with the backend generator and run its
 // acceptance file against the app. No model call.
-// usage: node trial/accept-backend.mjs [<target> ...]   (after npm run build; npm run accept:backend does both)
-// Reads targets/<name>/target.json ({"spec": "<repo path>", "acceptance": "<repo path>"}), in name order. When that
-// spec declares hooks or custom actions, targets/<name>/custom/ (hand-written files laid out as in the app) is copied
-// into the app folder before generating, so the generator keeps them; otherwise it is not.
+// usage: node trial/accept-backend.mjs [--backend typescript|python] [<target> ...]
+//   (after npm run build; npm run accept:backend does both)
+// Reads targets/<name>/target.json ({"spec": "<repo path>", "acceptance": "<repo path>", "backend"?: "typescript" |
+// "python"}), in name order. The backend is --backend when given (for every target), else the target's "backend",
+// else TypeScript. A Python target is built with --backend python into out/accept-backend-python/<name>/app. When the
+// spec declares hooks or custom actions, targets/<name>/custom/ (custom-python/ for a Python build; hand-written files
+// laid out as in the app) is copied into the app folder before generating, so the generator keeps them.
 // Prints "<target>: <N> passed, <M> failed" per target and "<P> passed, <F> failed" last; exits 1 if any
 // generation or test failed, else 0.
 import { spawnSync } from "node:child_process";
@@ -13,7 +16,7 @@ import { fileURLToPath } from "node:url";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 const targetsDir = join(repo, "targets");
-const outRoot = join(repo, "out", "accept-backend");
+const BACKENDS = ["typescript", "python"];
 const cli = join(repo, "dist", "backend", "build.js");
 const layoutCli = join(repo, "dist", "backend", "check-layout.js");
 const TIMEOUT = 15 * 60_000;
@@ -28,7 +31,21 @@ const known = readdirSync(targetsDir, { withFileTypes: true })
   .map((d) => d.name)
   .sort();
 
-const asked = process.argv.slice(2);
+/** --backend typescript|python, at most once; every other argument is a target name. */
+let cliBackend;
+const asked = [];
+const argv = process.argv.slice(2);
+for (let i = 0; i < argv.length; i++) {
+  if (argv[i] !== "--backend") {
+    asked.push(argv[i]);
+    continue;
+  }
+  if (cliBackend !== undefined || !BACKENDS.includes(argv[i + 1])) {
+    console.error(`--backend takes "typescript" or "python", once. usage: node trial/accept-backend.mjs [--backend typescript|python] [<target> ...]`);
+    process.exit(1);
+  }
+  cliBackend = argv[++i];
+}
 const unknown = asked.filter((n) => !known.includes(n));
 if (unknown.length) {
   console.error(`unknown target${unknown.length > 1 ? "s" : ""}: ${unknown.join(", ")}. Known: ${known.join(", ")}`);
@@ -40,7 +57,7 @@ if (!names.length) {
   process.exit(1);
 }
 
-/** target.json's spec and acceptance as absolute paths, or a message saying what is wrong with it. */
+/** target.json's spec and acceptance as absolute paths and its backend (undefined: none), or a message saying what is wrong with it. */
 function readTarget(name) {
   const file = join(targetsDir, name, "target.json");
   let t;
@@ -56,7 +73,8 @@ function readTarget(name) {
     paths[key] = join(repo, value);
     if (!existsSync(paths[key])) return { error: `${file}: "${key}" names ${value}, which does not exist` };
   }
-  return paths;
+  if (t.backend !== undefined && !BACKENDS.includes(t.backend)) return { error: `${file}: "backend" must be "typescript" or "python"` };
+  return { ...paths, backend: t.backend };
 }
 
 /**
@@ -100,14 +118,16 @@ for (const name of names) {
     report(name, 0, 1);
     continue;
   }
-  const out = join(outRoot, name);
+  const python = (cliBackend ?? target.backend ?? "typescript") === "python";
+  const out = join(repo, "out", python ? "accept-backend-python" : "accept-backend", name);
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   const app = join(out, "app");
-  const custom = join(targetsDir, name, "custom");
+  const custom = join(targetsDir, name, python ? "custom-python" : "custom");
   if (existsSync(custom) && declaresCustom(target.spec)) cpSync(custom, app, { recursive: true });
 
-  const gen = spawnSync(process.execPath, [cli, target.spec, app], { cwd: repo, encoding: "utf8", timeout: TIMEOUT, maxBuffer: 256 << 20 });
+  const genArgs = [cli, target.spec, app, ...(python ? ["--backend", "python"] : [])];
+  const gen = spawnSync(process.execPath, genArgs, { cwd: repo, encoding: "utf8", timeout: TIMEOUT, maxBuffer: 256 << 20 });
   if (gen.status !== 0) {
     console.log(`${name}: generation failed (${gen.error ? gen.error.message : `exit ${gen.status ?? gen.signal}`}):`);
     console.log(`${gen.stdout ?? ""}${gen.stderr ?? ""}`.trimEnd());

@@ -1,4 +1,4 @@
-// CLI: node dist/backend/build.js <spec.json> <outDir> [--ui <name>] [--force]
+// CLI: node dist/backend/build.js <spec.json> <outDir> [--ui <name>] [--backend typescript|python] [--force]
 // Validates the spec (printing model-readable errors and exiting 2 if invalid), renders the house-stack app,
 // then gates it in the app folder: npm install, drizzle-kit generate, strict tsc and the generated tests.
 // With --ui it also checks the name and the vendored panel-frame-ui tarball, renders the UI over the backend,
@@ -9,10 +9,17 @@
 // would lose a hand edit, or that cannot be made safely, prints one "- " line per path and exits 4, writing nothing.
 // If applying the plan stops halfway (a file changed after planning), it also exits 4, and the "- " line says how
 // many files were already written or deleted and that running the same command again finishes the generation.
-// Before the gate, a custom file that exports a function the spec never calls (an action, hook, effect or custom job it
+// With --backend python it renders the Python app (src/backend/python/render.ts) instead, writes it and the
+// server/<module>_custom.py stubs through the same plan, and gates it with Python: a venv made with CODEGEN_PYTHON (default python3.13), the pinned requirements,
+// Alembic, ruff, mypy (strict) and the generated pytest tests. With --ui the Python app carries the same UI files (and kit
+// tarball) as the TypeScript --ui app, and its gate adds npm install, tsc (web), vite build and the web tests before
+// pytest. --backend typescript, or none, is today's code path.
+// A spec using a business rule the Python backend does not render (src/backend/python/render.ts PYTHON_FEATURES) is
+// refused with --backend python: one "- " line naming those rules and --backend typescript, exit 2, nothing written.
+// Before the TypeScript gate, a custom file that exports a function the spec never calls (an action, hook, effect or custom job it
 // does not declare) is refused: GATE FAILED (custom exports) with one "- " line per function, exit 3.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { buildApiModel } from "../http/generate";
@@ -21,30 +28,40 @@ import { renderWeb, uiNameErrors, uiSpecErrors } from "../web/render";
 import { KITS, uiOptions } from "../web/kits";
 import { type Issue, validateWorkflows } from "../web/stepper-tools";
 import { PFU_TARBALL_NAME, readPfuTarball, REPO_PFU_TARBALL } from "../web/vendor";
+import { renderPythonBackend } from "./python/render";
+import { renderPythonCustomStubs } from "./python/render-custom";
 import { renderBackend } from "./render";
 import { customExportProblems, renderCustomStubs } from "./render-custom";
 import { applyRegen, type Content, planRegen } from "./regen";
 
-/** <spec.json> <outDir>, then --ui <name> and --force at most once each, in any order; null when not that. */
-function parseArgs(argv: string[]): { specPath: string; outArg: string; ui?: string; force: boolean } | null {
+type Backend = "typescript" | "python";
+
+/**
+ * <spec.json> <outDir>, then --ui <name>, --backend typescript|python and --force at most once each, in any order;
+ * null when not that.
+ */
+function parseArgs(argv: string[]): { specPath: string; outArg: string; ui?: string; backend?: Backend; force: boolean } | null {
   const [specPath, outArg, ...rest] = argv;
   if (!specPath || !outArg || specPath.startsWith("--") || outArg.startsWith("--")) return null;
   let ui: string | undefined;
+  let backend: Backend | undefined;
   let force = false;
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === "--force" && !force) force = true;
     else if (rest[i] === "--ui" && ui === undefined && i + 1 < rest.length) ui = rest[++i]!;
+    else if (rest[i] === "--backend" && backend === undefined && (rest[i + 1] === "typescript" || rest[i + 1] === "python")) backend = rest[++i] as Backend;
     else return null;
   }
-  return { specPath, outArg, ui, force };
+  return { specPath, outArg, ui, backend, force };
 }
 
 const args = parseArgs(process.argv.slice(2));
 if (!args) {
-  console.error("usage: build <spec.json> <outDir> [--ui <name>] [--force]");
+  console.error("usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript|python] [--force]");
   process.exit(1);
 }
 const { specPath, outArg, ui, force } = args;
+const python = args.backend === "python";
 if (ui !== undefined) {
   const errors = uiNameErrors(ui);
   if (errors.length) {
@@ -64,6 +81,7 @@ try {
 /** The backend's files, with the UI's merged over them when --ui is given. */
 function render(spec: ApiSpec): Map<string, string> {
   const model = buildApiModel(spec);
+  if (python) return renderPythonBackend(model, { ui, checks: spec.checks, uiOptions: spec.ui });
   const files = renderBackend(model);
   if (ui !== undefined) for (const [path, text] of renderWeb(model, ui, spec.checks, spec.ui)) files.set(path, text);
   return files;
@@ -90,7 +108,7 @@ try {
   }
   resourceCount = model.resources.length;
   files = render(spec);
-  stubs = renderCustomStubs(model);
+  stubs = python ? renderPythonCustomStubs(model) : renderCustomStubs(model);
 } catch (e) {
   // A spec the schema allows but the generator cannot turn into code (e.g. two paths giving one table name).
   console.log(`- ${(e as Error).message}`);
@@ -184,7 +202,16 @@ function writeAndGate(): void {
     }
   }
 
+  if (python) {
+    // A noted custom file is no longer imported by anything, and may import generated modules that are gone (the
+    // hooks runtime with the last hook): it is the person's to delete or reuse, not part of the app the gate checks.
+    pythonGate(gate, plan.notes.filter((p) => p.endsWith("_custom.py")));
+    if (ui !== undefined) console.log(`ok: ${resourceCount} resources, UI "${ui}" built, Python backend, ruff and strict mypy clean, web and generated tests passed -> ${outDir}`);
+    else console.log(`ok: ${resourceCount} resources, Python backend, ruff and strict mypy clean, generated tests passed -> ${outDir}`);
+    return;
+  }
   // A function a custom file exports that the spec never calls is a rule that never runs: refuse it before the gate.
+  // TypeScript custom files only; the Python backend returned above (its *_custom.py files are not checked yet).
   const mismatches = customExportProblems(model, (path) => {
     try {
       return readFileSync(join(outDir, path), "utf8");
@@ -208,6 +235,65 @@ function writeAndGate(): void {
   gate("generated tests", process.execPath, ["--test", "test/**/*.test.ts"], testEnv);
   if (ui !== undefined) console.log(`ok: ${resourceCount} resources, UI "${ui}" built, strict tsc clean (server and web), generated tests passed -> ${outDir}`);
   else console.log(`ok: ${resourceCount} resources, strict tsc clean, generated tests passed -> ${outDir}`);
+}
+
+/**
+ * The Python app's gate (spec.md § Story 3), each step named in GATE FAILED: the app's .venv (reused when it is a
+ * Python 3.13 one, else made with CODEGEN_PYTHON, which must be 3.13), the pinned requirements, Alembic on a scratch
+ * database (to head, then `alembic check`, and a new autogenerated revision only when the schema changed), ruff,
+ * mypy (strict, as pyproject.toml says), with --ui the web build and its tests (npm install, tsc (web), vite build and
+ * the node --test run of the app's test/*.test.ts, as the TypeScript gate runs them), and pytest last, since
+ * tests/test_web.py serves dist/web. `orphans` (app-relative custom files nothing imports any more) are left out of
+ * ruff and mypy.
+ */
+function pythonGate(gate: (step: string, command: string, args: string[], env?: NodeJS.ProcessEnv) => void, orphans: string[]): void {
+  const fail = (step: string, message: string): never => {
+    console.error(`GATE FAILED (${step}):\n${message}`);
+    process.exit(3);
+  };
+  const { SQLITE_PATH: _db, ...base } = process.env; // the gate never touches the person's database
+  const env: NodeJS.ProcessEnv = { ...base, PYTHONDONTWRITEBYTECODE: "1", PIP_DISABLE_PIP_VERSION_CHECK: "1" };
+  /** "3.13" for an interpreter that runs, else why it does not. */
+  const version = (interpreter: string): { version: string } | { error: string } => {
+    const r = spawnSync(interpreter, ["-c", "import sys; print('%d.%d' % sys.version_info[:2])"], { cwd: outDir, env, encoding: "utf8" });
+    if (r.error || r.status !== 0) return { error: r.error ? r.error.message : `${r.stdout ?? ""}${r.stderr ?? ""}`.trim() || `exit ${r.status ?? r.signal}` };
+    return { version: r.stdout.trim() };
+  };
+  const venvPython = join(outDir, ".venv", "bin", "python");
+  const existing = existsSync(venvPython) ? version(venvPython) : undefined;
+  if (!(existing && "version" in existing && existing.version === "3.13")) {
+    const interpreter = process.env.CODEGEN_PYTHON || "python3.13";
+    const found = version(interpreter);
+    if ("error" in found) fail("python venv", `could not run ${interpreter} (CODEGEN_PYTHON, default python3.13): ${found.error}\nThe gate needs Python 3.13: install it, or set CODEGEN_PYTHON to a Python 3.13 interpreter.`);
+    else if (found.version !== "3.13") fail("python venv", `${interpreter} (CODEGEN_PYTHON, default python3.13) is Python ${found.version}; the gate needs Python 3.13: set CODEGEN_PYTHON to a Python 3.13 interpreter.`);
+    gate("python venv", interpreter, ["-m", "venv", "--clear", ".venv"], env);
+  }
+  gate("pip install", venvPython, ["-m", "pip", "install", "--no-input", "-q", "-r", "requirements.txt"], env);
+
+  // Alembic on a scratch database, never the app's: bring it to head, then a new revision only when the spec changed.
+  const scratch = mkdtempSync(join(tmpdir(), "build-alembic-"));
+  process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
+  const alembicEnv = { ...env, SQLITE_PATH: join(scratch, "scratch.sqlite") };
+  const alembic = (...a: string[]) => gate("alembic", venvPython, ["-m", "alembic", ...a], alembicEnv);
+  alembic("upgrade", "head");
+  const check = spawnSync(venvPython, ["-m", "alembic", "check"], { cwd: outDir, env: alembicEnv, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  if (check.error || check.status !== 0) {
+    const output = `${check.error ? `${check.error.message}\n` : ""}${check.stdout ?? ""}${check.stderr ?? ""}`;
+    if (!output.includes("New upgrade operations detected")) fail("alembic", output);
+    alembic("revision", "--autogenerate", "-m", "schema");
+    alembic("upgrade", "head");
+    alembic("check");
+  }
+  const escape = (path: string): string => path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  gate("ruff", venvPython, ["-m", "ruff", "check", ".", ...orphans.flatMap((p) => ["--extend-exclude", p])], env);
+  gate("mypy", venvPython, ["-m", "mypy", ...orphans.flatMap((p) => ["--exclude", `^${escape(p)}$`])], env);
+  if (ui !== undefined) {
+    gate("npm install", "npm", ["install", "--no-audit", "--no-fund"]);
+    gate("tsc (web)", join(outDir, "node_modules", ".bin", "tsc"), ["-p", "tsconfig.web.json"]);
+    gate("vite build", "npm", ["run", "build"]);
+    gate("web tests", process.execPath, ["--test", "test/**/*.test.ts"]);
+  }
+  gate("pytest", venvPython, ["-m", "pytest", "-q"], env);
 }
 
 if (checks.length) {

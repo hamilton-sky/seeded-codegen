@@ -1,0 +1,870 @@
+// Renders tests/test_app.py: pytest checks against the app through FastAPI's TestClient on an in-memory database.
+// Each test is the counterpart of one test of the TypeScript app's test/app.test.ts (src/backend/render-tests.ts),
+// its docstring that test's title word for word, so the CLI's gate proves the Python app keeps the same contract.
+// With --ui it also renders tests/test_web.py, the counterpart of web-runtime/test/web-serve.test.ts (renderPytestWeb).
+import type { ApiModel } from "../../http/generate";
+import type { Formula } from "../../http/business";
+import { declaresCustom } from "../render-custom";
+import { DATA_EXCEPTION, pathTo, unworkable } from "../render-tests-rules";
+import { columnName, moduleName, pyNum, pyStr, tableVar, testName } from "./names";
+import { HEADER, INT_MAX, INT_MIN } from "./render-pydantic";
+import { pyValue } from "./render-rules";
+
+type ModelResource = ApiModel["resources"][number];
+type ModelField = ModelResource["allFields"][number];
+type Counter = ModelResource["counters"][number];
+type ModelTransition = NonNullable<ModelResource["sm"]>["transitions"][number];
+
+/** A transition a test may take: no guard (its children are unknown) and no effect (custom code), as render-tests-rules.ts. */
+const plain = (t: ModelTransition): boolean => t.guards.length === 0 && !t.effect;
+
+const tableMod = (r: ModelResource): string => `${moduleName(r)}_table`;
+const tableRef = (r: ModelResource): string => `${tableMod(r)}.${tableVar(r)}`;
+const col = (r: ModelResource, field: string): string => `${tableRef(r)}.c[${pyStr(columnName(field))}]`;
+/** A key of a body or row: the field's name, as the JSON carries it. */
+const key = (field: string): string => `[${pyStr(field)}]`;
+
+// The sampling rules of render-tests.ts, ported as they are: the same values, so both apps meet the same rows.
+
+/** The bounds the router's counter uses, as render-fastapi computes them. */
+function counterBounds(c: Counter, f: ModelField): { floor: number; ceiling: number } {
+  return { floor: Math.max(c.floor ?? f.min ?? INT_MIN, INT_MIN), ceiling: Math.min(c.ceiling ?? f.max ?? INT_MAX, INT_MAX) };
+}
+
+/** The values a number field accepts: its min/max, for integers whole numbers within int32. */
+function fieldRange(f: ModelField): { lo: number; hi: number } {
+  if (f.type === "integer") return { lo: Math.ceil(Math.max(f.min ?? INT_MIN, INT_MIN)), hi: Math.floor(Math.min(f.max ?? INT_MAX, INT_MAX)) };
+  return { lo: f.min ?? -Infinity, hi: f.max ?? Infinity };
+}
+
+/** The values a counter step may land on: inside the counter's bounds and the field's own. */
+function stepRange(c: Counter, f: ModelField): { lo: number; hi: number } {
+  const { floor, ceiling } = counterBounds(c, f);
+  const { lo, hi } = fieldRange(f);
+  return { lo: Math.max(Math.ceil(floor), lo), hi: Math.min(Math.floor(ceiling), hi) };
+}
+
+/** The sample value range of a number field: the field's range, narrowed to its counters' ranges when they overlap. */
+function sampleRange(f: ModelField, r: ModelResource): { lo: number; hi: number } {
+  let { lo, hi } = fieldRange(f);
+  for (const c of r.counters.filter((x) => x.field === f.name)) {
+    const s = stepRange(c, f);
+    const next = { lo: Math.max(lo, s.lo), hi: Math.min(hi, s.hi) };
+    if (next.lo <= next.hi) ({ lo, hi } = next);
+  }
+  return { lo, hi };
+}
+
+/** Whether a unique field can hold two distinct values, so a test may create two rows of its resource. */
+function holdsTwo(f: ModelField, r: ModelResource): boolean {
+  if (f.values) return f.values.length >= 2;
+  if (f.type !== "integer" && f.type !== "number") return true;
+  const { lo, hi } = sampleRange(f, r);
+  return f.type === "integer" ? hi - lo >= 1 : lo < hi;
+}
+
+/** The resource's `format: "date"` fields, in declaration order. */
+const dateFields = (r: ModelResource): ModelField[] => r.allFields.filter((f) => f.type === "string" && f.format === "date");
+
+/**
+ * The Python expression of a field's sample value in `input_<module>()`, where `n` counts the calls for this resource
+ * since the test began: render-tests.ts's sampleValue. Date field `i` of row `n` is 2030-01-01 plus `n × K + i` days.
+ * On a resource with hand-written hooks or actions, a non-unique boolean with a default is sampled at its default.
+ */
+function sampleValue(f: ModelField, r: ModelResource): string {
+  switch (f.type) {
+    case "string":
+      if (f.format === "date") {
+        const dates = dateFields(r);
+        return `(datetime.date(2030, 1, 1) + datetime.timedelta(days=n * ${dates.length} + ${dates.indexOf(f)})).isoformat()`;
+      }
+      if (f.values) {
+        if (f.unique) return `[${f.values.map(pyStr).join(", ")}][n % ${f.values.length}]`;
+        return pyStr(typeof f.default === "string" ? f.default : f.values[0]!);
+      }
+      return f.format === "email" ? `"user" + str(n) + "@example.com"` : `${pyStr(`${f.name}-`)} + str(n)`;
+    case "boolean":
+      if (f.unique) return "n % 2 == 0";
+      return declaresCustom(r) && typeof f.default === "boolean" ? (f.default ? "True" : "False") : "True";
+    default: {
+      const { lo, hi } = sampleRange(f, r);
+      const start = Math.min(Math.max(f.min ?? 1, lo), hi);
+      if (!f.unique) return pyNum(start);
+      if (f.type === "integer") return `${pyNum(lo)} + ((${pyNum(start - lo)} + n) % ${pyNum(hi - lo + 1)})`;
+      if (Number.isFinite(lo) && Number.isFinite(hi)) return `${pyNum(lo)} + ${pyNum(hi - lo)} * (n / (n + 1))`;
+      if (Number.isFinite(hi)) return `${pyNum(hi)} - n`;
+      return `${pyNum(start)} + n`;
+    }
+  }
+}
+
+/** "a" or "an" before a field name. */
+const article = (name: string): string => (/^[aeiou]/i.test(name) ? "an" : "a");
+
+/** A string that is not one of `values`. */
+function outside(values: string[]): string {
+  let v = "not-one-of-them";
+  while (values.includes(v)) v += "-x";
+  return v;
+}
+
+const status = (call: string, code: number): string => `assert ${call}.status == ${code}`;
+
+/** One test: `def test_<title>(<fixtures>) -> None:` with the title as its docstring. */
+export function pyTest(title: string, fixtures: string[], body: string[], used: Set<string>): string[] {
+  const params = fixtures.map((f) => `${f}: ${f === "db" ? "Database" : "TestClient"}`).join(", ");
+  return [``, ``, `def ${testName(title, used)}(${params}) -> None:`, `    ${pyStr(title)}`, ...body.map((l) => `    ${l}`)];
+}
+
+/** render-tests.ts's rootTests: `GET /` is the JSON 404, or with `ui` the redirect to `/ui/` and an unknown path's 404. */
+function rootTests(ui: boolean, used: Set<string>): string[] {
+  if (!ui) {
+    return pyTest("GET / is 404 with a JSON error", ["client"], [
+      `r = client.get("/")`,
+      `assert r.status_code == 404`,
+      `assert isinstance(r.json().get("error"), str)`,
+    ], used);
+  }
+  return [
+    ...pyTest("GET / redirects to /ui/", ["client"], [
+      `r = client.get("/", follow_redirects=False)`,
+      `assert r.status_code == 302`,
+      `assert r.headers["location"] == "/ui/"`,
+    ], used),
+    ...pyTest("an unknown path is 404 with a JSON error", ["client"], [
+      `r = client.get("/no-such-route")`,
+      `assert r.status_code == 404`,
+      `assert isinstance(r.json().get("error"), str)`,
+    ], used),
+  ];
+}
+
+/** The file-level tests of render-tests.ts: the root, the body reader, the tables. */
+function fileTests(model: ApiModel, used: Set<string>, ui: boolean): string[] {
+  return [
+    ...rootTests(ui, used),
+    ...pyTest("a body that is not JSON is 400 with a JSON error", ["client"], [
+      `r = client.post("/", headers={"content-type": "application/json"}, content=b"{ nope")`,
+      `assert r.status_code == 400`,
+      `assert isinstance(r.json().get("error"), str)`,
+    ], used),
+    ...pyTest("a body that cannot be decompressed is 400 with a JSON error, not 500", ["client"], [
+      `r = client.post("/", headers={"content-type": "application/json", "content-encoding": "gzip"}, content=b"not gzip")`,
+      `assert r.status_code == 400`,
+      `assert isinstance(r.json().get("error"), str)`,
+    ], used),
+    ...pyTest("every table exists and starts empty", ["db"], [
+      `with db.transaction() as conn:`,
+      ...model.resources.map((r) => `    assert conn.execute(sa.select(${tableMod(r)}.${tableVar(r)})).all() == []`),
+    ], used),
+  ];
+}
+
+/** input_<module>, make_<module> and, for a parent, shared_<module>: render-tests.ts's helpers. */
+function helpers(r: ModelResource, model: ApiModel): string[] {
+  const m = moduleName(r);
+  const samples = r.allFields.filter((f) => !f.isRef).map((f) => ({ f, value: sampleValue(f, r) }));
+  // Every sample may be a constant (an OrderLine of only a quantity): then `n` would be unused, which ruff refuses.
+  const usesN = samples.some(({ value }) => /\bn\b/.test(value.replace(/"(?:[^"\\]|\\.)*"/g, '""')));
+  const values = [
+    ...samples.map(({ f, value }) => `${pyStr(f.name)}: ${value}`),
+    ...r.allFields.filter((f) => f.isRef).map((f) => `${pyStr(f.name)}: shared_${moduleName(model.resources.find((p) => p.name === f.isRef!.resource)!)}(client)["id"]`),
+  ];
+  const isParent = model.resources.some((c) => c.allFields.some((f) => f.isRef?.resource === r.name));
+  const shared = isParent
+    ? [
+        ``,
+        ``,
+        `def shared_${m}(client: TestClient) -> Row:`,
+        `    """The ${r.name} this test's children refer to: made once per test, so its unique fields never run out of values."""`,
+        `    row = parents.get(${pyStr(r.name)})`,
+        `    if row is None:`,
+        `        row = make_${m}(client)`,
+        `        parents[${pyStr(r.name)}] = row`,
+        `    return row`,
+      ]
+    : [];
+  return [
+    ``,
+    ``,
+    `def input_${m}(client: TestClient) -> Row:`,
+    `    """A valid ${r.name} body with values counted per test (see seq); its parents are the test's shared ones."""`,
+    `    ${usesN ? "n = " : ""}next_call(${pyStr(r.name)})`,
+    `    return {${values.join(", ")}}`,
+    ``,
+    ``,
+    `def make_${m}(client: TestClient) -> Row:`,
+    `    """POSTs a valid ${r.name}: the created row."""`,
+    `    return post(client, ${pyStr(`/${r.path}`)}, input_${m}(client))`,
+    ...shared,
+  ];
+}
+
+/** render-tests.ts's resourceTests: each test the TypeScript app has for this resource, with its title. */
+function resourceTests(r: ModelResource, used: Set<string>): string[] {
+  const T = r.name;
+  const m = moduleName(r);
+  const path = `/${r.path}`;
+  const P = pyStr(path);
+  const at = (row: string): string => `${pyStr(`${path}/`)} + ${row}["id"]`;
+  const ops = new Set(r.operations);
+  const out: string[] = [];
+  const t = (title: string, body: string[], fixtures: string[] = ["client"]): void => void out.push(...pyTest(title, fixtures, body, used));
+
+  t(`${T}: create is 201 with a string id`, [`row = make_${m}(client)`, `assert isinstance(row["id"], str)`]);
+  if (ops.has("get"))
+    t(`${T}: GET /:id returns the created row; an unknown id is 404`, [
+      `row = make_${m}(client)`,
+      `r = call(client, "GET", ${at("row")})`,
+      `assert r.status == 200`,
+      `assert r.body == row`,
+      status(`call(client, "GET", ${pyStr(`${path}/missing`)})`, 404),
+    ]);
+  if (ops.has("list")) {
+    const lines = [`row = make_${m}(client)`];
+    if (r.paginate) {
+      const max = r.paginate.maxLimit;
+      lines.push(
+        `seen = False`,
+        `offset = 0`,
+        `while not seen:`,
+        `    r = call(client, "GET", ${pyStr(`${path}?limit=${max}&offset=`)} + str(offset))`,
+        `    assert r.status == 200`,
+        `    seen = any(x["id"] == row["id"] for x in r.body["items"])`,
+        `    if offset + ${max} >= r.body["total"]:`,
+        `        break`,
+        `    offset += ${max}`,
+        `assert seen`,
+      );
+    } else {
+      lines.push(`r = call(client, "GET", ${P})`, `assert r.status == 200`, `assert any(x["id"] == row["id"] for x in r.body)`);
+    }
+    t(`${T}: the list contains the created row`, lines);
+  }
+  for (const f of r.allFields.filter((x) => x.required))
+    t(`${T}: leaving out ${f.name} is 400`, [`b = input_${m}(client)`, `del b${key(f.name)}`, status(`call(client, "POST", ${P}, b)`, 400)]);
+  for (const f of r.allFields.filter((x) => x.required && x.type === "string"))
+    t(`${T}: a blank ${f.name} is 400`, [`b = input_${m}(client)`, `b${key(f.name)} = "   "`, status(`call(client, "POST", ${P}, b)`, 400)]);
+  for (const f of dateFields(r))
+    t(`${T}: ${article(f.name)} ${f.name} that is not a date is 400`, [
+      `b = input_${m}(client)`,
+      `b${key(f.name)} = "not-a-date"`,
+      status(`call(client, "POST", ${P}, b)`, 400),
+      `b${key(f.name)} = "2031-02-30"`,
+      status(`call(client, "POST", ${P}, b)`, 400),
+    ]);
+  for (const f of r.allFields.filter((x) => x.type === "string" && x.values))
+    t(`${T}: ${article(f.name)} ${f.name} outside its values is 400`, [
+      `b = input_${m}(client)`,
+      `b${key(f.name)} = ${pyStr(outside(f.values!))}`,
+      status(`call(client, "POST", ${P}, b)`, 400),
+    ]);
+  for (const f of r.allFields.filter((x) => x.unique))
+    t(`${T}: a duplicate ${f.name} is 409`, [
+      `row = make_${m}(client)`,
+      `b = input_${m}(client)`,
+      `b${key(f.name)} = row${key(f.name)}`,
+      status(`call(client, "POST", ${P}, b)`, 409),
+    ]);
+  const twoRows = r.allFields.filter((x) => x.unique).every((x) => holdsTwo(x, r));
+  const dropImmutable = r.allFields.filter((x) => x.immutable).map((x) => `del b${key(x.name)}`);
+  for (const f of r.allFields.filter((x) => x.unique && !x.immutable)) {
+    if (ops.has("update") && twoRows)
+      t(`${T}: a duplicate ${f.name} in PATCH is 409; a row may keep its own ${f.name}`, [
+        `row = make_${m}(client)`,
+        `other = make_${m}(client)`,
+        status(`call(client, "PATCH", ${at("other")}, {${pyStr(f.name)}: row${key(f.name)}})`, 409),
+        `r = call(client, "PATCH", ${at("row")}, {${pyStr(f.name)}: row${key(f.name)}})`,
+        `assert r.status == 200, r.body`,
+        `assert r.body${key(f.name)} == row${key(f.name)}`,
+      ]);
+    if (ops.has("replace") && twoRows)
+      t(`${T}: a duplicate ${f.name} in PUT is 409`, [
+        `row = make_${m}(client)`,
+        `other = make_${m}(client)`,
+        `b = input_${m}(client)`,
+        ...r.allFields.filter((x) => x.unique && x !== f).map((x) => `b${key(x.name)} = other${key(x.name)}`),
+        `b${key(f.name)} = row${key(f.name)}`,
+        ...dropImmutable,
+        status(`call(client, "PUT", ${at("other")}, b)`, 409),
+      ]);
+    if (ops.has("replace"))
+      t(`${T}: PUT may keep the row's own ${f.name}`, [
+        `row = make_${m}(client)`,
+        `b = input_${m}(client)`,
+        `b${key(f.name)} = row${key(f.name)}`,
+        ...dropImmutable,
+        `r = call(client, "PUT", ${at("row")}, b)`,
+        `assert r.status == 200, r.body`,
+        `assert r.body${key(f.name)} == row${key(f.name)}`,
+      ]);
+  }
+  for (const f of r.allFields.filter((x) => x.immutable)) {
+    if (ops.has("update"))
+      t(`${T}: sending the immutable ${f.name} to PATCH is 400`, [
+        `row = make_${m}(client)`,
+        status(`call(client, "PATCH", ${at("row")}, {${pyStr(f.name)}: row${key(f.name)}})`, 400),
+      ]);
+    if (ops.has("replace"))
+      t(`${T}: sending the immutable ${f.name} to PUT is 400`, [
+        `row = make_${m}(client)`,
+        `b = input_${m}(client)`,
+        `b${key(f.name)} = row${key(f.name)}`,
+        status(`call(client, "PUT", ${at("row")}, b)`, 400),
+      ]);
+  }
+  if (ops.has("delete"))
+    t(`${T}: delete is 204, then 404`, [
+      `row = make_${m}(client)`,
+      status(`call(client, "DELETE", ${at("row")})`, 204),
+      status(`call(client, ${pyStr(ops.has("get") ? "GET" : "DELETE")}, ${at("row")})`, 404),
+    ]);
+  if (r.paginate) t(`${T}: limit above ${r.paginate.maxLimit} is 400`, [status(`call(client, "GET", ${pyStr(`${path}?limit=${r.paginate.maxLimit + 1}`)})`, 400)]);
+  return out;
+}
+
+/** The ids in a table, read straight from the database. */
+const ids = (r: ModelResource): string => `conn.execute(sa.select(${col(r, "id")})).scalars().all()`;
+
+/** render-tests.ts's refTests: per ref, the missing parent, restrict, cascade and the nested list. */
+function refTests(c: ModelResource, model: ApiModel, used: Set<string>): string[] {
+  const out: string[] = [];
+  const cm = moduleName(c);
+  for (const f of c.allFields.filter((x) => x.isRef)) {
+    const ref = f.isRef!;
+    const p = model.resources.find((x) => x.name === ref.resource)!;
+    const P = p.name;
+    const pm = moduleName(p);
+    const withParent = [`parent = shared_${pm}(client)`, `b = input_${cm}(client)`, `b${key(f.name)} = parent["id"]`, `child = post(client, ${pyStr(`/${c.path}`)}, b)`];
+    const parentAt = `${pyStr(`/${p.path}/`)} + parent["id"]`;
+    out.push(
+      ...pyTest(`${c.name}: a${/^[aeiou]/.test(f.name) ? "n" : ""} ${f.name} naming a missing ${P} is 400`, ["client"], [
+        `b = input_${cm}(client)`,
+        `b${key(f.name)} = "missing"`,
+        status(`call(client, "POST", ${pyStr(`/${c.path}`)}, b)`, 400),
+      ], used),
+    );
+    if (p.operations.includes("delete") && ref.onDelete === "restrict")
+      out.push(
+        ...pyTest(`${c.name}: deleting a${/^[AEIOU]/.test(P) ? "n" : ""} ${P} that still has a ${c.name} (restrict) is 409`, ["client", "db"], [
+          ...withParent,
+          status(`call(client, "DELETE", ${parentAt})`, 409),
+          `with db.transaction() as conn:`,
+          `    assert parent["id"] in ${ids(p)}`,
+          `    assert child["id"] in ${ids(c)}`,
+        ], used),
+      );
+    // As in render-tests.ts: another restrict ref to the same parent resource names a second parent; when the parent
+    // cannot hold two rows, there is no cascade test.
+    const restrictToSame = c.allFields.filter((x) => x !== f && x.isRef?.resource === P && x.isRef.onDelete === "restrict");
+    const twoParents = p.allFields.filter((x) => x.unique).every((x) => holdsTwo(x, p));
+    if (p.operations.includes("delete") && ref.onDelete === "cascade" && (restrictToSame.length === 0 || twoParents))
+      out.push(
+        ...pyTest(`${c.name}: deleting a${/^[AEIOU]/.test(P) ? "n" : ""} ${P} deletes its ${c.path} (cascade)`, ["client", "db"], [
+          ...withParent.slice(0, 3),
+          ...restrictToSame.map((x) => `b${key(x.name)} = make_${pm}(client)["id"]`),
+          withParent[3]!,
+          status(`call(client, "DELETE", ${parentAt})`, 204),
+          `with db.transaction() as conn:`,
+          `    assert child["id"] not in ${ids(c)}`,
+        ], used),
+      );
+    if (ref.nestedList)
+      out.push(
+        ...pyTest(`${c.name}: GET /${p.path}/:id/${c.path} lists the ${P}'s ${c.path}; an unknown ${P} is 404`, ["client"], [
+          ...withParent,
+          `r = call(client, "GET", ${pyStr(`/${p.path}/`)} + parent["id"] + ${pyStr(`/${c.path}`)})`,
+          `assert r.status == 200`,
+          `assert any(x["id"] == child["id"] for x in r.body)`,
+          status(`call(client, "GET", ${pyStr(`/${p.path}/missing/${c.path}`)})`, 404),
+        ], used),
+      );
+  }
+  return out;
+}
+
+/** render-tests.ts's counterTests: within bounds, below the floor, above the ceiling, a non-integer input. */
+function counterTests(r: ModelResource, used: Set<string>): string[] {
+  const out: string[] = [];
+  const T = r.name;
+  const m = moduleName(r);
+  for (const c of r.counters) {
+    const f = r.allFields.find((x) => x.name === c.field)!;
+    const { floor, ceiling } = counterBounds(c, f);
+    const step = stepRange(c, f);
+    const url = `${pyStr(`/${r.path}/`)} + row["id"] + ${pyStr(`/${c.action}`)}`;
+    const start = [`row = make_${m}(client)`, `v = row${key(f.name)}`];
+    const unchanged = [
+      `with db.transaction() as conn:`,
+      `    assert conn.execute(sa.select(${col(r, f.name)}).where(${col(r, "id")} == row["id"])).scalar_one_or_none() == v`,
+    ];
+    if (step.lo <= step.hi)
+      out.push(
+        ...pyTest(`${T}: ${c.action} within bounds returns the new ${f.name}`, ["client"], [
+          ...start,
+          `delta = 1 if v + 1 <= ${pyNum(step.hi)} else -1 if v - 1 >= ${pyNum(step.lo)} else 0`,
+          `r = call(client, "POST", ${url}, {${pyStr(c.input)}: delta})`,
+          `assert r.status == 200, r.body`,
+          `assert r.body${key(f.name)} == v + delta`,
+        ], used),
+      );
+    out.push(
+      ...pyTest(`${T}: ${c.action} below the floor ${pyNum(floor)} is 409 and leaves ${f.name} unchanged`, ["client", "db"], [
+        ...start,
+        status(`call(client, "POST", ${url}, {${pyStr(c.input)}: ${pyNum(Math.ceil(floor) - 1)} - v})`, 409),
+        ...unchanged,
+      ], used),
+      ...pyTest(`${T}: ${c.action} above the ceiling ${pyNum(ceiling)} is 409 and leaves ${f.name} unchanged`, ["client", "db"], [
+        ...start,
+        status(`call(client, "POST", ${url}, {${pyStr(c.input)}: ${pyNum(Math.floor(ceiling) + 1)} - v})`, 409),
+        ...unchanged,
+      ], used),
+      ...pyTest(`${T}: ${c.action} with a non-integer ${c.input} is 400`, ["client"], [
+        `row = make_${m}(client)`,
+        status(`call(client, "POST", ${url}, {${pyStr(c.input)}: 1.5})`, 400),
+      ], used),
+    );
+  }
+  return out;
+}
+
+/** A formula over the row `row` (a JSON dict) as a Python expression. */
+function formulaPy(f: Formula, row: string): string {
+  switch (f.kind) {
+    case "num":
+      return pyNum(f.value);
+    case "field":
+      return `${row}[${pyStr(f.name)}]`;
+    case "neg":
+      return `(-${formulaPy(f.arg, row)})`;
+    case "op":
+      return `(${formulaPy(f.left, row)} ${f.op} ${formulaPy(f.right, row)})`;
+  }
+}
+
+/**
+ * render-tests-rules.ts's rulesTests, for the rules the Python backend renders (render.ts PYTHON_FEATURES): server-set
+ * fields, the state machine, whileParent, computed fields and aggregates. Each test sets up only what the spec alone
+ * guarantees: a state reached through transitions with no guard and no effect, rows the test created.
+ */
+function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): string[] {
+  const T = r.name;
+  const m = moduleName(r);
+  const path = `/${r.path}`;
+  const P = pyStr(path);
+  const at = (row: string): string => `${pyStr(`${path}/`)} + ${row}["id"]`;
+  const out: string[] = [];
+  const t = (title: string, body: string[], fixtures: string[] = ["client"]): void => void out.push(...pyTest(title, fixtures, body, used));
+  const sm = r.sm;
+  /** The stored state of `row` (a JSON dict), read straight from the database inside `conn`'s transaction. */
+  const stateOf = (row: string): string => `conn.execute(sa.select(${col(r, sm!.field)}).where(${col(r, "id")} == ${row}["id"])).scalar_one_or_none()`;
+  /** POST /<path>/<id>/<name> for the JSON dict `row`. */
+  const route = (res: ModelResource, row: string, name: string): string => `${pyStr(`/${res.path}/`)} + ${row}["id"] + ${pyStr(`/${name}`)}`;
+  /** The lines that move `row` along `steps`, each answering 200. */
+  const walk = (res: ModelResource, row: string, steps: ModelTransition[]): string[] =>
+    steps.map((s) => `assert call(client, "POST", ${route(res, row, s.name)}).status == 200, ${pyStr(`${s.name} on the way`)}`);
+
+  // Server-set fields: a valid value sent on create is ignored.
+  for (const f of r.serverFields.filter((x) => x.server === "state" || x.server === "readOnly")) {
+    const start = f.server === "state" ? sm!.initial : f.default;
+    let other: unknown;
+    if (f.values) other = f.values.find((v) => v !== start);
+    else if (f.type === "boolean") other = !start;
+    else if (f.type === "string") other = `${String(start ?? "")}-sent`;
+    else if (typeof start === "number" && (f.max === undefined || start + 1 <= f.max)) other = start + 1;
+    if (other === undefined) continue;
+    t(`${T}: ${f.name} is set by the server: ${/^[aeiou]/i.test(f.name) ? "an" : "a"} ${f.name} sent on create is ignored`, [
+      `b = input_${m}(client)`,
+      `b${key(f.name)} = ${pyValue(other)}`,
+      `row = post(client, ${P}, b)`,
+      start === undefined ? `assert row${key(f.name)} is None` : `assert row${key(f.name)} == ${pyValue(start)}`,
+    ]);
+  }
+
+  if (sm && r.operations.includes("get")) {
+    for (const tr of sm.transitions) {
+      const outsideState = sm.states.filter((s) => !tr.from.includes(s)).map((s) => ({ s, p: pathTo(r, s) })).find((x) => x.p !== null);
+      if (outsideState)
+        t(
+          `${T}: ${tr.name} from ${outsideState.s} is 409 and leaves the row as it was`,
+          [
+            `row = make_${m}(client)`,
+            ...walk(r, "row", outsideState.p!),
+            `r = call(client, "POST", ${route(r, "row", tr.name)})`,
+            `assert r.status == 409, r.body`,
+            `assert isinstance(r.body.get("error"), str)`,
+            `with db.transaction() as conn:`,
+            `    assert ${stateOf("row")} == ${pyStr(outsideState.s)}`,
+          ],
+          ["client", "db"],
+        );
+      const inside = tr.from.map((s) => ({ s, p: pathTo(r, s) })).find((x) => x.p !== null);
+      if (inside && plain(tr))
+        t(`${T}: ${tr.name} moves ${inside.s} to ${tr.to}`, [
+          `row = make_${m}(client)`,
+          ...walk(r, "row", inside.p!),
+          `r = call(client, "POST", ${route(r, "row", tr.name)})`,
+          `assert r.status == 200, r.body`,
+          `assert r.body${key(sm.field)} == ${pyStr(tr.to)}`,
+          `assert r.body["id"] == row["id"]`,
+        ]);
+      // A guard needing at least one child, on a row that has none.
+      const needsChild = tr.guards.find((g) => (g.min ?? 0) >= 1);
+      if (inside && needsChild)
+        t(
+          `${T}: ${tr.name} with no ${needsChild.child} is 409`,
+          [
+            `row = make_${m}(client)`,
+            ...walk(r, "row", inside.p!),
+            `r = call(client, "POST", ${route(r, "row", tr.name)})`,
+            `assert r.status == 409, r.body`,
+            `with db.transaction() as conn:`,
+            `    assert ${stateOf("row")} == ${pyStr(inside.s)}`,
+          ],
+          ["client", "db"],
+        );
+      t(`${T}: ${tr.name} on an unknown id is 404`, [status(`call(client, "POST", ${pyStr(`${path}/missing/${tr.name}`)})`, 404)]);
+    }
+    if (sm.editable && r.operations.includes("update")) {
+      const moves = new Set(sm.transitions.filter((x) => x.from.includes(sm.initial)).map((x) => x.to));
+      const refused = sm.states.find((s) => s !== sm.initial && !moves.has(s));
+      if (refused !== undefined)
+        t(
+          `${T}: PATCH moving ${sm.field} from ${sm.initial} to ${refused} is 409, and nothing changes`,
+          [
+            `row = make_${m}(client)`,
+            `r = call(client, "PATCH", ${at("row")}, {${pyStr(sm.field)}: ${pyStr(refused)}})`,
+            `assert r.status == 409, r.body`,
+            `with db.transaction() as conn:`,
+            `    assert ${stateOf("row")} == ${pyStr(sm.initial)}`,
+          ],
+          ["client", "db"],
+        );
+      const allowed = sm.transitions.find((x) => x.from.includes(sm.initial) && plain(x) && x.to !== sm.initial);
+      if (allowed)
+        t(`${T}: PATCH may move ${sm.field} along ${allowed.name}, or send the ${sm.field} it has`, [
+          `row = make_${m}(client)`,
+          status(`call(client, "PATCH", ${at("row")}, {${pyStr(sm.field)}: ${pyStr(sm.initial)}})`, 200),
+          `r = call(client, "PATCH", ${at("row")}, {${pyStr(sm.field)}: ${pyStr(allowed.to)}})`,
+          `assert r.status == 200, r.body`,
+          `assert r.body${key(sm.field)} == ${pyStr(allowed.to)}`,
+        ]);
+    }
+  }
+
+  // whileParent: a parent moved out of the allowed states refuses new children.
+  for (const f of r.allFields.filter((x) => x.isRef?.whileParent)) {
+    const ref = f.isRef!;
+    const wp = ref.whileParent!;
+    if (!(wp.operations ?? ["create"]).includes("create")) continue;
+    const parent = model.resources.find((p) => p.name === ref.resource)!;
+    const outsideStates = parent.sm!.states.filter((s) => !wp.states.includes(s));
+    if (!outsideStates.length) continue;
+    // A plain path through the API when there is one; else the state is set in the database (a guard or an effect
+    // stands in the way, and this test is about the child's rule, not the parent's).
+    const blocked = outsideStates.map((s) => ({ s, p: pathTo(parent, s) })).find((x) => x.p !== null) ?? { s: outsideStates[0]!, p: null };
+    t(
+      `${T}: adding one to a ${parent.name} that is ${blocked.s} is 409, and nothing is stored`,
+      [
+        `parent = make_${moduleName(parent)}(client)`,
+        ...(blocked.p
+          ? walk(parent, "parent", blocked.p)
+          : [
+              `with db.transaction() as conn:`,
+              `    conn.execute(sa.update(${tableRef(parent)}).where(${col(parent, "id")} == parent["id"]).values({${pyStr(columnName(parent.sm!.field))}: ${pyStr(blocked.s)}}))`,
+            ]),
+        `b = input_${m}(client)`,
+        `b${key(f.name)} = parent["id"]`,
+        `with db.transaction() as conn:`,
+        `    before = len(conn.execute(sa.select(${tableRef(r)})).all())`,
+        `r = call(client, "POST", ${P}, b)`,
+        `assert r.status == 409, r.body`,
+        `with db.transaction() as conn:`,
+        `    assert len(conn.execute(sa.select(${tableRef(r)})).all()) == before`,
+      ],
+      ["client", "db"],
+    );
+  }
+
+  // Computed fields: the stored value is the formula over the row.
+  for (const c of r.serverFields.filter((x) => x.formula)) {
+    t(`${T}: ${c.name} is worked out from the row`, [
+      `row = make_${m}(client)`,
+      `want = ${formulaPy(c.formula!, "row")}`,
+      `assert isinstance(row${key(c.name)}, int | float), row`,
+      `assert abs(row${key(c.name)} - want) < 1e-9, (row${key(c.name)}, want)`,
+    ]);
+    // Values the database cannot work the field out from (a division by zero, a value outside its type): 400.
+    const bad = unworkable(r, c);
+    if (bad)
+      t(`${T}: a POST whose ${c.name} cannot be worked out is 400`, [
+        `b = input_${m}(client)`,
+        ...Object.entries(bad).map(([k, v]) => `b${key(k)} = ${pyNum(v)}`),
+        `r = call(client, "POST", ${P}, b)`,
+        `assert r.status == 400, r.body`,
+        `assert r.body == {"error": ${pyStr(DATA_EXCEPTION)}}`,
+      ]);
+  }
+
+  // Aggregates: a row with no children has count and sum 0, min, max and avg null.
+  const empty = (a: ModelResource["aggs"][number], v: string): string => (a.op === "count" || a.op === "sum" ? `assert ${v}${key(a.name)} == 0` : `assert ${v}${key(a.name)} is None`);
+  if (r.aggs.length && r.operations.includes("get"))
+    t(`${T}: with no children, ${r.aggs.map((a) => a.name).join(", ")} ${r.aggs.length > 1 ? "are" : "is"} empty`, [
+      `row = make_${m}(client)`,
+      ...r.aggs.map((a) => empty(a, "row")),
+      `r = call(client, "GET", ${at("row")})`,
+      ...r.aggs.map((a) => empty(a, "r.body")),
+    ]);
+  // Aggregates over every child: one child with the sample values counts.
+  for (const a of r.aggs.filter((x) => x.op === "count" && !x.where)) {
+    const child = model.resources.find((x) => x.name === a.child)!;
+    if (!r.operations.includes("get")) continue;
+    t(`${T}: ${a.name} counts its ${child.path}`, [
+      `parent = make_${m}(client)`,
+      `b = input_${moduleName(child)}(client)`,
+      `b${key(a.ref)} = parent["id"]`,
+      `post(client, ${pyStr(`/${child.path}`)}, b)`,
+      `r = call(client, "GET", ${at("parent")})`,
+      `assert r.body${key(a.name)} == 1`,
+    ]);
+  }
+  return out;
+}
+
+/** With `ui` (the CLI's `--ui`), the root test checks the redirect to `/ui/`, as renderTests(model, { ui: true }); every other test is the same. */
+export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): string {
+  const used = new Set<string>();
+  const byModule = [...model.resources].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1));
+  const dates = model.resources.some((r) => dateFields(r).length > 0);
+  const out: string[] = [
+    HEADER,
+    ``,
+    `The app's contract tests: one per test of the TypeScript app's test/app.test.ts, its docstring that test's title.`,
+    `Every test runs against one in-memory database, through FastAPI's TestClient, and starts on empty tables.`,
+    `"""`,
+    ``,
+    ...(dates ? [`import datetime`] : []),
+    `import typing`,
+    `from collections.abc import Iterator`,
+    ``,
+    `import pytest`,
+    `import sqlalchemy as sa`,
+    `from fastapi.testclient import TestClient`,
+    ``,
+    `from server.app import create_app`,
+    `from server.db import Database, open_db`,
+    ...byModule.map((r) => `from server.tables import ${moduleName(r)} as ${tableMod(r)}`),
+    ``,
+    `type Row = dict[str, typing.Any]`,
+    ``,
+    `#: Per resource, the input_<module>() calls since the test began: unique sample values come from it.`,
+    `seq: dict[str, int] = {}`,
+    `#: Per parent resource, the one row this test's children refer to (see shared_<module>()).`,
+    `parents: dict[str, Row] = {}`,
+    ``,
+    ``,
+    `class Reply(typing.NamedTuple):`,
+    `    """An answer: its status and its JSON body (None when it has none)."""`,
+    ``,
+    `    status: int`,
+    `    body: typing.Any`,
+    ``,
+    ``,
+    `@pytest.fixture(scope="module")`,
+    `def db() -> Iterator[Database]:`,
+    `    """One in-memory database, migrated, for the whole file."""`,
+    `    database = open_db(None)`,
+    `    yield database`,
+    `    database.close()`,
+    ``,
+    ``,
+    `@pytest.fixture(scope="module")`,
+    `def client(db: Database) -> Iterator[TestClient]:`,
+    `    """The app on that database; an unexpected error is its 500 answer, as for a real caller."""`,
+    `    with TestClient(create_app(db), raise_server_exceptions=False) as test_client:`,
+    `        yield test_client`,
+    ``,
+    ``,
+    `@pytest.fixture(autouse=True)`,
+    `def empty_tables(db: Database) -> None:`,
+    `    """`,
+    `    Every test starts on empty tables (children first, so no foreign key refuses the delete), so a unique field with`,
+    `    few values (a boolean, a small integer range) never meets a row an earlier test left behind.`,
+    `    """`,
+    `    with db.transaction() as conn:`,
+    ...[...model.resources].reverse().map((r) => `        conn.execute(sa.delete(${tableMod(r)}.${tableVar(r)}))`),
+    `    seq.clear()`,
+    `    parents.clear()`,
+    ``,
+    ``,
+    `def next_call(name: str) -> int:`,
+    `    """The number of this input_<module>() call for \`name\` since the test began, from 1."""`,
+    `    n = seq.get(name, 0) + 1`,
+    `    seq[name] = n`,
+    `    return n`,
+    ``,
+    ``,
+    `def call(client: TestClient, method: str, path: str, body: Row | None = None) -> Reply:`,
+    `    """Sends \`body\` as JSON (when given) and reads the answer's JSON (when it has any)."""`,
+    `    r = client.request(method, path) if body is None else client.request(method, path, json=body)`,
+    `    return Reply(r.status_code, r.json() if r.content else None)`,
+    ``,
+    ``,
+    `def post(client: TestClient, path: str, body: Row) -> Row:`,
+    `    """POSTs a body that must be created: 201 with a string id."""`,
+    `    r = call(client, "POST", path, body)`,
+    `    assert r.status == 201, r.body`,
+    `    row: Row = r.body`,
+    `    assert isinstance(row["id"], str)`,
+    `    return row`,
+    ...model.resources.flatMap((r) => helpers(r, model)),
+    ...fileTests(model, used, options.ui === true),
+    ...model.resources.flatMap((r) => [...resourceTests(r, used), ...refTests(r, model, used), ...counterTests(r, used), ...rulesTests(r, model, used)]),
+  ];
+  return `${out.join("\n")}\n`;
+}
+
+/** One test of tests/test_web.py: it takes the `port` the app is served on; the title is its docstring. */
+function webTest(title: string, body: string[], used: Set<string>): string[] {
+  return [``, ``, `def ${testName(title, used)}(port: int) -> None:`, `    ${pyStr(title)}`, ...body.map((l) => `    ${l}`)];
+}
+
+/** The paths web-serve.test.ts sends to try to leave dist/web, as written there. */
+const LEAVING = ["/ui/..%2fpackage.json", "/ui/%2e%2e/package.json", "/ui/../package.json", "/ui/assets/..%2f..%2f..%2fpackage.json", "/ui/%2e%2e%2fpackage.json"];
+
+/**
+ * tests/test_web.py, only in a `--ui` app: the counterpart of web-runtime/test/web-serve.test.ts, one test per test
+ * there, its docstring that test's title. The app is served by uvicorn on a loopback port, as `npm start` serves it,
+ * and every path goes out exactly as written through http.client: a URL library would normalise `..` away.
+ */
+export function renderPytestWeb(): string {
+  const used = new Set<string>();
+  const t = (title: string, body: string[]): string[] => webTest(title, body, used);
+  const out: string[] = [
+    HEADER,
+    ``,
+    `The UI on the app's port, the counterpart of the TypeScript app's test/web-serve.test.ts: one test per test there, its`,
+    `docstring that test's title. /ui/ serves the built dist/web (vite build runs before pytest in the CLI gate), client`,
+    `routes get index.html, a missing asset or a path that tries to leave dist/web is the JSON 404. The app runs under`,
+    `uvicorn on a loopback port, as npm start runs it, and each path is sent exactly as written.`,
+    `"""`,
+    ``,
+    `import http.client`,
+    `import json`,
+    `import socket`,
+    `import threading`,
+    `import time`,
+    `import typing`,
+    `from collections.abc import Iterator`,
+    `from pathlib import Path`,
+    ``,
+    `import pytest`,
+    `import uvicorn`,
+    ``,
+    `from server.app import create_app`,
+    `from server.db import open_db`,
+    ``,
+    `APP_DIR = Path(__file__).resolve().parent.parent`,
+    `WEB_DIR = APP_DIR / "dist" / "web"`,
+    `PACKAGE_JSON = (APP_DIR / "package.json").read_text(encoding="utf-8")`,
+    ``,
+    ``,
+    `class Answer(typing.NamedTuple):`,
+    `    """An answer: its status, content type, location header and body text."""`,
+    ``,
+    `    status: int`,
+    `    type: str`,
+    `    location: str | None`,
+    `    text: str`,
+    ``,
+    ``,
+    `@pytest.fixture(scope="module")`,
+    `def port() -> Iterator[int]:`,
+    `    """The app on an in-memory database, served by uvicorn on a free loopback port for the whole file."""`,
+    `    db = open_db(None)`,
+    `    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)`,
+    `    sock.bind(("127.0.0.1", 0))`,
+    `    server = uvicorn.Server(uvicorn.Config(create_app(db), log_level="warning"))`,
+    `    thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)`,
+    `    thread.start()`,
+    `    deadline = time.monotonic() + 30`,
+    `    while not server.started:`,
+    `        if not thread.is_alive() or time.monotonic() > deadline:`,
+    `            raise RuntimeError("the app did not start serving")`,
+    `        time.sleep(0.01)`,
+    `    yield int(sock.getsockname()[1])`,
+    `    server.should_exit = True`,
+    `    thread.join(timeout=30)`,
+    `    sock.close()`,
+    `    db.close()`,
+    ``,
+    ``,
+    `def request(port: int, method: str, path: str) -> Answer:`,
+    `    """One request with \`path\` sent exactly as written: no normalising of \`%2e%2e\` or \`..\`."""`,
+    `    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)`,
+    `    try:`,
+    `        conn.request(method, path)`,
+    `        r = conn.getresponse()`,
+    `        return Answer(r.status, r.getheader("content-type") or "", r.getheader("location"), r.read().decode("utf-8"))`,
+    `    finally:`,
+    `        conn.close()`,
+    ``,
+    ``,
+    `def get(port: int, path: str) -> Answer:`,
+    `    """A GET of \`path\`, as written."""`,
+    `    return request(port, "GET", path)`,
+    ``,
+    ``,
+    `def assert_json_404(r: Answer, what: str) -> None:`,
+    `    """The app's JSON 404: status 404, a JSON body with a string error."""`,
+    `    assert r.status == 404, f"{what}: {r.status} {r.text[:200]}"`,
+    `    assert "application/json" in r.type, what`,
+    `    assert isinstance(json.loads(r.text).get("error"), str), what`,
+    ...t("GET / redirects to /ui/", [
+      `r = get(port, "/")`,
+      `assert r.status == 302`,
+      `assert r.location == "/ui/"`,
+    ]),
+    ...t("GET /ui/ is the built index.html", [
+      `r = get(port, "/ui/")`,
+      `assert r.status == 200`,
+      `assert "text/html" in r.type`,
+      `assert r.text == (WEB_DIR / "index.html").read_text(encoding="utf-8")`,
+    ]),
+    ...t("a client route answers the same index.html", [
+      `index = get(port, "/ui/").text`,
+      `for path in ["/ui/things", "/ui/things/new", "/ui/things/some-id", "/ui/things/some-id/edit"]:`,
+      `    r = get(port, path)`,
+      `    assert r.status == 200, path`,
+      `    assert "text/html" in r.type, path`,
+      `    assert r.text == index, path`,
+    ]),
+    ...t("a built asset is served as is", [
+      `assets = sorted(p.name for p in (WEB_DIR / "assets").iterdir())`,
+      `js = next((a for a in assets if a.endswith(".js")), None)`,
+      `assert js is not None, f"dist/web/assets holds a .js file: {', '.join(assets)}"`,
+      `r = get(port, f"/ui/assets/{js}")`,
+      `assert r.status == 200`,
+      `assert r.text == (WEB_DIR / "assets" / js).read_text(encoding="utf-8")`,
+    ]),
+    ...t("a missing asset is the JSON 404", [
+      `assert_json_404(get(port, "/ui/assets/nope.js"), "/ui/assets/nope.js")`,
+    ]),
+    ...t("a path that tries to leave dist/web never returns a file outside it", [
+      `for path in [`,
+      ...LEAVING.map((path) => `    ${pyStr(path)},`),
+      `]:`,
+      `    r = get(port, path)`,
+      `    assert r.text != PACKAGE_JSON, path`,
+      `    assert '"dependencies"' not in r.text, f"{path}: {r.status} {r.text[:200]}"`,
+      `    assert r.status != 200, path`,
+    ]),
+    ...t("a POST under /ui/ is not answered with the page", [
+      `assert_json_404(request(port, "POST", "/ui/things"), "POST /ui/things")`,
+    ]),
+    ...t("an API route still answers JSON beside the UI", [
+      `assert_json_404(get(port, "/no-such-route"), "/no-such-route")`,
+    ]),
+  ];
+  return `${out.join("\n")}\n`;
+}

@@ -200,7 +200,7 @@ test("a spec whose hooks or actions are invalid exits 2 with one - line per prob
   }
 });
 
-const USAGE = "usage: build <spec.json> <outDir> [--ui <name>] [--force]";
+const USAGE = "usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript|python] [--force]";
 
 test("the usage line names --force; a repeated or misplaced flag exits 1 with it and writes nothing", () => {
   const d = scratch();
@@ -211,6 +211,203 @@ test("the usage line names --force; a repeated or misplaced flag exits 1 with it
     assert.ok((r.stdout + r.stderr).includes(USAGE), `${args.join(" ")}: ${r.stdout}${r.stderr}`);
     assert.ok(nothingWritten(out), args.join(" "));
   }
+});
+
+test("--backend with a value other than typescript or python, without one, or given twice exits 1 with the usage line and writes nothing", () => {
+  const d = scratch();
+  const out = join(d, "app");
+  for (const extra of [["--backend", "ruby"], ["--backend", "Python"], ["--backend", ""], ["--backend"], ["--backend", "python", "--backend", "python"], ["--backend", "typescript", "--backend", "python"]]) {
+    const r = run([todos, out, ...extra]);
+    assert.equal(r.status, 1, `${extra.join(" ")}: ${r.stdout}${r.stderr}`);
+    assert.ok((r.stdout + r.stderr).split("\n").includes(USAGE), `${extra.join(" ")}: ${r.stdout}${r.stderr}`);
+    assert.ok(nothingWritten(out), extra.join(" "));
+  }
+});
+
+test("an invalid spec exits 2 with the same - lines whatever the backend, and writes nothing", () => {
+  const d = scratch();
+  const spec = join(d, "invalid.json");
+  writeFileSync(spec, JSON.stringify({ resources: [{ name: "Thing", path: "things", fields: [], refs: [], operations: ["list"], filters: [], counters: [] }] }));
+  const today = run([spec, join(d, "none")]);
+  assert.equal(today.status, 2, today.stdout + today.stderr);
+  for (const backend of ["typescript", "python"]) {
+    const out = join(d, `app-${backend}`);
+    const r = run([spec, out, "--backend", backend]);
+    assert.equal(r.status, 2, `${backend}: ${r.stdout}${r.stderr}`);
+    assert.equal(r.stdout, today.stdout, backend);
+    assert.ok(nothingWritten(out), backend);
+  }
+});
+
+test("--backend python --ui on a panel-frame-ui spec with an unreadable PFU_TARBALL exits 2 with the same - line as --ui without --backend, and writes nothing", () => {
+  const d = scratch();
+  const missing = join(d, "missing.tgz");
+  const env = { ...process.env, PFU_TARBALL: missing, CODEGEN_PYTHON: join(d, "no-such-python3.13") };
+  const ts = run([todos, join(d, "ts"), "--ui", "todo"], env);
+  const py = run([todos, join(d, "py"), "--backend", "python", "--ui", "todo"], env);
+  assert.equal(ts.status, 2, ts.stdout + ts.stderr);
+  assert.equal(py.status, 2, py.stdout + py.stderr);
+  assert.match(py.stdout, /^- .*missing\.tgz/m);
+  assert.equal(py.stdout, ts.stdout, "the same refusal for both backends");
+  assert.ok(nothingWritten(join(d, "py")));
+  assert.ok(nothingWritten(join(d, "ts")));
+});
+
+test("--backend python --ui writes the UI, the kit tarball, server/web.py and tests/test_web.py through the plan, and no Express file", () => {
+  const d = scratch();
+  const out = join(d, "app");
+  const r = run([todos, out, "--backend", "python", "--ui", "todo"], { ...process.env, CODEGEN_PYTHON: join(d, "no-such-python3.13") });
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.ok(r.stderr.includes("GATE FAILED (python venv):"), r.stderr);
+  assert.ok(readFileSync(join(out, "vendor", PFU_TARBALL_NAME)).equals(readFileSync(repoTarball)), "the kit tarball is copied, as for TypeScript");
+  for (const p of ["src/web/main.tsx", "src/web/todo.tsx", "src/shared/todo.ts", "src/db/todo-schema.ts", "src/db/columns.ts", "stepper-site/stepper/sites/todo/register.py", "ui-pages.json", "vite.config.ts", "tsconfig.web.json", "server/web.py", "server/app.py", "tests/test_app.py", "tests/test_web.py"]) {
+    assert.ok(existsSync(join(out, p)), p);
+  }
+  for (const p of ["test/app.test.ts", "test/web-serve.test.ts", "tsconfig.json", "drizzle.config.ts", "src/server"]) assert.ok(!existsSync(join(out, p)), `${p} belongs to the Express app`);
+  const manifest = JSON.parse(readFileSync(join(out, ".codegen-manifest.json"), "utf8")) as { files: Record<string, string> };
+  assert.ok(`vendor/${PFU_TARBALL_NAME}` in manifest.files && "src/web/main.tsx" in manifest.files, "the UI files and the tarball are in the manifest");
+});
+
+test("--backend python --ui gates the UI after mypy and before pytest: npm install, tsc (web), vite build, then the web tests", () => {
+  const d = scratch();
+  const out = join(d, "app");
+  assert.equal(run([todos, out, "--backend", "python", "--ui", "todo"], { ...process.env, CODEGEN_PYTHON: join(d, "no-such-python3.13") }).status, 3);
+  // Stand-ins that record each call in one log: the app's .venv/bin/python (3.13 for the version check), npm on PATH,
+  // and the tsc npm install would have put in node_modules/.bin/. The web tests are real and fail without node_modules.
+  const log = join(d, "calls.log");
+  const bin = join(d, "bin");
+  mkdirSync(bin);
+  mkdirSync(join(out, ".venv", "bin"), { recursive: true });
+  writeFileSync(join(out, ".venv", "bin", "python"), `#!/bin/sh\necho "python $*" >> ${JSON.stringify(log)}\necho 3.13\n`);
+  writeFileSync(join(bin, "tsc"), `#!/bin/sh\necho "tsc $*" >> ${JSON.stringify(log)}\n`);
+  writeFileSync(join(bin, "npm"), `#!/bin/sh\necho "npm $*" >> ${JSON.stringify(log)}\nmkdir -p node_modules/.bin\ncp ${JSON.stringify(join(bin, "tsc"))} node_modules/.bin/tsc\n`);
+  for (const f of [join(out, ".venv", "bin", "python"), join(bin, "npm"), join(bin, "tsc")]) chmodSync(f, 0o755);
+  // Outside an outer `node --test`, as the CLI runs: with NODE_TEST_CONTEXT the web tests would report to this runner.
+  const { NODE_TEST_CONTEXT: _outer, ...env } = process.env;
+  const r = run([todos, out, "--backend", "python", "--ui", "todo"], { ...env, PATH: `${bin}:${process.env.PATH ?? ""}` });
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.ok(r.stderr.includes("GATE FAILED (web tests):"), r.stderr);
+  const steps = readFileSync(log, "utf8").split("\n").filter((l) => /^(python -m (ruff|mypy|pytest)|npm |tsc )/.test(l)).map((l) => l.replace(/ --no-audit --no-fund$/, ""));
+  assert.deepEqual(steps, ["python -m ruff check .", "python -m mypy", "npm install", "tsc -p tsconfig.web.json", "npm run build"], "pytest comes after the web tests");
+  assert.ok(!r.stdout.split("\n").some((l) => l.startsWith("ok: ")), r.stdout);
+});
+
+test("--backend python refuses a spec using business rules it does not render: exit 2, one - line naming them and --backend typescript, nothing written", () => {
+  const d = scratch();
+  const out = join(d, "app");
+  const helpdesk = join(__dirname, "..", "..", "examples", "business", "helpdesk.spec.json");
+  const r = run([helpdesk, out, "--backend", "python"], { ...process.env, CODEGEN_PYTHON: join(d, "no-such-python3.13") });
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  const lines = r.stdout.split("\n").filter((l) => l.startsWith("- "));
+  assert.equal(lines.length, 1, r.stdout);
+  for (const feature of ["auth", "jobs", "owner", "permissions", "webhooks"]) assert.ok(lines[0]!.includes(feature), `${feature}: ${lines[0]}`);
+  for (const rendered of ["stateMachine", "readOnly", "computed", "aggregates", "whileParent"]) assert.ok(!lines[0]!.slice(0, lines[0]!.indexOf("(")).includes(rendered), `${rendered} is rendered, so not refused: ${lines[0]}`);
+  assert.ok(lines[0]!.includes("--backend typescript"), lines[0]);
+  assert.ok(nothingWritten(out));
+});
+
+test("--backend python with hooks and actions writes server/<module>_custom.py once, as a stub, before the gate", () => {
+  const d = scratch();
+  const out = join(d, "app");
+  const hooks = join(__dirname, "..", "..", "src", "fixtures", "hooks.spec.json");
+  const env = { ...process.env, CODEGEN_PYTHON: join(d, "no-such-python3.13") };
+  const r = run([hooks, out, "--backend", "python"], env);
+  assert.equal(r.status, 3, `the stand-in interpreter stops the gate: ${r.stdout}${r.stderr}`);
+  assert.ok(r.stdout.split("\n").includes("wrote stub: server/item_custom.py"), r.stdout);
+  assert.ok(!r.stdout.includes("src/server/"), "no TypeScript stub");
+  const stub = readFileSync(join(out, "server", "item_custom.py"), "utf8");
+  assert.ok(stub.includes(`raise HttpError(501, "archive is not implemented: write it in server/item_custom.py")`), stub);
+  for (const p of ["server/hooks.py", "server/routers/item.py"]) assert.ok(existsSync(join(out, p)), p);
+  assert.ok(!("server/item_custom.py" in JSON.parse(readFileSync(join(out, ".codegen-manifest.json"), "utf8")).files), "the stub is not a generated file");
+
+  writeFileSync(join(out, "server", "item_custom.py"), `${stub}\n# edited by hand\n`);
+  const again = run([hooks, out, "--backend", "python"], env);
+  assert.equal(again.status, 3, again.stdout + again.stderr);
+  assert.ok(!again.stdout.includes("wrote stub:"), again.stdout);
+  assert.equal(readFileSync(join(out, "server", "item_custom.py"), "utf8"), `${stub}\n# edited by hand\n`, "never written again");
+});
+
+test("regenerating a Python app whose spec no longer declares hooks or actions prints note: for its server/*_custom.py and leaves it", () => {
+  const d = scratch();
+  const out = join(d, "app");
+  const env = { ...process.env, CODEGEN_PYTHON: join(d, "no-such-python3.13") };
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "src", "fixtures", "hooks.spec.json"), "utf8")) as { resources: Record<string, unknown>[] };
+  const first = join(d, "hooks.json");
+  writeFileSync(first, JSON.stringify(spec));
+  assert.equal(run([first, out, "--backend", "python"], env).status, 3);
+  const stub = readFileSync(join(out, "server", "item_custom.py"), "utf8");
+  for (const r of spec.resources) {
+    delete r.hooks;
+    delete r.actions;
+  }
+  const second = join(d, "plain.json");
+  writeFileSync(second, JSON.stringify(spec));
+  const r = run([second, out, "--backend", "python"], env);
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.ok(r.stdout.split("\n").some((l) => l.startsWith("note: server/item_custom.py ")), r.stdout);
+  assert.equal(readFileSync(join(out, "server", "item_custom.py"), "utf8"), stub);
+  assert.equal(existsSync(join(out, "server", "hooks.py")), false, "the hooks runtime is gone with the last hook");
+});
+
+test("the Python gate leaves a noted server/*_custom.py out of ruff and mypy: nothing imports it, and what it imports may be gone", () => {
+  const d = scratch();
+  const out = join(d, "app");
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "src", "fixtures", "hooks.spec.json"), "utf8")) as { resources: Record<string, unknown>[] };
+  const first = join(d, "hooks.json");
+  writeFileSync(first, JSON.stringify(spec));
+  assert.equal(run([first, out, "--backend", "python"], { ...process.env, CODEGEN_PYTHON: join(d, "no-such-python3.13") }).status, 3);
+  // A stand-in .venv/bin/python: answers the gate's version check with 3.13 and records every other call.
+  const log = join(d, "calls.log");
+  mkdirSync(join(out, ".venv", "bin"), { recursive: true });
+  writeFileSync(join(out, ".venv", "bin", "python"), `#!/bin/sh\necho "$*" >> ${JSON.stringify(log)}\necho 3.13\n`);
+  chmodSync(join(out, ".venv", "bin", "python"), 0o755);
+  const gateCalls = (): string[] => readFileSync(log, "utf8").split("\n").filter((l) => l.startsWith("-m ruff") || l.startsWith("-m mypy"));
+
+  assert.equal(run([first, out, "--backend", "python"]).status, 0);
+  assert.deepEqual(gateCalls(), ["-m ruff check .", "-m mypy"], "nothing is left out while the resource declares hooks");
+  writeFileSync(log, "");
+  for (const r of spec.resources) {
+    delete r.hooks;
+    delete r.actions;
+  }
+  const second = join(d, "plain.json");
+  writeFileSync(second, JSON.stringify(spec));
+  const r = run([second, out, "--backend", "python"]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.ok(r.stdout.includes("note: server/item_custom.py "), r.stdout);
+  assert.deepEqual(gateCalls(), ["-m ruff check . --extend-exclude server/item_custom.py", "-m mypy --exclude ^server/item_custom\\.py$"]);
+});
+
+/** A stand-in interpreter: an executable sh script that prints `version` for the gate's version check. */
+function fakePython(dir: string, version: string): string {
+  const f = join(dir, `python-${version}`);
+  writeFileSync(f, `#!/bin/sh\necho ${version}\n`);
+  chmodSync(f, 0o755);
+  return f;
+}
+
+test("--backend python writes the Python app, then a CODEGEN_PYTHON that cannot run fails the python venv step naming it and 3.13 (exit 3)", () => {
+  const d = scratch();
+  const out = join(d, "app");
+  const missing = join(d, "no-such-python3.13");
+  const r = run([todos, out, "--backend", "python"], { ...process.env, CODEGEN_PYTHON: missing });
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  const failure = r.stderr.slice(r.stderr.indexOf("GATE FAILED (python venv):"));
+  assert.ok(r.stderr.includes("GATE FAILED (python venv):"), r.stderr);
+  assert.ok(failure.includes(missing) && failure.includes("3.13"), failure);
+  for (const p of ["requirements.txt", "server/app.py", "server/main.py", "tests/test_app.py", "package.json", ".codegen-manifest.json"]) assert.ok(existsSync(join(out, p)), p);
+  assert.equal(existsSync(join(out, "drizzle.config.ts")), false, "no TypeScript app files");
+  assert.ok(!r.stdout.split("\n").some((l) => l.startsWith("ok: ")), r.stdout);
+});
+
+test("a CODEGEN_PYTHON that is not 3.13 fails the python venv step naming it, its version and 3.13 (exit 3)", () => {
+  const d = scratch();
+  const out = join(d, "app");
+  const older = fakePython(d, "3.12");
+  const r = run([todos, out, "--backend", "python"], { ...process.env, CODEGEN_PYTHON: older });
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  const failure = r.stderr.slice(r.stderr.indexOf("GATE FAILED (python venv):"));
+  assert.ok(failure.includes(older) && failure.includes("3.12") && failure.includes("3.13"), r.stderr);
 });
 
 /** path -> sha256 of every file under dir. */

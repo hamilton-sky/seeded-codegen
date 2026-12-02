@@ -330,3 +330,32 @@ test("a unique values field with two values gets the tests that need two rows; w
   has(block(one, "Solo: a duplicate side is 409"), "409");
   assert.ok(!one.includes("const other ="), "no test creates two rows");
 });
+
+// ── Computed fields: values the database cannot work them out from ────────────────────────────────────
+
+test("a computed field has a test that POSTs values Postgres cannot work it out from: 400, the database's message", () => {
+  const read = (path: string): ApiModel => buildApiModel(JSON.parse(readFileSync(join(__dirname, "..", "..", path), "utf8")) as ApiSpec);
+  const ratios = renderTests(read("src/fixtures/python-computed.spec.json"));
+  const rules = renderTests(read("src/fixtures/python-rules.spec.json"));
+  const cases: [string, string, string, string[]][] = [
+    [ratios, "Ratio: a POST whose q cannot be worked out is 400", "/ratios", ["b.a = 1;", "b.b = 0;"]],
+    [ratios, "Ratio: a POST whose big cannot be worked out is 400", "/ratios", ["b.n = 2147483647;"]],
+    [ratios, "Ratio: a POST whose twice cannot be worked out is 400", "/ratios", ["b.a = 1.7976931348623157e+308;"]],
+    [rules, "Board: a POST whose weight cannot be worked out is 400", "/boards", ["b.budget = 1.7976931348623157e+308;"]],
+    [rules, "Card: a POST whose double cannot be worked out is 400", "/cards", ["b.points = 2147483647;"]],
+  ].map(([text, title, path, sets]) => [text as string, title as string, path as string, sets as string[]]);
+  for (const [text, title, path, sets] of cases) {
+    const T = title.split(":")[0];
+    assert.equal(
+      block(text, title),
+      [
+        `test(${JSON.stringify(title)}, async () => {`,
+        `  const b = await input${T}();`,
+        ...sets.map((s) => `  ${s}`),
+        `  const r = await call("POST", ${JSON.stringify(path)}, b);`,
+        `  assert.equal(r.status, 400, JSON.stringify(r.body));`,
+        `  assert.deepEqual(r.body, { error: "a value is not valid for the database" });`,
+      ].join("\n"),
+    );
+  }
+});

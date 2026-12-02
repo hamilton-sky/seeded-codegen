@@ -3,11 +3,12 @@
 // what the spec alone guarantees: a state reached through transitions with no guard and no effect (the custom code of
 // an effect may need data the test cannot know), rows the test's own user created.
 import type { ApiModel } from "../http/generate";
-import type { Formula } from "../http/business";
+import { formulaFails, formulaFields, type Formula } from "../http/business";
 import { tableConst } from "./names";
 import { actionRule, ruleFor } from "./render-rules";
 
 type ModelResource = ApiModel["resources"][number];
+type ModelField = ModelResource["allFields"][number];
 type ModelTransition = NonNullable<ModelResource["sm"]>["transitions"][number];
 
 const q = (s: string): string => JSON.stringify(s);
@@ -52,6 +53,41 @@ function formulaJs(f: Formula, row: string): string {
     case "op":
       return `(${formulaJs(f.left, row)} ${f.op} ${formulaJs(f.right, row)})`;
   }
+}
+
+/** The message the TypeScript app answers a Postgres data exception with (backend-runtime/http.ts dbMessage). */
+export const DATA_EXCEPTION = "a value is not valid for the database";
+
+/**
+ * Values of the client fields a computed field's formula uses that Postgres cannot work the field out from
+ * (business.ts formulaFails), each inside its field's bounds: the first failing mix of 1, 0, -1 and each field's top
+ * and bottom (the last field varying fastest). A field the client does not send keeps its default. Undefined when
+ * no mix fails.
+ */
+export function unworkable(r: ModelResource, c: ModelField): Record<string, number> | undefined {
+  const all = [...r.allFields, ...r.serverFields];
+  const fieldType = (name: string): string => all.find((x) => x.name === name)!.type;
+  const names = [...new Set(formulaFields(c.formula!))];
+  const sent = r.allFields.filter((f) => names.includes(f.name));
+  const fixed: Record<string, number | null> = {};
+  for (const f of r.serverFields.filter((x) => names.includes(x.name))) fixed[f.name] = typeof f.default === "number" ? f.default : null;
+  const candidates = sent.map((f) => {
+    const [lo, hi] =
+      f.type === "integer"
+        ? [Math.ceil(Math.max(f.min ?? -2147483648, -2147483648)), Math.floor(Math.min(f.max ?? 2147483647, 2147483647))]
+        : [f.min ?? -Number.MAX_VALUE, f.max ?? Number.MAX_VALUE];
+    return [...new Set([1, 0, -1, hi, lo])].filter((v) => v >= lo && v <= hi);
+  });
+  const values: Record<string, number> = {};
+  const search = (i: number): boolean => {
+    if (i === sent.length) return formulaFails(c.formula!, { ...fixed, ...values }, fieldType, c.type === "integer" ? "integer" : "number");
+    for (const v of candidates[i]!) {
+      values[sent[i]!.name] = v;
+      if (search(i + 1)) return true;
+    }
+    return false;
+  };
+  return search(0) ? values : undefined;
 }
 
 /** The helpers the rule tests need, after the CRUD helpers: who calls (with auth), a webhook receiver. */
@@ -256,6 +292,18 @@ export function rulesTests(r: ModelResource, model: ApiModel): string[] {
         `assert.ok(typeof row.${c.name} === "number" && Math.abs(row.${c.name} - want) < 1e-9, \`${c.name} is \${String(row.${c.name})}, the formula gives \${want}\`);`,
       ]),
     );
+    // Values the database cannot work the field out from (a division by zero, a value outside its type): 400.
+    const bad = unworkable(r, c);
+    if (bad)
+      out.push(
+        ...block(`${T}: a POST whose ${c.name} cannot be worked out is 400`, [
+          `const b = await input${T}();`,
+          ...Object.entries(bad).map(([k, v]) => `b.${k} = ${JSON.stringify(v)};`),
+          `const r = await call("POST", ${q(path)}, b);`,
+          `assert.equal(r.status, 400, JSON.stringify(r.body));`,
+          `assert.deepEqual(r.body, { error: ${q(DATA_EXCEPTION)} });`,
+        ]),
+      );
   }
 
   // Aggregates: a row with no children has count and sum 0, min, max and avg null.

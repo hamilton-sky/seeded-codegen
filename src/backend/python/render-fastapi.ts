@@ -1,0 +1,587 @@
+// Renders server/routers/<module>.py (one FastAPI router per resource, the TypeScript app's HTTP contract on
+// SQLAlchemy; src/backend/render-express.ts is the reference) and server/app.py: create_app(db) with the body reader,
+// every router and the error handlers of server/http.py. Handlers are sync `def`s (FastAPI runs them in its
+// threadpool); each one's database work runs inside db.transaction(): the process-wide lock and one transaction.
+import type { ApiModel } from "../../http/generate";
+import type { HookName } from "../../http/spec";
+import { declaresCustom } from "../render-custom";
+import { columnOf, whereWords, whileParentRefs, type WriteOp } from "../render-rules";
+import { attrName, columnName, importNames, moduleName, pyNum, pyStr, tableVar } from "./names";
+import { actionFunctionName, customModule } from "./render-custom";
+import { HEADER, INT_MAX, INT_MIN } from "./render-pydantic";
+import { article, fstr, pyTuple, pyWhere } from "./render-rules";
+
+type ModelResource = ApiModel["resources"][number];
+
+const modelMod = (r: ModelResource): string => `${moduleName(r)}_model`;
+const tableMod = (r: ModelResource): string => `${moduleName(r)}_table`;
+const tableRef = (r: ModelResource): string => `${tableMod(r)}.${tableVar(r)}`;
+const col = (r: ModelResource, field: string): string => `${tableRef(r)}.c[${pyStr(columnName(field))}]`;
+
+/** A handler: the decorator, then `def <name>(request: Request) -> <type>:` and its body. */
+function handler(decorator: string, name: string, returns: string, doc: string, body: string[]): string[] {
+  return [``, `    ${decorator}`, `    def ${name}(request: Request) -> ${returns}:`, `        """${doc}"""`, ...body.map((l) => `        ${l}`)];
+}
+
+const get = (path: string): string => `@routes.api_route(${pyStr(path)}, methods=["GET", "HEAD"])`;
+
+/** `snake_case` of a route name for a Python function: `mark-paid` -> `mark_paid`. */
+const fn = (name: string): string => name.replace(/-/g, "_");
+
+export function renderRouter(r: ModelResource, model: ApiModel): string {
+  const T = r.name;
+  const M = `${modelMod(r)}.${T}`;
+  const ops = new Set(r.operations);
+  const nested = r.children
+    .filter(({ ref }) => ref.nestedList)
+    .map(({ child, ref }) => ({ child: model.resources.find((c) => c.name === child)!, ref }));
+  const restrict = r.children
+    .filter(({ ref }) => ref.onDelete === "restrict")
+    .map(({ child, ref }) => ({ child: model.resources.find((c) => c.name === child)!, ref }));
+  const refs = r.allFields.filter((f) => f.isRef);
+  const parents = refs.map((f) => ({ field: f, parent: model.resources.find((p) => p.name === f.isRef!.resource)! }));
+  const byId = `${col(r, "id")} == row_id`;
+  // Hooks and actions (server/<module>_custom.py): a resource without them renders exactly as before.
+  const custom = declaresCustom(r);
+  const C = customModule(r);
+  const hook = (h: HookName): boolean => r.hooks?.includes(h) ?? false;
+  const actions = r.actions ?? [];
+  const updateHooks = hook("beforeUpdate") || hook("afterUpdate");
+  /** A query row as the resource's row model, the type every hook and action takes. */
+  const rowModel = (row: string): string => `${M}.model_validate(${row}._mapping)`;
+  // The business rules (spec.ts: stateMachine, whileParent, aggregates; render-express.ts is the reference): a resource
+  // without them renders exactly as before too.
+  const sm = r.sm;
+  const transitions = sm?.transitions ?? [];
+  const aggs = r.aggs;
+  const editable = sm?.editable === true;
+  const wpUpdate = whileParentRefs(r, "update");
+  // check_move reads the children only when some transition has a guard.
+  const moveGuards = transitions.some((t) => t.guards.length > 0);
+  const wpDelete = whileParentRefs(r, "delete");
+  // An action with a rule on its way (whileParent, aggregates) is written out here, not through action_route.
+  const richActions = wpUpdate.length > 0 || aggs.length > 0;
+  // What a where in this router needs imported: datetime, when a where compares with "today".
+  const needs: { today?: boolean } = {};
+
+  const http = new Set<string>();
+  const listing = new Set<string>();
+  const hooks = new Set<string>();
+  const others = new Map<string, ModelResource>(); // other resources whose model or table this router uses
+  const body: string[] = [];
+  const needsLoad =
+    ops.has("get") ||
+    ops.has("replace") ||
+    ops.has("update") ||
+    r.counters.length > 0 ||
+    nested.length > 0 ||
+    hook("beforeDelete") ||
+    actions.length > 0 ||
+    transitions.length > 0 ||
+    (ops.has("delete") && wpDelete.length > 0);
+  if (r.hooks?.length) hooks.add("HookContext");
+  if (needsLoad || ops.has("delete")) http.add("path_id");
+
+  /** A query row as answered: the API's JSON, with the aggregates when the resource has any (inside a transaction). */
+  const show = (row: string): string => (aggs.length ? `present(conn, answer(${row}))` : `answer(${row})`);
+  /** A row model as answered. */
+  const showModel = (m: string): string => {
+    const dump = `${m}.model_dump(mode="json", by_alias=True)`;
+    return aggs.length ? `present(conn, ${dump})` : dump;
+  };
+
+  /**
+   * The whileParent checks of `op` (409 while the parent is in a state outside the ref's `states`), on the parent id
+   * `parentId(column)`; with `onlyChanged`, only when that condition holds (a row moved to another parent).
+   */
+  const parentChecks = (op: WriteOp, parentId: (column: string) => string, onlyChanged?: (column: string) => string): string[] => {
+    const out: string[] = [];
+    for (const ref of whileParentRefs(r, op)) {
+      const parent = model.resources.find((p) => p.name === ref.resource)!;
+      if (parent !== r) others.set(parent.name, parent);
+      http.add("HttpError");
+      const column = columnName(ref.field);
+      const pname = parent.name.toLowerCase();
+      const verb = op === "create" ? "added to" : op === "delete" ? "deleted from" : "changed in";
+      const states = ref.whileParent!.states;
+      const message = fstr([`the ${pname} is `, { expr: "parent_state" }, `; ${r.path.replace(/-/g, " ")} can only be ${verb} ${article(pname)} ${pname} that is ${states.join(" or ")}`]);
+      const lines = [
+        `parent_state = conn.execute(sa.select(${col(parent, parent.sm!.field)}).where(${col(parent, "id")} == ${parentId(column)})).scalar_one_or_none()`,
+        `if parent_state is not None and parent_state not in ${pyTuple(states)}:`,
+        `    raise HttpError(409, ${message})`,
+      ];
+      out.push(...(onlyChanged ? [`if ${onlyChanged(column)}:`, ...lines.map((l) => `    ${l}`)] : lines));
+    }
+    return out;
+  };
+  /** The checks of a PUT or PATCH whose sent columns are the dict `d`: whileParent, then an editable state's move. */
+  const updateChecks = (d: string): string[] => [
+    ...parentChecks("update", (c) => `current._mapping[${pyStr(c)}]`),
+    // A row moved to another parent is added to that parent.
+    ...parentChecks("create", (c) => `${d}[${pyStr(c)}]`, (c) => `${pyStr(c)} in ${d} and ${d}[${pyStr(c)}] != current._mapping[${pyStr(c)}]`),
+    ...(editable
+      ? [
+          `if ${pyStr(columnName(sm!.field))} in ${d} and ${d}[${pyStr(columnName(sm!.field))}] != current._mapping[${pyStr(columnName(sm!.field))}]:`,
+          `    check_move(${moveGuards ? "conn, " : ""}current, ${d}[${pyStr(columnName(sm!.field))}])`,
+        ]
+      : []),
+  ];
+  const indent = (lines: string[]): string[] => lines.map((l) => `    ${l}`);
+
+  body.push(
+    ``,
+    `    def answer(row: sa.Row[typing.Any]) -> dict[str, typing.Any]:`,
+    `        """A query row as the API's JSON."""`,
+    `        return ${M}.model_validate(row._mapping).model_dump(mode="json", by_alias=True)`,
+  );
+  if (needsLoad) {
+    http.add("found");
+    body.push(
+      ``,
+      `    def load(conn: sa.Connection, row_id: str) -> sa.Row[typing.Any]:`,
+      `        """The row with this id, or the 404 \`${T} not found\`."""`,
+      `        return found(conn.execute(sa.select(${tableRef(r)}).where(${col(r, "id")} == row_id)).first(), ${pyStr(T)})`,
+    );
+  }
+  if (refs.length) {
+    http.add("HttpError");
+    for (const { parent } of parents) if (parent !== r) others.set(parent.name, parent);
+    body.push(
+      ``,
+      `    def check_refs(conn: sa.Connection, values: dict[str, typing.Any]) -> None:`,
+      `        """Each ref about to be written must name a parent row: else a 400 naming the field and the parent's path."""`,
+      ...parents.flatMap(({ field, parent }) => [
+        `        if ${pyStr(columnName(field.name))} in values and conn.execute(sa.select(${col(parent, "id")}).where(${col(parent, "id")} == values[${pyStr(columnName(field.name))}])).first() is None:`,
+        `            raise HttpError(400, ${pyStr(`${field.name} does not match an existing row in ${parent.path}`)})`,
+      ]),
+    );
+  }
+
+  // ---- aggregates: worked out from the children, added to every row the routes answer ----
+  if (aggs.length) {
+    const lines: string[] = [];
+    const fields: string[] = [];
+    for (const a of aggs) {
+      const child = model.resources.find((x) => x.name === a.child)!;
+      if (child !== r) others.set(child.name, child);
+      const key = col(child, a.ref);
+      const conds = [`${key}.in_(ids)`, ...pyWhere(a.where, child, (name) => col(child, name), needs)];
+      const value =
+        a.op === "count" ? "sa.func.count()" : a.op === "sum" ? `sa.func.coalesce(sa.func.sum(${col(child, a.field!)}), 0)` : `sa.func.${a.op}(${col(child, a.field!)})`;
+      const query = `sa.select(${key}, ${value}).where(${conds.join(", ")}).group_by(${key})`;
+      if (a.op === "count") lines.push(`        values[${pyStr(a.name)}] = {key: value for key, value in conn.execute(${query})}`);
+      else {
+        http.add("js_number");
+        lines.push(`        values[${pyStr(a.name)}] = {key: None if value is None else js_number(value) for key, value in conn.execute(${query})}`);
+      }
+      fields.push(`${pyStr(a.name)}: values[${pyStr(a.name)}].get(item["id"]${a.op === "count" || a.op === "sum" ? ", 0" : ""})`);
+    }
+    body.push(
+      ``,
+      `    def present_all(conn: sa.Connection, items: list[dict[str, typing.Any]]) -> list[dict[str, typing.Any]]:`,
+      `        """${T} rows as answered: each with ${aggs.map((a) => a.name).join(", ")}, worked out from its children."""`,
+      `        if not items:`,
+      `            return items`,
+      `        ids = [item["id"] for item in items]`,
+      `        values: dict[str, dict[typing.Any, typing.Any]] = {}`,
+      ...lines,
+      `        return [{**item, ${fields.join(", ")}} for item in items]`,
+      ``,
+      `    def present(conn: sa.Connection, item: dict[str, typing.Any]) -> dict[str, typing.Any]:`,
+      `        """One ${T} row as answered (see present_all)."""`,
+      `        return present_all(conn, [item])[0]`,
+    );
+  }
+
+  // ---- the state machine: one move function per transition, and the check of a PATCH or PUT that sets the state ----
+  if (sm) {
+    http.add("HttpError");
+    const stateAttr = attrName(sm.field);
+    const stateCol = col(r, sm.field);
+    const singular = T.replace(/(?!^)([A-Z])/g, " $1").toLowerCase();
+    /** The guard's count of children: `count = ...` over the child's ref to `rowId` and the guard's where. */
+    const countLine = (g: (typeof transitions)[number]["guards"][number], rowId: string): string => {
+      const child = model.resources.find((x) => x.name === g.child)!;
+      if (child !== r) others.set(child.name, child);
+      const conds = [`${col(child, g.field)} == ${rowId}`, ...pyWhere(g.where, child, (name) => col(child, name), needs)];
+      return `count = conn.execute(sa.select(sa.func.count()).select_from(${tableRef(child)}).where(${conds.join(", ")})).scalar_one()`;
+    };
+    const bounds = (g: (typeof transitions)[number]["guards"][number]): string =>
+      [g.min !== undefined ? `count < ${g.min}` : null, g.max !== undefined ? `count > ${g.max}` : null].filter(Boolean).join(" or ");
+    if (editable) {
+      const cases: string[] = [];
+      for (const t of transitions) {
+        for (const from of t.from) {
+          const guardLines: string[] = [];
+          for (const g of t.guards) {
+            const child = model.resources.find((x) => x.name === g.child)!;
+            const message = g.message ?? `cannot move this ${singular} to ${t.to}: its ${child.path.replace(/-/g, " ")}${whereWords(g.where)} do not allow it`;
+            guardLines.push(countLine(g, `current._mapping["id"]`), `if ${bounds(g)}:`, `    raise HttpError(409, ${pyStr(message)})`);
+          }
+          cases.push(`if source == ${pyStr(from)} and to == ${pyStr(t.to)}:`, ...indent(guardLines), `    return`);
+        }
+      }
+      const a = article(singular);
+      body.push(
+        ``,
+        `    def check_move(${moveGuards ? "conn: sa.Connection, " : ""}current: sa.Row[typing.Any], to: object) -> None:`,
+        `        """A ${sm.field} sent to PATCH or PUT must be a move some transition allows from the current one (else 409)."""`,
+        `        source = current._mapping[${pyStr(columnName(sm.field))}]`,
+        ...cases.map((l) => `        ${l}`),
+        `        raise HttpError(409, ${fstr([`${a[0]!.toUpperCase()}${a.slice(1)} ${singular} cannot move from `, { expr: "source" }, ` to `, { expr: "to" }])})`,
+      );
+    }
+    for (const t of transitions) {
+      const lines: string[] = [
+        `if row.${stateAttr} not in ${pyTuple(t.from)}:`,
+        `    raise HttpError(409, ${fstr([`cannot ${t.name} ${article(singular)} ${singular} that is `, { expr: `row.${stateAttr}` }, `; it must be ${t.from.join(" or ")}`])})`,
+      ];
+      for (const g of t.guards) {
+        const child = model.resources.find((x) => x.name === g.child)!;
+        const want = g.min !== undefined && g.max !== undefined ? `${g.min} to ${g.max}` : g.min !== undefined ? `at least ${g.min}` : `at most ${g.max}`;
+        const message =
+          g.message !== undefined
+            ? pyStr(g.message)
+            : fstr([`cannot ${t.name} this ${singular}: it has `, { expr: "count" }, ` ${child.path.replace(/-/g, " ")}${whereWords(g.where)}; it needs ${want}`]);
+        lines.push(countLine(g, "row.id"), `if ${bounds(g)}:`, `    raise HttpError(409, ${message})`);
+      }
+      lines.push(
+        `moved = conn.execute(sa.update(${tableRef(r)}).where(${col(r, "id")} == row.id, ${stateCol} == row.${stateAttr}).values({${pyStr(columnName(sm.field))}: ${pyStr(t.to)}}).returning(*${tableRef(r)}.c)).first()`,
+        `if moved is None:`,
+        `    raise HttpError(409, ${pyStr(`the ${singular} changed while it was being moved; try again`)})`,
+      );
+      if (t.effect) {
+        hooks.add("HookContext");
+        lines.push(`return ${C}.${actionFunctionName(t.name)}(${rowModel("moved")}, row, body, HookContext(db=conn))`);
+      } else lines.push(`return ${rowModel("moved")}`);
+      const guards = t.guards.length ? `, with ${t.guards.length} guard${t.guards.length > 1 ? "s" : ""}` : "";
+      body.push(
+        ``,
+        `    def move_${fn(t.name)}(conn: sa.Connection, row: ${M}${t.effect ? ", body: object" : ""}) -> ${M}:`,
+        `        """POST /${r.path}/:id/${t.name}: ${t.from.join(" or ")} -> ${t.to}${guards}${t.effect ? `, then ${actionFunctionName(t.name)} in server/${C}.py` : ""}. A 409 writes nothing."""`,
+        ...lines.map((l) => `        ${l}`),
+      );
+    }
+  }
+
+  // POST /<path>
+  http.add("validate");
+  const createHooks = hook("beforeCreate") || hook("afterCreate");
+  body.push(
+    ...handler(
+      `@routes.post(${pyStr(`/${r.path}`)})`,
+      "create_row",
+      "JSONResponse",
+      `POST /${r.path}: 201 and the new row.`,
+      createHooks
+        ? [
+            `body = validate(${modelMod(r)}.Create${T}, request)`,
+            `with db.transaction() as conn:`,
+            ...indent(parentChecks("create", (c) => `body.${attrName(refs.find((f) => columnName(f.name) === c)!.name)}`)),
+            `    ctx = HookContext(db=conn)`,
+            ...(hook("beforeCreate") ? [`    body = ${C}.before_create(body, ctx)`] : []),
+            `    values = body.model_dump(by_alias=True, exclude_unset=True)`,
+            ...(refs.length ? [`    check_refs(conn, values)`] : []),
+            `    row = conn.execute(sa.insert(${tableRef(r)}).values(values).returning(*${tableRef(r)}.c)).one()`,
+            ...(hook("afterCreate") ? [`    ${C}.after_create(${rowModel("row")}, ctx)`] : []),
+            `    return JSONResponse(${show("row")}, status_code=201)`,
+          ]
+        : [
+            `values = validate(${modelMod(r)}.Create${T}, request).model_dump(by_alias=True, exclude_unset=True)`,
+            `with db.transaction() as conn:`,
+            ...indent(parentChecks("create", (c) => `values[${pyStr(c)}]`)),
+            ...(refs.length ? [`    check_refs(conn, values)`] : []),
+            `    row = conn.execute(sa.insert(${tableRef(r)}).values(values).returning(*${tableRef(r)}.c)).one()`,
+            `    return JSONResponse(${show("row")}, status_code=201)`,
+          ],
+    ),
+  );
+
+  if (ops.has("list")) {
+    const lines: string[] = [];
+    if (r.filters.length) {
+      listing.add("filter_where");
+      const entries = r.filters.map((name) => {
+        const f = columnOf(r, name)!;
+        return `${pyStr(name)}: (${col(r, name)}, ${pyStr(f.type)})`;
+      });
+      lines.push(`found_where = filter_where(request.query_params, {${entries.join(", ")}})`, `where = sa.true() if found_where is None else found_where`);
+    }
+    const keys = [`${col(r, "createdAt")}.asc()`, `${col(r, "id")}.asc()`];
+    if (r.sort) {
+      const c = col(r, r.sort.field);
+      keys.unshift(`${r.sort.caseInsensitive ? `sa.func.lower(${c})` : c}.asc().nulls_last()`);
+    }
+    lines.push(`query = sa.select(${tableRef(r)})${r.filters.length ? ".where(where)" : ""}.order_by(${keys.join(", ")})`);
+    const all = (rows: string): string => (aggs.length ? `present_all(conn, [answer(row) for row in ${rows}])` : `[answer(row) for row in ${rows}]`);
+    if (r.paginate) {
+      listing.add("page_params");
+      lines.push(
+        `limit, offset = page_params(request.query_params, ${r.paginate.defaultLimit}, ${r.paginate.maxLimit})`,
+        `count = sa.select(sa.func.count()).select_from(${tableRef(r)})${r.filters.length ? ".where(where)" : ""}`,
+        `with db.transaction() as conn:`,
+        `    items = ${all("conn.execute(query.limit(limit).offset(offset)).all()")}`,
+        `    return JSONResponse({"items": items, "total": conn.execute(count).scalar_one()})`,
+      );
+    } else {
+      lines.push(`with db.transaction() as conn:`, `    return JSONResponse(${all("conn.execute(query).all()")})`);
+    }
+    body.push(...handler(get(`/${r.path}`), "list_rows", "JSONResponse", `GET /${r.path}: ${r.paginate ? `{"items": [...], "total": N}` : "every row"}, in order.`, lines));
+  }
+
+  if (ops.has("get"))
+    body.push(
+      ...handler(get(`/${r.path}/{id}`), "get_row", "JSONResponse", `GET /${r.path}/:id: the row, or 404.`, [
+        `row_id = path_id(request, ${pyStr(T)})`,
+        `with db.transaction() as conn:`,
+        `    return JSONResponse(${show("load(conn, row_id)")})`,
+      ]),
+    );
+
+  /** after_update, when declared, with the stored row `row` and the row before, `current`. */
+  const afterUpdate = (): string[] => (hook("afterUpdate") ? [`    ${C}.after_update(${rowModel("row")}, ${rowModel("current")}, ctx)`] : []);
+  /** The write of PUT and PATCH: an empty change answers the row as it is; after_update, when declared, after it. */
+  const write = (values: string): string[] => [
+    `    if not values:`,
+    `        return JSONResponse(${show("current")})`,
+    ...(refs.length ? [`    check_refs(conn, values)`] : []),
+    `    row = conn.execute(sa.update(${tableRef(r)}).where(${byId}).values(${values}).returning(*${tableRef(r)}.c)).one()`,
+    ...afterUpdate(),
+    `    return JSONResponse(${show("row")})`,
+  ];
+  /** The context, then before_update when declared, with the current row and `change`. */
+  const beforeUpdate = (change: string): string[] => [
+    `    ctx = HookContext(db=conn)`,
+    ...(hook("beforeUpdate") ? [`    ${C}.before_update(${rowModel("current")}, ${change}, ctx)`] : []),
+  ];
+  if (hook("beforeUpdate") && (ops.has("replace") || ops.has("update"))) hooks.add("InputChange");
+
+  if (ops.has("replace")) {
+    // Optional fields left out are cleared; an immutable one keeps its value.
+    const cleared = r.allFields.filter((f) => f.optional && !f.immutable).map((f) => `${pyStr(columnName(f.name))}: None`);
+    const checks = updateChecks("sent");
+    const dump = `body.model_dump(by_alias=True, exclude_unset=True)`;
+    body.push(
+      ...handler(`@routes.put(${pyStr(`/${r.path}/{id}`)})`, "replace_row", "JSONResponse", `PUT /${r.path}/:id: the optional fields left out are cleared to null.`, [
+        `row_id = path_id(request, ${pyStr(T)})`,
+        `with db.transaction() as conn:`,
+        `    current = load(conn, row_id)`,
+        ...(updateHooks
+          ? [
+              `    body = validate(${modelMod(r)}.Replace${T}, request)`,
+              ...(checks.length ? [`    sent = ${dump}`, ...indent(checks)] : []),
+              ...beforeUpdate(`InputChange(op="replace", input=body)`),
+              `    sent = ${dump}`,
+            ]
+          : [`    sent = validate(${modelMod(r)}.Replace${T}, request).model_dump(by_alias=True, exclude_unset=True)`, ...indent(checks)]),
+        `    values: dict[str, typing.Any] = {${[...cleared, "**sent"].join(", ")}}`,
+        ...write("values"),
+      ]),
+    );
+  }
+
+  if (ops.has("update")) {
+    const checks = updateChecks("values");
+    const dump = `body.model_dump(by_alias=True, exclude_unset=True)`;
+    body.push(
+      ...handler(`@routes.patch(${pyStr(`/${r.path}/{id}`)})`, "update_row", "JSONResponse", `PATCH /${r.path}/:id: only the fields sent change.`, [
+        `row_id = path_id(request, ${pyStr(T)})`,
+        `with db.transaction() as conn:`,
+        `    current = load(conn, row_id)`,
+        ...(updateHooks
+          ? [
+              `    body = validate(${modelMod(r)}.Update${T}, request)`,
+              ...(checks.length ? [`    values = ${dump}`, ...indent(checks)] : []),
+              ...beforeUpdate(`InputChange(op="update", input=body)`),
+              `    values = ${dump}`,
+            ]
+          : [`    values = validate(${modelMod(r)}.Update${T}, request).model_dump(by_alias=True, exclude_unset=True)`, ...indent(checks)]),
+        ...write("values"),
+      ]),
+    );
+  }
+
+  if (ops.has("delete")) {
+    // Restrict children are checked before the delete, as the TypeScript router does: a child that also reaches this
+    // row through a cascade ref would otherwise be deleted by the cascade.
+    for (const { child } of restrict) if (child !== r) others.set(child.name, child);
+    if (restrict.length) http.add("HttpError");
+    http.add("found");
+    body.push(
+      ...handler(`@routes.delete(${pyStr(`/${r.path}/{id}`)})`, "delete_row", "Response", `DELETE /${r.path}/:id: 204 and no body.`, [
+        `row_id = path_id(request, ${pyStr(T)})`,
+        `with db.transaction() as conn:`,
+        ...(hook("beforeDelete") || wpDelete.length ? [`    current = load(conn, row_id)`] : []),
+        ...indent(parentChecks("delete", (c) => `current._mapping[${pyStr(c)}]`)),
+        ...restrict.flatMap(({ child, ref }) => [
+          `    if conn.execute(sa.select(${col(child, "id")}).where(${col(child, ref.field)} == row_id).limit(1)).first() is not None:`,
+          `        raise HttpError(409, ${pyStr(`the row still has ${child.path}; delete them first`)})`,
+        ]),
+        ...(hook("beforeDelete") ? [`    ${C}.before_delete(${rowModel("current")}, HookContext(db=conn))`] : []),
+        `    found(conn.execute(sa.delete(${tableRef(r)}).where(${byId}).returning(${col(r, "id")})).first(), ${pyStr(T)})`,
+        `return Response(status_code=204)`,
+      ]),
+    );
+  }
+
+  for (const { child, ref } of nested) {
+    if (child !== r) others.set(child.name, child);
+    body.push(
+      ...handler(get(`/${r.path}/{id}/${child.path}`), `nested_${moduleName(child)}`, "JSONResponse", `GET /${r.path}/:id/${child.path}: the ${T}'s ${child.path}, in order.`, [
+        `row_id = path_id(request, ${pyStr(T)})`,
+        `with db.transaction() as conn:`,
+        `    load(conn, row_id)`,
+        `    rows = conn.execute(sa.select(${tableRef(child)}).where(${col(child, ref.field)} == row_id).order_by(${col(child, "createdAt")}.asc(), ${col(child, "id")}.asc())).all()`,
+        `    return JSONResponse([${modelMod(child)}.${child.name}.model_validate(row._mapping).model_dump(mode="json", by_alias=True) for row in rows])`,
+      ]),
+    );
+  }
+
+  for (const counter of r.counters) {
+    const f = r.allFields.find((x) => x.name === counter.field)!;
+    const floor = Math.max(counter.floor ?? f.min ?? INT_MIN, INT_MIN);
+    const ceiling = Math.min(counter.ceiling ?? f.max ?? INT_MAX, INT_MAX);
+    http.add("HttpError").add("integer_input");
+    if (hook("beforeUpdate")) hooks.add("CounterChange");
+    const c = col(r, counter.field);
+    body.push(
+      ...handler(`@routes.post(${pyStr(`/${r.path}/{id}/${counter.action}`)})`, `counter_${counter.action.replace(/-/g, "_")}`, "JSONResponse", `POST /${r.path}/:id/${counter.action}: adds ${counter.input} to ${counter.field} within ${floor} and ${ceiling}, in one conditional UPDATE.`, [
+        `row_id = path_id(request, ${pyStr(T)})`,
+        `with db.transaction() as conn:`,
+        updateHooks || wpUpdate.length ? `    current = load(conn, row_id)` : `    load(conn, row_id)`,
+        ...indent(parentChecks("update", (x) => `current._mapping[${pyStr(x)}]`)),
+        `    delta = integer_input(request, ${pyStr(counter.input)})`,
+        ...(updateHooks ? beforeUpdate(`CounterChange(action=${pyStr(counter.action)}, delta=int(delta))`) : []),
+        `    nxt = ${c} + delta`,
+        `    row = conn.execute(sa.update(${tableRef(r)}).where(${byId}, nxt.between(${pyNum(floor)}, ${pyNum(ceiling)})).values({${pyStr(columnName(counter.field))}: nxt}).returning(*${tableRef(r)}.c)).first()`,
+        `    if row is None:`,
+        `        load(conn, row_id)`,
+        `        raise HttpError(409, ${pyStr(`${counter.field} cannot go below ${floor}`)} if delta < 0 else ${pyStr(`${counter.field} cannot go above ${ceiling}`)})`,
+        ...afterUpdate(),
+        `    return JSONResponse(${show("row")})`,
+      ]),
+    );
+  }
+
+  // POST /<path>/{id}/<action>: the runtime's action_route loads the row (404 first) and runs the handler in one
+  // transaction. With a rule on its way (whileParent, aggregates) the route is written out here, doing the same.
+  if (actions.length && !richActions) hooks.add("action_route");
+  for (const a of actions) {
+    if (!richActions) {
+      body.push(
+        ``,
+        `    routes.add_api_route(${pyStr(`/${r.path}/{id}/${a.name}`)}, action_route(db, ${pyStr(T)}, load, ${M}, ${C}.${actionFunctionName(a.name)}), methods=["POST"])`,
+      );
+      continue;
+    }
+    hooks.add("HookContext").add("request_json");
+    body.push(
+      ...handler(`@routes.post(${pyStr(`/${r.path}/{id}/${a.name}`)})`, `action_${fn(a.name)}`, "JSONResponse", `POST /${r.path}/:id/${a.name}: ${actionFunctionName(a.name)} in server/${C}.py, in one transaction.`, [
+        `row_id = path_id(request, ${pyStr(T)})`,
+        `body = request_json(request)`,
+        `with db.transaction() as conn:`,
+        `    current = load(conn, row_id)`,
+        ...indent(parentChecks("update", (x) => `current._mapping[${pyStr(x)}]`)),
+        `    done = ${C}.${actionFunctionName(a.name)}(${rowModel("current")}, body, HookContext(db=conn))`,
+        `    return JSONResponse(${showModel("done")})`,
+      ]),
+    );
+  }
+
+  // POST /<path>/{id}/<transition>: the row (404 first), the whileParent checks, then the move.
+  for (const t of transitions) {
+    if (t.effect) hooks.add("request_json");
+    body.push(
+      ...handler(`@routes.post(${pyStr(`/${r.path}/{id}/${t.name}`)})`, `transition_${fn(t.name)}`, "JSONResponse", `POST /${r.path}/:id/${t.name}: ${t.from.join(" or ")} -> ${t.to}, answering the moved row.`, [
+        `row_id = path_id(request, ${pyStr(T)})`,
+        ...(t.effect ? [`body = request_json(request)`] : []),
+        `with db.transaction() as conn:`,
+        `    current = load(conn, row_id)`,
+        ...indent(parentChecks("update", (x) => `current._mapping[${pyStr(x)}]`)),
+        `    done = move_${fn(t.name)}(conn, ${rowModel("current")}${t.effect ? ", body" : ""})`,
+        `    return JSONResponse(${showModel("done")})`,
+      ]),
+    );
+  }
+
+  // The resources whose model and table modules the router imports, in module order.
+  const modules = [r, ...others.values()].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : moduleName(a) > moduleName(b) ? 1 : 0));
+  const modelUses = new Set<ModelResource>([r, ...nested.map((n) => n.child)]);
+  const out: string[] = [
+    HEADER,
+    ``,
+    `${T} rows at /${r.path}: only the operations the spec declares.`,
+    `"""`,
+    ``,
+    ...(needs.today ? [`import datetime`] : []),
+    `import typing`,
+    ``,
+    `import sqlalchemy as sa`,
+    `from fastapi import APIRouter, Request`,
+    `from fastapi.responses import JSONResponse${ops.has("delete") ? ", Response" : ""}`,
+    ``,
+    ...(custom ? [`from server import ${C}`] : []),
+    `from server.db import Database`,
+    ...(hooks.size ? [`from server.hooks import ${importNames(hooks)}`] : []),
+    `from server.http import ${importNames(http)}`,
+  ];
+  if (listing.size) out.push(`from server.listing import ${importNames(listing)}`);
+  for (const u of modules) if (modelUses.has(u)) out.push(`from server.models import ${moduleName(u)} as ${modelMod(u)}`);
+  for (const u of modules) out.push(`from server.tables import ${moduleName(u)} as ${tableMod(u)}`);
+  out.push(
+    ``,
+    ``,
+    `def router(db: Database) -> APIRouter:`,
+    `    """The routes of /${r.path} on \`db\`."""`,
+    `    routes = APIRouter()`,
+    ...body,
+    ``,
+    `    return routes`,
+  );
+  return `${out.join("\n")}\n`;
+}
+
+/**
+ * server/app.py: create_app(db) with the body reader, every router, then the 404 and error handling. With `ui` (the
+ * CLI's `--ui`), `GET /` redirects to `/ui/` and server/web.py's router serves the built UI under `/ui`, as the
+ * TypeScript app's renderApp(model, { ui: true }) does. Without it the text is the backend-only app.
+ */
+export function renderApp(model: ApiModel, options: { ui?: boolean } = {}): string {
+  const ui = options.ui === true;
+  return `${[
+    HEADER,
+    ``,
+    `create_app(db): the routes of every resource, the body reader and the error handlers of server/http.py.`,
+    `"""`,
+    ``,
+    `from fastapi import FastAPI`,
+    ...(ui ? [`from fastapi.responses import RedirectResponse`] : []),
+    ``,
+    ...(ui ? [`from server import web`] : []),
+    `from server.db import Database`,
+    `from server.http import install`,
+    ...[...model.resources]
+      .sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1))
+      .map((r) => `from server.routers import ${moduleName(r)} as ${moduleName(r)}_router`),
+    `from server.tables import metadata`,
+    ...(ui
+      ? [
+          ``,
+          ``,
+          `def to_ui() -> RedirectResponse:`,
+          `    """GET / opens the UI: a 302 to /ui/, as the TypeScript app answers it."""`,
+          `    return RedirectResponse("/ui/", status_code=302)`,
+        ]
+      : []),
+    ``,
+    ``,
+    `def create_app(db: Database) -> FastAPI:`,
+    `    """The app on \`db\`. No docs routes: every path the app does not serve is the JSON 404."""`,
+    `    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)`,
+    `    install(app, metadata)`,
+    ...(ui ? [`    app.add_api_route("/", to_ui, methods=["GET", "HEAD"])`] : []),
+    ...model.resources.map((r) => `    app.include_router(${moduleName(r)}_router.router(db))`),
+    ...(ui ? [`    app.include_router(web.router())`] : []),
+    `    return app`,
+  ].join("\n")}\n`;
+}

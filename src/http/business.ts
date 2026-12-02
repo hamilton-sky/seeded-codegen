@@ -130,6 +130,105 @@ export function formulaSql(f: Formula, column: (name: string) => string): string
   }
 }
 
+/**
+ * The Postgres type of a formula's value, as Postgres types the TypeScript app's generated column: an integer field
+ * is int4 and a number field float8; a literal (as formulaSql writes it), with every minus before it folded in as
+ * Postgres's parser folds it, is int4 when it is whole and fits 32 bits, int8 when it is whole and fits 64 (so
+ * 2147483648 is int8 and -2147483648 int4), else numeric; a negated expression keeps its type; an operator takes the
+ * wider of its two sides (int4 < int8 < numeric < float8).
+ */
+export type SqlNumberType = "int4" | "int8" | "numeric" | "float8";
+
+const WIDTH: Record<SqlNumberType, number> = { int4: 0, int8: 1, numeric: 2, float8: 3 };
+
+/** Whether an int4 or int8 value is outside its type (numeric and float8 values never are). */
+const outside = (t: SqlNumberType, v: number): boolean =>
+  t === "int4" ? v < -2147483648 || v > 2147483647 : t === "int8" ? v < -(2 ** 63) || v >= 2 ** 63 : false;
+
+/** Thrown inside formulaFails where Postgres raises. */
+class Refused extends Error {}
+
+/** The value of a literal with the minuses before it folded in (one constant to Postgres), or undefined when the formula is not one. */
+export const literal = (f: Formula): number | undefined => {
+  if (f.kind === "num") return f.value;
+  if (f.kind !== "neg") return undefined;
+  const v = literal(f.arg);
+  return v === undefined ? undefined : -v;
+};
+
+/** A literal's type, its minuses folded in: int4 when it is whole and fits 32 bits, int8 when it fits 64, else numeric. */
+function literalType(value: number): SqlNumberType {
+  const text = String(Math.abs(value));
+  if (!/^\d+$/.test(text)) return "numeric";
+  const n = value < 0 ? -BigInt(text) : BigInt(text);
+  if (n >= -2147483648n && n <= 2147483647n) return "int4";
+  return n >= -9223372036854775808n && n <= 9223372036854775807n ? "int8" : "numeric";
+}
+
+export function formulaType(f: Formula, fieldType: (name: string) => string): SqlNumberType {
+  switch (f.kind) {
+    case "num":
+      return literalType(f.value);
+    case "field":
+      return fieldType(f.name) === "integer" ? "int4" : "float8";
+    case "neg": {
+      const constant = literal(f);
+      return constant === undefined ? formulaType(f.arg, fieldType) : literalType(constant);
+    }
+    case "op": {
+      const l = formulaType(f.left, fieldType);
+      const r = formulaType(f.right, fieldType);
+      return WIDTH[l] >= WIDTH[r] ? l : r;
+    }
+  }
+}
+
+/**
+ * Whether Postgres refuses to work a computed field out from these values (the TypeScript app then answers 400 "a
+ * value is not valid for the database"): a division by zero; an int4 or int8 step outside its range; a float8 step
+ * that overflows, or a float8 product or quotient of non-zero values that underflows to 0; or a value the computed
+ * column (`column`: integer is int4, number is float8) cannot hold. Both sides of an operator are worked out before a
+ * null is seen, so a step fails even when the other side is null; a step with a null side is null.
+ */
+export function formulaFails(f: Formula, values: Record<string, number | null>, fieldType: (name: string) => string, column: "integer" | "number"): boolean {
+  const fail = (): never => {
+    throw new Refused("Postgres refuses the formula");
+  };
+  const value = (g: Formula): number | null => {
+    switch (g.kind) {
+      case "num":
+        return g.value;
+      case "field":
+        return values[g.name] ?? null;
+      case "neg": {
+        const a = value(g.arg);
+        if (a === null) return null;
+        if (outside(formulaType(g, fieldType), -a)) fail();
+        return -a;
+      }
+      case "op": {
+        const l = value(g.left);
+        const r = value(g.right);
+        if (l === null || r === null) return null;
+        const t = formulaType(g, fieldType);
+        if (g.op === "/" && r === 0) fail();
+        const whole = t === "int4" || t === "int8";
+        const v = g.op === "+" ? l + r : g.op === "-" ? l - r : g.op === "*" ? l * r : whole ? Math.trunc(l / r) : l / r;
+        if (outside(t, v)) fail();
+        if (t === "float8" && (!Number.isFinite(v) || (v === 0 && l !== 0 && (g.op === "/" || (g.op === "*" && r !== 0))))) fail();
+        return v;
+      }
+    }
+  };
+  try {
+    const v = value(f);
+    return v !== null && (column === "integer" ? outside("int4", v) : !Number.isFinite(v));
+  } catch (err) {
+    if (err instanceof Refused) return true;
+    throw err;
+  }
+}
+
 // ---------- what a resource's rules can name ----------
 
 type FieldInfo = { type: string; format?: string; values?: unknown };

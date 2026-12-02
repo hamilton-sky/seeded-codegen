@@ -108,12 +108,25 @@ in the same transaction as the write.
 
 ### Python backend (Phase 5)
 
-> **Stub: to be filled in by the Phase 5 thread.** FastAPI + Pydantic + SQLAlchemy + Alembic from the same model,
-> exposing the same HTTP API so the same UI and the same stepper workflows pass unchanged. Until it lands, a spec using
-> a business rule it does not support is refused with the name of that feature (`businessFeatures(spec)`).
->
-> To fill in: module map rows, the generated file layout, how the backend is chosen, how custom code is written in
-> Python, and the gate steps.
+`--backend python` renders the same `ApiModel` as a Python 3.13 app; the renderers live in `src/backend/python/`
+and the hand-written runtime, copied into every app, in `python-runtime/`.
+
+| Spec concept | TypeScript backend | Python backend |
+|---|---|---|
+| request and row shapes | zod (`src/shared/<kebab>.ts`) | Pydantic v2 (`server/models/<module>.py`, `render-pydantic.ts`) |
+| tables, constraints, migrations | drizzle + drizzle-kit on PGlite | SQLAlchemy 2 tables + Alembic on SQLite (`render-sqlalchemy.ts`, `python-runtime/server/schema.py`) |
+| routes | Express routers | FastAPI routers (`server/routers/<module>.py`, `render-fastapi.ts`) |
+| business rules | `render-express.ts`, `business.ts` | `render-rules.ts`; computed fields as generated columns with CHECKs matching Postgres |
+| contract tests | `test/app.test.ts` | `tests/test_app.py`, same titles (`render-pytest.ts`) |
+| custom code | `src/server/<kebab>.custom.ts` | `server/<module>_custom.py` (`render-custom.ts`) |
+| UI | served by `web-runtime/server/web.ts` | the same files, served by `server/web.py` |
+
+`PYTHON_FEATURES` in `src/backend/python/render.ts` lists the business rules it renders (aggregates, computed,
+readOnly, stateMachine, whileParent); a spec using any other exits 2 naming them, before anything is written. The
+database is SQLite on one connection with a process-wide lock around each request's transaction, as PGlite is one
+connection for the TypeScript app. Regeneration compares the CREATE TABLE text SQLite stores with SQLAlchemy's DDL and
+rebuilds a changed table, keeping its rows. How to use it: [guide §9](guide.md#9-python-backend-fastapi); the full
+map, pins and SQLite error codes: [adapter-manifest.md](adapter-manifest.md).
 
 ## UI
 

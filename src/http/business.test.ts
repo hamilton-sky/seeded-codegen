@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { businessFeatures, everyMs, formulaSql, parseFormula } from "./business";
+import { businessFeatures, everyMs, formulaFails, formulaSql, formulaType, parseFormula } from "./business";
 import { buildApiModel } from "./generate";
 import { validateHouseSpec, type ApiSpec } from "./spec";
 import { renderBackend } from "../backend/render";
@@ -79,6 +79,71 @@ test("formulas: precedence, unary minus and parentheses become SQL over quoted c
   assert.equal(formulaSql(f as Exclude<typeof f, string>, (n) => `"${n}"`), `("a" + ("b" * (-("c" - 2))))`);
   assert.match(parseFormula("a $ b") as string, /"\$"/);
   assert.match(parseFormula("a b") as string, /where an operator or the end belongs/);
+});
+
+/** A formula over integer fields i, j and number fields x, y. */
+const formula = (text: string) => {
+  const f = parseFormula(text);
+  assert.notEqual(typeof f, "string", text);
+  return f as Exclude<typeof f, string>;
+};
+const fieldType = (name: string): string => (name === "i" || name === "j" ? "integer" : "number");
+
+test("formulas: the type Postgres gives each value, as it types the TypeScript app's generated column", () => {
+  const types = (text: string): string => formulaType(formula(text), fieldType);
+  assert.equal(types("i * j + 2"), "int4", "integers and small whole literals stay int4");
+  assert.equal(types("i * 3000000000"), "int8", "a whole literal past 32 bits is int8, and so is the product");
+  assert.equal(types("i * 1.5"), "numeric", "a decimal literal is numeric");
+  assert.equal(types("i * 1.5 + x"), "float8", "a number field makes the value float8");
+  assert.equal(types("-x"), "float8");
+});
+
+test("formulas: Postgres folds a minus into the literal it stands before, so a negated literal at the boundary is the narrower type", () => {
+  const types = (text: string): string => formulaType(formula(text), fieldType);
+  assert.equal(types("2147483648"), "int8", "2147483648 does not fit int4");
+  assert.equal(types("-2147483648"), "int4", "but -2147483648 does");
+  assert.equal(types("-(-2147483648)"), "int8", "every minus is folded in: back to 2147483648");
+  assert.equal(types("-2147483649"), "int8");
+  assert.equal(types("9223372036854775808"), "numeric", "past int8");
+  assert.equal(formulaSql(formula("-9223372036854775808"), (n) => n), "(-9223372036854776000)", "formulaSql writes a number as JavaScript does");
+  assert.equal(types("-9223372036854775808"), "numeric", "so Postgres reads -9223372036854776000: past int8's lowest value");
+  assert.equal(types("-9007199254740991"), "int8", "a negated literal JavaScript writes exactly, inside int8");
+  assert.equal(types("-1.5"), "numeric");
+  assert.equal(types("i * -2147483648"), "int4", "so the product is int4, and can overflow");
+  assert.equal(types("-i"), "int4", "a negated field is still its field's type");
+  const fails = (text: string, values: Record<string, number | null>): boolean => formulaFails(formula(text), values, fieldType, "integer");
+  assert.equal(fails("i * -2147483648", { i: 2 }), true, "int4 overflow, as the TypeScript app's database raises");
+  assert.equal(fails("i * -2147483648", { i: 1 }), false);
+  assert.equal(fails("i * -2147483648", { i: -1 }), true, "2147483648 is past int4");
+});
+
+test("formulas: the values whose computed field Postgres refuses to work out (the TypeScript app answers 400)", () => {
+  const fails = (text: string, values: Record<string, number | null>, column: "integer" | "number" = "number"): boolean =>
+    formulaFails(formula(text), values, fieldType, column);
+  // Division by zero, for float8, integers and numeric alike; but not when the numerator is null.
+  assert.equal(fails("x / y", { x: 1, y: 0 }), true);
+  assert.equal(fails("x / y", { x: 0, y: 0 }), true);
+  assert.equal(fails("i / j", { i: 1, j: 0 }), true);
+  assert.equal(fails("i / 1.5 / j", { i: 1, j: 0 }), true);
+  assert.equal(fails("x / y", { x: null, y: 0 }), false, "a null numerator is a null value, no error");
+  assert.equal(fails("y + x / i", { x: 1, i: 0, y: null }), true, "both sides of + are worked out before the null is seen");
+  assert.equal(fails("x / y", { x: 1, y: 2 }), false);
+  // 32-bit integers, at every step, and in the integer column the value goes to.
+  assert.equal(fails("i * i", { i: 46340 }, "integer"), false);
+  assert.equal(fails("i * i", { i: 46341 }, "integer"), true);
+  assert.equal(fails("i * 2 - i * 2", { i: 2000000000 }, "integer"), true, "a step past 32 bits fails though the end is 0");
+  assert.equal(fails("-i", { i: -2147483648 }, "integer"), true);
+  assert.equal(fails("i * 3000000000 - i * 3000000000", { i: 2 }, "integer"), false, "int8 steps may pass 32 bits");
+  assert.equal(fails("i * 3000000000", { i: 1 }, "integer"), true, "but the integer column cannot hold the value");
+  assert.equal(fails("i / j", { i: -2147483648, j: -1 }, "number"), true, "int4 division overflows too");
+  // float8: overflow to infinity, and a product or quotient that underflows to 0.
+  assert.equal(fails("x * 2 + 1", { x: 1.7976931348623157e308 }), true);
+  assert.equal(fails("x * 2 + 1", { x: 8e307 }), false);
+  assert.equal(fails("x * y", { x: 1e-200, y: 1e-200 }), true);
+  assert.equal(fails("x / y", { x: 1e-200, y: 1e200 }), true);
+  assert.equal(fails("x * y", { x: 0, y: 1e-200 }), false, "0 times anything is a real 0");
+  assert.equal(fails("x - y", { x: 1e-300, y: 1e-300 }), false, "a difference of 0 is no underflow");
+  assert.equal(fails("i * 1.5", { i: 2147483647 }), false, "numeric holds it, and the number column too");
 });
 
 test("job intervals", () => {

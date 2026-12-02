@@ -48,7 +48,7 @@ with the ocean theme; its hand-written archive rule is in `targets/inventory/cus
 
 | Part | Today | Next |
 | --- | --- | --- |
-| Backend | TypeScript: Express 5, zod 4, drizzle on embedded PGlite, drizzle-kit migrations | Python: FastAPI, Pydantic, SQLAlchemy, Alembic (Phase 5, same HTTP API) |
+| Backend | TypeScript: Express 5, zod 4, drizzle on embedded PGlite, drizzle-kit migrations; or Python (`--backend python`): FastAPI, Pydantic, SQLAlchemy, Alembic on SQLite, same HTTP API ([guide §9](docs/guide.md#9-python-backend-fastapi)) | Python: auth, owner, permissions, jobs, webhooks |
 | UI | React 19 + Vite; kits `panel-frame-ui` ([our fork](https://github.com/hamilton-sky/hamilton-sky-panel-frame-ui)), `shadcn` (Tailwind), `mui`; TanStack Query + Zustand | |
 | Checks | Generated contract tests; HTTP acceptance tests and stepper workflows from each target's request | |
 
@@ -93,9 +93,18 @@ to a commit SHA. No job uses a secret, and the paid model runs (`trial/phase4/`)
 | Job | Runs | Locally |
 |---|---|---|
 | Build and unit tests (the fast, required one) | `npm ci`, `npm run build` (strict `tsc`), the unit tests, the 1,000-seed gate | `npm ci && npm run build && sudo node --test "dist/**/*.test.js" && node dist/gate.js 1000` (the Phase 4 isolation tests need root and Linux; CI runs the tests with `sudo`) |
-| `accept:backend` | generates every target and runs its acceptance file (needs the npm registry) | `npm run accept:backend` |
-| `accept:ui` | generates every target with its UI, runs its stepper workflows in Chromium, takes the screenshots | `npm run accept:ui`, with the variables in [docs/guide.md](docs/guide.md#running-workflows) |
-| `accept:regen` | regenerates an app after a spec change and checks the hand-written code is kept | `npm run accept:regen` |
+| `accept:backend (typescript)` | generates every target and runs its acceptance file (needs the npm registry), then builds the helpdesk example | `npm run accept:backend` |
+| `accept:backend (python)` | the same on the Python backend (Python 3.13, needs PyPI too), then python-runtime's own tests (`python-runtime/tests`) with the todo app's venv, as a step of its own | `npm run accept:backend:python`, then the pytest command in [docs/guide.md §9](docs/guide.md#9-python-backend-fastapi) |
+| `accept:ui (typescript)` | generates every target with its UI, runs its stepper workflows in Chromium, takes the screenshots | `npm run accept:ui`, with the variables in [docs/guide.md](docs/guide.md#running-workflows) |
+| `accept:ui (python)` | the same on the Python backend: the same UI and the same workflows | `npm run accept:ui:python`, with the same variables |
+| `accept:regen (typescript)` | regenerates an app after a spec change and checks the hand-written code is kept | `npm run accept:regen` |
+| `accept:regen (python)` | the same with `server/todo_custom.py` on the Python backend | `npm run accept:regen:python` |
+
+Each accept job is a matrix over `backend: [typescript, python]`; the two legs run side by side and one failing
+does not cancel the other. The Python legs set up Python 3.13 with the same pinned `actions/setup-python` (the
+`accept:ui` leg keeps 3.11 for the stepper's venv), pass it to the gate as `CODEGEN_PYTHON`, and cache pip keyed on
+`src/backend/python/render.ts`, where the pins live. The helpdesk example uses auth, jobs and webhooks, which the
+Python backend refuses, so only the TypeScript leg builds it.
 
 `accept:ui` checks out `hamilton-sky/playwright-stepper-framework` pinned to commit `44b0d51` (its main, after the
 491814f layout move to `stepper/domains/`), the commit the local stepper checkout is on, so CI runs the workflows
@@ -104,4 +113,5 @@ the stepper's pinned Python requirements without the model and AI-provider packa
 key is used), and Playwright's Chromium. To run it by hand, make a venv from those requirements, run
 `python -m playwright install --with-deps chromium`, and set `STEPPER_DIR`, `STEPPER_PYTHON` and
 `BROWSER_EXECUTABLE_PATH`. On failure the jobs upload their logs as artifacts; `accept:ui` also uploads
-the screenshots on success.
+the screenshots on success. Artifact names end in the backend (`accept-ui-out-python`), and the Python legs upload
+from `out/accept-*-python/` and `out/screenshots-python/`.

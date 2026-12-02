@@ -324,6 +324,29 @@ test("accept-ui refuses an old-layout checkout with exit 2 before it builds anyt
   assert.ok(!existsSync(manifest), "no manifest after a refusal");
 });
 
+test("accept-ui --backend with an unknown value, without one, or given twice exits 1 naming both backends before it builds anything", () => {
+  noManifest();
+  const target = fakeStepper();
+  const before = tree(target);
+  const py = recordingPython(scratch());
+  const outs = ["accept-ui", "accept-ui-python"].map((d) => join(repo, "out", d, "todo"));
+  const stamp = () => outs.map((o) => (existsSync(o) ? `${statSync(o).ino}:${statSync(o).mtimeMs}` : "absent")).join(" ");
+  const outBefore = stamp();
+  const env: NodeJS.ProcessEnv = { ...process.env, STEPPER_DIR: target, STEPPER_PYTHON: py.path };
+  delete env.NODE_TEST_CONTEXT;
+  for (const args of [["--backend", "ruby", "todo"], ["todo", "--backend"], ["--backend", "python", "--backend", "python", "todo"]]) {
+    const r = spawnSync(process.execPath, [join(repo, "trial", "accept-ui.mjs"), ...args], { encoding: "utf8", env, cwd: repo, timeout: 60_000 });
+    const out = (r.stdout ?? "") + (r.stderr ?? "");
+    assert.equal(r.status, 1, `${args.join(" ")}: ${out}`);
+    assert.match(out, /"typescript" or "python"/, args.join(" "));
+    assert.doesNotMatch(out, /workflows passed/, "no target was run");
+  }
+  assert.deepEqual(py.records(), [], "no workflow ran");
+  assert.deepEqual(tree(target), before, "nothing was installed");
+  assert.equal(stamp(), outBefore, "out/accept-ui/todo/ and out/accept-ui-python/todo/ were not touched");
+  assert.ok(!existsSync(manifest), "no manifest after a refusal");
+});
+
 test("run puts stepper/reports/ back as it was and keeps the run's reports under out/", () => {
   noManifest();
   const target = fakeStepper();
