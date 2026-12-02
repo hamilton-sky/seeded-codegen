@@ -1,7 +1,7 @@
 # Serve the unchanged UI from the Python app, and run the stepper workflows against it
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: 03
 Test first: yes
 Level: 3
@@ -256,3 +256,48 @@ Work started at `6565279aa26811ae32be6b9dc17493c2b3c30946` (the plan repair, on 
   scripts `accept:ui:python` and `accept:regen:python`, and the CI legs.
   - The Python `accept-ui` leg needs Node and npm as well as Python 3.13.
   - The Python `accept-regen` leg now also runs `npm install`.
+
+## Review findings (round 1, acceptance tests)
+
+the acceptance tests this ticket's `Acceptance:` line maps to it fail: `npm run build --silent && node --test plans/python-backend/acceptance/story_6_the_same_ui_and_stepper_workflows_on_the_python_backend.test.mjs`. the tester wrote them from spec.md, so make them pass; you cannot change them. if one asks for something spec.md does not say, add `## Ask: po` naming the test and the spec line, and stop. the last lines:
+
+  duration_ms: 1597.790868
+  type: 'test'
+  ...
+# Subtest: a missing asset and a path that tries to leave dist/web are the JSON 404
+ok 11 - a missing asset and a path that tries to leave dist/web are the JSON 404
+  ---
+  duration_ms: 15.204469
+  type: 'test'
+  ...
+# Subtest: everything under /ui is the JSON 404 when the UI is not built
+ok 12 - everything under /ui is the JSON 404 when the UI is not built
+  ---
+  duration_ms: 1053.135917
+  type: 'test'
+  ...
+# Subtest: accept-ui --backend python <target> builds into out/accept-ui-python/<t>/app/, runs the workflows and screenshots into out/screenshots-python/<t>/
+not ok 13 - accept-ui --backend python <target> builds into out/accept-ui-python/<t>/app/, runs the workflows and screenshots into out/screenshots-python/<t>/
+  ---
+  duration_ms: 21884.199025
+  type: 'test'
+  location: '/home/claude/seeded-codegen/plans/python-backend/acceptance/story_6_the_same_ui_and_stepper_workflows_on_the_python_backend.test.mjs:214:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    the last line should start "accept:ui: 1 workflows passed, 0 failed"; got:
+    booking: generation failed (exit 3); see out/accept-ui-python/booking/generate.log:
+    GATE FAILED (npm install):
+    npm warn tar TAR_ENTRY_ERROR ENOSPC: no space left on device, write
+    npm error A complete log of this run can be found in: /root/.npm/_logs/2026-12-02T16_23_33_466Z-debug-0.log
+    booking: 0 workflows passed, 1 failed, 0 screenshots
+    accept:ui: 0 workflows passed, 1 failed, 0 screenshots
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///home/claude/seeded-codegen/plans/python-backend/acceptance/story_6_the_same_ui_and_stepper_workflows_on_the_python_backend.test.mjs:218:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    asyn
