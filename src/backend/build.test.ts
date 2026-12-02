@@ -637,3 +637,40 @@ test("a spec without checks never runs the stepper, even with --ui and no steppe
   assert.deepEqual(f.calls(), []);
   assert.ok(!readdirSync(join(out, "stepper-site", "stepper", "sites", "todo", "workflows")).some((n) => n.includes("_check_")));
 });
+
+test("a custom file that exports a handler the spec does not declare fails the gate before npm install", () => {
+  const d = scratch();
+  const out = join(d, "app");
+  const spec = join(__dirname, "..", "..", "examples", "business", "helpdesk.spec.json");
+  mkdirSync(join(out, "src", "server"), { recursive: true });
+  writeFileSync(join(out, "src", "server", "ticket.custom.ts"), "export async function escalate(row: unknown) { return row; }\nexport async function cancel(row: unknown) { return row; }\n");
+  const r = run([spec, out]);
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.match(r.stderr, /^GATE FAILED \(custom exports\):\n- src\/server\/ticket\.custom\.ts exports cancel/m);
+  assert.ok(!existsSync(join(out, "node_modules")), "npm install never ran");
+});
+
+test("edit: a valid patch prints its changes and rewrites the spec; a refused one exits 2 and leaves it", () => {
+  const d = scratch();
+  const spec = join(d, "spec.json");
+  writeFileSync(spec, readFileSync(join(__dirname, "..", "..", "examples", "business", "helpdesk.spec.json")));
+  const original = readFileSync(spec, "utf8");
+  const edit = (patch: unknown, ...extra: string[]) => {
+    const p = join(d, "patch.json");
+    writeFileSync(p, JSON.stringify(patch));
+    const r = spawnSync(process.execPath, [join(__dirname, "edit.js"), spec, p, ...extra], { encoding: "utf8" });
+    return { status: r.status, out: r.stdout + r.stderr };
+  };
+  const bad = edit({ ops: [{ op: "remove", path: "/resources/Tickets" }] });
+  assert.equal(bad.status, 2, bad.out);
+  assert.match(bad.out, /^- ops\[0\] remove \/resources\/Tickets: /m);
+  assert.equal(readFileSync(spec, "utf8"), original);
+  const cancel = [{ op: "add", path: "/resources/Ticket/stateMachine/transitions/-", value: { name: "cancel", from: ["open"], to: "closed" } }];
+  const dry = edit(cancel, "--dry-run");
+  assert.equal(dry.status, 0, dry.out);
+  assert.equal(readFileSync(spec, "utf8"), original, "--dry-run writes nothing");
+  const done = edit(cancel);
+  assert.equal(done.status, 0, done.out);
+  assert.match(done.out, /^\+ \/resources\/Ticket\/stateMachine\/transitions\/cancel$/m);
+  assert.ok(readFileSync(spec, "utf8").includes('"cancel"'));
+});

@@ -5,8 +5,9 @@
 // <PHASE4_RUNS>/seeded/<target>/<model>/app/. Validator messages (exit 2) go back to the model in the same session.
 // When the spec declares hooks or actions, the model is shown each stub the generator wrote and returns the full
 // contents of those files only; the app is generated again, and a gate failure (exit 3) after that goes back to the
-// model too, unless it is `GATE FAILED (stepper validate)`: that ends the run as gate_failed. One budget of 3 retries
-// covers both. targets/<t>/custom/ is never copied in: the model writes its own.
+// model too, unless it is `GATE FAILED (stepper validate)`: that ends the run as gate_failed. A `GATE FAILED (custom
+// exports)` (a custom file exports a function the spec never calls) asks for the spec first, once, since the spec may be
+// what forgot the rule; the files come after. One budget of 3 retries covers all of it. targets/<t>/custom/ is never copied in: the model writes its own.
 // The custom-file prompts also show, read from the app each time, its hooks.ts, HttpError's export line of http.ts,
 // every module the stubs import and every src/db/<x>-schema.ts. Before the first call, the runner reads the stepper
 // book's chapters for spec `checks` (BOOK_CHAPTERS, a site rendered from src/fixtures/hooks.spec.json under the
@@ -280,6 +281,12 @@ ${shown}${context}
 Return the full contents of ${stubs.length === 1 ? "this file" : "each of these files"} as your structured output, \`{files: [{path, content}]}\`, with \`path\` exactly as above (${stubs.map((s) => s.path).join(", ")}). Implement every hook and action the stub declares so the request's rules hold, keeping its exports and signatures; the modules it imports are generated. Only these paths are written; any other is ignored.`;
 }
 
+/** A custom file exports a function the spec never calls: the spec may be what is wrong, so the spec comes back first. */
+const mismatchPrompt = (output) => `The generator refused your custom files: they export functions the spec never calls, so those rules would never run.
+${output}
+
+If the request needs such a rule, return the ApiSpec corrected to declare it (an action, a hook, a transition with "effect": true, or a custom job). If not, return the same ApiSpec unchanged, and you will then be asked for the files. Return the ApiSpec, whole, as your structured output.`;
+
 const gatePrompt = (output, stubs, context) => `The app failed the generator's gate with your custom files:
 ${output}
 
@@ -400,25 +407,11 @@ async function runCell(target, model) {
 
   let outcome = null;
   let stubs = [];
-  // The spec: one call, then the validator's messages back, under the shared retry budget.
-  let prompt = firstPrompt;
-  for (let n = 0; !outcome; n++) {
-    const c = await call(prompt, schema);
-    if (c.done) { outcome = c.done; break; }
-    const specFile = join(cell, `spec.${n}.json`);
-    writeFileSync(specFile, JSON.stringify(c.answer, null, 2) + "\n");
-    run.spec = specFile;
-    const b = await generate(specFile);
-    if (b.timedOut) { outcome = end("gate_failed", failed(b)); break; }
-    if (b.code === 2) {
-      const problems = b.problems || b.output.trim();
-      if (run.retries >= MAX_RETRIES) { outcome = end("spec_invalid", `the spec was still invalid after ${MAX_RETRIES} retries:\n${problems}`); break; }
-      run.retries++;
-      prompt = retryPrompt(problems);
-      continue;
-    }
-    if (b.code !== 0) { outcome = end("gate_failed", failed(b)); break; }
+  let specCount = 0;
+  /** The stubs a generation printed, read from the app and added to `stubs` (and to run.custom once that is set). */
+  function collectStubs(b) {
     for (const p of b.stubs) {
+      if (stubs.some((s) => s.path === p)) continue;
       const problem = stubPathProblem(p, app);
       if (problem) { notes.push(`stub ${problem}; not offered to the model`); continue; }
       let text;
@@ -429,7 +422,32 @@ async function runCell(target, model) {
         continue;
       }
       stubs.push({ path: p, text });
+      if (Array.isArray(run.custom) && run.custom.length) run.custom.push({ path: p, written: false });
     }
+  }
+  /** One spec answer written as spec.<n>.json and generated; the generation's result. */
+  async function specAnswer(answer) {
+    const specFile = join(cell, `spec.${specCount++}.json`);
+    writeFileSync(specFile, JSON.stringify(answer, null, 2) + "\n");
+    run.spec = specFile;
+    return generate(specFile);
+  }
+  // The spec: one call, then the validator's messages back, under the shared retry budget.
+  let prompt = firstPrompt;
+  while (!outcome) {
+    const c = await call(prompt, schema);
+    if (c.done) { outcome = c.done; break; }
+    const b = await specAnswer(c.answer);
+    if (b.timedOut) { outcome = end("gate_failed", failed(b)); break; }
+    if (b.code === 2) {
+      const problems = b.problems || b.output.trim();
+      if (run.retries >= MAX_RETRIES) { outcome = end("spec_invalid", `the spec was still invalid after ${MAX_RETRIES} retries:\n${problems}`); break; }
+      run.retries++;
+      prompt = retryPrompt(problems);
+      continue;
+    }
+    if (b.code !== 0) { outcome = end("gate_failed", failed(b)); break; }
+    collectStubs(b);
     break;
   }
 
@@ -437,7 +455,28 @@ async function runCell(target, model) {
   if (!outcome && stubs.length) {
     run.custom = stubs.map((s) => ({ path: s.path, written: false }));
     prompt = customPrompt(stubs, appContext(app, stubs));
+    let askSpec = false; // the next call asks for the spec (after a custom-exports mismatch), not the files
+    let specAsked = false; // a mismatch sends the spec back once; after that it is the files' to fix
     for (;;) {
+      if (askSpec) {
+        askSpec = false;
+        const c = await call(prompt, schema);
+        if (c.done) { outcome = c.done; break; }
+        const b = await specAnswer(c.answer);
+        if (b.timedOut) { outcome = end("gate_failed", failed(b)); break; }
+        if (b.code === 0) break;
+        const fixable = b.code === 2 || (b.code === 3 && !b.output.trimStart().startsWith("GATE FAILED (stepper validate)"));
+        if (!fixable) { outcome = end("gate_failed", failed(b)); break; }
+        if (run.retries >= MAX_RETRIES) {
+          outcome = end(b.code === 2 ? "spec_invalid" : "custom_failed", `still failing after ${MAX_RETRIES} retries: ${b.code === 2 ? b.problems || b.output.trim() : failed(b)}`);
+          break;
+        }
+        run.retries++;
+        if (b.code === 2) { askSpec = true; prompt = retryPrompt(b.problems || b.output.trim()); continue; }
+        collectStubs(b);
+        prompt = gatePrompt(gateOutput(b.output), stubs, appContext(app, stubs));
+        continue;
+      }
       const c = await call(prompt, files);
       if (c.done) { outcome = c.done; break; }
       const given = c.answer && typeof c.answer === "object" && Array.isArray(c.answer.files) ? c.answer.files : null;
@@ -461,6 +500,12 @@ async function runCell(target, model) {
       if (b.code === 3 && !stepperDown && run.custom.some((e) => e.written)) {
         if (run.retries >= MAX_RETRIES) { outcome = end("custom_failed", `the gate still failed after ${MAX_RETRIES} retries: ${failed(b)}`); break; }
         run.retries++;
+        if (!specAsked && b.output.trimStart().startsWith("GATE FAILED (custom exports)")) {
+          specAsked = true;
+          askSpec = true;
+          prompt = mismatchPrompt(gateOutput(b.output));
+          continue;
+        }
         prompt = gatePrompt(gateOutput(b.output), stubs, appContext(app, stubs));
         continue;
       }

@@ -13,7 +13,7 @@ export const DELIVERY_JOB = "deliver-webhooks";
 
 /** `complete-past` -> `CompletePast`. */
 const pascal = (name: string): string => {
-  const c = exportName(name);
+  const c = name.replace(/-([a-z0-9])/g, (_, ch: string) => ch.toUpperCase());
   return `${c[0]!.toUpperCase()}${c.slice(1)}`;
 };
 
@@ -74,7 +74,7 @@ export function renderJobs(model: ApiModel): string {
       );
     } else {
       custom = true;
-      fns.push(``, `/** ${j.name}: ${exportName(j.name)} in jobs.custom.ts. */`, `export const ${fn} = (db: Db): Promise<void> => custom.${exportName(j.name)}({ db });`);
+      fns.push(``, `/** ${j.name}: ${exportName(j.name, "Job")} in jobs.custom.ts. */`, `export const ${fn} = (db: Db): Promise<void> => custom.${exportName(j.name, "Job")}({ db });`);
     }
     entries.push(`  { name: ${q(j.name)}, everyMs: ${everyMs(j.every)}, run: ${fn} },`);
   }
@@ -118,6 +118,6 @@ export function renderJobsStub(model: ApiModel): string | null {
     `import type { JobContext } from "./scheduler.ts";`,
   ];
   for (const j of jobs)
-    out.push(``, `/** ${j.name}: runs every ${j.every}. ctx.db is the app's database (open a transaction for writes that belong together). */`, `export async function ${exportName(j.name)}(_ctx: JobContext): Promise<void> {`, `}`);
+    out.push(``, `/** ${j.name}: runs every ${j.every}. ctx.db is the app's database (open a transaction for writes that belong together). */`, `export async function ${exportName(j.name, "Job")}(_ctx: JobContext): Promise<void> {`, `}`);
   return `${out.join("\n")}\n`;
 }

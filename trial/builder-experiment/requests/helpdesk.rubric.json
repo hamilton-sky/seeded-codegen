@@ -1,0 +1,439 @@
+{
+ "request": "helpdesk",
+ "checks": [
+  {
+   "id": "h1",
+   "desc": "Ticket resource exists",
+   "check": "resource",
+   "resource": "Ticket"
+  },
+  {
+   "id": "h2",
+   "desc": "Comment resource exists",
+   "check": "resource",
+   "resource": "Comment"
+  },
+  {
+   "id": "h3",
+   "desc": "auth roles agent and admin",
+   "check": "auth",
+   "roles": [
+    "agent",
+    "admin"
+   ]
+  },
+  {
+   "id": "h4",
+   "desc": "Ticket.status is the state field: open, in-progress, resolved, closed",
+   "check": "stateField",
+   "resource": "Ticket",
+   "field": "status",
+   "values": [
+    "open",
+    "in-progress",
+    "resolved",
+    "closed"
+   ]
+  },
+  {
+   "id": "h5",
+   "desc": "Ticket.priority values low/normal/high, default normal",
+   "check": "field",
+   "resource": "Ticket",
+   "field": "priority",
+   "values": [
+    "low",
+    "normal",
+    "high"
+   ],
+   "valuesExact": true,
+   "default": "normal"
+  },
+  {
+   "id": "h6",
+   "desc": "Ticket.dueDate is an optional date",
+   "check": "field",
+   "resource": "Ticket",
+   "field": "dueDate",
+   "format": "date",
+   "optional": true
+  },
+  {
+   "id": "h7",
+   "desc": "Ticket.estimateHours number, min 0, default 1",
+   "check": "field",
+   "resource": "Ticket",
+   "field": "estimateHours",
+   "type": "number",
+   "min": 0,
+   "default": 1
+  },
+  {
+   "id": "h8",
+   "desc": "Ticket.rate number, min 0, default 50",
+   "check": "field",
+   "resource": "Ticket",
+   "field": "rate",
+   "type": "number",
+   "min": 0,
+   "default": 50
+  },
+  {
+   "id": "h9",
+   "desc": "Ticket.escalations integer, default 0, read-only",
+   "check": "field",
+   "resource": "Ticket",
+   "field": "escalations",
+   "type": "integer",
+   "default": 0,
+   "readOnly": true
+  },
+  {
+   "id": "h10",
+   "desc": "Ticket.cost computed as estimateHours * rate",
+   "check": "computed",
+   "resource": "Ticket",
+   "name": "cost",
+   "formulas": [
+    "estimateHours * rate",
+    "rate * estimateHours"
+   ]
+  },
+  {
+   "id": "h11",
+   "desc": "Ticket has an owner (reporter) field",
+   "check": "owner",
+   "resource": "Ticket"
+  },
+  {
+   "id": "h12",
+   "desc": "Ticket aggregate: count of Comment",
+   "check": "aggregate",
+   "resource": "Ticket",
+   "op": "count",
+   "children": "Comment"
+  },
+  {
+   "id": "h13",
+   "desc": "Ticket aggregate: sum of Comment.minutes",
+   "check": "aggregate",
+   "resource": "Ticket",
+   "op": "sum",
+   "children": "Comment",
+   "field": "minutes"
+  },
+  {
+   "id": "h14",
+   "desc": "Ticket filters by status and priority",
+   "check": "filters",
+   "resource": "Ticket",
+   "include": [
+    "status",
+    "priority"
+   ]
+  },
+  {
+   "id": "h15",
+   "desc": "Transition start: open -> in-progress",
+   "check": "transition",
+   "resource": "Ticket",
+   "names": [
+    "start"
+   ],
+   "from": [
+    "open"
+   ],
+   "to": "in-progress"
+  },
+  {
+   "id": "h16",
+   "desc": "Transition resolve: in-progress -> resolved",
+   "check": "transition",
+   "resource": "Ticket",
+   "names": [
+    "resolve"
+   ],
+   "from": [
+    "in-progress"
+   ],
+   "to": "resolved"
+  },
+  {
+   "id": "h17",
+   "desc": "resolve has a guard of at least 1 Comment",
+   "check": "guard",
+   "resource": "Ticket",
+   "names": [
+    "resolve"
+   ],
+   "children": "Comment",
+   "min": 1
+  },
+  {
+   "id": "h18",
+   "desc": "Transition close: resolved -> closed",
+   "check": "transition",
+   "resource": "Ticket",
+   "names": [
+    "close"
+   ],
+   "from": [
+    "resolved"
+   ],
+   "to": "closed"
+  },
+  {
+   "id": "h19",
+   "desc": "Transition reopen: resolved, closed -> open",
+   "check": "transition",
+   "resource": "Ticket",
+   "names": [
+    "reopen"
+   ],
+   "from": [
+    "resolved",
+    "closed"
+   ],
+   "to": "open"
+  },
+  {
+   "id": "h20",
+   "desc": "Transition escalate: open, in-progress -> open",
+   "check": "transition",
+   "resource": "Ticket",
+   "names": [
+    "escalate"
+   ],
+   "from": [
+    "open",
+    "in-progress"
+   ],
+   "to": "open"
+  },
+  {
+   "id": "h21",
+   "desc": "escalate has custom code (effect or action)",
+   "check": "effect",
+   "resource": "Ticket",
+   "names": [
+    "escalate"
+   ]
+  },
+  {
+   "id": "h22",
+   "desc": "Ticket create is for signed-in users (user, no anyone)",
+   "check": "perm",
+   "resource": "Ticket",
+   "key": "create",
+   "includes": [
+    "user"
+   ],
+   "excludes": [
+    "anyone"
+   ]
+  },
+  {
+   "id": "h23",
+   "desc": "Ticket read: owner, agent, admin only",
+   "check": "perm",
+   "resource": "Ticket",
+   "key": "read",
+   "includes": [
+    "owner",
+    "agent",
+    "admin"
+   ],
+   "excludes": [
+    "anyone",
+    "user"
+   ]
+  },
+  {
+   "id": "h24",
+   "desc": "Ticket delete: admin only",
+   "check": "perm",
+   "resource": "Ticket",
+   "key": "delete",
+   "exact": [
+    "admin"
+   ]
+  },
+  {
+   "id": "h25",
+   "desc": "start is for agent/admin, not owner",
+   "check": "perm",
+   "resource": "Ticket",
+   "key": "action",
+   "names": [
+    "start"
+   ],
+   "includes": [
+    "agent",
+    "admin"
+   ],
+   "excludes": [
+    "owner",
+    "anyone",
+    "user"
+   ]
+  },
+  {
+   "id": "h26",
+   "desc": "resolve is for agent/admin, not owner",
+   "check": "perm",
+   "resource": "Ticket",
+   "key": "action",
+   "names": [
+    "resolve"
+   ],
+   "includes": [
+    "agent",
+    "admin"
+   ],
+   "excludes": [
+    "owner",
+    "anyone",
+    "user"
+   ]
+  },
+  {
+   "id": "h27",
+   "desc": "close is for owner and admin, not agent",
+   "check": "perm",
+   "resource": "Ticket",
+   "key": "action",
+   "names": [
+    "close"
+   ],
+   "includes": [
+    "owner",
+    "admin"
+   ],
+   "excludes": [
+    "agent"
+   ]
+  },
+  {
+   "id": "h28",
+   "desc": "escalate is for owner only",
+   "check": "perm",
+   "resource": "Ticket",
+   "key": "action",
+   "names": [
+    "escalate"
+   ],
+   "exact": [
+    "owner"
+   ]
+  },
+  {
+   "id": "h29",
+   "desc": "Comment.minutes integer min 0 default 0",
+   "check": "field",
+   "resource": "Comment",
+   "field": "minutes",
+   "type": "integer",
+   "min": 0,
+   "default": 0
+  },
+  {
+   "id": "h30",
+   "desc": "Comment refs Ticket, cascade delete, nested list",
+   "check": "ref",
+   "resource": "Comment",
+   "parent": "Ticket",
+   "onDelete": "cascade",
+   "nestedList": true
+  },
+  {
+   "id": "h31",
+   "desc": "Comment create only while ticket open/in-progress/resolved",
+   "check": "whileParent",
+   "resource": "Comment",
+   "parent": "Ticket",
+   "states": [
+    "open",
+    "in-progress",
+    "resolved"
+   ],
+   "operations": [
+    "create"
+   ]
+  },
+  {
+   "id": "h32",
+   "desc": "Comment has an owner (author) field",
+   "check": "owner",
+   "resource": "Comment"
+  },
+  {
+   "id": "h33",
+   "desc": "Comment cannot be updated (no update/replace op)",
+   "check": "ops",
+   "resource": "Comment",
+   "include": [
+    "create",
+    "list",
+    "get",
+    "delete"
+   ],
+   "exclude": [
+    "update",
+    "replace"
+   ]
+  },
+  {
+   "id": "h34",
+   "desc": "Comment filterable by ticket",
+   "check": "filters",
+   "resource": "Comment",
+   "include": [
+    "ticketId"
+   ]
+  },
+  {
+   "id": "h35",
+   "desc": "Comment delete: owner and admin",
+   "check": "perm",
+   "resource": "Comment",
+   "key": "delete",
+   "includes": [
+    "owner",
+    "admin"
+   ],
+   "excludes": [
+    "anyone"
+   ]
+  },
+  {
+   "id": "h36",
+   "desc": "Job every 1h: Ticket close where dueDate",
+   "check": "job",
+   "every": "1h",
+   "resource": "Ticket",
+   "names": [
+    "close"
+   ],
+   "whereField": "dueDate"
+  },
+  {
+   "id": "h37",
+   "desc": "Custom job every 1d (digest)",
+   "check": "job",
+   "every": "1d",
+   "custom": true
+  },
+  {
+   "id": "h38",
+   "desc": "Webhook on TICKET_WEBHOOK_URL with Ticket.created, Ticket.updated, Ticket.resolve, Comment.created",
+   "check": "webhook",
+   "events": [
+    "Ticket.created",
+    "Ticket.updated",
+    "Ticket.resolve",
+    "Comment.created"
+   ],
+   "urlEnv": "TICKET_WEBHOOK_URL"
+  }
+ ]
+}

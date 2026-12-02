@@ -1,0 +1,1021 @@
+{
+ "auth": {
+  "roles": [
+   "receptionist",
+   "doctor",
+   "pharmacist",
+   "admin"
+  ]
+ },
+ "resources": [
+  {
+   "name": "Patient",
+   "path": "patients",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "email",
+     "type": "string",
+     "format": "email",
+     "optional": true
+    },
+    {
+     "name": "phone",
+     "type": "string",
+     "optional": true
+    },
+    {
+     "name": "birthDate",
+     "type": "string",
+     "format": "date"
+    },
+    {
+     "name": "allergies",
+     "type": "string",
+     "optional": true
+    },
+    {
+     "name": "insuranceNumber",
+     "type": "string",
+     "optional": true
+    }
+   ],
+   "refs": [],
+   "operations": [
+    "create",
+    "list",
+    "get",
+    "update",
+    "delete"
+   ],
+   "filters": [
+    "name"
+   ],
+   "counters": [],
+   "aggregates": [
+    {
+     "name": "appointmentCount",
+     "op": "count",
+     "children": "Appointment"
+    }
+   ],
+   "permissions": {
+    "create": [
+     "receptionist",
+     "admin"
+    ],
+    "read": [
+     "receptionist",
+     "doctor",
+     "pharmacist",
+     "admin"
+    ],
+    "update": [
+     "receptionist",
+     "admin"
+    ],
+    "delete": [
+     "admin"
+    ]
+   }
+  },
+  {
+   "name": "Doctor",
+   "path": "doctors",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "specialty",
+     "type": "string",
+     "values": [
+      "general",
+      "pediatrics",
+      "cardiology",
+      "dermatology"
+     ],
+     "default": "general"
+    },
+    {
+     "name": "email",
+     "type": "string",
+     "format": "email",
+     "unique": true
+    },
+    {
+     "name": "consultFee",
+     "type": "number",
+     "min": 0,
+     "default": 80
+    }
+   ],
+   "refs": [],
+   "operations": [
+    "create",
+    "list",
+    "get",
+    "update",
+    "delete"
+   ],
+   "filters": [
+    "specialty"
+   ],
+   "counters": [],
+   "aggregates": [
+    {
+     "name": "completedCount",
+     "op": "count",
+     "children": "Appointment",
+     "where": {
+      "status": "completed"
+     }
+    }
+   ],
+   "permissions": {
+    "create": [
+     "admin"
+    ],
+    "read": [
+     "user"
+    ],
+    "update": [
+     "admin"
+    ],
+    "delete": [
+     "admin"
+    ]
+   }
+  },
+  {
+   "name": "Room",
+   "path": "rooms",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string",
+     "unique": true
+    },
+    {
+     "name": "floor",
+     "type": "integer",
+     "min": 0,
+     "default": 0
+    },
+    {
+     "name": "kind",
+     "type": "string",
+     "values": [
+      "consultation",
+      "procedure",
+      "lab"
+     ],
+     "default": "consultation"
+    }
+   ],
+   "refs": [],
+   "operations": [
+    "create",
+    "list",
+    "get",
+    "update",
+    "delete"
+   ],
+   "filters": [
+    "kind"
+   ],
+   "counters": [],
+   "permissions": {
+    "create": [
+     "admin"
+    ],
+    "read": [
+     "user"
+    ],
+    "update": [
+     "admin"
+    ],
+    "delete": [
+     "admin"
+    ]
+   }
+  },
+  {
+   "name": "Service",
+   "path": "services",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string",
+     "unique": true
+    },
+    {
+     "name": "price",
+     "type": "number",
+     "min": 0
+    },
+    {
+     "name": "durationMinutes",
+     "type": "integer",
+     "min": 5,
+     "default": 15
+    }
+   ],
+   "refs": [],
+   "operations": [
+    "create",
+    "list",
+    "get",
+    "update",
+    "delete"
+   ],
+   "filters": [],
+   "counters": [],
+   "permissions": {
+    "create": [
+     "admin"
+    ],
+    "read": [
+     "user"
+    ],
+    "update": [
+     "admin"
+    ],
+    "delete": [
+     "admin"
+    ]
+   }
+  },
+  {
+   "name": "Medication",
+   "path": "medications",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string",
+     "unique": true
+    },
+    {
+     "name": "stock",
+     "type": "integer",
+     "min": 0,
+     "default": 0
+    },
+    {
+     "name": "unitPrice",
+     "type": "number",
+     "min": 0
+    }
+   ],
+   "refs": [],
+   "operations": [
+    "create",
+    "list",
+    "get",
+    "update",
+    "delete"
+   ],
+   "filters": [],
+   "counters": [],
+   "permissions": {
+    "create": [
+     "pharmacist",
+     "admin"
+    ],
+    "read": [
+     "user"
+    ],
+    "update": [
+     "pharmacist",
+     "admin"
+    ],
+    "delete": [
+     "admin"
+    ]
+   }
+  },
+  {
+   "name": "Appointment",
+   "path": "appointments",
+   "fields": [
+    {
+     "name": "scheduledDate",
+     "type": "string",
+     "format": "date"
+    },
+    {
+     "name": "startHour",
+     "type": "integer",
+     "min": 8,
+     "max": 17
+    },
+    {
+     "name": "reason",
+     "type": "string",
+     "optional": true
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "values": [
+      "requested",
+      "confirmed",
+      "checked-in",
+      "completed",
+      "cancelled",
+      "no-show"
+     ],
+     "default": "requested"
+    }
+   ],
+   "refs": [
+    {
+     "resource": "Patient",
+     "field": "patientId",
+     "onDelete": "restrict",
+     "nestedList": true
+    },
+    {
+     "resource": "Doctor",
+     "field": "doctorId",
+     "onDelete": "restrict",
+     "nestedList": true
+    },
+    {
+     "resource": "Room",
+     "field": "roomId",
+     "onDelete": "restrict"
+    }
+   ],
+   "operations": [
+    "create",
+    "list",
+    "get",
+    "update"
+   ],
+   "filters": [
+    "status",
+    "scheduledDate",
+    "patientId",
+    "doctorId"
+   ],
+   "counters": [],
+   "hooks": [
+    "beforeCreate"
+   ],
+   "owner": "bookedById",
+   "aggregates": [
+    {
+     "name": "noteCount",
+     "op": "count",
+     "children": "ConsultNote"
+    },
+    {
+     "name": "prescriptionCount",
+     "op": "count",
+     "children": "Prescription"
+    }
+   ],
+   "stateMachine": {
+    "field": "status",
+    "transitions": [
+     {
+      "name": "confirm",
+      "from": [
+       "requested"
+      ],
+      "to": "confirmed",
+      "label": "Confirm"
+     },
+     {
+      "name": "check-in",
+      "from": [
+       "confirmed"
+      ],
+      "to": "checked-in",
+      "label": "Check in"
+     },
+     {
+      "name": "complete",
+      "from": [
+       "checked-in"
+      ],
+      "to": "completed",
+      "guards": [
+       {
+        "children": "ConsultNote",
+        "min": 1,
+        "message": "the doctor must write a consultation note before completing"
+       }
+      ]
+     },
+     {
+      "name": "cancel",
+      "from": [
+       "requested",
+       "confirmed"
+      ],
+      "to": "cancelled"
+     },
+     {
+      "name": "no-show",
+      "from": [
+       "confirmed"
+      ],
+      "to": "no-show",
+      "label": "Mark no-show"
+     },
+     {
+      "name": "reschedule",
+      "from": [
+       "requested",
+       "confirmed"
+      ],
+      "to": "requested"
+     }
+    ]
+   },
+   "permissions": {
+    "create": [
+     "receptionist",
+     "admin"
+    ],
+    "read": [
+     "user"
+    ],
+    "update": [
+     "receptionist",
+     "admin"
+    ],
+    "actions": {
+     "confirm": [
+      "receptionist",
+      "admin"
+     ],
+     "check-in": [
+      "receptionist",
+      "admin"
+     ],
+     "complete": [
+      "doctor"
+     ],
+     "cancel": [
+      "owner",
+      "receptionist",
+      "admin"
+     ],
+     "no-show": [
+      "receptionist",
+      "admin"
+     ],
+     "reschedule": [
+      "receptionist",
+      "admin"
+     ]
+    }
+   }
+  },
+  {
+   "name": "ConsultNote",
+   "path": "consult-notes",
+   "fields": [
+    {
+     "name": "diagnosis",
+     "type": "string"
+    },
+    {
+     "name": "notes",
+     "type": "string",
+     "optional": true
+    }
+   ],
+   "refs": [
+    {
+     "resource": "Appointment",
+     "field": "appointmentId",
+     "onDelete": "cascade",
+     "nestedList": true,
+     "whileParent": {
+      "states": [
+       "checked-in"
+      ],
+      "operations": [
+       "create"
+      ]
+     }
+    }
+   ],
+   "operations": [
+    "create",
+    "list",
+    "get",
+    "update"
+   ],
+   "filters": [
+    "appointmentId"
+   ],
+   "counters": [],
+   "owner": "authorId",
+   "permissions": {
+    "create": [
+     "doctor"
+    ],
+    "read": [
+     "doctor",
+     "admin"
+    ],
+    "update": [
+     "owner"
+    ]
+   }
+  },
+  {
+   "name": "Prescription",
+   "path": "prescriptions",
+   "fields": [
+    {
+     "name": "dosage",
+     "type": "string"
+    },
+    {
+     "name": "quantity",
+     "type": "integer",
+     "min": 1
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "values": [
+      "issued",
+      "dispensed",
+      "cancelled"
+     ],
+     "default": "issued"
+    }
+   ],
+   "refs": [
+    {
+     "resource": "Appointment",
+     "field": "appointmentId",
+     "onDelete": "cascade",
+     "nestedList": true,
+     "whileParent": {
+      "states": [
+       "checked-in",
+       "completed"
+      ],
+      "operations": [
+       "create"
+      ]
+     }
+    },
+    {
+     "resource": "Medication",
+     "field": "medicationId",
+     "onDelete": "restrict"
+    }
+   ],
+   "operations": [
+    "create",
+    "list",
+    "get"
+   ],
+   "filters": [
+    "status",
+    "appointmentId"
+   ],
+   "counters": [],
+   "hooks": [
+    "beforeCreate"
+   ],
+   "stateMachine": {
+    "field": "status",
+    "transitions": [
+     {
+      "name": "dispense",
+      "from": [
+       "issued"
+      ],
+      "to": "dispensed",
+      "effect": true
+     },
+     {
+      "name": "cancel",
+      "from": [
+       "issued"
+      ],
+      "to": "cancelled"
+     }
+    ]
+   },
+   "permissions": {
+    "create": [
+     "doctor"
+    ],
+    "read": [
+     "doctor",
+     "pharmacist",
+     "admin"
+    ],
+    "actions": {
+     "dispense": [
+      "pharmacist"
+     ],
+     "cancel": [
+      "doctor",
+      "admin"
+     ]
+    }
+   }
+  },
+  {
+   "name": "Invoice",
+   "path": "invoices",
+   "fields": [
+    {
+     "name": "dueDate",
+     "type": "string",
+     "format": "date"
+    },
+    {
+     "name": "taxRate",
+     "type": "number",
+     "min": 0,
+     "max": 1,
+     "default": 0.2
+    },
+    {
+     "name": "subtotal",
+     "type": "number",
+     "min": 0,
+     "default": 0,
+     "readOnly": true
+    },
+    {
+     "name": "discount",
+     "type": "number",
+     "min": 0,
+     "default": 0,
+     "readOnly": true
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "values": [
+      "draft",
+      "issued",
+      "paid",
+      "overdue",
+      "void"
+     ],
+     "default": "draft"
+    }
+   ],
+   "refs": [
+    {
+     "resource": "Appointment",
+     "field": "appointmentId",
+     "onDelete": "restrict",
+     "nestedList": true
+    }
+   ],
+   "operations": [
+    "create",
+    "list",
+    "get",
+    "update"
+   ],
+   "filters": [
+    "status",
+    "appointmentId"
+   ],
+   "counters": [],
+   "actions": [
+    {
+     "name": "apply-discount",
+     "label": "Apply discount"
+    }
+   ],
+   "computed": [
+    {
+     "name": "total",
+     "type": "number",
+     "formula": "subtotal * (1 + taxRate) - discount"
+    }
+   ],
+   "aggregates": [
+    {
+     "name": "lineCount",
+     "op": "count",
+     "children": "InvoiceLine"
+    },
+    {
+     "name": "paidTotal",
+     "op": "sum",
+     "children": "Payment",
+     "field": "amount"
+    }
+   ],
+   "stateMachine": {
+    "field": "status",
+    "transitions": [
+     {
+      "name": "issue",
+      "from": [
+       "draft"
+      ],
+      "to": "issued",
+      "guards": [
+       {
+        "children": "InvoiceLine",
+        "min": 1,
+        "message": "add at least one line before issuing"
+       }
+      ],
+      "effect": true
+     },
+     {
+      "name": "pay",
+      "from": [
+       "issued",
+       "overdue"
+      ],
+      "to": "paid",
+      "guards": [
+       {
+        "children": "Payment",
+        "min": 1,
+        "message": "record a payment first"
+       }
+      ]
+     },
+     {
+      "name": "mark-overdue",
+      "from": [
+       "issued"
+      ],
+      "to": "overdue"
+     },
+     {
+      "name": "void",
+      "from": [
+       "draft",
+       "issued"
+      ],
+      "to": "void"
+     }
+    ]
+   },
+   "permissions": {
+    "create": [
+     "receptionist",
+     "admin"
+    ],
+    "read": [
+     "receptionist",
+     "admin"
+    ],
+    "update": [
+     "receptionist",
+     "admin"
+    ],
+    "actions": {
+     "issue": [
+      "receptionist",
+      "admin"
+     ],
+     "pay": [
+      "receptionist",
+      "admin"
+     ],
+     "mark-overdue": [
+      "admin"
+     ],
+     "void": [
+      "admin"
+     ],
+     "apply-discount": [
+      "admin"
+     ]
+    }
+   }
+  },
+  {
+   "name": "InvoiceLine",
+   "path": "invoice-lines",
+   "fields": [
+    {
+     "name": "quantity",
+     "type": "integer",
+     "min": 1,
+     "default": 1
+    },
+    {
+     "name": "unitPrice",
+     "type": "number",
+     "min": 0
+    }
+   ],
+   "refs": [
+    {
+     "resource": "Invoice",
+     "field": "invoiceId",
+     "onDelete": "cascade",
+     "nestedList": true,
+     "whileParent": {
+      "states": [
+       "draft"
+      ]
+     }
+    },
+    {
+     "resource": "Service",
+     "field": "serviceId",
+     "onDelete": "restrict"
+    }
+   ],
+   "operations": [
+    "create",
+    "list",
+    "get",
+    "delete"
+   ],
+   "filters": [
+    "invoiceId"
+   ],
+   "counters": [],
+   "computed": [
+    {
+     "name": "lineTotal",
+     "type": "number",
+     "formula": "quantity * unitPrice"
+    }
+   ],
+   "permissions": {
+    "create": [
+     "receptionist",
+     "admin"
+    ],
+    "read": [
+     "receptionist",
+     "admin"
+    ],
+    "delete": [
+     "receptionist",
+     "admin"
+    ]
+   }
+  },
+  {
+   "name": "Payment",
+   "path": "payments",
+   "fields": [
+    {
+     "name": "amount",
+     "type": "number",
+     "min": 0
+    },
+    {
+     "name": "method",
+     "type": "string",
+     "values": [
+      "cash",
+      "card",
+      "insurance"
+     ],
+     "default": "card"
+    }
+   ],
+   "refs": [
+    {
+     "resource": "Invoice",
+     "field": "invoiceId",
+     "onDelete": "restrict",
+     "nestedList": true,
+     "whileParent": {
+      "states": [
+       "issued",
+       "overdue"
+      ],
+      "operations": [
+       "create"
+      ]
+     }
+    }
+   ],
+   "operations": [
+    "create",
+    "list",
+    "get"
+   ],
+   "filters": [
+    "invoiceId",
+    "method"
+   ],
+   "counters": [],
+   "owner": "receivedById",
+   "permissions": {
+    "create": [
+     "receptionist",
+     "admin"
+    ],
+    "read": [
+     "receptionist",
+     "admin"
+    ]
+   }
+  },
+  {
+   "name": "Referral",
+   "path": "referrals",
+   "fields": [
+    {
+     "name": "reason",
+     "type": "string"
+    },
+    {
+     "name": "specialty",
+     "type": "string",
+     "values": [
+      "general",
+      "pediatrics",
+      "cardiology",
+      "dermatology"
+     ]
+    },
+    {
+     "name": "urgent",
+     "type": "boolean",
+     "default": false
+    }
+   ],
+   "refs": [
+    {
+     "resource": "Patient",
+     "field": "patientId",
+     "onDelete": "restrict",
+     "nestedList": true
+    },
+    {
+     "resource": "Doctor",
+     "field": "doctorId",
+     "onDelete": "restrict"
+    }
+   ],
+   "operations": [
+    "create",
+    "list",
+    "get"
+   ],
+   "filters": [],
+   "counters": [],
+   "permissions": {
+    "create": [
+     "doctor"
+    ],
+    "read": [
+     "doctor",
+     "admin"
+    ]
+   }
+  }
+ ],
+ "jobs": [
+  {
+   "name": "mark-overdue-invoices",
+   "every": "1h",
+   "transition": {
+    "resource": "Invoice",
+    "name": "mark-overdue",
+    "where": {
+     "dueDate": {
+      "lt": "today"
+     }
+    }
+   }
+  },
+  {
+   "name": "appointment-reminders",
+   "every": "1d",
+   "custom": true
+  }
+ ],
+ "webhooks": [
+  {
+   "name": "clinic-events",
+   "urlEnv": "CLINIC_WEBHOOK_URL",
+   "events": [
+    "Appointment.created",
+    "Appointment.cancel",
+    "Appointment.no-show",
+    "Invoice.pay",
+    "Prescription.dispense",
+    "Appointment.complete"
+   ]
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 // v2 spec: an HTTP CRUD API. As in v1, the AI model only fills in this object; it never writes code.
 import { uiOptionErrors } from "../web/kits";
-import { businessErrors } from "./business";
+import { businessErrors, exportName } from "./business";
 
 export type FieldType = "string" | "number" | "integer" | "boolean";
 export type Operation = "create" | "list" | "get" | "replace" | "update" | "delete";
@@ -343,15 +343,8 @@ export function validateApiSpec(spec: ApiSpec): string[] {
   return errors;
 }
 
-/** The custom file's export for an action: its name in camel case, `mark-done` -> `markDone`. */
-export const actionExportName = (name: string): string => name.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase());
-
-/** Words an exported function cannot be named in an ES module. */
-const RESERVED = new Set(
-  ("break case catch class const continue debugger default delete do else enum export extends false finally for function if import in " +
-    "instanceof new null return super switch this throw true try typeof var void while with yield let static implements interface package " +
-    "private protected public await arguments eval").split(" "),
-);
+/** The custom file's export for an action: its name in camel case, `mark-done` -> `markDone`; `delete` -> `deleteAction`. */
+export const actionExportName = (name: string): string => exportName(name, "Action");
 
 /** A calendar date written YYYY-MM-DD (2031-02-30 is not one): the pattern, then the same day read back in UTC. */
 export function isDateString(value: unknown): boolean {
@@ -466,8 +459,6 @@ export function validateHouseSpec(spec: ApiSpec): string[] {
         errors.push(`${r.name}: action name ${JSON.stringify(name)} has no function name: use single dashes between words and no dash at the end.`);
         return;
       }
-      if ((HOOK_NAMES as readonly string[]).includes(exported)) errors.push(`${r.name}: action "${name}" would be exported as ${exported}, which is a hook name; rename the action.`);
-      else if (RESERVED.has(exported)) errors.push(`${r.name}: action "${name}" would be exported as ${exported}, which is a reserved word; rename the action.`);
       const other = exportNames.get(exported);
       if (other !== undefined) errors.push(`${r.name}: actions "${other}" and "${name}" would both be exported as ${exported}; rename one.`);
       else exportNames.set(exported, name);
@@ -522,6 +513,21 @@ function checkErrors(raw: unknown): string[] {
         if (!STEP_KEYS.has(key)) errors.push(`${at}: steps[${j}] has the key "${key}"; a step has only action, description and extra.`);
       }
     });
+  });
+  return errors;
+}
+
+/** validateHouseSpec assumes the schema's shape; check the parts it walks so a wrong shape is a message, not a crash. */
+export function specShapeErrors(value: unknown): string[] {
+  const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+  if (!isObject(value) || !Array.isArray(value.resources)) return [`The spec must be a JSON object with a "resources" array.`];
+  const errors: string[] = [];
+  value.resources.forEach((r: unknown, i: number) => {
+    if (!isObject(r)) return errors.push(`resources[${i}] must be an object.`);
+    for (const key of ["name", "path"]) if (typeof r[key] !== "string") errors.push(`resources[${i}].${key} must be a string.`);
+    for (const key of ["fields", "refs", "operations", "filters", "counters"]) if (!Array.isArray(r[key])) errors.push(`resources[${i}].${key} must be an array.`);
+    for (const key of ["hooks", "actions"]) if (r[key] !== undefined && !Array.isArray(r[key])) errors.push(`resources[${i}].${key} must be an array when present.`);
+    return undefined;
   });
   return errors;
 }

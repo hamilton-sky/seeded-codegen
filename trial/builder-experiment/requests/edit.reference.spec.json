@@ -1,0 +1,345 @@
+{
+ "auth": {
+  "roles": [
+   "agent",
+   "admin"
+  ]
+ },
+ "resources": [
+  {
+   "name": "Ticket",
+   "path": "tickets",
+   "fields": [
+    {
+     "name": "title",
+     "type": "string"
+    },
+    {
+     "name": "priority",
+     "type": "string",
+     "values": [
+      "low",
+      "normal",
+      "high"
+     ],
+     "default": "normal"
+    },
+    {
+     "name": "status",
+     "type": "string",
+     "values": [
+      "open",
+      "in-progress",
+      "resolved",
+      "closed"
+     ],
+     "default": "open"
+    },
+    {
+     "name": "dueDate",
+     "type": "string",
+     "format": "date",
+     "optional": true
+    },
+    {
+     "name": "estimateHours",
+     "type": "number",
+     "min": 0,
+     "default": 1
+    },
+    {
+     "name": "rate",
+     "type": "number",
+     "min": 0,
+     "default": 50
+    },
+    {
+     "name": "escalations",
+     "type": "integer",
+     "min": 0,
+     "default": 0,
+     "readOnly": true
+    },
+    {
+     "name": "breached",
+     "type": "boolean",
+     "default": false,
+     "readOnly": true
+    }
+   ],
+   "refs": [],
+   "operations": [
+    "create",
+    "list",
+    "get",
+    "update",
+    "delete"
+   ],
+   "filters": [
+    "status",
+    "priority"
+   ],
+   "counters": [],
+   "owner": "reporterId",
+   "computed": [
+    {
+     "name": "cost",
+     "type": "number",
+     "formula": "estimateHours * rate"
+    }
+   ],
+   "aggregates": [
+    {
+     "name": "commentCount",
+     "op": "count",
+     "children": "Comment"
+    },
+    {
+     "name": "totalMinutes",
+     "op": "sum",
+     "children": "Comment",
+     "field": "minutes"
+    }
+   ],
+   "stateMachine": {
+    "field": "status",
+    "transitions": [
+     {
+      "name": "start",
+      "from": [
+       "open"
+      ],
+      "to": "in-progress",
+      "label": "Start work"
+     },
+     {
+      "name": "resolve",
+      "from": [
+       "in-progress"
+      ],
+      "to": "resolved",
+      "guards": [
+       {
+        "children": "Comment",
+        "min": 1,
+        "message": "add a comment saying what was done before resolving"
+       }
+      ]
+     },
+     {
+      "name": "close",
+      "from": [
+       "resolved"
+      ],
+      "to": "closed"
+     },
+     {
+      "name": "reopen",
+      "from": [
+       "resolved",
+       "closed"
+      ],
+      "to": "open"
+     },
+     {
+      "name": "escalate",
+      "from": [
+       "open",
+       "in-progress"
+      ],
+      "to": "open",
+      "effect": true
+     },
+     {
+      "name": "cancel",
+      "from": [
+       "open"
+      ],
+      "to": "closed"
+     }
+    ]
+   },
+   "permissions": {
+    "create": [
+     "user"
+    ],
+    "read": [
+     "owner",
+     "agent",
+     "admin"
+    ],
+    "update": [
+     "owner",
+     "agent",
+     "admin"
+    ],
+    "delete": [
+     "admin"
+    ],
+    "actions": {
+     "start": [
+      "agent",
+      "admin"
+     ],
+     "resolve": [
+      "agent",
+      "admin"
+     ],
+     "close": [
+      "owner",
+      "admin"
+     ],
+     "escalate": [
+      "owner"
+     ],
+     "cancel": [
+      "owner"
+     ]
+    }
+   }
+  },
+  {
+   "name": "Comment",
+   "path": "comments",
+   "fields": [
+    {
+     "name": "body",
+     "type": "string"
+    },
+    {
+     "name": "minutes",
+     "type": "integer",
+     "min": 0,
+     "default": 0
+    }
+   ],
+   "refs": [
+    {
+     "resource": "Ticket",
+     "field": "ticketId",
+     "onDelete": "cascade",
+     "nestedList": true,
+     "whileParent": {
+      "states": [
+       "open",
+       "in-progress",
+       "resolved"
+      ],
+      "operations": [
+       "create"
+      ]
+     }
+    }
+   ],
+   "operations": [
+    "create",
+    "list",
+    "get",
+    "delete"
+   ],
+   "filters": [
+    "ticketId"
+   ],
+   "counters": [],
+   "owner": "authorId",
+   "permissions": {
+    "create": [
+     "user"
+    ],
+    "read": [
+     "user"
+    ],
+    "delete": [
+     "owner",
+     "admin"
+    ]
+   }
+  },
+  {
+   "name": "SlaPolicy",
+   "path": "sla-policies",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string"
+    },
+    {
+     "name": "lowHours",
+     "type": "integer",
+     "min": 1
+    },
+    {
+     "name": "normalHours",
+     "type": "integer",
+     "min": 1
+    },
+    {
+     "name": "highHours",
+     "type": "integer",
+     "min": 1
+    }
+   ],
+   "refs": [],
+   "operations": [
+    "create",
+    "list",
+    "get",
+    "update",
+    "delete"
+   ],
+   "filters": [],
+   "counters": [],
+   "permissions": {
+    "create": [
+     "admin"
+    ],
+    "read": [
+     "user"
+    ],
+    "update": [
+     "admin"
+    ],
+    "delete": [
+     "admin"
+    ]
+   }
+  }
+ ],
+ "jobs": [
+  {
+   "name": "close-overdue",
+   "every": "1h",
+   "transition": {
+    "resource": "Ticket",
+    "name": "close",
+    "where": {
+     "dueDate": {
+      "lt": "today"
+     }
+    }
+   }
+  },
+  {
+   "name": "daily-digest",
+   "every": "1d",
+   "custom": true
+  },
+  {
+   "name": "mark-breached",
+   "every": "1h",
+   "custom": true
+  }
+ ],
+ "webhooks": [
+  {
+   "name": "ticket-events",
+   "urlEnv": "TICKET_WEBHOOK_URL",
+   "events": [
+    "Ticket.created",
+    "Ticket.resolve",
+    "Ticket.updated",
+    "Comment.created"
+   ]
+  }
+ ]
+}
