@@ -41,6 +41,44 @@ export function pathTo(r: ModelResource, target: string): ModelTransition[] | nu
 const walk = (r: ModelResource, row: string, path: ModelTransition[]): string[] =>
   path.map((t) => `assert.equal((await call("POST", \`/${r.path}/\${${row}.id}/${t.name}\`)).status, 200, ${q(`${t.name} on the way`)});`);
 
+/**
+ * The state a ref's parent must be in for its child to be written, when whileParent leaves out the parent's initial
+ * state (a rule like "assessments only while the claim is in review"): the first allowed state a plain path reaches,
+ * else the first allowed state, which the tests then set in the database. Null when a new parent already allows it.
+ */
+export function heldState(model: ApiModel, f: ModelField): { parent: ModelResource; state: string; path: ModelTransition[] | null } | null {
+  const wp = f.isRef?.whileParent;
+  if (!wp) return null;
+  const parent = model.resources.find((p) => p.name === f.isRef!.resource)!;
+  if (!parent.sm || wp.states.includes(parent.sm.initial)) return null;
+  const reached = wp.states.map((s) => ({ s, p: pathTo(parent, s) })).find((x) => x.p !== null);
+  return reached ? { parent, state: reached.s, path: reached.p } : { parent, state: wp.states[0]!, path: null };
+}
+
+/** Per state, the plain path (or null) that heldState() asks of `parent` for any of its children, in spec order. */
+export function heldStates(model: ApiModel, parent: ModelResource): Map<string, ModelTransition[] | null> {
+  const out = new Map<string, ModelTransition[] | null>();
+  for (const c of model.resources)
+    for (const f of c.allFields) {
+      const h = heldState(model, f);
+      if (h && h.parent === parent && !out.has(h.state)) out.set(h.state, h.path);
+    }
+  return out;
+}
+
+/** The lines that move `row` into `state`: along the plain path, or set in the database when there is none. */
+export function moveLines(r: ModelResource, row: string, state: string, path: ModelTransition[] | null): string[] {
+  if (path) return walk(r, row, path);
+  const table = `schema.${tableConst(r.path)}`;
+  return [`await db.update(${table}).set({ ${r.sm!.field}: ${q(state)} }).where(eq(${table}.id, ${row}.id));`];
+}
+
+/** The call that makes the parent a child's `ref` field names: `make` itself, or make<Parent>In(state) when held. */
+export function heldIn(model: ApiModel, child: ModelResource, ref: string, make: string): string {
+  const h = heldState(model, child.allFields.find((f) => f.name === ref)!);
+  return h ? `${make}In(${q(h.state)})` : `${make}()`;
+}
+
 /** The JS expression of a formula over `row`: null when a field it uses is null. */
 function formulaJs(f: Formula, row: string): string {
   switch (f.kind) {
@@ -153,7 +191,7 @@ export function rulesImports(model: ApiModel): string[] {
   const out: string[] = [];
   if (model.webhooks.length) out.push(`import { createHmac } from "node:crypto";`, `import { createServer } from "node:http";`, `import { deliverWebhooks } from "../src/server/events.ts";`);
   const routers = model.jobs.filter((j) => j.transition).length ? [`import { JOBS } from "../src/server/jobs.ts";`] : [];
-  const setsState = model.resources.some((r) => r.allFields.some((f) => f.isRef?.whileParent && (f.isRef.whileParent.operations ?? ["create"]).includes("create")));
+  const setsState = model.resources.some((r) => r.allFields.some((f) => f.isRef?.whileParent && ((f.isRef.whileParent.operations ?? ["create"]).includes("create") || heldState(model, f)?.path === null)));
   return [...out, ...routers, ...(setsState ? [`import { eq } from "drizzle-orm";`] : [])];
 }
 
@@ -322,7 +360,7 @@ export function rulesTests(r: ModelResource, model: ApiModel): string[] {
     if (!r.operations.includes("get")) continue;
     out.push(
       ...block(`${T}: ${a.name} counts its ${child.path}`, [
-        `const parent = await make${T}();`,
+        `const parent = await ${heldIn(model, child, a.ref, `make${T}`)};`,
         `const b = await input${child.name}();`,
         `b.${a.ref} = parent.id;`,
         `await post(${q(`/${child.path}`)}, b);`,

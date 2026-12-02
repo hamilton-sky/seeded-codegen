@@ -4,7 +4,7 @@
 import type { ApiModel } from "../http/generate";
 import { tableConst, tableSqlName } from "./names";
 import { declaresCustom } from "./render-custom";
-import { extraTables, jobTests, rulesHelpers, rulesImports, rulesTests } from "./render-tests-rules";
+import { extraTables, heldState, heldStates, jobTests, moveLines, rulesHelpers, rulesImports, rulesTests } from "./render-tests-rules";
 
 type ModelResource = ApiModel["resources"][number];
 type ModelField = ModelResource["allFields"][number];
@@ -116,10 +116,32 @@ const status = (call: string, code: number, why?: string): string =>
 function helpers(r: ModelResource, model: ApiModel): string[] {
   const values = [
     ...r.allFields.filter((f) => !f.isRef).map((f) => `${f.name}: ${sampleValue(f, r)}`),
-    ...r.allFields.filter((f) => f.isRef).map((f) => `${f.name}: (await shared${f.isRef!.resource}()).id`),
+    ...r.allFields.filter((f) => f.isRef).map((f) => `${f.name}: (await ${sharedCall(model, f)}).id`),
   ];
   const isParent = model.resources.some((c) => c.allFields.some((f) => f.isRef?.resource === r.name));
-  const shared = isParent
+  const held = heldStates(model, r);
+  const shared = held.size
+    ? [
+        ``,
+        `/** A ${r.name} moved into \`state\`: a child's whileParent refuses one in its initial ${r.sm!.initial}. */`,
+        `async function make${r.name}In(state: string): Promise<Row> {`,
+        `  const row = await make${r.name}();`,
+        ...[...held].flatMap(([state, path]) => [`  if (state === ${q(state)}) {`, ...moveLines(r, "row", state, path).map((l) => `    ${l}`), `  }`]),
+        `  return row;`,
+        `}`,
+        ``,
+        `/** The ${r.name} this test's children refer to, one per state they need: made once per test, so its unique fields never run out of values. */`,
+        `async function shared${r.name}(state?: string): Promise<Row> {`,
+        `  const key = state === undefined ? ${q(r.name)} : \`${r.name}:\${state}\`;`,
+        `  let row = parents.get(key);`,
+        `  if (row === undefined) {`,
+        `    row = state === undefined ? await make${r.name}() : await make${r.name}In(state);`,
+        `    parents.set(key, row);`,
+        `  }`,
+        `  return row;`,
+        `}`,
+      ]
+    : isParent
     ? [
         ``,
         `/** The ${r.name} this test's children refer to: made once per test, so its unique fields never run out of values. */`,
@@ -146,6 +168,12 @@ function helpers(r: ModelResource, model: ApiModel): string[] {
     `}`,
     ...shared,
   ];
+}
+
+/** shared<Parent>() for a ref field, with the state its whileParent needs when a new parent would refuse the child. */
+function sharedCall(model: ApiModel, f: ModelResource["allFields"][number]): string {
+  const h = heldState(model, f);
+  return `shared${f.isRef!.resource}(${h ? q(h.state) : ""})`;
 }
 
 function resourceTests(r: ModelResource): string[] {
@@ -308,7 +336,7 @@ function refTests(c: ModelResource, model: ApiModel): string[] {
     const ref = f.isRef!;
     const p = model.resources.find((x) => x.name === ref.resource)!;
     const P = p.name;
-    const withParent = [`const parent = await shared${P}();`, `const b = await input${c.name}();`, `b.${f.name} = parent.id;`, `const child = await post(${q(`/${c.path}`)}, b);`];
+    const withParent = [`const parent = await ${sharedCall(model, f)};`, `const b = await input${c.name}();`, `b.${f.name} = parent.id;`, `const child = await post(${q(`/${c.path}`)}, b);`];
     const parentAt = `\`/${p.path}/\${parent.id}\``;
     out.push(
       ...block(`${c.name}: a${/^[aeiou]/.test(f.name) ? "n" : ""} ${f.name} naming a missing ${P} is 400`, [
@@ -335,7 +363,7 @@ function refTests(c: ModelResource, model: ApiModel): string[] {
       out.push(
         ...block(`${c.name}: deleting a${/^[AEIOU]/.test(P) ? "n" : ""} ${P} deletes its ${c.path} (cascade)`, [
           ...withParent.slice(0, 3),
-          ...restrictToSame.map((x) => `b.${x.name} = (await make${P}()).id;`),
+          ...restrictToSame.map((x) => `b.${x.name} = (await ${heldState(model, x) ? `make${P}In(${q(heldState(model, x)!.state)})` : `make${P}()`}).id;`),
           withParent[3]!,
           status(`call("DELETE", ${parentAt})`, 204),
           `assert.equal((await db.select().from(${childTable})).some((x) => x.id === child.id), false);`,

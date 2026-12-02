@@ -198,3 +198,18 @@ test("tests/test_web.py sends the paths that try to leave dist/web exactly as wr
   assert.ok(py.includes("http.client"), "a raw HTTP client: a URL library would normalise the dots away");
   assert.ok(py.includes("uvicorn"), "the app served by uvicorn, as npm start serves it");
 });
+
+test("whileParent leaving out the parent's initial state: the pytest file moves the shared parent as the TypeScript tests do", () => {
+  const m = load("src/fixtures/held-parent.spec.json");
+  const py = renderPytest(m);
+  assert.ok(py.includes("def make_claim_in(client: TestClient, state: str) -> Row:"));
+  assert.ok(py.includes(`    if state == "in-review":\n        assert call(client, "POST", "/claims/" + row["id"] + "/submit").status == 200`));
+  assert.ok(py.includes(`    if state == "closed":\n        with test_db[0].transaction() as conn:`));
+  assert.ok(py.includes("test_db: list[Database] = []") && py.includes("    test_db.append(database)"));
+  assert.ok(py.includes(`"claimId": shared_claim(client, "in-review")["id"]`) && py.includes(`"claimId": shared_claim(client, "closed")["id"]`));
+  assert.ok(py.includes(`parent = make_claim_in(client, "in-review")`));
+  assert.deepEqual(docstrings(py), titles(renderTests(m)));
+  // A spec whose whileParent allows the initial state gets none of it.
+  const orders = renderPytest(load("targets/orders/spec.json"));
+  assert.ok(!orders.includes("make_order_in") && !orders.includes("test_db"));
+});

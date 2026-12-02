@@ -359,3 +359,24 @@ test("a computed field has a test that POSTs values Postgres cannot work it out 
     );
   }
 });
+
+test("whileParent leaving out the parent's initial state: children are made under a parent moved into an allowed state", () => {
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "src", "fixtures", "held-parent.spec.json"), "utf8")) as ApiSpec;
+  const text = renderTests(buildApiModel(spec));
+  // in-review is reached through submit (no guard, no effect); closed only through a guarded close, so it is set in the database.
+  has(text, "async function makeClaimIn(state: string): Promise<Row> {", '  if (state === "in-review") {', "/claims/${row.id}/submit");
+  has(text, '  if (state === "closed") {', 'await db.update(schema.claims).set({ status: "closed" }).where(eq(schema.claims.id, row.id));', 'import { eq } from "drizzle-orm";');
+  has(text, 'claimId: (await sharedClaim("in-review")).id', 'claimId: (await sharedClaim("closed")).id');
+  has(block(text, "Assessment: GET /claims/:id/assessments lists the Claim's assessments; an unknown Claim is 404"), 'const parent = await sharedClaim("in-review");');
+  has(block(text, "Verdict: deleting a Claim that still has a Verdict (restrict) is 409"), 'const parent = await sharedClaim("closed");');
+  has(block(text, "Claim: assessmentCount counts its assessments"), 'const parent = await makeClaimIn("in-review");');
+  // The rule's own test still makes a new parent and moves it out of the allowed states.
+  has(block(text, "Assessment: adding one to a Claim that is draft is 409, and nothing is stored"), "const parent = await makeClaim();");
+});
+
+test("whileParent that allows the initial state changes nothing: orders keeps the plain shared parent", () => {
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "targets", "orders", "spec.json"), "utf8")) as ApiSpec;
+  const text = renderTests(buildApiModel(spec));
+  assert.ok(!text.includes("makeOrderIn"), "no moved parent");
+  has(text, "async function sharedOrder(): Promise<Row> {", "orderId: (await sharedOrder()).id");
+});

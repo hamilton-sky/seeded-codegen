@@ -1,0 +1,8 @@
+{ "resources": [
+  { "name": "Claim", "path": "claims", "fields": [ { "name": "title", "type": "string" }, { "name": "status", "type": "string", "values": ["draft", "in-review", "closed"], "default": "draft" } ], "refs": [], "operations": ["create","list","get","update","delete"], "filters": ["status"], "counters": [],
+    "stateMachine": { "field": "status", "transitions": [
+      { "name": "submit", "from": ["draft"], "to": "in-review" },
+      { "name": "close", "from": ["in-review"], "to": "closed", "guards": [ { "children": "Assessment", "min": 1, "message": "assess the claim before closing it" } ] } ] },
+    "aggregates": [ { "name": "assessmentCount", "op": "count", "children": "Assessment" }, { "name": "verdictCount", "op": "count", "children": "Verdict" } ] },
+  { "name": "Assessment", "path": "assessments", "fields": [ { "name": "score", "type": "integer", "min": 0 } ], "refs": [ { "resource": "Claim", "field": "claimId", "onDelete": "cascade", "nestedList": true, "whileParent": { "states": ["in-review"], "operations": ["create","update","delete"] } } ], "operations": ["create","list","get","update","delete"], "filters": [], "counters": [] },
+  { "name": "Verdict", "path": "verdicts", "fields": [ { "name": "text", "type": "string" } ], "refs": [ { "resource": "Claim", "field": "claimId", "onDelete": "restrict", "whileParent": { "states": ["closed"] } } ], "operations": ["create","list","get","delete"], "filters": [], "counters": [] } ] }
