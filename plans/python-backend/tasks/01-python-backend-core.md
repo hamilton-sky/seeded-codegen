@@ -1,7 +1,7 @@
 # Generate a FastAPI + Pydantic + SQLAlchemy + Alembic app with `--backend python`, and gate it
 
 Type: task
-Status: resolved
+Status: open
 Blocked by: —
 Test first: yes
 Level: 3
@@ -275,3 +275,21 @@ ok 33 - no error body holds a stack trace, SQL or a driver message
 
 **After the plan repair** (story 1's acceptance moved to ticket 03, where hooks arrive): no code changed. Story 2's
 acceptance file passes 17/17 (run by the builder, unchanged since).
+
+## Review findings (round 1, single review)
+
+SPEC
+- The unit tests pass, `src/render-golden.test.ts` among them, unchanged: MET (conductor)
+- `--backend ruby` exits 1 with the new usage line: MET (conductor)
+- The kitchen fixture and the todos example each generate and pass the Python gate: MET (conductor)
+- The five targets without hooks pass their acceptance files on Python with `27 passed, 0 failed`: MET (conductor)
+- scope: OK
+- test first: OK
+
+QUALITY
+1. major python-runtime/server/http.py (`parse_json` / `_media`): the caller-controlled `charset` of the content type goes straight to `codecs.lookup()` and `bytes.decode(..., "replace")`, catching only `LookupError`. `Content-Type: application/json; charset=idna` or `charset=undefined` raises `UnicodeError` and the caller gets 500 `internal error` with an ERROR traceback log per request (reproduced on the todos app); `charset=latin-1` is accepted and creates the row (201). The TypeScript app (express.json) answers 415 `the body could not be read` for any charset not starting with `utf-`. Fix: refuse any charset that does not start with `utf-` with `HttpError(415, "the body could not be read")`, and catch `UnicodeError`/`ValueError` from the decode too; add a test for `charset=idna` and `charset=latin-1`.
+2. minor src/backend/python/names.ts / render-sqlalchemy.ts: `moduleName` guards only Python keywords; a resource whose module name is `metadata`, `now` or `new_id` writes `server/tables/<that>.py`, shadowing those names in `server/tables/__init__.py`, and the gate fails. Fix: add those names (and `__init__`-level names generally) to the set `safe()` checks for module names.
+3. minor python-runtime/server/db.py `database_url`: `SQLITE_PATH` is pasted into a URL string, so a path containing `?` or `#` is misread. Fix: `sqlalchemy.URL.create("sqlite+pysqlite", database=path)`.
+4. minor python-runtime/server/http.py `path_id`: `/players/a%2Fb` answers 404 `not found` where TypeScript answers 404 `Player not found`; only the message differs.
+
+REVIEW: FAIL
