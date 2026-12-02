@@ -1,0 +1,85 @@
+{
+  "resources": [
+    {
+      "name": "Todo",
+      "path": "todos",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "completed",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "replace",
+        "delete"
+      ],
+      "filters": [],
+      "counters": [],
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "name": "create_and_blank_title",
+      "description": "A todo is created with completed false by default, and a blank title is refused with 400.",
+      "steps": [
+        {
+          "action": "http_request",
+          "description": "Create a todo",
+          "extra": {
+            "method": "POST",
+            "path": "/todos",
+            "json": {
+              "title": "milk"
+            }
+          }
+        },
+        {
+          "action": "http_assert_status",
+          "description": "Created",
+          "extra": {
+            "expected": 201
+          }
+        },
+        {
+          "action": "http_assert_json",
+          "description": "Not completed by default",
+          "extra": {
+            "path": "completed",
+            "equals": false
+          }
+        },
+        {
+          "action": "http_request",
+          "description": "Create a todo with a blank title",
+          "extra": {
+            "method": "POST",
+            "path": "/todos",
+            "json": {
+              "title": "   "
+            }
+          }
+        },
+        {
+          "action": "http_assert_status",
+          "description": "Blank title is a bad request",
+          "extra": {
+            "expected": 400
+          }
+        }
+      ]
+    }
+  ]
+}

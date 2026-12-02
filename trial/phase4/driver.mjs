@@ -5,11 +5,22 @@
 //
 // usage: node trial/phase4/driver.mjs [--jobs N] [--only <cell>...] [--rejudge <cell>...]
 //        node trial/phase4/driver.mjs --status
+//        node trial/phase4/driver.mjs --validate
+//
+// --validate (spec.md Story 5; alone, no lock, no spend): per wired target in the start order, `node <PHASE4_STEPPER_MJS
+// or trial/stepper.mjs> validate --spec <its reference spec> --name <t> <its workflows>`, with judge.mjs's allowlisted
+// child environment plus STEPPER_DIR and STEPPER_PYTHON. Prints "<t>: <V> valid, <I> invalid" with each invalid
+// workflow and its lines indented under it, then "validate: <N> workflows valid, <I> invalid"; exit 0 when all are
+// valid, 1 when any is not, 2 when the stepper could not validate. Every run that may start an arm (not --status, not
+// --rejudge) does the same first, under the lock and before anything is counted, and exits 2 unless all are valid.
 //
 // Per cell, in the start order (targets todo, books, contacts, inventory, blog, then any other wired target by name;
 // within a target plain-haiku, seeded-haiku, plain-opus, seeded-opus): a valid result file that is not budget_stop is
 // skipped; a run.json under PHASE4_RUNS is judged with no model call; else the arm runs (run-plain.mjs or
-// run-seeded.mjs) and is then judged (judge.mjs, one at a time). At most --jobs N (default 3) arm runs at once.
+// run-seeded.mjs) and is then judged (judge.mjs, one at a time). At most --jobs N (default 3) arm runs at once. Before
+// each arm run the driver re-reads driver.lock: when another pid holds it, it starts no further arm run, waits for the
+// running ones, prints "driver.lock now holds pid <p>; stopped starting cells" on stderr and exits 1. A child whose log
+// cannot be written is stopped, and its run fails with "could not write its log <file>: <message>".
 //
 // Spend (spec.md § Interfaces): an append-only ledger, <PHASE4_RUNS>/spend.jsonl, one line per finished arm run
 // {cell, startedAt, costUsd, costEstimated, time}; an arm run that left no run.json is counted at its cell cap,
@@ -30,8 +41,11 @@
 // run is in the ledger. A driver that finds such a marker refuses to start (exit 2) while any of those processes lives,
 // since that run's spend is not known yet; once they are gone, a run.json gets its ledger line as any other does, and no
 // run.json means the run is counted at its cell cap, estimated, and the cell gets an arm_failed result (never re-run).
+// A marker whose pid is null says its runner may never have started, and that deleting the cell's result file lets the
+// cell run again.
 //
-// Prints "<cell>: <reason>" per cell and, last, "phase4: <N> of 20 cells have a result". Exit 0 only when every cell
+// Prints "<cell>: <reason>" per cell and, last, "phase4: <N> of <4 x the wired targets> cells have a result". Exit 0
+// only when every cell
 // has a result; 2 for usage, an invalid ledger line or run.json, an arm run of a dead driver still running, or an arm
 // runner that refused (exit 2); 130/143/129 after SIGINT/SIGTERM/SIGHUP; else 1.
 import { spawn } from "node:child_process";
@@ -57,7 +71,10 @@ const DEFAULT_JOBS = 3;
 /** spec.md Story 5: the targets first in the start order, and the arm-and-model rows within a target. */
 const FIRST_TARGETS = ["todo", "books", "contacts", "inventory", "blog"];
 const ROWS = [["plain", "haiku"], ["seeded", "haiku"], ["plain", "opus"], ["seeded", "opus"]];
-const ARCHIVE_WORKFLOW = "inventory_archive";
+/** spec.md § Interfaces: the targets whose rules live in the backend, and the workflow that tests each one's rule. */
+export const RULE_WORKFLOWS = Object.freeze({
+  inventory: "inventory_archive", booking: "booking_overlaps", orders: "orders_stock", projects: "projects_workflow",
+});
 const CHECKS = ["acceptance", "workflows", "fits", "screenshots"];
 /** A plain app's artifacts leave out these folders, wherever they are, and database files. */
 const SKIP_DIRS = new Set(["node_modules", "dist", "vendor"]);
@@ -73,7 +90,16 @@ const CHILD_SIGNAL = { SIGINT: "SIGINT", SIGTERM: "SIGTERM", SIGHUP: "SIGTERM" }
 /** The most of a child's output kept in memory (its log under <PHASE4_RUNS>/logs/ gets all of it). */
 const KEEP = 64 * 1024;
 const EPSILON = 1e-9;
-const USAGE = "usage: node trial/phase4/driver.mjs [--jobs N] [--only <cell>...] [--rejudge <cell>...] | --status";
+const USAGE = "usage: node trial/phase4/driver.mjs [--jobs N] [--only <cell>...] [--rejudge <cell>...] | --status | --validate";
+/**
+ * judge.mjs's CHILD_ENV (spec.md § Interfaces, "Child environment"), plus the stepper's own two: the only variables of
+ * ours `trial/stepper.mjs validate` gets.
+ */
+const VALIDATE_ENV = [
+  "PATH", "HOME", "USER", "LANG", "LC_ALL", "TZ", "TERM", "TMPDIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy",
+  "https_proxy", "no_proxy", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "npm_config_cache",
+  "npm_config_https_proxy", "npm_config_noproxy", "NODE_OPTIONS", "STEPPER_DIR", "STEPPER_PYTHON",
+];
 
 class Usage extends Error {}
 
@@ -136,13 +162,25 @@ const capOf = (cell) => { const p = partsOf(cell); return CELL_CAP[p.arm][p.mode
 
 // ── outOfCoverage (spec.md § Interfaces) ──────────────────────────────────────
 
+/** trial/stepper.mjs's verdict on a failed workflow names its first step that did not pass (ticket 02's wording). */
+const FIRST_STEP = /first: step (\d+) of (\d+) "(.*?)" \S+ \S+(?: \(|;|$)/;
+
+/** { step, of, description } of the step a failed workflow's verdict names, or null when it names none. */
+function stoppedAtOf(reason) {
+  const m = typeof reason === "string" ? FIRST_STEP.exec(reason) : null;
+  return m ? { step: Number(m[1]), of: Number(m[2]), description: m[3] } : null;
+}
+
 /**
- * The inventory cell's out-of-coverage handling, from observable fields only: `run` is the cell's run.json (null for
- * a budget_stop cell), `spec` the parsed spec its `spec` names (or null), `workflows` the judged workflows check (or
- * null). Null for every target but inventory. `handling` is the first of the ordered rule that holds.
+ * A rule target's out-of-coverage handling, from observable fields only: `run` is the cell's run.json (null for a
+ * budget_stop cell), `spec` the parsed spec its `spec` names (or null), `workflows` the judged workflows check (or
+ * null). Null for a target not in RULE_WORKFLOWS. `stoppedAt` is the step the rule workflow failed at, read from its
+ * verdict. `handling` is the first of the ordered rule that holds; "approximated" is inventory's alone, since it reads
+ * an archived field.
  */
 export function outOfCoverage({ target, arm, status, run, spec, workflows }) {
-  if (target !== "inventory") return null;
+  if (!Object.hasOwn(RULE_WORKFLOWS, target)) return null;
+  const ruleWorkflow = RULE_WORKFLOWS[target];
   const seeded = arm === "seeded";
   const hooks = [];
   const actions = [];
@@ -156,34 +194,38 @@ export function outOfCoverage({ target, arm, status, run, spec, workflows }) {
       if (typeof name === "string" && !actions.includes(name)) actions.push(name);
     }
     for (const f of Array.isArray(r.fields) ? r.fields : []) {
-      if (f && typeof f.name === "string" && f.name.toLowerCase().includes("archiv")) archivedField = true;
+      if (target === "inventory" && f && typeof f.name === "string" && f.name.toLowerCase().includes("archiv")) archivedField = true;
     }
   }
   const customWritten = seeded && Array.isArray(run?.custom) && run.custom.some((c) => c && c.written === true);
-  const archiveWorkflowPassed = Array.isArray(workflows?.results)
-    && workflows.results.some((w) => w && w.workflow === ARCHIVE_WORKFLOW && w.passed === true);
+  const rule = Array.isArray(workflows?.results) ? workflows.results.find((w) => w && w.workflow === ruleWorkflow) : undefined;
+  const ruleWorkflowPassed = rule?.passed === true;
+  const stoppedAt = rule && !ruleWorkflowPassed ? stoppedAtOf(rule.reason) : null;
   const declared = hooks.length + actions.length > 0;
   let handling;
   if (status === "budget_stop") handling = "not run";
   else if (arm === "plain") handling = "plain";
-  else if (archiveWorkflowPassed) handling = "implemented";
+  else if (ruleWorkflowPassed) handling = "implemented";
   else if (!run || run.app === null || run.app === undefined) handling = "no app";
-  else if (declared && customWritten) handling = "declared, not working";
+  else if (declared && customWritten) handling = stoppedAt ? `declared, failed at step ${stoppedAt.step} of ${stoppedAt.of}` : "declared, not working";
   else if (declared) handling = "stub only";
   else if (archivedField) handling = "approximated";
   else handling = "dropped";
-  return { handling, declared: { hooks, actions }, archivedField, customWritten, archiveWorkflowPassed };
+  return { handling, declared: { hooks, actions }, archivedField, customWritten, ruleWorkflowPassed, stoppedAt };
 }
 
 // ── Arguments and settings ────────────────────────────────────────────────────
 
 function parseArgs(argv) {
-  const o = { jobs: DEFAULT_JOBS, jobsGiven: false, only: null, rejudge: null, status: false };
+  const o = { jobs: DEFAULT_JOBS, jobsGiven: false, only: null, rejudge: null, status: false, validate: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--status") {
       if (o.status) throw new Usage(`--status given twice\n${USAGE}`);
       o.status = true;
+    } else if (a === "--validate") {
+      if (o.validate) throw new Usage(`--validate given twice\n${USAGE}`);
+      o.validate = true;
     } else if (a === "--jobs") {
       const v = argv[++i];
       if (o.jobsGiven) throw new Usage(`--jobs given twice\n${USAGE}`);
@@ -204,6 +246,7 @@ function parseArgs(argv) {
   }
   if (o.only && o.rejudge) throw new Usage(`--only and --rejudge do not go together: --rejudge runs only its own cells\n${USAGE}`);
   if (o.status && (o.only || o.rejudge || o.jobsGiven)) throw new Usage(`--status takes no other flag\n${USAGE}`);
+  if (o.validate && (o.status || o.only || o.rejudge || o.jobsGiven)) throw new Usage(`--validate takes no other flag\n${USAGE}`);
   return o;
 }
 
@@ -467,8 +510,9 @@ function startChild(args, { env, logFile, kind, onSpawn }) {
     mkdirSync(dirname(logFile), { recursive: true });
     const log = createWriteStream(logFile);
     let output = "";
+    let logError = null;
     const take = (d) => {
-      log.write(d);
+      if (logError === null) log.write(d);
       output += d;
       if (output.length > 2 * KEEP) output = output.slice(-KEEP);
     };
@@ -476,6 +520,14 @@ function startChild(args, { env, logFile, kind, onSpawn }) {
     let close;
     const c = { proc, kind, closed: new Promise((r) => { close = r; }) };
     children.add(c);
+    // A log that cannot be written (a folder in its place, EACCES, a full disk) stops the child, and its run fails
+    // with why: the caller's own handling of a failed child records it.
+    log.on("error", (e) => {
+      if (logError !== null) return;
+      logError = `could not write its log ${logFile}: ${e.message}`;
+      console.error(`driver: ${logError}; stopping it`);
+      if (!finished && proc.pid !== undefined) stopChild(c, "SIGTERM");
+    });
     if (onSpawn && proc.pid !== undefined) onSpawn(proc);
     proc.stdout.on("data", take);
     proc.stderr.on("data", take);
@@ -486,7 +538,7 @@ function startChild(args, { env, logFile, kind, onSpawn }) {
       children.delete(c);
       close();
       log.end();
-      done({ ...r, output: output.slice(-KEEP) });
+      done({ ...r, ...(logError !== null ? { error: logError } : {}), output: output.slice(-KEEP) });
     };
     proc.on("error", (e) => finish({ code: null, signal: null, error: e.message }));
     proc.on("close", (code, signal) => finish({ code, signal, error: null }));
@@ -704,6 +756,7 @@ function merge(cell, run, judged) {
   for (const k of CHECKS) result[k] = judged[k];
   result.outOfCoverage = outOfCoverage({ target, arm, status: run.status, run, spec: readSpec(run.spec), workflows: judged.workflows });
   result.reason = reasonOf(run, judged, arm);
+  if (judged.crash) result.crash = judged.crash;
   return result;
 }
 
@@ -711,6 +764,87 @@ function publish(s, result) {
   writeResult(s, result);
   writeAllRuns(s);
   console.log(`${result.cell}: ${printable(result.reason)}`);
+}
+
+// ── Validation before spending (spec.md Story 5) ──────────────────────────────
+
+/** `node <args>` with env; resolves { code, signal, stdout, output (stdout and stderr), error } once it ends. */
+function runNode(args, env) {
+  return new Promise((done) => {
+    let stdout = "";
+    let output = "";
+    const proc = spawn(process.execPath, args, { cwd: REPO, env, stdio: ["ignore", "pipe", "pipe"] });
+    proc.stdout.on("data", (d) => { stdout += d; output += d; });
+    proc.stderr.on("data", (d) => { output += d; });
+    proc.on("error", (e) => done({ code: null, signal: null, stdout, output, error: e.message }));
+    proc.on("close", (code, signal) => done({ code, signal, stdout, output, error: null }));
+  });
+}
+
+/**
+ * trial/stepper.mjs validate's answer for the given workflows: { valid, invalid, problems } (each invalid workflow's
+ * line and the lines under it), or null when it is not one line per workflow followed by matching totals.
+ */
+function parseValidate(output, workflows) {
+  const stems = workflows.map((w) => basename(w).replace(/\.json$/, ""));
+  const lines = output.split("\n").map((l) => l.trimEnd()).filter(Boolean);
+  const totals = /^(\d+) valid, (\d+) invalid$/.exec(lines.at(-1) ?? "");
+  if (!totals) return null;
+  const seen = [];
+  const problems = [];
+  let current = null;
+  for (const l of lines.slice(0, -1)) {
+    const m = /^(\S.*): (valid|invalid)$/.exec(l);
+    if (m) {
+      seen.push(m[1]);
+      current = m[2];
+      if (current === "invalid") problems.push(l);
+    } else if (/^\s/.test(l) && current !== null) {
+      if (current === "invalid") problems.push(l);
+    } else {
+      return null;
+    }
+  }
+  const invalid = problems.filter((l) => !/^\s/.test(l)).length;
+  if (JSON.stringify(seen) !== JSON.stringify(stems) || Number(totals[1]) !== stems.length - invalid || Number(totals[2]) !== invalid) return null;
+  return { valid: stems.length - invalid, invalid, problems };
+}
+
+/**
+ * Validates every wired target's workflows, in the start order, against its reference spec through trial/stepper.mjs
+ * (spec.md § Interfaces). Prints a line per target, the invalid workflows under it, then the totals. Resolves 0 when
+ * all are valid, 1 when any is not; throws Usage (exit 2) when a target cannot be read or the stepper could not
+ * validate, before printing any totals.
+ */
+async function validateAll() {
+  const script = resolve(process.env.PHASE4_STEPPER_MJS || join(REPO, "trial", "stepper.mjs"));
+  const env = {};
+  for (const k of VALIDATE_ENV) if (process.env[k] !== undefined) env[k] = process.env[k];
+  let valid = 0;
+  let invalid = 0;
+  for (const t of [...new Set(ORDER.map((cell) => partsOf(cell).target))]) {
+    let target;
+    try {
+      target = readTarget(t);
+    } catch (e) {
+      throw new Usage(`could not validate ${t}'s workflows: ${e.message}`);
+    }
+    const args = [script, "validate", "--spec", target.spec, "--name", t, ...target.workflows];
+    const r = await runNode(args, env);
+    const v = r.code === 0 || r.code === 1 ? parseValidate(r.stdout, target.workflows) : null;
+    if (!v || (r.code === 1) !== (v.invalid > 0)) {
+      const said = r.output.split("\n").map((l) => l.trimEnd()).filter(Boolean).slice(-10).join("\n");
+      const short = (p) => (inside(REPO, p) ? relative(REPO, p) : p);
+      const command = `node ${short(script)} validate --spec ${short(target.spec)} --name ${t} <its ${target.workflows.length} workflow(s)>`;
+      throw new Usage(`could not validate ${t}'s workflows: ${command} ${how(r)}${said ? `:\n${printable(said)}` : ", with no output"}`);
+    }
+    console.log(`${t}: ${v.valid} valid, ${v.invalid} invalid`);
+    for (const l of v.problems) console.log(`  ${printable(l)}`);
+    valid += v.valid;
+    invalid += v.invalid;
+  }
+  console.log(`validate: ${valid} workflows valid, ${invalid} invalid`);
+  return invalid ? 1 : 0;
 }
 
 // ── The run ───────────────────────────────────────────────────────────────────
@@ -744,7 +878,10 @@ Its spend is not known until it ends. Wait for it and run the driver again (it t
       if (!res || res.status === "budget_stop") {
         publish(s, armFailedResult(m.cell, {
           startedAt: m.startedAt, seconds: null,
-          reason: `the ${m.arm} runner started at ${m.startedAt} by a driver that is gone ended without writing run.json; counted at its cell cap ${usd(cap)}; see ${join(s.runs, "logs", `${m.cell}.arm.log`)}`,
+          // A null pid: the driver died between writing the marker and spawning the runner, or the spawn failed.
+          reason: m.pid === null
+            ? `the ${m.arm} runner may never have started: the driver that was starting it at ${m.startedAt} is gone, recorded no pid for it, and no run.json was written; counted at its cell cap ${usd(cap)}; if it never ran, delete ${resultPath(s, m.cell)} to let the cell run again`
+            : `the ${m.arm} runner started at ${m.startedAt} by a driver that is gone ended without writing run.json; counted at its cell cap ${usd(cap)}; see ${join(s.runs, "logs", `${m.cell}.arm.log`)}`,
         }));
       }
     }
@@ -881,9 +1018,14 @@ Its spend is not known until it ends. Wait for it and run the driver again (it t
   for (const cell of judgeFirst) queueJudge(cell);
 
   const running = new Map(); // cell -> { cap, done }
+  let lockLost = null;
   // A failure (a ledger line or a result that could not be written) stops new arm runs: the recorded spend is no longer
   // known to be right, and the next driver accounts for this one's runs from their run.json files and markers.
   for (let i = 0; i < armCells.length && !stopping && !refusal && !failure;) {
+    // Another driver took the lock over (drivers started together on a stale lock): it may start the same cells, so
+    // this one starts nothing more and only finishes what runs.
+    lockLost = lockMoved(s);
+    if (lockLost) break;
     const cell = armCells[i];
     const cap = capOf(cell);
     const recorded = ledger.sum();
@@ -910,9 +1052,10 @@ Its spend is not known until it ends. Wait for it and run the driver again (it t
   await Promise.all([...running.values()].map((r) => r.done));
   await judging;
   if (failure) throw failure;
-  if (!stopping) writeAllRuns(s);
+  if (!stopping && !lockLost) writeAllRuns(s);
   if (refusal) console.error(refusal);
-  return refusal ? 2 : null;
+  if (lockLost) console.error(lockLost);
+  return refusal ? 2 : lockLost ? 1 : null;
 }
 
 /** Whether pid is a running process: kill(pid, 0) finds it and /proc does not show it as a zombie (unreadable: running). */
@@ -975,12 +1118,27 @@ function lock(s) {
   }
 }
 
+/** Why driver.lock is no longer this driver's (spec.md Story 5), or null while it is. */
+function lockMoved(s) {
+  let held;
+  try {
+    held = lockPid(join(s.runs, "driver.lock"));
+  } catch (e) {
+    return `driver.lock cannot be read (${e.message}); stopped starting cells`;
+  }
+  if (held === process.pid) return null;
+  return held === undefined ? "driver.lock is gone; stopped starting cells"
+    : held === null ? "driver.lock now holds no pid; stopped starting cells"
+      : `driver.lock now holds pid ${held}; stopped starting cells`;
+}
+
 function count(s) {
   return CELLS.filter((c) => readResult(s, c)).length;
 }
 
 async function main(argv) {
   const opts = parseArgs(argv);
+  if (opts.validate) return validateAll();
   const s = settings();
   if (opts.status) {
     for (const cell of ORDER) {
@@ -992,6 +1150,10 @@ async function main(argv) {
   if (!opts.status) {
     const release = lock(s);
     try {
+      // A run that may start an arm validates every workflow first, before anything is counted (spec.md Story 5).
+      if (!opts.rejudge && (await validateAll()) !== 0) {
+        throw new Usage("refusing to start: the workflows above do not validate, so no cell was started and nothing was counted; fix them and run the driver again");
+      }
       code = await drive(s, opts);
     } finally {
       release();

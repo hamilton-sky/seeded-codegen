@@ -72,6 +72,18 @@ function Control({
       </SelectField>
     );
   }
+  if (field.kind === "select") {
+    return (
+      <SelectField {...common} aria-label={field.label} onChange={(e) => onChange(e.target.value)} value={text}>
+        <option value="">Choose…</option>
+        {(field.options ?? []).map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </SelectField>
+    );
+  }
   // Numbers are typed as text: a number input would hide what was typed (`12abc`) instead of letting zod name it.
   const inputMode = field.kind === "integer" ? "numeric" : field.kind === "number" ? "decimal" : undefined;
   return (
@@ -79,7 +91,7 @@ function Control({
       {...common}
       inputMode={inputMode}
       onChange={(e) => onChange(e.target.value)}
-      type={field.kind === "email" ? "email" : "text"}
+      type={field.kind === "email" ? "email" : field.kind === "date" ? "date" : "text"}
       value={text}
     />
   );

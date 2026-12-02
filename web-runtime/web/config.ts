@@ -5,8 +5,11 @@ import type { ZodType } from "zod";
 import type { ResourceApi } from "./api.ts";
 import { routeUrl } from "./router.ts";
 
-/** How a field is edited: text (email: an email input), a TextArea, a number, a Checkbox, or a select of parents. */
-export type FieldKind = "text" | "email" | "textarea" | "number" | "integer" | "boolean" | "ref";
+/**
+ * How a field is edited: text (email: an email input; date: a date input), a TextArea, a number, a Checkbox, a select
+ * of parents (ref), or a select of the field's own options (select).
+ */
+export type FieldKind = "text" | "email" | "date" | "textarea" | "number" | "integer" | "boolean" | "ref" | "select";
 
 export type FieldConfig = {
   name: string;
@@ -19,6 +22,8 @@ export type FieldConfig = {
   immutable?: boolean;
   /** For a ref: the parent resource's path. */
   ref?: string;
+  /** For a select: the values the field takes, each shown as itself. */
+  options?: string[];
 };
 
 export type CounterConfig = { action: string; label: string; input: string; inputLabel: string };

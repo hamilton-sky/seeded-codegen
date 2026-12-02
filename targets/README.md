@@ -47,21 +47,37 @@ does, for archiving). `npm run accept:backend` always uses `spec`.
 | `contacts` | An address book: email check, sorted and paged list | Yes: trial task 3 |
 | `inventory` | Warehouse stock: unique SKU, stock that can't go below zero | Yes: trial task 4 |
 | `blog` | Authors and posts: nested lists, restricted delete | Yes: trial task 5 |
-| `booking` | Room bookings: dates, overlapping bookings refused | No: a later phase |
+| `booking` | Room bookings: dates, overlapping bookings refused | Yes: phase 4 run 2 |
+| `orders` | Products, orders and their lines: placing takes stock and totals the order | Yes: phase 4 run 2 |
+| `projects` | Projects and their tasks: allowed status moves, a project closes once every task is done | Yes: phase 4 run 2 |
 | `realworld` | The public RealWorld (Conduit) API, judged by its official API test suite | No: a later phase |
 | `sky-brain-ids` | sky-brain's Identities feature, compared with the hand-written version | No: a later phase |
 
-The five wired targets are the trial's five tasks (`trial/tasks/`), with their specs in `examples/http/`,
-their acceptance files in `trial/acceptance/` and their stepper workflows in `targets/<t>/workflows/`. `booking`, `realworld` and `sky-brain-ids` have only a
-`requests.md` for now; their specs and stepper workflows come in later phases.
+The first five wired targets are the trial's five tasks (`trial/tasks/`), with their specs in `examples/http/`,
+their acceptance files in `trial/acceptance/` and their stepper workflows in `targets/<t>/workflows/`. `booking`
+was wired for phase 4's run 2: its reference spec is `targets/booking/spec.json` (with hooks, the `cancel` action and
+`format: "date"` fields), its rules that cross fields or rows are in `targets/booking/custom/`, and its acceptance
+file is `trial/acceptance/06-booking.test.mjs`. `orders` was wired the same way: its reference spec is
+`targets/orders/spec.json` (order lines as their own resource, hooks, and the `place` and `cancel` actions), its
+stock, total and draft-only rules are in `targets/orders/custom/`, and its acceptance file is
+`trial/acceptance/07-orders.test.mjs`. `projects` was wired the same way: its reference spec is
+`targets/projects/spec.json` (task statuses as `values`, hooks, and the `close` and `reopen` actions), its allowed
+moves, closed-project and close rules are in `targets/projects/custom/`, and its acceptance file is
+`trial/acceptance/08-projects.test.mjs`. `realworld` and `sky-brain-ids` have only a `requests.md` for now;
+their specs and stepper workflows come in later phases.
 
 ## How to run them
 
 `npm run accept:backend` generates every wired target with the backend generator and runs its acceptance
-file against the app. `node trial/accept-backend.mjs <target> ...` runs only the named targets.
+file against the app. `node trial/accept-backend.mjs <target> ...` runs only the named targets. When the spec it
+builds (`target.json`'s `spec`) declares hooks or custom actions, it first copies `targets/<t>/custom/` into the app
+folder, so the generator keeps those files and the router calls them (`booking`, `orders`, `projects`). Otherwise
+`custom/` is not copied: `inventory`'s `target.json` spec declares none, and its `item.custom.ts` imports a
+`hooks.ts` that is then not generated.
 
 `npm run accept:ui` generates every wired target with its UI (`--ui <t>`), installs the generated stepper
-site and the `http` domain into the stepper checkout, and runs each workflow in `targets/<t>/workflows/`
+site into the stepper checkout (the `http` domain ships with the stepper, in `stepper/domains/http/`), and runs
+each workflow in `targets/<t>/workflows/`
 against a fresh app with healing off (added in ticket 06 of `plans/ui-generator/`). It builds from
 `targets/<t>/spec.json` when that file exists, else from `target.json`'s `spec`, and copies `targets/<t>/custom/`
 (when it exists) into the app folder before generating, so the generator keeps those files and the router calls

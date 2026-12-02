@@ -1,0 +1,152 @@
+{
+  "resources": [
+    {
+      "name": "Item",
+      "path": "items",
+      "fields": [
+        {
+          "name": "sku",
+          "type": "string",
+          "unique": true,
+          "immutable": true
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "quantity",
+          "type": "integer",
+          "min": 0,
+          "default": 0
+        },
+        {
+          "name": "archived",
+          "type": "boolean",
+          "default": false,
+          "immutable": true
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [],
+      "counters": [
+        {
+          "action": "adjust",
+          "field": "quantity",
+          "input": "delta",
+          "floor": 0
+        }
+      ],
+      "hooks": [
+        "beforeUpdate"
+      ],
+      "actions": [
+        {
+          "name": "archive",
+          "label": "Archive"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "name": "archive_blocks_adjust",
+      "description": "An archived item's stock cannot be adjusted: 409 and quantity unchanged.",
+      "steps": [
+        {
+          "action": "http_request",
+          "description": "Create an item",
+          "extra": {
+            "method": "POST",
+            "path": "/items",
+            "json": {
+              "sku": "CHK-ARCH-1",
+              "name": "Widget",
+              "quantity": 5
+            },
+            "store_as": "created"
+          }
+        },
+        {
+          "action": "http_assert_status",
+          "description": "Created",
+          "extra": {
+            "expected": 201
+          }
+        },
+        {
+          "action": "http_store",
+          "description": "Keep the new id",
+          "extra": {
+            "path": "id",
+            "store_as": "item_id"
+          }
+        },
+        {
+          "action": "http_request",
+          "description": "Archive it",
+          "extra": {
+            "method": "POST",
+            "path": "/items/{{item_id}}/archive"
+          }
+        },
+        {
+          "action": "http_assert_status",
+          "description": "Archived",
+          "extra": {
+            "expected": 200
+          }
+        },
+        {
+          "action": "http_assert_json",
+          "description": "It says archived",
+          "extra": {
+            "path": "archived",
+            "equals": true
+          }
+        },
+        {
+          "action": "http_request",
+          "description": "Try to adjust",
+          "extra": {
+            "method": "POST",
+            "path": "/items/{{item_id}}/adjust",
+            "json": {
+              "delta": 1
+            }
+          }
+        },
+        {
+          "action": "http_assert_status",
+          "description": "Refused as conflict",
+          "extra": {
+            "expected": 409
+          }
+        },
+        {
+          "action": "http_request",
+          "description": "Look it up",
+          "extra": {
+            "method": "GET",
+            "path": "/items/{{item_id}}"
+          }
+        },
+        {
+          "action": "http_assert_json",
+          "description": "Quantity unchanged",
+          "extra": {
+            "path": "quantity",
+            "equals": 5
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -12,18 +12,27 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import * as https from "node:https";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 
 const repo = join(__dirname, "..");
 const DRIVER = join(repo, "trial", "phase4", "driver.mjs");
 const REPORT = join(repo, "trial", "phase4", "report.mjs");
 const LONG = { timeout: 10 * 60 * 1000 };
 
-const TARGETS = ["todo", "books", "contacts", "inventory", "blog"];
 const ROWS: [string, string][] = [["plain", "haiku"], ["seeded", "haiku"], ["plain", "opus"], ["seeded", "opus"]];
-/** spec.md § Story 5: target by target, and within a target plain-haiku, seeded-haiku, plain-opus, seeded-opus. */
-const ORDER = TARGETS.flatMap((t) => ROWS.map(([a, m]) => `${a}-${m}-${t}`));
+/**
+ * The cells come from the wired targets (folders of targets/ with target.json and workflows/), as the driver counts
+ * them, so this file holds with 5 targets or 8. spec.md § Story 5: target by target, and within a target plain-haiku,
+ * seeded-haiku, plain-opus, seeded-opus.
+ */
+const { startOrder, wiredTargets } = require(DRIVER) as { startOrder: (t: string[]) => string[]; wiredTargets: () => string[] };
+const ORDER: string[] = startOrder(wiredTargets());
+const TARGETS: string[] = [...new Set(ORDER.map((c) => c.split("-").slice(2).join("-")))];
 const CELLS = [...ORDER].sort();
+/** spec.md § Interfaces, `RULE_WORKFLOWS`, written here on its own: each rule target and its rule workflow. */
+const RULE_WORKFLOWS: Record<string, string> = { inventory: "inventory_archive", booking: "booking_overlaps", orders: "orders_stock", projects: "projects_workflow" };
+/** The five targets of run 1, which the run-2 report compares. */
+const OLD_TARGETS = ["todo", "books", "contacts", "inventory", "blog"];
 const MODELS: Record<string, string> = { haiku: "claude-haiku-5-5", opus: "claude-opus-5-5" };
 /** spec.md § Interfaces, the driver's spend rule: plain $1 / $4, seeded 5 x $0.25 / 5 x $1. */
 const CELL_CAP: Record<string, number> = { "plain-haiku": 1, "plain-opus": 4, "seeded-haiku": 1.25, "seeded-opus": 5 };
@@ -146,23 +155,66 @@ console.log('ok: a fake generation');
   return file;
 }
 
-/** A fake trial/stepper.mjs: every workflow passes, with the real one's lines. */
-function fakeStepper(): string {
-  const file = join(temp("p4-driver-stepper-"), "stepper.mjs");
-  writeFileSync(file, `import path from 'node:path';
-const wfs = process.argv.slice(2).filter((a) => a.endsWith('.json'));
-for (const w of wfs) console.log(path.basename(w).replace(/\\.json$/, '') + ': passed');
-console.log(wfs.length + ' passed, 0 failed');
-`);
-  return file;
+interface FakeStepper {
+  /** Workflow stems `validate` reports invalid, with a misspelled param. */
+  invalid?: string[];
+  /** `validate` cannot run: it prints this and exits 2. */
+  validateFails?: string;
+  /** `run` refuses: it prints this and exits 2. */
+  runRefuses?: string;
 }
 
-/** A fake STEPPER_PYTHON for screenshots.py: one PNG per page and theme of <appDir>/ui-pages.json. */
+/**
+ * A fake trial/stepper.mjs with the real one's lines. `run`: every workflow passes. `validate --spec <f> --name <t>
+ * <workflow.json>...`: each workflow valid (or invalid, as told), then the totals. Every call is recorded in `log`: its
+ * argv and the variables the driver's validate passes on (and one it must not).
+ */
+function fakeStepper(o: FakeStepper = {}): { path: string; log: string; calls: () => { argv: string[]; env: Record<string, string | null> }[] } {
+  const dir = temp("p4-driver-stepper-");
+  const file = join(dir, "stepper.mjs");
+  const log = join(dir, "calls.jsonl");
+  writeFileSync(file, `import fs from 'node:fs';
+import path from 'node:path';
+const CFG = ${JSON.stringify({ ...o, log })};
+const [cmd, ...rest] = process.argv.slice(2);
+const env = {};
+for (const k of ['STEPPER_DIR', 'STEPPER_PYTHON', 'P4_TEST_SECRET']) env[k] = process.env[k] ?? null;
+fs.appendFileSync(CFG.log, JSON.stringify({ argv: process.argv.slice(2), env }) + '\\n');
+const stem = (w) => path.basename(w).replace(/\\.json$/, '');
+if (cmd === 'validate') {
+  if (CFG.validateFails) { console.error(CFG.validateFails); process.exit(2); }
+  let args = rest;
+  while (args[0] && args[0].startsWith('--')) args = args.slice(2);
+  let bad = 0;
+  for (const w of args) {
+    if ((CFG.invalid ?? []).includes(stem(w))) {
+      bad++;
+      console.log(stem(w) + ': invalid');
+      console.log("  steps[4].extra.store_ide_as unknown_param: todo_create has no param 'store_ide_as'; fix: use 'store_id_as'");
+    } else console.log(stem(w) + ': valid');
+  }
+  console.log((args.length - bad) + ' valid, ' + bad + ' invalid');
+  process.exit(bad ? 1 : 0);
+}
+if (CFG.runRefuses) { console.error(CFG.runRefuses); process.exit(2); }
+const wfs = process.argv.slice(2).filter((a) => a.endsWith('.json'));
+for (const w of wfs) console.log(stem(w) + ': passed');
+console.log(wfs.length + ' passed, 0 failed');
+`);
+  const calls = () => (existsSync(log) ? read(log).split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
+  return { path: file, log, calls };
+}
+
+/**
+ * A fake STEPPER_PYTHON for screenshots.py: one PNG per page and theme of <appDir>/ui-pages.json. It also answers the
+ * seeded runner's `stepper/main.py book <chapter>` with a line of text.
+ */
 function fakePython(): string {
   const file = join(temp("p4-driver-python-"), "python");
   writeFileSync(file, `#!${process.execPath}
 const fs = require('node:fs');
 const path = require('node:path');
+if (process.argv[2] === 'stepper/main.py' && process.argv[3] === 'book') { console.log('the book chapter ' + process.argv[4]); process.exit(0); }
 const [, appDir, , outDir] = process.argv.slice(2);
 const { pages } = JSON.parse(fs.readFileSync(path.join(appDir, 'ui-pages.json'), 'utf8'));
 fs.mkdirSync(outDir, { recursive: true });
@@ -213,7 +265,8 @@ async function setup(o: SetupOpts = {}) {
   mkdirSync(dirname(signIn), { recursive: true });
   writeFileSync(signIn, "dummy-token", { mode: 0o600 });
   const stepperDir = join(root, "stepper-checkout");
-  mkdirSync(join(stepperDir, "stepper", "sites", "http"), { recursive: true });
+  mkdirSync(join(stepperDir, "stepper", "domains", "http"), { recursive: true });
+  writeFileSync(join(stepperDir, "stepper", "domains", "http", "register.py"), "");
   let env: NodeJS.ProcessEnv = baseEnv();
   if (o.isolation) {
     // As src/phase4-plain.test.ts does: no proxy or CA variable of ours, the probe goes direct to the local server.
@@ -225,7 +278,7 @@ async function setup(o: SetupOpts = {}) {
   }
   env = {
     ...env, HOME: home, PHASE4_SIGN_IN_FILE: signIn, PHASE4_RUNS: runs, PHASE4_RESULTS: results, PHASE4_CLAUDE: claude.path,
-    PHASE4_BUILD: fakeBuild({ killParent: o.killParent }), PHASE4_STEPPER_MJS: fakeStepper(), STEPPER_PYTHON: fakePython(),
+    PHASE4_BUILD: fakeBuild({ killParent: o.killParent }), PHASE4_STEPPER_MJS: fakeStepper().path, STEPPER_PYTHON: fakePython(),
     STEPPER_DIR: stepperDir, PHASE4_MAX_TOTAL_USD: String(o.limit ?? 0),
   };
   const cellDir = (cell: string) => { const p = partsOf(cell); return join(runs, p.arm, p.target, p.model); };
@@ -279,8 +332,8 @@ const spentBefore = (ledger: any[]) => ledger.map((_, i) => ledger.slice(0, i).r
 
 function makeResult(cell: string, over: Record<string, unknown> = {}): any {
   const { arm, model, target } = partsOf(cell);
-  const ooc = (handling: string) => (target === "inventory"
-    ? { handling, declared: { hooks: [], actions: [] }, archivedField: false, customWritten: false, archiveWorkflowPassed: false }
+  const ooc = (handling: string) => (RULE_WORKFLOWS[target]
+    ? { handling, declared: { hooks: [], actions: [] }, archivedField: false, customWritten: false, ruleWorkflowPassed: false, stoppedAt: null }
     : null);
   if (over.status === "budget_stop") {
     return {
@@ -310,12 +363,12 @@ function makeResult(cell: string, over: Record<string, unknown> = {}): any {
 
 // ---------- The driver ----------
 
-test("every cell gets a result with a reason and all-runs.json holds the 20, sorted; a second run skips all 20; a run.json with no result is judged", LONG, async () => {
+test("every cell gets a result with a reason and all-runs.json holds every cell, sorted; a second run skips them all; a run.json with no result is judged", LONG, async () => {
   const s = await setup();
   for (const cell of CELLS) s.writeRun(cell);
   const r = await s.driver();
   assert.equal(r.status, 0, r.out);
-  assert.equal(lastLine(r.stdout), "phase4: 20 of 20 cells have a result");
+  assert.equal(lastLine(r.stdout), `phase4: ${CELLS.length} of ${CELLS.length} cells have a result`);
   const printed = linesOf(r.stdout);
   for (const cell of CELLS) {
     const res = s.result(cell);
@@ -326,7 +379,7 @@ test("every cell gets a result with a reason and all-runs.json holds the 20, sor
     assert.equal(res.acceptance.reason, "no package.json", `${cell} was judged`);
     assert.equal(res.costUsd, 0.1, "run.json's fields are merged in");
   }
-  assert.deepEqual(s.allRuns().map((x) => x.cell), CELLS, "all-runs.json: 20 entries sorted by cell");
+  assert.deepEqual(s.allRuns().map((x) => x.cell), CELLS, `all-runs.json: ${CELLS.length} entries sorted by cell`);
   assert.deepEqual(s.allRuns(), CELLS.map((c) => s.result(c)));
   assert.deepEqual(s.calls(), [], "cells with a run.json need no model call");
 
@@ -376,8 +429,8 @@ test("--only runs only the named cells; --force and other unknown flags are refu
   const s = await setup();
   for (const cell of ["plain-haiku-books", "plain-haiku-todo", "seeded-opus-blog"]) s.writeRun(cell);
   const r = await s.driver(["--only", "plain-haiku-books", "seeded-opus-blog"]);
-  assert.equal(lastLine(r.stdout), "phase4: 2 of 20 cells have a result", r.out);
-  assert.equal(r.status, 1, "exit 0 only at 20");
+  assert.equal(lastLine(r.stdout), `phase4: 2 of ${CELLS.length} cells have a result`, r.out);
+  assert.equal(r.status, 1, `exit 0 only at ${CELLS.length}`);
   for (const cell of CELLS) assert.equal(s.hasResult(cell), ["plain-haiku-books", "seeded-opus-blog"].includes(cell), cell);
   for (const args of [["--force"], ["--force", "--only", "plain-haiku-todo"], ["--only", "plain-haiku-nowhere"], ["--jobs", "0"], ["--jobs"]]) {
     const x = await s.driver(args);
@@ -413,7 +466,7 @@ test("start order: with --jobs 1 the fake CLI is called for the cells in exactly
   assert.deepEqual(calls.map((c) => c.cell), ORDER, "one call per cell, in the start order");
   for (let i = 1; i < calls.length; i++) assert.ok(calls[i - 1]!.end! <= calls[i]!.start, `--jobs 1: ${calls[i - 1]!.cell} ended before ${calls[i]!.cell} started`);
   for (const cell of ORDER) assert.equal(s.result(cell).status, "ok", `${cell}: ${s.result(cell).reason}`);
-  assert.equal(s.ledger().length, 20, "one ledger line per arm run");
+  assert.equal(s.ledger().length, CELLS.length, "one ledger line per arm run");
 });
 
 test("a binding limit: each cell starts only while ledger + its cap fits, the budget_stop cells are exactly a tail, and a higher limit runs them", LONG, async () => {
@@ -423,7 +476,7 @@ test("a binding limit: each cell starts only while ledger + its cap fits, the bu
   // plain-haiku-contacts, whose $1 would still fit.
   const s = await setup({ limit: 6, cost: 1 });
   const r = await s.driver(["--jobs", "1"]);
-  assert.equal(lastLine(r.stdout), "phase4: 20 of 20 cells have a result", r.out);
+  assert.equal(lastLine(r.stdout), `phase4: ${CELLS.length} of ${CELLS.length} cells have a result`, r.out);
   assert.equal(r.status, 0);
   const cut = ORDER.indexOf("plain-opus-books");
   assert.deepEqual(ORDER.filter((c) => s.result(c).status === "budget_stop"), ORDER.slice(cut), "the budget_stop cells are a tail of the start order");
@@ -445,14 +498,14 @@ test("a binding limit: each cell starts only while ledger + its cap fits, the bu
   }
 
   const st = await s.driver(["--status"]);
-  assert.equal(lastLine(st.stdout), "phase4: 20 of 20 cells have a result", st.out);
+  assert.equal(lastLine(st.stdout), `phase4: ${CELLS.length} of ${CELLS.length} cells have a result`, st.out);
   assert.equal(st.status, 0, "budget_stop results count");
 
   const again = await s.driver(["--jobs", "1"], { PHASE4_MAX_TOTAL_USD: "100" });
   assert.equal(again.status, 0, again.out);
   assert.deepEqual(ORDER.filter((c) => s.result(c).status === "budget_stop"), [], "a higher limit runs the budget_stop cells");
   assert.deepEqual(s.calls().map((c) => c.cell), ORDER.filter((c) => c.startsWith("seeded-")), "and only them: no cell runs twice");
-  assert.equal(s.ledger().length, 20);
+  assert.equal(s.ledger().length, CELLS.length);
 });
 
 test("a call that prints no JSON counts at its per-call cap, estimated, toward the total; an arm run with no run.json counts at its cell cap", LONG, async () => {
@@ -479,7 +532,7 @@ test("--jobs 3: the caps of the running arm runs plus the recorded spend never p
   const s = await setup({ limit: 3, cost: 0.5, sleepMs: 800 });
   const only = TARGETS.map((t) => `seeded-haiku-${t}`);
   const r = await s.driver(["--jobs", "3", "--only", ...only]);
-  assert.equal(lastLine(r.stdout), "phase4: 5 of 20 cells have a result", r.out);
+  assert.equal(lastLine(r.stdout), `phase4: ${only.length} of ${CELLS.length} cells have a result`, r.out);
   const calls = s.calls();
   // todo and books start together (2 x $1.25 fits), so which of them the fake logs first is a race;
   // contacts and inventory each wait for an arm run to end, so from there the order is fixed.
@@ -524,7 +577,7 @@ test("--status is read-only and counts valid result files only; an invalid one i
   s.writeRun("seeded-opus-todo");
   const before = [snapshot(s.runs), snapshot(s.results)];
   const r = await s.driver(["--status"]);
-  assert.equal(lastLine(r.stdout), "phase4: 5 of 20 cells have a result", r.out);
+  assert.equal(lastLine(r.stdout), `phase4: 5 of ${CELLS.length} cells have a result`, r.out);
   assert.equal(r.status, 1);
   assert.deepEqual([snapshot(s.runs), snapshot(s.results)], before, "--status writes nothing, not even a ledger line");
   await s.driver(["--only", CELLS[3]!]);
@@ -709,8 +762,7 @@ test("an arm that did not end ok gives its own reason first, even when the judge
   writeFileSync(join(tools, "srv.cjs"), "require('node:http').createServer((q, r) => r.end('{}')).listen(Number(process.env.PORT), '127.0.0.1');\n");
   writeJson(join(app, "package.json"), { name: "a", private: true, dependencies: Object.fromEntries(DEPS.map((d) => [d, "1"])),
     scripts: { build: "node -e 0", typecheck: "node -e 0", test: "node -e 0", start: `node ${JSON.stringify(join(tools, "srv.cjs"))}` } });
-  const refuse = join(temp("p4-driver-refuse-"), "stepper.mjs");
-  writeFileSync(refuse, "console.error('refusing to install: 1 path(s) already exist in /x:\\n  /x/a'); process.exit(2);\n");
+  const refuse = fakeStepper({ runRefuses: "refusing to install: 1 path(s) already exist in /x:\n  /x/a" }).path;
   s.writeRun("plain-haiku-todo", { app, status: "timeout", reason: "the agent passed 25 minutes", costUsd: 1, costEstimated: true });
   const r = await s.driver(["--only", "plain-haiku-todo"], { PHASE4_STEPPER_MJS: refuse });
   assert.equal(r.status, 1, r.out);
@@ -732,7 +784,173 @@ test("drivers started together on a dead driver's lock: the cell is started once
   assert.ok(!existsSync(join(s.runs, "driver.lock")), "the lock is released");
 });
 
-test("outOfCoverage gives each of its eight values from runs and judge results, and null outside inventory", () => {
+// ---------- Validation before spending, and run 1's loose ends ----------
+
+/** The reference spec the judge renders a target from: targets/<t>/spec.json when present, else target.json's spec. */
+function referenceSpec(t: string): string {
+  const own = join(repo, "targets", t, "spec.json");
+  return existsSync(own) ? own : join(repo, readJson(join(repo, "targets", t, "target.json")).spec);
+}
+const workflowsOf = (t: string): string[] => readdirSync(join(repo, "targets", t, "workflows")).filter((f) => f.endsWith(".json")).sort()
+  .map((f) => join(repo, "targets", t, "workflows", f));
+const workflowTotal = (): number => TARGETS.reduce((n, t) => n + workflowsOf(t).length, 0);
+/** A process that lives until killed: a pid that is not the driver's. */
+function otherProcess(): { pid: number; kill: () => void } {
+  const p = spawn("sleep", ["600"], { stdio: "ignore", detached: true });
+  return { pid: p.pid!, kill: () => { try { process.kill(p.pid!, "SIGKILL"); } catch (e: any) { if (e.code !== "ESRCH") throw e; } } };
+}
+
+test("--validate: each wired target's workflows through trial/stepper.mjs validate with its reference spec; a line per target and the totals; exit 0, no lock, no spend", LONG, async () => {
+  const s = await setup({ limit: 25 });
+  const stepper = fakeStepper();
+  // A live driver's lock: --validate takes no lock, so it neither refuses nor touches it.
+  writeFileSync(join(s.runs, "driver.lock"), `${process.pid}\n`);
+  const r = await s.driver(["--validate"], { PHASE4_STEPPER_MJS: stepper.path, P4_TEST_SECRET: "not for the stepper" });
+  assert.equal(r.status, 0, r.out);
+  const printed = linesOf(r.stdout.trim());
+  assert.deepEqual(printed, [...TARGETS.map((t) => `${t}: ${workflowsOf(t).length} valid, 0 invalid`), `validate: ${workflowTotal()} workflows valid, 0 invalid`]);
+  assert.equal(read(join(s.runs, "driver.lock")), `${process.pid}\n`, "the lock is left as it was");
+  assert.equal(s.ledgerText(), "", "nothing spent");
+  assert.ok(!existsSync(s.results), "no result written");
+  assert.deepEqual(s.calls(), []);
+  const calls = stepper.calls();
+  assert.deepEqual(calls.map((c) => c.argv), TARGETS.map((t) => ["validate", "--spec", referenceSpec(t), "--name", t, ...workflowsOf(t)]),
+    "one validate per target, in the start order, with the reference spec and the target's workflows");
+  for (const c of calls) {
+    assert.deepEqual(c.env, { STEPPER_DIR: s.env.STEPPER_DIR, STEPPER_PYTHON: s.env.STEPPER_PYTHON, P4_TEST_SECRET: null },
+      "STEPPER_DIR and STEPPER_PYTHON are passed on; a variable outside the judge's allowlist is not");
+  }
+  for (const args of [["--validate", "--status"], ["--validate", "--only", "plain-haiku-todo"], ["--validate", "--jobs", "2"], ["--validate", "--validate"]]) {
+    const x = await s.driver(args, { PHASE4_STEPPER_MJS: stepper.path });
+    assert.equal(x.status, 2, `${args.join(" ")}: --validate goes alone: ${x.out}`);
+  }
+});
+
+test("--validate: exit 1 with the problems under their target when a workflow is invalid; exit 2 with no totals when the stepper cannot validate", LONG, async () => {
+  const s = await setup();
+  const bad = workflowsOf("todo").map((w) => basename(w).replace(/\.json$/, ""));
+  const r = await s.driver(["--validate"], { PHASE4_STEPPER_MJS: fakeStepper({ invalid: bad }).path });
+  assert.equal(r.status, 1, r.out);
+  const ls = linesOf(r.stdout);
+  const at = ls.indexOf(`todo: 0 valid, ${bad.length} invalid`);
+  assert.ok(at >= 0, r.stdout);
+  const under: string[] = [];
+  for (const l of ls.slice(at + 1)) { if (!/^\s/.test(l)) break; under.push(l); }
+  assert.ok(under.includes(`  ${bad[0]}: invalid`), `the workflow is named under todo's line:\n${r.stdout}`);
+  assert.ok(under.some((l) => /^ {4}steps\[4\]\.extra\.store_ide_as unknown_param: /.test(l)), `its error is listed under it:\n${r.stdout}`);
+  for (const t of TARGETS.filter((x) => x !== "todo")) assert.ok(ls.includes(`${t}: ${workflowsOf(t).length} valid, 0 invalid`), `${t} is still validated`);
+  assert.equal(lastLine(r.stdout), `validate: ${workflowTotal() - bad.length} workflows valid, ${bad.length} invalid`);
+
+  const down = await s.driver(["--validate"], { PHASE4_STEPPER_MJS: fakeStepper({ validateFails: "could not run /nonexistent/python: ENOENT" }).path });
+  assert.equal(down.status, 2, down.out);
+  assert.match(down.out, /\/nonexistent\/python/, "the stepper's own message is passed on");
+  assert.ok(!/^validate: /m.test(down.stdout), `no totals when nothing could be validated:\n${down.stdout}`);
+  assert.equal(s.ledgerText(), "");
+});
+
+test("a driver run validates first, under the lock and before any catch-up: an invalid workflow or a stepper that cannot validate exits 2 with no arm run and no ledger line", LONG, async () => {
+  for (const o of [{ invalid: [basename(workflowsOf("todo")[0]!).replace(/\.json$/, "")] }, { validateFails: "could not run /nonexistent/python" }]) {
+    const s = await setup({ limit: 25 });
+    s.writeRun("plain-haiku-books"); // a run.json the catch-up would give a ledger line
+    const stepper = fakeStepper(o);
+    const r = await s.driver(["--only", "seeded-haiku-todo"], { PHASE4_STEPPER_MJS: stepper.path });
+    assert.equal(r.status, 2, r.out);
+    if (o.invalid) assert.ok(r.out.includes(o.invalid[0]!), `the invalid workflow is listed:\n${r.out}`);
+    else assert.match(r.out, /\/nonexistent\/python/);
+    assert.deepEqual(s.calls(), [], "no arm run");
+    assert.equal(s.ledgerText(), "", "no ledger line, not even the catch-up's");
+    assert.ok(!existsSync(join(s.runs, "seeded")), "no cell started");
+    assert.ok(!existsSync(s.results), "no result");
+    assert.ok(!existsSync(join(s.runs, "driver.lock")), "the lock is released");
+    assert.ok(stepper.calls().every((c) => c.argv[0] === "validate"), "only validate ran");
+  }
+  // --status and --rejudge start no arm, so they do not validate.
+  const s = await setup();
+  s.writeRun("plain-haiku-books");
+  const stepper = fakeStepper({ invalid: workflowsOf("todo").map((w) => basename(w).replace(/\.json$/, "")) });
+  assert.equal((await s.driver(["--status"], { PHASE4_STEPPER_MJS: stepper.path })).status, 1);
+  const rj = await s.driver(["--rejudge", "plain-haiku-books"], { PHASE4_STEPPER_MJS: stepper.path });
+  assert.ok(s.hasResult("plain-haiku-books"), rj.out);
+  assert.ok(!stepper.calls().some((c) => c.argv[0] === "validate"), "neither validated");
+});
+
+test("a driver whose lock another pid took over starts no further arm run, waits for the running one, says so on stderr and exits 1", LONG, async () => {
+  const s = await setup({ limit: 10, sleepMs: 3000 });
+  const other = otherProcess();
+  try {
+    const running = s.driver(["--jobs", "1", "--only", "seeded-haiku-todo", "seeded-haiku-books"]);
+    assert.ok(await waitUntil(() => s.calls().length === 1), "the first arm run started");
+    writeFileSync(join(s.runs, "driver.lock"), `${other.pid}\n`);
+    const r = await running;
+    assert.equal(r.status, 1, r.out);
+    const said = `driver.lock now holds pid ${other.pid}; stopped starting cells`;
+    assert.ok(r.out.includes(said) && !r.stdout.includes(said), `on stderr: ${r.out}`);
+    assert.deepEqual(s.calls().map((c) => c.cell), ["seeded-haiku-todo"], "no further arm run");
+    assert.ok(existsSync(s.runPath("seeded-haiku-todo")), "the running arm run was waited for");
+    assert.ok(!existsSync(s.cellDir("seeded-haiku-books")) && !s.hasResult("seeded-haiku-books"), "books never started");
+    assert.equal(read(join(s.runs, "driver.lock")), `${other.pid}\n`, "the other driver's lock is left alone");
+  } finally {
+    other.kill();
+  }
+});
+
+test("a marker with pid null: arm_failed at the cell cap, the reason saying the runner may never have started and that deleting the result file lets the cell run again", LONG, async () => {
+  const s = await setup({ limit: 10 });
+  const cell = "seeded-haiku-todo";
+  const startedAt = new Date(Date.now() - 3_600_000).toISOString();
+  writeJson(markerOf(s.runs, cell), { cell, startedAt, pid: null, pids: [] });
+  const r = await s.driver(["--only", cell]);
+  assert.equal(r.status, 1, r.out);
+  const res = s.result(cell);
+  assert.equal(res.status, "arm_failed");
+  assert.match(res.reason, /may never have started/, res.reason);
+  assert.ok(res.reason.includes(`delete ${s.resultPath(cell)}`), `the reason names the result file to delete: ${res.reason}`);
+  assert.match(res.reason, /run again/, res.reason);
+  assert.deepEqual(s.ledger().map((l) => [l.cell, l.startedAt, l.costUsd, l.costEstimated]), [[cell, startedAt, 1.25, true]]);
+  assert.deepEqual(s.calls(), []);
+  // As the reason says: with the result deleted, the cell runs again.
+  rmSync(s.resultPath(cell));
+  await s.driver(["--only", cell]);
+  assert.deepEqual(s.calls().map((c) => c.cell), [cell]);
+  assert.equal(s.result(cell).status, "ok");
+});
+
+test("an arm run's log that cannot be written: the runner is stopped, the cell gets arm_failed at its cap with the reason, and the driver goes on", LONG, async () => {
+  const s = await setup({ limit: 10, sleepMs: 2000 });
+  const log = join(s.runs, "logs", "seeded-haiku-todo.arm.log");
+  mkdirSync(log, { recursive: true }); // a folder where the log goes: the write fails even as root
+  const r = await s.driver(["--jobs", "1", "--only", "seeded-haiku-todo", "seeded-haiku-books"]);
+  assert.equal(r.status, 1, r.out);
+  assert.equal(lastLine(r.stdout), `phase4: 2 of ${CELLS.length} cells have a result`, "the driver did not crash");
+  const todo = s.result("seeded-haiku-todo");
+  assert.equal(todo.status, "arm_failed");
+  assert.equal(todo.infra, true);
+  assert.ok(todo.reason.includes(`could not write its log ${log}: EISDIR`), todo.reason);
+  assert.deepEqual([todo.costUsd, todo.costEstimated], [1.25, true]);
+  assert.deepEqual(s.ledger().map((l) => [l.cell, l.costUsd, l.costEstimated]), [["seeded-haiku-todo", 1.25, true], ["seeded-haiku-books", 0.01, false]]);
+  assert.ok(!existsSync(s.runPath("seeded-haiku-todo")), "the runner was stopped before it wrote run.json");
+  assert.equal(s.result("seeded-haiku-books").status, "ok", "the next cell ran");
+  assert.ok(!existsSync(markerOf(s.runs, "seeded-haiku-todo")), "the cell is accounted for");
+});
+
+test("a judge run's log that cannot be written: the cell's result has infra true and the reason in crash, and the driver goes on", LONG, async () => {
+  const s = await setup();
+  s.writeRun("plain-haiku-todo");
+  s.writeRun("plain-haiku-books");
+  const log = join(s.runs, "logs", "plain-haiku-todo.judge.log");
+  mkdirSync(log, { recursive: true });
+  const r = await s.driver(["--only", "plain-haiku-todo", "plain-haiku-books"]);
+  assert.equal(r.status, 1, r.out);
+  const todo = s.result("plain-haiku-todo");
+  assert.equal(todo.infra, true);
+  assert.ok(typeof todo.crash === "string" && todo.crash.includes(`could not write its log ${log}: EISDIR`), `crash: ${todo.crash}`);
+  assert.ok(todo.reason.includes(`could not write its log ${log}`), todo.reason);
+  const books = s.result("plain-haiku-books");
+  assert.equal(books.acceptance.reason, "no package.json", "the next cell was judged");
+  assert.ok(!("crash" in books), "a judge that ran leaves no crash");
+});
+
+test("outOfCoverage gives each of its values from runs and judge results, and null outside the rule targets", () => {
   const { outOfCoverage } = require(DRIVER);
   const archive = (passed: boolean) => ({ results: [{ workflow: "inventory_adjust", passed: true, reason: "" }, { workflow: "inventory_archive", passed, reason: "" }] });
   const item = (o: Record<string, unknown>) => ({ resources: [{ name: "Item", path: "items", fields: [{ name: "sku", type: "string" }, ...(o.field ? [{ name: o.field, type: "boolean" }] : [])],
@@ -752,10 +970,48 @@ test("outOfCoverage gives each of its eight values from runs and judge results, 
   ];
   for (const [want, c] of cases) assert.equal(outOfCoverage({ target: "inventory", ...c }).handling, want, want);
   const d = outOfCoverage({ target: "inventory", ...cases[4]![1] });
-  assert.deepEqual(d, { handling: "declared, not working", declared: { hooks: ["beforeUpdate"], actions: ["archive"] }, archivedField: true, customWritten: true, archiveWorkflowPassed: false });
+  assert.deepEqual(d, { handling: "declared, not working", declared: { hooks: ["beforeUpdate"], actions: ["archive"] }, archivedField: true, customWritten: true, ruleWorkflowPassed: false, stoppedAt: null });
   assert.deepEqual(outOfCoverage({ target: "inventory", ...cases[1]![1] }),
-    { handling: "plain", declared: { hooks: [], actions: [] }, archivedField: false, customWritten: false, archiveWorkflowPassed: true });
+    { handling: "plain", declared: { hooks: [], actions: [] }, archivedField: false, customWritten: false, ruleWorkflowPassed: true, stoppedAt: null });
   for (const t of ["todo", "books", "contacts", "blog"]) for (const [, c] of cases) assert.equal(outOfCoverage({ target: t, ...c }), null, t);
+});
+
+test("RULE_WORKFLOWS is exported as spec.md § Interfaces gives it", () => {
+  const { RULE_WORKFLOWS: got } = require(DRIVER);
+  assert.deepEqual({ ...got }, RULE_WORKFLOWS);
+});
+
+test("outOfCoverage covers every rule target: stoppedAt from the rule workflow's verdict, and the label declared, failed at step <i> of <n>", () => {
+  const { outOfCoverage } = require(DRIVER);
+  // As trial/stepper.mjs words a failed workflow, with a quote in the description and a parenthesis in the error.
+  const description = "API: the \"second\" one is refused (409)";
+  const verdict = `1 failed of 15 steps; first: step 11 of 15 "${description}" http_assert_status failed (http_assert_status FAILED: answered 201, expected 409; body '{"a":"b"} x'); log out/stepper-run/01-x.log`;
+  const thing = (o: Record<string, unknown> = {}) => ({ resources: [{ name: "Thing", path: "things", fields: [{ name: "archived", type: "boolean" }], ...o }] });
+  const custom = { app: "/x/app", custom: [{ path: "src/server/thing.custom.ts", written: true }] };
+  const rule = (wf: string, passed: boolean, reason: string) => ({ results: [{ workflow: "other", passed: false, reason: "1 failed of 3 steps; first: step 1 of 3 \"not the rule\" x failed" }, { workflow: wf, passed, reason }] });
+  for (const [t, wf] of Object.entries(RULE_WORKFLOWS)) {
+    const declared = { arm: "seeded", status: "ok", run: custom, spec: thing({ hooks: ["beforeCreate"], actions: [{ name: "act" }] }) };
+    const failed = outOfCoverage({ target: t, ...declared, workflows: rule(wf, false, verdict) });
+    assert.ok(failed, `${t}: a value`);
+    assert.deepEqual(failed.stoppedAt, { step: 11, of: 15, description }, `${t}: stoppedAt from ${wf}'s verdict`);
+    assert.equal(failed.handling, "declared, failed at step 11 of 15", t);
+    assert.equal(failed.ruleWorkflowPassed, false, t);
+    assert.ok(!("archiveWorkflowPassed" in failed), "renamed ruleWorkflowPassed");
+    const noStep = outOfCoverage({ target: t, ...declared, workflows: rule(wf, false, "trial/stepper.mjs printed no verdict for it; see logs/stepper.log") });
+    assert.deepEqual([noStep.handling, noStep.stoppedAt], ["declared, not working", null], `${t}: no step given`);
+    const notRun = outOfCoverage({ target: t, ...declared, workflows: { results: [] } });
+    assert.deepEqual([notRun.handling, notRun.stoppedAt], ["declared, not working", null], `${t}: the rule workflow did not run`);
+    const passed = outOfCoverage({ target: t, ...declared, workflows: rule(wf, true, "") });
+    assert.deepEqual([passed.handling, passed.ruleWorkflowPassed, passed.stoppedAt], ["implemented", true, null], t);
+    const plain = outOfCoverage({ target: t, arm: "plain", status: "ok", run: { app: "/x/app" }, spec: null, workflows: rule(wf, false, verdict) });
+    assert.deepEqual([plain.handling, plain.stoppedAt], ["plain", { step: 11, of: 15, description }], `${t}: a plain cell's failing step is kept too`);
+    const stub = outOfCoverage({ target: t, ...declared, run: { app: "/x/app", custom: [{ path: "x", written: false }] }, workflows: rule(wf, false, verdict) });
+    assert.equal(stub.handling, "stub only", `${t}: declared, nothing written`);
+    // "approximated" reads an archived field, and only inventory has one to approximate with.
+    const field = outOfCoverage({ target: t, arm: "seeded", status: "ok", run: { app: "/x/app", custom: [] }, spec: thing(), workflows: rule(wf, false, verdict) });
+    assert.equal(field.handling, t === "inventory" ? "approximated" : "dropped", t);
+    assert.equal(field.archivedField, t === "inventory", t);
+  }
 });
 
 // ---------- The report ----------
@@ -774,7 +1030,7 @@ const BEGIN = "<!-- phase4:tables:begin -->";
 const END = "<!-- phase4:tables:end -->";
 const blockOf = (text: string): string => text.slice(text.indexOf(BEGIN) + BEGIN.length, text.indexOf(END));
 
-/** 20 fixture results that pass --check: one with screenshots, two budget_stop, a no-package.json one, one estimated. */
+/** A fixture result per wired cell, all passing --check: one with screenshots, two budget_stop, a no-package.json one, one estimated. */
 function fixtureResults(o: { estimated?: boolean } = {}): any[] {
   return CELLS.map((cell) => {
     if (cell === "plain-opus-blog" || cell === "seeded-opus-inventory") return makeResult(cell, { status: "budget_stop" });
@@ -828,8 +1084,10 @@ test("report: --write creates the report with the six headings and the tables; -
   const w = await r.report(["--write"]);
   assert.equal(w.status, 0, w.out);
   const text = r.text();
+  assert.equal(linesOf(text)[0], "# Phase 4 trial report: the house stack, a plain agent against the seeded generator", "without --compare, run 1's title");
   assert.deepEqual(linesOf(text).filter((l) => l.startsWith("## ")), ["## Verdict", "## Results", "## Out-of-coverage handling (inventory)",
     "## Cleanup needed", "## What the numbers leave out", "## Reproduce"]);
+  assert.ok(!text.includes("Compared with run 1"), "without --compare, no comparison");
   assert.ok(text.indexOf("## Results") < text.indexOf(BEGIN) && text.indexOf(END) < text.indexOf("## Out-of-coverage"), "the block sits under ## Results");
   const empty = await r.report(["--check"]);
   assert.equal(empty.status, 1, "a new report has no prose yet");
@@ -837,12 +1095,12 @@ test("report: --write creates the report with the six headings and the tables; -
 
   writeFileSync(r.reportPath, withProse(text));
   const c = await r.report(["--check"]);
-  assert.equal(lastLine(c.stdout), "report: 20 cells, every metric filled", c.out);
+  assert.equal(lastLine(c.stdout), `report: ${CELLS.length} cells, every metric filled`, c.out);
   assert.equal(c.status, 0);
   const b = blockOf(r.text());
   assert.ok(b.includes(`[2 of 12](../../res/screenshots/${SHOT_CELL}/)`), `the link is relative to doc/sub/:\n${b}`);
   for (const cell of CELLS.filter((x) => x !== SHOT_CELL)) assert.ok(!b.includes(`screenshots/${cell}/`), `${cell} has no link`);
-  assert.ok(b.split("no screenshots").length - 1 >= 19, "budget_stop, no-package.json and zero-screenshot cells show no screenshots");
+  assert.ok(b.split("no screenshots").length - 1 >= CELLS.length - 1, "budget_stop, no-package.json and zero-screenshot cells show no screenshots");
   assert.ok(b.includes("(est.)"), "an estimated cost is marked");
   assert.ok(b.split("\n").filter((l) => /^\|[\s:|-]+\|$/.test(l.trim())).length >= 3, "three tables");
   for (const h of ["plain", "implemented", "not run"]) assert.ok(b.includes(h), `the out-of-coverage table shows ${h}`);
@@ -891,11 +1149,144 @@ test("report: --check fails after a number, a link or a prose section is broken,
   const few = await prepared(fixtureResults().filter((x) => x.cell !== "seeded-opus-todo"));
   const c = await few.report(["--check"]);
   assert.equal(c.status, 1);
-  assert.match(c.out, /19/);
+  assert.match(c.out, new RegExp(`${CELLS.length - 1} of ${CELLS.length}`));
+});
+
+// ---------- The run-2 report: --compare ----------
+
+const RUN2_TITLE = "# Phase 4 trial report, run 2: the house stack, a plain agent against the seeded generator";
+const RUN2_HEADINGS = ["## Verdict", "## Fixes since run 1", "## Results", "## Compared with run 1", "## Complex targets",
+  "## Out-of-coverage handling", "## Cleanup needed", "## What the numbers leave out", "## Reproduce"];
+/** Prose under every run-2 heading that needs it (all but Results and Reproduce), but those in skip. */
+const withRun2Prose = (text: string, skip: string[] = []): string => linesOf(text).flatMap((l) => {
+  const h = l.trim();
+  if (!RUN2_HEADINGS.includes(h) || h === "## Results" || h === "## Reproduce" || skip.includes(h)) return [l];
+  return [l, "", h === "## Cleanup needed" ? "About 40 lines a cell, estimated by reading the diffs." : `Prose for ${h.slice(3)}.`, ""];
+}).join("\n");
+
+/** Run 1's all-runs.json: every old-target cell but seeded-opus-blog, each that ran at $0.25, 600 s and 1 of 6 accepted. */
+function run1File(): string {
+  const all = fixtureResults({ estimated: false }).filter((x) => OLD_TARGETS.includes(x.target) && x.cell !== "seeded-opus-blog")
+    .map((x) => (x.status === "budget_stop" ? x : { ...x, costUsd: 0.25, seconds: 600, acceptance: { ...x.acceptance, pass: 1, fail: 5 } }));
+  const p = join(temp("p4-run1-"), "all-runs.json");
+  writeJson(p, all);
+  return p;
+}
+/** The lines of the generated table under `### <title>`. */
+const tableAfter = (block: string, title: string): string[] => {
+  const ls = linesOf(block);
+  const at = ls.indexOf(`### ${title}`);
+  assert.ok(at >= 0, `### ${title} in:\n${block}`);
+  const rest = ls.slice(at + 1);
+  const end = rest.findIndex((l) => l.startsWith("### "));
+  return (end < 0 ? rest : rest.slice(0, end)).filter((l) => l.startsWith("|"));
+};
+const cols = (row: string | undefined): string[] => (row ?? "").split(" | ").map((c) => c.replace(/^\| ?| ?\|$/g, ""));
+
+test("report --compare: --write gives the run-2 title and headings and adds the comparison with run 1, — where run 1 has no cell; --check needs prose under the run-2 headings", LONG, async () => {
+  const run1 = run1File();
+  const r = reportSetup();
+  const w = await r.report(["--write", "--compare", run1]);
+  assert.equal(w.status, 0, w.out);
+  const text = r.text();
+  assert.equal(linesOf(text)[0], RUN2_TITLE);
+  assert.deepEqual(linesOf(text.replace(blockOf(text), "")).filter((l) => l.startsWith("## ")), RUN2_HEADINGS);
+  assert.ok(text.indexOf("## Results") < text.indexOf(BEGIN) && text.indexOf(END) < text.indexOf("\n## Compared with run 1\n"), "the block sits under ## Results");
+
+  const block = blockOf(text);
+  const cells = tableAfter(block, "Compared with run 1: per cell");
+  assert.equal(cells[0], "| Cell | Acceptance, run 1 | Acceptance, run 2 | Workflows, run 1 | Workflows, run 2 | Cost, run 1 | Cost, run 2 | Time, run 1 | Time, run 2 |");
+  const old = ORDER.filter((cell) => OLD_TARGETS.includes(partsOf(cell).target));
+  assert.deepEqual(cells.slice(2).map((l) => cols(l)[0]), old, "a row per old-target cell, in the start order, and none for a new target");
+  const row = (cell: string) => cols(cells.find((l) => l.startsWith(`| ${cell} |`)));
+  assert.deepEqual(row("plain-haiku-todo"), ["plain-haiku-todo", "1 / 6", "4 / 6", "1 / 1", "1 / 1", "$0.2500", "$0.5000", "600 s", "300 s"]);
+  assert.deepEqual(row("seeded-opus-blog"), ["seeded-opus-blog", "—", "4 / 6", "—", "1 / 1", "—", "$0.5000 (est.)", "—", "300 s"], "a cell missing from run 1 shows —");
+  assert.deepEqual(row("plain-opus-blog"), ["plain-opus-blog", "not run", "not run", "not run", "not run", "not run", "not run", "not run", "not run"]);
+
+  const totals = tableAfter(block, "Compared with run 1: per arm and model, the five old targets");
+  assert.equal(totals[0], "| Arm | Model | Cells run, run 1 | Cells run, run 2 | Acceptance, run 1 | Acceptance, run 2 | Workflows, run 1 | Workflows, run 2 | Total cost, run 1 | Total cost, run 2 | Total time, run 1 | Total time, run 2 |");
+  const wf = OLD_TARGETS.reduce((n, t) => n + workflowsOf(t).length, 0);
+  assert.deepEqual(cols(totals.find((l) => l.startsWith("| Plain agent | Haiku 5.5 |"))),
+    ["Plain agent", "Haiku 5.5", "5 of 5", "5 of 5", "5 / 30", "20 / 30", `${wf} / ${wf}`, `${wf} / ${wf}`, "$1.2500", "$2.5000", "3,000 s", "1,500 s"]);
+  assert.deepEqual(cols(totals.find((l) => l.startsWith("| Seeded generator | Opus 5.5 |"))).slice(2, 4), ["3 of 5", "4 of 5"],
+    "run 1 lacks seeded-opus-blog, and seeded-opus-inventory did not run in either");
+  assert.ok(tableAfter(block, "Per cell").length > 2 && tableAfter(block, "Per arm and model").length > 2, "the run-1 tables stay");
+
+  const c = await r.report(["--check", "--compare", run1]);
+  assert.equal(c.status, 1, "no prose yet");
+  writeFileSync(r.reportPath, withRun2Prose(text));
+  const ok = await r.report(["--check", "--compare", run1]);
+  assert.equal(lastLine(ok.stdout), `report: ${CELLS.length} cells, every metric filled`, ok.out);
+  assert.equal(ok.status, 0);
+  for (const h of RUN2_HEADINGS.filter((x) => x !== "## Results" && x !== "## Reproduce")) {
+    writeFileSync(r.reportPath, withRun2Prose(text, [h]));
+    const x = await r.report(["--check", "--compare", run1]);
+    assert.equal(x.status, 1, `no prose under ${h}: ${x.out}`);
+    assert.ok(x.out.includes(`the prose under "${h}" is empty`), `${h} is named:\n${x.out}`);
+  }
+  writeFileSync(r.reportPath, withRun2Prose(text).replace("estimated by reading", "counted"));
+  const words = await r.report(["--check", "--compare", run1]);
+  assert.equal(words.status, 1);
+  assert.match(words.out, /estimated by reading/);
+  writeFileSync(r.reportPath, withRun2Prose(text));
+  const plain = await r.report(["--check"]);
+  assert.equal(plain.status, 1, "without --compare the run-1 headings are required");
+  assert.match(plain.out, /Out-of-coverage handling \(inventory\)/);
+  const missing = await r.report(["--check", "--compare", join(r.root, "nowhere.json")]);
+  assert.equal(missing.status, 2, missing.out);
+  assert.match(missing.out, /nowhere\.json/);
+});
+
+test("report --compare without --report, or with run 1's report as --report, is refused (exit 2, the usage line), and run 1's report is not touched", LONG, async () => {
+  const run1Report = join(repo, "trial", "REPORT-phase4.md");
+  const before = existsSync(run1Report) ? read(run1Report) : null;
+  const run1 = run1File();
+  // PHASE4_RESULTS points nowhere, so even a regression could not write tables: it would exit 1, not 2.
+  const nowhere = join(temp("p4-report-norep-"), "res");
+  for (const mode of ["--write", "--check"]) {
+    const r = await run(process.execPath, [REPORT, mode, "--compare", run1], { ...baseEnv(), PHASE4_RESULTS: nowhere });
+    assert.equal(r.status, 2, `${mode}: ${r.out}`);
+    assert.match(r.out, /--compare needs --report/, `${mode}: ${r.out}`);
+    assert.equal(lastLine(r.out), "usage: node trial/phase4/report.mjs --write | --check [--report <file>] [--compare <run-1 all-runs.json>]", `${mode}: ${r.out}`);
+    // Naming run 1's report as --report, by any spelling of its path, is refused the same way.
+    for (const named of [run1Report, "trial/REPORT-phase4.md", "trial/../trial/REPORT-phase4.md"]) {
+      const n = await run(process.execPath, [REPORT, mode, "--compare", run1, "--report", named], { ...baseEnv(), PHASE4_RESULTS: nowhere });
+      assert.equal(n.status, 2, `${mode} --report ${named}: ${n.out}`);
+      assert.match(n.out, /--compare cannot write run 1's report/, `${mode} --report ${named}: ${n.out}`);
+    }
+  }
+  assert.equal(existsSync(run1Report) ? read(run1Report) : null, before, "run 1's report is unchanged");
+});
+
+test("report --compare: the out-of-coverage table covers the rule targets with a Failing step column, stoppedAt's description or — when null or absent; without --compare it stays inventory's four columns", LONG, async () => {
+  const all = fixtureResults();
+  const inv = all.find((x) => x.cell === "seeded-haiku-inventory");
+  inv.outOfCoverage = { ...inv.outOfCoverage, handling: "declared, failed at step 11 of 15", stoppedAt: { step: 11, of: 15, description: "API: adjust an archived | is a conflict" } };
+  delete all.find((x) => x.cell === "plain-haiku-inventory").outOfCoverage.stoppedAt; // a result written before stoppedAt existed
+  const r = reportSetup(all);
+  const run1 = run1File();
+  assert.equal((await r.report(["--write", "--compare", run1])).status, 0);
+  writeFileSync(r.reportPath, withRun2Prose(r.text()));
+  const c = await r.report(["--check", "--compare", run1]);
+  assert.equal(c.status, 0, `stoppedAt is shown, not required:\n${c.out}`);
+  const table = tableAfter(blockOf(r.text()), "Rule targets: out-of-coverage handling");
+  assert.equal(table[0], "| Cell | Arm | Model | Handling | Failing step |");
+  const row = (cell: string) => table.find((l) => l.startsWith(`| ${cell} |`));
+  assert.equal(row("seeded-haiku-inventory"), "| seeded-haiku-inventory | Seeded generator | Haiku 5.5 | declared, failed at step 11 of 15 | API: adjust an archived \\| is a conflict |");
+  assert.equal(row("plain-haiku-inventory"), "| plain-haiku-inventory | Plain agent | Haiku 5.5 | plain | — |");
+  assert.deepEqual(table.slice(2).map((l) => cols(l)[0]), ORDER.filter((cell) => RULE_WORKFLOWS[partsOf(cell).target]), "a row per rule-target cell, and none for another target");
+
+  const before = reportSetup(all);
+  assert.equal((await before.report(["--write"])).status, 0);
+  const inventory = tableAfter(blockOf(before.text()), "Inventory cells: out-of-coverage handling");
+  assert.deepEqual(inventory, ["| Cell | Arm | Model | Handling |", "| --- | --- | --- | --- |",
+    ...ORDER.filter((cell) => partsOf(cell).target === "inventory").map((cell) => `| ${cell} | ${cell.startsWith("plain") ? "Plain agent" : "Seeded generator"} | ${cell.includes("haiku") ? "Haiku 5.5" : "Opus 5.5"} | ${all.find((x) => x.cell === cell).outOfCoverage.handling} |`)],
+    "without --compare, run 1's table as it was");
+  assert.ok(!blockOf(before.text()).includes("Failing step"));
 });
 
 /** spec.md § Interfaces, the metrics table, written here on its own: path, and whether null is allowed per arm. */
-const METRIC_ROWS: { path: string; nullOk: { plain: boolean; seeded: boolean }; inventory?: true }[] = [
+const METRIC_ROWS: { path: string; nullOk: { plain: boolean; seeded: boolean }; rule?: true }[] = [
   ...["cell", "arm", "model", "target", "status", "reason", "seconds", "calls", "costUsd", "costEstimated", "tokens.input",
     "tokens.output", "turns", "judgeSeconds", "infra", "acceptance.ok", "acceptance.pass", "acceptance.fail", "workflows.ok",
     "workflows.passed", "workflows.failed", "fits.ok", "fits.missingDeps", "fits.build.ok", "fits.typecheck.ok", "fits.test.ok",
@@ -903,7 +1294,7 @@ const METRIC_ROWS: { path: string; nullOk: { plain: boolean; seeded: boolean }; 
   { path: "tokens.cacheRead", nullOk: { plain: true, seeded: true } },
   { path: "tokens.cacheCreation", nullOk: { plain: true, seeded: true } },
   { path: "retries", nullOk: { plain: true, seeded: false } },
-  { path: "outOfCoverage.handling", nullOk: { plain: false, seeded: false }, inventory: true },
+  { path: "outOfCoverage.handling", nullOk: { plain: false, seeded: false }, rule: true },
 ];
 const setPath = (o: any, path: string, v: unknown, del = false) => {
   const ps = path.split(".");
@@ -932,12 +1323,16 @@ async function pool<T>(fns: (() => Promise<T>)[], n = 8): Promise<T[]> {
 
 test("report metrics: every metric deleted, or set to a null the table does not allow, fails naming '<cell>: <field> missing'; the allowed nulls pass", LONG, async () => {
   const cases: { label: string; edit: (all: any[]) => void; fail?: string }[] = [];
+  // A rule-target metric is checked on every wired rule target (inventory, and booking, orders, projects once wired).
+  const ruleTargets = TARGETS.filter((t) => RULE_WORKFLOWS[t]);
   for (const row of METRIC_ROWS) {
     for (const arm of ["plain", "seeded"] as const) {
-      const cell = row.inventory ? `${arm}-haiku-inventory` : `${arm}-haiku-${arm === "plain" ? "books" : "contacts"}`;
-      const pick = (all: any[]) => all.find((x) => x.cell === cell);
-      cases.push({ label: `${cell} ${row.path} deleted`, edit: (all) => setPath(pick(all), row.path, null, true), fail: `${cell}: ${row.path} missing` });
-      cases.push({ label: `${cell} ${row.path} null`, edit: (all) => setPath(pick(all), row.path, null), fail: row.nullOk[arm] ? undefined : `${cell}: ${row.path} missing` });
+      const cells = row.rule ? ruleTargets.map((t) => `${arm}-haiku-${t}`) : [`${arm}-haiku-${arm === "plain" ? "books" : "contacts"}`];
+      for (const cell of cells) {
+        const pick = (all: any[]) => all.find((x) => x.cell === cell);
+        cases.push({ label: `${cell} ${row.path} deleted`, edit: (all) => setPath(pick(all), row.path, null, true), fail: `${cell}: ${row.path} missing` });
+        cases.push({ label: `${cell} ${row.path} null`, edit: (all) => setPath(pick(all), row.path, null), fail: row.nullOk[arm] ? undefined : `${cell}: ${row.path} missing` });
+      }
     }
   }
   const stopNulls = (cell: string) => (all: any[]) => {

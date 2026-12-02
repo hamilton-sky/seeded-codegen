@@ -75,7 +75,8 @@ test("every hook and an action: typed per the interfaces, each with a comment", 
   for (const name of ["afterCreate", "afterUpdate"]) {
     const at = text.indexOf(`export async function ${name}(`);
     const comment = text.slice(text.lastIndexOf("/**", at), at);
-    assert.match(comment, /not undo/i, `${name}'s comment says an error does not undo the write`);
+    assert.match(comment, /undoes the (insert|write)/i, `${name}'s comment says an error undoes the write (the hook and the write share one transaction)`);
+    assert.doesNotMatch(comment, /not undo/i, `${name}'s comment no longer says an error leaves the write`);
   }
 });
 
@@ -83,7 +84,21 @@ test("hooks are no-ops: beforeCreate returns its input, the others return nothin
   const text = renderCustomStubs(model(item({ hooks: [...HOOK_NAMES] }))).get("src/server/stock-item.custom.ts")!;
   const bodies = [...text.matchAll(/^export async function (\w+)\(.*\{\n([\s\S]*?)^\}$/gm)].map((m) => [m[1], m[2]!.trim()]);
   assert.deepEqual(bodies, [["beforeCreate", "return input;"], ["afterCreate", ""], ["beforeUpdate", ""], ["afterUpdate", ""], ["beforeDelete", ""]]);
-  assert.ok(!text.includes("HttpError }"), "no action, no HttpError import");
+});
+
+test("only after* hooks and no action: no HttpError import", () => {
+  for (const hooks of [["afterCreate"], ["afterUpdate"], ["afterCreate", "afterUpdate"]] as Resource["hooks"][]) {
+    const text = renderCustomStubs(model(item({ hooks }))).get("src/server/stock-item.custom.ts")!;
+    assert.ok(!text.includes("HttpError }"), `${hooks!.join(", ")}: no HttpError import\n${text}`);
+  }
+});
+
+test("a before* hook, with or without after* hooks, imports the HttpError its comment says to throw", () => {
+  for (const hooks of [["beforeCreate"], ["beforeUpdate"], ["beforeDelete"], ["afterCreate", "beforeDelete"], [...HOOK_NAMES]] as Resource["hooks"][]) {
+    const text = renderCustomStubs(model(item({ hooks }))).get("src/server/stock-item.custom.ts")!;
+    assert.ok(text.includes("Throw new HttpError(status, message)"), `${hooks!.join(", ")}: the comment says to throw it`);
+    assert.ok(text.includes(`import { HttpError } from "./http.ts";`), `${hooks!.join(", ")}: HttpError is imported\n${text}`);
+  }
 });
 
 test("each action throws 501 naming the action and the file", () => {

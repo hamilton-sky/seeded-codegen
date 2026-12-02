@@ -1,0 +1,113 @@
+{
+  "cell": "plain-haiku-orders",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "orders",
+  "status": "ok",
+  "reason": "all checks passed",
+  "infra": false,
+  "seconds": 318,
+  "judgeSeconds": 40,
+  "calls": 1,
+  "costUsd": 0.08433653999999999,
+  "costEstimated": false,
+  "tokens": {
+    "input": 26,
+    "output": 82108,
+    "cacheRead": 832442,
+    "cacheCreation": 97962
+  },
+  "turns": 44,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-02T02:08:07.977Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 14,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "orders_stock",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 28,
+    "expected": 28,
+    "files": [
+      "screenshots/plain-haiku-orders/products-list-light.png",
+      "screenshots/plain-haiku-orders/products-list-dark.png",
+      "screenshots/plain-haiku-orders/products-new-light.png",
+      "screenshots/plain-haiku-orders/products-new-dark.png",
+      "screenshots/plain-haiku-orders/products-new-invalid-light.png",
+      "screenshots/plain-haiku-orders/products-new-invalid-dark.png",
+      "screenshots/plain-haiku-orders/products-detail-light.png",
+      "screenshots/plain-haiku-orders/products-detail-dark.png",
+      "screenshots/plain-haiku-orders/products-edit-light.png",
+      "screenshots/plain-haiku-orders/products-edit-dark.png",
+      "screenshots/plain-haiku-orders/products-delete-light.png",
+      "screenshots/plain-haiku-orders/products-delete-dark.png",
+      "screenshots/plain-haiku-orders/orders-list-light.png",
+      "screenshots/plain-haiku-orders/orders-list-dark.png",
+      "screenshots/plain-haiku-orders/orders-new-light.png",
+      "screenshots/plain-haiku-orders/orders-new-dark.png",
+      "screenshots/plain-haiku-orders/orders-new-invalid-light.png",
+      "screenshots/plain-haiku-orders/orders-new-invalid-dark.png",
+      "screenshots/plain-haiku-orders/orders-detail-light.png",
+      "screenshots/plain-haiku-orders/orders-detail-dark.png",
+      "screenshots/plain-haiku-orders/order-lines-new-light.png",
+      "screenshots/plain-haiku-orders/order-lines-new-dark.png",
+      "screenshots/plain-haiku-orders/order-lines-new-invalid-light.png",
+      "screenshots/plain-haiku-orders/order-lines-new-invalid-dark.png",
+      "screenshots/plain-haiku-orders/order-lines-detail-light.png",
+      "screenshots/plain-haiku-orders/order-lines-detail-dark.png",
+      "screenshots/plain-haiku-orders/order-lines-delete-light.png",
+      "screenshots/plain-haiku-orders/order-lines-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": {
+    "handling": "plain",
+    "declared": {
+      "hooks": [],
+      "actions": []
+    },
+    "archivedField": false,
+    "customWritten": false,
+    "ruleWorkflowPassed": true,
+    "stoppedAt": null
+  }
+}

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { validateApiSpec, type ApiSpec } from "../http/spec";
+import { validateApiSpec, validateHouseSpec, type ApiSpec, type Check } from "../http/spec";
 import { buildApiModel, type ApiModel } from "../http/generate";
 import { renderWeb } from "./render";
 
@@ -131,10 +131,14 @@ for (const [example, name] of EXAMPLES) {
     }
   });
 
-  test(`${example}: one PageModule (site "${name}") registers the actions of spec.md § Interfaces as GlueActions`, () => {
+  test(`${example}: one PageModule (action_prefix "${name}") registers the actions of spec.md § Interfaces as GlueActions`, () => {
     const text = glueFiles.map(([, t]) => t).join("\n");
     assert.equal((text.match(/\(PageModule\):/g) ?? []).length, 1, "one PageModule");
-    assert.match(text, new RegExp(`site = "${name}"`));
+    assert.match(text, new RegExp(`^    action_prefix = "${name}"$`, "m"));
+    assert.doesNotMatch(text, /^    site = /m, "site is the stepper's deprecated spelling of action_prefix");
+    assert.match(text, /^from stepper\.engine\.glue\.base_page_module import PageModule$/m);
+    assert.match(text, /^from stepper\.engine\.glue\.glue_action import GlueAction$/m);
+    assert.doesNotMatch(text, /stepper\.engine\.pages\b/, "stepper.engine.pages.* are deprecated aliases of stepper.engine.glue.*");
     assert.match(text, /register_actions\(/);
     const names = [...text.matchAll(/action_name = "([^"]+)"/g)].map((m) => m[1]).sort();
     assert.deepEqual(names, ACTIONS.map((a) => `${name}_${a}`).sort());
@@ -199,6 +203,33 @@ test("inventory: the smoke workflow adjusts the counter once and never edits the
   for (const s of workflow.steps.filter((x) => x.action === "inventory_edit")) {
     assert.ok(!("sku" in ((s.extra as Record<string, unknown>).values as object)), "sku is immutable");
   }
+});
+
+test("a text field with a default: the smoke edit changes it to a value the row does not already have", () => {
+  const spec: ApiSpec = {
+    resources: [
+      {
+        name: "Note",
+        path: "notes",
+        fields: [{ name: "title", type: "string", default: "Untitled" }],
+        refs: [],
+        operations: ["create", "list", "get", "update", "delete"],
+        filters: [],
+        counters: [],
+      },
+    ],
+  };
+  assert.deepEqual(validateApiSpec(spec), []);
+  const files = renderWeb(buildApiModel(spec), "notes");
+  const workflow = JSON.parse(file(files, "stepper-site/stepper/sites/notes/workflows/notes_smoke.json")) as { steps: Record<string, unknown>[] };
+  const values = (a: string) => workflow.steps.filter((s) => s.action === `notes_${a}`).map((s) => (s.extra as { values: Record<string, unknown> }).values);
+  const [created] = values("create");
+  const [edited] = values("edit");
+  assert.ok(created && edited, `the smoke workflow creates and edits a note: ${JSON.stringify(workflow.steps.map((s) => s.action))}`);
+  assert.equal(created.title, "Untitled", "the row is created with the default");
+  assert.notEqual(edited.title, created.title, "the edit changes the title, so the check after it can fail");
+  const after = workflow.steps.slice(workflow.steps.findIndex((s) => s.action === "notes_edit") + 1).find((s) => s.action === "notes_assert_detail");
+  assert.deepEqual((after!.extra as { values: unknown }).values, edited, "the page is checked for the new title");
 });
 
 /** The escape-hatches desk spec: Task with three custom actions (one labelled), Memo with none. */
@@ -282,4 +313,211 @@ test("custom actions: <app>_action validates its input, uses click_action and na
     assert.ok(body.includes(part), `CustomAction has ${JSON.stringify(part)}:\n${body}`);
   }
   assert.match(glue, /cls\.CustomAction\(\),/, "registered");
+});
+
+// ── Declared params ───────────────────────────────────────────────────────────
+// The stepper validates a step's `extra` against its action's declared `params` (stepper/engine/params.py), and
+// skips an action that declares none, so the template's declarations must be exactly the keys its code reads. This
+// reads the template the way the stepper's own test_action_params_declared.py reads a site: `extra.get("k")`,
+// `extra["k"]` and `"k" in extra`, in the class body and in the module-level helpers it calls.
+
+const TEMPLATE = join(__dirname, "..", "..", "src", "web", "stepper-site", "resource_actions.py");
+
+/**
+ * A copy of the datatype names in the stepper's TYPES, stepper/engine/params.py in the checkout (main 44b0d51),
+ * which is the source of truth: update this set when that file adds or renames a type.
+ */
+const PARAM_TYPES = new Set(["text", "int", "number", "bool", "text_list", "text_or_list", "url", "path", "context_key", "dot_path",
+  "selector", "selector_list", "sql", "sql_params", "object", "text_or_object", "list", "json", "steps"]);
+
+/** The lines after lines[start] that are blank or indented deeper than `indent` spaces: the body of a def or class. */
+function body(lines: string[], start: number, indent: number): string {
+  const out: string[] = [];
+  for (let i = start + 1; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (line.trim() !== "" && line.length - line.trimStart().length <= indent) break;
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
+const extraReads = (text: string): string[] => [
+  ...[...text.matchAll(/extra\.get\(\s*"([^"]+)"/g)].map((m) => m[1]!),
+  ...[...text.matchAll(/extra\[\s*"([^"]+)"\s*\]/g)].map((m) => m[1]!),
+  ...[...text.matchAll(/"([^"]+)"\s+(?:not\s+)?in\s+[\w.]*\bextra\b/g)].map((m) => m[1]!),
+];
+const calls = (text: string): string[] => [...text.matchAll(/(?<![\w.])(_\w+)\(/g)].map((m) => m[1]!);
+
+/** Each GlueAction class: the extra keys its code reads, and the `Param(...)` declarations of its `params`, or null. */
+function actionParams(text: string): { name: string; reads: Set<string>; params: { name: string; type: string }[] | null }[] {
+  const lines = text.split("\n");
+  const helpers = new Map<string, string>();
+  lines.forEach((line, i) => {
+    const m = /^(?:async )?def (\w+)\(/.exec(line);
+    if (m) helpers.set(m[1]!, line + "\n" + body(lines, i, 0));
+  });
+  const out: { name: string; reads: Set<string>; params: { name: string; type: string }[] | null }[] = [];
+  lines.forEach((line, i) => {
+    const m = /^    class (\w+)\(GlueAction\):/.exec(line);
+    if (!m) return;
+    const cls = body(lines, i, 4);
+    const reads = new Set(extraReads(cls));
+    const seen = new Set<string>();
+    const todo = calls(cls);
+    while (todo.length) {
+      const fn = todo.pop()!;
+      if (seen.has(fn) || !helpers.has(fn)) continue;
+      seen.add(fn);
+      for (const k of extraReads(helpers.get(fn)!)) reads.add(k);
+      todo.push(...calls(helpers.get(fn)!));
+    }
+    const at = cls.search(/^        params = \(/m);
+    let params: { name: string; type: string }[] | null = null;
+    if (at !== -1) {
+      let depth = 0;
+      let j = cls.indexOf("(", at);
+      for (; j < cls.length; j++) {
+        if (cls[j] === "(") depth++;
+        else if (cls[j] === ")" && --depth === 0) break;
+      }
+      params = [...cls.slice(at, j + 1).matchAll(/\bParam\(\s*"([^"]+)",\s*"([^"]+)"/g)].map((p) => ({ name: p[1]!, type: p[2]! }));
+    }
+    out.push({ name: m[1]!, reads, params });
+  });
+  return out;
+}
+
+/** Every way the template's declared params and the keys its actions read disagree, one line each. */
+function paramProblems(text: string): string[] {
+  const problems: string[] = [];
+  for (const a of actionParams(text)) {
+    if (a.params === null) { problems.push(`${a.name} declares no params`); continue; }
+    const declared = new Set(a.params.map((p) => p.name));
+    for (const k of [...a.reads].sort()) if (!declared.has(k)) problems.push(`${a.name} reads extra.${k} but does not declare it`);
+    for (const k of [...declared].sort()) if (!a.reads.has(k)) problems.push(`${a.name} declares ${k} but never reads it`);
+    for (const p of a.params) if (!PARAM_TYPES.has(p.type)) problems.push(`${a.name}: ${p.name} has type ${p.type}, not one of the stepper's`);
+    if (a.params.length !== declared.size) problems.push(`${a.name} declares a param twice`);
+  }
+  return problems;
+}
+
+test("resource_actions.py: every action declares params, exactly the extra keys it reads, with the stepper's types", () => {
+  const text = readFileSync(TEMPLATE, "utf8");
+  assert.match(text, /^from stepper\.engine\.params import Param$/m);
+  const actions = actionParams(text);
+  assert.equal(actions.length, ACTIONS.length, `one GlueAction per action: ${actions.map((a) => a.name).join(", ")}`);
+  assert.deepEqual(paramProblems(text), []);
+  // The reads are found through the helpers too: _resource, _values, _row_id and _expect_error read extra.
+  const create = actions.find((a) => a.name === "CreateAction")!;
+  assert.deepEqual([...create.reads].sort(), ["expect_error", "resource", "store_id_as", "values"]);
+  for (const a of actions) {
+    const resource = a.params!.find((p) => p.name === "resource");
+    assert.equal(resource?.type, "text", `${a.name} declares resource as text`);
+  }
+  assert.match(text, /Param\("resource", "text", required=True/, "resource is required");
+});
+
+test("resource_actions.py params check: fails on a key read but not declared, and on one declared but never read", () => {
+  const text = readFileSync(TEMPLATE, "utf8");
+  const undeclared = text.replace(/^ *Param\("store_id_as".*\n/m, "");
+  assert.notEqual(undeclared, text, "the template declares store_id_as on its own line");
+  assert.deepEqual(paramProblems(undeclared), ["CreateAction reads extra.store_id_as but does not declare it"]);
+  const at = text.indexOf("params = (", text.indexOf("class OpenDetailAction(GlueAction):")) + "params = (".length;
+  const unread = text.slice(0, at) + '\n            Param("colour", "text"),' + text.slice(at);
+  assert.deepEqual(paramProblems(unread), ["OpenDetailAction declares colour but never reads it"]);
+  const undeclaredAll = text.replace(/^        params = \(/m, "        not_params = (");
+  assert.ok(paramProblems(undeclaredAll).some((p) => / declares no params$/.test(p)), "an action without params is a problem");
+});
+
+// ---------- Spec checks (spec.md § Interfaces, "The spec's checks") ----------
+
+const SMOKE_CHECK: Check = {
+  name: "smoke",
+  description: "A todo added in the UI can be looked up over HTTP.",
+  steps: [
+    { action: "todo_create", description: "UI: add a todo", extra: { resource: "todos", values: { Title: "Buy milk" }, store_id_as: "milk_id" } },
+    { action: "http_request", description: "API: look it up", extra: { method: "GET", path: "/todos/{{milk_id}}" } },
+    { action: "http_assert_status", description: "API: it is there" },
+  ],
+};
+
+test("renderWeb writes each check as stepper-site/stepper/sites/<ui>/workflows/<ui>_check_<name>.json", () => {
+  const other: Check = { name: "list_2", description: "The list answers.", steps: [{ action: "http_request", description: "list", extra: { method: "GET", path: "/todos" } }] };
+  const spec = { ...(JSON.parse(readFileSync(join(examples, "todos.spec.json"), "utf8")) as ApiSpec), checks: [SMOKE_CHECK, other] };
+  assert.deepEqual(validateHouseSpec(spec), [], "the spec with checks is valid");
+  const files = renderWeb(load("todos"), "todo", spec.checks);
+  const dir = "stepper-site/stepper/sites/todo/workflows";
+  const text = file(files, `${dir}/todo_check_smoke.json`);
+  assert.ok(text.endsWith("}\n"), "one trailing newline");
+  assert.deepEqual(JSON.parse(text), { name: "todo — check: smoke", description: SMOKE_CHECK.description, steps: SMOKE_CHECK.steps });
+  assert.ok(!("extra" in JSON.parse(text).steps[2]), "a step without extra is written without one");
+  assert.deepEqual(JSON.parse(file(files, `${dir}/todo_check_list_2.json`)), { name: "todo — check: list_2", description: other.description, steps: other.steps });
+  assert.deepEqual([...files.keys()].filter((p) => p.includes("_check_")).sort(), [`${dir}/todo_check_list_2.json`, `${dir}/todo_check_smoke.json`]);
+});
+
+test("without checks, or with none, renderWeb writes no check and the same files", () => {
+  for (const [example, name] of EXAMPLES) {
+    const model = load(example);
+    const plain = renderWeb(model, name);
+    assert.deepEqual([...plain.keys()].filter((p) => p.includes("_check_")), [], `${example}: no check file`);
+    assert.deepEqual([...renderWeb(model, name, [])], [...plain], `${example}: an empty checks list changes nothing`);
+  }
+});
+
+test("the checks are the third argument only: the rest of the site does not change with them", () => {
+  const model = load("todos");
+  const withChecks = renderWeb(model, "todo", [SMOKE_CHECK]);
+  const without = renderWeb(model, "todo");
+  assert.deepEqual([...withChecks].filter(([p]) => !p.includes("_check_")), [...without]);
+});
+
+// ---------- field options (spec.md § Interfaces, "The spec's field options") ----------
+
+function optionsModel(fields: Record<string, unknown>[]): ApiModel {
+  const spec = {
+    resources: [{ name: "Event", path: "events", fields, refs: [], operations: ["create", "list", "get", "update", "delete"], filters: [], counters: [] }],
+  } as unknown as ApiSpec;
+  assert.deepEqual(validateHouseSpec(spec), []);
+  return buildApiModel(spec);
+}
+
+const EVENT_FIELDS = [
+  { name: "start", type: "string", format: "date" },
+  { name: "kind", type: "string", values: ["talk", "workshop"] },
+  { name: "name", type: "string" },
+  { name: "end", type: "string", format: "date" },
+  { name: "level", type: "string", values: ["easy", "hard"], default: "hard" },
+];
+
+test("field options: the form POM declares a date field as kind date and a values field as kind select", () => {
+  const pom = file(renderWeb(optionsModel(EVENT_FIELDS), "fieldopts"), "stepper-site/poms/fieldopts/pages/event_page.py");
+  for (const line of [
+    `        Field("start", "Start", "date", Locators.FIELD_START),`,
+    `        Field("kind", "Kind", "select", Locators.FIELD_KIND),`,
+    `        Field("name", "Name", "text", Locators.FIELD_NAME),`,
+    `        Field("level", "Level", "select", Locators.FIELD_LEVEL),`,
+  ]) assert.ok(pom.includes(line), `${line}\n${pom}`);
+});
+
+test("field options: set_value chooses a select's option with _choose (no wait), as for a ref; a date is filled like text", () => {
+  const base = file(renderWeb(optionsModel(EVENT_FIELDS), "fieldopts"), "stepper-site/poms/fieldopts/pages/base_page.py");
+  const method = /    async def set_value\(self, field: Field, value\) -> bool:\n([\s\S]*?)\n\n/.exec(base);
+  assert.ok(method, "FormPage.set_value");
+  assert.match(method[1]!, /        if field\.kind == "select":\n            return await self\._choose\(field\.locator, str\(value\)\)\n/);
+  assert.ok(!/kind == "date"/.test(method[1]!), "a date input is filled with YYYY-MM-DD, as text is");
+  assert.match(method[1]!, /if not await self\._interact\(field\.locator, "fill", value=str\(value\)\):/);
+});
+
+test("field options: the smoke workflow creates the row with ordered dates and the default or first value, and never edits a date or values field", () => {
+  const files = renderWeb(optionsModel(EVENT_FIELDS), "fieldopts");
+  const workflow = JSON.parse(file(files, "stepper-site/stepper/sites/fieldopts/workflows/fieldopts_smoke.json")) as { steps: Record<string, unknown>[] };
+  const create = workflow.steps.find((s) => s.action === "fieldopts_create")!;
+  assert.deepEqual((create.extra as Record<string, unknown>).values, { start: "2030-01-03", kind: "talk", name: "Name 1", end: "2030-01-04", level: "hard" });
+  const edits = workflow.steps.filter((s) => s.action === "fieldopts_edit");
+  assert.deepEqual(edits.map((s) => (s.extra as Record<string, unknown>).values), [{ name: "Name 2" }], "the edit changes the plain text field");
+
+  // With no plain text field, the edit takes a number rather than a date or a values field.
+  const counted = renderWeb(optionsModel([...EVENT_FIELDS.filter((f) => f.name !== "name"), { name: "seats", type: "integer" }]), "fieldopts");
+  const steps = (JSON.parse(file(counted, "stepper-site/stepper/sites/fieldopts/workflows/fieldopts_smoke.json")) as { steps: Record<string, unknown>[] }).steps;
+  assert.deepEqual(steps.filter((s) => s.action === "fieldopts_edit").map((s) => (s.extra as Record<string, unknown>).values), [{ seats: 2 }]);
 });

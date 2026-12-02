@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { validateApiSpec, type ApiSpec } from "../http/spec";
 import { buildApiModel, type ApiModel } from "../http/generate";
 import { renderWeb } from "./render";
+import { sampleBody } from "./samples";
 
 const examples = join(__dirname, "..", "..", "examples", "http");
 
@@ -238,6 +239,32 @@ for (const name of EXAMPLES) {
   });
 }
 
+test("a text field that is not unique, a date or an email is sampled at its default, in ui-pages.json and every row; one with no default stays <Label> <n>", () => {
+  const spec: ApiSpec = {
+    resources: [
+      {
+        name: "Booking",
+        path: "bookings",
+        fields: [
+          { name: "guest", type: "string" },
+          { name: "status", type: "string", default: "active" },
+          { name: "code", type: "string", unique: true },
+          { name: "mail", type: "string", format: "email", unique: true },
+        ],
+        refs: [],
+        operations: ["create", "list"],
+        filters: [],
+        counters: [],
+      },
+    ],
+  };
+  assert.deepEqual(validateApiSpec(spec), []);
+  const model = buildApiModel(spec);
+  const { samples } = uiPages(renderWeb(model, "bookings"));
+  assert.deepEqual(samples[0]!.body, { guest: "Guest 1", status: "active", code: "Code 1", mail: "user1@example.com" });
+  assert.deepEqual(sampleBody(model.resources[0]!, model, 2).body, { guest: "Guest 2", status: "active", code: "Code 2", mail: "user2@example.com" });
+});
+
 test("sample numbers stay within min and max, integers are whole, unique strings are distinct per resource", () => {
   const spec: ApiSpec = {
     resources: [
@@ -314,4 +341,68 @@ test("custom actions: the runtime detail page has one header button per action, 
   assert.match(runtime, /act\(async \(\) => \{\s*const updated = await resource\.api\.counter\(id, a\.name, \{\}\);\s*setLoad\(\{ status: "ok", row: updated \}\);/, "inside act, showing the returned row");
   const config = readFileSync(join(__dirname, "..", "..", "web-runtime", "web", "config.ts"), "utf8");
   has(config, "export type ActionConfig = { name: string; label: string };", "actions?: ActionConfig[];");
+});
+
+// ---------- field options (spec.md § Interfaces, "The spec's field options") ----------
+
+/** One Event with two date fields and two values fields, one of them with a default. */
+function eventModel(): ApiModel {
+  const spec = {
+    resources: [
+      {
+        name: "Event",
+        path: "events",
+        fields: [
+          { name: "name", type: "string" },
+          { name: "start", type: "string", format: "date" },
+          { name: "kind", type: "string", values: ["talk", "workshop", "panel"] },
+          { name: "end", type: "string", format: "date" },
+          { name: "level", type: "string", values: ["easy", "hard"], default: "hard" },
+        ],
+        refs: [],
+        operations: ["create", "list", "get", "update", "delete"],
+        filters: [],
+        counters: [],
+      },
+    ],
+  } as unknown as ApiSpec;
+  assert.deepEqual(validateApiSpec(spec), []);
+  return buildApiModel(spec);
+}
+
+test("field options: a date field is kind date, a values field kind select with its values as options", () => {
+  has(
+    file(renderWeb(eventModel(), "events"), "src/web/event.tsx"),
+    `    { name: "name", label: "Name", kind: "text", required: true },`,
+    `    { name: "start", label: "Start", kind: "date", required: true },`,
+    `    { name: "kind", label: "Kind", kind: "select", required: true, options: ["talk", "workshop", "panel"] },`,
+    `    { name: "end", label: "End", kind: "date", required: true },`,
+    `    { name: "level", label: "Level", kind: "select", required: false, default: "hard", options: ["easy", "hard"] },`,
+  );
+  for (const name of EXAMPLES) {
+    for (const [path, text] of renderWeb(load(name), "app")) if (/^src\/web\/[^/]+\.tsx$/.test(path)) hasNot(text, "options:", `kind: "date"`, `kind: "select"`);
+  }
+});
+
+test("field options: ui-pages.json samples a row's dates in order (2030-01-01 + n x K + i days) and a values field at its default, else its first value", () => {
+  const model = eventModel();
+  const { samples } = uiPages(renderWeb(model, "events"));
+  assert.deepEqual(samples[0]!.body, { name: "Name 1", start: "2030-01-03", kind: "talk", end: "2030-01-04", level: "hard" });
+  assert.deepEqual(sampleBody(model.resources[0]!, model, 2).body, { name: "Name 2", start: "2030-01-05", kind: "talk", end: "2030-01-06", level: "hard" });
+});
+
+test("field options: the runtime's FieldKind has date and select, FieldConfig its options", () => {
+  const config = readFileSync(join(__dirname, "..", "..", "web-runtime", "web", "config.ts"), "utf8");
+  assert.match(config, /export type FieldKind = [^;]*"date"[^;]*;/, "FieldKind has date");
+  assert.match(config, /export type FieldKind = [^;]*"select"[^;]*;/, "FieldKind has select");
+  assert.match(config, /export type FieldConfig = \{[^}]*\n  options\?: string\[\];\n[^}]*\};/, "FieldConfig has options?: string[]");
+});
+
+test("field options: the form renders a date as a TextField of type date, a select as a native SelectField of its options after Choose…", () => {
+  const form = readFileSync(join(__dirname, "..", "..", "web-runtime", "web", "form-page.tsx"), "utf8");
+  assert.match(form, /type=\{field\.kind === "email" \? "email" : field\.kind === "date" \? "date" : "text"\}/, "a date input");
+  const at = form.indexOf(`if (field.kind === "select")`);
+  assert.ok(at >= 0, "a select branch");
+  const branch = form.slice(at, form.indexOf("</SelectField>", at));
+  has(branch, "<SelectField {...common} aria-label={field.label}", `<option value="">Choose…</option>`, "(field.options ?? []).map((o) => (", "<option key={o} value={o}>", "{o}");
 });

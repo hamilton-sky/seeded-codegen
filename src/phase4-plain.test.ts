@@ -448,7 +448,7 @@ test("a PHASE4_RUNS inside the repo exits 2, names it, writes nothing and calls 
 
 test("an unknown target or model exits 2 with no call", LONG, async () => {
   const tls = await tlsOk();
-  for (const args of [["booking", "haiku"], ["no-such-target", "haiku"], ["todo", "sonnet"], []]) {
+  for (const args of [["realworld", "haiku"], ["no-such-target", "haiku"], ["todo", "sonnet"], []]) {
     const runs = runsRoot();
     const r = await node(args, plainEnv({ runs, claude: fakeClaude().path, probeUrl: tls.url, ca: tls.ca, home: fakeHome().dir }));
     assert.equal(r.status, 2, `${args.join(" ")}: ${out(r)}`);

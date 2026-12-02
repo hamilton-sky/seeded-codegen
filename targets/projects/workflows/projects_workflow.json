@@ -1,0 +1,224 @@
+{
+  "name": "projects — a project closes only once every task is done, and a closed project takes no task",
+  "description": "Written from targets/projects/requests.md only. Add a project and a task in the UI; Close is refused in the UI while the task is todo. Over HTTP move the task to doing, see a close refused as a conflict while it is open, then finish it. Close the project with its button in the UI; over HTTP it is closed, and a new task on it is a conflict that stores nothing.",
+  "steps": [
+    {
+      "action": "projects_create",
+      "description": "UI: add a project",
+      "extra": {
+        "resource": "projects",
+        "values": {
+          "Name": "Website relaunch"
+        },
+        "store_id_as": "project_id"
+      }
+    },
+    {
+      "action": "projects_assert_detail",
+      "description": "UI: the new project is open",
+      "extra": {
+        "resource": "projects",
+        "values": {
+          "Name": "Website relaunch",
+          "Status": "open"
+        }
+      }
+    },
+    {
+      "action": "projects_create",
+      "description": "UI: add a task to the project",
+      "extra": {
+        "resource": "tasks",
+        "values": {
+          "Project": "Website relaunch",
+          "Title": "Write the copy"
+        },
+        "store_id_as": "task_id"
+      }
+    },
+    {
+      "action": "projects_assert_detail",
+      "description": "UI: the new task is todo",
+      "extra": {
+        "resource": "tasks",
+        "values": {
+          "Project": "Website relaunch",
+          "Title": "Write the copy",
+          "Status": "todo"
+        }
+      }
+    },
+    {
+      "action": "projects_action",
+      "description": "UI: click Close while the task is todo; it is refused",
+      "extra": {
+        "resource": "projects",
+        "id": "{{project_id}}",
+        "action": "close",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: move the task to doing",
+      "extra": {
+        "method": "PATCH",
+        "path": "/tasks/{{task_id}}",
+        "json": {
+          "status": "doing"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the move is accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the task is doing",
+      "extra": {
+        "path": "status",
+        "equals": "doing"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: close the project while its task is doing",
+      "extra": {
+        "method": "POST",
+        "path": "/projects/{{project_id}}/close"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: a task is not done, so it is a conflict",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: with an error message",
+      "extra": {
+        "path": "error",
+        "exists": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look the project up",
+      "extra": {
+        "method": "GET",
+        "path": "/projects/{{project_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the project is still open",
+      "extra": {
+        "path": "status",
+        "equals": "open"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: finish the task",
+      "extra": {
+        "method": "PATCH",
+        "path": "/tasks/{{task_id}}",
+        "json": {
+          "status": "done"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: doing to done is accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the task is done",
+      "extra": {
+        "path": "status",
+        "equals": "done"
+      }
+    },
+    {
+      "action": "projects_action",
+      "description": "UI: close the project with its Close button, now that every task is done",
+      "extra": {
+        "resource": "projects",
+        "id": "{{project_id}}",
+        "action": "close",
+        "values": {
+          "Status": "closed"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look the project up after the close",
+      "extra": {
+        "method": "GET",
+        "path": "/projects/{{project_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the project is closed",
+      "extra": {
+        "path": "status",
+        "equals": "closed"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add a new task to the closed project",
+      "extra": {
+        "method": "POST",
+        "path": "/tasks",
+        "json": {
+          "projectId": "{{project_id}}",
+          "title": "One more thing"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: a closed project takes no task, so it is a conflict",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: with an error message",
+      "extra": {
+        "path": "error",
+        "exists": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: list the project's tasks",
+      "extra": {
+        "method": "GET",
+        "path": "/projects/{{project_id}}/tasks"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: only the finished task is there",
+      "extra": {
+        "path": "",
+        "length": 1
+      }
+    }
+  ]
+}

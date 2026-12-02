@@ -172,3 +172,88 @@ test("integer fields are held to Postgres integer's range unless the spec is tig
   assert.ok(text.includes(`.min(-2147483648, { error: "rank must be at least -2147483648" }).max(10, { error: "rank must be at most 10" })`), text);
   assert.ok(!/score: .*2147483647/.test(text), "number fields are doublePrecision and get no integer bound");
 });
+
+// ---------- field options (spec.md § Interfaces, "The spec's field options") ----------
+
+/** A model of one Event with two date fields and two values fields, one of them with a default. */
+function eventModel(): ApiModel {
+  const spec = {
+    resources: [
+      {
+        name: "Event",
+        path: "events",
+        fields: [
+          { name: "name", type: "string" },
+          { name: "start", type: "string", format: "date" },
+          { name: "end", type: "string", format: "date", optional: true },
+          { name: "kind", type: "string", values: ["talk", "workshop", "panel"] },
+          { name: "level", type: "string", values: ["easy", "hard"], default: "hard" },
+        ],
+        refs: [],
+        operations: ["create", "list", "get", "update", "delete"],
+        filters: [],
+        counters: [],
+      },
+    ],
+  } as unknown as ApiSpec;
+  assert.deepEqual(validateApiSpec(spec), [], "the spec is valid");
+  return buildApiModel(spec);
+}
+
+/** The line of `fields` that declares one field in a rendered zod module. */
+function fieldLine(zod: string, name: string): string {
+  const line = zod.split("\n").find((l) => l.startsWith(`  ${name}: z.`));
+  assert.ok(line, `${name} is declared in fields:\n${zod}`);
+  return line;
+}
+
+/** The predicate of the `.refine(...)` whose error is `message`, as a function (the generated text is plain JS). */
+function refine(line: string, message: string): (v: string) => boolean {
+  const tail = `, { error: ${JSON.stringify(message)} })`;
+  const end = line.indexOf(tail);
+  assert.ok(end > 0, `a check with the message ${JSON.stringify(message)} in:\n${line}`);
+  const start = line.lastIndexOf(".refine(", end);
+  assert.ok(start >= 0, `the check with ${JSON.stringify(message)} is a .refine(...):\n${line}`);
+  return new Function(`return ${line.slice(start + ".refine(".length, end)};`)() as (v: string) => boolean;
+}
+
+test("format date: a pattern and calendar check answering <field> must be a date written YYYY-MM-DD", () => {
+  const model = eventModel();
+  const zod = renderZod(model.resources[0]!, model);
+  for (const name of ["start", "end"]) {
+    const isDate = refine(fieldLine(zod, name), `${name} must be a date written YYYY-MM-DD`);
+    for (const v of ["2031-02-28", "2032-02-29", "2030-01-01", "1970-01-01", "9999-12-31"]) assert.equal(isDate(v), true, v);
+    for (const v of ["2031-02-30", "2031-02-29", "2031-04-31", "2031-13-01", "2031-00-10", "2031-3-1", "01/03/2031", "2031-03-01T10:00", "tomorrow", "", "start-1"]) {
+      assert.equal(isDate(v), false, v);
+    }
+  }
+  // The check is in fields, so every schema (create, replace, update) uses it; end stays optional.
+  assert.ok(block(zod, "createEventSchema").includes(`  start: fields.start,`), zod);
+  assert.ok(block(zod, "createEventSchema").includes(`  end: fields.end.optional(),`), zod);
+  assert.ok(block(zod, "updateEventSchema").includes(`  start: fields.start.optional(),`), zod);
+});
+
+test("values: a check answering <field> must be one of <a>, <b>, ...; the field stays a string", () => {
+  const model = eventModel();
+  const zod = renderZod(model.resources[0]!, model);
+  const kind = fieldLine(zod, "kind");
+  assert.match(kind, /^  kind: z\.string\(/, "a values field is a z.string(), so its type stays string");
+  const oneOf = refine(kind, "kind must be one of talk, workshop, panel");
+  for (const v of ["talk", "workshop", "panel"]) assert.equal(oneOf(v), true, v);
+  for (const v of ["Talk", "talk ", "party", "", "talk, workshop"]) assert.equal(oneOf(v), false, v);
+  const level = refine(fieldLine(zod, "level"), "level must be one of easy, hard");
+  assert.equal(level("hard"), true);
+  assert.equal(level("medium"), false);
+  assert.ok(block(zod, "createEventSchema").includes(`  level: fields.level.optional(),`), "a default may be left out on create");
+  assert.ok(!fieldLine(zod, "name").includes("must be one of") && !fieldLine(zod, "name").includes("must be a date"), "a plain string gets neither check");
+});
+
+test("field options leave the five example specs' zod modules as they were", () => {
+  for (const name of EXAMPLES) {
+    const files = renderAll(load(name));
+    for (const [path, text] of files) {
+      if (!path.startsWith("src/shared/")) continue;
+      assert.ok(!text.includes("must be a date") && !text.includes("must be one of"), `${name}: ${path}`);
+    }
+  }
+});

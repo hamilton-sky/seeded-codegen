@@ -50,6 +50,7 @@ and gates it with strict `tsc` and the generated tests. `examples/http/` holds h
 `trial/` compares this workflow with a plain AI coding agent on 5 tasks, judged by acceptance tests written
 from the requests. See [trial/REPORT.md](trial/REPORT.md).
 The Phase 4 trial, on the house stack across the five wired targets: [trial/REPORT-phase4.md](trial/REPORT-phase4.md).
+Its run 2, after run 1's fixes, on eight targets with three complex ones: [trial/REPORT-phase4-run2.md](trial/REPORT-phase4-run2.md).
 
 ## v3 backend (`src/backend/`)
 
@@ -89,14 +90,16 @@ gate also runs the web `tsc` and `vite build`.
 
 `npm run accept:ui` builds the repo, generates every wired target with `--ui <t>` into
 `out/accept-ui/<t>/`, runs `targets/<t>/workflows/*.json` in the stepper checkout with healing off
-(installing the generated site and removing it again; the `http` domain ships with the stepper), and
+(installing the generated site and removing it again; the `http` domain ships with the stepper, in
+`stepper/domains/http/` since its main 491814f), and
 takes a full-page screenshot of every page in `ui-pages.json` in light and dark. It prints
 `<t>: <W> workflows passed, <F> failed, <S> screenshots` per target and an `accept:ui: ...` total line, and
 exits 1 on any failed workflow or missing screenshot. `node trial/accept-ui.mjs <target> ...` runs only the
 named targets. It needs the network and reads:
 
-- `STEPPER_DIR`: the stepper checkout (default `/home/claude/playwright-stepper-framework`); it refuses to
-  start when a path it would install is already there.
+- `STEPPER_DIR`: the stepper checkout (default `/home/claude/playwright-stepper-framework`), on its main
+  491814f or later; it refuses to start when a path it would install is already there, and when the checkout
+  has no `stepper/domains/http/register.py` (an older layout).
 - `STEPPER_PYTHON`: the stepper's Python, with playwright (default `/home/claude/.stepper-venv/bin/python`).
 - `BROWSER_EXECUTABLE_PATH`: the browser (default `/opt/pw-browsers/chromium`).
 
@@ -116,8 +119,9 @@ to a commit SHA. No job uses a secret, and the paid model runs (`trial/phase4/`)
 | `accept:ui` | generates every target with its UI, runs its stepper workflows in Chromium, takes the screenshots | `npm run accept:ui`, with the three variables under v3 UI |
 | `accept:regen` | regenerates an app after a spec change and checks the hand-written code is kept | `npm run accept:regen` |
 
-`accept:ui` checks out `hamilton-sky/playwright-stepper-framework` pinned to commit `0238d32`, because the
-trial harness does not yet work with the stepper's newer `main`; move the pin in `ci.yml` when it does. It installs
+`accept:ui` checks out `hamilton-sky/playwright-stepper-framework` pinned to commit `44b0d51` (its main, after the
+491814f layout move to `stepper/domains/`), the commit the local stepper checkout is on, so CI runs the workflows
+on the same stepper; move the pin in `ci.yml` together with the local checkout. It installs
 the stepper's pinned Python requirements without the model and AI-provider packages (healing is off and no AI
 key is used), and Playwright's Chromium. To run it by hand, make a venv from those requirements, run
 `python -m playwright install --with-deps chromium`, and set `STEPPER_DIR`, `STEPPER_PYTHON` and

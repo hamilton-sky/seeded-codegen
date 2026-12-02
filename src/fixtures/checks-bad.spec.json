@@ -1,0 +1,63 @@
+{
+  "resources": [
+    {
+      "name": "Todo",
+      "path": "todos",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "completed",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "replace",
+        "delete"
+      ],
+      "filters": [],
+      "counters": []
+    }
+  ],
+  "checks": [
+    {
+      "name": "smoke",
+      "description": "A todo added in the UI can be looked up over HTTP.",
+      "steps": [
+        {
+          "action": "todo_create",
+          "description": "UI: add a todo",
+          "extra": {
+            "resource": "todos",
+            "values": {
+              "title": "Buy milk"
+            },
+            "store_ide_as": "milk_id"
+          }
+        },
+        {
+          "action": "http_request",
+          "description": "API: look the todo up",
+          "extra": {
+            "method": "GET",
+            "path": "/todos/{{milk_id}}"
+          }
+        },
+        {
+          "action": "http_assert_status",
+          "description": "API: the todo is there",
+          "extra": {
+            "expected": 200
+          }
+        }
+      ]
+    }
+  ]
+}

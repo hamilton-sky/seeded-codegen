@@ -1,0 +1,31 @@
+{
+  "name": "app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server/main.ts",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.web.json",
+    "db:generate": "drizzle-kit generate",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "drizzle-orm": "0.45.4",
+    "express": "5.3.0",
+    "panel-frame-ui": "file:vendor/panel-frame-ui-0.2.5-e7c7820.tgz",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "drizzle-kit": "0.31.11",
+    "typescript": "5.9.3",
+    "vite": "8.4.0"
+  }
+}

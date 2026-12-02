@@ -36,7 +36,7 @@ class Field:
     """One field of a resource and the control the form gives it."""
     name: str
     label: str
-    #: text | email | textarea | number | integer | boolean | ref
+    #: text | email | date | textarea | number | integer | boolean | ref | select
     kind: str
     locator: Locator
     immutable: bool = False
@@ -298,7 +298,10 @@ class FormPage(BasePage):
         return bool(await self._until(ready)) and await self._exists(self.Locators.SAVE.css)
 
     async def set_value(self, field: Field, value) -> bool:
-        """Puts a value into a field's control and reads it back: ticks a checkbox, chooses a parent, types text."""
+        """
+        Puts a value into a field's control and reads it back: ticks a checkbox, chooses a parent or
+        one of a select's options, types text (a date input takes YYYY-MM-DD, as fill() sets it).
+        """
         css = field.locator.css
         if field.kind == "boolean":
             want = bool(value)
@@ -310,6 +313,8 @@ class FormPage(BasePage):
             return await self._eval(f"document.querySelector({_js_str(css)}).checked") == want
         if field.kind == "ref" and field.choose:
             return await self._choose(field.locator, str(value), wait=True)
+        if field.kind == "select":
+            return await self._choose(field.locator, str(value))
         if not await self._interact(field.locator, "fill", value=str(value)):
             return False
         return await self._eval(f"document.querySelector({_js_str(css)})?.value ?? null") == str(value)

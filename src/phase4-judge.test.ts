@@ -142,8 +142,8 @@ console.log(pages.length * 2 + " screenshots");
 /** A folder shaped like a stepper checkout with its http domain, for STEPPER_DIR. */
 function fakeStepperDir(): string {
   const d = temp("p4-judge-stepperdir-");
-  mkdirSync(join(d, "stepper", "sites", "http"), { recursive: true });
-  writeFileSync(join(d, "stepper", "sites", "http", "register.py"), "# the stepper's http domain\n");
+  mkdirSync(join(d, "stepper", "domains", "http"), { recursive: true });
+  writeFileSync(join(d, "stepper", "domains", "http", "register.py"), "# the stepper's http domain\n");
   return d;
 }
 

@@ -1,7 +1,6 @@
 {
   "name": "contacts — add, look up, delete; email check; sorted, paged list",
   "description": "Written from targets/contacts/requests.md only. Name and email rules in the UI and over HTTP, an optional phone, look up and delete, and the list sorted by name without regard to case, in pages of 20 by default, never more than 100, with the total.",
-  "domain": "web",
   "steps": [
     {
       "action": "contacts_create",

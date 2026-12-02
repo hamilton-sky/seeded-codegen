@@ -3,16 +3,20 @@
 // then gates it in the app folder: npm install, drizzle-kit generate, strict tsc and the generated tests.
 // With --ui it also checks the name and the vendored panel-frame-ui tarball, renders the UI over the backend,
 // copies the tarball to <outDir>/vendor/, and the gate adds strict tsc for the web code and vite build.
+// A spec's `checks` need --ui: they are validated with the stepper (src/web/stepper-tools.ts) before anything is
+// written, one "- checks[<i>] ..." line per problem and exit 2, or exit 3 when the stepper cannot be run.
 // Before writing, regen.ts plans against the previous run's .codegen-manifest.json and .codegen-keep; a plan that
 // would lose a hand edit, or that cannot be made safely, prints one "- " line per path and exits 4, writing nothing.
 // If applying the plan stops halfway (a file changed after planning), it also exits 4, and the "- " line says how
 // many files were already written or deleted and that running the same command again finishes the generation.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { buildApiModel } from "../http/generate";
-import { type ApiSpec, validateHouseSpec } from "../http/spec";
+import { type ApiSpec, type Check, validateHouseSpec } from "../http/spec";
 import { renderWeb, uiNameErrors, uiSpecErrors } from "../web/render";
+import { type Issue, validateWorkflows } from "../web/stepper-tools";
 import { PFU_TARBALL_NAME, readPfuTarball, REPO_PFU_TARBALL } from "../web/vendor";
 import { renderBackend } from "./render";
 import { renderCustomStubs } from "./render-custom";
@@ -73,7 +77,7 @@ function shapeErrors(value: unknown): string[] {
 function render(spec: ApiSpec): Map<string, string> {
   const model = buildApiModel(spec);
   const files = renderBackend(model);
-  if (ui !== undefined) for (const [path, text] of renderWeb(model, ui)) files.set(path, text);
+  if (ui !== undefined) for (const [path, text] of renderWeb(model, ui, spec.checks)) files.set(path, text);
   return files;
 }
 
@@ -116,43 +120,107 @@ if (ui !== undefined) {
   tarball = read.bytes;
 }
 
-// Every generated path, the vendored tarball included, goes through the plan; drizzle/ (migrations), node_modules/
-// and anything else the plan does not name are left as they are. A custom file is the person's: its stub is
-// written only when the file does not exist yet, never over it.
-const generated = new Map<string, Content>(files);
-if (tarball !== undefined) generated.set(`vendor/${PFU_TARBALL_NAME}`, tarball);
-const plan = planRegen(outDir, generated, stubs, force);
-if (plan.refused.length) {
-  console.log(plan.refusals.map((r) => `- ${r.message}`).join("\n"));
-  process.exit(4);
+// A spec's checks are workflows in the app's stepper site, so they need --ui; before anything is written, the stepper
+// validates them with the app's own site installed (spec.md § Decisions, "When checks are validated"). A bad block or
+// param is a spec problem (exit 2, back to the model); a stepper that cannot be run is a gate failure (exit 3).
+const checks: Check[] = spec.checks ?? [];
+if (checks.length && ui === undefined) {
+  console.log("- checks: the spec has checks, which are written into the app's stepper site as workflows; build with --ui <name>, or leave checks out.");
+  process.exit(2);
 }
-try {
-  applyRegen(outDir, plan, generated, stubs);
-} catch (e) {
-  console.log(`- ${(e as Error).message}`);
-  process.exit(4);
-}
-for (const path of plan.stubs) console.log(`wrote stub: ${path}`);
-for (const path of plan.notes) console.log(`note: ${path} is left as it is: no resource declares hooks or actions for it any more, so nothing imports it`);
 
-/** Runs one gate step in the app folder; on failure prints GATE FAILED with the step's output and exits 3. */
-function gate(step: string, command: string, args: string[], env: NodeJS.ProcessEnv = process.env): void {
-  const r = spawnSync(command, args, { cwd: outDir, env, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
-  if (r.error || r.status !== 0) {
-    const why = r.error ? `${r.error.message}\n` : r.status === null ? `killed by ${r.signal}\n` : "";
-    console.error(`GATE FAILED (${step}):\n${why}${r.stdout ?? ""}${r.stderr ?? ""}`);
-    process.exit(3);
+/** A stepper issue as one line: `<path> <code>: <message>[; fix: <fix>][; see book <see>]`. */
+const issueLine = (e: Issue): string =>
+  `${e.path ? `${e.path} ` : ""}${e.code}: ${e.message}${e.fix ? `; fix: ${e.fix}` : ""}${e.see ? `; see book ${e.see}` : ""}`;
+
+/**
+ * One issue per problem: a misspelled param comes back as its unknown_param and, when the param it meant is required,
+ * as that param's missing_param too. The second follows from the first and is dropped.
+ */
+function oneLinePerProblem(errors: Issue[]): Issue[] {
+  const meant = new Set<string>();
+  for (const e of errors) {
+    if (e.code !== "unknown_param" || !Array.isArray(e.did_you_mean)) continue;
+    const prefix = e.path.slice(0, e.path.lastIndexOf(".") + 1);
+    for (const p of e.did_you_mean) if (typeof p === "string") meant.add(`${prefix}${p}`);
+  }
+  return errors.filter((e) => !(e.code === "missing_param" && meant.has(e.path)));
+}
+
+/** The rendered stepper site, written to a mkdtemp folder (removed after), validated with every check's workflow. */
+async function checkProblems(rendered: Map<string, string>, name: string): Promise<string[]> {
+  const dir = mkdtempSync(join(tmpdir(), "build-checks-"));
+  try {
+    for (const [path, text] of rendered) {
+      if (!path.startsWith("stepper-site/")) continue;
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    }
+    const workflows = checks.map((c) => join(dir, "stepper-site", "stepper", "sites", name, "workflows", `${name}_check_${c.name}.json`));
+    const { reports } = await validateWorkflows({ siteDir: join(dir, "stepper-site"), workflows });
+    return reports.flatMap((r, i) => oneLinePerProblem(r.errors).map((e) => `- checks[${i}] "${checks[i]!.name}": ${issueLine(e)}`));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 }
 
-gate("npm install", "npm", ["install", "--no-audit", "--no-fund"]);
-gate("drizzle-kit", "npm", ["run", "db:generate"]);
-gate("tsc", join(outDir, "node_modules", ".bin", "tsc"), ["-p", "tsconfig.json"]);
-if (ui !== undefined) {
-  gate("tsc (web)", join(outDir, "node_modules", ".bin", "tsc"), ["-p", "tsconfig.web.json"]);
-  gate("vite build", "npm", ["run", "build"]);
+function writeAndGate(): void {
+  // Every generated path, the vendored tarball included, goes through the plan; drizzle/ (migrations), node_modules/
+  // and anything else the plan does not name are left as they are. A custom file is the person's: its stub is
+  // written only when the file does not exist yet, never over it.
+  const generated = new Map<string, Content>(files);
+  if (tarball !== undefined) generated.set(`vendor/${PFU_TARBALL_NAME}`, tarball);
+  const plan = planRegen(outDir, generated, stubs, force);
+  if (plan.refused.length) {
+    console.log(plan.refusals.map((r) => `- ${r.message}`).join("\n"));
+    process.exit(4);
+  }
+  try {
+    applyRegen(outDir, plan, generated, stubs);
+  } catch (e) {
+    console.log(`- ${(e as Error).message}`);
+    process.exit(4);
+  }
+  for (const path of plan.stubs) console.log(`wrote stub: ${path}`);
+  for (const path of plan.notes) console.log(`note: ${path} is left as it is: no resource declares hooks or actions for it any more, so nothing imports it`);
+
+  /** Runs one gate step in the app folder; on failure prints GATE FAILED with the step's output and exits 3. */
+  function gate(step: string, command: string, args: string[], env: NodeJS.ProcessEnv = process.env): void {
+    const r = spawnSync(command, args, { cwd: outDir, env, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+    if (r.error || r.status !== 0) {
+      const why = r.error ? `${r.error.message}\n` : r.status === null ? `killed by ${r.signal}\n` : "";
+      console.error(`GATE FAILED (${step}):\n${why}${r.stdout ?? ""}${r.stderr ?? ""}`);
+      process.exit(3);
+    }
+  }
+
+  gate("npm install", "npm", ["install", "--no-audit", "--no-fund"]);
+  gate("drizzle-kit", "npm", ["run", "db:generate"]);
+  gate("tsc", join(outDir, "node_modules", ".bin", "tsc"), ["-p", "tsconfig.json"]);
+  if (ui !== undefined) {
+    gate("tsc (web)", join(outDir, "node_modules", ".bin", "tsc"), ["-p", "tsconfig.web.json"]);
+    gate("vite build", "npm", ["run", "build"]);
+  }
+  const { PGLITE_DATA_DIR: _dataDir, ...testEnv } = process.env; // the generated tests always use an in-memory database
+  gate("generated tests", process.execPath, ["--test", "test/**/*.test.ts"], testEnv);
+  if (ui !== undefined) console.log(`ok: ${resourceCount} resources, UI "${ui}" built, strict tsc clean (server and web), generated tests passed -> ${outDir}`);
+  else console.log(`ok: ${resourceCount} resources, strict tsc clean, generated tests passed -> ${outDir}`);
 }
-const { PGLITE_DATA_DIR: _dataDir, ...testEnv } = process.env; // the generated tests always use an in-memory database
-gate("generated tests", process.execPath, ["--test", "test/**/*.test.ts"], testEnv);
-if (ui !== undefined) console.log(`ok: ${resourceCount} resources, UI "${ui}" built, strict tsc clean (server and web), generated tests passed -> ${outDir}`);
-else console.log(`ok: ${resourceCount} resources, strict tsc clean, generated tests passed -> ${outDir}`);
+
+if (checks.length) {
+  checkProblems(files, ui!).then(
+    (problems) => {
+      if (problems.length) {
+        console.log(problems.join("\n"));
+        process.exit(2);
+      }
+      writeAndGate();
+    },
+    (e: unknown) => {
+      console.error(`GATE FAILED (stepper validate): ${e instanceof Error ? e.message : String(e)}`);
+      process.exit(3);
+    },
+  );
+} else {
+  writeAndGate();
+}

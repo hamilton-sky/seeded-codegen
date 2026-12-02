@@ -22,6 +22,20 @@ function handler(method: string, path: string, body: string[]): string[] {
   return [``, `  router.${method}(${q(path)}, async (req, res) => {`, ...body.map((l) => `    ${l}`), `  });`];
 }
 
+/**
+ * A hook route's body: `lines` (which read and write through `tx`) run in one transaction whose handle is the hooks'
+ * `ctx.db`, and `answer` is sent only once it has committed. With `returns`, the callback's value is `result`.
+ */
+function transaction(lines: string[], answer: string, returns = true): string[] {
+  return [
+    `${returns ? "const result = " : ""}await db.transaction(async (tx) => {`,
+    `  const ctx: HookContext = { db: tx };`,
+    ...lines.map((l) => `  ${l}`),
+    `});`,
+    answer,
+  ];
+}
+
 export function renderRouter(r: ModelResource, model: ApiModel): string {
   const T = r.name;
   const table = `schema.${tableConst(r.path)}`;
@@ -57,29 +71,38 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   if (needsLoad) {
     drizzle.add("eq");
     http.add("found");
-    body.push(`  const ${load} = async (id: string) => found((await db.select().from(${table}).where(${byId("id")}))[0], ${q(T)});`);
+    // A hook route loads through its transaction (a query on db inside it would wait for the transaction's own lock).
+    if (custom) hooks.add("type Tx");
+    const params = custom ? "id: string, q: Db | Tx = db" : "id: string";
+    body.push(`  const ${load} = async (${params}) => found((await ${custom ? "q" : "db"}.select().from(${table}).where(${byId("id")}))[0], ${q(T)});`);
   }
 
-  if (custom) {
+  if (r.hooks?.length) {
     hooks.add("type HookContext");
     if (hook("beforeUpdate")) hooks.add("type Change");
-    body.push(`  const ctx: HookContext = { db };`);
   }
 
   if (hook("beforeCreate") || hook("afterCreate")) {
     if (hook("afterCreate")) http.add("found");
     body.push(
-      ...handler("post", "/", [
-        `const body = validate(create${T}Schema, req.body);`,
-        ...(hook("beforeCreate")
-          ? [bind("beforeCreate", "(input: typeof body, ctx: HookContext) => Promise<typeof body>"), `const input = await beforeCreate(body, ctx);`]
-          : []),
-        `const [row] = await db.insert(${table}).values(${hook("beforeCreate") ? "input" : "body"}).returning();`,
-        ...(hook("afterCreate")
-          ? [bind("afterCreate", "(current: NonNullable<typeof row>, ctx: HookContext) => Promise<void>"), `await afterCreate(found(row, ${q(T)}), ctx);`]
-          : []),
-        `res.status(201).json(row);`,
-      ]),
+      ...handler(
+        "post",
+        "/",
+        transaction(
+          [
+            `const body = validate(create${T}Schema, req.body);`,
+            ...(hook("beforeCreate")
+              ? [bind("beforeCreate", "(input: typeof body, ctx: HookContext) => Promise<typeof body>"), `const input = await beforeCreate(body, ctx);`]
+              : []),
+            `const [row] = await tx.insert(${table}).values(${hook("beforeCreate") ? "input" : "body"}).returning();`,
+            ...(hook("afterCreate")
+              ? [bind("afterCreate", "(current: NonNullable<typeof row>, ctx: HookContext) => Promise<void>"), `await afterCreate(found(row, ${q(T)}), ctx);`]
+              : []),
+            `return row;`,
+          ],
+          `res.status(201).json(result);`,
+        ),
+      ),
     );
   } else {
     body.push(
@@ -127,10 +150,15 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       : [];
   const afterUpdate = (stored: string): string[] =>
     hook("afterUpdate") ? [bind("afterUpdate", "(current: typeof row, before: typeof row, ctx: HookContext) => Promise<void>"), `await afterUpdate(${stored}, row, ctx);`] : [];
-  /** afterUpdate, when declared, with the stored row and the row before; then the response. */
-  const answerUpdate = (stored: string): string[] =>
-    hook("afterUpdate") ? [`const stored = found(${stored}, ${q(T)});`, ...afterUpdate("stored"), `res.json(stored);`] : [`res.json(found(${stored}, ${q(T)}));`];
   const updateHooks = hook("beforeUpdate") || hook("afterUpdate");
+  /**
+   * afterUpdate, when declared, with the stored row and the row before; then the response, or with update hooks the
+   * transaction's value.
+   */
+  const answerUpdate = (stored: string): string[] =>
+    hook("afterUpdate")
+      ? [`const stored = found(${stored}, ${q(T)});`, ...afterUpdate("stored"), `return stored;`]
+      : [updateHooks ? `return found(${stored}, ${q(T)});` : `res.json(found(${stored}, ${q(T)}));`];
 
   if (ops.has("get")) body.push(...handler("get", "/:id", [`res.json(await ${load}(req.params.id));`]));
 
@@ -138,16 +166,17 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     // Optional fields left out are cleared; an immutable one keeps its value.
     const cleared = r.allFields.filter((f) => f.optional && !f.immutable).map((f) => `${f.name}: null`);
     const lines = updateHooks
-      ? [
-          `const row = await ${load}(req.params.id);`,
-          `const body = validate(replace${T}Schema, req.body);`,
-          ...beforeUpdate(`{ op: "replace", input: body }`, "typeof body"),
-          ...(cleared.length
-            ? []
-            : [`if (Object.keys(body).length === 0) {`, `  res.json(row);`, `  return;`, `}`]),
-          `const [replaced] = await db.update(${table}).set(${cleared.length ? `{ ${cleared.join(", ")}, ...body }` : "body"}).where(${byId("row.id")}).returning();`,
-          ...answerUpdate("replaced"),
-        ]
+      ? transaction(
+          [
+            `const row = await ${load}(req.params.id, tx);`,
+            `const body = validate(replace${T}Schema, req.body);`,
+            ...beforeUpdate(`{ op: "replace", input: body }`, "typeof body"),
+            ...(cleared.length ? [] : [`if (Object.keys(body).length === 0) {`, `  return row;`, `}`]),
+            `const [replaced] = await tx.update(${table}).set(${cleared.length ? `{ ${cleared.join(", ")}, ...body }` : "body"}).where(${byId("row.id")}).returning();`,
+            ...answerUpdate("replaced"),
+          ],
+          `res.json(result);`,
+        )
       : cleared.length
       ? [
           `await ${load}(req.params.id);`,
@@ -169,19 +198,17 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   }
 
   if (ops.has("update")) {
-    body.push(
-      ...handler("patch", "/:id", [
-        `const row = await ${load}(req.params.id);`,
-        `const body = validate(update${T}Schema, req.body);`,
-        ...beforeUpdate(`{ op: "update", input: body }`, "typeof body"),
-        `if (Object.keys(body).length === 0) {`,
-        `  res.json(row);`,
-        `  return;`,
-        `}`,
-        `const [updated] = await db.update(${table}).set(body).where(${byId("row.id")}).returning();`,
-        ...answerUpdate("updated"),
-      ]),
-    );
+    const lines = [
+      `const row = await ${load}(req.params.id${updateHooks ? ", tx" : ""});`,
+      `const body = validate(update${T}Schema, req.body);`,
+      ...beforeUpdate(`{ op: "update", input: body }`, "typeof body"),
+      `if (Object.keys(body).length === 0) {`,
+      ...(updateHooks ? [`  return row;`] : [`  res.json(row);`, `  return;`]),
+      `}`,
+      `const [updated] = await ${updateHooks ? "tx" : "db"}.update(${table}).set(body).where(${byId("row.id")}).returning();`,
+      ...answerUpdate("updated"),
+    ];
+    body.push(...handler("patch", "/:id", updateHooks ? transaction(lines, `res.json(result);`) : lines));
   }
 
   if (ops.has("delete")) {
@@ -189,23 +216,24 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     http.add("found");
     // Restrict children are checked before the delete, as v2 does: a child that also reaches this row through a
     // cascade ref would otherwise be deleted by the cascade, and Postgres would answer 204 instead of 409.
+    // With beforeDelete they run inside its transaction, through tx.
+    const inTx = hook("beforeDelete");
+    const d = inTx ? "tx" : "db";
     const guards = r.children
       .filter(({ ref }) => ref.onDelete === "restrict")
       .map(({ child, ref }) => {
         const c = model.resources.find((x) => x.name === child)!;
         const t = `schema.${tableConst(c.path)}`;
-        return `if ((await db.select({ id: ${t}.id }).from(${t}).where(eq(${t}.${ref.field}, req.params.id)).limit(1)).length > 0) throw new HttpError(409, ${q(`the row still has ${c.path}; delete them first`)});`;
+        return `if ((await ${d}.select({ id: ${t}.id }).from(${t}).where(eq(${t}.${ref.field}, req.params.id)).limit(1)).length > 0) throw new HttpError(409, ${q(`the row still has ${c.path}; delete them first`)});`;
       });
     if (guards.length) http.add("HttpError");
-    body.push(
-      ...handler("delete", "/:id", [
-        ...(hook("beforeDelete") ? [`const row = await ${load}(req.params.id);`] : []),
-        ...guards,
-        ...(hook("beforeDelete") ? [bind("beforeDelete", "(current: typeof row, ctx: HookContext) => Promise<void>"), `await beforeDelete(row, ctx);`] : []),
-        `found((await db.delete(${table}).where(${byId("req.params.id")}).returning({ id: ${col("id")} }))[0], ${q(T)});`,
-        `res.status(204).end();`,
-      ]),
-    );
+    const lines = [
+      ...(inTx ? [`const row = await ${load}(req.params.id, tx);`] : []),
+      ...guards,
+      ...(inTx ? [bind("beforeDelete", "(current: typeof row, ctx: HookContext) => Promise<void>"), `await beforeDelete(row, ctx);`] : []),
+      `found((await ${d}.delete(${table}).where(${byId("req.params.id")}).returning({ id: ${col("id")} }))[0], ${q(T)});`,
+    ];
+    body.push(...handler("delete", "/:id", inTx ? transaction(lines, `res.status(204).end();`, false) : [...lines, `res.status(204).end();`]));
   }
 
   for (const { child, ref } of nested) {
@@ -227,29 +255,34 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     http.add("HttpError").add("integerInput");
     const field = col(counter.field);
     const result = updateHooks ? "updated" : "row";
+    const loadCall = `${load}(req.params.id${updateHooks ? ", tx" : ""})`;
+    const lines = [
+      updateHooks ? `const row = await ${loadCall};` : `await ${loadCall};`,
+      `const delta = integerInput(req.body, ${q(counter.input)});`,
+      ...beforeUpdate(`{ op: "counter", action: ${q(counter.action)}, delta }`, "never"),
+      `const next = sql\`\${${field}} + \${delta}::numeric\`;`,
+      `const [${result}] = await ${updateHooks ? "tx" : "db"}`,
+      `  .update(${table})`,
+      `  .set({ ${counter.field}: sql\`(\${next})::integer\` })`,
+      `  .where(and(${byId("req.params.id")}, sql\`\${next} between ${floor} and ${ceiling}\`))`,
+      `  .returning();`,
+      `if (!${result}) {`,
+      `  await ${loadCall};`,
+      `  throw new HttpError(409, delta < 0 ? ${q(`${counter.field} cannot go below ${floor}`)} : ${q(`${counter.field} cannot go above ${ceiling}`)});`,
+      `}`,
+      ...afterUpdate(result),
+    ];
     body.push(
-      ...handler("post", `/:id/${counter.action}`, [
-        updateHooks ? `const row = await ${load}(req.params.id);` : `await ${load}(req.params.id);`,
-        `const delta = integerInput(req.body, ${q(counter.input)});`,
-        ...beforeUpdate(`{ op: "counter", action: ${q(counter.action)}, delta }`, "never"),
-        `const next = sql\`\${${field}} + \${delta}::numeric\`;`,
-        `const [${result}] = await db`,
-        `  .update(${table})`,
-        `  .set({ ${counter.field}: sql\`(\${next})::integer\` })`,
-        `  .where(and(${byId("req.params.id")}, sql\`\${next} between ${floor} and ${ceiling}\`))`,
-        `  .returning();`,
-        `if (!${result}) {`,
-        `  await ${load}(req.params.id);`,
-        `  throw new HttpError(409, delta < 0 ? ${q(`${counter.field} cannot go below ${floor}`)} : ${q(`${counter.field} cannot go above ${ceiling}`)});`,
-        `}`,
-        ...afterUpdate(result),
-        `res.json(${result});`,
-      ]),
+      ...handler(
+        "post",
+        `/:id/${counter.action}`,
+        updateHooks ? transaction([...lines, `return ${result};`], `res.json(result);`) : [...lines, `res.json(${result});`],
+      ),
     );
   }
 
   if (actions.length) hooks.add("actionRoute");
-  for (const a of actions) body.push(``, `  router.post(${q(`/:id/${a.name}`)}, actionRoute(${load}, custom.${actionExportName(a.name)}, ctx));`);
+  for (const a of actions) body.push(``, `  router.post(${q(`/:id/${a.name}`)}, actionRoute(${load}, custom.${actionExportName(a.name)}, db));`);
 
   const schemas = [`create${T}Schema`, ...(ops.has("replace") ? [`replace${T}Schema`] : []), ...(ops.has("update") ? [`update${T}Schema`] : [])];
   const sorted = (names: Set<string>): string => [...names].sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1)).join(", ");

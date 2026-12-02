@@ -90,7 +90,7 @@ What a value looks like wherever it is shown, in a table cell or on the detail p
 The page objects read an element's text with its whitespace collapsed and trimmed.
 
 Buttons carry these texts: **New**, **Apply**, **Next**, **Create**, **Save**, **Edit**, **Delete**. A counter
-button carries its action's label (`adjust` gives **Adjust**), and an action button its action's label.
+button carries its action's label (`score` gives **Score**), and an action button its action's label.
 
 ## The list page
 
@@ -154,6 +154,10 @@ and `aria-invalid` when given an `id` and an `error`, and its `Form` shows the f
 | a counter or an action | still on `/ui/<path>/<id>`, showing the row the server returned. |
 | a refused counter or action | still on `/ui/<path>/<id>`, the values unchanged, the message in `<path>-alert`. |
 
+Moving between pages stays in the page: use the router's navigation, or a link the app intercepts and hands
+to the router. Never a full page load such as `window.location.assign(...)` or `location.href = ...`. The
+page objects keep polling the page across a move, and a full page load destroys the page they are polling.
+
 ## The detail page
 
 - The row is a `<dl data-testid="<path>-detail">`: one `<dt>` per label, each followed directly by the
@@ -167,7 +171,7 @@ and `aria-invalid` when given an `id` and an `error`, and its `Form` shows the f
   render.
 - A counter action (one that changes a number by an amount the user types): a number input
   `<path>-counter-<action>-input`, labelled with the action's label and the input's label in lowercase
-  (`adjust` with the input `amount` gives `Adjust amount`), and the button
+  (`score` with the input `points` gives `Score points`), and the button
   `<path>-counter-<action>-button`. The button sends `POST /<path>/<id>/<action>` with the typed amount
   under the input's JSON name, and the page then shows the row the server returned.
 - An action that takes no input: the button `<path>-action-<action>`, reading the action's label. It sends
@@ -191,6 +195,23 @@ The screenshots are taken in a light and a dark theme. Before the page loads, th
 app in panel-frame-ui's `ThemeProvider` (it stores the theme under that key) and put
 `getThemeBootstrapScript({ type: "localStorage", key: "panel-frame-theme" })` inline in `index.html`'s
 `<head>`, so the stored theme applies before the first paint.
+
+panel-frame-ui ships light token values only: its custom properties (`--pf-*`) are set on `:root` with
+their light values, and nothing changes them for `data-theme="dark"`. The app supplies the dark values
+itself, in a stylesheet it imports, under `:root[data-theme="dark"]`, overriding the same custom
+properties: `--pf-background`, `--pf-surface`, `--pf-surface-raised`, `--pf-text`, `--pf-muted`,
+`--pf-border`, `--pf-accent`, `--pf-accent-contrast`, `--pf-danger`, `--pf-danger-surface`, `--pf-success`,
+`--pf-success-surface`, `--pf-warning`, `--pf-warning-surface` and `--pf-shadow`, with
+`color-scheme: dark`. Without them the dark screenshots show light colours.
+
+```css
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #111715;
+  --pf-text: #e4ebe8;
+  /* ...and a dark value for every other custom property above */
+}
+```
 
 ## An example
 

@@ -1,0 +1,169 @@
+/* Layout and controls. Colours come from panel-frame-ui's --pf-* custom properties, with light fallbacks. */
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: var(--pf-background, #f5f6f7);
+  color: var(--pf-text, #1d2328);
+}
+
+.shell {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.topbar {
+  padding: 0.5rem 0 1rem;
+  font-weight: 600;
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.page h1 {
+  font-size: 1.4rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--pf-surface, #ffffff);
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--pf-border, #d9dee2);
+}
+
+a {
+  color: var(--pf-accent, #2a64c8);
+}
+
+button {
+  font: inherit;
+  padding: 0.4rem 0.9rem;
+  border-radius: 6px;
+  border: 1px solid var(--pf-border, #c9d0d6);
+  background: var(--pf-accent, #2a64c8);
+  color: var(--pf-accent-contrast, #ffffff);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+input {
+  font: inherit;
+  padding: 0.4rem 0.5rem;
+  border-radius: 6px;
+  border: 1px solid var(--pf-border, #c9d0d6);
+  background: var(--pf-surface, #ffffff);
+  color: var(--pf-text, #1d2328);
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--pf-danger, #c62828);
+}
+
+.form,
+.detail,
+.counter {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 480px;
+  margin: 1rem 0;
+}
+
+.detail {
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1rem;
+  max-width: none;
+  background: var(--pf-surface, #ffffff);
+  padding: 1rem;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px var(--pf-shadow, rgba(0, 0, 0, 0.12));
+}
+
+.detail dt {
+  color: var(--pf-muted, #5d6870);
+}
+
+.counter {
+  grid-template-columns: max-content 8rem max-content;
+  align-items: center;
+  max-width: none;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.field-error {
+  color: var(--pf-danger, #c62828);
+  font-size: 0.9rem;
+}
+
+.label {
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.alert {
+  padding: 0.6rem 0.8rem;
+  border-radius: 6px;
+  margin: 0.75rem 0;
+  background: var(--pf-danger-surface, #fdecea);
+  color: var(--pf-danger, #8a1c1c);
+}
+
+.skeleton {
+  height: 2.5rem;
+  border-radius: 6px;
+  background: var(--pf-surface-raised, #e6eaee);
+}
+
+.empty {
+  color: var(--pf-muted, #5d6870);
+}
+
+.dialog {
+  background: var(--pf-surface-raised, #ffffff);
+  color: var(--pf-text, #1d2328);
+  border: 1px solid var(--pf-border, #c9d0d6);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px var(--pf-shadow, rgba(0, 0, 0, 0.2));
+}
+
+/* Dark theme: the app supplies the dark values, since panel-frame-ui ships only light ones. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #111715;
+  --pf-surface: #18201d;
+  --pf-surface-raised: #212b27;
+  --pf-text: #e4ebe8;
+  --pf-muted: #9aa8a2;
+  --pf-border: #35443e;
+  --pf-accent: #5fb8a0;
+  --pf-accent-contrast: #0c1210;
+  --pf-danger: #ff8a80;
+  --pf-danger-surface: #3a1d1d;
+  --pf-success: #7bd88f;
+  --pf-success-surface: #1d3324;
+  --pf-warning: #ffd166;
+  --pf-warning-surface: #3a3118;
+  --pf-shadow: rgba(0, 0, 0, 0.5);
+}

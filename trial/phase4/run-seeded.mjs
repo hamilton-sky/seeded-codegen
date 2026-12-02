@@ -5,14 +5,21 @@
 // <PHASE4_RUNS>/seeded/<target>/<model>/app/. Validator messages (exit 2) go back to the model in the same session.
 // When the spec declares hooks or actions, the model is shown each stub the generator wrote and returns the full
 // contents of those files only; the app is generated again, and a gate failure (exit 3) after that goes back to the
-// model too. One budget of 3 retries covers both. targets/<t>/custom/ is never copied in: the model writes its own.
+// model too, unless it is `GATE FAILED (stepper validate)`: that ends the run as gate_failed. One budget of 3 retries
+// covers both. targets/<t>/custom/ is never copied in: the model writes its own.
+// The custom-file prompts also show, read from the app each time, its hooks.ts, HttpError's export line of http.ts,
+// every module the stubs import and every src/db/<x>-schema.ts. Before the first call, the runner reads the stepper
+// book's chapters for spec `checks` (BOOK_CHAPTERS, a site rendered from src/fixtures/hooks.spec.json under the
+// target's name); a book it cannot read is a usage refusal. The checks are the app's own and never judge it.
 //
 // usage: node trial/phase4/run-seeded.mjs <target> <model>   (model: haiku | opus)
 // env:   PHASE4_BUILD_MINUTES (default 20): the generator, gate included, is killed with its process group after this.
+//        STEPPER_DIR, STEPPER_PYTHON: the stepper the book is read from (and the generator validates checks with).
 // exit:  0 when run.json was written (whatever its status), 2 usage or a refused PHASE4_RUNS, 1 otherwise.
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { basename, dirname, isAbsolute, join, normalize, resolve, sep } from "node:path";
+import { tmpdir } from "node:os";
+import { basename, dirname, isAbsolute, join, normalize, posix, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CALL_CAP, MODELS, lastLines, runClaude, spawnGroup } from "./claude.mjs";
 
@@ -38,7 +45,7 @@ const GATE_KEEP = 16_000;
 const GENERATOR_ENV = [
   "PATH", "HOME", "USER", "LANG", "LC_ALL", "TZ", "TERM", "TMPDIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy",
   "https_proxy", "no_proxy", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "npm_config_cache",
-  "npm_config_https_proxy", "npm_config_noproxy", "NODE_OPTIONS",
+  "npm_config_https_proxy", "npm_config_noproxy", "NODE_OPTIONS", "STEPPER_DIR", "STEPPER_PYTHON",
 ];
 const generatorEnv = () => Object.fromEntries(GENERATOR_ENV.filter((k) => process.env[k] !== undefined).map((k) => [k, process.env[k]]));
 
@@ -75,12 +82,17 @@ function wiredTargets() {
 
 /**
  * A deep copy of API_SPEC_JSON_SCHEMA whose resource object also allows `hooks` (array of HOOK_NAMES) and `actions`
- * (array of {name, label?}); validateHouseSpec checks the rest. src/http/spec.ts itself is not changed.
+ * (array of {name, label?}), whose field object also allows `format: "date"` and `values` (spec.md § Interfaces, the
+ * field options), and which allows `checks`; validateHouseSpec checks the rest. API_SPEC_JSON_SCHEMA itself is not
+ * changed.
  */
 function specSchema() {
   const mod = createRequire(import.meta.url)(join(REPO, "dist", "http", "spec.js"));
   const schema = JSON.parse(JSON.stringify(mod.API_SPEC_JSON_SCHEMA));
   const item = schema.properties.resources.items;
+  const field = item.properties.fields.items;
+  field.properties.format = { enum: ["email", "date"] };
+  field.properties.values = { type: "array", minItems: 1, maxItems: 50, items: { type: "string" } };
   item.properties.hooks = { type: "array", items: { enum: [...mod.HOOK_NAMES] } };
   item.properties.actions = {
     type: "array",
@@ -89,6 +101,29 @@ function specSchema() {
       additionalProperties: false,
       required: ["name"],
       properties: { name: { type: "string", pattern: "^[a-z][a-z0-9-]*$" }, label: { type: "string" } },
+    },
+  };
+  schema.properties.checks = {
+    type: "array",
+    items: {
+      type: "object",
+      additionalProperties: false,
+      required: ["name", "description", "steps"],
+      properties: {
+        name: { type: "string", pattern: "^[a-z][a-z0-9_]{0,40}$" },
+        description: { type: "string" },
+        steps: {
+          type: "array",
+          minItems: 1,
+          maxItems: 50,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["action", "description"],
+            properties: { action: { type: "string" }, description: { type: "string" }, extra: { type: "object" } },
+          },
+        },
+      },
     },
   };
   return schema;
@@ -123,8 +158,37 @@ function specTypes() {
   return src.slice(start, end).trim();
 }
 
-function specPrompt(target) {
+/** The stepper book's chapters the spec prompt shows for `checks` (spec.md Story 4), for a target. */
+const BOOK_CHAPTERS = (target) => ["rules", `site/${target}`, "block/http_request", "block/http_assert_status", "block/http_assert_json", "block/http_store"];
+
+/**
+ * BOOK_CHAPTERS, read with readBook() from a stepper site rendered from src/fixtures/hooks.spec.json under the target's
+ * name: the generic blocks' docs, never a reference spec. Any failure is a usage refusal, before any model call.
+ */
+async function readBookChapters(target) {
+  const req = createRequire(import.meta.url);
+  const fixture = join(REPO, "src", "fixtures", "hooks.spec.json");
+  const root = mkdtempSync(join(tmpdir(), "run-seeded-book-"));
+  try {
+    const { buildApiModel } = req(join(REPO, "dist", "http", "generate.js"));
+    const { renderWeb } = req(join(REPO, "dist", "web", "render.js"));
+    const { readBook } = req(join(REPO, "dist", "web", "stepper-tools.js"));
+    for (const [p, text] of renderWeb(buildApiModel(JSON.parse(readFileSync(fixture, "utf8"))), target)) {
+      if (!p.startsWith("stepper-site/")) continue;
+      mkdirSync(dirname(join(root, p)), { recursive: true });
+      writeFileSync(join(root, p), text);
+    }
+    return await readBook({ siteDir: join(root, "stepper-site"), chapters: BOOK_CHAPTERS(target) });
+  } catch (e) {
+    usage(`could not read the stepper book's chapters ${BOOK_CHAPTERS(target).join(", ")} (STEPPER_DIR ${process.env.STEPPER_DIR ?? "unset"}): ${e instanceof Error ? e.message : e}`);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function specPrompt(target, book) {
   const read = (...p) => readFileSync(join(REPO, ...p), "utf8").trim();
+  const chapters = book.map((c) => `### book ${c.chapter}\n\n${c.text.trim()}`).join("\n\n");
   return `You configure a code generator. You fill in one house-stack ApiSpec, and the generator writes the whole app from it: the Express + zod + drizzle server on PGlite with its migrations and tests, and the React + panel-frame-ui UI with its pages. You never write the app's code. The one exception: a resource that declares \`hooks\` or \`actions\` gets a file \`src/server/<name>.custom.ts\`. The generator writes a stub of it, and you are then asked for its full contents. You write nothing else.
 
 A rule the request asks for that the spec cannot express (its fields, refs, operations, filters and counters) belongs in a hook or an action, which you then write in that resource's custom file. Do not leave such a rule out.
@@ -144,6 +208,14 @@ ${read("trial", "phase4", "UI-CONTRACT.md")}
 
 ---
 
+Self-checks (optional)
+
+The spec may also carry \`checks\` (the \`Check\` type above): self-tests the app ships in its stepper site, each written as a stepper workflow \`${target}_check_<name>.json\`. A check's steps use the app's own UI blocks (\`${target}_create\`, \`${target}_open_list\` and the rest) and the http blocks; \`extra\` holds a block's params. The generator validates every check with the stepper before it writes anything, and a block or param the stepper does not know comes back to you with the generator's other messages. The checks are the app's own: they are never used to judge or score it, and leaving them out costs nothing. The book chapters below document those blocks. The site chapter was rendered from an example spec with one resource, \`items\`; your app's blocks have the same names and params, with your resources' paths.
+
+${chapters}
+
+---
+
 Fill in the ApiSpec for this request:
 
 ${read("targets", target, "requests.md")}
@@ -157,29 +229,53 @@ ${problems}
 Return the corrected ApiSpec, whole, as your structured output.`;
 
 /**
- * Where HttpError comes from, read from the generated app: a stub with hooks but no actions tells the model to throw
- * HttpError without importing it (src/backend/render-custom.ts), and a model left to guess imports a module that does
- * not exist. Empty when the app's src/server/http.ts does not export it.
+ * What the stubs build on, read from the generated app now (spec.md § Decisions, "What the custom-file prompt shows"),
+ * each under a heading with its path: src/server/hooks.ts, the HttpError export line of src/server/http.ts, every
+ * other app module a stub imports, then every src/db/<x>-schema.ts not shown yet. A file that is not there is left out.
  */
-function httpErrorHint(app) {
-  const file = join(app, "src", "server", "http.ts");
-  if (!existsSync(file) || !/^export class HttpError\b/m.test(readFileSync(file, "utf8"))) return "";
-  return `\n\nHttpError, which the stub's comments mention, is exported by the generated src/server/http.ts: \`import { HttpError } from "./http.ts";\` in a file under src/server/.`;
+function appContext(app, stubs) {
+  const read = (rel) => {
+    const file = resolve(app, rel);
+    if (!inside(file, app) || !existsSync(file)) return null;
+    try { return readFileSync(file, "utf8"); } catch { return null; }
+  };
+  const shown = [];
+  const seen = new Set(stubs.map((s) => s.path));
+  const show = (rel, heading, text) => {
+    seen.add(rel);
+    if (text !== null) shown.push(`### ${heading}\n\`\`\`ts\n${text.trimEnd()}\n\`\`\``);
+  };
+  show("src/server/hooks.ts", "src/server/hooks.ts", read("src/server/hooks.ts"));
+  const http = read("src/server/http.ts");
+  const line = http === null ? null : /^export class HttpError\b.*$/m.exec(http)?.[0] ?? null;
+  show("src/server/http.ts", "src/server/http.ts (its HttpError export line)", line);
+  for (const s of stubs) {
+    for (const m of s.text.matchAll(/^\s*import\b[^;]*?\bfrom\s+"(\.{1,2}\/[^"]+)"/gm)) {
+      const rel = posix.normalize(posix.join(posix.dirname(s.path), m[1]));
+      if (seen.has(rel) || rel.startsWith("../")) continue;
+      show(rel, rel, read(rel));
+    }
+  }
+  const db = join(app, "src", "db");
+  const schemas = existsSync(db) ? readdirSync(db).filter((f) => f.endsWith("-schema.ts")).sort() : [];
+  for (const f of schemas) if (!seen.has(`src/db/${f}`)) show(`src/db/${f}`, `src/db/${f}`, read(`src/db/${f}`));
+  if (!shown.length) return "";
+  return `\n\nWhat the stubs build on, as generated in this app:\n\n${shown.join("\n\n")}`;
 }
 
-function customPrompt(stubs, hint) {
+function customPrompt(stubs, context) {
   const shown = stubs.map((s) => `### ${s.path}\n\`\`\`ts\n${s.text.trimEnd()}\n\`\`\``).join("\n\n");
   return `The generator accepted the spec and wrote the app. For the hooks and actions the spec declares, it wrote ${stubs.length === 1 ? "this stub" : "these stubs"}:
 
-${shown}
+${shown}${context}
 
-Return the full contents of ${stubs.length === 1 ? "this file" : "each of these files"} as your structured output, \`{files: [{path, content}]}\`, with \`path\` exactly as above (${stubs.map((s) => s.path).join(", ")}). Implement every hook and action the stub declares so the request's rules hold, keeping its exports and signatures; the modules it imports are generated. Only these paths are written; any other is ignored.${hint}`;
+Return the full contents of ${stubs.length === 1 ? "this file" : "each of these files"} as your structured output, \`{files: [{path, content}]}\`, with \`path\` exactly as above (${stubs.map((s) => s.path).join(", ")}). Implement every hook and action the stub declares so the request's rules hold, keeping its exports and signatures; the modules it imports are generated. Only these paths are written; any other is ignored.`;
 }
 
-const gatePrompt = (output, stubs, hint) => `The app failed the generator's gate with your custom files:
+const gatePrompt = (output, stubs, context) => `The app failed the generator's gate with your custom files:
 ${output}
 
-Return the corrected full contents of the custom files as your structured output, \`{files: [{path, content}]}\`, with the paths ${stubs.map((s) => s.path).join(", ")}.${hint}`;
+Return the corrected full contents of the custom files as your structured output, \`{files: [{path, content}]}\`, with the paths ${stubs.map((s) => s.path).join(", ")}.${context}`;
 
 /** The generator's output for the model: from its GATE FAILED line, at most GATE_KEEP characters (head and tail). */
 function gateOutput(text) {
@@ -221,7 +317,7 @@ async function runCell(target, model) {
 
   const schema = JSON.stringify(specSchema());
   const files = JSON.stringify(FILES_SCHEMA);
-  const firstPrompt = specPrompt(target);
+  const firstPrompt = specPrompt(target, await readBookChapters(target));
   const modelId = MODELS[model];
   const cap = CALL_CAP.seeded[model];
 
@@ -283,7 +379,9 @@ async function runCell(target, model) {
   async function generate(specFile) {
     const r = await spawnGroup(process.execPath, [buildScript, specFile, app, "--ui", target], { cwd: cell, env: generatorEnv(), timeoutMs: buildLimit * 60_000 });
     const output = `${r.stdout}${r.stderr}`;
-    writeFileSync(join(cell, `build.${generations++}.log`), output);
+    const log = `build.${generations++}.log`;
+    writeFileSync(join(cell, log), output);
+    if (r.stdoutCut) notes.push(`the generator's stdout passed its limit and was cut to its tail (${log}); stub paths printed before the cut may be missing`);
     const stubs = r.stdout.split("\n").map((l) => /^wrote stub: (.+)$/.exec(l.trimEnd())?.[1]).filter(Boolean);
     const problems = output.split("\n").filter((l) => l.startsWith("- ")).join("\n");
     const how = r.timedOut ? `it passed ${buildLimit} minutes and was killed with its process group`
@@ -330,8 +428,7 @@ async function runCell(target, model) {
   // The custom files: the stubs to the model, its files written over them, the app generated again.
   if (!outcome && stubs.length) {
     run.custom = stubs.map((s) => ({ path: s.path, written: false }));
-    const hint = httpErrorHint(app);
-    prompt = customPrompt(stubs, hint);
+    prompt = customPrompt(stubs, appContext(app, stubs));
     for (;;) {
       const c = await call(prompt, files);
       if (c.done) { outcome = c.done; break; }
@@ -351,10 +448,12 @@ async function runCell(target, model) {
       const b = await generate(run.spec);
       if (b.timedOut) { outcome = end("gate_failed", failed(b)); break; }
       if (b.code === 0) break;
-      if (b.code === 3 && run.custom.some((e) => e.written)) {
+      // The stepper could not validate the checks this time (it passed the first generation): not the model's to fix.
+      const stepperDown = b.output.trimStart().startsWith("GATE FAILED (stepper validate)");
+      if (b.code === 3 && !stepperDown && run.custom.some((e) => e.written)) {
         if (run.retries >= MAX_RETRIES) { outcome = end("custom_failed", `the gate still failed after ${MAX_RETRIES} retries: ${failed(b)}`); break; }
         run.retries++;
-        prompt = gatePrompt(gateOutput(b.output), stubs, hint);
+        prompt = gatePrompt(gateOutput(b.output), stubs, appContext(app, stubs));
         continue;
       }
       outcome = end("gate_failed", failed(b));

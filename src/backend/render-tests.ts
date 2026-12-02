@@ -49,21 +49,36 @@ function sampleRange(f: ModelField, r: ModelResource): { lo: number; hi: number 
 
 /** Whether a unique field can hold two distinct values, so a test may create two rows of its resource. */
 function holdsTwo(f: ModelField, r: ModelResource): boolean {
+  if (f.values) return f.values.length >= 2;
   if (f.type !== "integer" && f.type !== "number") return true;
   const { lo, hi } = sampleRange(f, r);
   return f.type === "integer" ? hi - lo >= 1 : lo < hi;
 }
 
+/** The resource's `format: "date"` fields, in declaration order. */
+const dateFields = (r: ModelResource): ModelField[] => r.allFields.filter((f) => f.type === "string" && f.format === "date");
+
 /**
  * The expression of a field's sample value in `input<Name>()`, where `n` counts the calls for this resource since
  * the test began (every test starts on empty tables): strings and unique
  * values differ per call; numbers stay within min/max (and the counters' bounds); emails look like emails.
+ * Date field `i` of row `n` is 2030-01-01 plus `n × K + i` days (`K` date fields on the resource, in UTC), so a row's
+ * dates are in declaration order and two rows' dates never meet: hooks such as "end after start" and "no overlap"
+ * accept the sample rows. A `values` field takes its default, else its first value; a unique one cycles through them.
  * On a resource with hand-written hooks or actions, a non-unique boolean with a default is sampled at its default:
  * a flag such as `archived` is what the person's rules key on, and the sample rows must be the ordinary case.
  */
 function sampleValue(f: ModelField, r: ModelResource): string {
   switch (f.type) {
     case "string":
+      if (f.format === "date") {
+        const dates = dateFields(r);
+        return `new Date(Date.UTC(2030, 0, 1 + n * ${dates.length} + ${dates.indexOf(f)})).toISOString().slice(0, 10)`;
+      }
+      if (f.values) {
+        if (f.unique) return `[${f.values.map(q).join(", ")}][n % ${f.values.length}]`;
+        return q(typeof f.default === "string" ? f.default : f.values[0]!);
+      }
       return f.format === "email" ? "`user${n}@example.com`" : `\`${f.name}-\${n}\``;
     case "boolean":
       if (f.unique) return "n % 2 === 0";
@@ -78,6 +93,16 @@ function sampleValue(f: ModelField, r: ModelResource): string {
       return `${num(start)} + n`;
     }
   }
+}
+
+/** "a" or "an" before a field name. */
+const article = (name: string): string => (/^[aeiou]/i.test(name) ? "an" : "a");
+
+/** A string that is not one of `values`. */
+function outside(values: string[]): string {
+  let v = "not-one-of-them";
+  while (values.includes(v)) v += "-x";
+  return v;
 }
 
 function block(title: string, body: string[]): string[] {
@@ -177,6 +202,24 @@ function resourceTests(r: ModelResource): string[] {
   for (const f of r.allFields.filter((x) => x.required && x.type === "string"))
     out.push(
       ...block(`${T}: a blank ${f.name} is 400`, [`const b = await input${T}();`, `b.${f.name} = "   ";`, status(`call("POST", ${q(path)}, b)`, 400)]),
+    );
+  for (const f of dateFields(r))
+    out.push(
+      ...block(`${T}: ${article(f.name)} ${f.name} that is not a date is 400`, [
+        `const b = await input${T}();`,
+        `b.${f.name} = "not-a-date";`,
+        status(`call("POST", ${q(path)}, b)`, 400),
+        `b.${f.name} = "2031-02-30";`,
+        status(`call("POST", ${q(path)}, b)`, 400),
+      ]),
+    );
+  for (const f of r.allFields.filter((x) => x.type === "string" && x.values))
+    out.push(
+      ...block(`${T}: ${article(f.name)} ${f.name} outside its values is 400`, [
+        `const b = await input${T}();`,
+        `b.${f.name} = ${q(outside(f.values!))};`,
+        status(`call("POST", ${q(path)}, b)`, 400),
+      ]),
     );
   for (const f of r.allFields.filter((x) => x.unique))
     out.push(

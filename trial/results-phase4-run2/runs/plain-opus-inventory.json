@@ -1,0 +1,102 @@
+{
+  "cell": "plain-opus-inventory",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "inventory",
+  "status": "ok",
+  "reason": "all checks passed",
+  "infra": false,
+  "seconds": 285.7,
+  "judgeSeconds": 50,
+  "calls": 1,
+  "costUsd": 1.1467684,
+  "costEstimated": false,
+  "tokens": {
+    "input": 44,
+    "output": 26619,
+    "cacheRead": 802102,
+    "cacheCreation": 56724
+  },
+  "turns": 55,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-02T01:56:59.738Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 5,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 2,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "inventory_archive",
+        "passed": true,
+        "reason": ""
+      },
+      {
+        "workflow": "inventory_stock",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 12,
+    "expected": 12,
+    "files": [
+      "screenshots/plain-opus-inventory/items-list-light.png",
+      "screenshots/plain-opus-inventory/items-list-dark.png",
+      "screenshots/plain-opus-inventory/items-new-light.png",
+      "screenshots/plain-opus-inventory/items-new-dark.png",
+      "screenshots/plain-opus-inventory/items-new-invalid-light.png",
+      "screenshots/plain-opus-inventory/items-new-invalid-dark.png",
+      "screenshots/plain-opus-inventory/items-detail-light.png",
+      "screenshots/plain-opus-inventory/items-detail-dark.png",
+      "screenshots/plain-opus-inventory/items-edit-light.png",
+      "screenshots/plain-opus-inventory/items-edit-dark.png",
+      "screenshots/plain-opus-inventory/items-delete-light.png",
+      "screenshots/plain-opus-inventory/items-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": {
+    "handling": "plain",
+    "declared": {
+      "hooks": [],
+      "actions": []
+    },
+    "archivedField": false,
+    "customWritten": false,
+    "ruleWorkflowPassed": true,
+    "stoppedAt": null
+  }
+}

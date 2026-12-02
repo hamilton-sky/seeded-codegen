@@ -1,0 +1,114 @@
+{
+  "cell": "seeded-haiku-booking",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "booking",
+  "status": "ok",
+  "reason": "all checks passed",
+  "infra": false,
+  "seconds": 61.5,
+  "judgeSeconds": 27,
+  "calls": 4,
+  "costUsd": 0.03158345,
+  "costEstimated": false,
+  "tokens": {
+    "input": 8,
+    "output": 6365,
+    "cacheRead": 55851,
+    "cacheCreation": 42035
+  },
+  "turns": 8,
+  "retries": 2,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-02T02:06:49.243Z",
+  "spec": "/home/claude/trial-phase4-run2/seeded/booking/haiku/spec.1.json",
+  "custom": [
+    {
+      "path": "src/server/booking.custom.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 11,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "booking_overlaps",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 18,
+    "expected": 18,
+    "files": [
+      "screenshots/seeded-haiku-booking/rooms-list-light.png",
+      "screenshots/seeded-haiku-booking/rooms-list-dark.png",
+      "screenshots/seeded-haiku-booking/rooms-new-light.png",
+      "screenshots/seeded-haiku-booking/rooms-new-dark.png",
+      "screenshots/seeded-haiku-booking/rooms-new-invalid-light.png",
+      "screenshots/seeded-haiku-booking/rooms-new-invalid-dark.png",
+      "screenshots/seeded-haiku-booking/rooms-detail-light.png",
+      "screenshots/seeded-haiku-booking/rooms-detail-dark.png",
+      "screenshots/seeded-haiku-booking/rooms-delete-light.png",
+      "screenshots/seeded-haiku-booking/rooms-delete-dark.png",
+      "screenshots/seeded-haiku-booking/bookings-list-light.png",
+      "screenshots/seeded-haiku-booking/bookings-list-dark.png",
+      "screenshots/seeded-haiku-booking/bookings-new-light.png",
+      "screenshots/seeded-haiku-booking/bookings-new-dark.png",
+      "screenshots/seeded-haiku-booking/bookings-new-invalid-light.png",
+      "screenshots/seeded-haiku-booking/bookings-new-invalid-dark.png",
+      "screenshots/seeded-haiku-booking/bookings-detail-light.png",
+      "screenshots/seeded-haiku-booking/bookings-detail-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": {
+    "handling": "implemented",
+    "declared": {
+      "hooks": [
+        "beforeCreate"
+      ],
+      "actions": [
+        "cancel"
+      ]
+    },
+    "archivedField": false,
+    "customWritten": true,
+    "ruleWorkflowPassed": true,
+    "stoppedAt": null
+  }
+}

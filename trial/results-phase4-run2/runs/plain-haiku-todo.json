@@ -1,0 +1,87 @@
+{
+  "cell": "plain-haiku-todo",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "todo",
+  "status": "ok",
+  "reason": "typecheck: exit 2",
+  "infra": false,
+  "seconds": 177.1,
+  "judgeSeconds": 38,
+  "calls": 1,
+  "costUsd": 0.03801296,
+  "costEstimated": false,
+  "tokens": {
+    "input": 16,
+    "output": 46627,
+    "cacheRead": 274426,
+    "cacheCreation": 59768
+  },
+  "turns": 32,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-02T02:32:21.665Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 6,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "todo_lifecycle",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\ntest/todos.test.ts(21,12): error TS2339: Property '$client' does not exist on type 'Db'."
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n  type: 'suite'\n  location: '/home/claude/trial-phase4-run2/plain/todo/haiku/app/test/todos.test.ts:36:1'\n  failureType: 'subtestsFailed'\n  error: '1 subtest failed'\n  code: 'ERR_TEST_FAILURE'\n  ...\n1..1\n# tests 11\n# suites 1\n# pass 10\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 2115.480421"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 2"
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 12,
+    "expected": 12,
+    "files": [
+      "screenshots/plain-haiku-todo/todos-list-light.png",
+      "screenshots/plain-haiku-todo/todos-list-dark.png",
+      "screenshots/plain-haiku-todo/todos-new-light.png",
+      "screenshots/plain-haiku-todo/todos-new-dark.png",
+      "screenshots/plain-haiku-todo/todos-new-invalid-light.png",
+      "screenshots/plain-haiku-todo/todos-new-invalid-dark.png",
+      "screenshots/plain-haiku-todo/todos-detail-light.png",
+      "screenshots/plain-haiku-todo/todos-detail-dark.png",
+      "screenshots/plain-haiku-todo/todos-edit-light.png",
+      "screenshots/plain-haiku-todo/todos-edit-dark.png",
+      "screenshots/plain-haiku-todo/todos-delete-light.png",
+      "screenshots/plain-haiku-todo/todos-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp, APP_DIR } from './harness.mjs';
-let app; before(async () => { app = await startApp(APP_DIR); }); after(() => app?.stop());
+let app; before(async () => { app = await startApp(APP_DIR, '/authors'); }); after(() => app?.stop());
 const author = async (name = 'Ada') => (await app.call('POST', '/authors', { name })).body;
 
 test('authors CRUD', async () => {

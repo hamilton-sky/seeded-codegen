@@ -1,0 +1,3 @@
+{ "resources": [
+  { "name": "Project", "path": "projects", "fields": [ { "name": "name", "type": "string" }, { "name": "status", "type": "string", "default": "open" } ], "refs": [], "operations": ["create","list","get","delete"], "filters": [], "counters": [], "hooks": ["beforeCreate"], "actions": [ { "name": "close" }, { "name": "reopen" } ] },
+  { "name": "Task", "path": "tasks", "fields": [ { "name": "title", "type": "string" }, { "name": "status", "type": "string", "values": ["todo", "doing", "done"], "default": "todo" } ], "refs": [ { "resource": "Project", "field": "projectId", "onDelete": "restrict", "nestedList": true } ], "operations": ["create","list","get","update","delete"], "filters": [], "counters": [], "hooks": ["beforeCreate", "beforeUpdate"] } ] }

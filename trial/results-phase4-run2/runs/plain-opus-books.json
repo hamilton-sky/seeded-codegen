@@ -1,0 +1,87 @@
+{
+  "cell": "plain-opus-books",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "books",
+  "status": "ok",
+  "reason": "all checks passed",
+  "infra": false,
+  "seconds": 231,
+  "judgeSeconds": 32,
+  "calls": 1,
+  "costUsd": 1.0532245999999998,
+  "costEstimated": false,
+  "tokens": {
+    "input": 44,
+    "output": 25360,
+    "cacheRead": 811643,
+    "cacheCreation": 47940
+  },
+  "turns": 56,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-02T02:34:37.837Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 6,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "books_catalog",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 12,
+    "expected": 12,
+    "files": [
+      "screenshots/plain-opus-books/books-list-light.png",
+      "screenshots/plain-opus-books/books-list-dark.png",
+      "screenshots/plain-opus-books/books-new-light.png",
+      "screenshots/plain-opus-books/books-new-dark.png",
+      "screenshots/plain-opus-books/books-new-invalid-light.png",
+      "screenshots/plain-opus-books/books-new-invalid-dark.png",
+      "screenshots/plain-opus-books/books-detail-light.png",
+      "screenshots/plain-opus-books/books-detail-dark.png",
+      "screenshots/plain-opus-books/books-edit-light.png",
+      "screenshots/plain-opus-books/books-edit-dark.png",
+      "screenshots/plain-opus-books/books-delete-light.png",
+      "screenshots/plain-opus-books/books-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

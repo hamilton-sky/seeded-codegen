@@ -1,7 +1,6 @@
 {
   "name": "blog — authors and their posts, published filter, restricted delete",
   "description": "Written from targets/blog/requests.md only. Authors and posts in the UI, an author's posts on the author's page and over HTTP, the published filter, partial changes, and an author with posts that cannot be deleted until the posts are gone.",
-  "domain": "web",
   "steps": [
     {
       "action": "blog_create",

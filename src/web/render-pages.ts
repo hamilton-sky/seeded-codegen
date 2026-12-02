@@ -40,6 +40,8 @@ export function kind(f: ModelField): string {
   if (f.isRef) return "ref";
   switch (f.type) {
     case "string":
+      if (f.values) return "select";
+      if (f.format === "date") return "date";
       return f.format === "email" ? "email" : LONG_TEXT_NAMES.includes(f.name) ? "textarea" : "text";
     case "boolean":
       return "boolean";
@@ -63,6 +65,7 @@ function fieldLiteral(f: ModelField, model: ApiModel): string {
   if (f.default !== undefined) parts.push(`default: ${JSON.stringify(f.default)}`);
   if (f.immutable) parts.push(`immutable: true`);
   if (f.isRef) parts.push(`ref: ${q(model.resources.find((p) => p.name === f.isRef!.resource)!.path)}`);
+  if (f.values) parts.push(`options: [${f.values.map(q).join(", ")}]`);
   return `{ ${parts.join(", ")} }`;
 }
 

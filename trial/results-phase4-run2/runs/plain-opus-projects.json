@@ -1,0 +1,107 @@
+{
+  "cell": "plain-opus-projects",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "projects",
+  "status": "ok",
+  "reason": "all checks passed",
+  "infra": false,
+  "seconds": 315.9,
+  "judgeSeconds": 25,
+  "calls": 1,
+  "costUsd": 1.5393204000000003,
+  "costEstimated": false,
+  "tokens": {
+    "input": 52,
+    "output": 36358,
+    "cacheRead": 1163962,
+    "cacheCreation": 72395
+  },
+  "turns": 67,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-02T02:14:53.657Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 14,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "projects_workflow",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 22,
+    "expected": 22,
+    "files": [
+      "screenshots/plain-opus-projects/projects-list-light.png",
+      "screenshots/plain-opus-projects/projects-list-dark.png",
+      "screenshots/plain-opus-projects/projects-new-light.png",
+      "screenshots/plain-opus-projects/projects-new-dark.png",
+      "screenshots/plain-opus-projects/projects-new-invalid-light.png",
+      "screenshots/plain-opus-projects/projects-new-invalid-dark.png",
+      "screenshots/plain-opus-projects/projects-detail-light.png",
+      "screenshots/plain-opus-projects/projects-detail-dark.png",
+      "screenshots/plain-opus-projects/projects-delete-light.png",
+      "screenshots/plain-opus-projects/projects-delete-dark.png",
+      "screenshots/plain-opus-projects/tasks-list-light.png",
+      "screenshots/plain-opus-projects/tasks-list-dark.png",
+      "screenshots/plain-opus-projects/tasks-new-light.png",
+      "screenshots/plain-opus-projects/tasks-new-dark.png",
+      "screenshots/plain-opus-projects/tasks-new-invalid-light.png",
+      "screenshots/plain-opus-projects/tasks-new-invalid-dark.png",
+      "screenshots/plain-opus-projects/tasks-detail-light.png",
+      "screenshots/plain-opus-projects/tasks-detail-dark.png",
+      "screenshots/plain-opus-projects/tasks-edit-light.png",
+      "screenshots/plain-opus-projects/tasks-edit-dark.png",
+      "screenshots/plain-opus-projects/tasks-delete-light.png",
+      "screenshots/plain-opus-projects/tasks-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": {
+    "handling": "plain",
+    "declared": {
+      "hooks": [],
+      "actions": []
+    },
+    "archivedField": false,
+    "customWritten": false,
+    "ruleWorkflowPassed": true,
+    "stoppedAt": null
+  }
+}

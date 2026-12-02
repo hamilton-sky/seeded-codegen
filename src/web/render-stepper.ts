@@ -1,11 +1,13 @@
-// renderStepperSite(model, name): the stepper site a `--ui <name>` app ships under stepper-site/, laid out as the
+// renderStepperSite(model, name, checks): the stepper site a `--ui <name>` app ships under stepper-site/, laid out as the
 // stepper's docs/adding-your-app.md says: poms/<name>/ (config, base page, one POM module per resource) and
-// stepper/sites/<name>/ (register.py, one PageModule of generic actions, a smoke workflow). The parts that are the
+// stepper/sites/<name>/ (register.py, one PageModule of generic actions, a smoke workflow, and a workflow per spec
+// check, <name>_check_<check name>.json, written as the spec gives it). The parts that are the
 // same for every app are real Python files in src/web/stepper-site/, with the app's name filled in; the per-resource
 // POM modules and the smoke workflow are generated here.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiModel } from "../http/generate";
+import type { Check } from "../http/spec";
 import { kebab } from "../backend/names";
 import { displayField, editMethod, fieldLabel, kind, label } from "./render-pages";
 import { sampleBody, sampleValue } from "./samples";
@@ -201,11 +203,19 @@ function columns(r: ModelResource, omit?: string): ModelField[] {
   return short.length ? short : shown;
 }
 
-/** A value for an edit that differs from `current`: a string's next sample, a number one up, a boolean flipped. */
+/**
+ * A value for an edit that differs from `current`: a string's next sample, a number one up, a boolean flipped. Never
+ * a date or a `values` field: their next sample would not be a valid change (another row's dates, the same value).
+ */
 function editValue(r: ModelResource, current: Record<string, Value>): [ModelField, Value] | null {
   const editable = r.allFields.filter((f) => !f.immutable && !f.isRef);
-  const text = editable.find((f) => f.type === "string" && f.format !== "email") ?? editable.find((f) => f.type === "string");
-  if (text) return [text, sampleValue(text, 2)];
+  const strings = editable.filter((f) => f.type === "string" && f.format !== "date" && !f.values);
+  const text = strings.find((f) => f.format !== "email") ?? strings[0];
+  if (text) {
+    // The second sample is the field's default when it has one, which the row was created with: append to it then.
+    const v = sampleValue(text, 2, r);
+    return [text, v === current[text.name] ? `${String(v)} 2` : v];
+  }
   const num = editable.find((f) => (f.type === "integer" || f.type === "number") && (f.max === undefined || Number(current[f.name]) + 1 <= f.max));
   if (num) return [num, Number(current[num.name]) + 1];
   const bool = editable.find((f) => f.type === "boolean");
@@ -303,7 +313,7 @@ def register(registry, screenshots_dir=None) -> None:
 }
 
 /** Every file of the stepper site, keyed by its path in the app (under stepper-site/). */
-export function renderStepperSite(model: ApiModel, name: string): Map<string, string> {
+export function renderStepperSite(model: ApiModel, name: string, checks: Check[] = []): Map<string, string> {
   const poms = `stepper-site/poms/${name}`;
   const site = `stepper-site/stepper/sites/${name}`;
   const files = new Map<string, string>();
@@ -319,5 +329,10 @@ export function renderStepperSite(model: ApiModel, name: string): Map<string, st
   const modules = `{\n${model.resources.map((r) => `    ${py(r.path)}: ${py(pomModule(r))},`).join("\n")}\n}`;
   files.set(`${site}/pages/resource_actions.py`, template("resource_actions.py", name).replace("__RESOURCE_MODULES__", modules));
   files.set(`${site}/workflows/${name}_smoke.json`, renderSmokeWorkflow(model, name));
+  for (const c of checks) {
+    const path = `${site}/workflows/${name}_check_${c.name}.json`;
+    if (files.has(path)) throw new Error(`check "${c.name}" would overwrite ${path}`);
+    files.set(path, `${JSON.stringify({ name: `${name} — check: ${c.name}`, description: c.description, steps: c.steps }, null, 2)}\n`);
+  }
   return files;
 }

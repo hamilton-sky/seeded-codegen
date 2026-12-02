@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp, APP_DIR } from './harness.mjs';
-let app; before(async () => { app = await startApp(APP_DIR); }); after(() => app?.stop());
+let app; before(async () => { app = await startApp(APP_DIR, '/books'); }); after(() => app?.stop());
 const book = (o = {}) => ({ title: 'Dune', author: 'Herbert', isbn: String(Math.random()), price: 9.5, ...o });
 
 test('create returns 201', async () => {

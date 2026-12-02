@@ -1,0 +1,94 @@
+{
+  "resources": [
+    {
+      "name": "Todo",
+      "path": "todos",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "completed",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "replace",
+        "delete"
+      ],
+      "filters": [],
+      "counters": []
+    }
+  ],
+  "checks": [
+    {
+      "name": "create_and_get",
+      "description": "A todo created over HTTP can be looked up, and defaults to not completed",
+      "steps": [
+        {
+          "action": "http_request",
+          "description": "Create a todo",
+          "extra": {
+            "method": "POST",
+            "path": "/todos",
+            "json": {
+              "title": "milk"
+            }
+          }
+        },
+        {
+          "action": "http_assert_status",
+          "description": "Created",
+          "extra": {
+            "expected": 201
+          }
+        },
+        {
+          "action": "http_assert_json",
+          "description": "Not completed by default",
+          "extra": {
+            "path": "completed",
+            "equals": false
+          }
+        },
+        {
+          "action": "http_store",
+          "description": "Keep the new id",
+          "extra": {
+            "path": "id",
+            "store_as": "todo_id"
+          }
+        },
+        {
+          "action": "http_request",
+          "description": "Look it up",
+          "extra": {
+            "method": "GET",
+            "path": "/todos/{{todo_id}}"
+          }
+        },
+        {
+          "action": "http_assert_status",
+          "description": "Found",
+          "extra": {
+            "expected": 200
+          }
+        },
+        {
+          "action": "http_assert_json",
+          "description": "The title came back",
+          "extra": {
+            "path": "title",
+            "equals": "milk"
+          }
+        }
+      ]
+    }
+  ]
+}

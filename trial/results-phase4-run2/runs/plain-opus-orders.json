@@ -1,0 +1,113 @@
+{
+  "cell": "plain-opus-orders",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "orders",
+  "status": "ok",
+  "reason": "all checks passed",
+  "infra": false,
+  "seconds": 377.1,
+  "judgeSeconds": 39,
+  "calls": 1,
+  "costUsd": 1.6435956,
+  "costEstimated": false,
+  "tokens": {
+    "input": 58,
+    "output": 39152,
+    "cacheRead": 1368018,
+    "cacheCreation": 73340
+  },
+  "turns": 71,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-02T02:10:20.406Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 14,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "orders_stock",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 28,
+    "expected": 28,
+    "files": [
+      "screenshots/plain-opus-orders/products-list-light.png",
+      "screenshots/plain-opus-orders/products-list-dark.png",
+      "screenshots/plain-opus-orders/products-new-light.png",
+      "screenshots/plain-opus-orders/products-new-dark.png",
+      "screenshots/plain-opus-orders/products-new-invalid-light.png",
+      "screenshots/plain-opus-orders/products-new-invalid-dark.png",
+      "screenshots/plain-opus-orders/products-detail-light.png",
+      "screenshots/plain-opus-orders/products-detail-dark.png",
+      "screenshots/plain-opus-orders/products-edit-light.png",
+      "screenshots/plain-opus-orders/products-edit-dark.png",
+      "screenshots/plain-opus-orders/products-delete-light.png",
+      "screenshots/plain-opus-orders/products-delete-dark.png",
+      "screenshots/plain-opus-orders/orders-list-light.png",
+      "screenshots/plain-opus-orders/orders-list-dark.png",
+      "screenshots/plain-opus-orders/orders-new-light.png",
+      "screenshots/plain-opus-orders/orders-new-dark.png",
+      "screenshots/plain-opus-orders/orders-new-invalid-light.png",
+      "screenshots/plain-opus-orders/orders-new-invalid-dark.png",
+      "screenshots/plain-opus-orders/orders-detail-light.png",
+      "screenshots/plain-opus-orders/orders-detail-dark.png",
+      "screenshots/plain-opus-orders/order-lines-new-light.png",
+      "screenshots/plain-opus-orders/order-lines-new-dark.png",
+      "screenshots/plain-opus-orders/order-lines-new-invalid-light.png",
+      "screenshots/plain-opus-orders/order-lines-new-invalid-dark.png",
+      "screenshots/plain-opus-orders/order-lines-detail-light.png",
+      "screenshots/plain-opus-orders/order-lines-detail-dark.png",
+      "screenshots/plain-opus-orders/order-lines-delete-light.png",
+      "screenshots/plain-opus-orders/order-lines-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": {
+    "handling": "plain",
+    "declared": {
+      "hooks": [],
+      "actions": []
+    },
+    "archivedField": false,
+    "customWritten": false,
+    "ruleWorkflowPassed": true,
+    "stoppedAt": null
+  }
+}

@@ -1,7 +1,6 @@
 {
   "name": "inventory — an archived item's stock can no longer be adjusted",
   "description": "Written from targets/inventory/requests.md only. Add an item in the UI and adjust its stock, archive it, see that it says it is archived in the UI and over HTTP, then an adjustment in the UI and over HTTP is refused as a conflict and the quantity stays as it was.",
-  "domain": "web",
   "steps": [
     {
       "action": "inventory_create",
