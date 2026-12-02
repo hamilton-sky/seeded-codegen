@@ -106,7 +106,7 @@ def _render_rebuild(_context: AutogenContext, op: RebuildTable) -> list[str]:
     aside = q(f"_rebuild_{op.table_name}")
     columns = ", ".join(q(c) for c in op.columns)
     return [
-        f"# {op.table_name}: rebuilt as server/tables/ now defines it, its rows kept (generated columns worked out anew)",
+        f"# {op.table_name}: rebuilt from the statements below, its rows kept (generated columns worked out anew)",
         _execute(f"CREATE TABLE {aside} AS SELECT {columns} FROM {table}"),
         _execute(f"DROP TABLE {table}"),
         *(_execute(s) for s in op.statements),
