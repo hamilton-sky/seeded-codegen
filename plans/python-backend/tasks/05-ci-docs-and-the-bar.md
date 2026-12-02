@@ -199,3 +199,54 @@ these commands run)
   half-published. CI will see this as `GATE FAILED (npm install)` with `ETARGET` in the npm log. Re-run rather than
   debug.
 
+**Review fixes** (round 1; work for this round started at `5de3d0e0dfd9368905c0ea9d2ea02295791c3759`)
+
+- **NOT MET, CI green on the pull request.** This is met by CI on draft PR #19
+  (https://github.com/hamilton-sky/seeded-codegen/pull/19). Its head is `integ/python-backend`: this branch with
+  main merged in, and the Python README section moved into `docs/guide.md` § 9 because main's README rewrite
+  conflicted. The operator merges this commit into that branch and pushes it, and the push starts CI. The reviewer
+  reads the result on PR #19's checks page. I do not claim it is green: no run of this commit exists that I could
+  see from here.
+- **Minor 1, check names changed** (`accept:<x>` became `accept:<x> (typescript)` and `accept:<x> (python)`). No
+  code change. The new names come from the matrix, which the ticket asks for. If a branch-protection rule requires
+  the old names, someone with admin rights on the repository has to update it to the new names once PR #19 shows
+  them. I cannot see or change branch protection from here.
+- **Minor 2, `cache: pip` set twice in `accept-ui`'s Python leg.** Changed in `.github/workflows/ci.yml`. The 3.11
+  step now sets `cache: ${{ matrix.backend == 'typescript' && 'pip' || '' }}`, with a comment saying why. So the
+  Python leg caches `~/.cache/pip` once, in the 3.13 step keyed on `src/backend/python/render.ts`, and the
+  TypeScript leg caches it exactly as before. I kept the cache on the 3.13 step, not the 3.11 one, so the README's
+  CI paragraph stays true as written ("the Python legs ... cache pip keyed on `src/backend/python/render.ts`"),
+  and README.md, which conflicts with main, does not change. setup-python caches only when its `cache` input is
+  non-empty. I took that from its source, not from a run: no CI run exists yet. PR #19 will show it.
+- Proof this round, run fresh after the edit:
+  - `npm run build --silent && node --test "dist/**/*.test.js"` printed `# tests 735`, `# pass 735`, `# fail 0`,
+    exit 0.
+  - The ci.yml check printed `ci-runs-python`, exit 0.
+  - The python-runtime check printed `ci-runs-runtime-tests`, exit 0.
+  - `python3 -c "import yaml; yaml.safe_load(...)"` parsed ci.yml. It showed the 3.13 step with `cache: pip` and
+    the 3.11 step with the matrix expression.
+  - actionlint: not run this round. It is not on PATH here, and installing it into a scratch venv was refused by
+    this session's permissions.
+  - The long accept runs were not re-run. Only ci.yml changed, and no accept script reads ci.yml. The
+    operator said the round-1 runs (all six passing) stand.
+
+
+## Review findings (round 1, single review)
+
+SPEC
+- The commands.md Test command prints `# fail 0`: MET (conductor)
+- The three Python modes pass through their npm scripts (66 passed, 0 failed / 9 workflows passed, 0 failed / accept:regen: ok): MET (conductor)
+- The three TypeScript suites still pass: MET (conductor)
+- `ci.yml` runs each `:python` script and sets up Python 3.13: MET (conductor). Each of the three jobs is a matrix with a guarded `npm run accept:<x>:python` step, and each Python leg sets up 3.13 with the pinned setup-python SHA. The YAML parses.
+- `ci.yml` runs python-runtime's pytest in the Python leg of `accept-backend`, and it passes here with a generated app's venv: MET (conductor).
+- CI is green on the pull request, Python legs included: NOT MET. No pull request exists for feature/python-backend and the check runs for 8c0785c are `total_count 0`; ci.yml runs only on `pull_request`, pushes to main and `workflow_dispatch`, so nothing has run these legs yet. The branch also conflicts with main in README.md (main's PR #16 rewrote it), so a pull request needs main merged in first.
+- scope: OK.
+- test first: n/a (`Test first: no`)
+
+QUALITY
+Level 3, hostile-caller probe: matrix values static, CODEGEN_PYTHON from setup-python's output, pip cache scoped to the PR ref, token `contents: read` and no secrets, pytest with `-p no:cacheprovider` writes nothing. No way through. Docs match the code (pins, SQLite code table, PYTHON_FEATURES, CODEGEN_PYTHON default, custom-python targets, out/ paths, README anchor).
+
+1. minor .github/workflows/ci.yml: the check names changed from `accept:backend`, `accept:ui` and `accept:regen` to `... (typescript)` and `... (python)`. If a branch-protection rule requires the old names it can no longer be met; confirm when the PR opens.
+2. minor .github/workflows/ci.yml (accept-ui, python leg): both setup-python steps set `cache: pip` on the same `~/.cache/pip`, saving it twice under two keys. Drop `cache: pip` from one of the two.
+
+REVIEW: FAIL
