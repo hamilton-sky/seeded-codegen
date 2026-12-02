@@ -7,7 +7,7 @@ Test first: no
 Level: 3
 Acceptance: npm run build --silent && node --test plans/trial-run-2/acceptance/story_9_run_2_and_its_report.test.mjs
 Floor: allow config, empty-catch, suppress, skip (only `trial/results-phase4-run2/artifacts/`: the agents' apps kept verbatim as evidence; the user's answer, 2026-12-01 18:17 UTC, same as run 1)
-Touches: trial/results-phase4-run2/, trial/REPORT-phase4-run2.md, README.md, trial/phase4/run-seeded.mjs, trial/phase4/report.mjs, src/phase4-seeded.test.ts, src/phase4-driver.test.ts, src/web/stepper-tools.ts, src/web/stepper-tools.test.ts, trial/stepper.mjs, src/stepper-mjs.test.ts
+Touches: trial/results-phase4-run2/, trial/REPORT-phase4-run2.md, README.md, trial/phase4/run-seeded.mjs, trial/phase4/report.mjs, src/phase4-seeded.test.ts, src/phase4-driver.test.ts, src/web/stepper-tools.ts, src/web/stepper-tools.test.ts, trial/stepper.mjs, src/stepper-mjs.test.ts, src/web/samples.ts, src/web/pages.test.ts, src/render-golden.test.json
 
 This ticket builds spec.md § Story 9 and proves the bar (map.md). It spends the run's model budget:
 about $15 to $30 is expected, and the driver starts no new cell past $50 recorded (the user's decision,
@@ -43,6 +43,19 @@ no code: anything that would need a change to the harness stops the ticket (step
      and run folder aside (never delete), named `.harness-race-<date>`, so the driver runs that cell again, and say
      so in the Answer and the report's run notes with its recorded spend. Before restarting, check no driver is
      running and the stepper checkout's `git status --porcelain` is empty.
+0c. **A judge defect the complex targets found (plan repair, 2026-12-02 02:20 UTC).** The judge takes its screenshot
+   sample rows from the *reference* app's `ui-pages.json` (judge.mjs: screenshots over `<out>/reference`). For a
+   plain string field with a default, `sampleValue` (src/web/samples.ts) gives `<Label> <n>`, so the booking sample
+   posts `status: "Status 1"`. An agent app that is stricter than the reference (status limited to active and
+   cancelled, which requests.md describes) answers 400, and the judge records `screenshots 0/N` although acceptance,
+   workflows and fits all passed (seeded-haiku-booking, seeded-haiku-orders, seeded-opus-orders,
+   seeded-haiku-projects). The model is not at fault.
+   - Fix: `sampleValue` gives a string field's `default` when it has one and is not unique or a date or email
+     (a default is a value the spec itself accepts). A unit test shows it. Golden hashes may move only for a
+     `ui-pages.json` whose spec has such a default; say which in the Answer.
+   - Do it only once no driver is running (dist/ is rebuilt). Then `--rejudge` every cell whose screenshots
+     failed on `could not create the sample rows` (no model call), and say which in the Answer and the report's
+     run notes. A cell whose rows fail for another reason keeps its result.
 1. **Before spending.**
    - `node trial/phase4/run-plain.mjs --probe` prints `isolation: ok`, and
      `node trial/phase4/run-plain.mjs --smoke` prints `smoke: ok`.
