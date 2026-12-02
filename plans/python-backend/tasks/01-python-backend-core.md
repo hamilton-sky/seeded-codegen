@@ -1,7 +1,7 @@
 # Generate a FastAPI + Pydantic + SQLAlchemy + Alembic app with `--backend python`, and gate it
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: —
 Test first: yes
 Level: 3
@@ -272,3 +272,6 @@ ok 33 - no error body holds a stack trace, SQL or a driver message
 # skipped 0
 # todo 0
 # duration_ms 139153.366959
+
+**After the plan repair** (story 1's acceptance moved to ticket 03, where hooks arrive): no code changed. Story 2's
+acceptance file passes 17/17 (run by the builder, unchanged since).
