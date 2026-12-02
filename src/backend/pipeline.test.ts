@@ -26,12 +26,10 @@ const HELPDESK_PYTHON_LINE =
   "- The Python backend does not render auth, jobs, owner, permissions and webhooks yet (it renders aggregates, computed, readOnly, stateMachine and whileParent): build this spec with --backend typescript, or take those out of the spec.";
 const NOTE = (path: string) => `note: ${path} is left as it is: no resource declares hooks or actions for it any more, so nothing imports it`;
 
+const root = mkdtempSync(join(tmpdir(), "pipeline-test-"));
+process.on("exit", () => rmSync(root, { recursive: true, force: true }));
 /** A fresh folder, removed when the process exits. */
-function scratch(): string {
-  const dir = mkdtempSync(join(tmpdir(), "pipeline-test-"));
-  process.on("exit", () => rmSync(dir, { recursive: true, force: true }));
-  return dir;
-}
+const scratch = (): string => mkdtempSync(join(root, "case-"));
 const put = (dir: string, files: Record<string, string>): void => {
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -480,7 +478,7 @@ test("gate (Python): a schema change gets a new Alembic revision; another alembi
     return { status: 1, stdout: "", stderr: "New upgrade operations detected: [...]" };
   });
   assert.ok(changed.r.ok, JSON.stringify(changed.r));
-  assert.deepEqual(changed.calls.filter((c) => c.step === "alembic").map((c) => c.args.slice(3)), [["upgrade", "head"], ["check"], ["revision", "--autogenerate", "-m", "schema"], ["upgrade", "head"], ["check"]]);
+  assert.deepEqual(changed.calls.filter((c) => c.step === "alembic").map((c) => c.args.slice(2)), [["upgrade", "head"], ["check"], ["revision", "--autogenerate", "-m", "schema"], ["upgrade", "head"], ["check"]]);
   const broken = pythonGate(undefined, [], (step, _command, args) => (step === "alembic" && args.includes("check") ? { status: 255, stdout: "", stderr: "FAILED: no database\n" } : {}));
   assert.deepEqual(broken.r, fail(3, [], ["GATE FAILED (alembic):\nFAILED: no database\n"]));
   assert.equal(broken.calls.at(-1)!.args.at(-1), "check", "nothing runs after it");

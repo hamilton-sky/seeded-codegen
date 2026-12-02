@@ -56,6 +56,7 @@ CI is green on the PR.
 - (plan) The TypeScript target stays flat in `src/backend/` (`typescript-target.ts`); Python's is
   `src/backend/python/target.ts`; tests keep their import paths.
 - 01 — `trial/compare-generated.mjs` (103 cases, 187 trees, ~15 s; base = the later of the merge-bases with `main` and `origin/main`); model in `src/model/api-model.ts` (no `store`), names/constants/headers/assets in `src/shared/`; `generate.ts`, `backend/names.ts`, `business.ts`, `python/render-pydantic.ts` re-export for old callers.
+- 03 — `BackendTarget` + registry (`src/backend/target.ts`, `targets.ts`, `typescript-target.ts`, `python/target.ts`), `specFeatures` in `src/model/features.ts` checked by `capabilityErrors` in `validate`; `build.ts` is a thin CLI over `pipeline.ts` steps returning `Step<T>`; layout/regen take `targets = TARGETS`; Python's capability declaration is `PYTHON_CAPABILITIES` in `python/render.ts` (keeps the graph acyclic).
 
 ## Open questions
 

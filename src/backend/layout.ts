@@ -7,24 +7,21 @@
 // - custom: any *.custom.ts or *_custom.py (the person's code, written once as a stub and never overwritten);
 // - kept: listed in .codegen-keep (a file the person says is theirs);
 // - the manifest or .codegen-keep itself;
-// - tool output under an ignored folder or name: node_modules/, dist/, drizzle/ (drizzle-kit owns it), .git/,
-//   package-lock.json (npm writes it) and *.tsbuildinfo; for a Python app .venv/, migrations/versions/ (Alembic owns
-//   it), .mypy_cache/, .ruff_cache/, .pytest_cache/, and __pycache__/ and *.pyc at any depth.
-// Anything else is a stray file, and a manifest-listed file missing from disk is a problem too.
+// - tool output under an ignored folder or name (each backend target's `ignored`, the union of them all): for the
+//   TypeScript target node_modules/, dist/, drizzle/ (drizzle-kit owns it), .git/, package-lock.json (npm writes it)
+//   and *.tsbuildinfo; for the Python target .venv/, migrations/versions/ (Alembic owns it), .mypy_cache/,
+//   .ruff_cache/, .pytest_cache/, and __pycache__/ and *.pyc at any depth.
+// Anything else is a stray file, and a manifest-listed file missing from disk is a problem too. The rules come from
+// the targets passed in (default: the registry, targets.ts).
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { KEEP_FILE, MANIFEST_FILE, readKeep, readManifest } from "./regen";
+import type { BackendTarget } from "./target";
+import { TARGETS } from "./targets";
 
 export const MANIFEST = MANIFEST_FILE;
 export const KEEP = KEEP_FILE;
-
-/** Top-level folders tools write into; nothing under them is checked. */
-const IGNORED_DIRS = new Set(["node_modules", "dist", "drizzle", ".git", ".venv", ".mypy_cache", ".ruff_cache", ".pytest_cache"]);
-/** Folders below the top level that a tool owns: Alembic writes the revisions of a Python app. */
-const IGNORED_PATHS = new Set(["migrations/versions"]);
-/** Top-level files tools write. */
-const IGNORED_FILES = new Set(["package-lock.json"]);
 
 export type LayoutProblem =
   | { kind: "no-manifest" }
@@ -33,10 +30,15 @@ export type LayoutProblem =
   | { kind: "missing"; path: string }
   | { kind: "stray"; path: string };
 
-const isCustom = (path: string): boolean => path.endsWith(".custom.ts") || path.endsWith("_custom.py");
+/** The union of the targets' tool output, as sets. */
+function ignoredBy(targets: readonly BackendTarget[]) {
+  const union = (key: keyof BackendTarget["ignored"]): Set<string> => new Set(targets.flatMap((t) => t.ignored[key]));
+  return { dirs: union("dirs"), paths: union("paths"), files: union("files"), anyDepthDirs: union("anyDepthDirs"), suffixes: [...union("suffixes")] };
+}
 
-/** Every file under appDir as an app-relative path with `/` separators, skipping the ignored folders and files. */
-export function listAppFiles(appDir: string): string[] {
+/** Every file under appDir as an app-relative path with `/` separators, skipping the targets' tool output. */
+export function listAppFiles(appDir: string, targets: readonly BackendTarget[] = TARGETS): string[] {
+  const ignored = ignoredBy(targets);
   const out: string[] = [];
   const walk = (dir: string): void => {
     for (const name of readdirSync(dir).sort()) {
@@ -45,12 +47,12 @@ export function listAppFiles(appDir: string): string[] {
       const top = !rel.includes("/");
       const st = lstatSync(full);
       if (st.isDirectory()) {
-        if (top && IGNORED_DIRS.has(name)) continue;
-        if (IGNORED_PATHS.has(rel) || name === "__pycache__") continue;
+        if (top && ignored.dirs.has(name)) continue;
+        if (ignored.paths.has(rel) || ignored.anyDepthDirs.has(name)) continue;
         walk(full);
       } else {
-        if (top && IGNORED_FILES.has(name)) continue;
-        if (name.endsWith(".tsbuildinfo") || name.endsWith(".pyc")) continue;
+        if (top && ignored.files.has(name)) continue;
+        if (ignored.suffixes.some((s) => name.endsWith(s))) continue;
         out.push(rel);
       }
     }
@@ -62,7 +64,7 @@ export function listAppFiles(appDir: string): string[] {
 const sha256 = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
 
 /** All layout problems of the app folder, in a stable order. An empty list means the layout is clean. */
-export function checkLayout(appDir: string): LayoutProblem[] {
+export function checkLayout(appDir: string, targets: readonly BackendTarget[] = TARGETS): LayoutProblem[] {
   const manifest = readManifest(appDir);
   if ("error" in manifest) return [{ kind: "bad-manifest", why: manifest.error }];
   if (manifest.files === null) return [{ kind: "no-manifest" }];
@@ -71,7 +73,8 @@ export function checkLayout(appDir: string): LayoutProblem[] {
   const keep = kept.keep;
   const files = manifest.files;
   const problems: LayoutProblem[] = [];
-  const onDisk = new Set(listAppFiles(appDir));
+  const onDisk = new Set(listAppFiles(appDir, targets));
+  const isCustom = (path: string): boolean => targets.some((t) => t.isCustomFile(path));
   for (const path of onDisk) {
     if (path === MANIFEST || path === KEEP || isCustom(path) || keep.has(path)) continue;
     const want = files[path];
@@ -84,8 +87,11 @@ export function checkLayout(appDir: string): LayoutProblem[] {
   return problems;
 }
 
-/** One model-readable `- ` line per problem, saying what is wrong and the way on. */
-export function describe(problem: LayoutProblem): string {
+/**
+ * One model-readable `- ` line per problem, saying what is wrong and the way on. A stray file is told to become a
+ * custom file of the first target whose source extensions it has, else of the first target.
+ */
+export function describe(problem: LayoutProblem, targets: readonly BackendTarget[] = TARGETS): string {
   switch (problem.kind) {
     case "no-manifest":
       return `- ${MANIFEST} is missing: this folder was not written by the generator. Generate into it with build first.`;
@@ -96,7 +102,9 @@ export function describe(problem: LayoutProblem): string {
     case "missing":
       return `- ${problem.path} is a generated file and is missing. Generate again to restore it.`;
     case "stray": {
-      const custom = problem.path.endsWith(".py") ? "*_custom.py" : "*.custom.ts";
+      const owner = targets.find((t) => t.sourceExtensions.some((e) => problem.path.endsWith(e))) ?? targets[0];
+      if (owner === undefined) throw new Error(`describe: no backend target to name a custom-file pattern for the stray ${problem.path}`);
+      const custom = owner.customPattern;
       return `- ${problem.path} is not generated, not a ${custom} file and not in ${KEEP}. Remove it, rename it to ${custom}, or list it in ${KEEP}.`;
     }
   }

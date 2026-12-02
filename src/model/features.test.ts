@@ -2,7 +2,7 @@
 import { BUSINESS_FEATURES, SPEC_FEATURES, type SpecFeature, specFeatures } from "./features";
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { businessFeatures } from "../http/business";
 import { type ApiSpec, specShapeErrors, validateHouseSpec } from "../http/spec";
@@ -14,12 +14,7 @@ const repo = join(__dirname, "..", "..");
 function shippedSpecs(): string[] {
   const found: string[] = [];
   for (const t of readdirSync(join(repo, "targets")).sort()) {
-    const path = join(repo, "targets", t, "spec.json");
-    try {
-      if (statSync(path).isFile()) found.push(`targets/${t}/spec.json`);
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
-    }
+    if (existsSync(join(repo, "targets", t, "spec.json"))) found.push(`targets/${t}/spec.json`);
   }
   const walk = (rel: string): void => {
     for (const name of readdirSync(join(repo, rel)).sort()) {

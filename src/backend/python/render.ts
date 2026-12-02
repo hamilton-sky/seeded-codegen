@@ -7,14 +7,16 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import type { ApiModel } from "../../model/api-model";
-import { businessFeatures } from "../../http/business";
-import type { ApiSpec, Check } from "../../http/spec";
+import { type SpecFeature, specFeatures } from "../../model/features";
+import type { Check } from "../../http/spec";
 import { repoAsset } from "../../shared/assets";
 import { PY_BACKEND_HASH_HEADER } from "../../shared/headers";
 import type { UiOptions } from "../../web/kits";
 import { renderWeb } from "../../web/render";
 import { kebab } from "../names";
 import { declaresCustom } from "../render-custom";
+import { capabilityErrors } from "../target";
+import { TYPESCRIPT_TARGET } from "../typescript-target";
 import { renderDrizzle } from "../render-drizzle";
 import { renderZod } from "../render-zod";
 import { moduleName, tableVar } from "./names";
@@ -25,19 +27,26 @@ import { checkPythonNames, renderSqlAlchemy, renderTablesIndex } from "./render-
 
 /**
  * The business rules (src/http/business.ts businessFeatures) the Python backend renders. A spec that uses any other is
- * refused before anything is written (renderPythonBackend throws; build.ts prints it as a "- " line and exits 2), never
- * rendered with that part silently left out.
+ * refused before anything is rendered (the pipeline's validate, through capabilityErrors; renderPythonBackend throws
+ * the same message for a caller that skips it), never rendered with that part silently left out.
  */
 export const PYTHON_FEATURES: ReadonlySet<string> = new Set(["aggregates", "computed", "readOnly", "stateMachine", "whileParent"]);
 
-/** The business rules a spec (as its model) uses that the Python backend does not render, sorted. */
-export function unsupportedFeatures(model: ApiModel): string[] {
-  const spec = { resources: model.resources, auth: model.auth, jobs: model.jobs, webhooks: model.webhooks } as unknown as ApiSpec;
-  return businessFeatures(spec).filter((f) => !PYTHON_FEATURES.has(f));
-}
+/**
+ * What the Python backend declares to the capability check: its --backend id, its name, and every spec feature it
+ * renders (the business rules above, hooks, actions and the UI). python/target.ts is this plus the rest of the target;
+ * it is declared here because renderPythonBackend runs the same check.
+ */
+export const PYTHON_CAPABILITIES: { id: string; label: string; supports: ReadonlySet<SpecFeature> } = {
+  id: "python",
+  label: "Python",
+  supports: new Set<SpecFeature>([...(PYTHON_FEATURES as ReadonlySet<SpecFeature>), "hooks", "actions", "ui"]),
+};
 
-/** The words for a list: `a`, `a and b`, `a, b and c`. */
-const and = (xs: string[]): string => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+/** The spec features a model uses that the Python backend does not render, sorted. */
+export function unsupportedFeatures(model: ApiModel): string[] {
+  return specFeatures(model).filter((f) => !PYTHON_CAPABILITIES.supports.has(f));
+}
 
 /** The hand-written runtime, copied as is: python-runtime/ beside dist/ and src/. */
 const RUNTIME_DIR = repoAsset("python-runtime");
@@ -283,12 +292,8 @@ function packageUi(webPackage: string): object {
 export type PythonRenderOptions = { ui?: string; checks?: Check[]; uiOptions?: Partial<UiOptions> };
 
 export function renderPythonBackend(model: ApiModel, options: PythonRenderOptions = {}): Map<string, string> {
-  const unsupported = unsupportedFeatures(model);
-  if (unsupported.length)
-    throw new Error(
-      `The Python backend does not render ${and(unsupported)} yet (it renders ${and([...PYTHON_FEATURES].sort())}): ` +
-        `build this spec with --backend typescript, or take ${unsupported.length > 1 ? "those" : "that"} out of the spec.`,
-    );
+  const refused = capabilityErrors(model, PYTHON_CAPABILITIES, { ui: options.ui !== undefined }, [TYPESCRIPT_TARGET, PYTHON_CAPABILITIES]);
+  if (refused.length) throw new Error(refused.join(" "));
   checkPythonNames(model);
   const { ui } = options;
   const web = ui === undefined ? undefined : renderWeb(model, ui, options.checks, options.uiOptions);
