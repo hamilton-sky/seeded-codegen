@@ -2,7 +2,7 @@
 // with the server's own zod schema first and sends nothing when they fail; a 400 or 409 shows as the form error.
 // Copied as is into every --ui app (src/web/runtime/form-page.tsx).
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, Checkbox, DescriptionList, Form, PageHeader, SelectField, TextArea, TextField } from "panel-frame-ui";
+import { Button, Checkbox, DescriptionList, Form, PageHeader, SelectField, TextArea, TextField } from "../ui/index.tsx";
 import { errorText } from "./api.ts";
 import { homeUrl, type FieldConfig, type ResourceConfig } from "./config.ts";
 import { useRefOptions, type RefOptions } from "./data-table.tsx";
@@ -14,7 +14,7 @@ import { ErrorAlert, Loading } from "./states.tsx";
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ok"; values: FormValues };
 
 /**
- * One field's control: id and data-testid `<p>-field-<f>`, so panel-frame-ui puts its error at `#<p>-field-<f>-error`.
+ * One field's control: id and data-testid `<p>-field-<f>`, so the UI kit puts its error at `#<p>-field-<f>-error`.
  * A field that cannot be changed (immutable, on edit) is shown as labelled text with that id and testid instead.
  */
 function Control({

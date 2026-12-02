@@ -1,0 +1,46 @@
+/* Tailwind v4 with shadcn/ui's token names, every one read from the theme's --ui-* properties (theme.css), so a
+   theme recolors, reshapes and respaces the whole kit. Copied as is into a shadcn app (src/web/ui/styles.css). */
+@import "tailwindcss" source(none);
+@source "../";
+
+@theme inline {
+  --color-background: var(--ui-background);
+  --color-foreground: var(--ui-text);
+  --color-card: var(--ui-surface);
+  --color-card-foreground: var(--ui-text);
+  --color-popover: var(--ui-raised);
+  --color-muted: color-mix(in srgb, var(--ui-border) 45%, var(--ui-surface));
+  --color-muted-foreground: var(--ui-muted);
+  --color-border: var(--ui-border);
+  --color-input: var(--ui-border);
+  --color-ring: var(--ui-accent);
+  --color-primary: var(--ui-accent);
+  --color-primary-foreground: var(--ui-on-accent);
+  --color-destructive: var(--ui-danger);
+  --color-destructive-surface: var(--ui-danger-surface);
+  --color-success: var(--ui-success);
+  --color-success-surface: var(--ui-success-surface);
+  --color-warning: var(--ui-warning);
+  --color-warning-surface: var(--ui-warning-surface);
+  --radius-sm: var(--ui-radius-sm);
+  --radius-md: var(--ui-radius-md);
+  --radius-lg: var(--ui-radius-lg);
+  --font-sans: var(--ui-font);
+  --shadow-dialog: var(--ui-shadow);
+}
+
+/* Every spacing utility (p-4, gap-3, ...) is a multiple of --spacing: the theme's density scales them all. */
+:root {
+  --spacing: calc(0.25rem * var(--ui-density));
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border);
+  }
+  body {
+    font-family: var(--ui-font);
+  }
+}

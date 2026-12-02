@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Rebuilds panel-frame-ui-0.2.5-e7c7820.tgz from the pinned commit of a local panel-frame-ui clone.
+// Rebuilds panel-frame-ui-0.2.5-2bf131c.tgz from the pinned commit of a local panel-frame-ui clone.
 //
 //   node vendor/panel-frame-ui/pack.mjs           writes the tarball beside this script and prints its sha256
 //   node vendor/panel-frame-ui/pack.mjs --check   rebuilds into a temp folder; prints "tarball matches <sha256>"
 //                                                 when it equals the committed tarball and the pin in
 //                                                 src/web/vendor.ts, else exits 1
 //
-// PFU_DIR names the clone (default /home/claude/upstream-pfu). The clone is only read: `git archive` exports the
+// PFU_DIR names the clone (default /home/claude/hamilton-sky-panel-frame-ui). The clone is only read: `git archive` exports the
 // commit into a temp folder, which builds with the clone's node_modules through a symlink (nothing is installed
 // into the clone), then `npm pack --ignore-scripts` (the package's prepack needs pnpm) packs it.
 import { spawnSync } from "node:child_process";
@@ -16,11 +16,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const COMMIT = "e7c7820";
+const COMMIT = "2bf131c";
 const NAME = `panel-frame-ui-0.2.5-${COMMIT}.tgz`;
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "..", "..");
-const pfuDir = process.env.PFU_DIR ?? "/home/claude/upstream-pfu";
+const pfuDir = process.env.PFU_DIR ?? "/home/claude/hamilton-sky-panel-frame-ui";
 const args = process.argv.slice(2);
 const check = args[0] === "--check";
 if (args.length > 1 || (args.length === 1 && !check)) {

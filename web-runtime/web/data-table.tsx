@@ -1,8 +1,9 @@
-// A resource's rows in panel-frame-ui's Table: the columns come from the page config, booleans are Badges, refs
+// A resource's rows in the UI kit's Table: the columns come from the page config, booleans are Badges, refs
 // show the parent's display value, and the first column links to the row's detail page.
 // Copied as is into every --ui app (src/web/runtime/data-table.tsx).
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Badge, Table, type TableColumn } from "panel-frame-ui";
+import type { TableColumn } from "../ui/contract.ts";
+import { Badge, Table } from "../ui/index.tsx";
 import { displayOf, type FieldConfig, type ResourceConfig, type Row } from "./config.ts";
 import { Link } from "./navigation.tsx";
 import { routeUrl } from "./router.ts";
@@ -80,7 +81,7 @@ export function FieldValue({
 
 /**
  * The rows in a Table with the data-testid `<p>-table`; each row gets `<p>-row-<id>` and each boolean cell a Badge
- * `<p>-badge-<f>`. panel-frame-ui's Table takes no row props, so the row ids are set on its <tr>s after render.
+ * `<p>-badge-<f>`. the contract's Table takes no row props, so the row ids are set on its <tr>s after render.
  */
 export function DataTable({
   resource,
