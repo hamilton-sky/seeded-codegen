@@ -27,3 +27,7 @@ What the run left for later: minor findings of passing reviews, the findings a l
 - 5. minor trial/phase4/driver.mjs `VALIDATE_ENV`: a hand copy of judge.mjs's unexported CHILD_ENV, so the two can drift apart. Fix: export CHILD_ENV in a later ticket that may touch judge.mjs. (single review)
 - 6. minor trial/phase4/report.mjs `comparison()`: an arm-and-model row that ran no cells shows "0 / 0" for acceptance and workflows, while cost and time say "not run". Fix: use `orNotRun` for those columns too. (single review)
 - 7. minor plans/trial-run-2/map.md: the ticket 05 summary sits under "## Open questions", but it is not a question. Fix: move it to the map's notes or decisions section. (single review)
+
+## 06-room-booking-target (left for later)
+
+- 1. minor /home/claude/seeded-codegen/backend-runtime/optional/hooks.ts: a hook now runs while holding PGlite's only lock, so a slow hook (outside I/O, a long loop) stalls every query in the app, reads included, until it returns. This follows from the design the plan chose, and it is what closes the race. The `HookContext` comment could add one line: keep a hook short, and do no outside I/O in it. (single review)
