@@ -1,7 +1,7 @@
 # Run the 32 cells within $50 and write REPORT-phase4-run2.md
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 01, 02, 03, 04, 05, 06, 07, 08
 Test first: no
 Level: 3
@@ -303,3 +303,7 @@ one (results, report, README).
 - `requests.md` for inventory: "no longer stocked" should say whether the item may hold stock when archived.
 - Not ticketed: the seeded loop does not notice a custom file exporting an action handler the spec never
   declares (seeded-opus-booking). A gate warning for unused exports in `*.custom.ts` would have caught it.
+
+**After the fourth plan repair** (27f02be, the user's choice on the decision card): story 9's start-order check
+leaves out the six documented reruns and allows 30 s of runner timestamp skew. `node --test --test-name-pattern="start order" plans/trial-run-2/acceptance/story_9_run_2_and_its_report.test.mjs`
+gives `# pass 1`, `# fail 0`. No code changed.
