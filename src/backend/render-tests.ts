@@ -4,6 +4,7 @@
 import type { ApiModel } from "../http/generate";
 import { tableConst, tableSqlName } from "./names";
 import { declaresCustom } from "./render-custom";
+import { extraTables, jobTests, rulesHelpers, rulesImports, rulesTests } from "./render-tests-rules";
 
 type ModelResource = ApiModel["resources"][number];
 type ModelField = ModelResource["allFields"][number];
@@ -432,6 +433,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `import { openDb, type Db } from "../src/db/client.ts";`,
     `import * as schema from "../src/db/schema.ts";`,
     `import { createApp } from "../src/server/app.ts";`,
+    ...rulesImports(model),
     ``,
     `type Row = { id: string } & Record<string, unknown>;`,
     ``,
@@ -458,7 +460,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `// Every test starts on empty tables, so a unique field with few values (a boolean, a small integer range) never`,
     `// meets a row an earlier test left behind.`,
     `beforeEach(async () => {`,
-    `  await db.$client.exec(${q(`TRUNCATE ${model.resources.map((r) => `"${tableSqlName(r.path)}"`).join(", ")}`)});`,
+    `  await db.$client.exec(${q(`TRUNCATE ${[...model.resources.map((r) => `"${tableSqlName(r.path)}"`), ...extraTables(model).map((t) => `"${t}"`)].join(", ")}`)});`,
     `  seq.clear();`,
     `  parents.clear();`,
     `});`,
@@ -469,11 +471,27 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `  return n;`,
     `}`,
     ``,
-    `async function call(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {`,
-    `  const r = await fetch(base + path, { method, headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });`,
-    `  const text = await r.text();`,
-    `  return { status: r.status, body: text ? JSON.parse(text) : undefined };`,
-    `}`,
+    ...(model.auth
+      ? [
+          `/** Calls as the test's user for that operation (see userFor). */`,
+          `async function call(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {`,
+          `  return callAs(userFor(method, path), method, path, body);`,
+          `}`,
+          ``,
+          `/** Calls with exactly these user headers ({} for nobody). */`,
+          `async function callAs(user: Record<string, string>, method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {`,
+          `  const r = await fetch(base + path, { method, headers: body === undefined ? user : { ...user, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });`,
+          `  const text = await r.text();`,
+          `  return { status: r.status, body: text ? JSON.parse(text) : undefined };`,
+          `}`,
+        ]
+      : [
+          `async function call(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {`,
+          `  const r = await fetch(base + path, { method, headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });`,
+          `  const text = await r.text();`,
+          `  return { status: r.status, body: text ? JSON.parse(text) : undefined };`,
+          `}`,
+        ]),
     ``,
     `/** POSTs a body that must be created: 201 with a string id. */`,
     `async function post(path: string, body: Record<string, unknown>): Promise<Row> {`,
@@ -484,6 +502,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `  return row;`,
     `}`,
     ...model.resources.flatMap((r) => helpers(r, model)),
+    ...rulesHelpers(model),
     ``,
     ...rootTests(options.ui === true),
     ``,
@@ -504,7 +523,8 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `test("every table exists and starts empty", async () => {`,
     ...model.resources.map((r) => `  assert.deepEqual(await db.select().from(schema.${tableConst(r.path)}), []);`),
     `});`,
-    ...model.resources.flatMap((r) => [...resourceTests(r), ...refTests(r, model), ...counterTests(r)]),
+    ...model.resources.flatMap((r) => [...resourceTests(r), ...refTests(r, model), ...counterTests(r), ...rulesTests(r, model)]),
+    ...jobTests(model),
   ];
   return `${out.join("\n")}\n`;
 }

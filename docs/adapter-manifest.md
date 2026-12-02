@@ -52,7 +52,9 @@ by zod, as in v2.
 
 The panel-frame-ui pieces come from the "Spec concept | Component" table in
 [PLAN-house-stack.md](PLAN-house-stack.md). Generated apps use our copy,
-`hamilton-sky/hamilton-sky-panel-frame-ui`.
+`hamilton-sky/hamilton-sky-panel-frame-ui`. The column names panel-frame-ui because it is the default kit: the pages
+render through the UI component contract (`web-ui/contract.ts`), and the shadcn and MUI kits draw the same pieces.
+The spec's `ui` picks the kit, theme and motion level; see [ui-kits.md](ui-kits.md).
 
 ## Pinned versions
 
@@ -70,7 +72,11 @@ Every generated app pins these exact versions in its `package.json`.
 | `@types/express` | 5.0.6 | devDependency |
 | `react` | 19.3.1 | dependency (with `--ui`) |
 | `react-dom` | 19.3.1 | dependency (with `--ui`) |
-| `panel-frame-ui` | 0.2.5 from commit `e7c7820`, `file:vendor/panel-frame-ui-0.2.5-e7c7820.tgz` (sha256 pinned in `src/web/vendor.ts`) | dependency (with `--ui`) |
+| `panel-frame-ui` | 0.2.5 from commit `2bf131c`, `file:vendor/panel-frame-ui-0.2.5-2bf131c.tgz` (sha256 pinned in `src/web/vendor.ts`) | dependency (with `--ui`, kit `panel-frame-ui`) |
+| `motion` | 12.43.0 | dependency (with `--ui` and kit `shadcn` or `mui`; panel-frame-ui brings its own) |
+| `tailwindcss`, `@tailwindcss/vite` | 4.3.5 | devDependency (kit `shadcn`) |
+| `class-variance-authority` / `clsx` / `tailwind-merge` | 0.7.1 / 2.1.1 / 3.7.0 | dependency (kit `shadcn`) |
+| `@mui/material` / `@emotion/react` / `@emotion/styled` | 9.5.0 / 11.14.0 / 11.14.1 | dependency (kit `mui`) |
 | `vite` | 8.4.0 | devDependency (with `--ui`) |
 | `@vitejs/plugin-react` | 6.3.0 | devDependency (with `--ui`) |
 | `@types/react` | 19.3.3 | devDependency (with `--ui`) |
@@ -126,10 +132,10 @@ With `--ui <name>` the app also has (web runtime files are copied as they are fr
 ```
 tsconfig.web.json   strict, jsx react-jsx, bundler resolution, DOM + node types, include src/web
 vite.config.ts      root src/web, base /ui/, outDir dist/web; inlines the theme bootstrap in <head>
-vendor/panel-frame-ui-0.2.5-e7c7820.tgz   the vendored panel-frame-ui tarball
+vendor/panel-frame-ui-0.2.5-2bf131c.tgz   the vendored panel-frame-ui tarball (panel-frame-ui kit only)
 ui-pages.json       every page URL pattern per resource and one valid sample body each (generated)
 src/server/web.ts   serves dist/web at /ui, index.html for client routes                (runtime)
-src/web/index.html, src/web/main.tsx   the shell: DashboardShell, nav links, theme       (generated)
+src/web/index.html, src/web/main.tsx   the shell: the kit's Shell, nav links, ModeControl   (generated)
 src/web/routes.tsx  RESOURCES: every page config, parents first                           (generated)
 src/web/<n>.tsx     one resource's page config and its typed API calls                   (generated)
 src/web/runtime/router.ts, navigation.tsx   the four URL shapes under /ui, pushState     (runtime)
@@ -137,7 +143,11 @@ src/web/runtime/api.ts      fetch JSON, ApiError, resourceApi()                 
 src/web/runtime/config.ts   ResourceConfig, displayOf(), homeUrl()                        (runtime)
 src/web/runtime/form.ts     coerce(), initialValues(), formBody(), fieldErrors()          (runtime)
 src/web/runtime/list-page.tsx, form-page.tsx, detail-page.tsx, data-table.tsx, states.tsx, pages.tsx  (runtime)
-test/ui-components.test.ts  renders every panel-frame-ui component the pages use        (generated)
+src/web/ui/contract.ts      the UI component contract every kit implements                (web-ui/, copied)
+src/web/ui/index.tsx, ...   the spec's kit: its adapter and CSS (web-ui/<kit>/), plus web-ui/shared/ files it uses
+src/web/ui/theme.ts, theme.css   the spec's theme as tokens and --ui-* properties, and the motion level (generated)
+dist/ui-ssr/index.js        the kit built for the server by test/ui-components.test.ts
+test/ui-components.test.ts  renders every contract component of the kit and checks its DOM (generated)
 test/web-serve.test.ts, web-router.test.ts, web-api.test.ts, web-form.test.ts            (runtime)
 ```
 

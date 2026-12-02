@@ -1,5 +1,6 @@
 // Renders src/db/<kebab>-schema.ts (one drizzle pgTable per resource) and src/db/schema.ts (re-exports them all).
 import type { ApiModel } from "../http/generate";
+import { formulaSql } from "../http/business";
 import { kebab, snake, tableConst, tableSqlName } from "./names";
 
 type ModelResource = ApiModel["resources"][number];
@@ -30,13 +31,16 @@ function checkNames(model: ApiModel): void {
     const other = consts.get(c);
     if (other) throw new Error(`${r.name}: path "${r.path}" gives the table name "${c}", the same as ${other}; choose another path.`);
     consts.set(c, r.name);
-    for (const f of r.allFields)
+    for (const f of [...r.allFields, ...r.serverFields])
       if (f.name === "id" || f.name === "createdAt") throw new Error(`${r.name}.${f.name} is generated; rename the field or ref that uses it.`);
   }
 }
 
 function column(f: ModelField, model: ApiModel): string {
   let s = `${COLUMN_TYPE[f.type]}(${JSON.stringify(snake(f.name))})`;
+  // A computed field: Postgres works it out from the row's other columns and stores it (GENERATED ALWAYS AS ... STORED).
+  if (f.formula) return `${s}.generatedAlwaysAs(sql\`${formulaSql(f.formula, (name) => `"${snake(name)}"`)}\`)`;
+  if (f.server === "owner") return `${s}.notNull()`;
   if (f.isRef) {
     const parent = model.resources.find((p) => p.name === f.isRef!.resource)!;
     return `${s}.notNull().references(() => ${tableConst(parent.path)}.id, { onDelete: ${JSON.stringify(f.isRef.onDelete)} })`;
@@ -52,17 +56,19 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
   const table = tableConst(r.path);
   const sqlName = tableSqlName(r.path);
   const checks: string[] = [];
-  for (const f of r.allFields) {
+  const columns = [...r.allFields, ...r.serverFields];
+  for (const f of columns) {
     const col = snake(f.name);
     if (f.min !== undefined) checks.push(`check(${JSON.stringify(`${sqlName}_${col}_min`)}, sql\`\${t.${f.name}} >= ${f.min}\`)`);
     if (f.max !== undefined) checks.push(`check(${JSON.stringify(`${sqlName}_${col}_max`)}, sql\`\${t.${f.name}} <= ${f.max}\`)`);
   }
-  const types = [...new Set(r.allFields.map((f) => COLUMN_TYPE[f.type]))].sort();
+  const types = [...new Set(columns.map((f) => COLUMN_TYPE[f.type]))].sort();
+  const needsSql = checks.length > 0 || columns.some((f) => f.formula);
   const parents = [...new Set(r.allFields.filter((f) => f.isRef).map((f) => f.isRef!.resource))].map((name) => model.resources.find((p) => p.name === name)!);
 
   const out: string[] = [HEADER];
   out.push(`import { ${["pgTable", ...types, ...(checks.length ? ["check"] : [])].join(", ")} } from "drizzle-orm/pg-core";`);
-  if (checks.length) out.push(`import { sql } from "drizzle-orm";`);
+  if (needsSql) out.push(`import { sql } from "drizzle-orm";`);
   out.push(`import { id, createdAt } from "./columns.ts";`);
   for (const p of parents) out.push(`import { ${tableConst(p.path)} } from "./${kebab(p.name)}-schema.ts";`);
   out.push(
@@ -72,7 +78,7 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
     `  {`,
     `    id: id(),`,
     `    createdAt: createdAt(),`,
-    ...r.allFields.map((f) => `    ${f.name}: ${column(f, model)},`),
+    ...columns.map((f) => `    ${f.name}: ${column(f, model)},`),
     `  },`,
   );
   if (checks.length) out.push(`  (t) => [`, ...checks.map((c) => `    ${c},`), `  ],`);
@@ -83,5 +89,6 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
 /** src/db/schema.ts: every table file, in model order (parents before children). */
 export function renderSchemaIndex(model: ApiModel): string {
   checkNames(model);
-  return `${[HEADER, ...model.resources.map((r) => `export * from "./${kebab(r.name)}-schema.ts";`)].join("\n")}\n`;
+  const outbox = model.webhooks.length ? [`export * from "./webhook-outbox-schema.ts";`] : [];
+  return `${[HEADER, ...model.resources.map((r) => `export * from "./${kebab(r.name)}-schema.ts";`), ...outbox].join("\n")}\n`;
 }

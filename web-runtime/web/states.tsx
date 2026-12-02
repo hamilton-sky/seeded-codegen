@@ -1,6 +1,6 @@
 // The states every page shares: loading (Skeletons in an aria-busy block) and a refused or failed request (Alert).
 // Copied as is into every --ui app (src/web/runtime/states.tsx).
-import { Alert, Skeleton } from "panel-frame-ui";
+import { Alert, Skeleton } from "../ui/index.tsx";
 
 /** `<p>-loading`: shown while a page's request is pending, in place of what it will show. */
 export function Loading({ path }: { path: string }) {

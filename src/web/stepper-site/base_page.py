@@ -38,7 +38,8 @@ class Field:
     label: str
     #: text | email | date | textarea | number | integer | boolean | ref | select
     kind: str
-    locator: Locator
+    #: None for a field only shown (set by the server): it has no control.
+    locator: Locator | None
     immutable: bool = False
     #: For a ref: the parent's path, and whether the parent has a list to choose from.
     ref: str | None = None
@@ -62,6 +63,9 @@ class Action:
     #: The button's text.
     label: str
     button: Locator
+    #: For a state-machine transition: the label of the state field, and the states the button is enabled in.
+    state_label: str | None = None
+    from_states: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -79,6 +83,8 @@ class Resource:
     paginated: bool
     counters: tuple
     actions: tuple = ()
+    #: Fields the pages show but the form has no control for: set by the server, or worked out from children.
+    shown: tuple = ()
 
 
 def _js_str(value: str) -> str:
@@ -270,7 +276,7 @@ class ListPage(BasePage):
 
     async def page_status(self) -> str | None:
         """The pagination status text (`Page <n>`), or None without pagination."""
-        return await self._text(f"[data-testid='{self.PATH}-pagination'] .pf-pagination-status")
+        return await self._text(f"[data-testid='{self.PATH}-pagination'] [data-pagination-status]")
 
 
 class FormPage(BasePage):
@@ -406,7 +412,8 @@ class DetailPage(BasePage):
         async def dialog_open():
             return await self._eval(
                 f"(() => {{ const b = document.querySelector({_js_str(css)}); "
-                f"return b !== null && b.closest('dialog')?.open === true && b.getClientRects().length > 0; }})()")
+                f"return b !== null && (b.closest('dialog')?.open === true || b.closest('[role=alertdialog]') !== null) "
+                f"&& b.getClientRects().length > 0; }})()")
         if not await self._until(dialog_open):
             return False
         return await self._interact(self.Locators.CONFIRM_DELETE, "click")
@@ -433,11 +440,19 @@ class DetailPage(BasePage):
         return await self._interact(action.button, "click")
 
     async def wait_for_action(self, action: Action) -> bool:
-        """Waits until a clicked action's button is enabled again: the page then shows the action's outcome."""
+        """
+        Waits until a clicked action's button is enabled again: the page then shows the action's outcome. A transition's
+        button stays disabled once the row has left its from-states, so for one the row's new state also counts.
+        """
         css = action.button.css
 
         async def idle():
-            return await self._eval(
+            if await self._eval(
                 f"(() => {{ const b = document.querySelector({_js_str(css)}); "
-                f"return b !== null && !b.disabled; }})()")
+                f"return b !== null && !b.disabled; }})()"):
+                return True
+            if action.state_label is None:
+                return False
+            state = (await self.values() or {}).get(action.state_label)
+            return state is not None and state not in action.from_states
         return bool(await self._until(idle))

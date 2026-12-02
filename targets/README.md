@@ -55,15 +55,15 @@ does, for archiving). `npm run accept:backend` always uses `spec`.
 
 The first five wired targets are the trial's five tasks (`trial/tasks/`), with their specs in `examples/http/`,
 their acceptance files in `trial/acceptance/` and their stepper workflows in `targets/<t>/workflows/`. `booking`
-was wired for phase 4's run 2: its reference spec is `targets/booking/spec.json` (with hooks, the `cancel` action and
-`format: "date"` fields), its rules that cross fields or rows are in `targets/booking/custom/`, and its acceptance
+was wired for phase 4's run 2: its reference spec is `targets/booking/spec.json` (with `format: "date"` fields and a
+`cancel` transition), its overlap and end-after-start rules are a hook in `targets/booking/custom/`, and its acceptance
 file is `trial/acceptance/06-booking.test.mjs`. `orders` was wired the same way: its reference spec is
-`targets/orders/spec.json` (order lines as their own resource, hooks, and the `place` and `cancel` actions), its
-stock, total and draft-only rules are in `targets/orders/custom/`, and its acceptance file is
-`trial/acceptance/07-orders.test.mjs`. `projects` was wired the same way: its reference spec is
-`targets/projects/spec.json` (task statuses as `values`, hooks, and the `close` and `reopen` actions), its allowed
-moves, closed-project and close rules are in `targets/projects/custom/`, and its acceptance file is
-`trial/acceptance/08-projects.test.mjs`. `realworld` and `sky-brain-ids` have only a `requests.md` for now;
+`targets/orders/spec.json` (order lines as their own resource, a state machine with `place` and `cancel`, a server-set
+total, line and item counts, and lines editable only while the order is a draft), its stock and total effects are in
+`targets/orders/custom/`, and its acceptance file is `trial/acceptance/07-orders.test.mjs`. `projects` was wired the same
+way: its reference spec is `targets/projects/spec.json` (state machines for projects and tasks, a close guard on unfinished
+tasks, no new task on a closed project, task counts). It needs no custom code. Its acceptance file is
+`trial/acceptance/08-projects.test.mjs`. See `docs/business-rules.md` for these spec features. `realworld` and `sky-brain-ids` have only a `requests.md` for now;
 their specs and stepper workflows come in later phases.
 
 ## How to run them
@@ -71,7 +71,7 @@ their specs and stepper workflows come in later phases.
 `npm run accept:backend` generates every wired target with the backend generator and runs its acceptance
 file against the app. `node trial/accept-backend.mjs <target> ...` runs only the named targets. When the spec it
 builds (`target.json`'s `spec`) declares hooks or custom actions, it first copies `targets/<t>/custom/` into the app
-folder, so the generator keeps those files and the router calls them (`booking`, `orders`, `projects`). Otherwise
+folder, so the generator keeps those files and the router calls them (`booking`, `orders`). Otherwise
 `custom/` is not copied: `inventory`'s `target.json` spec declares none, and its `item.custom.ts` imports a
 `hooks.ts` that is then not generated.
 

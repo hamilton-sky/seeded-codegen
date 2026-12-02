@@ -77,7 +77,10 @@ function readTarget(name) {
   return { ...paths, backend: t.backend };
 }
 
-/** Whether a spec file declares hooks or custom actions on any resource (unreadable: false; the generator says why). */
+/**
+ * Whether a spec file declares anything with a custom file: hooks, custom actions or transition effects on any resource,
+ * custom auth or a custom job (unreadable: false; the generator says why).
+ */
 function declaresCustom(specFile) {
   let spec;
   try {
@@ -86,7 +89,12 @@ function declaresCustom(specFile) {
     return false;
   }
   const resources = Array.isArray(spec?.resources) ? spec.resources : [];
-  return resources.some((r) => (Array.isArray(r?.hooks) && r.hooks.length > 0) || (Array.isArray(r?.actions) && r.actions.length > 0));
+  const effects = (r) => Array.isArray(r?.stateMachine?.transitions) && r.stateMachine.transitions.some((t) => t?.effect === true);
+  return (
+    resources.some((r) => (Array.isArray(r?.hooks) && r.hooks.length > 0) || (Array.isArray(r?.actions) && r.actions.length > 0) || effects(r)) ||
+    spec?.auth?.custom === true ||
+    (Array.isArray(spec?.jobs) && spec.jobs.some((j) => j?.custom === true))
+  );
 }
 
 /** How many tests an acceptance file declares: a failed generation counts them all as not passed. */

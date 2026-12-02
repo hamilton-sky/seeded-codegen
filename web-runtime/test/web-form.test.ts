@@ -95,6 +95,7 @@ const team: ResourceConfig = {
   createSchema: schema,
   editSchema: null,
   api: undefined as unknown as ResourceConfig["api"],
+  store: undefined as unknown as ResourceConfig["store"],
 };
 
 test("displayOf: the display field, else the id", () => {

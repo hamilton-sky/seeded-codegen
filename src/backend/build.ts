@@ -19,6 +19,7 @@ import { dirname, join, resolve } from "node:path";
 import { buildApiModel } from "../http/generate";
 import { type ApiSpec, type Check, validateHouseSpec } from "../http/spec";
 import { renderWeb, uiNameErrors, uiSpecErrors } from "../web/render";
+import { KITS, uiOptions } from "../web/kits";
 import { type Issue, validateWorkflows } from "../web/stepper-tools";
 import { PFU_TARBALL_NAME, readPfuTarball, REPO_PFU_TARBALL } from "../web/vendor";
 import { renderPythonBackend } from "./python/render";
@@ -95,7 +96,7 @@ function render(spec: ApiSpec): Map<string, string> {
   const model = buildApiModel(spec);
   if (python) return renderPythonBackend(model);
   const files = renderBackend(model);
-  if (ui !== undefined) for (const [path, text] of renderWeb(model, ui, spec.checks)) files.set(path, text);
+  if (ui !== undefined) for (const [path, text] of renderWeb(model, ui, spec.checks, spec.ui)) files.set(path, text);
   return files;
 }
 
@@ -129,7 +130,8 @@ if (JSON.stringify([...files]) !== JSON.stringify([...render(spec)])) throw new 
 
 /** The vendored panel-frame-ui tarball, checked against its pinned sha256 before anything is written. */
 let tarball: Buffer | undefined;
-if (ui !== undefined) {
+// A spec's `ui` only says how the UI looks: a build without --ui ignores it (the backend is the same either way).
+if (ui !== undefined && KITS[uiOptions(spec.ui).kit].tarball) {
   const read = readPfuTarball(process.env.PFU_TARBALL || REPO_PFU_TARBALL);
   if ("error" in read) {
     console.log(`- ${read.error}`);

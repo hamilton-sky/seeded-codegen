@@ -1,6 +1,7 @@
 // Renders the per-resource page files (src/web/<n>.tsx) and src/web/routes.tsx. A page file holds only what differs
 // between resources: its fields, labels, operations, filters, pagination, counters and nested lists, and its typed
-// API calls. Everything the pages do with that lives in the hand-written runtime (web-runtime/web/).
+// API calls, and the resource's UI store (a small Zustand store, so the spec never names one). Everything the pages
+// do with that lives in the hand-written runtime (web-runtime/web/).
 import type { ApiModel } from "../http/generate";
 import { kebab } from "../backend/names";
 
@@ -28,6 +29,9 @@ export const titleOf = (r: ModelResource): string => label(r.path);
 
 /** The const a resource's config is exported as: `BlogPost` -> `blogPostResource`. */
 export const configName = (r: ModelResource): string => `${r.name[0]!.toLowerCase()}${r.name.slice(1)}Resource`;
+
+/** The const a resource's UI store is exported as: `BlogPost` -> `blogPostStore`. */
+export const storeName = (r: ModelResource): string => `${r.name[0]!.toLowerCase()}${r.name.slice(1)}Store`;
 
 /** The method of the edit page: PATCH when the spec has update, else PUT when it has replace, else none. */
 export function editMethod(r: ModelResource): "PUT" | "PATCH" | null {
@@ -60,12 +64,13 @@ export function displayField(r: ModelResource): string | null {
   return r.allFields.find((f) => f.type === "string" && f.required && !f.isRef)?.name ?? null;
 }
 
-function fieldLiteral(f: ModelField, model: ApiModel): string {
+function fieldLiteral(f: ModelField, model: ApiModel, r?: ModelResource): string {
   const parts = [`name: ${q(f.name)}`, `label: ${q(fieldLabel(f))}`, `kind: ${q(kind(f))}`, `required: ${f.required}`];
   if (f.default !== undefined) parts.push(`default: ${JSON.stringify(f.default)}`);
   if (f.immutable) parts.push(`immutable: true`);
   if (f.isRef) parts.push(`ref: ${q(model.resources.find((p) => p.name === f.isRef!.resource)!.path)}`);
   if (f.values) parts.push(`options: [${f.values.map(q).join(", ")}]`);
+  if (f.server) parts.push(`server: ${q(f.server === "state" && r?.sm?.editable ? "editOnly" : "readOnly")}`);
   return `{ ${parts.join(", ")} }`;
 }
 
@@ -85,7 +90,14 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
   const nested = r.children
     .filter(({ ref }) => ref.nestedList)
     .map(({ child, ref }) => `{ child: ${q(model.resources.find((c) => c.name === child)!.path)}, field: ${q(ref.field)} }`);
-  const actions = (r.actions ?? []).map((a) => `{ name: ${q(a.name)}, label: ${q(a.label ?? label(a.name))} }`);
+  const actions = [
+    ...(r.actions ?? []).map((a) => `{ name: ${q(a.name)}, label: ${q(a.label ?? label(a.name))} }`),
+    ...(r.sm?.transitions ?? []).map(
+      (t) => `{ name: ${q(t.name)}, label: ${q(t.label ?? label(t.name))}, field: ${q(r.sm!.field)}, from: [${t.from.map(q).join(", ")}] }`,
+    ),
+  ];
+  // Aggregates are read-only numbers the server adds to every row.
+  const aggregates = r.aggs.map((a) => `{ name: ${q(a.name)}, label: ${q(label(a.name))}, kind: "number", required: false, server: "readOnly" }`);
   const display = displayField(r);
   return `${[
     HEADER,
@@ -93,9 +105,13 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     `import { ${shared.join(", ")} } from "../shared/${n}.ts";`,
     `import { resourceApi } from "./runtime/api.ts";`,
     `import type { ResourceConfig } from "./runtime/config.ts";`,
+    `import { createPageStore } from "./runtime/store.ts";`,
     ``,
     `/** The API calls the ${r.name} pages make, typed by the shared zod schemas and the table's row. */`,
     `export const api = resourceApi<Row, Create, ${editType ? "Edit" : "never"}>(${q(r.path)}, { edit: ${edit ? q(edit) : "null"}, paginate: ${paginate} });`,
+    ``,
+    `/** What the ${r.name} pages hold that the server never sees: filters, ticked rows, a half-done new ${label(r.name).toLowerCase()}. */`,
+    `export const ${storeName(r)} = createPageStore();`,
     ``,
     `/** What the ${r.name} pages show; everything they do with it is in ./runtime/. */`,
     `export const ${configName(r)}: ResourceConfig = {`,
@@ -105,6 +121,8 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     `  display: ${display === null ? "null" : q(display)},`,
     `  fields: [`,
     ...r.allFields.map((f) => `    ${fieldLiteral(f, model)},`),
+    ...r.serverFields.map((f) => `    ${fieldLiteral(f, model, r)},`),
+    ...aggregates.map((a) => `    ${a},`),
     `  ],`,
     `  list: ${r.operations.includes("list")},`,
     `  get: ${r.operations.includes("get")},`,
@@ -118,6 +136,7 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     `  createSchema,`,
     `  editSchema: ${editSchema ? "editSchema" : "null"},`,
     `  api,`,
+    `  store: ${storeName(r)},`,
     `};`,
   ].join("\n")}\n`;
 }

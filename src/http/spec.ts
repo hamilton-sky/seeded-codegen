@@ -1,4 +1,6 @@
 // v2 spec: an HTTP CRUD API. As in v1, the AI model only fills in this object; it never writes code.
+import { uiOptionErrors } from "../web/kits";
+import { businessErrors } from "./business";
 
 export type FieldType = "string" | "number" | "integer" | "boolean";
 export type Operation = "create" | "list" | "get" | "replace" | "update" | "delete";
@@ -21,6 +23,12 @@ export type Field = {
   values?: string[];
   /** Set on create, never changed after: 400 if sent to replace or update. */
   immutable?: boolean;
+  /**
+   * House stack only. Set by the server, never by a client: left out of every request body (a value sent is ignored),
+   * stored with its default on create, shown read-only in the UI. Needs a default. A transition's effect or a hook
+   * may change it, e.g. an order's `total` that `place` works out.
+   */
+  readOnly?: boolean;
 };
 
 export type Ref = {
@@ -32,7 +40,16 @@ export type Ref = {
   onDelete: "restrict" | "cascade";
   /** Adds GET /<parent path>/:id/<this path> listing this resource's rows for that parent. */
   nestedList?: boolean;
+  /**
+   * House stack only. The parent must have a stateMachine. Rows of this resource are added (create, or moved to
+   * another parent by update), changed (update, replace, counters, actions) or deleted only while the parent's state is
+   * one of `states`; otherwise 409. `operations` narrows which of create, update and delete it guards (default: all).
+   * E.g. order lines only while the order is a draft: `{ "states": ["draft"] }`.
+   */
+  whileParent?: WhileParent;
 };
+
+export type WhileParent = { states: string[]; operations?: ("create" | "update" | "delete")[] };
 
 /** POST /<path>/:id/<action> with {"<input>": integer} adds input to an integer field. */
 export type Counter = { action: string; field: string; input: string; floor?: number; ceiling?: number };
@@ -53,13 +70,137 @@ export type Resource = {
   hooks?: HookName[];
   /** House stack only: POST /<path>/:id/<name>, handled by src/server/<kebab>.custom.ts. */
   actions?: CustomAction[];
+  /** House stack only: the allowed moves of a status field, each its own route and button. See StateMachine. */
+  stateMachine?: StateMachine;
+  /** House stack only: number fields worked out from the row's other number fields, stored by the database. */
+  computed?: ComputedField[];
+  /** House stack only: numbers worked out from this row's children, added to every response that holds the row. */
+  aggregates?: Aggregate[];
+  /**
+   * House stack only, needs `auth`. The field (added like a ref field, never in `fields`) that holds the id of the user
+   * who created the row: set from the caller on create, never sent by a client, never changed. A rule's "owner" is the
+   * user it names.
+   */
+  owner?: string;
+  /** House stack only, needs `auth`. Who may do what; an operation left out is open to anyone. See Permissions. */
+  permissions?: Permissions;
 };
+
+/**
+ * House stack only. A string field with `values` (the states) and a `default` (the state every new row starts in) whose
+ * value only moves along `transitions`. The field is server-set: left out of create, replace and update bodies (a value
+ * sent on create is ignored), unless `editable`. Each transition is POST /<path>/:id/<name> answering the moved row:
+ * 409 when the row's state is not one of `from` or a guard fails, and nothing is written. Its button shows on the detail
+ * page, enabled only in a `from` state.
+ */
+export type StateMachine = {
+  /** The status field, declared in `fields` with `values` and a `default`. */
+  field: string;
+  transitions: Transition[];
+  /** PATCH (and PUT) may also set the field, but only to its current value or along a transition from it (else 409). */
+  editable?: boolean;
+};
+
+export type Transition = {
+  /** POST /<path>/:id/<name>; matches ^[a-z][a-z0-9-]*$ and is not also an action or counter name. */
+  name: string;
+  /** The states it may start from. */
+  from: string[];
+  /** The state it moves to. */
+  to: string;
+  /** The button text; default: the name, capitalised. */
+  label?: string;
+  /** Conditions on the row's children that must all hold, checked after `from`; else 409 with the guard's message. */
+  guards?: Guard[];
+  /**
+   * The row needs more than its state changed (other fields, other tables): src/server/<kebab>.custom.ts exports a
+   * function named after the transition (`mark-paid` -> `markPaid`), called after the move in the same transaction
+   * with (row after the move, row before, request body, ctx); it returns the row to answer with. A throw undoes it all.
+   */
+  effect?: boolean;
+};
+
+/**
+ * Counts this row's children of resource `children` (by its ref to this resource) that match `where`, and requires
+ * min <= count <= max. E.g. a project closes only when no task is not done:
+ * `{ "children": "Task", "where": { "status": { "not": "done" } }, "max": 0, "message": "every task must be done" }`.
+ */
+export type Guard = { children: string; where?: Where; min?: number; max?: number; message?: string };
+
+/** Field name -> condition, all of which must hold. */
+export type Where = Record<string, Condition>;
+/**
+ * A value (equal to it), or one of: { not: value }, { in: [values] }, or a comparison { lt | lte | gt | gte: value }.
+ * On a date field a comparison's value may be "today" (the server's current date, UTC).
+ */
+export type Condition = Scalar | { not: Scalar } | { in: Scalar[] } | { lt: Scalar } | { lte: Scalar } | { gt: Scalar } | { gte: Scalar };
+export type Scalar = string | number | boolean;
+
+/**
+ * A field the database works out from the row's own number fields and keeps up to date: `formula` uses their names,
+ * numbers, + - * / and parentheses, e.g. "quantity * unitPrice". Read-only; empty when a field it uses is empty. An
+ * integer formula may not divide.
+ */
+export type ComputedField = { name: string; type: "number" | "integer"; formula: string };
+
+/**
+ * A number worked out from this row's children of resource `children` (by its ref to this resource) that match `where`:
+ * count, or sum, min, max or avg of the child's number `field`. Added to the row in every response under `name`; count
+ * and sum of no children are 0, min, max and avg of none are null. Read-only; not filterable.
+ */
+export type Aggregate = { name: string; op: "count" | "sum" | "min" | "max" | "avg"; children: string; field?: string; where?: Where };
+
+/**
+ * Who may call each operation. A rule lists any of: "anyone" (no user needed), "user" (any signed-in user), "owner"
+ * (the user the row's `owner` field names) and role names from `auth.roles`. No user where one is needed is 401; a user
+ * the rule does not allow is 403; a row a user may not read is 404, and a list holds only the rows they may read.
+ * `actions` names transitions, custom actions and counters; each defaults to the `update` rule.
+ */
+export type Permissions = {
+  create?: Rule;
+  read?: Rule;
+  update?: Rule;
+  delete?: Rule;
+  actions?: Record<string, Rule>;
+};
+export type Rule = string[];
+
+/**
+ * House stack only. Who is calling: by default the `x-user-id` header (the user's id) and `x-user-role` (one of
+ * `roles`), as set by an auth proxy in front of the app. With `custom`, src/server/auth.custom.ts exports
+ * `identify(req)` returning { id, role } or null, e.g. to check a token.
+ */
+export type Auth = { roles: string[]; custom?: boolean };
+
+/**
+ * House stack only. A job the server runs every `every` ("30s", "5m", "1h", "1d"). Either `transition`: applies that
+ * transition of `resource` to every row in one of its `from` states that matches `where` (a row a guard refuses is
+ * left as it is), e.g. complete every booking whose end is before today; or `custom`: src/server/jobs.custom.ts exports
+ * a function named after the job (`send-reminders` -> `sendReminders`), called with ctx.
+ */
+export type Job = { name: string; every: string; transition?: { resource: string; name: string; where?: Where }; custom?: boolean };
+
+/**
+ * House stack only. POSTs each event to the URL in the environment variable `urlEnv`, as JSON
+ * { id, event, webhook, resource, row, at }. An event is "<Resource>.created", ".updated", ".deleted" or
+ * ".<transition or action name>". Events are stored in the same transaction as the write (never lost, never sent for a
+ * write that was undone) and sent in the background, retried with backoff; with WEBHOOK_SECRET set, each carries
+ * x-webhook-signature: sha256=<HMAC of the body>.
+ */
+export type Webhook = { name: string; urlEnv: string; events: string[] };
 
 /** House stack only: a self-test the app's stepper site carries, as a stepper workflow. Never scored. */
 export type Check = { name: string; description: string; steps: CheckStep[] };
 /** One workflow step from the stepper book: a block, what it does, and its params. */
 export type CheckStep = { action: string; description: string; extra?: Record<string, unknown> };
-export type ApiSpec = { resources: Resource[]; checks?: Check[] };
+export type ApiSpec = { resources: Resource[]; checks?: Check[]; ui?: UiSpec; auth?: Auth; jobs?: Job[]; webhooks?: Webhook[] };
+
+/**
+ * House stack only, with --ui: how the generated UI looks. `kit` is the component library (panel-frame-ui, shadcn,
+ * mui), `theme` one of src/web/themes.ts (default, dark-compact, ocean, paper, terminal), `motion` how much it
+ * animates (none, subtle, full). Every part is optional: panel-frame-ui, default, subtle.
+ */
+export type UiSpec = { kit?: "panel-frame-ui" | "shadcn" | "mui"; theme?: string; motion?: "none" | "subtle" | "full" };
 
 export type HookName = "beforeCreate" | "afterCreate" | "beforeUpdate" | "afterUpdate" | "beforeDelete";
 /** A custom action: `name` matches ^[a-z][a-z0-9-]*$; `label` is the button text. */
@@ -271,6 +412,7 @@ function fieldOptionErrors(r: Resource): string[] {
  */
 export function validateHouseSpec(spec: ApiSpec): string[] {
   const errors = validateApiSpec(spec);
+  errors.push(...businessErrors(spec));
   for (const r of spec.resources) {
     errors.push(...fieldOptionErrors(r));
     const raw = r as unknown as { hooks?: unknown; actions?: unknown };
@@ -332,6 +474,7 @@ export function validateHouseSpec(spec: ApiSpec): string[] {
     });
   }
   errors.push(...checkErrors((spec as unknown as { checks?: unknown }).checks));
+  errors.push(...uiOptionErrors((spec as unknown as { ui?: unknown }).ui));
   return errors;
 }
 
