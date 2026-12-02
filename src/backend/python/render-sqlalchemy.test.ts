@@ -121,3 +121,29 @@ test("a computed field is a stored generated column over the row's columns, as P
   const card = renderSqlAlchemy(m.resources.find((x) => x.name === "Card")!, m);
   assert.ok(card.includes(`_sa.Column("double", _sa.Integer(), _sa.Computed("(\\"points\\" * 2)", persisted=True), nullable=True)`), card);
 });
+
+const computedFixture = (): ApiModel => {
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "src", "fixtures", "python-computed.spec.json"), "utf8")) as ApiSpec;
+  assert.deepEqual(validateHouseSpec(spec), []);
+  return buildApiModel(spec);
+};
+
+test("a computed field's CHECK refuses the rows Postgres cannot work it out for: division by zero, a value outside its type", () => {
+  const m = computedFixture();
+  const text = renderSqlAlchemy(m.resources[0]!, m);
+  const checks = [...text.matchAll(/_sa\.CheckConstraint\((.*), name="([a-z_]+)"\)/g)].map((x) => [JSON.parse(x[1]!) as string, x[2]]);
+  const FLOAT = "BETWEEN -1.7976931348623157e308 AND 1.7976931348623157e308";
+  assert.deepEqual(checks, [
+    [`("b" <> 0 OR "a" IS NULL) AND (("a" / "b") ${FLOAT}) AND (NOT (("a" / "b") = 0 AND "a" <> 0))`, "ratios_q_computed"],
+    [`(("n" * "n") BETWEEN -2147483648 AND 2147483647)`, "ratios_big_computed"],
+    [`(("a" * 2) ${FLOAT}) AND (NOT (("a" * 2) = 0 AND "a" <> 0)) AND ((("a" * 2) + 1) ${FLOAT})`, "ratios_twice_computed"],
+  ]);
+});
+
+test("the computed CHECKs come before the min/max ones: Postgres works the value out before it checks the row", () => {
+  const m = rules();
+  const card = renderSqlAlchemy(m.resources.find((x) => x.name === "Card")!, m);
+  const names = [...card.matchAll(/_sa\.CheckConstraint\(.*, name="([a-z_]+)"\)/g)].map((x) => x[1]);
+  assert.deepEqual(names, ["cards_double_computed", "cards_points_min"]);
+  assert.ok(card.includes(`_sa.CheckConstraint("((\\"points\\" * 2) BETWEEN -2147483648 AND 2147483647)", name="cards_double_computed")`), card);
+});

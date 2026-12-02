@@ -11,7 +11,8 @@ import pytest
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
-from sqlalchemy import MetaData, create_engine, text
+from sqlalchemy import CheckConstraint, Column, Computed, Float, MetaData, Table, create_engine, text
+from sqlalchemy.pool import StaticPool
 
 from server.db import database_url
 from server.http import install, path_id, request_body
@@ -110,3 +111,42 @@ def test_sqlite_path_is_a_file_name_not_a_url(tmp_path: Path, name: str) -> None
 def test_no_sqlite_path_is_in_memory() -> None:
     assert database_url(None).database is None
     assert database_url("").database is None
+
+
+@pytest.mark.parametrize(
+    ("a", "status", "error"),
+    [
+        (1.7976931348623157e308, 400, "a value is not valid for the database"),
+        (-1.0, 400, "a is out of range"),
+        (2.0, 201, None),
+    ],
+)
+def test_a_computed_check_is_the_typescript_apps_data_exception(a: float, status: int, error: str | None) -> None:
+    """
+    A CHECK named ``<table>_<column>_computed`` (render-sqlalchemy.ts) stands for Postgres refusing to work the column
+    out: the TypeScript app's 400 for a data exception. A ``_min`` CHECK still names its field.
+    """
+    metadata = MetaData()
+    things = Table(
+        "things",
+        metadata,
+        Column("a", Float()),
+        Column("q", Float(), Computed('"a" * 2', persisted=True)),
+        CheckConstraint('("a" * 2) BETWEEN -1.7976931348623157e308 AND 1.7976931348623157e308', name="things_q_computed"),
+        CheckConstraint('"a" >= 0', name="things_a_min"),
+    )
+    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    metadata.create_all(engine)
+    app = FastAPI(redirect_slashes=False)
+    install(app, metadata)
+
+    @app.post("/things")
+    def create_thing() -> JSONResponse:
+        with engine.begin() as conn:
+            conn.execute(things.insert().values(a=a))
+        return JSONResponse({}, status_code=201)
+
+    r = TestClient(app, raise_server_exceptions=False).post("/things", json={})
+    assert r.status_code == status
+    if error is not None:
+        assert r.json() == {"error": error}

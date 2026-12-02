@@ -31,6 +31,7 @@ const FILE_LEVEL = [
 
 const PARITY = [
   "src/fixtures/python-kitchen.spec.json",
+  "src/fixtures/python-computed.spec.json",
   "examples/http/blog.spec.json",
   "examples/http/books.spec.json",
   "examples/http/contacts.spec.json",
@@ -123,4 +124,28 @@ test("the business-rule tests are ported: server-set fields, transitions, guards
   assert.ok(py.includes(`conn.execute(sa.update(board_table.boards).where(board_table.boards.c["id"] == parent["id"]).values({"status": "archived"}))`), "a state no plain transition reaches is set in the database");
   assert.ok(py.includes(`want = ((row["budget"] * 2) + 1)`), "a computed field's formula, over the row");
   assert.ok(py.includes(`assert call(client, "POST", "/cards/" + row["id"] + "/start").status == 200, "start on the way"`), "a state reached through plain transitions");
+});
+
+test("a computed field's test POSTs values the database cannot work it out from, as the TypeScript app's test does", () => {
+  const ratios = renderPytest(load("src/fixtures/python-computed.spec.json"));
+  const rules = renderPytest(load("src/fixtures/python-rules.spec.json"));
+  const cases: [string, string, string, string, string[]][] = [
+    [ratios, "Ratio: a POST whose q cannot be worked out is 400", "ratio", "/ratios", ['b["a"] = 1', 'b["b"] = 0']],
+    [ratios, "Ratio: a POST whose big cannot be worked out is 400", "ratio", "/ratios", ['b["n"] = 2147483647']],
+    [ratios, "Ratio: a POST whose twice cannot be worked out is 400", "ratio", "/ratios", ['b["a"] = 1.7976931348623157e+308']],
+    [rules, "Board: a POST whose weight cannot be worked out is 400", "board", "/boards", ['b["budget"] = 1.7976931348623157e+308']],
+    [rules, "Card: a POST whose double cannot be worked out is 400", "card", "/cards", ['b["points"] = 2147483647']],
+  ];
+  for (const [text, title, m, path, sets] of cases) {
+    const body = [
+      `    ${JSON.stringify(title)}`,
+      `    b = input_${m}(client)`,
+      ...sets.map((s) => `    ${s}`),
+      `    r = call(client, "POST", ${JSON.stringify(path)}, b)`,
+      `    assert r.status == 400, r.body`,
+      `    assert r.body == {"error": "a value is not valid for the database"}`,
+      ``,
+    ].join("\n");
+    assert.ok(text.includes(`(client: TestClient) -> None:\n${body}`), `${title}:\n${body}`);
+  }
 });

@@ -1,0 +1,22 @@
+{
+  "resources": [
+    {
+      "name": "Ratio",
+      "path": "ratios",
+      "fields": [
+        { "name": "a", "type": "number", "default": 1 },
+        { "name": "b", "type": "number", "default": 1 },
+        { "name": "n", "type": "integer", "default": 1 }
+      ],
+      "refs": [],
+      "operations": ["create", "list", "get", "update"],
+      "filters": [],
+      "counters": [{ "action": "grow", "field": "n", "input": "by" }],
+      "computed": [
+        { "name": "q", "type": "number", "formula": "a / b" },
+        { "name": "big", "type": "integer", "formula": "n * n" },
+        { "name": "twice", "type": "number", "formula": "a * 2 + 1" }
+      ]
+    }
+  ]
+}
