@@ -1,7 +1,7 @@
 # Add the spec's date and allowed-values options, then wire the room booking target
 
 Type: task
-Status: open
+Status: resolved
 Blocked by: 02, 03, 04, 05
 Test first: yes
 Level: 3
@@ -393,6 +393,8 @@ Part 2:
 - 10 (parked): its whole scope is built here.
 - 09: once booking is wired, run 1's `report.mjs --check` (without `--compare`) reports the booking cells missing, as
   spec.md § Decisions expects.
+
+Extra file: src/phase4-plain.test.ts - booking is now a wired target, so the plain runner's unknown-target case moved from booking to realworld (commit 992ace9, a test-only change made while repairing the plan).
 
 ## Attempt note
 
