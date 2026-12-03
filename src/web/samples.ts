@@ -1,11 +1,8 @@
 // ui-pages.json (spec.md § Interfaces): every page URL pattern of a --ui app, and one valid sample body per
 // resource (parents first, ref fields named in `refs` and filled with the parent's id by whoever creates the row).
 // The screenshots read it; ticket 04's smoke workflow reuses sampleBody.
-import type { ApiModel } from "../http/generate";
+import type { ApiModel, ModelResource, ModelField, ModelTransition } from "../model/api-model";
 import { editMethod, label } from "./render-pages";
-
-type ModelResource = ApiModel["resources"][number];
-type ModelField = ModelResource["allFields"][number];
 
 export type UiPage = { resource: string; page: "list" | "new" | "new-invalid" | "detail" | "edit" | "delete"; url: string };
 export type Sample = { resource: string; body: Record<string, string | number | boolean>; refs: Record<string, string>; moves?: Move[] };
@@ -70,8 +67,6 @@ export function sampleBody(r: ModelResource, model: ApiModel, n = 1): Sample {
   }
   return { resource: r.path, body, refs };
 }
-
-type ModelTransition = NonNullable<ModelResource["sm"]>["transitions"][number];
 
 /** The shortest list of transitions (any: the app runs their guards and effects) from `from` to one of `to`. */
 function pathFrom(r: ModelResource, from: string, to: string[]): ModelTransition[] | null {

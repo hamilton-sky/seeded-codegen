@@ -2,14 +2,10 @@
 // owner and permissions, jobs and webhooks), appended to test/app.test.ts by render-tests.ts. Each test sets up only
 // what the spec alone guarantees: a state reached through transitions with no guard and no effect (the custom code of
 // an effect may need data the test cannot know), rows the test's own user created.
-import type { ApiModel } from "../http/generate";
+import type { ApiModel, ModelResource, ModelField, ModelTransition } from "../model/api-model";
 import { formulaFails, formulaFields, type Formula } from "../http/business";
 import { tableConst } from "./names";
 import { actionRule, ruleFor } from "./render-rules";
-
-type ModelResource = ApiModel["resources"][number];
-type ModelField = ModelResource["allFields"][number];
-type ModelTransition = NonNullable<ModelResource["sm"]>["transitions"][number];
 
 const q = (s: string): string => JSON.stringify(s);
 

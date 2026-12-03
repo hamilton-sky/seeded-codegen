@@ -2,7 +2,7 @@
 // Each test is the counterpart of one test of the TypeScript app's test/app.test.ts (src/backend/render-tests.ts),
 // its docstring that test's title word for word, so the CLI's gate proves the Python app keeps the same contract.
 // With --ui it also renders tests/test_web.py, the counterpart of web-runtime/test/web-serve.test.ts (renderPytestWeb).
-import type { ApiModel } from "../../http/generate";
+import type { ApiModel, ModelResource, ModelField, ModelTransition } from "../../model/api-model";
 import type { Formula } from "../../http/business";
 import { declaresCustom } from "../render-custom";
 import { DATA_EXCEPTION, givenRef, heldState, heldStates, pathTo, unworkable } from "../render-tests-rules";
@@ -10,10 +10,7 @@ import { columnName, moduleName, pyNum, pyStr, tableVar, testName } from "./name
 import { HEADER, INT_MAX, INT_MIN } from "./render-pydantic";
 import { pyValue } from "./render-rules";
 
-type ModelResource = ApiModel["resources"][number];
-type ModelField = ModelResource["allFields"][number];
 type Counter = ModelResource["counters"][number];
-type ModelTransition = NonNullable<ModelResource["sm"]>["transitions"][number];
 
 /** A transition a test may take: no guard (its children are unknown) and no effect (custom code), as render-tests-rules.ts. */
 const plain = (t: ModelTransition): boolean => t.guards.length === 0 && !t.effect;

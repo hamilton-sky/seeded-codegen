@@ -1,13 +1,10 @@
 // What the router, the jobs file and the generated tests share about a resource's business rules: which routes run in a
 // transaction, which events a webhook listens to, the code of a Where, and the column lookup that includes server-set
 // columns. Code strings only; nothing here runs in the app.
-import type { ApiModel } from "../http/generate";
+import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
 import { conditionParts, whereEntries } from "../http/business";
 import type { Rule, Where } from "../http/spec";
 import { tableConst } from "./names";
-
-type ModelResource = ApiModel["resources"][number];
-type ModelField = ModelResource["allFields"][number];
 
 const q = (s: string): string => JSON.stringify(s);
 

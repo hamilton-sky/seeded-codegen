@@ -1,0 +1,104 @@
+// A backend target: one language's renderers, its custom-file and tool-output rules, and its gate, behind one
+// interface (spec.md § Interfaces). The registry is targets.ts; the build (pipeline.ts), the layout check (layout.ts)
+// and regeneration (regen.ts) learn about a backend only from here, so a new backend is a folder with a target.ts and
+// one line in targets.ts. This module holds the types, the capability check and the gate's step runner, and imports
+// nothing that renders.
+import type { Check } from "../http/spec";
+import type { ApiModel } from "../model/api-model";
+import { BUSINESS_FEATURES, type SpecFeature, specFeatures } from "../model/features";
+import type { WebHost } from "../web/host";
+import type { UiOptions } from "../http/ui-options";
+
+/** A pipeline step's result: its value, or the exit code and the exact lines the CLI prints for the failure. */
+export type Step<T> = { ok: true; value: T } | { ok: false; exit: 1 | 2 | 3 | 4; stdout: string[]; stderr: string[] };
+/** A failed Step, whatever the value would have been. */
+export type Failure = Extract<Step<never>, { ok: false }>;
+
+/** Runs one gate step: the shape of spawnSync's result (the CLI spawns; a test records). */
+export type GateRunner = (
+  step: string,
+  command: string,
+  args: readonly string[],
+  options: { cwd: string; env: NodeJS.ProcessEnv },
+) => { status: number | null; signal: string | null; error?: Error; stdout: string; stderr: string };
+
+/** What a target's gate is given: the app folder, the --ui name, the model, regen's notes and the runner. */
+export type GateContext = { outDir: string; ui?: string; model: ApiModel; notes: readonly string[]; run: GateRunner };
+
+/** What a target's render is given besides the model: the --ui name, the spec's checks and its `ui` options. */
+export type RenderOptions = { ui?: string; checks?: Check[]; uiOptions?: Partial<UiOptions> };
+
+/**
+ * Tool output the layout check skips: top-level folders, app-relative folders below the top, top-level files, folder
+ * names at any depth, file suffixes at any depth.
+ */
+export type IgnoredOutput = {
+  dirs: readonly string[];
+  paths: readonly string[];
+  files: readonly string[];
+  anyDepthDirs: readonly string[];
+  suffixes: readonly string[];
+};
+
+export interface BackendTarget {
+  /** The --backend value. */
+  id: string;
+  /** The backend's name in a refusal: "The <label> backend does not render ...". */
+  label: string;
+  /** The spec features it renders; a spec using another is refused before rendering. "ui" exactly when webHost is set. */
+  supports: ReadonlySet<SpecFeature>;
+  render(model: ApiModel, options: RenderOptions): Map<string, string>;
+  /** The custom files the spec asks for (path -> stub), written only where none exists yet. */
+  stubs(model: ApiModel): Map<string, string>;
+  /** The person's own code, at any depth: never written over, deleted or put in the manifest. */
+  isCustomFile(path: string): boolean;
+  /** The custom files' pattern, as the layout check's stray message names it. */
+  customPattern: string;
+  /** A stray file with one of these extensions is told to become a customPattern file. */
+  sourceExtensions: readonly string[];
+  /** The app folders regen scans, one level, for custom files no resource asks for any more. */
+  customDirs: readonly string[];
+  ignored: IgnoredOutput;
+  gate(context: GateContext): Step<{ okLine: string }>;
+  /** How the backend hosts a --ui app: the files it adds to renderUi's. Absent: no --ui on this backend. */
+  webHost?: WebHost;
+}
+
+/** The words for a list: `a`, `a and b`, `a, b and c`. */
+const and = (xs: readonly string[]): string => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/**
+ * Why `target` cannot render the model: one message naming every feature the spec uses that the target does not
+ * support, the business rules it does render, and the first of `targets` that renders everything the spec uses; []
+ * when it supports them all. The messages have no "- " in front.
+ */
+export function capabilityErrors(
+  model: ApiModel,
+  target: Pick<BackendTarget, "label" | "supports">,
+  options: { ui: boolean },
+  targets: readonly Pick<BackendTarget, "id" | "supports">[],
+): string[] {
+  const used = specFeatures(model, options);
+  const missing = used.filter((f) => !target.supports.has(f));
+  if (!missing.length) return [];
+  const rules = BUSINESS_FEATURES.filter((f) => target.supports.has(f)).sort();
+  const renders = rules.length ? and(rules) : "no business rules";
+  const other = targets.find((t) => used.every((f) => t.supports.has(f)));
+  const them = missing.length > 1 ? "those" : "that";
+  const way = other ? `build this spec with --backend ${other.id}, or take ${them} out of the spec.` : `take ${them} out of the spec.`;
+  return [`The ${target.label} backend does not render ${and(missing)} yet (it renders ${renders}): ${way}`];
+}
+
+/** The gate's failure for `step`: GATE FAILED and why, on stderr, exit 3. */
+export const gateFailure = (step: string, message: string): Failure => ({ ok: false, exit: 3, stdout: [], stderr: [`GATE FAILED (${step}):\n${message}`] });
+
+/**
+ * Runs one gate step in the app folder through `run`; its failure (with the step's output) when it could not start,
+ * was killed or did not exit 0, else undefined.
+ */
+export function gateStep(run: GateRunner, outDir: string, step: string, command: string, args: readonly string[], env: NodeJS.ProcessEnv = process.env): Failure | undefined {
+  const r = run(step, command, args, { cwd: outDir, env });
+  if (!r.error && r.status === 0) return undefined;
+  const why = r.error ? `${r.error.message}\n` : r.status === null ? `killed by ${r.signal}\n` : "";
+  return gateFailure(step, `${why}${r.stdout}${r.stderr}`);
+}

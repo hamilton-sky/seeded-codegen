@@ -17,7 +17,7 @@ if (!existsSync(appDir) || !statSync(appDir).isDirectory()) {
 }
 const problems = checkLayout(appDir);
 if (problems.length) {
-  console.log(problems.map(describe).join("\n"));
+  console.log(problems.map((p) => describe(p)).join("\n"));
   process.exit(5);
 }
 console.log(`ok: layout clean -> ${appDir}`);

@@ -3,11 +3,14 @@
 // decision would lose a hand edit. planRegen only reads; applyRegen writes only a plan that refused nothing.
 //
 // The record is <outDir>/.codegen-manifest.json: every generated file the last run wrote, with its sha256. A file
-// the manifest does not list is never written or deleted; custom files (*.custom.ts, *_custom.py) and paths in
-// <outDir>/.codegen-keep are skipped entirely. --force changes only the two "listed and edited" outcomes.
+// the manifest does not list is never written or deleted; custom files (each backend target's isCustomFile:
+// *.custom.ts, *_custom.py) and paths in <outDir>/.codegen-keep are skipped entirely. --force changes only the two
+// "listed and edited" outcomes. The custom-file rules come from the targets passed in (default: the registry).
 import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import type { BackendTarget } from "./target";
+import { TARGETS } from "./targets";
 
 export const MANIFEST_FILE = ".codegen-manifest.json";
 export const KEEP_FILE = ".codegen-keep";
@@ -31,15 +34,15 @@ export type RegenPlan = {
   refusals: Refusal[];
   /** Stub paths to write: custom files that do not exist yet and are not kept. */
   stubs: string[];
-  /** src/server/*.custom.ts and server/*_custom.py files on disk that no resource declares hooks or actions for any more. */
+  /** Custom files on disk in a target's customDirs (src/server/*.custom.ts, server/*_custom.py) that no resource declares hooks or actions for any more. */
   notes: string[];
   /** Each path to write or delete -> the sha256 on disk when planned (null: absent); applyRegen rechecks it. */
   seen: Record<string, string | null>;
 };
 
 const sha256 = (content: Content): string => createHash("sha256").update(content).digest("hex");
-/** The person's own code at any depth: a TypeScript app's *.custom.ts, a Python app's *_custom.py. */
-const isCustom = (path: string): boolean => path.endsWith(".custom.ts") || path.endsWith("_custom.py");
+/** The person's own code at any depth, by any target's rule: a TypeScript app's *.custom.ts, a Python app's *_custom.py. */
+const isCustomOf = (targets: readonly BackendTarget[]) => (path: string): boolean => targets.some((t) => t.isCustomFile(path));
 const byPath = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The manifest's text: generator and files, keys sorted, two-space JSON, trailing newline. */
@@ -140,19 +143,20 @@ function onDisk(outDir: string, path: string): OnDisk {
   }
 }
 
-/** The custom files on disk where each stack's stubs go: src/server/*.custom.ts and server/*_custom.py. */
-function customFilesOnDisk(outDir: string): string[] {
-  const inFolder = (folder: string, suffix: string): string[] => {
+/** The custom files on disk where each target's stubs go, one level deep: src/server/*.custom.ts and server/*_custom.py. */
+function customFilesOnDisk(outDir: string, targets: readonly BackendTarget[]): string[] {
+  const inFolder = (folder: string, target: BackendTarget): string[] => {
     try {
       return readdirSync(join(outDir, ...folder.split("/")), { withFileTypes: true })
-        .filter((e) => e.isFile() && e.name.endsWith(suffix))
+        .filter((e) => e.isFile() && target.isCustomFile(`${folder}/${e.name}`))
         .map((e) => `${folder}/${e.name}`);
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === "ENOENT" || (e as NodeJS.ErrnoException).code === "ENOTDIR") return [];
       throw e;
     }
   };
-  return [...inFolder("src/server", ".custom.ts"), ...inFolder("server", "_custom.py")].sort(byPath);
+  const found = new Set(targets.flatMap((t) => t.customDirs.flatMap((folder) => inFolder(folder, t))));
+  return [...found].sort(byPath);
 }
 
 const KEEP_HINT = `list it in ${KEEP_FILE} to keep it as it is`;
@@ -162,7 +166,14 @@ const KEEP_HINT = `list it in ${KEEP_FILE} to keep it as it is`;
  * previous manifest, .codegen-keep and what is on disk. `stubs` are the custom files the spec asks for (path ->
  * stub text). Reads only; never writes.
  */
-export function planRegen(outDir: string, files: ReadonlyMap<string, Content>, stubs: ReadonlyMap<string, string>, force: boolean): RegenPlan {
+export function planRegen(
+  outDir: string,
+  files: ReadonlyMap<string, Content>,
+  stubs: ReadonlyMap<string, string>,
+  force: boolean,
+  targets: readonly BackendTarget[] = TARGETS,
+): RegenPlan {
+  const isCustom = isCustomOf(targets);
   const plan: RegenPlan = { write: [], delete: [], refused: [], kept: [], refusals: [], stubs: [], notes: [], seen: {} };
   const refuse = (path: string, message: string): void => {
     plan.refused.push(path);
@@ -230,7 +241,7 @@ export function planRegen(outDir: string, files: ReadonlyMap<string, Content>, s
     if (parent !== null) refuse(path, `${path} ${parent}: the stub would be written outside the app; replace it with a real folder, or ${KEEP_HINT} (--force does not apply)`);
     else if (onDisk(outDir, path).kind === "absent") plan.stubs.push(path);
   }
-  plan.notes = customFilesOnDisk(outDir).filter((p) => !stubs.has(p));
+  plan.notes = customFilesOnDisk(outDir, targets).filter((p) => !stubs.has(p));
   return plan;
 }
 
@@ -243,7 +254,14 @@ export function planRegen(outDir: string, files: ReadonlyMap<string, Content>, s
  * written or deleted something, it first records those files in the manifest (written through a new file and a
  * rename, never through a symlink) and says so in the error, so running the same generation again finishes it.
  */
-export function applyRegen(outDir: string, plan: RegenPlan, files: ReadonlyMap<string, Content>, stubs: ReadonlyMap<string, string>): void {
+export function applyRegen(
+  outDir: string,
+  plan: RegenPlan,
+  files: ReadonlyMap<string, Content>,
+  stubs: ReadonlyMap<string, string>,
+  targets: readonly BackendTarget[] = TARGETS,
+): void {
+  const isCustom = isCustomOf(targets);
   if (plan.refused.length) throw new Error(`applyRegen: the plan refused ${plan.refused.join(", ")}; nothing may be written`);
   const recheck = (path: string): void => {
     if (!(path in plan.seen)) throw new Error(`applyRegen: the plan has no record of ${path} as it was when planned; plan again`);

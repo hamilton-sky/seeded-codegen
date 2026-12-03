@@ -7,7 +7,7 @@
 // patch.json is either the operations array or `{ "ops": [...] }`, the shape the model's structured output has.
 // exit: 0 applied (or would apply), 1 usage or an unreadable file, 2 refused or invalid.
 import { readFileSync, writeFileSync } from "node:fs";
-import { buildApiModel } from "../http/generate";
+import { buildApiModel } from "../model/api-model";
 import { applySpecPatch, specDiff } from "../http/patch";
 import { type ApiSpec, specShapeErrors, validateHouseSpec } from "../http/spec";
 

@@ -1,11 +1,9 @@
 // Names the generated Python backend derives from the spec. Column and table names are the TypeScript app's
 // (src/backend/names.ts), so both apps' databases look the same; module and attribute names are safe Python.
-import type { ApiModel } from "../../http/generate";
-import { kebab, snake, tableSqlName } from "../names";
+import type { ModelResource } from "../../model/api-model";
+import { kebab, snake, tableSqlName } from "../../shared/naming";
 
 export { snake, tableSqlName };
-
-type ModelResource = ApiModel["resources"][number];
 
 /** Python's keywords (keyword.kwlist on 3.13): a name that is one takes a trailing `_`. */
 export const PYTHON_KEYWORDS: ReadonlySet<string> = new Set(

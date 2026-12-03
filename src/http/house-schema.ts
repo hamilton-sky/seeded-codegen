@@ -1,0 +1,73 @@
+// The house stack's spec as JSON Schema (draft-07), for a model filling in a spec with structured output:
+// API_SPEC_JSON_SCHEMA plus what the house stack adds. Built from the declarations the house validators use, so the
+// two cannot drift; the validators still check what a schema cannot say (which names exist, which states, which
+// roles). src/http/spec.ts builds HOUSE_SPEC_JSON_SCHEMA with it, handing in the two declarations it owns
+// (API_SPEC_JSON_SCHEMA, HOOK_NAMES), so this file needs nothing from spec.ts at run time and the import graph stays
+// acyclic. house-schema.test.ts holds every shipped spec to it with ajv.
+import { BUSINESS_JSON_SCHEMA } from "./business";
+import { KIT_IDS, MOTION_LEVELS, THEME_IDS } from "./ui-options";
+import { CHECK_NAME, MAX_CHECK_STEPS, STEP_KEYS } from "./validate-checks";
+import { ACTION_NAME } from "./validate-hooks";
+
+type SchemaObject = Record<string, unknown>;
+const properties = (schema: unknown): SchemaObject => (schema as { properties: SchemaObject }).properties;
+const items = (schema: unknown): unknown => (schema as { items: unknown }).items;
+
+/** Each of STEP_KEYS' schema: action and description are required strings, extra the block's params. */
+const STEP_PROPERTIES: Record<string, SchemaObject> = { action: { type: "string" }, description: { type: "string" }, extra: { type: "object" } };
+
+/** A deep copy of `apiSchema` (API_SPEC_JSON_SCHEMA) with the house stack's additions; `apiSchema` is not changed. */
+export function houseSpecJsonSchema(apiSchema: object, hookNames: readonly string[]): SchemaObject {
+  const schema = structuredClone(apiSchema) as SchemaObject;
+  const business = structuredClone(BUSINESS_JSON_SCHEMA);
+  const top = properties(schema);
+  const resource = properties(items(top.resources));
+  const field = properties(items(resource.fields));
+  const ref = properties(items(resource.refs));
+
+  field.format = { enum: ["email", "date"] };
+  field.values = { type: "array", minItems: 1, maxItems: 50, items: { type: "string" } };
+  resource.hooks = { type: "array", items: { enum: [...hookNames] } };
+  resource.actions = {
+    type: "array",
+    items: {
+      type: "object",
+      additionalProperties: false,
+      required: ["name"],
+      properties: { name: { type: "string", pattern: ACTION_NAME.source }, label: { type: "string" } },
+    },
+  };
+  Object.assign(field, business.field);
+  Object.assign(ref, business.ref);
+  Object.assign(resource, business.resource);
+  Object.assign(top, business.top);
+  top.checks = {
+    type: "array",
+    items: {
+      type: "object",
+      additionalProperties: false,
+      required: ["name", "description", "steps"],
+      properties: {
+        name: { type: "string", pattern: CHECK_NAME.source },
+        description: { type: "string" },
+        steps: {
+          type: "array",
+          minItems: 1,
+          maxItems: MAX_CHECK_STEPS,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["action", "description"],
+            properties: Object.fromEntries(STEP_KEYS.map((key) => [key, STEP_PROPERTIES[key]])),
+          },
+        },
+      },
+    },
+  };
+  top.ui = {
+    type: "object",
+    additionalProperties: false,
+    properties: { kit: { enum: [...KIT_IDS] }, theme: { enum: [...THEME_IDS] }, motion: { enum: [...MOTION_LEVELS] } },
+  };
+  return schema;
+}

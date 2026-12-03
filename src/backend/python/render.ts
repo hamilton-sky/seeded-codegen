@@ -2,46 +2,54 @@
 // SQLAlchemy 2 + Alembic on Python 3.13), except the tool output: .venv/ and migrations/versions/ (written by the
 // gate's Alembic autogenerate), and the kit tarball (build.ts adds it, for both backends). Paths are relative to the
 // app folder. The hand-written runtime, python-runtime/, is copied as is, as src/backend/render.ts copies
-// backend-runtime/. With `ui`, the UI files are renderWeb's, as the TypeScript --ui app has them, minus the Express
-// ones, plus the zod and drizzle files the pages import their schemas and row types from.
+// backend-runtime/. With `ui`, the UI files are renderUi's, as the TypeScript --ui app has them, and the Python web
+// host's (web-host.ts) are composed over the app's: package.json, pyproject.toml, server/web.py, tests/test_web.py and
+// the zod and drizzle files the pages import their schemas and row types from.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import type { ApiModel } from "../../http/generate";
-import { businessFeatures } from "../../http/business";
-import type { ApiSpec, Check } from "../../http/spec";
-import type { UiOptions } from "../../web/kits";
-import { renderWeb } from "../../web/render";
-import { kebab } from "../names";
+import type { ApiModel } from "../../model/api-model";
+import { type SpecFeature, specFeatures } from "../../model/features";
+import type { Check } from "../../http/spec";
+import { repoAsset } from "../../shared/assets";
+import { PY_BACKEND_HASH_HEADER } from "../../shared/headers";
+import type { UiOptions } from "../../http/ui-options";
+import { uiPackages } from "../../web/packages";
+import { renderUi } from "../../web/render";
 import { declaresCustom } from "../render-custom";
-import { renderDrizzle } from "../render-drizzle";
-import { renderZod } from "../render-zod";
+import { capabilityErrors } from "../target";
+import { TYPESCRIPT_TARGET } from "../typescript-target";
 import { moduleName, tableVar } from "./names";
 import { renderApp, renderRouter } from "./render-fastapi";
 import { HEADER, renderPydantic } from "./render-pydantic";
-import { renderPytest, renderPytestWeb } from "./render-pytest";
+import { renderPytest } from "./render-pytest";
 import { checkPythonNames, renderSqlAlchemy, renderTablesIndex } from "./render-sqlalchemy";
+import { PYTHON_HOST_REPLACES, pythonWebHost } from "./web-host";
 
 /**
  * The business rules (src/http/business.ts businessFeatures) the Python backend renders. A spec that uses any other is
- * refused before anything is written (renderPythonBackend throws; build.ts prints it as a "- " line and exits 2), never
- * rendered with that part silently left out.
+ * refused before anything is rendered (the pipeline's validate, through capabilityErrors; renderPythonBackend throws
+ * the same message for a caller that skips it), never rendered with that part silently left out.
  */
 export const PYTHON_FEATURES: ReadonlySet<string> = new Set(["aggregates", "computed", "readOnly", "stateMachine", "whileParent"]);
 
-/** The business rules a spec (as its model) uses that the Python backend does not render, sorted. */
+/**
+ * What the Python backend declares to the capability check: its --backend id, its name, and every spec feature it
+ * renders (the business rules above, hooks, actions and the UI). python/target.ts is this plus the rest of the target;
+ * it is declared here because renderPythonBackend runs the same check.
+ */
+export const PYTHON_CAPABILITIES: { id: string; label: string; supports: ReadonlySet<SpecFeature> } = {
+  id: "python",
+  label: "Python",
+  supports: new Set<SpecFeature>([...(PYTHON_FEATURES as ReadonlySet<SpecFeature>), "hooks", "actions", "ui"]),
+};
+
+/** The spec features a model uses that the Python backend does not render, sorted. */
 export function unsupportedFeatures(model: ApiModel): string[] {
-  const spec = { resources: model.resources, auth: model.auth, jobs: model.jobs, webhooks: model.webhooks } as unknown as ApiSpec;
-  return businessFeatures(spec).filter((f) => !PYTHON_FEATURES.has(f));
+  return specFeatures(model).filter((f) => !PYTHON_CAPABILITIES.supports.has(f));
 }
 
-/** The words for a list: `a`, `a and b`, `a, b and c`. */
-const and = (xs: string[]): string => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
-
 /** The hand-written runtime, copied as is: python-runtime/ beside dist/ and src/. */
-const RUNTIME_DIR = join(__dirname, "..", "..", "..", "python-runtime");
-
-/** The TypeScript backend's runtime: its columns.ts is the UI's src/db/columns.ts, which the drizzle schemas import. */
-const BACKEND_RUNTIME_DIR = join(__dirname, "..", "..", "..", "backend-runtime");
+const RUNTIME_DIR = repoAsset("python-runtime");
 
 /** The pins (spec.md § Decisions), == only; installed by the gate into the app's .venv. */
 export const PINS = [
@@ -64,7 +72,7 @@ export const PACKAGE = {
   scripts: { start: ".venv/bin/python -m server.main" },
 };
 
-const PYPROJECT = `# Generated by seeded-codegen (backend). Do not edit by hand: change the spec and regenerate.
+const PYPROJECT = `${PY_BACKEND_HASH_HEADER}
 # The settings of the app's gate: ruff, mypy (strict) and pytest. migrations/versions/ is Alembic's output: skipped.
 
 [tool.ruff]
@@ -86,7 +94,7 @@ pythonpath = ["."]
 addopts = "-p no:cacheprovider"
 `;
 
-const ALEMBIC_INI = `# Generated by seeded-codegen (backend). Do not edit by hand: change the spec and regenerate.
+const ALEMBIC_INI = `${PY_BACKEND_HASH_HEADER}
 # Alembic's settings. migrations/env.py reads the database from SQLITE_PATH (unset: in memory); the app applies every
 # revision itself at start (server/db.py).
 
@@ -248,52 +256,21 @@ export function runtimeFiles(dir: string): string[] {
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
-/** The packages only the Express server uses: a Python --ui app's package.json leaves them out. */
-const EXPRESS_PACKAGES: ReadonlySet<string> = new Set(["express", "@electric-sql/pglite", "drizzle-kit", "@types/express"]);
-
-/** renderWeb's files that are the Express server's or test it: a Python --ui app has its own (server/, tests/). */
-const isExpressFile = (path: string): boolean =>
-  path.startsWith("src/server/") || ["tsconfig.json", "test/app.test.ts", "test/web-serve.test.ts"].includes(path);
-
-type WebPackage = { type?: string; scripts: Record<string, string>; dependencies: Record<string, string>; devDependencies: Record<string, string> };
-
-/**
- * package.json for a Python --ui app: the Python `start`, the web build, and the UI's dependencies, which are the ones
- * renderWeb's package.json gives the TypeScript --ui app (the kit's packages, React, TanStack Query, Zustand, zod and
- * drizzle-orm for the pages' types) minus the Express-only packages.
- */
-function packageUi(webPackage: string): object {
-  const web = JSON.parse(webPackage) as WebPackage;
-  const build = web.scripts.build;
-  if (build === undefined) throw new Error("renderWeb's package.json has no build script");
-  const keep = (deps: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(deps).filter(([name]) => !EXPRESS_PACKAGES.has(name)));
-  return {
-    name: PACKAGE.name,
-    private: PACKAGE.private,
-    type: web.type,
-    scripts: { ...PACKAGE.scripts, build },
-    dependencies: keep(web.dependencies),
-    devDependencies: keep(web.devDependencies),
-  };
-}
+/** How the Python backend hosts a --ui app (web-host.ts), given this app's package.json and pyproject.toml. */
+export const PYTHON_WEB_HOST = pythonWebHost({ package: PACKAGE, pyproject: PYPROJECT });
 
 /** What renderPythonBackend takes besides the model: the --ui name, the spec's checks and its `ui` (kit, theme, motion). */
 export type PythonRenderOptions = { ui?: string; checks?: Check[]; uiOptions?: Partial<UiOptions> };
 
 export function renderPythonBackend(model: ApiModel, options: PythonRenderOptions = {}): Map<string, string> {
-  const unsupported = unsupportedFeatures(model);
-  if (unsupported.length)
-    throw new Error(
-      `The Python backend does not render ${and(unsupported)} yet (it renders ${and([...PYTHON_FEATURES].sort())}): ` +
-        `build this spec with --backend typescript, or take ${unsupported.length > 1 ? "those" : "that"} out of the spec.`,
-    );
+  const refused = capabilityErrors(model, PYTHON_CAPABILITIES, { ui: options.ui !== undefined }, [TYPESCRIPT_TARGET, PYTHON_CAPABILITIES]);
+  if (refused.length) throw new Error(refused.join(" "));
   checkPythonNames(model);
   const { ui } = options;
-  const web = ui === undefined ? undefined : renderWeb(model, ui, options.checks, options.uiOptions);
+  const web = ui === undefined ? undefined : renderUi(model, ui, options.checks, options.uiOptions);
   const files = new Map<string, string>();
-  files.set("package.json", web === undefined ? json(PACKAGE) : json(packageUi(web.get("package.json")!)));
-  // stepper-site/ is the stepper's code, installed into a stepper checkout and checked there, as in the TypeScript app.
-  files.set("pyproject.toml", web === undefined ? PYPROJECT : PYPROJECT.replace(`extend-exclude = ["migrations/versions"]`, `extend-exclude = ["migrations/versions", "stepper-site"]`));
+  files.set("package.json", json(PACKAGE));
+  files.set("pyproject.toml", PYPROJECT);
   files.set("requirements.txt", `${PINS.join("\n")}\n`);
   files.set("alembic.ini", ALEMBIC_INI);
   files.set("migrations/env.py", renderEnv(model));
@@ -323,19 +300,15 @@ export function renderPythonBackend(model: ApiModel, options: PythonRenderOption
     files.set("server/hooks.py", readFileSync(join(RUNTIME_DIR, "optional", "hooks.py"), "utf8"));
   }
   if (web !== undefined) {
-    const add = (path: string, text: string, from: string): void => {
-      if (files.has(path)) throw new Error(`${from} would overwrite the generated ${path}`);
+    // The host's files replace package.json and pyproject.toml; neither they nor renderUi's write over any other.
+    for (const [path, text] of PYTHON_WEB_HOST.compose(model, { name: ui!, files: web, packages: uiPackages(options.uiOptions) })) {
+      if (files.has(path) && !PYTHON_HOST_REPLACES.has(path)) throw new Error(`the Python web host's ${path} would overwrite the generated ${path}`);
       files.set(path, text);
-    };
-    add("server/web.py", readFileSync(join(RUNTIME_DIR, "optional", "web.py"), "utf8"), "python-runtime/optional/web.py");
-    add("tests/test_web.py", renderPytestWeb(), "the UI's serving tests");
-    for (const [path, text] of web) if (path !== "package.json" && !isExpressFile(path)) add(path, text, `renderWeb's ${path}`);
-    // The pages' schemas and row types, as the TypeScript app has them (spec.md § Decisions, "The UI keeps its TypeScript type sources").
-    for (const r of model.resources) {
-      add(`src/shared/${kebab(r.name)}.ts`, renderZod(r, model), "renderZod");
-      add(`src/db/${kebab(r.name)}-schema.ts`, renderDrizzle(r, model), "renderDrizzle");
     }
-    add("src/db/columns.ts", readFileSync(join(BACKEND_RUNTIME_DIR, "columns.ts"), "utf8"), "backend-runtime/columns.ts");
+    for (const [path, text] of web) {
+      if (files.has(path)) throw new Error(`renderUi's ${path} would overwrite the generated ${path}`);
+      files.set(path, text);
+    }
   }
   return files;
 }

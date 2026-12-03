@@ -3,12 +3,10 @@
 // build.ts writes a stub only when the file does not exist yet, and never again. A stub hook does nothing; a stub
 // action or effect answers 501, so a rule nobody wrote fails visibly. Every stub passes the app's ruff and strict mypy
 // as written.
-import type { ApiModel } from "../../http/generate";
+import type { ApiModel, ModelResource } from "../../model/api-model";
 import { HOOK_NAMES, type HookName } from "../../http/spec";
 import { declaresCustom } from "../render-custom";
 import { importNames, moduleName, pyStr, safe } from "./names";
-
-type ModelResource = ApiModel["resources"][number];
 
 /** The custom file's path in the Python app: `server/<module>_custom.py`. */
 export const pythonCustomPath = (r: Pick<ModelResource, "name">): string => `server/${moduleName(r)}_custom.py`;

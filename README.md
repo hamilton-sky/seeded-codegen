@@ -4,8 +4,10 @@ A code generator that an AI agent drives with a **spec** instead of writing the 
 proves the generated app does what was asked.
 
 ```
-request ──> agent writes spec.json ──> generator ──> backend (Express + zod + drizzle, migrations)
-                 ^            │                   └─> UI (React + one of three UI kits) + stepper site
+request ──> agent writes spec.json ──> generator ──> backend, one of two:
+                 ^            │                         TypeScript (Express + zod + drizzle) or
+                 │            │                         Python (FastAPI + Pydantic + SQLAlchemy)
+                 │            │                   └─> UI (--ui: React + one of three UI kits) + stepper site
                  └─ plain-word errors              app ──> playwright-stepper-framework workflows,
                                                            written from the request: browser + HTTP
 ```
@@ -31,26 +33,62 @@ The build validates the spec, writes the app, runs `npm install`, the migrations
 and `vite build`, and prints `ok: ...` (it needs the npm registry). The inventory target's spec uses the shadcn kit
 with the ocean theme; its hand-written archive rule is in `targets/inventory/custom/`.
 
+The same spec builds a Python app with `--backend python` (needs Python 3.13, set `CODEGEN_PYTHON` if it is not
+`python3.13`, and PyPI):
+
+```bash
+node dist/backend/build.js targets/inventory/spec.json out/inventory-py --ui inventory --backend python
+```
+
+```
+node dist/backend/build.js <spec.json> <outDir> [--ui <name>] [--backend typescript|python] [--force]
+```
+
+`--backend` defaults to `typescript`. `--ui <name>` adds the React UI and the stepper site, on either backend, with the
+same HTTP API and the same workflows. `--force` overwrites hand-edited generated files; without it, a hand edit stops
+the build (exit 4). Exit codes: `0` ok, `1` usage, `2` invalid spec, `3` gate failed, `4` a hand edit would be lost.
+
+## Backends
+
+| | TypeScript (`--backend typescript`) | Python (`--backend python`) |
+| --- | --- | --- |
+| Stack | Express 5, zod 4, drizzle on embedded PGlite, drizzle-kit migrations | FastAPI, Pydantic v2, SQLAlchemy 2, Alembic on SQLite |
+| Spec features | all of them | hooks, actions, `stateMachine`, `readOnly`, `computed`, `aggregates`, `whileParent`, `ui` |
+| Refused with exit 2 | nothing | `auth`, `owner`, `permissions`, `jobs`, `webhooks` |
+| Custom code | `src/server/<resource>.custom.ts` | `server/<module>_custom.py` |
+| Gate | `npm install`, drizzle-kit, strict `tsc`, generated tests | venv, pip, Alembic, ruff, strict mypy, pytest |
+
+A spec that uses a feature the chosen backend does not render is refused before anything is written, with one line
+naming the features and a backend that has them. Each backend declares what it renders in its target
+(`supports`), so the check is the same for every backend.
+
+**Adding a backend.** A backend is a `BackendTarget` ([`src/backend/target.ts`](src/backend/target.ts)): a folder
+`src/backend/<lang>/` with its renderers and a `target.ts`, and one line in the registry
+([`src/backend/targets.ts`](src/backend/targets.ts)). The `--backend` choices, the usage line, the layout check and
+regeneration all read the registry. [docs/architecture.md](docs/architecture.md#backend-targets) has the details.
+
 ## Docs
 
 | Read | For |
 | --- | --- |
 | [docs/guide.md](docs/guide.md) | **How to use it**: writing a spec, generating, UI looks, business rules, state, custom code, testing with the stepper |
 | [docs/architecture.md](docs/architecture.md) | **How it's built**: the pipeline, module map, generated vs hand-written code, where to change what |
-| [docs/architecture-review.md](docs/architecture-review.md) | The SOLID review and the planned refactor |
+| [docs/architecture-review.md](docs/architecture-review.md) | The SOLID review that the refactor in `plans/solid-refactor/` answered |
 | [docs/ui-kits.md](docs/ui-kits.md) | UI kits (panel-frame-ui, shadcn, MUI), the five themes and motion levels |
 | [docs/business-rules.md](docs/business-rules.md) | State machines, computed and aggregate fields, permissions, jobs and webhooks |
-| [docs/adapter-manifest.md](docs/adapter-manifest.md) | What each spec concept becomes in zod, drizzle, Express and the UI |
+| [docs/adapter-manifest.md](docs/adapter-manifest.md) | What each spec concept becomes in zod, drizzle, Express and the UI, and in Pydantic, SQLAlchemy and FastAPI |
+| [docs/guide.md §9](docs/guide.md#9-python-backend-fastapi) | The Python backend: gate, `CODEGEN_PYTHON`, refusals, testing |
+| [docs/existing-apps.md](docs/existing-apps.md) | How an agent changes an existing app: through the spec, or by hand if the generator did not build it |
 | [targets/README.md](targets/README.md) | The sample projects the generator is judged against |
 | [docs/WHAT-WE-ARE-BUILDING.md](docs/WHAT-WE-ARE-BUILDING.md), [docs/PLAN-house-stack.md](docs/PLAN-house-stack.md) | The goal and the original plan |
 
 ## Stack
 
-| Part | Today | Next |
-| --- | --- | --- |
-| Backend | TypeScript: Express 5, zod 4, drizzle on embedded PGlite, drizzle-kit migrations; or Python (`--backend python`): FastAPI, Pydantic, SQLAlchemy, Alembic on SQLite, same HTTP API ([guide §9](docs/guide.md#9-python-backend-fastapi)) | Python: auth, owner, permissions, jobs, webhooks |
-| UI | React 19 + Vite; kits `panel-frame-ui` ([our fork](https://github.com/hamilton-sky/hamilton-sky-panel-frame-ui)), `shadcn` (Tailwind), `mui`; TanStack Query + Zustand | |
-| Checks | Generated contract tests; HTTP acceptance tests and stepper workflows from each target's request | |
+| Part | Today |
+| --- | --- |
+| Backend | TypeScript or Python, see [Backends](#backends) |
+| UI | React 19 + Vite; kits `panel-frame-ui` ([our fork](https://github.com/hamilton-sky/hamilton-sky-panel-frame-ui)), `shadcn` (Tailwind), `mui`; TanStack Query + Zustand. The same UI runs on either backend |
+| Checks | Generated contract tests; HTTP acceptance tests and stepper workflows from each target's request |
 
 ## Does it work?
 
@@ -65,10 +103,13 @@ with a cheap and a strong model, judged by tests written from the request:
 ## Repository layout
 
 ```
-src/http/        the spec (types, JSON Schema, validation), business rules, the typed model
-src/backend/     the build CLI and backend renderers; safe regeneration and the layout check
-src/web/         UI and stepper-site renderers, kits, themes
-backend-runtime/ web-runtime/ web-ui/    hand-written code copied into every generated app
+src/model/       the typed model (buildApiModel) and the features a spec uses
+src/shared/      names, constants, notices and asset paths every layer shares
+src/http/        the spec (types, JSON Schema, validators), business rules, UI options
+src/backend/     the build CLI and pipeline, the target registry, the TypeScript renderers;
+                 python/ has the Python target and renderers; safe regeneration and the layout check
+src/web/         UI and stepper-site renderers (renderUi), kits, themes, the web host contract
+backend-runtime/ python-runtime/ web-runtime/ web-ui/    hand-written code copied into every generated app
 targets/         sample projects: requests, specs, custom code, stepper workflows
 trial/           acceptance runners and the plain-agent trials
 examples/        example specs

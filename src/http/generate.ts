@@ -1,87 +1,14 @@
 // v2 generator: ApiSpec -> typed model -> a zero-dependency Node HTTP server (server.ts) and tests (app.test.ts)
 // rendered from the same model. The runtime (router, body parsing, errors) is a hand-written stamp;
 // everything per resource is generated as plain straight-line code.
-import { type Formula, parseFormula } from "./business";
-import type { Aggregate, ApiSpec, Auth, Field, Guard, Job, Ref, Resource, Transition, Webhook } from "./spec";
+import type { ApiModel, ModelField, ModelResource } from "../model/api-model";
 
-// ---------- 1. The model ----------
-/**
- * `server` marks a column no client writes (house stack): "readOnly" (a readOnly field), "state" (a stateMachine's
- * field), "owner" (set from the caller) or "computed" (worked out by the database from `formula`).
- */
-type ModelField = Field & { required: boolean; isRef?: Ref; server?: "readOnly" | "state" | "owner" | "computed"; formula?: Formula };
-/** A guard or aggregate's children: the child resource and its ref field to this resource. */
-type ChildLink = { child: string; field: string };
-export type ModelTransition = Omit<Transition, "guards"> & { guards: (Guard & ChildLink)[] };
-export type ModelStateMachine = { field: string; initial: string; states: string[]; editable: boolean; transitions: ModelTransition[] };
-type ModelResource = Resource & {
-  /** The fields a client sends: the spec's fields (but server-set ones) and the ref fields. */
-  allFields: ModelField[];
-  /** The columns no client writes: readOnly fields, the state field, the owner field and computed fields. */
-  serverFields: ModelField[];
-  store: string;
-  children: { child: string; ref: Ref }[];
-  sm?: ModelStateMachine;
-  /** Each aggregate with its child resource (`child`) and the child's ref field to this resource (`ref`). */
-  aggs: (Aggregate & { child: string; ref: string })[];
-};
-export type ApiModel = { resources: ModelResource[]; auth?: Auth; jobs: Job[]; webhooks: Webhook[] };
+// ---------- 1. The model (src/model/api-model.ts; re-exported for the callers of this module) ----------
+export { type ApiModel, buildApiModel, type ModelStateMachine, type ModelTransition } from "../model/api-model";
 
 const camel = (s: string) => `${s[0]!.toLowerCase()}${s.slice(1)}`;
-
-/** The one ref field of resource `child` that points at `parent` (validateHouseSpec makes sure there is exactly one). */
-const refField = (byName: Map<string, Resource>, child: string, parent: string): string => byName.get(child)!.refs.find((r) => r.resource === parent)!.field;
-
-/** Fill the gaps (ref fields become fields, children are linked) and order parents before children. */
-export function buildApiModel(spec: ApiSpec): ApiModel {
-  const byName = new Map(spec.resources.map((r) => [r.name, r]));
-  const ordered: Resource[] = [];
-  const seen = new Set<string>();
-  const visit = (r: Resource) => {
-    if (seen.has(r.name)) return;
-    seen.add(r.name);
-    for (const ref of r.refs) visit(byName.get(ref.resource)!);
-    ordered.push(r);
-  };
-  spec.resources.forEach(visit);
-  const resources: ModelResource[] = ordered.map((r) => {
-    const stateField = r.stateMachine?.field;
-    const serverOf = (f: Field): ModelField["server"] => (f.name === stateField ? "state" : f.readOnly ? "readOnly" : undefined);
-    const sm = r.stateMachine;
-    const smField = sm ? r.fields.find((f) => f.name === sm.field) : undefined;
-    return {
-      ...r,
-      allFields: [
-        ...r.fields.filter((f) => !serverOf(f)).map((f) => ({ ...f, required: !f.optional && f.default === undefined })),
-        ...r.refs.map((ref) => ({ name: ref.field, type: "string" as const, required: true, isRef: ref })),
-      ],
-      serverFields: [
-        ...r.fields.filter((f) => serverOf(f)).map((f) => ({ ...f, required: false, server: serverOf(f) })),
-        ...(r.owner ? [{ name: r.owner, type: "string" as const, required: false, server: "owner" as const }] : []),
-        ...(r.computed ?? []).map((c) => ({ name: c.name, type: c.type, optional: true, required: false, server: "computed" as const, formula: parseFormula(c.formula) as Formula })),
-      ],
-      store: `${camel(r.name)}Rows`,
-      children: [],
-      sm:
-        sm && smField
-          ? {
-              field: sm.field,
-              initial: String(smField.default),
-              states: smField.values ?? [],
-              editable: sm.editable === true,
-              transitions: sm.transitions.map((t) => ({
-                ...t,
-                guards: (t.guards ?? []).map((g) => ({ ...g, child: g.children, field: refField(byName, g.children, r.name) })),
-              })),
-            }
-          : undefined,
-      aggs: (r.aggregates ?? []).map((a) => ({ ...a, child: a.children, ref: refField(byName, a.children, r.name) })),
-    };
-  });
-  for (const r of resources)
-    for (const ref of r.refs) resources.find((p) => p.name === ref.resource)!.children.push({ child: r.name, ref });
-  return { resources, auth: spec.auth, jobs: spec.jobs ?? [], webhooks: spec.webhooks ?? [] };
-}
+/** The in-memory table a resource's rows live in: `BlogPost` -> `blogPostRows`. */
+const store = (r: { name: string }): string => `${camel(r.name)}Rows`;
 
 // ---------- 2. The runtime stamp (hand-written once, tested by every generated project) ----------
 const RUNTIME = `import http from "node:http";
@@ -202,7 +129,7 @@ function renderResource(r: ModelResource, model: ApiModel): string {
   const out: string[] = [];
   out.push(`// ---------- ${T} ----------`);
   out.push(`export interface ${T} {`, `  id: string;`, ...r.allFields.map((f) => `  ${f.name}${f.required || f.default !== undefined ? "" : "?"}: ${tsType(f)};`), `}`);
-  out.push(`const ${r.store} = new Map<string, ${T}>();`);
+  out.push(`const ${store(r)} = new Map<string, ${T}>();`);
 
   // validate(body, mode, self): returns the fields to write.
   const lines: string[] = [];
@@ -213,10 +140,10 @@ function renderResource(r: ModelResource, model: ApiModel): string {
     const extra: string[] = [];
     if (f.isRef) {
       const parent = model.resources.find((p) => p.name === f.isRef!.resource)!;
-      extra.push(`if (!${parent.store}.has(out.${f.name}!)) bad(${JSON.stringify(`${f.name} does not match an existing ${parent.name}`)});`);
+      extra.push(`if (!${store(parent)}.has(out.${f.name}!)) bad(${JSON.stringify(`${f.name} does not match an existing ${parent.name}`)});`);
     }
     if (f.unique)
-      uniques.push(`  if (out.${f.name} !== undefined) for (const other of ${r.store}.values()) if (other.id !== self?.id && other.${f.name} === out.${f.name}) conflict(${JSON.stringify(`${f.name} must be unique`)});`);
+      uniques.push(`  if (out.${f.name} !== undefined) for (const other of ${store(r)}.values()) if (other.id !== self?.id && other.${f.name} === out.${f.name}) conflict(${JSON.stringify(`${f.name} must be unique`)});`);
     const onPresent = [set, ...extra].join(" ");
     lines.push(`  if (has(body, ${k})) {`);
     if (f.immutable) lines.push(`    if (mode !== "create") bad(${JSON.stringify(`${f.name} cannot be changed`)});`);
@@ -247,11 +174,11 @@ function renderResource(r: ModelResource, model: ApiModel): string {
     `  return { out, clear };`,
     `}`,
   );
-  out.push(`const get${T} = (id: string): ${T} => ${r.store}.get(id) ?? notFound();`);
+  out.push(`const get${T} = (id: string): ${T} => ${store(r)}.get(id) ?? notFound();`);
   const ops = new Set(r.operations);
   const json = (v: string) => `${v} as unknown as Json`;
 
-  out.push(`route("POST", ${JSON.stringify(base)}, ({ body }) => {`, `  const { out } = validate${T}(body, "create");`, `  const row = { ...out, id: newId() } as ${T};`, `  ${r.store}.set(row.id, row);`, `  return [201, ${json("row")}];`, `});`);
+  out.push(`route("POST", ${JSON.stringify(base)}, ({ body }) => {`, `  const { out } = validate${T}(body, "create");`, `  const row = { ...out, id: newId() } as ${T};`, `  ${store(r)}.set(row.id, row);`, `  return [201, ${json("row")}];`, `});`);
   if (ops.has("list")) {
     const sort = r.sort
       ? `rows.sort((a, b) => ${r.sort.caseInsensitive ? `String(a.${r.sort.field}).toLowerCase().localeCompare(String(b.${r.sort.field}).toLowerCase())` : `String(a.${r.sort.field}).localeCompare(String(b.${r.sort.field}))`});`
@@ -259,7 +186,7 @@ function renderResource(r: ModelResource, model: ApiModel): string {
     const page = r.paginate
       ? [`  const { limit, offset } = pageParams(query, ${r.paginate.defaultLimit}, ${r.paginate.maxLimit});`, `  return [200, { items: ${json("rows.slice(offset, offset + limit)")}, total: rows.length }];`]
       : [`  return [200, ${json("rows")}];`];
-    out.push(`route("GET", ${JSON.stringify(base)}, ({ query }) => {`, `  const rows = [...${r.store}.values()].filter((row) => matches(row, query, ${JSON.stringify(r.filters)}));`, sort ? `  ${sort}` : "", ...page, `});`);
+    out.push(`route("GET", ${JSON.stringify(base)}, ({ query }) => {`, `  const rows = [...${store(r)}.values()].filter((row) => matches(row, query, ${JSON.stringify(r.filters)}));`, sort ? `  ${sort}` : "", ...page, `});`);
   }
   if (ops.has("get")) out.push(`route("GET", ${JSON.stringify(`${base}/:id`)}, ({ params }) => [200, ${json(`get${T}(params.id!)`)}]);`);
   if (ops.has("replace"))
@@ -270,16 +197,16 @@ function renderResource(r: ModelResource, model: ApiModel): string {
     const guards = r.children.map(({ child, ref }) => {
       const c = model.resources.find((x) => x.name === child)!;
       return ref.onDelete === "restrict"
-        ? `  for (const c of ${c.store}.values()) if (c.${ref.field} === row.id) conflict(${JSON.stringify(`${T} still has ${c.path}`)});`
-        : `  for (const c of [...${c.store}.values()]) if (c.${ref.field} === row.id) ${c.store}.delete(c.id);`;
+        ? `  for (const c of ${store(c)}.values()) if (c.${ref.field} === row.id) conflict(${JSON.stringify(`${T} still has ${c.path}`)});`
+        : `  for (const c of [...${store(c)}.values()]) if (c.${ref.field} === row.id) ${store(c)}.delete(c.id);`;
     });
     // Restrict checks run before any cascade deletes.
     guards.sort((a, b) => Number(b.includes("conflict")) - Number(a.includes("conflict")));
-    out.push(`route("DELETE", ${JSON.stringify(`${base}/:id`)}, ({ params }) => {`, `  const row = get${T}(params.id!);`, ...guards, `  ${r.store}.delete(row.id);`, `  return [204];`, `});`);
+    out.push(`route("DELETE", ${JSON.stringify(`${base}/:id`)}, ({ params }) => {`, `  const row = get${T}(params.id!);`, ...guards, `  ${store(r)}.delete(row.id);`, `  return [204];`, `});`);
   }
   for (const ref of r.refs.filter((x) => x.nestedList)) {
     const parent = model.resources.find((p) => p.name === ref.resource)!;
-    out.push(`route("GET", ${JSON.stringify(`/${parent.path}/:id/${r.path}`)}, ({ params }) => {`, `  const parent = get${parent.name}(params.id!);`, `  return [200, ${json(`[...${r.store}.values()].filter((row) => row.${ref.field} === parent.id)`)}];`, `});`);
+    out.push(`route("GET", ${JSON.stringify(`/${parent.path}/:id/${r.path}`)}, ({ params }) => {`, `  const parent = get${parent.name}(params.id!);`, `  return [200, ${json(`[...${store(r)}.values()].filter((row) => row.${ref.field} === parent.id)`)}];`, `});`);
   }
   for (const c of r.counters) {
     const f = r.allFields.find((x) => x.name === c.field)!;

@@ -2,6 +2,7 @@
 // permissions, jobs and webhooks (the types are in ./spec). This file checks them (messages are written for the model to
 // read and fix) and holds what the renderers share: the formula parser and the names of a resource's rule-bearing parts.
 // Tolerates any shape (a message, never a crash): build.ts runs it on whatever JSON the model wrote.
+import { exportName } from "../shared/naming";
 import type { ApiSpec, Condition, Resource, Where } from "./spec";
 
 const NAME = /^[a-z][a-z0-9-]*$/;
@@ -18,23 +19,8 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const isScalar = (v: unknown): v is string | number | boolean => typeof v === "string" || typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v));
 const list = (v: unknown): unknown[] | null => (Array.isArray(v) ? v : null);
 
-/**
- * `mark-paid` -> `markPaid`: the custom file's export for a transition effect, an action or a custom job. A name
- * whose camel case is a reserved word or a hook name (`return`, `delete`, `before-create`) gets `suffix` instead of
- * being refused: `return` -> `returnAction`, a job `delete` -> `deleteJob`. Two names can still meet on one export
- * (`return` and `return-action`); the validators report that.
- */
-export const exportName = (name: string, suffix: "Action" | "Job" = "Action"): string => {
-  const camel = name.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase());
-  return RESERVED.has(camel) ? camel + suffix : camel;
-};
-
-/** Words an exported function cannot be named: the ES reserved words, the hook names and auth's `identify`. */
-const RESERVED = new Set(
-  ("break case catch class const continue debugger default delete do else enum export extends false finally for function if import in " +
-    "instanceof new null return super switch this throw true try typeof var void while with yield let static implements interface package " +
-    "private protected public await arguments eval beforeCreate afterCreate beforeUpdate afterUpdate beforeDelete identify").split(" "),
-);
+/** The export a custom file gives a name (src/shared/naming.ts), re-exported for this module's callers. */
+export { exportName };
 
 /** A job's `every` in milliseconds ("30s", "5m", "1h", "1d"), or null when it is not one. */
 export function everyMs(every: unknown): number | null {

@@ -3,5 +3,5 @@
   "version": "0.1.0",
   "private": true,
   "scripts": { "build": "tsc -p tsconfig.json", "gate": "tsc -p tsconfig.json && node dist/gate.js 1000", "accept:backend": "npm run build && node trial/accept-backend.mjs", "accept:ui": "npm run build && node trial/accept-ui.mjs", "accept:regen": "npm run build && node trial/accept-regen.mjs", "accept:backend:python": "npm run build && node trial/accept-backend.mjs --backend python", "accept:ui:python": "npm run build && node trial/accept-ui.mjs --backend python", "accept:regen:python": "npm run build && node trial/accept-regen.mjs --backend python" },
-  "devDependencies": { "@types/node": "^24.0.0", "typescript": "^5.9.0" }
+  "devDependencies": { "@types/node": "^24.0.0", "ajv": "^8.20.0", "typescript": "^5.9.0" }
 }

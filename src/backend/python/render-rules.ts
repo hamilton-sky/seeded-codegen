@@ -1,13 +1,11 @@
 // What the Python router and the generated pytest tests share about a resource's business rules (spec.ts:
 // stateMachine, whileParent, aggregates): Python literals, f-strings, a Where as SQLAlchemy conditions. The
 // TypeScript counterpart is src/backend/render-rules.ts. Code strings only; nothing here runs in the app.
-import type { ApiModel } from "../../http/generate";
+import type { ModelResource } from "../../model/api-model";
 import { conditionParts, whereEntries } from "../../http/business";
 import type { Where } from "../../http/spec";
 import { columnOf } from "../render-rules";
 import { pyNum, pyStr } from "./names";
-
-type ModelResource = ApiModel["resources"][number];
 
 /** A JSON scalar as a Python literal. */
 export function pyValue(v: unknown): string {

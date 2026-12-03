@@ -224,7 +224,8 @@ export const THEMES: readonly Theme[] = [
   },
 ];
 
-export const THEME_IDS: readonly string[] = THEMES.map((t) => t.id);
+/** The ids are declared on the spec side, which validates `ui.theme` against them; ui-options.test.ts holds them equal to THEMES' ids. */
+export { THEME_IDS } from "../http/ui-options";
 
 export function themeById(id: string): Theme | undefined {
   return THEMES.find((t) => t.id === id);
