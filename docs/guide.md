@@ -95,11 +95,12 @@ The working examples are `examples/http/*.spec.json`, `targets/<t>/spec.json` an
 ```bash
 node dist/backend/build.js <spec.json> <outDir>                 # backend only
 node dist/backend/build.js <spec.json> <outDir> --ui <name>     # backend + UI + stepper site
+node dist/backend/build.js <spec.json> <outDir> --backend python  # Python backend (section 9); default is typescript
 ```
 
 `<name>` is the app's short name (lowercase); it prefixes the stepper actions (`<name>_create`, ...). The build writes the
-app, then gates it: `npm install`, migrations, strict `tsc`, the generated tests, and with `--ui` the web `tsc` and
-`vite build`. On success:
+app, then gates it. On the TypeScript backend the gate is `npm install`, migrations, strict `tsc`, the generated tests,
+and with `--ui` the web `tsc` and `vite build`; the Python gate is in section 9. On success:
 
 ```
 ok: 1 resources, strict tsc clean, generated tests passed -> out/inventory
@@ -329,8 +330,9 @@ Pydantic models (`server.models.<module>`; snake_case attributes, camelCase JSON
 Business rules: the Python backend renders `aggregates`, `computed` (a stored generated column, with a CHECK that
 refuses what Postgres would), `readOnly`, `stateMachine` and `whileParent`, as the TypeScript backend does. A spec
 using any other (`auth`, `owner`, `permissions`, `jobs`, `webhooks`) exits 2 with one `- ` line naming them and
-saying to build with `--backend typescript`, before anything is written. The list is `PYTHON_FEATURES` in
-`src/backend/python/render.ts`.
+saying to build with `--backend typescript`, before anything is written. The check is `capabilityErrors`
+(`src/backend/target.ts`) against the Python target's `supports` (`PYTHON_CAPABILITIES` in
+`src/backend/python/render.ts`).
 
 With `--ui <name>`, the UI is the TypeScript app's, byte for byte: the spec's `ui` (kit, theme, motion) applies as
 on TypeScript, the kit tarball is vendored the same way, and the stepper site is the same. The app serves the built
@@ -351,7 +353,7 @@ are in [adapter-manifest.md](adapter-manifest.md).
 
 ## 10. Using it with an AI model
 
-Give the model `API_SPEC_JSON_SCHEMA` (`src/http/spec.ts`) as its structured-output or tool schema, plus the request.
+Give the model `HOUSE_SPEC_JSON_SCHEMA` (`src/http/spec.ts`; it accepts every spec this stack ships, `ui` and business rules included) as its structured-output or tool schema, plus the request.
 Run the build; while it exits `2`, send the `- ` lines back and ask for a fixed spec. Keep its own code to the custom
 files. `trial/phase4/HOUSE-STACK.md` is the brief the seeded agents get in the trials, and the trial reports
 (`trial/REPORT*.md`) compare this loop with a plain coding agent.
