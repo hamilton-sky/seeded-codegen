@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The plain arm of the phase 4 trial (spec.md Story 2): the claude CLI builds a whole app from
-// targets/<target>/requests.md, HOUSE-STACK.md and UI-CONTRACT.md, in <PHASE4_RUNS>/plain/<target>/<model>/app/,
+// targets/<target>/requests.md, HOUSE-STACK.md (HOUSE-STACK-PYTHON.md for a Python target, see stack.mjs) and UI-CONTRACT.md, in <PHASE4_RUNS>/plain/<target>/<model>/app/,
 // inside a mount + pid namespace whose root is an allowlist (the system folders read-only, fresh tmpfs at HOME, /tmp,
 // /var/tmp, /dev/shm and /run, the cell's app/ read-write, nothing else), as uid 65534 with every capability dropped,
 // so it cannot read the repo, the stepper checkout, another cell, the real HOME or the host /tmp, nor write anywhere
@@ -21,6 +21,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CALL_CAP, MODELS, claudeCommand, lastLines, runClaude, spawnGroup } from "./claude.mjs";
+import { targetStack } from "./stack.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -61,6 +62,8 @@ const SIGN_IN_NAME = ".oauth_token";
 /** trial/run-plain.sh's allowlist (no git); the tools the CLI gets (no WebFetch, no WebSearch). */
 const ALLOWED_TOOLS = ["Read", "Write", "Edit", "Glob", "Grep", "Bash(npm *)", "Bash(npx *)", "Bash(node *)",
   "Bash(ls *)", "Bash(mkdir *)", "Bash(cat *)", "Bash(curl *)"];
+/** What a Python target's agent may run besides (HOUSE-STACK-PYTHON.md): the interpreter that makes .venv, and .venv's. */
+const PYTHON_TOOLS = ["Bash(python3.13 *)", "Bash(.venv/bin/python *)", "Bash(.venv/bin/pip *)"];
 const TOOLS = "Bash,Edit,Glob,Grep,Read,Write";
 const SETTINGS = JSON.stringify({ permissions: { blockReadsOutsideWorkingDirectories: true } });
 const MAX_TURNS = 200;
@@ -557,11 +560,12 @@ async function runProbe(plan, s) {
 
 // ---------- The CLI call ----------
 
-function cliArgs({ prompt, modelId, cap, maxTurns = MAX_TURNS }) {
+function cliArgs({ prompt, modelId, cap, maxTurns = MAX_TURNS, python = false }) {
   return [
     "-p", prompt, "--model", modelId, "--output-format", "json", "--max-turns", String(maxTurns),
     "--max-budget-usd", String(cap), "--permission-mode", "dontAsk", "--tools", TOOLS, "--settings", SETTINGS,
     "--setting-sources", "", "--strict-mcp-config", "--allowedTools", ...ALLOWED_TOOLS,
+    ...(python ? PYTHON_TOOLS : []),
   ];
 }
 
@@ -581,9 +585,11 @@ function endsWithJsonObject(stdout) {
 }
 
 /** Runs the CLI in the wrapper; the result of runClaude plus `started` (the wrapper reached its exec). */
-async function callCli(plan, s, { prompt, modelId, cap, minutes, maxTurns }) {
+async function callCli(plan, s, { prompt, modelId, cap, minutes, maxTurns, python = false }) {
+  // A Python target's pip trusts the same CA file as everything else in the isolation (SSL_CERT_FILE, put back there).
+  const env = python && process.env.SSL_CERT_FILE ? { ...childEnv(), PIP_CERT: process.env.SSL_CERT_FILE } : childEnv();
   const r = await runClaude({
-    args: cliArgs({ prompt, modelId, cap, maxTurns }), cwd: plan.app, env: childEnv(), timeoutMs: minutes * 60_000, cap,
+    args: cliArgs({ prompt, modelId, cap, maxTurns, python }), cwd: plan.app, env, timeoutMs: minutes * 60_000, cap,
     wrapper: wrapper(plan, s.unshare), claude: plan.cli,
   });
   const w = splitWrapper(r.stderr);
@@ -615,16 +621,19 @@ function readInputs(target) {
   const tgz = readPfuTarball(REPO_PFU_TARBALL);
   if ("error" in tgz) throw new Error(tgz.error);
   const read = (...p) => readFileSync(join(REPO, ...p), "utf8");
+  const stack = target ? targetStack(target) : null;
   return {
     requests: target ? read("targets", target, "requests.md") : "",
-    house: read("trial", "phase4", "HOUSE-STACK.md"),
+    house: stack ? stack.house : read("trial", "phase4", "HOUSE-STACK.md"),
+    kitNote: stack?.kitNote ?? "",
+    python: stack?.backend === "python",
     contract: read("trial", "phase4", "UI-CONTRACT.md"),
     tarball: tgz.bytes,
     tarballName: PFU_TARBALL_NAME,
   };
 }
 
-function plainPrompt({ requests, house, contract, tarballName }) {
+function plainPrompt({ requests, house, contract, tarballName, kitNote = "" }) {
   return `${requests.trim()}
 
 ---
@@ -632,7 +641,7 @@ function plainPrompt({ requests, house, contract, tarballName }) {
 The two documents below say how this app must be built and how it is checked. Follow both.
 
 ${house.trim()}
-
+${kitNote ? `\n${kitNote.trim()}\n` : ""}
 ---
 
 ${contract.trim()}
@@ -701,7 +710,7 @@ async function runCell(target, model) {
   if (!probe.ok) {
     Object.assign(run, { status: "isolation_unavailable", reason: probe.reason });
   } else {
-    const r = await callCli(plan, s, { prompt, modelId, cap, minutes: s.minutes });
+    const r = await callCli(plan, s, { prompt, modelId, cap, minutes: s.minutes, python: inputs.python });
     if (!r.started) {
       Object.assign(run, { status: "isolation_unavailable", reason: `the wrapper did not start the CLI (exit ${r.exitCode ?? r.signal}): ${r.spawnError ?? lastLines(r.stderrTail, 5)}` });
     } else {

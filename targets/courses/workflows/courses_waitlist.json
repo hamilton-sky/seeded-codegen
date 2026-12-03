@@ -1,0 +1,451 @@
+{
+  "name": "courses — seats, a waiting list that moves up in order, more seats, closing and archiving",
+  "description": "Written from targets/courses/requests.md only. In the UI add a two-seat course (a duplicate code is refused) and students, and sign two up; over HTTP two more sign up and wait. The UI shows two seated and two waiting; Ben drops with his button, and over HTTP the first in line got the seat. A second drop is refused over HTTP. Giving the course a third seat in the UI seats the last one. Close the course in the UI, see a sign-up refused, archive it, and see deleting it refused. A 400-level course refuses a second-year and takes a third-year. The UI finds students by year.",
+  "steps": [
+    {
+      "action": "courses_create",
+      "description": "UI: add a two-seat seminar",
+      "extra": {
+        "resource": "courses",
+        "values": {
+          "Code": "ART-310",
+          "Title": "Printmaking studio",
+          "Department": "art",
+          "Level": 310,
+          "Credits": 4,
+          "Capacity": 2
+        },
+        "store_id_as": "course_id"
+      }
+    },
+    {
+      "action": "courses_assert_detail",
+      "description": "UI: it is open, with no seats taken",
+      "extra": {
+        "resource": "courses",
+        "values": {
+          "Code": "ART-310",
+          "Status": "open",
+          "Enrolled count": 0,
+          "Waitlist count": 0
+        }
+      }
+    },
+    {
+      "action": "courses_create",
+      "description": "UI: a second course with the same code is refused",
+      "extra": {
+        "resource": "courses",
+        "values": {
+          "Code": "ART-310",
+          "Title": "Copy",
+          "Department": "art",
+          "Level": 100,
+          "Credits": 1,
+          "Capacity": 1
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "courses_create",
+      "description": "UI: add Ana, a third-year",
+      "extra": {
+        "resource": "students",
+        "values": {
+          "Full name": "Ana Lima",
+          "Email": "ana.lima@college.edu",
+          "Year": 3
+        },
+        "store_id_as": "ana_id"
+      }
+    },
+    {
+      "action": "courses_create",
+      "description": "UI: add Ben, a second-year",
+      "extra": {
+        "resource": "students",
+        "values": {
+          "Full name": "Ben Cho",
+          "Email": "ben.cho@college.edu",
+          "Year": 2
+        },
+        "store_id_as": "ben_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add Cy, a fourth-year",
+      "extra": {
+        "method": "POST",
+        "path": "/students",
+        "json": {
+          "fullName": "Cy Dorn",
+          "email": "cy.dorn@college.edu",
+          "year": 4
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep Cy's id",
+      "extra": {
+        "path": "id",
+        "store_as": "cy_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add Dee, a third-year",
+      "extra": {
+        "method": "POST",
+        "path": "/students",
+        "json": {
+          "fullName": "Dee Park",
+          "email": "dee.park@college.edu",
+          "year": 3
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep Dee's id",
+      "extra": {
+        "path": "id",
+        "store_as": "dee_id"
+      }
+    },
+    {
+      "action": "courses_create",
+      "description": "UI: sign Ben up",
+      "extra": {
+        "resource": "enrolments",
+        "values": {
+          "Course": "ART-310",
+          "Student": "Ben Cho"
+        },
+        "store_id_as": "ben_enrolment"
+      }
+    },
+    {
+      "action": "courses_create",
+      "description": "UI: sign Ana up",
+      "extra": {
+        "resource": "enrolments",
+        "values": {
+          "Course": "ART-310",
+          "Student": "Ana Lima"
+        },
+        "store_id_as": "ana_enrolment"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Cy signs up to the full course",
+      "extra": {
+        "method": "POST",
+        "path": "/enrolments",
+        "json": {
+          "courseId": "{{course_id}}",
+          "studentId": "{{cy_id}}"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep Cy's sign-up",
+      "extra": {
+        "path": "id",
+        "store_as": "cy_enrolment"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Dee signs up after Cy",
+      "extra": {
+        "method": "POST",
+        "path": "/enrolments",
+        "json": {
+          "courseId": "{{course_id}}",
+          "studentId": "{{dee_id}}"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep Dee's sign-up",
+      "extra": {
+        "path": "id",
+        "store_as": "dee_enrolment"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look Cy's sign-up up",
+      "extra": {
+        "method": "GET",
+        "path": "/enrolments/{{cy_enrolment}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: Cy waits",
+      "extra": {
+        "path": "status",
+        "equals": "waitlisted"
+      }
+    },
+    {
+      "action": "courses_open_detail",
+      "description": "UI: open the course",
+      "extra": {
+        "resource": "courses",
+        "id": "{{course_id}}"
+      }
+    },
+    {
+      "action": "courses_assert_detail",
+      "description": "UI: two seated, two waiting",
+      "extra": {
+        "resource": "courses",
+        "values": {
+          "Enrolled count": 2,
+          "Waitlist count": 2
+        }
+      }
+    },
+    {
+      "action": "courses_action",
+      "description": "UI: Ben drops out with the Drop button",
+      "extra": {
+        "resource": "enrolments",
+        "id": "{{ben_enrolment}}",
+        "action": "drop",
+        "values": {
+          "Status": "dropped"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look Cy's sign-up up again",
+      "extra": {
+        "method": "GET",
+        "path": "/enrolments/{{cy_enrolment}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: Cy, first in line, has the seat",
+      "extra": {
+        "path": "status",
+        "equals": "enrolled"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look Dee's sign-up up",
+      "extra": {
+        "method": "GET",
+        "path": "/enrolments/{{dee_enrolment}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: Dee still waits",
+      "extra": {
+        "path": "status",
+        "equals": "waitlisted"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: dropping Ben again",
+      "extra": {
+        "method": "POST",
+        "path": "/enrolments/{{ben_enrolment}}/drop"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused, it is already dropped",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "courses_edit",
+      "description": "UI: give the course a third seat",
+      "extra": {
+        "resource": "courses",
+        "id": "{{course_id}}",
+        "values": {
+          "Capacity": 3
+        }
+      }
+    },
+    {
+      "action": "courses_assert_detail",
+      "description": "UI: Dee got it; nobody waits now",
+      "extra": {
+        "resource": "courses",
+        "values": {
+          "Capacity": 3,
+          "Enrolled count": 3,
+          "Waitlist count": 0
+        }
+      }
+    },
+    {
+      "action": "courses_action",
+      "description": "UI: close sign-ups",
+      "extra": {
+        "resource": "courses",
+        "id": "{{course_id}}",
+        "action": "close",
+        "values": {
+          "Status": "closed"
+        }
+      }
+    },
+    {
+      "action": "courses_create",
+      "description": "UI: a sign-up to the closed course is refused",
+      "extra": {
+        "resource": "enrolments",
+        "values": {
+          "Course": "ART-310",
+          "Student": "Ben Cho"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "courses_action",
+      "description": "UI: archive it, the waiting list being empty",
+      "extra": {
+        "resource": "courses",
+        "id": "{{course_id}}",
+        "action": "archive",
+        "values": {
+          "Status": "archived"
+        }
+      }
+    },
+    {
+      "action": "courses_delete",
+      "description": "UI: the course cannot be deleted, it has sign-ups",
+      "extra": {
+        "resource": "courses",
+        "id": "{{course_id}}",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a 400-level course",
+      "extra": {
+        "method": "POST",
+        "path": "/courses",
+        "json": {
+          "code": "ART-420",
+          "title": "Thesis studio",
+          "department": "art",
+          "level": 420,
+          "credits": 6,
+          "capacity": 10
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "courses_create",
+      "description": "UI: Ben, a second-year, cannot sign up for it",
+      "extra": {
+        "resource": "enrolments",
+        "values": {
+          "Course": "ART-420",
+          "Student": "Ben Cho"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "courses_create",
+      "description": "UI: Ana, a third-year, can",
+      "extra": {
+        "resource": "enrolments",
+        "values": {
+          "Course": "ART-420",
+          "Student": "Ana Lima"
+        }
+      }
+    },
+    {
+      "action": "courses_open_list",
+      "description": "UI: list the third-years",
+      "extra": {
+        "resource": "students",
+        "filters": {
+          "Year": 3
+        }
+      }
+    },
+    {
+      "action": "courses_assert_row",
+      "description": "UI: Ana is there with two seats",
+      "extra": {
+        "resource": "students",
+        "values": {
+          "Email": "ana.lima@college.edu",
+          "Enrolled count": 2
+        }
+      }
+    },
+    {
+      "action": "courses_assert_row",
+      "description": "UI: Ben is not",
+      "extra": {
+        "resource": "students",
+        "values": {
+          "Email": "ben.cho@college.edu"
+        },
+        "present": false
+      }
+    }
+  ]
+}
