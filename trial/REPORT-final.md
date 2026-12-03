@@ -86,7 +86,8 @@ only; judging used no model.
 Screenshots of every page, light and dark, are under `results-final-run2/screenshots/<cell>/` (and
 `results-final-run1/` for run 1). Each app's source (plain) or spec and custom files (codegen) is under
 `results-final-run<n>/artifacts/<cell>/`. The run-1 page:
-[Final trial, run 1](https://claude.ai/artifact/PumYXwrqV894VM3FYNLJnu).
+[Final trial, run 1](https://claude.ai/artifact/PumYXwrqV894VM3FYNLJnu); run 2 with the verdict:
+[Final trial: the verdict](https://claude.ai/artifact/3HCoMzHNK9jA8aFjAu5hLd).
 
 ## What run 1 surfaced, fixed before run 2
 
