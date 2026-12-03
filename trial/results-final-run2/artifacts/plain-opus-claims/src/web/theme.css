@@ -1,0 +1,72 @@
+:root {
+  color-scheme: light;
+  --pf-background: #f5f0e6;
+  --pf-surface: #fffcf5;
+  --pf-surface-raised: #ffffff;
+  --pf-text: #2d2a26;
+  --pf-muted: #6b645a;
+  --pf-border: rgba(60, 50, 40, 0.16);
+  --pf-accent: #35577d;
+  --pf-accent-contrast: #ffffff;
+  --pf-danger: #b3261e;
+  --pf-danger-surface: #fbe9e7;
+  --pf-success: #2e6b3a;
+  --pf-success-surface: #e6f2e8;
+  --pf-warning: #8a5a00;
+  --pf-warning-surface: #fdf1d8;
+  --pf-shadow: 0 1px 2px rgba(60, 50, 40, 0.08), 0 8px 24px rgba(60, 50, 40, 0.06);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #151412;
+  --pf-surface: #1e1c19;
+  --pf-surface-raised: #26231f;
+  --pf-text: #ece6dc;
+  --pf-muted: #a89f92;
+  --pf-border: rgba(236, 230, 220, 0.14);
+  --pf-accent: #8fb3dd;
+  --pf-accent-contrast: #10161d;
+  --pf-danger: #f2b8b5;
+  --pf-danger-surface: #3b1d1b;
+  --pf-success: #9fd5a8;
+  --pf-success-surface: #1c3022;
+  --pf-warning: #f0c674;
+  --pf-warning-surface: #3a2e14;
+  --pf-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+body {
+  background-image: radial-gradient(rgba(120, 100, 70, 0.05) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+:root[data-theme="dark"] body {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+}
+
+dialog::backdrop {
+  background: rgba(20, 16, 10, 0.4);
+  backdrop-filter: blur(2px);
+}
+
+dialog[open] {
+  animation: pf-pop 160ms ease-out;
+}
+
+@keyframes pf-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog[open] {
+    animation: none;
+  }
+}

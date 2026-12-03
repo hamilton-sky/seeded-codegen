@@ -1,0 +1,302 @@
+{
+  "resources": [
+    {
+      "name": "Truck",
+      "path": "trucks",
+      "fields": [
+        {
+          "name": "plate",
+          "type": "string",
+          "unique": true
+        },
+        {
+          "name": "capacityKg",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "available",
+            "on-route",
+            "maintenance"
+          ],
+          "default": "available"
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "status"
+      ],
+      "counters": [],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          {
+            "name": "service",
+            "from": [
+              "available"
+            ],
+            "to": "maintenance",
+            "label": "Service"
+          },
+          {
+            "name": "release",
+            "from": [
+              "maintenance"
+            ],
+            "to": "available",
+            "label": "Release"
+          }
+        ]
+      },
+      "aggregates": [
+        {
+          "name": "shipmentCount",
+          "op": "count",
+          "children": "Shipment"
+        }
+      ]
+    },
+    {
+      "name": "Shipment",
+      "path": "shipments",
+      "fields": [
+        {
+          "name": "reference",
+          "type": "string",
+          "unique": true
+        },
+        {
+          "name": "origin",
+          "type": "string"
+        },
+        {
+          "name": "destination",
+          "type": "string"
+        },
+        {
+          "name": "priority",
+          "type": "string",
+          "values": [
+            "standard",
+            "express"
+          ],
+          "default": "standard"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "planned",
+            "loading",
+            "in-transit",
+            "delivered",
+            "refused",
+            "cancelled"
+          ],
+          "default": "planned"
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Truck",
+          "field": "truckId",
+          "onDelete": "restrict",
+          "nestedList": true,
+          "whileParent": {
+            "states": [
+              "available",
+              "on-route"
+            ],
+            "operations": [
+              "create",
+              "update"
+            ]
+          }
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "paginate": {
+        "defaultLimit": 15,
+        "maxLimit": 100
+      },
+      "filters": [
+        "status",
+        "priority",
+        "destination",
+        "truckId"
+      ],
+      "counters": [],
+      "hooks": [
+        "beforeUpdate",
+        "beforeDelete"
+      ],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          {
+            "name": "load",
+            "from": [
+              "planned"
+            ],
+            "to": "loading",
+            "label": "Load",
+            "guards": [
+              {
+                "children": "Package",
+                "min": 1,
+                "message": "a shipment needs at least one package to load"
+              }
+            ]
+          },
+          {
+            "name": "depart",
+            "from": [
+              "loading"
+            ],
+            "to": "in-transit",
+            "label": "Depart",
+            "effect": true
+          },
+          {
+            "name": "deliver",
+            "from": [
+              "in-transit"
+            ],
+            "to": "delivered",
+            "label": "Deliver",
+            "effect": true
+          },
+          {
+            "name": "refuse",
+            "from": [
+              "in-transit"
+            ],
+            "to": "refused",
+            "label": "Refuse",
+            "effect": true
+          },
+          {
+            "name": "cancel",
+            "from": [
+              "planned",
+              "loading"
+            ],
+            "to": "cancelled",
+            "label": "Cancel"
+          }
+        ]
+      },
+      "aggregates": [
+        {
+          "name": "packageCount",
+          "op": "count",
+          "children": "Package"
+        },
+        {
+          "name": "fragileCount",
+          "op": "count",
+          "children": "Package",
+          "where": {
+            "fragile": true
+          }
+        },
+        {
+          "name": "totalWeightKg",
+          "op": "sum",
+          "children": "Package",
+          "field": "weightKg"
+        },
+        {
+          "name": "totalVolumeM3",
+          "op": "sum",
+          "children": "Package",
+          "field": "volumeM3"
+        }
+      ]
+    },
+    {
+      "name": "Package",
+      "path": "packages",
+      "fields": [
+        {
+          "name": "label",
+          "type": "string"
+        },
+        {
+          "name": "weightKg",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "name": "lengthCm",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "name": "widthCm",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "name": "heightCm",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "name": "fragile",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Shipment",
+          "field": "shipmentId",
+          "onDelete": "cascade",
+          "nestedList": true,
+          "whileParent": {
+            "states": [
+              "planned",
+              "loading"
+            ]
+          }
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "shipmentId",
+        "fragile"
+      ],
+      "counters": [],
+      "computed": [
+        {
+          "name": "volumeM3",
+          "type": "number",
+          "formula": "lengthCm * widthCm * heightCm / 1000000"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+import { pgTable, text } from "drizzle-orm/pg-core";
+import { openings } from "./openings.ts";
+import { candidates } from "./candidates.ts";
+
+export const applications = pgTable("applications", {
+  id: text("id").primaryKey(),
+  openingId: text("opening_id")
+    .notNull()
+    .references(() => openings.id),
+  candidateId: text("candidate_id")
+    .notNull()
+    .references(() => candidates.id, { onDelete: "cascade" }),
+  coverNote: text("cover_note"),
+  stage: text("stage").notNull().default("applied"),
+  createdAt: text("created_at").notNull(),
+});
+
+export type ApplicationRow = typeof applications.$inferSelect;

@@ -1,0 +1,128 @@
+{
+  "cell": "seeded-opus-claims",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "claims",
+  "status": "ok",
+  "reason": "1 of 20 failed; first: assessments stop once the claim is decided (Expected values to be strictly equal:)",
+  "infra": false,
+  "seconds": 80.8,
+  "judgeSeconds": 57,
+  "calls": 2,
+  "costUsd": 0.828988,
+  "costEstimated": false,
+  "tokens": {
+    "input": 4,
+    "output": 4433,
+    "cacheRead": 0,
+    "cacheCreation": 57721
+  },
+  "turns": 4,
+  "retries": 0,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-03T14:14:44.225Z",
+  "spec": "/home/claude/trial-final-run2/seeded/claims/opus/spec.0.json",
+  "custom": [
+    {
+      "path": "src/server/claim-item.custom.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 19,
+    "fail": 1,
+    "reason": "1 of 20 failed; first: assessments stop once the claim is decided (Expected values to be strictly equal:)"
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "claims_lifecycle",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 46,
+    "expected": 46,
+    "files": [
+      "screenshots/seeded-opus-claims/policies-list-light.png",
+      "screenshots/seeded-opus-claims/policies-list-dark.png",
+      "screenshots/seeded-opus-claims/policies-new-light.png",
+      "screenshots/seeded-opus-claims/policies-new-dark.png",
+      "screenshots/seeded-opus-claims/policies-new-invalid-light.png",
+      "screenshots/seeded-opus-claims/policies-new-invalid-dark.png",
+      "screenshots/seeded-opus-claims/policies-detail-light.png",
+      "screenshots/seeded-opus-claims/policies-detail-dark.png",
+      "screenshots/seeded-opus-claims/policies-edit-light.png",
+      "screenshots/seeded-opus-claims/policies-edit-dark.png",
+      "screenshots/seeded-opus-claims/policies-delete-light.png",
+      "screenshots/seeded-opus-claims/policies-delete-dark.png",
+      "screenshots/seeded-opus-claims/claims-list-light.png",
+      "screenshots/seeded-opus-claims/claims-list-dark.png",
+      "screenshots/seeded-opus-claims/claims-new-light.png",
+      "screenshots/seeded-opus-claims/claims-new-dark.png",
+      "screenshots/seeded-opus-claims/claims-new-invalid-light.png",
+      "screenshots/seeded-opus-claims/claims-new-invalid-dark.png",
+      "screenshots/seeded-opus-claims/claims-detail-light.png",
+      "screenshots/seeded-opus-claims/claims-detail-dark.png",
+      "screenshots/seeded-opus-claims/claims-edit-light.png",
+      "screenshots/seeded-opus-claims/claims-edit-dark.png",
+      "screenshots/seeded-opus-claims/claims-delete-light.png",
+      "screenshots/seeded-opus-claims/claims-delete-dark.png",
+      "screenshots/seeded-opus-claims/claim-items-list-light.png",
+      "screenshots/seeded-opus-claims/claim-items-list-dark.png",
+      "screenshots/seeded-opus-claims/claim-items-new-light.png",
+      "screenshots/seeded-opus-claims/claim-items-new-dark.png",
+      "screenshots/seeded-opus-claims/claim-items-new-invalid-light.png",
+      "screenshots/seeded-opus-claims/claim-items-new-invalid-dark.png",
+      "screenshots/seeded-opus-claims/claim-items-detail-light.png",
+      "screenshots/seeded-opus-claims/claim-items-detail-dark.png",
+      "screenshots/seeded-opus-claims/claim-items-edit-light.png",
+      "screenshots/seeded-opus-claims/claim-items-edit-dark.png",
+      "screenshots/seeded-opus-claims/claim-items-delete-light.png",
+      "screenshots/seeded-opus-claims/claim-items-delete-dark.png",
+      "screenshots/seeded-opus-claims/assessments-list-light.png",
+      "screenshots/seeded-opus-claims/assessments-list-dark.png",
+      "screenshots/seeded-opus-claims/assessments-new-light.png",
+      "screenshots/seeded-opus-claims/assessments-new-dark.png",
+      "screenshots/seeded-opus-claims/assessments-new-invalid-light.png",
+      "screenshots/seeded-opus-claims/assessments-new-invalid-dark.png",
+      "screenshots/seeded-opus-claims/assessments-detail-light.png",
+      "screenshots/seeded-opus-claims/assessments-detail-dark.png",
+      "screenshots/seeded-opus-claims/assessments-delete-light.png",
+      "screenshots/seeded-opus-claims/assessments-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

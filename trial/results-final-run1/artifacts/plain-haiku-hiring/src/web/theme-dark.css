@@ -1,0 +1,19 @@
+/* Green-on-black terminal palette. panel-frame-ui ships light tokens only, so the dark theme overrides them. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #030806;
+  --pf-surface: #071109;
+  --pf-surface-raised: #0c1d10;
+  --pf-text: #7dff9e;
+  --pf-muted: #3fae62;
+  --pf-border: #1b5a2e;
+  --pf-accent: #39ff6a;
+  --pf-accent-contrast: #021006;
+  --pf-danger: #ff6b6b;
+  --pf-danger-surface: #2a0c0c;
+  --pf-success: #39ff6a;
+  --pf-success-surface: #0a2412;
+  --pf-warning: #ffd866;
+  --pf-warning-surface: #2a2407;
+  --pf-shadow: 0 0 18px rgba(57, 255, 106, 0.18);
+}

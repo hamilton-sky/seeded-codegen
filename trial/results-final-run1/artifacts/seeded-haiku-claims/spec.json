@@ -1,0 +1,453 @@
+{
+  "resources": [
+    {
+      "name": "Policy",
+      "path": "policies",
+      "fields": [
+        {
+          "name": "number",
+          "type": "string",
+          "unique": true
+        },
+        {
+          "name": "holder",
+          "type": "string"
+        },
+        {
+          "name": "product",
+          "type": "string",
+          "values": [
+            "car",
+            "home",
+            "travel"
+          ]
+        },
+        {
+          "name": "coverageLimit",
+          "type": "number",
+          "min": 0
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "product"
+      ],
+      "counters": [],
+      "aggregates": [
+        {
+          "name": "claimCount",
+          "op": "count",
+          "children": "Claim"
+        }
+      ],
+      "permissions": {
+        "read": [
+          "anyone"
+        ],
+        "delete": [
+          "manager"
+        ]
+      }
+    },
+    {
+      "name": "Claim",
+      "path": "claims",
+      "fields": [
+        {
+          "name": "summary",
+          "type": "string"
+        },
+        {
+          "name": "cause",
+          "type": "string",
+          "values": [
+            "accident",
+            "theft",
+            "weather",
+            "other"
+          ]
+        },
+        {
+          "name": "incidentDate",
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "name": "fileBy",
+          "type": "string",
+          "format": "date",
+          "optional": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "draft",
+            "submitted",
+            "in-review",
+            "approved",
+            "denied",
+            "paid",
+            "withdrawn",
+            "lapsed"
+          ],
+          "default": "draft"
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Policy",
+          "field": "policyId",
+          "onDelete": "restrict",
+          "nestedList": true
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "status",
+        "cause",
+        "policyId"
+      ],
+      "paginate": {
+        "defaultLimit": 10,
+        "maxLimit": 100
+      },
+      "counters": [],
+      "owner": "claimantId",
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          {
+            "name": "submit",
+            "from": [
+              "draft"
+            ],
+            "to": "submitted",
+            "label": "Submit",
+            "guards": [
+              {
+                "children": "ClaimItem",
+                "min": 1,
+                "message": "a claim needs at least one item to be sent in"
+              }
+            ]
+          },
+          {
+            "name": "withdraw",
+            "from": [
+              "draft",
+              "submitted"
+            ],
+            "to": "withdrawn",
+            "label": "Withdraw"
+          },
+          {
+            "name": "review",
+            "from": [
+              "submitted"
+            ],
+            "to": "in-review",
+            "label": "Start review"
+          },
+          {
+            "name": "approve",
+            "from": [
+              "in-review"
+            ],
+            "to": "approved",
+            "label": "Approve",
+            "guards": [
+              {
+                "children": "Assessment",
+                "min": 1,
+                "message": "write an assessment before deciding"
+              }
+            ]
+          },
+          {
+            "name": "deny",
+            "from": [
+              "in-review"
+            ],
+            "to": "denied",
+            "label": "Deny",
+            "guards": [
+              {
+                "children": "Assessment",
+                "min": 1,
+                "message": "write an assessment before deciding"
+              }
+            ]
+          },
+          {
+            "name": "appeal",
+            "from": [
+              "denied"
+            ],
+            "to": "in-review",
+            "label": "Appeal"
+          },
+          {
+            "name": "pay",
+            "from": [
+              "approved"
+            ],
+            "to": "paid",
+            "label": "Pay"
+          },
+          {
+            "name": "lapse",
+            "from": [
+              "draft"
+            ],
+            "to": "lapsed",
+            "label": "Lapse"
+          }
+        ]
+      },
+      "permissions": {
+        "create": [
+          "user"
+        ],
+        "read": [
+          "anyone"
+        ],
+        "update": [
+          "owner"
+        ],
+        "delete": [
+          "manager"
+        ],
+        "actions": {
+          "submit": [
+            "owner"
+          ],
+          "withdraw": [
+            "owner"
+          ],
+          "review": [
+            "adjuster"
+          ],
+          "approve": [
+            "adjuster",
+            "manager"
+          ],
+          "deny": [
+            "adjuster",
+            "manager"
+          ],
+          "appeal": [
+            "owner"
+          ],
+          "pay": [
+            "finance"
+          ],
+          "lapse": [
+            "manager"
+          ]
+        }
+      },
+      "aggregates": [
+        {
+          "name": "itemCount",
+          "op": "count",
+          "children": "ClaimItem"
+        },
+        {
+          "name": "claimedTotal",
+          "op": "sum",
+          "children": "ClaimItem",
+          "field": "amount"
+        },
+        {
+          "name": "assessmentCount",
+          "op": "count",
+          "children": "Assessment"
+        }
+      ]
+    },
+    {
+      "name": "ClaimItem",
+      "path": "claim-items",
+      "fields": [
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "quantity",
+          "type": "integer",
+          "min": 1
+        },
+        {
+          "name": "unitPrice",
+          "type": "number",
+          "min": 0
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Claim",
+          "field": "claimId",
+          "onDelete": "cascade",
+          "nestedList": true,
+          "whileParent": {
+            "states": [
+              "draft"
+            ],
+            "operations": [
+              "create",
+              "update",
+              "delete"
+            ]
+          }
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [],
+      "counters": [],
+      "computed": [
+        {
+          "name": "amount",
+          "type": "number",
+          "formula": "quantity * unitPrice"
+        }
+      ],
+      "owner": "addedBy",
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate"
+      ],
+      "permissions": {
+        "create": [
+          "user"
+        ],
+        "read": [
+          "anyone"
+        ],
+        "update": [
+          "owner"
+        ],
+        "delete": [
+          "owner"
+        ]
+      }
+    },
+    {
+      "name": "Assessment",
+      "path": "assessments",
+      "fields": [
+        {
+          "name": "recommendation",
+          "type": "string",
+          "values": [
+            "pay",
+            "decline",
+            "partial"
+          ]
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Claim",
+          "field": "claimId",
+          "onDelete": "cascade",
+          "nestedList": true,
+          "whileParent": {
+            "states": [
+              "in-review"
+            ],
+            "operations": [
+              "create",
+              "delete"
+            ]
+          }
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "delete"
+      ],
+      "filters": [
+        "recommendation"
+      ],
+      "counters": [],
+      "owner": "adjusterId",
+      "permissions": {
+        "create": [
+          "adjuster"
+        ],
+        "read": [
+          "anyone"
+        ],
+        "delete": [
+          "owner",
+          "manager"
+        ]
+      }
+    }
+  ],
+  "jobs": [
+    {
+      "name": "lapse-overdue-drafts",
+      "every": "1d",
+      "transition": {
+        "resource": "Claim",
+        "name": "lapse",
+        "where": {
+          "fileBy": {
+            "lt": "today"
+          }
+        }
+      }
+    }
+  ],
+  "webhooks": [
+    {
+      "name": "payments",
+      "urlEnv": "PAYMENTS_WEBHOOK_URL",
+      "events": [
+        "Claim.approve",
+        "Claim.pay"
+      ]
+    }
+  ],
+  "auth": {
+    "roles": [
+      "adjuster",
+      "finance",
+      "manager"
+    ]
+  }
+}

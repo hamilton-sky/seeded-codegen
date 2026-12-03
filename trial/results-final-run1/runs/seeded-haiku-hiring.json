@@ -1,0 +1,130 @@
+{
+  "cell": "seeded-haiku-hiring",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "hiring",
+  "status": "ok",
+  "reason": "14 of 16 failed; first: anyone applies to an open role; the application starts applied and is counted ({\"error\":\"sign in first: this needs a user\"})",
+  "infra": false,
+  "seconds": 157.3,
+  "judgeSeconds": 38,
+  "calls": 3,
+  "costUsd": 0.06875746,
+  "costEstimated": false,
+  "tokens": {
+    "input": 7,
+    "output": 26517,
+    "cacheRead": 86971,
+    "cacheCreation": 74541
+  },
+  "turns": 7,
+  "retries": 1,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-03T13:09:55.449Z",
+  "spec": "/home/claude/trial-final-run1/seeded/hiring/haiku/spec.1.json",
+  "custom": [
+    {
+      "path": "src/server/application.custom.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 2,
+    "fail": 14,
+    "reason": "14 of 16 failed; first: anyone applies to an open role; the application starts applied and is counted ({\"error\":\"sign in first: this needs a user\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "hiring_pipeline",
+        "passed": false,
+        "reason": "1 failed of 47 steps; first: step 10 of 47 \"UI: Lena applies to the platform role\" hiring_create failed (hiring_create: the form did not submit; it shows: sign in first: this needs a user); log out/stepper-run/01-hiring_pipeline.log"
+      }
+    ],
+    "reason": "hiring_pipeline: 1 failed of 47 steps; first: step 10 of 47 \"UI: Lena applies to the platform role\" hiring_create failed (hiring_create: the form did not submit; it shows: sign in first: this needs a user); log out/stepper-run/01-hiring_pipeline.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 48,
+    "expected": 48,
+    "files": [
+      "screenshots/seeded-haiku-hiring/openings-list-light.png",
+      "screenshots/seeded-haiku-hiring/openings-list-dark.png",
+      "screenshots/seeded-haiku-hiring/openings-new-light.png",
+      "screenshots/seeded-haiku-hiring/openings-new-dark.png",
+      "screenshots/seeded-haiku-hiring/openings-new-invalid-light.png",
+      "screenshots/seeded-haiku-hiring/openings-new-invalid-dark.png",
+      "screenshots/seeded-haiku-hiring/openings-detail-light.png",
+      "screenshots/seeded-haiku-hiring/openings-detail-dark.png",
+      "screenshots/seeded-haiku-hiring/openings-edit-light.png",
+      "screenshots/seeded-haiku-hiring/openings-edit-dark.png",
+      "screenshots/seeded-haiku-hiring/openings-delete-light.png",
+      "screenshots/seeded-haiku-hiring/openings-delete-dark.png",
+      "screenshots/seeded-haiku-hiring/candidates-list-light.png",
+      "screenshots/seeded-haiku-hiring/candidates-list-dark.png",
+      "screenshots/seeded-haiku-hiring/candidates-new-light.png",
+      "screenshots/seeded-haiku-hiring/candidates-new-dark.png",
+      "screenshots/seeded-haiku-hiring/candidates-new-invalid-light.png",
+      "screenshots/seeded-haiku-hiring/candidates-new-invalid-dark.png",
+      "screenshots/seeded-haiku-hiring/candidates-detail-light.png",
+      "screenshots/seeded-haiku-hiring/candidates-detail-dark.png",
+      "screenshots/seeded-haiku-hiring/candidates-edit-light.png",
+      "screenshots/seeded-haiku-hiring/candidates-edit-dark.png",
+      "screenshots/seeded-haiku-hiring/candidates-delete-light.png",
+      "screenshots/seeded-haiku-hiring/candidates-delete-dark.png",
+      "screenshots/seeded-haiku-hiring/applications-list-light.png",
+      "screenshots/seeded-haiku-hiring/applications-list-dark.png",
+      "screenshots/seeded-haiku-hiring/applications-new-light.png",
+      "screenshots/seeded-haiku-hiring/applications-new-dark.png",
+      "screenshots/seeded-haiku-hiring/applications-new-invalid-light.png",
+      "screenshots/seeded-haiku-hiring/applications-new-invalid-dark.png",
+      "screenshots/seeded-haiku-hiring/applications-detail-light.png",
+      "screenshots/seeded-haiku-hiring/applications-detail-dark.png",
+      "screenshots/seeded-haiku-hiring/applications-edit-light.png",
+      "screenshots/seeded-haiku-hiring/applications-edit-dark.png",
+      "screenshots/seeded-haiku-hiring/applications-delete-light.png",
+      "screenshots/seeded-haiku-hiring/applications-delete-dark.png",
+      "screenshots/seeded-haiku-hiring/interviews-list-light.png",
+      "screenshots/seeded-haiku-hiring/interviews-list-dark.png",
+      "screenshots/seeded-haiku-hiring/interviews-new-light.png",
+      "screenshots/seeded-haiku-hiring/interviews-new-dark.png",
+      "screenshots/seeded-haiku-hiring/interviews-new-invalid-light.png",
+      "screenshots/seeded-haiku-hiring/interviews-new-invalid-dark.png",
+      "screenshots/seeded-haiku-hiring/interviews-detail-light.png",
+      "screenshots/seeded-haiku-hiring/interviews-detail-dark.png",
+      "screenshots/seeded-haiku-hiring/interviews-edit-light.png",
+      "screenshots/seeded-haiku-hiring/interviews-edit-dark.png",
+      "screenshots/seeded-haiku-hiring/interviews-delete-light.png",
+      "screenshots/seeded-haiku-hiring/interviews-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

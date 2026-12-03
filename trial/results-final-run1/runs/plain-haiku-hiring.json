@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-hiring",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "hiring",
+  "status": "ok",
+  "reason": "hiring_pipeline: 1 failed of 47 steps; first: step 8 of 47 \"UI: Lena adds herself as a candidate\" hiring_create failed (hiring_create: open_new() did not show the new candidate form); log out/stepper-run/01-hiring_pipeline.log",
+  "infra": false,
+  "seconds": 558.1,
+  "judgeSeconds": 26,
+  "calls": 1,
+  "costUsd": 0.3580198499999999,
+  "costEstimated": false,
+  "tokens": {
+    "input": 20,
+    "output": 145939,
+    "cacheRead": 934455,
+    "cacheCreation": 162620
+  },
+  "turns": 57,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-03T12:48:18.505Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 16,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "hiring_pipeline",
+        "passed": false,
+        "reason": "1 failed of 47 steps; first: step 8 of 47 \"UI: Lena adds herself as a candidate\" hiring_create failed (hiring_create: open_new() did not show the new candidate form); log out/stepper-run/01-hiring_pipeline.log"
+      }
+    ],
+    "reason": "hiring_pipeline: 1 failed of 47 steps; first: step 8 of 47 \"UI: Lena adds herself as a candidate\" hiring_create failed (hiring_create: open_new() did not show the new candidate form); log out/stepper-run/01-hiring_pipeline.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\nsrc/web/router.ts(35,7): error TS1005: '>' expected.\nsrc/web/router.ts(35,11): error TS1005: ')' expected.\nsrc/web/router.ts(36,8): error TS1128: Declaration or statement expected.\nsrc/web/router.ts(37,16): error TS1136: Property assignment expected.\nsrc/web/router.ts(37,22): error TS1005: ',' expected.\nsrc/web/router.ts(37,55): error TS1005: ';' expected.\nsrc/web/router.ts(52,5): error TS1161: Unterminated regular expression literal.\nsrc/web/router.ts(53,3): error TS1128: Declaration or statement expected.\nsrc/web/router.ts(54,1): error TS1128: Declaration or statement expected."
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": false,
+      "reason": "exit 1\n    ╭─[ src/web/router.ts:35:7 ]\n    │\n 35 │       href={to}\n    │       ──┬─\n    │         ╰─── `>` expected\n────╯\n    at aggregateBindingErrorsIntoJsError (file:///home/claude/trial-final-run1/plain/hiring/haiku/app/node_modules/rolldown/dist/shared/error-z4CTM_u3.mjs:110:18)\n    at unwrapBindingResult (file:///home/claude/trial-final-run1/plain/hiring/haiku/app/node_modules/rolldown/dist/shared/error-z4CTM_u3.mjs:78:128)\n    at #build (file:///home/claude/trial-final-run1/plain/hiring/haiku/app/node_modules/rolldown/dist/shared/rolldown-CiTwiklC.mjs:121:26)\n    at async buildEnvironment (file:///home/claude/trial-final-run1/plain/hiring/haiku/app/node_modules/vite/dist/node/chunks/node.js:35414:66)\n    at async Object.build (file:///home/claude/trial-final-run1/plain/hiring/haiku/app/node_modules/vite/dist/node/chunks/node.js:35850:19)\n    at async Object.buildApp (file:///home/claude/trial-final-run1/plain/hiring/haiku/app/node_modules/vite/dist/node/chunks/node.js:35847:153)\n    at async CAC.<anonymous> (file:///home/claude/trial-final-run1/plain/hiring/haiku/app/node_modules/vite/dist/node/cli.js:1032:3) {\n  errors: [Getter/Setter]\n}"
+    },
+    "reason": "build: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 48,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (48)"
+  },
+  "outOfCoverage": null
+}

@@ -1,0 +1,259 @@
+{
+  "resources": [
+    {
+      "name": "Course",
+      "path": "courses",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "unique": true
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "department",
+          "type": "string",
+          "values": [
+            "math",
+            "physics",
+            "history",
+            "art"
+          ]
+        },
+        {
+          "name": "level",
+          "type": "integer",
+          "min": 100,
+          "max": 499
+        },
+        {
+          "name": "credits",
+          "type": "integer",
+          "min": 1,
+          "max": 6
+        },
+        {
+          "name": "capacity",
+          "type": "integer",
+          "min": 1
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "open",
+            "closed",
+            "archived"
+          ],
+          "default": "open"
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "department",
+        "status",
+        "level"
+      ],
+      "sort": {
+        "field": "code"
+      },
+      "paginate": {
+        "defaultLimit": 10,
+        "maxLimit": 100
+      },
+      "counters": [],
+      "hooks": [
+        "afterUpdate"
+      ],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          {
+            "name": "close",
+            "from": [
+              "open"
+            ],
+            "to": "closed"
+          },
+          {
+            "name": "reopen",
+            "from": [
+              "closed"
+            ],
+            "to": "open"
+          },
+          {
+            "name": "archive",
+            "from": [
+              "closed"
+            ],
+            "to": "archived",
+            "guards": [
+              {
+                "children": "Enrolment",
+                "where": {
+                  "status": "waitlisted"
+                },
+                "max": 0,
+                "message": "the course still has students on its waiting list"
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": [
+        {
+          "name": "enrolledCount",
+          "op": "count",
+          "children": "Enrolment",
+          "where": {
+            "status": "enrolled"
+          }
+        },
+        {
+          "name": "waitlistCount",
+          "op": "count",
+          "children": "Enrolment",
+          "where": {
+            "status": "waitlisted"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student",
+      "path": "students",
+      "fields": [
+        {
+          "name": "fullName",
+          "type": "string"
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "format": "email",
+          "unique": true
+        },
+        {
+          "name": "year",
+          "type": "integer",
+          "min": 1,
+          "max": 4
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "year"
+      ],
+      "counters": [],
+      "aggregates": [
+        {
+          "name": "enrolledCount",
+          "op": "count",
+          "children": "Enrolment",
+          "where": {
+            "status": "enrolled"
+          }
+        },
+        {
+          "name": "waitlistCount",
+          "op": "count",
+          "children": "Enrolment",
+          "where": {
+            "status": "waitlisted"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Enrolment",
+      "path": "enrolments",
+      "fields": [
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "enrolled",
+            "waitlisted",
+            "dropped"
+          ],
+          "default": "waitlisted"
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Course",
+          "field": "courseId",
+          "onDelete": "restrict",
+          "nestedList": true,
+          "whileParent": {
+            "states": [
+              "open"
+            ],
+            "operations": [
+              "create"
+            ]
+          }
+        },
+        {
+          "resource": "Student",
+          "field": "studentId",
+          "onDelete": "cascade",
+          "nestedList": true
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "delete"
+      ],
+      "filters": [
+        "status",
+        "courseId",
+        "studentId"
+      ],
+      "counters": [],
+      "hooks": [
+        "beforeCreate",
+        "beforeDelete"
+      ],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          {
+            "name": "drop",
+            "from": [
+              "enrolled",
+              "waitlisted"
+            ],
+            "to": "dropped",
+            "effect": true
+          }
+        ]
+      }
+    }
+  ],
+  "ui": {
+    "kit": "panel-frame-ui",
+    "theme": "ocean",
+    "motion": "none"
+  }
+}

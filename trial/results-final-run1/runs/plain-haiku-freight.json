@@ -1,0 +1,111 @@
+{
+  "cell": "plain-haiku-freight",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "freight",
+  "status": "ok",
+  "reason": "1 of 13 failed; first: a shipment is cancelled before it leaves, not after ({\"error\":\"only a planned or loading shipment can be changed\"})",
+  "infra": false,
+  "seconds": 452.8,
+  "judgeSeconds": 37,
+  "calls": 1,
+  "costUsd": 0.26432483999999995,
+  "costEstimated": false,
+  "tokens": {
+    "input": 50,
+    "output": 113424,
+    "cacheRead": 1921376,
+    "cacheCreation": 131420
+  },
+  "turns": 62,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-03T12:45:34.613Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 12,
+    "fail": 1,
+    "reason": "1 of 13 failed; first: a shipment is cancelled before it leaves, not after ({\"error\":\"only a planned or loading shipment can be changed\"})"
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "freight_dispatch",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 1\nserver/common.py:29: error: Need type annotation for \"ORDER\"  [var-annotated]\nFound 1 error in 1 file (checked 14 source files)"
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 1"
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 36,
+    "expected": 36,
+    "files": [
+      "screenshots/plain-haiku-freight/trucks-list-light.png",
+      "screenshots/plain-haiku-freight/trucks-list-dark.png",
+      "screenshots/plain-haiku-freight/trucks-new-light.png",
+      "screenshots/plain-haiku-freight/trucks-new-dark.png",
+      "screenshots/plain-haiku-freight/trucks-new-invalid-light.png",
+      "screenshots/plain-haiku-freight/trucks-new-invalid-dark.png",
+      "screenshots/plain-haiku-freight/trucks-detail-light.png",
+      "screenshots/plain-haiku-freight/trucks-detail-dark.png",
+      "screenshots/plain-haiku-freight/trucks-edit-light.png",
+      "screenshots/plain-haiku-freight/trucks-edit-dark.png",
+      "screenshots/plain-haiku-freight/trucks-delete-light.png",
+      "screenshots/plain-haiku-freight/trucks-delete-dark.png",
+      "screenshots/plain-haiku-freight/shipments-list-light.png",
+      "screenshots/plain-haiku-freight/shipments-list-dark.png",
+      "screenshots/plain-haiku-freight/shipments-new-light.png",
+      "screenshots/plain-haiku-freight/shipments-new-dark.png",
+      "screenshots/plain-haiku-freight/shipments-new-invalid-light.png",
+      "screenshots/plain-haiku-freight/shipments-new-invalid-dark.png",
+      "screenshots/plain-haiku-freight/shipments-detail-light.png",
+      "screenshots/plain-haiku-freight/shipments-detail-dark.png",
+      "screenshots/plain-haiku-freight/shipments-edit-light.png",
+      "screenshots/plain-haiku-freight/shipments-edit-dark.png",
+      "screenshots/plain-haiku-freight/shipments-delete-light.png",
+      "screenshots/plain-haiku-freight/shipments-delete-dark.png",
+      "screenshots/plain-haiku-freight/packages-list-light.png",
+      "screenshots/plain-haiku-freight/packages-list-dark.png",
+      "screenshots/plain-haiku-freight/packages-new-light.png",
+      "screenshots/plain-haiku-freight/packages-new-dark.png",
+      "screenshots/plain-haiku-freight/packages-new-invalid-light.png",
+      "screenshots/plain-haiku-freight/packages-new-invalid-dark.png",
+      "screenshots/plain-haiku-freight/packages-detail-light.png",
+      "screenshots/plain-haiku-freight/packages-detail-dark.png",
+      "screenshots/plain-haiku-freight/packages-edit-light.png",
+      "screenshots/plain-haiku-freight/packages-edit-dark.png",
+      "screenshots/plain-haiku-freight/packages-delete-light.png",
+      "screenshots/plain-haiku-freight/packages-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

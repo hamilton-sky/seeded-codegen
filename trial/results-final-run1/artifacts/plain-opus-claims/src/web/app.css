@@ -1,0 +1,103 @@
+:root {
+  color-scheme: light;
+  --pf-background: #f5f0e6;
+  --pf-surface: #fffdf7;
+  --pf-surface-raised: #ffffff;
+  --pf-text: #2b2620;
+  --pf-muted: #6b6255;
+  --pf-border: #e3dac9;
+  --pf-accent: #2f5d50;
+  --pf-accent-contrast: #ffffff;
+  --pf-danger: #a23b2c;
+  --pf-danger-surface: #f8e4df;
+  --pf-success: #3c7a3f;
+  --pf-success-surface: #e3f1e2;
+  --pf-warning: #a0651a;
+  --pf-warning-surface: #f8ecd8;
+  --pf-shadow: 0 1px 2px rgba(60, 45, 20, 0.08);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #161513;
+  --pf-surface: #201e1b;
+  --pf-surface-raised: #2a2723;
+  --pf-text: #ece6da;
+  --pf-muted: #aaa194;
+  --pf-border: #3a3631;
+  --pf-accent: #8cc7b4;
+  --pf-accent-contrast: #10201b;
+  --pf-danger: #f08b7a;
+  --pf-danger-surface: #3b1f1a;
+  --pf-success: #8fd19a;
+  --pf-success-surface: #1d3320;
+  --pf-warning: #e9b264;
+  --pf-warning-surface: #3a2c17;
+  --pf-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+html,
+body {
+  background: var(--pf-background);
+  color: var(--pf-text);
+}
+
+body {
+  background-image: radial-gradient(rgba(120, 100, 60, 0.05) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+:root[data-theme="dark"] body {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+}
+
+.detail-list {
+  display: grid;
+  grid-template-columns: minmax(140px, max-content) 1fr;
+  column-gap: 24px;
+  row-gap: 10px;
+  margin: 0;
+}
+
+.detail-list dt {
+  color: var(--pf-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.detail-list dd {
+  margin: 0;
+  word-break: break-word;
+}
+
+dialog.confirm-dialog {
+  border: 1px solid var(--pf-border);
+  border-radius: 12px;
+  padding: 0;
+  background: var(--pf-surface);
+  color: var(--pf-text);
+  box-shadow: 0 18px 50px rgba(30, 20, 5, 0.25);
+  animation: dialog-in 160ms ease-out;
+}
+
+dialog.confirm-dialog::backdrop {
+  background: rgba(30, 24, 15, 0.35);
+  backdrop-filter: blur(2px);
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.confirm-dialog {
+    animation: none;
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "cell": "plain-opus-freight",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "freight",
+  "status": "ok",
+  "reason": "all checks passed",
+  "infra": false,
+  "seconds": 489.2,
+  "judgeSeconds": 38,
+  "calls": 1,
+  "costUsd": 2.098691799999999,
+  "costEstimated": false,
+  "tokens": {
+    "input": 62,
+    "output": 57611,
+    "cacheRead": 1680399,
+    "cacheCreation": 76268
+  },
+  "turns": 65,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-03T12:45:59.900Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 13,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "freight_dispatch",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 36,
+    "expected": 36,
+    "files": [
+      "screenshots/plain-opus-freight/trucks-list-light.png",
+      "screenshots/plain-opus-freight/trucks-list-dark.png",
+      "screenshots/plain-opus-freight/trucks-new-light.png",
+      "screenshots/plain-opus-freight/trucks-new-dark.png",
+      "screenshots/plain-opus-freight/trucks-new-invalid-light.png",
+      "screenshots/plain-opus-freight/trucks-new-invalid-dark.png",
+      "screenshots/plain-opus-freight/trucks-detail-light.png",
+      "screenshots/plain-opus-freight/trucks-detail-dark.png",
+      "screenshots/plain-opus-freight/trucks-edit-light.png",
+      "screenshots/plain-opus-freight/trucks-edit-dark.png",
+      "screenshots/plain-opus-freight/trucks-delete-light.png",
+      "screenshots/plain-opus-freight/trucks-delete-dark.png",
+      "screenshots/plain-opus-freight/shipments-list-light.png",
+      "screenshots/plain-opus-freight/shipments-list-dark.png",
+      "screenshots/plain-opus-freight/shipments-new-light.png",
+      "screenshots/plain-opus-freight/shipments-new-dark.png",
+      "screenshots/plain-opus-freight/shipments-new-invalid-light.png",
+      "screenshots/plain-opus-freight/shipments-new-invalid-dark.png",
+      "screenshots/plain-opus-freight/shipments-detail-light.png",
+      "screenshots/plain-opus-freight/shipments-detail-dark.png",
+      "screenshots/plain-opus-freight/shipments-edit-light.png",
+      "screenshots/plain-opus-freight/shipments-edit-dark.png",
+      "screenshots/plain-opus-freight/shipments-delete-light.png",
+      "screenshots/plain-opus-freight/shipments-delete-dark.png",
+      "screenshots/plain-opus-freight/packages-list-light.png",
+      "screenshots/plain-opus-freight/packages-list-dark.png",
+      "screenshots/plain-opus-freight/packages-new-light.png",
+      "screenshots/plain-opus-freight/packages-new-dark.png",
+      "screenshots/plain-opus-freight/packages-new-invalid-light.png",
+      "screenshots/plain-opus-freight/packages-new-invalid-dark.png",
+      "screenshots/plain-opus-freight/packages-detail-light.png",
+      "screenshots/plain-opus-freight/packages-detail-dark.png",
+      "screenshots/plain-opus-freight/packages-edit-light.png",
+      "screenshots/plain-opus-freight/packages-edit-dark.png",
+      "screenshots/plain-opus-freight/packages-delete-light.png",
+      "screenshots/plain-opus-freight/packages-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

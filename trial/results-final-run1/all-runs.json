@@ -1,0 +1,1846 @@
+[
+  {
+    "cell": "plain-haiku-claims",
+    "arm": "plain",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "claims",
+    "status": "ok",
+    "reason": "20 of 20 failed; first: a policy has a number no other policy has; an unknown id is 404 ({\"error\":\"say who you are with an x-user-id header\"})",
+    "infra": false,
+    "seconds": 561.6,
+    "judgeSeconds": 35,
+    "calls": 1,
+    "costUsd": 0.34844754,
+    "costEstimated": false,
+    "tokens": {
+      "input": 18,
+      "output": 146320,
+      "cacheRead": 731370,
+      "cacheCreation": 154799
+    },
+    "turns": 41,
+    "retries": null,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-03T12:36:12.958Z",
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 0,
+      "fail": 20,
+      "reason": "20 of 20 failed; first: a policy has a number no other policy has; an unknown id is 404 ({\"error\":\"say who you are with an x-user-id header\"})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "claims_lifecycle",
+          "passed": false,
+          "reason": "1 failed of 49 steps; first: step 1 of 49 \"UI: add a car policy\" claims_create failed (claims_create: the form did not submit; it shows: say who you are with an x-user-id header); log out/stepper-run/01-claims_lifecycle.log"
+        }
+      ],
+      "reason": "claims_lifecycle: 1 failed of 49 steps; first: step 1 of 49 \"UI: add a car policy\" claims_create failed (claims_create: the form did not submit; it shows: say who you are with an x-user-id header); log out/stepper-run/01-claims_lifecycle.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": false,
+        "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\ntest/api.test.ts(21,12): error TS2339: Property '$client' does not exist on type 'Db'."
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "typecheck: exit 2"
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 46,
+      "expected": 46,
+      "files": [
+        "screenshots/plain-haiku-claims/policies-list-light.png",
+        "screenshots/plain-haiku-claims/policies-list-dark.png",
+        "screenshots/plain-haiku-claims/policies-new-light.png",
+        "screenshots/plain-haiku-claims/policies-new-dark.png",
+        "screenshots/plain-haiku-claims/policies-new-invalid-light.png",
+        "screenshots/plain-haiku-claims/policies-new-invalid-dark.png",
+        "screenshots/plain-haiku-claims/policies-detail-light.png",
+        "screenshots/plain-haiku-claims/policies-detail-dark.png",
+        "screenshots/plain-haiku-claims/policies-edit-light.png",
+        "screenshots/plain-haiku-claims/policies-edit-dark.png",
+        "screenshots/plain-haiku-claims/policies-delete-light.png",
+        "screenshots/plain-haiku-claims/policies-delete-dark.png",
+        "screenshots/plain-haiku-claims/claims-list-light.png",
+        "screenshots/plain-haiku-claims/claims-list-dark.png",
+        "screenshots/plain-haiku-claims/claims-new-light.png",
+        "screenshots/plain-haiku-claims/claims-new-dark.png",
+        "screenshots/plain-haiku-claims/claims-new-invalid-light.png",
+        "screenshots/plain-haiku-claims/claims-new-invalid-dark.png",
+        "screenshots/plain-haiku-claims/claims-detail-light.png",
+        "screenshots/plain-haiku-claims/claims-detail-dark.png",
+        "screenshots/plain-haiku-claims/claims-edit-light.png",
+        "screenshots/plain-haiku-claims/claims-edit-dark.png",
+        "screenshots/plain-haiku-claims/claims-delete-light.png",
+        "screenshots/plain-haiku-claims/claims-delete-dark.png",
+        "screenshots/plain-haiku-claims/claim-items-list-light.png",
+        "screenshots/plain-haiku-claims/claim-items-list-dark.png",
+        "screenshots/plain-haiku-claims/claim-items-new-light.png",
+        "screenshots/plain-haiku-claims/claim-items-new-dark.png",
+        "screenshots/plain-haiku-claims/claim-items-new-invalid-light.png",
+        "screenshots/plain-haiku-claims/claim-items-new-invalid-dark.png",
+        "screenshots/plain-haiku-claims/claim-items-detail-light.png",
+        "screenshots/plain-haiku-claims/claim-items-detail-dark.png",
+        "screenshots/plain-haiku-claims/claim-items-edit-light.png",
+        "screenshots/plain-haiku-claims/claim-items-edit-dark.png",
+        "screenshots/plain-haiku-claims/claim-items-delete-light.png",
+        "screenshots/plain-haiku-claims/claim-items-delete-dark.png",
+        "screenshots/plain-haiku-claims/assessments-list-light.png",
+        "screenshots/plain-haiku-claims/assessments-list-dark.png",
+        "screenshots/plain-haiku-claims/assessments-new-light.png",
+        "screenshots/plain-haiku-claims/assessments-new-dark.png",
+        "screenshots/plain-haiku-claims/assessments-new-invalid-light.png",
+        "screenshots/plain-haiku-claims/assessments-new-invalid-dark.png",
+        "screenshots/plain-haiku-claims/assessments-detail-light.png",
+        "screenshots/plain-haiku-claims/assessments-detail-dark.png",
+        "screenshots/plain-haiku-claims/assessments-delete-light.png",
+        "screenshots/plain-haiku-claims/assessments-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "plain-haiku-courses",
+    "arm": "plain",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "courses",
+    "status": "ok",
+    "reason": "4 of 12 failed; first: a course has a code no other course uses, valid numbers, and is open when added ({\"code\":\"X-1\",\"title\":\"X\",\"department\":\"art\",\"level\":150,\"credits\":2,\"capacity\":0})",
+    "infra": false,
+    "seconds": 204.9,
+    "judgeSeconds": 531,
+    "calls": 1,
+    "costUsd": 0.04204095,
+    "costEstimated": false,
+    "tokens": {
+      "input": 12,
+      "output": 53392,
+      "cacheRead": 191255,
+      "cacheCreation": 67156
+    },
+    "turns": 26,
+    "retries": null,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-03T12:36:12.963Z",
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 8,
+      "fail": 4,
+      "reason": "4 of 12 failed; first: a course has a code no other course uses, valid numbers, and is open when added ({\"code\":\"X-1\",\"title\":\"X\",\"department\":\"art\",\"level\":150,\"credits\":2,\"capacity\":0})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "courses_waitlist",
+          "passed": false,
+          "reason": "1 failed of 43 steps; first: step 1 of 43 \"UI: add a two-seat seminar\" courses_create failed (courses_create: open_new() did not show the new course form); log out/stepper-run/01-courses_waitlist.log"
+        }
+      ],
+      "reason": "courses_waitlist: 1 failed of 43 steps; first: step 1 of 43 \"UI: add a two-seat seminar\" courses_create failed (courses_create: open_new() did not show the new course form); log out/stepper-run/01-courses_waitlist.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": false,
+        "reason": "exit 1\nserver/app.py:37: error: Incompatible types in assignment (expression has type \"Sequence[Any]\", variable has type \"list[Any]\")  [assignment]\nFound 1 error in 1 file (checked 16 source files)"
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": false,
+        "reason": "exit 1\ntransforming...\n✓ 1 modules transformed.\n✗ Build failed in 17ms\nerror during build:\nBuild failed with 1 error:\n[UNRESOLVED_ENTRY] Cannot resolve entry module index.html.\n    at aggregateBindingErrorsIntoJsError (file:///home/claude/trial-final-run1/plain/courses/haiku/app/node_modules/rolldown/dist/shared/error-z4CTM_u3.mjs:110:18)\n    at unwrapBindingResult (file:///home/claude/trial-final-run1/plain/courses/haiku/app/node_modules/rolldown/dist/shared/error-z4CTM_u3.mjs:78:128)\n    at #build (file:///home/claude/trial-final-run1/plain/courses/haiku/app/node_modules/rolldown/dist/shared/rolldown-CiTwiklC.mjs:121:26)\n    at async buildEnvironment (file:///home/claude/trial-final-run1/plain/courses/haiku/app/node_modules/vite/dist/node/chunks/node.js:35414:66)\n    at async Object.build (file:///home/claude/trial-final-run1/plain/courses/haiku/app/node_modules/vite/dist/node/chunks/node.js:35850:19)\n    at async Object.buildApp (file:///home/claude/trial-final-run1/plain/courses/haiku/app/node_modules/vite/dist/node/chunks/node.js:35847:153)\n    at async CAC.<anonymous> (file:///home/claude/trial-final-run1/plain/courses/haiku/app/node_modules/vite/dist/node/cli.js:1032:3) {\n  errors: [Getter/Setter]\n}"
+      },
+      "reason": "build: exit 1"
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 34,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: 0 screenshots"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "plain-haiku-freight",
+    "arm": "plain",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "freight",
+    "status": "ok",
+    "reason": "1 of 13 failed; first: a shipment is cancelled before it leaves, not after ({\"error\":\"only a planned or loading shipment can be changed\"})",
+    "infra": false,
+    "seconds": 452.8,
+    "judgeSeconds": 37,
+    "calls": 1,
+    "costUsd": 0.26432483999999995,
+    "costEstimated": false,
+    "tokens": {
+      "input": 50,
+      "output": 113424,
+      "cacheRead": 1921376,
+      "cacheCreation": 131420
+    },
+    "turns": 62,
+    "retries": null,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-03T12:45:34.613Z",
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 12,
+      "fail": 1,
+      "reason": "1 of 13 failed; first: a shipment is cancelled before it leaves, not after ({\"error\":\"only a planned or loading shipment can be changed\"})"
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "freight_dispatch",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": false,
+        "reason": "exit 1\nserver/common.py:29: error: Need type annotation for \"ORDER\"  [var-annotated]\nFound 1 error in 1 file (checked 14 source files)"
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "typecheck: exit 1"
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 36,
+      "expected": 36,
+      "files": [
+        "screenshots/plain-haiku-freight/trucks-list-light.png",
+        "screenshots/plain-haiku-freight/trucks-list-dark.png",
+        "screenshots/plain-haiku-freight/trucks-new-light.png",
+        "screenshots/plain-haiku-freight/trucks-new-dark.png",
+        "screenshots/plain-haiku-freight/trucks-new-invalid-light.png",
+        "screenshots/plain-haiku-freight/trucks-new-invalid-dark.png",
+        "screenshots/plain-haiku-freight/trucks-detail-light.png",
+        "screenshots/plain-haiku-freight/trucks-detail-dark.png",
+        "screenshots/plain-haiku-freight/trucks-edit-light.png",
+        "screenshots/plain-haiku-freight/trucks-edit-dark.png",
+        "screenshots/plain-haiku-freight/trucks-delete-light.png",
+        "screenshots/plain-haiku-freight/trucks-delete-dark.png",
+        "screenshots/plain-haiku-freight/shipments-list-light.png",
+        "screenshots/plain-haiku-freight/shipments-list-dark.png",
+        "screenshots/plain-haiku-freight/shipments-new-light.png",
+        "screenshots/plain-haiku-freight/shipments-new-dark.png",
+        "screenshots/plain-haiku-freight/shipments-new-invalid-light.png",
+        "screenshots/plain-haiku-freight/shipments-new-invalid-dark.png",
+        "screenshots/plain-haiku-freight/shipments-detail-light.png",
+        "screenshots/plain-haiku-freight/shipments-detail-dark.png",
+        "screenshots/plain-haiku-freight/shipments-edit-light.png",
+        "screenshots/plain-haiku-freight/shipments-edit-dark.png",
+        "screenshots/plain-haiku-freight/shipments-delete-light.png",
+        "screenshots/plain-haiku-freight/shipments-delete-dark.png",
+        "screenshots/plain-haiku-freight/packages-list-light.png",
+        "screenshots/plain-haiku-freight/packages-list-dark.png",
+        "screenshots/plain-haiku-freight/packages-new-light.png",
+        "screenshots/plain-haiku-freight/packages-new-dark.png",
+        "screenshots/plain-haiku-freight/packages-new-invalid-light.png",
+        "screenshots/plain-haiku-freight/packages-new-invalid-dark.png",
+        "screenshots/plain-haiku-freight/packages-detail-light.png",
+        "screenshots/plain-haiku-freight/packages-detail-dark.png",
+        "screenshots/plain-haiku-freight/packages-edit-light.png",
+        "screenshots/plain-haiku-freight/packages-edit-dark.png",
+        "screenshots/plain-haiku-freight/packages-delete-light.png",
+        "screenshots/plain-haiku-freight/packages-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "plain-haiku-hiring",
+    "arm": "plain",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "hiring",
+    "status": "ok",
+    "reason": "hiring_pipeline: 1 failed of 47 steps; first: step 8 of 47 \"UI: Lena adds herself as a candidate\" hiring_create failed (hiring_create: open_new() did not show the new candidate form); log out/stepper-run/01-hiring_pipeline.log",
+    "infra": false,
+    "seconds": 558.1,
+    "judgeSeconds": 26,
+    "calls": 1,
+    "costUsd": 0.3580198499999999,
+    "costEstimated": false,
+    "tokens": {
+      "input": 20,
+      "output": 145939,
+      "cacheRead": 934455,
+      "cacheCreation": 162620
+    },
+    "turns": 57,
+    "retries": null,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-03T12:48:18.505Z",
+    "acceptance": {
+      "ok": true,
+      "ran": true,
+      "pass": 16,
+      "fail": 0,
+      "reason": ""
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "hiring_pipeline",
+          "passed": false,
+          "reason": "1 failed of 47 steps; first: step 8 of 47 \"UI: Lena adds herself as a candidate\" hiring_create failed (hiring_create: open_new() did not show the new candidate form); log out/stepper-run/01-hiring_pipeline.log"
+        }
+      ],
+      "reason": "hiring_pipeline: 1 failed of 47 steps; first: step 8 of 47 \"UI: Lena adds herself as a candidate\" hiring_create failed (hiring_create: open_new() did not show the new candidate form); log out/stepper-run/01-hiring_pipeline.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": false,
+        "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\nsrc/web/router.ts(35,7): error TS1005: '>' expected.\nsrc/web/router.ts(35,11): error TS1005: ')' expected.\nsrc/web/router.ts(36,8): error TS1128: Declaration or statement expected.\nsrc/web/router.ts(37,16): error TS1136: Property assignment expected.\nsrc/web/router.ts(37,22): error TS1005: ',' expected.\nsrc/web/router.ts(37,55): error TS1005: ';' expected.\nsrc/web/router.ts(52,5): error TS1161: Unterminated regular expression literal.\nsrc/web/router.ts(53,3): error TS1128: Declaration or statement expected.\nsrc/web/router.ts(54,1): error TS1128: Declaration or statement expected."
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": false,
+        "reason": "exit 1\n    ╭─[ src/web/router.ts:35:7 ]\n    │\n 35 │       href={to}\n    │       ──┬─\n    │         ╰─── `>` expected\n────╯\n    at aggregateBindingErrorsIntoJsError (file:///home/claude/trial-final-run1/plain/hiring/haiku/app/node_modules/rolldown/dist/shared/error-z4CTM_u3.mjs:110:18)\n    at unwrapBindingResult (file:///home/claude/trial-final-run1/plain/hiring/haiku/app/node_modules/rolldown/dist/shared/error-z4CTM_u3.mjs:78:128)\n    at #build (file:///home/claude/trial-final-run1/plain/hiring/haiku/app/node_modules/rolldown/dist/shared/rolldown-CiTwiklC.mjs:121:26)\n    at async buildEnvironment (file:///home/claude/trial-final-run1/plain/hiring/haiku/app/node_modules/vite/dist/node/chunks/node.js:35414:66)\n    at async Object.build (file:///home/claude/trial-final-run1/plain/hiring/haiku/app/node_modules/vite/dist/node/chunks/node.js:35850:19)\n    at async Object.buildApp (file:///home/claude/trial-final-run1/plain/hiring/haiku/app/node_modules/vite/dist/node/chunks/node.js:35847:153)\n    at async CAC.<anonymous> (file:///home/claude/trial-final-run1/plain/hiring/haiku/app/node_modules/vite/dist/node/cli.js:1032:3) {\n  errors: [Getter/Setter]\n}"
+      },
+      "reason": "build: exit 1"
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 48,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (48)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "plain-opus-claims",
+    "arm": "plain",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "claims",
+    "status": "ok",
+    "reason": "claims_lifecycle: 1 failed of 49 steps; first: step 18 of 49 \"UI: Submit with no user signed in is refused\" claims_action failed (claims_action: expected submit to show an error containing True; DetailPage.alert_text() shows no error); log out/stepper-run/01-claims_lifecycle.log",
+    "infra": false,
+    "seconds": 586.8,
+    "judgeSeconds": 57,
+    "calls": 1,
+    "costUsd": 2.3106226,
+    "costEstimated": false,
+    "tokens": {
+      "input": 58,
+      "output": 66287,
+      "cacheRead": 1528933,
+      "cacheCreation": 84858
+    },
+    "turns": 64,
+    "retries": null,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-03T12:36:12.963Z",
+    "acceptance": {
+      "ok": true,
+      "ran": true,
+      "pass": 20,
+      "fail": 0,
+      "reason": ""
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "claims_lifecycle",
+          "passed": false,
+          "reason": "1 failed of 49 steps; first: step 18 of 49 \"UI: Submit with no user signed in is refused\" claims_action failed (claims_action: expected submit to show an error containing True; DetailPage.alert_text() shows no error); log out/stepper-run/01-claims_lifecycle.log"
+        }
+      ],
+      "reason": "claims_lifecycle: 1 failed of 49 steps; first: step 18 of 49 \"UI: Submit with no user signed in is refused\" claims_action failed (claims_action: expected submit to show an error containing True; DetailPage.alert_text() shows no error); log out/stepper-run/01-claims_lifecycle.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 46,
+      "expected": 46,
+      "files": [
+        "screenshots/plain-opus-claims/policies-list-light.png",
+        "screenshots/plain-opus-claims/policies-list-dark.png",
+        "screenshots/plain-opus-claims/policies-new-light.png",
+        "screenshots/plain-opus-claims/policies-new-dark.png",
+        "screenshots/plain-opus-claims/policies-new-invalid-light.png",
+        "screenshots/plain-opus-claims/policies-new-invalid-dark.png",
+        "screenshots/plain-opus-claims/policies-detail-light.png",
+        "screenshots/plain-opus-claims/policies-detail-dark.png",
+        "screenshots/plain-opus-claims/policies-edit-light.png",
+        "screenshots/plain-opus-claims/policies-edit-dark.png",
+        "screenshots/plain-opus-claims/policies-delete-light.png",
+        "screenshots/plain-opus-claims/policies-delete-dark.png",
+        "screenshots/plain-opus-claims/claims-list-light.png",
+        "screenshots/plain-opus-claims/claims-list-dark.png",
+        "screenshots/plain-opus-claims/claims-new-light.png",
+        "screenshots/plain-opus-claims/claims-new-dark.png",
+        "screenshots/plain-opus-claims/claims-new-invalid-light.png",
+        "screenshots/plain-opus-claims/claims-new-invalid-dark.png",
+        "screenshots/plain-opus-claims/claims-detail-light.png",
+        "screenshots/plain-opus-claims/claims-detail-dark.png",
+        "screenshots/plain-opus-claims/claims-edit-light.png",
+        "screenshots/plain-opus-claims/claims-edit-dark.png",
+        "screenshots/plain-opus-claims/claims-delete-light.png",
+        "screenshots/plain-opus-claims/claims-delete-dark.png",
+        "screenshots/plain-opus-claims/claim-items-list-light.png",
+        "screenshots/plain-opus-claims/claim-items-list-dark.png",
+        "screenshots/plain-opus-claims/claim-items-new-light.png",
+        "screenshots/plain-opus-claims/claim-items-new-dark.png",
+        "screenshots/plain-opus-claims/claim-items-new-invalid-light.png",
+        "screenshots/plain-opus-claims/claim-items-new-invalid-dark.png",
+        "screenshots/plain-opus-claims/claim-items-detail-light.png",
+        "screenshots/plain-opus-claims/claim-items-detail-dark.png",
+        "screenshots/plain-opus-claims/claim-items-edit-light.png",
+        "screenshots/plain-opus-claims/claim-items-edit-dark.png",
+        "screenshots/plain-opus-claims/claim-items-delete-light.png",
+        "screenshots/plain-opus-claims/claim-items-delete-dark.png",
+        "screenshots/plain-opus-claims/assessments-list-light.png",
+        "screenshots/plain-opus-claims/assessments-list-dark.png",
+        "screenshots/plain-opus-claims/assessments-new-light.png",
+        "screenshots/plain-opus-claims/assessments-new-dark.png",
+        "screenshots/plain-opus-claims/assessments-new-invalid-light.png",
+        "screenshots/plain-opus-claims/assessments-new-invalid-dark.png",
+        "screenshots/plain-opus-claims/assessments-detail-light.png",
+        "screenshots/plain-opus-claims/assessments-detail-dark.png",
+        "screenshots/plain-opus-claims/assessments-delete-light.png",
+        "screenshots/plain-opus-claims/assessments-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "plain-opus-courses",
+    "arm": "plain",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "courses",
+    "status": "ok",
+    "reason": "1 of 12 failed; first: a course has a code no other course uses, valid numbers, and is open when added ({\"code\":\"X-1\",\"title\":\"X\",\"department\":\"art\",\"level\":150,\"credits\":2,\"capacity\":0})",
+    "infra": false,
+    "seconds": 520.5,
+    "judgeSeconds": 36,
+    "calls": 1,
+    "costUsd": 2.4672137999999997,
+    "costEstimated": false,
+    "tokens": {
+      "input": 90,
+      "output": 57515,
+      "cacheRead": 2726769,
+      "cacheCreation": 96400
+    },
+    "turns": 91,
+    "retries": null,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-03T12:39:37.931Z",
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 11,
+      "fail": 1,
+      "reason": "1 of 12 failed; first: a course has a code no other course uses, valid numbers, and is open when added ({\"code\":\"X-1\",\"title\":\"X\",\"department\":\"art\",\"level\":150,\"credits\":2,\"capacity\":0})"
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "courses_waitlist",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 34,
+      "expected": 34,
+      "files": [
+        "screenshots/plain-opus-courses/courses-list-light.png",
+        "screenshots/plain-opus-courses/courses-list-dark.png",
+        "screenshots/plain-opus-courses/courses-new-light.png",
+        "screenshots/plain-opus-courses/courses-new-dark.png",
+        "screenshots/plain-opus-courses/courses-new-invalid-light.png",
+        "screenshots/plain-opus-courses/courses-new-invalid-dark.png",
+        "screenshots/plain-opus-courses/courses-detail-light.png",
+        "screenshots/plain-opus-courses/courses-detail-dark.png",
+        "screenshots/plain-opus-courses/courses-edit-light.png",
+        "screenshots/plain-opus-courses/courses-edit-dark.png",
+        "screenshots/plain-opus-courses/courses-delete-light.png",
+        "screenshots/plain-opus-courses/courses-delete-dark.png",
+        "screenshots/plain-opus-courses/students-list-light.png",
+        "screenshots/plain-opus-courses/students-list-dark.png",
+        "screenshots/plain-opus-courses/students-new-light.png",
+        "screenshots/plain-opus-courses/students-new-dark.png",
+        "screenshots/plain-opus-courses/students-new-invalid-light.png",
+        "screenshots/plain-opus-courses/students-new-invalid-dark.png",
+        "screenshots/plain-opus-courses/students-detail-light.png",
+        "screenshots/plain-opus-courses/students-detail-dark.png",
+        "screenshots/plain-opus-courses/students-edit-light.png",
+        "screenshots/plain-opus-courses/students-edit-dark.png",
+        "screenshots/plain-opus-courses/students-delete-light.png",
+        "screenshots/plain-opus-courses/students-delete-dark.png",
+        "screenshots/plain-opus-courses/enrolments-list-light.png",
+        "screenshots/plain-opus-courses/enrolments-list-dark.png",
+        "screenshots/plain-opus-courses/enrolments-new-light.png",
+        "screenshots/plain-opus-courses/enrolments-new-dark.png",
+        "screenshots/plain-opus-courses/enrolments-new-invalid-light.png",
+        "screenshots/plain-opus-courses/enrolments-new-invalid-dark.png",
+        "screenshots/plain-opus-courses/enrolments-detail-light.png",
+        "screenshots/plain-opus-courses/enrolments-detail-dark.png",
+        "screenshots/plain-opus-courses/enrolments-delete-light.png",
+        "screenshots/plain-opus-courses/enrolments-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "plain-opus-freight",
+    "arm": "plain",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "freight",
+    "status": "ok",
+    "reason": "all checks passed",
+    "infra": false,
+    "seconds": 489.2,
+    "judgeSeconds": 38,
+    "calls": 1,
+    "costUsd": 2.098691799999999,
+    "costEstimated": false,
+    "tokens": {
+      "input": 62,
+      "output": 57611,
+      "cacheRead": 1680399,
+      "cacheCreation": 76268
+    },
+    "turns": 65,
+    "retries": null,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-03T12:45:59.900Z",
+    "acceptance": {
+      "ok": true,
+      "ran": true,
+      "pass": 13,
+      "fail": 0,
+      "reason": ""
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "freight_dispatch",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 36,
+      "expected": 36,
+      "files": [
+        "screenshots/plain-opus-freight/trucks-list-light.png",
+        "screenshots/plain-opus-freight/trucks-list-dark.png",
+        "screenshots/plain-opus-freight/trucks-new-light.png",
+        "screenshots/plain-opus-freight/trucks-new-dark.png",
+        "screenshots/plain-opus-freight/trucks-new-invalid-light.png",
+        "screenshots/plain-opus-freight/trucks-new-invalid-dark.png",
+        "screenshots/plain-opus-freight/trucks-detail-light.png",
+        "screenshots/plain-opus-freight/trucks-detail-dark.png",
+        "screenshots/plain-opus-freight/trucks-edit-light.png",
+        "screenshots/plain-opus-freight/trucks-edit-dark.png",
+        "screenshots/plain-opus-freight/trucks-delete-light.png",
+        "screenshots/plain-opus-freight/trucks-delete-dark.png",
+        "screenshots/plain-opus-freight/shipments-list-light.png",
+        "screenshots/plain-opus-freight/shipments-list-dark.png",
+        "screenshots/plain-opus-freight/shipments-new-light.png",
+        "screenshots/plain-opus-freight/shipments-new-dark.png",
+        "screenshots/plain-opus-freight/shipments-new-invalid-light.png",
+        "screenshots/plain-opus-freight/shipments-new-invalid-dark.png",
+        "screenshots/plain-opus-freight/shipments-detail-light.png",
+        "screenshots/plain-opus-freight/shipments-detail-dark.png",
+        "screenshots/plain-opus-freight/shipments-edit-light.png",
+        "screenshots/plain-opus-freight/shipments-edit-dark.png",
+        "screenshots/plain-opus-freight/shipments-delete-light.png",
+        "screenshots/plain-opus-freight/shipments-delete-dark.png",
+        "screenshots/plain-opus-freight/packages-list-light.png",
+        "screenshots/plain-opus-freight/packages-list-dark.png",
+        "screenshots/plain-opus-freight/packages-new-light.png",
+        "screenshots/plain-opus-freight/packages-new-dark.png",
+        "screenshots/plain-opus-freight/packages-new-invalid-light.png",
+        "screenshots/plain-opus-freight/packages-new-invalid-dark.png",
+        "screenshots/plain-opus-freight/packages-detail-light.png",
+        "screenshots/plain-opus-freight/packages-detail-dark.png",
+        "screenshots/plain-opus-freight/packages-edit-light.png",
+        "screenshots/plain-opus-freight/packages-edit-dark.png",
+        "screenshots/plain-opus-freight/packages-delete-light.png",
+        "screenshots/plain-opus-freight/packages-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "plain-opus-hiring",
+    "arm": "plain",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "hiring",
+    "status": "ok",
+    "reason": "15 of 16 failed; first: a candidate is anyone, with an email no other candidate has ({\"error\":\"Say who you are with the x-user-id header\"})",
+    "infra": false,
+    "seconds": 563.1,
+    "judgeSeconds": 41,
+    "calls": 1,
+    "costUsd": 2.5726742,
+    "costEstimated": false,
+    "tokens": {
+      "input": 74,
+      "output": 64491,
+      "cacheRead": 2281991,
+      "cacheCreation": 103270
+    },
+    "turns": 76,
+    "retries": null,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-03T12:53:07.475Z",
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 1,
+      "fail": 15,
+      "reason": "15 of 16 failed; first: a candidate is anyone, with an email no other candidate has ({\"error\":\"Say who you are with the x-user-id header\"})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "hiring_pipeline",
+          "passed": false,
+          "reason": "1 failed of 47 steps; first: step 12 of 47 \"UI: Start screening with nobody signed in is refused\" hiring_action failed (hiring_action: expected screen to show an error containing True; DetailPage.alert_text() shows no error); log out/stepper-run/01-hiring_pipeline.log"
+        }
+      ],
+      "reason": "hiring_pipeline: 1 failed of 47 steps; first: step 12 of 47 \"UI: Start screening with nobody signed in is refused\" hiring_action failed (hiring_action: expected screen to show an error containing True; DetailPage.alert_text() shows no error); log out/stepper-run/01-hiring_pipeline.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 48,
+      "expected": 48,
+      "files": [
+        "screenshots/plain-opus-hiring/openings-list-light.png",
+        "screenshots/plain-opus-hiring/openings-list-dark.png",
+        "screenshots/plain-opus-hiring/openings-new-light.png",
+        "screenshots/plain-opus-hiring/openings-new-dark.png",
+        "screenshots/plain-opus-hiring/openings-new-invalid-light.png",
+        "screenshots/plain-opus-hiring/openings-new-invalid-dark.png",
+        "screenshots/plain-opus-hiring/openings-detail-light.png",
+        "screenshots/plain-opus-hiring/openings-detail-dark.png",
+        "screenshots/plain-opus-hiring/openings-edit-light.png",
+        "screenshots/plain-opus-hiring/openings-edit-dark.png",
+        "screenshots/plain-opus-hiring/openings-delete-light.png",
+        "screenshots/plain-opus-hiring/openings-delete-dark.png",
+        "screenshots/plain-opus-hiring/candidates-list-light.png",
+        "screenshots/plain-opus-hiring/candidates-list-dark.png",
+        "screenshots/plain-opus-hiring/candidates-new-light.png",
+        "screenshots/plain-opus-hiring/candidates-new-dark.png",
+        "screenshots/plain-opus-hiring/candidates-new-invalid-light.png",
+        "screenshots/plain-opus-hiring/candidates-new-invalid-dark.png",
+        "screenshots/plain-opus-hiring/candidates-detail-light.png",
+        "screenshots/plain-opus-hiring/candidates-detail-dark.png",
+        "screenshots/plain-opus-hiring/candidates-edit-light.png",
+        "screenshots/plain-opus-hiring/candidates-edit-dark.png",
+        "screenshots/plain-opus-hiring/candidates-delete-light.png",
+        "screenshots/plain-opus-hiring/candidates-delete-dark.png",
+        "screenshots/plain-opus-hiring/applications-list-light.png",
+        "screenshots/plain-opus-hiring/applications-list-dark.png",
+        "screenshots/plain-opus-hiring/applications-new-light.png",
+        "screenshots/plain-opus-hiring/applications-new-dark.png",
+        "screenshots/plain-opus-hiring/applications-new-invalid-light.png",
+        "screenshots/plain-opus-hiring/applications-new-invalid-dark.png",
+        "screenshots/plain-opus-hiring/applications-detail-light.png",
+        "screenshots/plain-opus-hiring/applications-detail-dark.png",
+        "screenshots/plain-opus-hiring/applications-edit-light.png",
+        "screenshots/plain-opus-hiring/applications-edit-dark.png",
+        "screenshots/plain-opus-hiring/applications-delete-light.png",
+        "screenshots/plain-opus-hiring/applications-delete-dark.png",
+        "screenshots/plain-opus-hiring/interviews-list-light.png",
+        "screenshots/plain-opus-hiring/interviews-list-dark.png",
+        "screenshots/plain-opus-hiring/interviews-new-light.png",
+        "screenshots/plain-opus-hiring/interviews-new-dark.png",
+        "screenshots/plain-opus-hiring/interviews-new-invalid-light.png",
+        "screenshots/plain-opus-hiring/interviews-new-invalid-dark.png",
+        "screenshots/plain-opus-hiring/interviews-detail-light.png",
+        "screenshots/plain-opus-hiring/interviews-detail-dark.png",
+        "screenshots/plain-opus-hiring/interviews-edit-light.png",
+        "screenshots/plain-opus-hiring/interviews-edit-dark.png",
+        "screenshots/plain-opus-hiring/interviews-delete-light.png",
+        "screenshots/plain-opus-hiring/interviews-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-claims",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "claims",
+    "status": "ok",
+    "reason": "missing dependencies: @mui/material",
+    "infra": false,
+    "seconds": 118,
+    "judgeSeconds": 49,
+    "calls": 2,
+    "costUsd": 0.04069138,
+    "costEstimated": false,
+    "tokens": {
+      "input": 5,
+      "output": 17866,
+      "cacheRead": 27444,
+      "cacheCreation": 75202
+    },
+    "turns": 5,
+    "retries": 0,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-03T13:05:04.690Z",
+    "spec": "/home/claude/trial-final-run1/seeded/claims/haiku/spec.0.json",
+    "custom": [
+      {
+        "path": "src/server/claim-item.custom.ts",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": true,
+      "ran": true,
+      "pass": 20,
+      "fail": 0,
+      "reason": ""
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "claims_lifecycle",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [
+        "@mui/material"
+      ],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "missing dependencies: @mui/material"
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 46,
+      "expected": 46,
+      "files": [
+        "screenshots/seeded-haiku-claims/policies-list-light.png",
+        "screenshots/seeded-haiku-claims/policies-list-dark.png",
+        "screenshots/seeded-haiku-claims/policies-new-light.png",
+        "screenshots/seeded-haiku-claims/policies-new-dark.png",
+        "screenshots/seeded-haiku-claims/policies-new-invalid-light.png",
+        "screenshots/seeded-haiku-claims/policies-new-invalid-dark.png",
+        "screenshots/seeded-haiku-claims/policies-detail-light.png",
+        "screenshots/seeded-haiku-claims/policies-detail-dark.png",
+        "screenshots/seeded-haiku-claims/policies-edit-light.png",
+        "screenshots/seeded-haiku-claims/policies-edit-dark.png",
+        "screenshots/seeded-haiku-claims/policies-delete-light.png",
+        "screenshots/seeded-haiku-claims/policies-delete-dark.png",
+        "screenshots/seeded-haiku-claims/claims-list-light.png",
+        "screenshots/seeded-haiku-claims/claims-list-dark.png",
+        "screenshots/seeded-haiku-claims/claims-new-light.png",
+        "screenshots/seeded-haiku-claims/claims-new-dark.png",
+        "screenshots/seeded-haiku-claims/claims-new-invalid-light.png",
+        "screenshots/seeded-haiku-claims/claims-new-invalid-dark.png",
+        "screenshots/seeded-haiku-claims/claims-detail-light.png",
+        "screenshots/seeded-haiku-claims/claims-detail-dark.png",
+        "screenshots/seeded-haiku-claims/claims-edit-light.png",
+        "screenshots/seeded-haiku-claims/claims-edit-dark.png",
+        "screenshots/seeded-haiku-claims/claims-delete-light.png",
+        "screenshots/seeded-haiku-claims/claims-delete-dark.png",
+        "screenshots/seeded-haiku-claims/claim-items-list-light.png",
+        "screenshots/seeded-haiku-claims/claim-items-list-dark.png",
+        "screenshots/seeded-haiku-claims/claim-items-new-light.png",
+        "screenshots/seeded-haiku-claims/claim-items-new-dark.png",
+        "screenshots/seeded-haiku-claims/claim-items-new-invalid-light.png",
+        "screenshots/seeded-haiku-claims/claim-items-new-invalid-dark.png",
+        "screenshots/seeded-haiku-claims/claim-items-detail-light.png",
+        "screenshots/seeded-haiku-claims/claim-items-detail-dark.png",
+        "screenshots/seeded-haiku-claims/claim-items-edit-light.png",
+        "screenshots/seeded-haiku-claims/claim-items-edit-dark.png",
+        "screenshots/seeded-haiku-claims/claim-items-delete-light.png",
+        "screenshots/seeded-haiku-claims/claim-items-delete-dark.png",
+        "screenshots/seeded-haiku-claims/assessments-list-light.png",
+        "screenshots/seeded-haiku-claims/assessments-list-dark.png",
+        "screenshots/seeded-haiku-claims/assessments-new-light.png",
+        "screenshots/seeded-haiku-claims/assessments-new-dark.png",
+        "screenshots/seeded-haiku-claims/assessments-new-invalid-light.png",
+        "screenshots/seeded-haiku-claims/assessments-new-invalid-dark.png",
+        "screenshots/seeded-haiku-claims/assessments-detail-light.png",
+        "screenshots/seeded-haiku-claims/assessments-detail-dark.png",
+        "screenshots/seeded-haiku-claims/assessments-delete-light.png",
+        "screenshots/seeded-haiku-claims/assessments-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-courses",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "courses",
+    "status": "custom_failed",
+    "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\n=================================== FAILURES ===================================\n_ test_enrolment_status_is_set_by_the_server_a_status_sent_on_create_is_ignored _\n\nclient = <starlette.testclient.TestClient object at 0x7f86a4ab7770>\n\n    def test_enrolment_status_is_set_by_the_server_a_status_sent_on_create_is_ignored(client: TestClient) -> None:\n        \"Enrolment: status is set by the server: a status sent on create is ignored\"\n        b = input_enrolment(client)\n        b[\"status\"] = \"waitlisted\"\n        row = post(client, \"/enrolments\", b)\n>       assert row[\"status\"] == \"enrolled\"\nE       AssertionError: assert 'waitlisted' == 'enrolled'\nE         \nE         - enrolled\nE         + waitlisted\n\ntests/test_app.py:603: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_app.py::test_enrolment_status_is_set_by_the_server_a_status_sent_on_create_is_ignored\n1 failed, 69 passed in 2.61s",
+    "infra": false,
+    "seconds": 276.4,
+    "judgeSeconds": 39,
+    "calls": 5,
+    "costUsd": 0.18707096,
+    "costEstimated": false,
+    "tokens": {
+      "input": 15,
+      "output": 44083,
+      "cacheRead": 307797,
+      "cacheCreation": 124827
+    },
+    "turns": 13,
+    "retries": 3,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-03T13:05:04.275Z",
+    "spec": "/home/claude/trial-final-run1/seeded/courses/haiku/spec.0.json",
+    "custom": [
+      {
+        "path": "server/course_custom.py",
+        "written": true
+      },
+      {
+        "path": "server/enrolment_custom.py",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 11,
+      "fail": 1,
+      "reason": "1 of 12 failed; first: a course has a code no other course uses, valid numbers, and is open when added ({\"code\":\"X-1\",\"title\":\"X\",\"department\":\"art\",\"level\":150,\"credits\":2,\"capacity\":0})"
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "courses_waitlist",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": false,
+        "reason": "exit 1\nclient = <starlette.testclient.TestClient object at 0x7f2bc90ea7b0>\n    def test_enrolment_status_is_set_by_the_server_a_status_sent_on_create_is_ignored(client: TestClient) -> None:\n        \"Enrolment: status is set by the server: a status sent on create is ignored\"\n        b = input_enrolment(client)\n        b[\"status\"] = \"waitlisted\"\n        row = post(client, \"/enrolments\", b)\n>       assert row[\"status\"] == \"enrolled\"\nE       AssertionError: assert 'waitlisted' == 'enrolled'\nE\nE         - enrolled\nE         + waitlisted\ntests/test_app.py:603: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_app.py::test_enrolment_status_is_set_by_the_server_a_status_sent_on_create_is_ignored\n1 failed, 69 passed in 1.38s"
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "test: exit 1"
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 34,
+      "expected": 34,
+      "files": [
+        "screenshots/seeded-haiku-courses/courses-list-light.png",
+        "screenshots/seeded-haiku-courses/courses-list-dark.png",
+        "screenshots/seeded-haiku-courses/courses-new-light.png",
+        "screenshots/seeded-haiku-courses/courses-new-dark.png",
+        "screenshots/seeded-haiku-courses/courses-new-invalid-light.png",
+        "screenshots/seeded-haiku-courses/courses-new-invalid-dark.png",
+        "screenshots/seeded-haiku-courses/courses-detail-light.png",
+        "screenshots/seeded-haiku-courses/courses-detail-dark.png",
+        "screenshots/seeded-haiku-courses/courses-edit-light.png",
+        "screenshots/seeded-haiku-courses/courses-edit-dark.png",
+        "screenshots/seeded-haiku-courses/courses-delete-light.png",
+        "screenshots/seeded-haiku-courses/courses-delete-dark.png",
+        "screenshots/seeded-haiku-courses/students-list-light.png",
+        "screenshots/seeded-haiku-courses/students-list-dark.png",
+        "screenshots/seeded-haiku-courses/students-new-light.png",
+        "screenshots/seeded-haiku-courses/students-new-dark.png",
+        "screenshots/seeded-haiku-courses/students-new-invalid-light.png",
+        "screenshots/seeded-haiku-courses/students-new-invalid-dark.png",
+        "screenshots/seeded-haiku-courses/students-detail-light.png",
+        "screenshots/seeded-haiku-courses/students-detail-dark.png",
+        "screenshots/seeded-haiku-courses/students-edit-light.png",
+        "screenshots/seeded-haiku-courses/students-edit-dark.png",
+        "screenshots/seeded-haiku-courses/students-delete-light.png",
+        "screenshots/seeded-haiku-courses/students-delete-dark.png",
+        "screenshots/seeded-haiku-courses/enrolments-list-light.png",
+        "screenshots/seeded-haiku-courses/enrolments-list-dark.png",
+        "screenshots/seeded-haiku-courses/enrolments-new-light.png",
+        "screenshots/seeded-haiku-courses/enrolments-new-dark.png",
+        "screenshots/seeded-haiku-courses/enrolments-new-invalid-light.png",
+        "screenshots/seeded-haiku-courses/enrolments-new-invalid-dark.png",
+        "screenshots/seeded-haiku-courses/enrolments-detail-light.png",
+        "screenshots/seeded-haiku-courses/enrolments-detail-dark.png",
+        "screenshots/seeded-haiku-courses/enrolments-delete-light.png",
+        "screenshots/seeded-haiku-courses/enrolments-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-freight",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "freight",
+    "status": "ok",
+    "reason": "3 of 13 failed; first: a truck has a plate no other truck has, and starts free whatever status is sent ({\"plate\":\"X\",\"capacityKg\":0})",
+    "infra": false,
+    "seconds": 136.2,
+    "judgeSeconds": 36,
+    "calls": 3,
+    "costUsd": 0.05394668,
+    "costEstimated": false,
+    "tokens": {
+      "input": 9,
+      "output": 20782,
+      "cacheRead": 118084,
+      "cacheCreation": 72399
+    },
+    "turns": 8,
+    "retries": 1,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-03T13:07:14.283Z",
+    "spec": "/home/claude/trial-final-run1/seeded/freight/haiku/spec.1.json",
+    "custom": [
+      {
+        "path": "server/shipment_custom.py",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 10,
+      "fail": 3,
+      "reason": "3 of 13 failed; first: a truck has a plate no other truck has, and starts free whatever status is sent ({\"plate\":\"X\",\"capacityKg\":0})"
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "freight_dispatch",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [
+        "tailwindcss"
+      ],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "missing dependencies: tailwindcss"
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 36,
+      "expected": 36,
+      "files": [
+        "screenshots/seeded-haiku-freight/trucks-list-light.png",
+        "screenshots/seeded-haiku-freight/trucks-list-dark.png",
+        "screenshots/seeded-haiku-freight/trucks-new-light.png",
+        "screenshots/seeded-haiku-freight/trucks-new-dark.png",
+        "screenshots/seeded-haiku-freight/trucks-new-invalid-light.png",
+        "screenshots/seeded-haiku-freight/trucks-new-invalid-dark.png",
+        "screenshots/seeded-haiku-freight/trucks-detail-light.png",
+        "screenshots/seeded-haiku-freight/trucks-detail-dark.png",
+        "screenshots/seeded-haiku-freight/trucks-edit-light.png",
+        "screenshots/seeded-haiku-freight/trucks-edit-dark.png",
+        "screenshots/seeded-haiku-freight/trucks-delete-light.png",
+        "screenshots/seeded-haiku-freight/trucks-delete-dark.png",
+        "screenshots/seeded-haiku-freight/shipments-list-light.png",
+        "screenshots/seeded-haiku-freight/shipments-list-dark.png",
+        "screenshots/seeded-haiku-freight/shipments-new-light.png",
+        "screenshots/seeded-haiku-freight/shipments-new-dark.png",
+        "screenshots/seeded-haiku-freight/shipments-new-invalid-light.png",
+        "screenshots/seeded-haiku-freight/shipments-new-invalid-dark.png",
+        "screenshots/seeded-haiku-freight/shipments-detail-light.png",
+        "screenshots/seeded-haiku-freight/shipments-detail-dark.png",
+        "screenshots/seeded-haiku-freight/shipments-edit-light.png",
+        "screenshots/seeded-haiku-freight/shipments-edit-dark.png",
+        "screenshots/seeded-haiku-freight/shipments-delete-light.png",
+        "screenshots/seeded-haiku-freight/shipments-delete-dark.png",
+        "screenshots/seeded-haiku-freight/packages-list-light.png",
+        "screenshots/seeded-haiku-freight/packages-list-dark.png",
+        "screenshots/seeded-haiku-freight/packages-new-light.png",
+        "screenshots/seeded-haiku-freight/packages-new-dark.png",
+        "screenshots/seeded-haiku-freight/packages-new-invalid-light.png",
+        "screenshots/seeded-haiku-freight/packages-new-invalid-dark.png",
+        "screenshots/seeded-haiku-freight/packages-detail-light.png",
+        "screenshots/seeded-haiku-freight/packages-detail-dark.png",
+        "screenshots/seeded-haiku-freight/packages-edit-light.png",
+        "screenshots/seeded-haiku-freight/packages-edit-dark.png",
+        "screenshots/seeded-haiku-freight/packages-delete-light.png",
+        "screenshots/seeded-haiku-freight/packages-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-hiring",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "hiring",
+    "status": "ok",
+    "reason": "14 of 16 failed; first: anyone applies to an open role; the application starts applied and is counted ({\"error\":\"sign in first: this needs a user\"})",
+    "infra": false,
+    "seconds": 157.3,
+    "judgeSeconds": 38,
+    "calls": 3,
+    "costUsd": 0.06875746,
+    "costEstimated": false,
+    "tokens": {
+      "input": 7,
+      "output": 26517,
+      "cacheRead": 86971,
+      "cacheCreation": 74541
+    },
+    "turns": 7,
+    "retries": 1,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-03T13:09:55.449Z",
+    "spec": "/home/claude/trial-final-run1/seeded/hiring/haiku/spec.1.json",
+    "custom": [
+      {
+        "path": "src/server/application.custom.ts",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 2,
+      "fail": 14,
+      "reason": "14 of 16 failed; first: anyone applies to an open role; the application starts applied and is counted ({\"error\":\"sign in first: this needs a user\"})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "hiring_pipeline",
+          "passed": false,
+          "reason": "1 failed of 47 steps; first: step 10 of 47 \"UI: Lena applies to the platform role\" hiring_create failed (hiring_create: the form did not submit; it shows: sign in first: this needs a user); log out/stepper-run/01-hiring_pipeline.log"
+        }
+      ],
+      "reason": "hiring_pipeline: 1 failed of 47 steps; first: step 10 of 47 \"UI: Lena applies to the platform role\" hiring_create failed (hiring_create: the form did not submit; it shows: sign in first: this needs a user); log out/stepper-run/01-hiring_pipeline.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 48,
+      "expected": 48,
+      "files": [
+        "screenshots/seeded-haiku-hiring/openings-list-light.png",
+        "screenshots/seeded-haiku-hiring/openings-list-dark.png",
+        "screenshots/seeded-haiku-hiring/openings-new-light.png",
+        "screenshots/seeded-haiku-hiring/openings-new-dark.png",
+        "screenshots/seeded-haiku-hiring/openings-new-invalid-light.png",
+        "screenshots/seeded-haiku-hiring/openings-new-invalid-dark.png",
+        "screenshots/seeded-haiku-hiring/openings-detail-light.png",
+        "screenshots/seeded-haiku-hiring/openings-detail-dark.png",
+        "screenshots/seeded-haiku-hiring/openings-edit-light.png",
+        "screenshots/seeded-haiku-hiring/openings-edit-dark.png",
+        "screenshots/seeded-haiku-hiring/openings-delete-light.png",
+        "screenshots/seeded-haiku-hiring/openings-delete-dark.png",
+        "screenshots/seeded-haiku-hiring/candidates-list-light.png",
+        "screenshots/seeded-haiku-hiring/candidates-list-dark.png",
+        "screenshots/seeded-haiku-hiring/candidates-new-light.png",
+        "screenshots/seeded-haiku-hiring/candidates-new-dark.png",
+        "screenshots/seeded-haiku-hiring/candidates-new-invalid-light.png",
+        "screenshots/seeded-haiku-hiring/candidates-new-invalid-dark.png",
+        "screenshots/seeded-haiku-hiring/candidates-detail-light.png",
+        "screenshots/seeded-haiku-hiring/candidates-detail-dark.png",
+        "screenshots/seeded-haiku-hiring/candidates-edit-light.png",
+        "screenshots/seeded-haiku-hiring/candidates-edit-dark.png",
+        "screenshots/seeded-haiku-hiring/candidates-delete-light.png",
+        "screenshots/seeded-haiku-hiring/candidates-delete-dark.png",
+        "screenshots/seeded-haiku-hiring/applications-list-light.png",
+        "screenshots/seeded-haiku-hiring/applications-list-dark.png",
+        "screenshots/seeded-haiku-hiring/applications-new-light.png",
+        "screenshots/seeded-haiku-hiring/applications-new-dark.png",
+        "screenshots/seeded-haiku-hiring/applications-new-invalid-light.png",
+        "screenshots/seeded-haiku-hiring/applications-new-invalid-dark.png",
+        "screenshots/seeded-haiku-hiring/applications-detail-light.png",
+        "screenshots/seeded-haiku-hiring/applications-detail-dark.png",
+        "screenshots/seeded-haiku-hiring/applications-edit-light.png",
+        "screenshots/seeded-haiku-hiring/applications-edit-dark.png",
+        "screenshots/seeded-haiku-hiring/applications-delete-light.png",
+        "screenshots/seeded-haiku-hiring/applications-delete-dark.png",
+        "screenshots/seeded-haiku-hiring/interviews-list-light.png",
+        "screenshots/seeded-haiku-hiring/interviews-list-dark.png",
+        "screenshots/seeded-haiku-hiring/interviews-new-light.png",
+        "screenshots/seeded-haiku-hiring/interviews-new-dark.png",
+        "screenshots/seeded-haiku-hiring/interviews-new-invalid-light.png",
+        "screenshots/seeded-haiku-hiring/interviews-new-invalid-dark.png",
+        "screenshots/seeded-haiku-hiring/interviews-detail-light.png",
+        "screenshots/seeded-haiku-hiring/interviews-detail-dark.png",
+        "screenshots/seeded-haiku-hiring/interviews-edit-light.png",
+        "screenshots/seeded-haiku-hiring/interviews-edit-dark.png",
+        "screenshots/seeded-haiku-hiring/interviews-delete-light.png",
+        "screenshots/seeded-haiku-hiring/interviews-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-claims",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "claims",
+    "status": "ok",
+    "reason": "1 of 20 failed; first: assessments stop once the claim is decided (Expected values to be strictly equal:)",
+    "infra": false,
+    "seconds": 105.3,
+    "judgeSeconds": 49,
+    "calls": 2,
+    "costUsd": 1.0389304,
+    "costEstimated": false,
+    "tokens": {
+      "input": 5,
+      "output": 7063,
+      "cacheRead": 26686,
+      "cacheCreation": 65375
+    },
+    "turns": 5,
+    "retries": 0,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-03T13:05:04.666Z",
+    "spec": "/home/claude/trial-final-run1/seeded/claims/opus/spec.0.json",
+    "custom": [
+      {
+        "path": "src/server/claim-item.custom.ts",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 19,
+      "fail": 1,
+      "reason": "1 of 20 failed; first: assessments stop once the claim is decided (Expected values to be strictly equal:)"
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "claims_lifecycle",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [
+        "@mui/material"
+      ],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "missing dependencies: @mui/material"
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 46,
+      "expected": 46,
+      "files": [
+        "screenshots/seeded-opus-claims/policies-list-light.png",
+        "screenshots/seeded-opus-claims/policies-list-dark.png",
+        "screenshots/seeded-opus-claims/policies-new-light.png",
+        "screenshots/seeded-opus-claims/policies-new-dark.png",
+        "screenshots/seeded-opus-claims/policies-new-invalid-light.png",
+        "screenshots/seeded-opus-claims/policies-new-invalid-dark.png",
+        "screenshots/seeded-opus-claims/policies-detail-light.png",
+        "screenshots/seeded-opus-claims/policies-detail-dark.png",
+        "screenshots/seeded-opus-claims/policies-edit-light.png",
+        "screenshots/seeded-opus-claims/policies-edit-dark.png",
+        "screenshots/seeded-opus-claims/policies-delete-light.png",
+        "screenshots/seeded-opus-claims/policies-delete-dark.png",
+        "screenshots/seeded-opus-claims/claims-list-light.png",
+        "screenshots/seeded-opus-claims/claims-list-dark.png",
+        "screenshots/seeded-opus-claims/claims-new-light.png",
+        "screenshots/seeded-opus-claims/claims-new-dark.png",
+        "screenshots/seeded-opus-claims/claims-new-invalid-light.png",
+        "screenshots/seeded-opus-claims/claims-new-invalid-dark.png",
+        "screenshots/seeded-opus-claims/claims-detail-light.png",
+        "screenshots/seeded-opus-claims/claims-detail-dark.png",
+        "screenshots/seeded-opus-claims/claims-edit-light.png",
+        "screenshots/seeded-opus-claims/claims-edit-dark.png",
+        "screenshots/seeded-opus-claims/claims-delete-light.png",
+        "screenshots/seeded-opus-claims/claims-delete-dark.png",
+        "screenshots/seeded-opus-claims/claim-items-list-light.png",
+        "screenshots/seeded-opus-claims/claim-items-list-dark.png",
+        "screenshots/seeded-opus-claims/claim-items-new-light.png",
+        "screenshots/seeded-opus-claims/claim-items-new-dark.png",
+        "screenshots/seeded-opus-claims/claim-items-new-invalid-light.png",
+        "screenshots/seeded-opus-claims/claim-items-new-invalid-dark.png",
+        "screenshots/seeded-opus-claims/claim-items-detail-light.png",
+        "screenshots/seeded-opus-claims/claim-items-detail-dark.png",
+        "screenshots/seeded-opus-claims/claim-items-edit-light.png",
+        "screenshots/seeded-opus-claims/claim-items-edit-dark.png",
+        "screenshots/seeded-opus-claims/claim-items-delete-light.png",
+        "screenshots/seeded-opus-claims/claim-items-delete-dark.png",
+        "screenshots/seeded-opus-claims/assessments-list-light.png",
+        "screenshots/seeded-opus-claims/assessments-list-dark.png",
+        "screenshots/seeded-opus-claims/assessments-new-light.png",
+        "screenshots/seeded-opus-claims/assessments-new-dark.png",
+        "screenshots/seeded-opus-claims/assessments-new-invalid-light.png",
+        "screenshots/seeded-opus-claims/assessments-new-invalid-dark.png",
+        "screenshots/seeded-opus-claims/assessments-detail-light.png",
+        "screenshots/seeded-opus-claims/assessments-detail-dark.png",
+        "screenshots/seeded-opus-claims/assessments-delete-light.png",
+        "screenshots/seeded-opus-claims/assessments-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-courses",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "courses",
+    "status": "ok",
+    "reason": "1 of 12 failed; first: a course has a code no other course uses, valid numbers, and is open when added ({\"code\":\"X-1\",\"title\":\"X\",\"department\":\"art\",\"level\":150,\"credits\":2,\"capacity\":0})",
+    "infra": false,
+    "seconds": 171.3,
+    "judgeSeconds": 37,
+    "calls": 4,
+    "costUsd": 1.79196,
+    "costEstimated": false,
+    "tokens": {
+      "input": 8,
+      "output": 12157,
+      "cacheRead": 71266,
+      "cacheCreation": 64700
+    },
+    "turns": 8,
+    "retries": 2,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-03T13:06:52.142Z",
+    "spec": "/home/claude/trial-final-run1/seeded/courses/opus/spec.1.json",
+    "custom": [
+      {
+        "path": "server/course_custom.py",
+        "written": true
+      },
+      {
+        "path": "server/enrolment_custom.py",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 11,
+      "fail": 1,
+      "reason": "1 of 12 failed; first: a course has a code no other course uses, valid numbers, and is open when added ({\"code\":\"X-1\",\"title\":\"X\",\"department\":\"art\",\"level\":150,\"credits\":2,\"capacity\":0})"
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "courses_waitlist",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 34,
+      "expected": 34,
+      "files": [
+        "screenshots/seeded-opus-courses/courses-list-light.png",
+        "screenshots/seeded-opus-courses/courses-list-dark.png",
+        "screenshots/seeded-opus-courses/courses-new-light.png",
+        "screenshots/seeded-opus-courses/courses-new-dark.png",
+        "screenshots/seeded-opus-courses/courses-new-invalid-light.png",
+        "screenshots/seeded-opus-courses/courses-new-invalid-dark.png",
+        "screenshots/seeded-opus-courses/courses-detail-light.png",
+        "screenshots/seeded-opus-courses/courses-detail-dark.png",
+        "screenshots/seeded-opus-courses/courses-edit-light.png",
+        "screenshots/seeded-opus-courses/courses-edit-dark.png",
+        "screenshots/seeded-opus-courses/courses-delete-light.png",
+        "screenshots/seeded-opus-courses/courses-delete-dark.png",
+        "screenshots/seeded-opus-courses/students-list-light.png",
+        "screenshots/seeded-opus-courses/students-list-dark.png",
+        "screenshots/seeded-opus-courses/students-new-light.png",
+        "screenshots/seeded-opus-courses/students-new-dark.png",
+        "screenshots/seeded-opus-courses/students-new-invalid-light.png",
+        "screenshots/seeded-opus-courses/students-new-invalid-dark.png",
+        "screenshots/seeded-opus-courses/students-detail-light.png",
+        "screenshots/seeded-opus-courses/students-detail-dark.png",
+        "screenshots/seeded-opus-courses/students-edit-light.png",
+        "screenshots/seeded-opus-courses/students-edit-dark.png",
+        "screenshots/seeded-opus-courses/students-delete-light.png",
+        "screenshots/seeded-opus-courses/students-delete-dark.png",
+        "screenshots/seeded-opus-courses/enrolments-list-light.png",
+        "screenshots/seeded-opus-courses/enrolments-list-dark.png",
+        "screenshots/seeded-opus-courses/enrolments-new-light.png",
+        "screenshots/seeded-opus-courses/enrolments-new-dark.png",
+        "screenshots/seeded-opus-courses/enrolments-new-invalid-light.png",
+        "screenshots/seeded-opus-courses/enrolments-new-invalid-dark.png",
+        "screenshots/seeded-opus-courses/enrolments-detail-light.png",
+        "screenshots/seeded-opus-courses/enrolments-detail-dark.png",
+        "screenshots/seeded-opus-courses/enrolments-delete-light.png",
+        "screenshots/seeded-opus-courses/enrolments-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-freight",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "freight",
+    "status": "ok",
+    "reason": "2 of 13 failed; first: a truck has a plate no other truck has, and starts free whatever status is sent ({\"plate\":\"X\",\"capacityKg\":0})",
+    "infra": false,
+    "seconds": 98.6,
+    "judgeSeconds": 36,
+    "calls": 2,
+    "costUsd": 0.8559152,
+    "costEstimated": false,
+    "tokens": {
+      "input": 5,
+      "output": 6112,
+      "cacheRead": 37360,
+      "cacheCreation": 55668
+    },
+    "turns": 5,
+    "retries": 0,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-03T13:09:32.600Z",
+    "spec": "/home/claude/trial-final-run1/seeded/freight/opus/spec.0.json",
+    "custom": [
+      {
+        "path": "server/shipment_custom.py",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 11,
+      "fail": 2,
+      "reason": "2 of 13 failed; first: a truck has a plate no other truck has, and starts free whatever status is sent ({\"plate\":\"X\",\"capacityKg\":0})"
+    },
+    "workflows": {
+      "ok": true,
+      "ran": true,
+      "passed": 1,
+      "failed": 0,
+      "results": [
+        {
+          "workflow": "freight_dispatch",
+          "passed": true,
+          "reason": ""
+        }
+      ],
+      "reason": ""
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [
+        "tailwindcss"
+      ],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "missing dependencies: tailwindcss"
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 36,
+      "expected": 36,
+      "files": [
+        "screenshots/seeded-opus-freight/trucks-list-light.png",
+        "screenshots/seeded-opus-freight/trucks-list-dark.png",
+        "screenshots/seeded-opus-freight/trucks-new-light.png",
+        "screenshots/seeded-opus-freight/trucks-new-dark.png",
+        "screenshots/seeded-opus-freight/trucks-new-invalid-light.png",
+        "screenshots/seeded-opus-freight/trucks-new-invalid-dark.png",
+        "screenshots/seeded-opus-freight/trucks-detail-light.png",
+        "screenshots/seeded-opus-freight/trucks-detail-dark.png",
+        "screenshots/seeded-opus-freight/trucks-edit-light.png",
+        "screenshots/seeded-opus-freight/trucks-edit-dark.png",
+        "screenshots/seeded-opus-freight/trucks-delete-light.png",
+        "screenshots/seeded-opus-freight/trucks-delete-dark.png",
+        "screenshots/seeded-opus-freight/shipments-list-light.png",
+        "screenshots/seeded-opus-freight/shipments-list-dark.png",
+        "screenshots/seeded-opus-freight/shipments-new-light.png",
+        "screenshots/seeded-opus-freight/shipments-new-dark.png",
+        "screenshots/seeded-opus-freight/shipments-new-invalid-light.png",
+        "screenshots/seeded-opus-freight/shipments-new-invalid-dark.png",
+        "screenshots/seeded-opus-freight/shipments-detail-light.png",
+        "screenshots/seeded-opus-freight/shipments-detail-dark.png",
+        "screenshots/seeded-opus-freight/shipments-edit-light.png",
+        "screenshots/seeded-opus-freight/shipments-edit-dark.png",
+        "screenshots/seeded-opus-freight/shipments-delete-light.png",
+        "screenshots/seeded-opus-freight/shipments-delete-dark.png",
+        "screenshots/seeded-opus-freight/packages-list-light.png",
+        "screenshots/seeded-opus-freight/packages-list-dark.png",
+        "screenshots/seeded-opus-freight/packages-new-light.png",
+        "screenshots/seeded-opus-freight/packages-new-dark.png",
+        "screenshots/seeded-opus-freight/packages-new-invalid-light.png",
+        "screenshots/seeded-opus-freight/packages-new-invalid-dark.png",
+        "screenshots/seeded-opus-freight/packages-detail-light.png",
+        "screenshots/seeded-opus-freight/packages-detail-dark.png",
+        "screenshots/seeded-opus-freight/packages-edit-light.png",
+        "screenshots/seeded-opus-freight/packages-edit-dark.png",
+        "screenshots/seeded-opus-freight/packages-delete-light.png",
+        "screenshots/seeded-opus-freight/packages-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-hiring",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "hiring",
+    "status": "ok",
+    "reason": "3 of 16 failed; first: a candidate applies to a role once, and again only after being turned down or withdrawing ({\"error\":\"sign in first: this needs a user\"})",
+    "infra": false,
+    "seconds": 112.3,
+    "judgeSeconds": 46,
+    "calls": 2,
+    "costUsd": 0.9794972,
+    "costEstimated": false,
+    "tokens": {
+      "input": 5,
+      "output": 9038,
+      "cacheRead": 37585,
+      "cacheCreation": 55642
+    },
+    "turns": 5,
+    "retries": 0,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-03T13:09:55.285Z",
+    "spec": "/home/claude/trial-final-run1/seeded/hiring/opus/spec.0.json",
+    "custom": [
+      {
+        "path": "src/server/application.custom.ts",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 13,
+      "fail": 3,
+      "reason": "3 of 16 failed; first: a candidate applies to a role once, and again only after being turned down or withdrawing ({\"error\":\"sign in first: this needs a user\"})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "hiring_pipeline",
+          "passed": false,
+          "reason": "1 failed of 47 steps; first: step 40 of 47 \"UI: Sam withdraws with the Withdraw button\" hiring_action failed (hiring_action: withdraw was refused: sign in first: this needs a user); log out/stepper-run/01-hiring_pipeline.log"
+        }
+      ],
+      "reason": "hiring_pipeline: 1 failed of 47 steps; first: step 40 of 47 \"UI: Sam withdraws with the Withdraw button\" hiring_action failed (hiring_action: withdraw was refused: sign in first: this needs a user); log out/stepper-run/01-hiring_pipeline.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 48,
+      "expected": 48,
+      "files": [
+        "screenshots/seeded-opus-hiring/openings-list-light.png",
+        "screenshots/seeded-opus-hiring/openings-list-dark.png",
+        "screenshots/seeded-opus-hiring/openings-new-light.png",
+        "screenshots/seeded-opus-hiring/openings-new-dark.png",
+        "screenshots/seeded-opus-hiring/openings-new-invalid-light.png",
+        "screenshots/seeded-opus-hiring/openings-new-invalid-dark.png",
+        "screenshots/seeded-opus-hiring/openings-detail-light.png",
+        "screenshots/seeded-opus-hiring/openings-detail-dark.png",
+        "screenshots/seeded-opus-hiring/openings-edit-light.png",
+        "screenshots/seeded-opus-hiring/openings-edit-dark.png",
+        "screenshots/seeded-opus-hiring/openings-delete-light.png",
+        "screenshots/seeded-opus-hiring/openings-delete-dark.png",
+        "screenshots/seeded-opus-hiring/candidates-list-light.png",
+        "screenshots/seeded-opus-hiring/candidates-list-dark.png",
+        "screenshots/seeded-opus-hiring/candidates-new-light.png",
+        "screenshots/seeded-opus-hiring/candidates-new-dark.png",
+        "screenshots/seeded-opus-hiring/candidates-new-invalid-light.png",
+        "screenshots/seeded-opus-hiring/candidates-new-invalid-dark.png",
+        "screenshots/seeded-opus-hiring/candidates-detail-light.png",
+        "screenshots/seeded-opus-hiring/candidates-detail-dark.png",
+        "screenshots/seeded-opus-hiring/candidates-edit-light.png",
+        "screenshots/seeded-opus-hiring/candidates-edit-dark.png",
+        "screenshots/seeded-opus-hiring/candidates-delete-light.png",
+        "screenshots/seeded-opus-hiring/candidates-delete-dark.png",
+        "screenshots/seeded-opus-hiring/applications-list-light.png",
+        "screenshots/seeded-opus-hiring/applications-list-dark.png",
+        "screenshots/seeded-opus-hiring/applications-new-light.png",
+        "screenshots/seeded-opus-hiring/applications-new-dark.png",
+        "screenshots/seeded-opus-hiring/applications-new-invalid-light.png",
+        "screenshots/seeded-opus-hiring/applications-new-invalid-dark.png",
+        "screenshots/seeded-opus-hiring/applications-detail-light.png",
+        "screenshots/seeded-opus-hiring/applications-detail-dark.png",
+        "screenshots/seeded-opus-hiring/applications-edit-light.png",
+        "screenshots/seeded-opus-hiring/applications-edit-dark.png",
+        "screenshots/seeded-opus-hiring/applications-delete-light.png",
+        "screenshots/seeded-opus-hiring/applications-delete-dark.png",
+        "screenshots/seeded-opus-hiring/interviews-list-light.png",
+        "screenshots/seeded-opus-hiring/interviews-list-dark.png",
+        "screenshots/seeded-opus-hiring/interviews-new-light.png",
+        "screenshots/seeded-opus-hiring/interviews-new-dark.png",
+        "screenshots/seeded-opus-hiring/interviews-new-invalid-light.png",
+        "screenshots/seeded-opus-hiring/interviews-new-invalid-dark.png",
+        "screenshots/seeded-opus-hiring/interviews-detail-light.png",
+        "screenshots/seeded-opus-hiring/interviews-detail-dark.png",
+        "screenshots/seeded-opus-hiring/interviews-edit-light.png",
+        "screenshots/seeded-opus-hiring/interviews-edit-dark.png",
+        "screenshots/seeded-opus-hiring/interviews-delete-light.png",
+        "screenshots/seeded-opus-hiring/interviews-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  }
+]
