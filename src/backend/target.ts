@@ -7,7 +7,7 @@ import type { Check } from "../http/spec";
 import type { ApiModel } from "../model/api-model";
 import { BUSINESS_FEATURES, type SpecFeature, specFeatures } from "../model/features";
 import type { WebHost } from "../web/host";
-import type { UiOptions } from "../web/kits";
+import type { UiOptions } from "../http/ui-options";
 
 /** A pipeline step's result: its value, or the exit code and the exact lines the CLI prints for the failure. */
 export type Step<T> = { ok: true; value: T } | { ok: false; exit: 1 | 2 | 3 | 4; stdout: string[]; stderr: string[] };

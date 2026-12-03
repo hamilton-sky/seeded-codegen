@@ -250,14 +250,17 @@ async function compareCase(c, index) {
 const require = createRequire(import.meta.url);
 const v2 = SIDES.map((side) => ({ generate: require(join(side.dist, "http", "generate.js")), spec: require(join(side.dist, "http", "spec.js")) }));
 
-/** null when this side's validateApiSpec refuses the spec (or throws on it), else the rendered files or the error. */
+/**
+ * null when this side's validateApiSpec refuses the spec, { threw } when parsing or validating it throws, else the
+ * rendered files or renderApi's error.
+ */
 function renderV2(side, json) {
   let spec;
   try {
     spec = JSON.parse(json);
     if (side.spec.validateApiSpec(spec).length) return null;
-  } catch {
-    return null;
+  } catch (e) {
+    return { threw: e instanceof Error ? e.message : String(e) };
   }
   try {
     return { files: side.generate.renderApi(side.generate.buildApiModel(spec)) };
@@ -270,6 +273,7 @@ function compareV2(json) {
   const [a, b] = v2.map((side) => renderV2(side, json));
   if (a === null && b === null) return null; // not a v2 spec on either side: no case
   if (a === null || b === null) return [`validateApiSpec ${a === null ? "refuses on base" : "refuses on branch"} only`];
+  if ("threw" in a || "threw" in b) return a.threw === b.threw ? [] : ["validateApiSpec throws differently"];
   if ("error" in a || "error" in b) return a.error === b.error ? [] : ["renderApi throws differently"];
   trees++;
   const toTree = (files) => new Map([...files].map(([p, t]) => [p, Buffer.from(t)]));

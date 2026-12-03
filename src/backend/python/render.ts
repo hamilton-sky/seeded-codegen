@@ -12,7 +12,7 @@ import { type SpecFeature, specFeatures } from "../../model/features";
 import type { Check } from "../../http/spec";
 import { repoAsset } from "../../shared/assets";
 import { PY_BACKEND_HASH_HEADER } from "../../shared/headers";
-import type { UiOptions } from "../../web/kits";
+import type { UiOptions } from "../../http/ui-options";
 import { uiPackages } from "../../web/packages";
 import { renderUi } from "../../web/render";
 import { declaresCustom } from "../render-custom";

@@ -11,3 +11,4 @@ ticket number. Never edit or delete another line. Keep it short; a human prunes 
 - (05) `npm install --save-dev` rewrites `package.json`'s one-line `scripts` object over many lines. Put the original line back, or the diff touches `scripts`.
 - (04) Only 4 of the 10 `targets/*/` folders have a `spec.json`; guard a directory walk with `existsSync`. `--noUnusedLocals` is not in tsconfig: `npx tsc -p tsconfig.json --noEmit --noUnusedLocals` finds imports a move left behind.
 - (06) ci.yml runs on `pull_request` and pushes to `main` only: a pushed branch with no PR has no Actions run to read. Run the six accept scripts one at a time (each starts with `npm run build` into the same `dist/`).
+- (08) `gh pr view` is refused here (GraphQL 403); read PR and CI state over REST: `gh api repos/hamilton-sky/seeded-codegen/actions/runs?branch=feature/solid-refactor`, then `.../actions/runs/<id>/jobs`.

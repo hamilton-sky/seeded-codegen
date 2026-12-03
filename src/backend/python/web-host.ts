@@ -21,7 +21,13 @@ const BACKEND_RUNTIME_DIR = repoAsset("backend-runtime");
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 const sorted = (o: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
 const pick = (o: Record<string, string>, names: readonly string[]): Record<string, string> =>
-  Object.fromEntries(names.map((n) => [n, o[n]!]));
+  Object.fromEntries(
+    names.map((n) => {
+      const version = o[n];
+      if (version === undefined) throw new Error(`the TypeScript app's package.json has no ${n} to give the Python UI's type sources`);
+      return [n, version];
+    }),
+  );
 
 /**
  * What the type sources and the web typecheck need besides the UI's own packages, at the TypeScript app's versions:
