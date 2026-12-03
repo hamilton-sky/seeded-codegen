@@ -127,6 +127,7 @@ The control each field gets:
 | long text: a text field named `body`, `content`, `description`, `notes`, `summary` or `text` | `<textarea>` |
 | a whole number or a number | `<input type="text">`, never `type="number"` |
 | a boolean | `<input type="checkbox">` |
+| one of a fixed list of values | a native `<select>`: an empty first option, then one option per value, its text and its value the value itself |
 | a reference to a resource that has a list | a native `<select>`: an empty first option, then one option per row of that resource, its text the row's display value and its value the row's id. The options may load after the form opens. |
 | a reference to a resource that has no list | `<input type="text">` that takes the id |
 

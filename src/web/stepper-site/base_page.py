@@ -150,7 +150,7 @@ class BasePage(SharedBasePage):
 
         async def option_value():
             return await self._eval(
-                f"(() => {{ const s = document.querySelector({_js_str(css)}); if (s === null) return null; "
+                f"(() => {{ const s = document.querySelector({_js_str(css)}); if (s === null || !s.options) return null; "
                 f"const o = [...s.options].find((x) => x.text.trim() === {_js_str(option_text)}); "
                 f"return o === undefined ? null : o.value; }})()")
         value = await (self._until(option_value) if wait else option_value())
@@ -320,6 +320,12 @@ class FormPage(BasePage):
         if field.kind == "ref" and field.choose:
             return await self._choose(field.locator, str(value), wait=True)
         if field.kind == "select":
+            # The UI contract asks for a native <select>; an app that types the value into a text input is
+            # still read back the same way, since the contract once left that control unnamed.
+            if await self._eval(f"document.querySelector({_js_str(css)})?.tagName ?? null") != "SELECT":
+                if not await self._interact(field.locator, "fill", value=str(value)):
+                    return False
+                return await self._eval(f"document.querySelector({_js_str(css)})?.value ?? null") == str(value)
             return await self._choose(field.locator, str(value))
         if not await self._interact(field.locator, "fill", value=str(value)):
             return False

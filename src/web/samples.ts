@@ -27,7 +27,8 @@ export function resourcePages(r: ModelResource): UiPage[] {
 
 /**
  * A value the field accepts: `<Label> <n>` for text (so unique fields differ by `n`), `user<n>@example.com` for
- * an email, `true` for a boolean, and for a number its min (or 1) kept within max, whole for an integer. As in the
+ * an email, `true` for a boolean, and for a number its min (1 when the min is 0 or unset) kept within max, whole for
+ * an integer. As in the
  * generated tests (src/backend/render-tests.ts), date field `i` of row `n` is 2030-01-01 plus `n × K + i` days (`K`
  * date fields on `r`, in UTC), so the row's dates are in order, and a `values` field takes its default, else its first
  * value. Any other text field that is not unique takes its default when it has one.
@@ -50,7 +51,8 @@ export function sampleValue(f: ModelField, n: number, r: ModelResource): string 
     case "number":
     case "integer": {
       const whole = f.type === "integer";
-      let v = whole ? Math.ceil(f.min ?? 1) : (f.min ?? 1);
+      // A min of 0 often stands for "more than nothing", which an app may enforce as > 0: take 1 instead.
+      let v = f.min === undefined || f.min === 0 ? 1 : whole ? Math.ceil(f.min) : f.min;
       if (f.max !== undefined && v > f.max) v = whole ? Math.floor(f.max) : f.max;
       return v;
     }

@@ -499,11 +499,15 @@ test("field options: the form POM declares a date field as kind date and a value
   ]) assert.ok(pom.includes(line), `${line}\n${pom}`);
 });
 
-test("field options: set_value chooses a select's option with _choose (no wait), as for a ref; a date is filled like text", () => {
+test("field options: set_value chooses a native select's option with _choose (no wait), types into any other control, and fills a date like text", () => {
   const base = file(renderWeb(optionsModel(EVENT_FIELDS), "fieldopts"), "stepper-site/poms/fieldopts/pages/base_page.py");
   const method = /    async def set_value\(self, field: Field, value\) -> bool:\n([\s\S]*?)\n\n/.exec(base);
   assert.ok(method, "FormPage.set_value");
-  assert.match(method[1]!, /        if field\.kind == "select":\n            return await self\._choose\(field\.locator, str\(value\)\)\n/);
+  const select = /        if field\.kind == "select":\n([\s\S]*?)\n            return await self\._choose\(field\.locator, str\(value\)\)\n/.exec(method[1]!);
+  assert.ok(select, "a select field ends in _choose with no wait");
+  assert.match(select[1]!, /tagName \?\? null"\) != "SELECT":/, "a control that is not a native select is typed into");
+  assert.match(select[1]!, /self\._interact\(field\.locator, "fill", value=str\(value\)\)/);
+  assert.match(select[1]!, /\?\.value \?\? null"\) == str\(value\)/, "and read back");
   assert.ok(!/kind == "date"/.test(method[1]!), "a date input is filled with YYYY-MM-DD, as text is");
   assert.match(method[1]!, /if not await self\._interact\(field\.locator, "fill", value=str\(value\)\):/);
 });
