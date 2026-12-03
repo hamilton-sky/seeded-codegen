@@ -1,0 +1,81 @@
+{
+  "cell": "plain-haiku-hiring",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "hiring",
+  "status": "ok",
+  "reason": "no package.json",
+  "infra": false,
+  "seconds": 12.3,
+  "judgeSeconds": 0,
+  "calls": 1,
+  "costUsd": 0.00427166,
+  "costEstimated": false,
+  "tokens": {
+    "input": 6,
+    "output": 1834,
+    "cacheRead": 43046,
+    "cacheCreation": 14618
+  },
+  "turns": 3,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-03T14:03:39.278Z",
+  "acceptance": {
+    "ok": false,
+    "ran": false,
+    "pass": 0,
+    "fail": 0,
+    "reason": "no package.json"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": false,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "hiring_pipeline",
+        "passed": false,
+        "reason": "no package.json"
+      }
+    ],
+    "reason": "no package.json"
+  },
+  "fits": {
+    "ok": false,
+    "ran": false,
+    "missingDeps": [
+      "express",
+      "zod",
+      "drizzle-orm",
+      "@electric-sql/pglite",
+      "react",
+      "panel-frame-ui"
+    ],
+    "typecheck": {
+      "ok": false,
+      "reason": "no package.json"
+    },
+    "test": {
+      "ok": false,
+      "reason": "no package.json"
+    },
+    "build": {
+      "ok": false,
+      "reason": "no package.json"
+    },
+    "reason": "no package.json"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": false,
+    "taken": 0,
+    "expected": 48,
+    "files": [],
+    "reason": "no package.json"
+  },
+  "outOfCoverage": null
+}

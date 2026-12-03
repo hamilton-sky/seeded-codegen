@@ -1,0 +1,19 @@
+[project]
+name = "freight-dispatch"
+version = "0.1.0"
+requires-python = ">=3.13"
+
+[tool.mypy]
+strict = true
+python_version = "3.13"
+files = ["server", "tests"]
+explicit_package_bases = true
+mypy_path = "."
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"

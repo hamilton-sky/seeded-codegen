@@ -1,0 +1,111 @@
+{
+  "cell": "seeded-haiku-courses",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "courses",
+  "status": "gate_failed",
+  "reason": "the generator failed (exit 3):\nwrote stub: server/enrolment_custom.py\nwrote stub: server/student_custom.py\nGATE FAILED (ruff):\nF401 [*] `server.http.HttpError` imported but unused\n  --> server/student_custom.py:9:25\n   |\n 8 | from server.hooks import HookContext\n 9 | from server.http import HttpError\n   |                         ^^^^^^^^^\n10 | from server.models.student import Student\n   |\nhelp: Remove unused import: `server.http.HttpError`\n  |\n8 | from server.hooks import HookContext\n  - from server.http import HttpError\n9 | from server.models.student import Student\n  |\n\nFound 1 error.\n[*] 1 fixable with `--fix`.",
+  "infra": false,
+  "seconds": 63.5,
+  "judgeSeconds": 51,
+  "calls": 1,
+  "costUsd": 0.0118015,
+  "costEstimated": false,
+  "tokens": {
+    "input": 2,
+    "output": 12745,
+    "cacheRead": 0,
+    "cacheCreation": 27144
+  },
+  "turns": 2,
+  "retries": 0,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-03T14:14:44.078Z",
+  "spec": "/home/claude/trial-final-run2/seeded/courses/haiku/spec.0.json",
+  "custom": [],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 5,
+    "fail": 7,
+    "reason": "7 of 12 failed; first: a full course puts newcomers on its waiting list (Expected values to be strictly deep-equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "courses_waitlist",
+        "passed": false,
+        "reason": "1 failed of 43 steps; first: step 21 of 43 \"API: Cy waits\" http_assert_json failed (http_assert_json FAILED: 'status' is 'enrolled', expected 'waitlisted'); log out/stepper-run/01-courses_waitlist.log"
+      }
+    ],
+    "reason": "courses_waitlist: 1 failed of 43 steps; first: step 21 of 43 \"API: Cy waits\" http_assert_json failed (http_assert_json FAILED: 'status' is 'enrolled', expected 'waitlisted'); log out/stepper-run/01-courses_waitlist.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 34,
+    "expected": 34,
+    "files": [
+      "screenshots/seeded-haiku-courses/courses-list-light.png",
+      "screenshots/seeded-haiku-courses/courses-list-dark.png",
+      "screenshots/seeded-haiku-courses/courses-new-light.png",
+      "screenshots/seeded-haiku-courses/courses-new-dark.png",
+      "screenshots/seeded-haiku-courses/courses-new-invalid-light.png",
+      "screenshots/seeded-haiku-courses/courses-new-invalid-dark.png",
+      "screenshots/seeded-haiku-courses/courses-detail-light.png",
+      "screenshots/seeded-haiku-courses/courses-detail-dark.png",
+      "screenshots/seeded-haiku-courses/courses-edit-light.png",
+      "screenshots/seeded-haiku-courses/courses-edit-dark.png",
+      "screenshots/seeded-haiku-courses/courses-delete-light.png",
+      "screenshots/seeded-haiku-courses/courses-delete-dark.png",
+      "screenshots/seeded-haiku-courses/students-list-light.png",
+      "screenshots/seeded-haiku-courses/students-list-dark.png",
+      "screenshots/seeded-haiku-courses/students-new-light.png",
+      "screenshots/seeded-haiku-courses/students-new-dark.png",
+      "screenshots/seeded-haiku-courses/students-new-invalid-light.png",
+      "screenshots/seeded-haiku-courses/students-new-invalid-dark.png",
+      "screenshots/seeded-haiku-courses/students-detail-light.png",
+      "screenshots/seeded-haiku-courses/students-detail-dark.png",
+      "screenshots/seeded-haiku-courses/students-edit-light.png",
+      "screenshots/seeded-haiku-courses/students-edit-dark.png",
+      "screenshots/seeded-haiku-courses/students-delete-light.png",
+      "screenshots/seeded-haiku-courses/students-delete-dark.png",
+      "screenshots/seeded-haiku-courses/enrolments-list-light.png",
+      "screenshots/seeded-haiku-courses/enrolments-list-dark.png",
+      "screenshots/seeded-haiku-courses/enrolments-new-light.png",
+      "screenshots/seeded-haiku-courses/enrolments-new-dark.png",
+      "screenshots/seeded-haiku-courses/enrolments-new-invalid-light.png",
+      "screenshots/seeded-haiku-courses/enrolments-new-invalid-dark.png",
+      "screenshots/seeded-haiku-courses/enrolments-detail-light.png",
+      "screenshots/seeded-haiku-courses/enrolments-detail-dark.png",
+      "screenshots/seeded-haiku-courses/enrolments-delete-light.png",
+      "screenshots/seeded-haiku-courses/enrolments-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

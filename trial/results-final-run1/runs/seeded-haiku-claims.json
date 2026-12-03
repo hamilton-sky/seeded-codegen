@@ -1,0 +1,130 @@
+{
+  "cell": "seeded-haiku-claims",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "claims",
+  "status": "ok",
+  "reason": "missing dependencies: @mui/material",
+  "infra": false,
+  "seconds": 118,
+  "judgeSeconds": 49,
+  "calls": 2,
+  "costUsd": 0.04069138,
+  "costEstimated": false,
+  "tokens": {
+    "input": 5,
+    "output": 17866,
+    "cacheRead": 27444,
+    "cacheCreation": 75202
+  },
+  "turns": 5,
+  "retries": 0,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-03T13:05:04.690Z",
+  "spec": "/home/claude/trial-final-run1/seeded/claims/haiku/spec.0.json",
+  "custom": [
+    {
+      "path": "src/server/claim-item.custom.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 20,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "claims_lifecycle",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [
+      "@mui/material"
+    ],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "missing dependencies: @mui/material"
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 46,
+    "expected": 46,
+    "files": [
+      "screenshots/seeded-haiku-claims/policies-list-light.png",
+      "screenshots/seeded-haiku-claims/policies-list-dark.png",
+      "screenshots/seeded-haiku-claims/policies-new-light.png",
+      "screenshots/seeded-haiku-claims/policies-new-dark.png",
+      "screenshots/seeded-haiku-claims/policies-new-invalid-light.png",
+      "screenshots/seeded-haiku-claims/policies-new-invalid-dark.png",
+      "screenshots/seeded-haiku-claims/policies-detail-light.png",
+      "screenshots/seeded-haiku-claims/policies-detail-dark.png",
+      "screenshots/seeded-haiku-claims/policies-edit-light.png",
+      "screenshots/seeded-haiku-claims/policies-edit-dark.png",
+      "screenshots/seeded-haiku-claims/policies-delete-light.png",
+      "screenshots/seeded-haiku-claims/policies-delete-dark.png",
+      "screenshots/seeded-haiku-claims/claims-list-light.png",
+      "screenshots/seeded-haiku-claims/claims-list-dark.png",
+      "screenshots/seeded-haiku-claims/claims-new-light.png",
+      "screenshots/seeded-haiku-claims/claims-new-dark.png",
+      "screenshots/seeded-haiku-claims/claims-new-invalid-light.png",
+      "screenshots/seeded-haiku-claims/claims-new-invalid-dark.png",
+      "screenshots/seeded-haiku-claims/claims-detail-light.png",
+      "screenshots/seeded-haiku-claims/claims-detail-dark.png",
+      "screenshots/seeded-haiku-claims/claims-edit-light.png",
+      "screenshots/seeded-haiku-claims/claims-edit-dark.png",
+      "screenshots/seeded-haiku-claims/claims-delete-light.png",
+      "screenshots/seeded-haiku-claims/claims-delete-dark.png",
+      "screenshots/seeded-haiku-claims/claim-items-list-light.png",
+      "screenshots/seeded-haiku-claims/claim-items-list-dark.png",
+      "screenshots/seeded-haiku-claims/claim-items-new-light.png",
+      "screenshots/seeded-haiku-claims/claim-items-new-dark.png",
+      "screenshots/seeded-haiku-claims/claim-items-new-invalid-light.png",
+      "screenshots/seeded-haiku-claims/claim-items-new-invalid-dark.png",
+      "screenshots/seeded-haiku-claims/claim-items-detail-light.png",
+      "screenshots/seeded-haiku-claims/claim-items-detail-dark.png",
+      "screenshots/seeded-haiku-claims/claim-items-edit-light.png",
+      "screenshots/seeded-haiku-claims/claim-items-edit-dark.png",
+      "screenshots/seeded-haiku-claims/claim-items-delete-light.png",
+      "screenshots/seeded-haiku-claims/claim-items-delete-dark.png",
+      "screenshots/seeded-haiku-claims/assessments-list-light.png",
+      "screenshots/seeded-haiku-claims/assessments-list-dark.png",
+      "screenshots/seeded-haiku-claims/assessments-new-light.png",
+      "screenshots/seeded-haiku-claims/assessments-new-dark.png",
+      "screenshots/seeded-haiku-claims/assessments-new-invalid-light.png",
+      "screenshots/seeded-haiku-claims/assessments-new-invalid-dark.png",
+      "screenshots/seeded-haiku-claims/assessments-detail-light.png",
+      "screenshots/seeded-haiku-claims/assessments-detail-dark.png",
+      "screenshots/seeded-haiku-claims/assessments-delete-light.png",
+      "screenshots/seeded-haiku-claims/assessments-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

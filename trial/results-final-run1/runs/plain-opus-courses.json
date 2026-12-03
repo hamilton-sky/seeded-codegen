@@ -1,0 +1,109 @@
+{
+  "cell": "plain-opus-courses",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "courses",
+  "status": "ok",
+  "reason": "1 of 12 failed; first: a course has a code no other course uses, valid numbers, and is open when added ({\"code\":\"X-1\",\"title\":\"X\",\"department\":\"art\",\"level\":150,\"credits\":2,\"capacity\":0})",
+  "infra": false,
+  "seconds": 520.5,
+  "judgeSeconds": 36,
+  "calls": 1,
+  "costUsd": 2.4672137999999997,
+  "costEstimated": false,
+  "tokens": {
+    "input": 90,
+    "output": 57515,
+    "cacheRead": 2726769,
+    "cacheCreation": 96400
+  },
+  "turns": 91,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-03T12:39:37.931Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 11,
+    "fail": 1,
+    "reason": "1 of 12 failed; first: a course has a code no other course uses, valid numbers, and is open when added ({\"code\":\"X-1\",\"title\":\"X\",\"department\":\"art\",\"level\":150,\"credits\":2,\"capacity\":0})"
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "courses_waitlist",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 34,
+    "expected": 34,
+    "files": [
+      "screenshots/plain-opus-courses/courses-list-light.png",
+      "screenshots/plain-opus-courses/courses-list-dark.png",
+      "screenshots/plain-opus-courses/courses-new-light.png",
+      "screenshots/plain-opus-courses/courses-new-dark.png",
+      "screenshots/plain-opus-courses/courses-new-invalid-light.png",
+      "screenshots/plain-opus-courses/courses-new-invalid-dark.png",
+      "screenshots/plain-opus-courses/courses-detail-light.png",
+      "screenshots/plain-opus-courses/courses-detail-dark.png",
+      "screenshots/plain-opus-courses/courses-edit-light.png",
+      "screenshots/plain-opus-courses/courses-edit-dark.png",
+      "screenshots/plain-opus-courses/courses-delete-light.png",
+      "screenshots/plain-opus-courses/courses-delete-dark.png",
+      "screenshots/plain-opus-courses/students-list-light.png",
+      "screenshots/plain-opus-courses/students-list-dark.png",
+      "screenshots/plain-opus-courses/students-new-light.png",
+      "screenshots/plain-opus-courses/students-new-dark.png",
+      "screenshots/plain-opus-courses/students-new-invalid-light.png",
+      "screenshots/plain-opus-courses/students-new-invalid-dark.png",
+      "screenshots/plain-opus-courses/students-detail-light.png",
+      "screenshots/plain-opus-courses/students-detail-dark.png",
+      "screenshots/plain-opus-courses/students-edit-light.png",
+      "screenshots/plain-opus-courses/students-edit-dark.png",
+      "screenshots/plain-opus-courses/students-delete-light.png",
+      "screenshots/plain-opus-courses/students-delete-dark.png",
+      "screenshots/plain-opus-courses/enrolments-list-light.png",
+      "screenshots/plain-opus-courses/enrolments-list-dark.png",
+      "screenshots/plain-opus-courses/enrolments-new-light.png",
+      "screenshots/plain-opus-courses/enrolments-new-dark.png",
+      "screenshots/plain-opus-courses/enrolments-new-invalid-light.png",
+      "screenshots/plain-opus-courses/enrolments-new-invalid-dark.png",
+      "screenshots/plain-opus-courses/enrolments-detail-light.png",
+      "screenshots/plain-opus-courses/enrolments-detail-dark.png",
+      "screenshots/plain-opus-courses/enrolments-delete-light.png",
+      "screenshots/plain-opus-courses/enrolments-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

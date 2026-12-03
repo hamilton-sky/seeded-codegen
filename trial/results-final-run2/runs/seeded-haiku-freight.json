@@ -1,0 +1,118 @@
+{
+  "cell": "seeded-haiku-freight",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "freight",
+  "status": "ok",
+  "reason": "1 of 13 failed; first: packages: volume in cubic metres, and the shipment adds up count, fragile count, weight and volume ({\"shipmentId\":\"0d02fd47-08f1-479b-9415-1d31920d81e6\",\"label\":\"x\",\"weightKg\":-1,\"lengthCm\":1,\"widthCm\":1,\"heightCm\":1})",
+  "infra": false,
+  "seconds": 127.9,
+  "judgeSeconds": 46,
+  "calls": 2,
+  "costUsd": 0.03787569,
+  "costEstimated": false,
+  "tokens": {
+    "input": 10,
+    "output": 17698,
+    "cacheRead": 117260,
+    "cacheCreation": 66162
+  },
+  "turns": 8,
+  "retries": 0,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-03T14:16:12.401Z",
+  "spec": "/home/claude/trial-final-run2/seeded/freight/haiku/spec.0.json",
+  "custom": [
+    {
+      "path": "server/shipment_custom.py",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 12,
+    "fail": 1,
+    "reason": "1 of 13 failed; first: packages: volume in cubic metres, and the shipment adds up count, fragile count, weight and volume ({\"shipmentId\":\"0d02fd47-08f1-479b-9415-1d31920d81e6\",\"label\":\"x\",\"weightKg\":-1,\"lengthCm\":1,\"widthCm\":1,\"heightCm\":1})"
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "freight_dispatch",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 36,
+    "expected": 36,
+    "files": [
+      "screenshots/seeded-haiku-freight/trucks-list-light.png",
+      "screenshots/seeded-haiku-freight/trucks-list-dark.png",
+      "screenshots/seeded-haiku-freight/trucks-new-light.png",
+      "screenshots/seeded-haiku-freight/trucks-new-dark.png",
+      "screenshots/seeded-haiku-freight/trucks-new-invalid-light.png",
+      "screenshots/seeded-haiku-freight/trucks-new-invalid-dark.png",
+      "screenshots/seeded-haiku-freight/trucks-detail-light.png",
+      "screenshots/seeded-haiku-freight/trucks-detail-dark.png",
+      "screenshots/seeded-haiku-freight/trucks-edit-light.png",
+      "screenshots/seeded-haiku-freight/trucks-edit-dark.png",
+      "screenshots/seeded-haiku-freight/trucks-delete-light.png",
+      "screenshots/seeded-haiku-freight/trucks-delete-dark.png",
+      "screenshots/seeded-haiku-freight/shipments-list-light.png",
+      "screenshots/seeded-haiku-freight/shipments-list-dark.png",
+      "screenshots/seeded-haiku-freight/shipments-new-light.png",
+      "screenshots/seeded-haiku-freight/shipments-new-dark.png",
+      "screenshots/seeded-haiku-freight/shipments-new-invalid-light.png",
+      "screenshots/seeded-haiku-freight/shipments-new-invalid-dark.png",
+      "screenshots/seeded-haiku-freight/shipments-detail-light.png",
+      "screenshots/seeded-haiku-freight/shipments-detail-dark.png",
+      "screenshots/seeded-haiku-freight/shipments-edit-light.png",
+      "screenshots/seeded-haiku-freight/shipments-edit-dark.png",
+      "screenshots/seeded-haiku-freight/shipments-delete-light.png",
+      "screenshots/seeded-haiku-freight/shipments-delete-dark.png",
+      "screenshots/seeded-haiku-freight/packages-list-light.png",
+      "screenshots/seeded-haiku-freight/packages-list-dark.png",
+      "screenshots/seeded-haiku-freight/packages-new-light.png",
+      "screenshots/seeded-haiku-freight/packages-new-dark.png",
+      "screenshots/seeded-haiku-freight/packages-new-invalid-light.png",
+      "screenshots/seeded-haiku-freight/packages-new-invalid-dark.png",
+      "screenshots/seeded-haiku-freight/packages-detail-light.png",
+      "screenshots/seeded-haiku-freight/packages-detail-dark.png",
+      "screenshots/seeded-haiku-freight/packages-edit-light.png",
+      "screenshots/seeded-haiku-freight/packages-edit-dark.png",
+      "screenshots/seeded-haiku-freight/packages-delete-light.png",
+      "screenshots/seeded-haiku-freight/packages-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

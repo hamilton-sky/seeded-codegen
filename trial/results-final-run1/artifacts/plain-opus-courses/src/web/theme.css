@@ -1,0 +1,81 @@
+/* "Ocean": a calm blue theme for the registry office. */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --pf-background: #eef4f9;
+  --pf-surface: #ffffff;
+  --pf-surface-raised: #f8fbfd;
+  --pf-text: #13293d;
+  --pf-muted: #4f6578;
+  --pf-border: #d2e0eb;
+  --pf-accent: #1d649f;
+  --pf-accent-contrast: #ffffff;
+  --pf-danger: #a8322d;
+  --pf-danger-surface: #fcecea;
+  --pf-success: #1d6b4a;
+  --pf-success-surface: #e4f3ec;
+  --pf-warning: #7a5410;
+  --pf-warning-surface: #fbf1da;
+  --pf-shadow: 0 14px 38px rgb(19 41 61 / 9%);
+  --pf-motion-fast: 0ms;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #0a1520;
+  --pf-surface: #0f1f2e;
+  --pf-surface-raised: #152a3d;
+  --pf-text: #e2edf6;
+  --pf-muted: #9db4c8;
+  --pf-border: #23405a;
+  --pf-accent: #62aee8;
+  --pf-accent-contrast: #04121f;
+  --pf-danger: #f2918a;
+  --pf-danger-surface: #3b1a1a;
+  --pf-success: #74d1a0;
+  --pf-success-surface: #12301f;
+  --pf-warning: #f0c46e;
+  --pf-warning-surface: #392b10;
+  --pf-shadow: 0 14px 38px rgb(0 0 0 / 45%);
+}
+
+/* No motion anywhere. */
+*,
+*::before,
+*::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+body {
+  margin: 0;
+  background: var(--pf-background);
+  color: var(--pf-text);
+}
+
+.app-page {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.app-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.app-section-title {
+  margin: 0.5rem 0 0;
+  font-size: 1.05rem;
+}
+
+.app-brand {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.app-table a {
+  color: var(--pf-accent);
+}

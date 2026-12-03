@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --pf-background: #f5f7f6;
+  --pf-surface: #ffffff;
+  --pf-surface-raised: #eef2f0;
+  --pf-text: #15201c;
+  --pf-muted: #5d6b66;
+  --pf-border: #d9e0dd;
+  --pf-accent: #0f8a6a;
+  --pf-accent-contrast: #ffffff;
+  --pf-danger: #c2362f;
+  --pf-danger-surface: #fdecea;
+  --pf-success: #19804f;
+  --pf-success-surface: #e5f6ec;
+  --pf-warning: #a3620b;
+  --pf-warning-surface: #fdf2df;
+  --pf-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.05);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #0d1211;
+  --pf-surface: #141b19;
+  --pf-surface-raised: #1b2421;
+  --pf-text: #e4ebe8;
+  --pf-muted: #8d9b96;
+  --pf-border: #26312d;
+  --pf-accent: #34d3a3;
+  --pf-accent-contrast: #062118;
+  --pf-danger: #f2766d;
+  --pf-danger-surface: #3a1714;
+  --pf-success: #5fd394;
+  --pf-success-surface: #12301f;
+  --pf-warning: #f0b45a;
+  --pf-warning-surface: #33240c;
+  --pf-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 6px 18px rgb(0 0 0 / 0.35);
+}
+
+@theme inline {
+  --color-background: var(--pf-background);
+  --color-surface: var(--pf-surface);
+  --color-raised: var(--pf-surface-raised);
+  --color-foreground: var(--pf-text);
+  --color-muted: var(--pf-muted);
+  --color-border: var(--pf-border);
+  --color-accent: var(--pf-accent);
+  --color-accent-contrast: var(--pf-accent-contrast);
+  --color-danger: var(--pf-danger);
+  --color-danger-surface: var(--pf-danger-surface);
+  --color-success: var(--pf-success);
+  --color-success-surface: var(--pf-success-surface);
+  --color-warning: var(--pf-warning);
+  --color-warning-surface: var(--pf-warning-surface);
+  --shadow-panel: var(--pf-shadow);
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html,
+body {
+  background: var(--pf-background);
+  color: var(--pf-text);
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(2px);
+}
+
+@keyframes pulse-soft {
+  50% {
+    opacity: 0.45;
+  }
+}
+.skeleton {
+  animation: pulse-soft 1.4s ease-in-out infinite;
+}

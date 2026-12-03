@@ -198,7 +198,8 @@ Run 1 is the file given to --compare; a cell it holds no result for shows —.
 Costs are what the claude CLI reports (`total_cost_usd`, list prices), summed over every call of a cell's
 counted run. No counted cell has an estimated cost. Time is the arm's own run, not the judge. Each cell's
 result, with every check's reason, is in `results-phase4-run2/runs/<cell>.json`. The seeded specs and
-custom files and the plain apps' sources are under `results-phase4-run2/artifacts/<cell>/`. The judge logs
+custom files and the plain apps' sources were under `results-phase4-run2/artifacts/<cell>/`; they were removed
+after the final trial (on the user's ask, only the final trial's apps are kept) and stay in git history. The judge logs
 cited below are under `/home/claude/trial-phase4-run2/<arm>/<target>/<model>/judge/logs/` on the trial host
 and are not committed.
 

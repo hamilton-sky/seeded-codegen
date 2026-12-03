@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-courses",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "courses",
+  "status": "ok",
+  "reason": "4 of 12 failed; first: a course has a code no other course uses, valid numbers, and is open when added ({\"code\":\"X-1\",\"title\":\"X\",\"department\":\"art\",\"level\":150,\"credits\":2,\"capacity\":0})",
+  "infra": false,
+  "seconds": 204.9,
+  "judgeSeconds": 531,
+  "calls": 1,
+  "costUsd": 0.04204095,
+  "costEstimated": false,
+  "tokens": {
+    "input": 12,
+    "output": 53392,
+    "cacheRead": 191255,
+    "cacheCreation": 67156
+  },
+  "turns": 26,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-03T12:36:12.963Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 8,
+    "fail": 4,
+    "reason": "4 of 12 failed; first: a course has a code no other course uses, valid numbers, and is open when added ({\"code\":\"X-1\",\"title\":\"X\",\"department\":\"art\",\"level\":150,\"credits\":2,\"capacity\":0})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "courses_waitlist",
+        "passed": false,
+        "reason": "1 failed of 43 steps; first: step 1 of 43 \"UI: add a two-seat seminar\" courses_create failed (courses_create: open_new() did not show the new course form); log out/stepper-run/01-courses_waitlist.log"
+      }
+    ],
+    "reason": "courses_waitlist: 1 failed of 43 steps; first: step 1 of 43 \"UI: add a two-seat seminar\" courses_create failed (courses_create: open_new() did not show the new course form); log out/stepper-run/01-courses_waitlist.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 1\nserver/app.py:37: error: Incompatible types in assignment (expression has type \"Sequence[Any]\", variable has type \"list[Any]\")  [assignment]\nFound 1 error in 1 file (checked 16 source files)"
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": false,
+      "reason": "exit 1\ntransforming...\n✓ 1 modules transformed.\n✗ Build failed in 17ms\nerror during build:\nBuild failed with 1 error:\n[UNRESOLVED_ENTRY] Cannot resolve entry module index.html.\n    at aggregateBindingErrorsIntoJsError (file:///home/claude/trial-final-run1/plain/courses/haiku/app/node_modules/rolldown/dist/shared/error-z4CTM_u3.mjs:110:18)\n    at unwrapBindingResult (file:///home/claude/trial-final-run1/plain/courses/haiku/app/node_modules/rolldown/dist/shared/error-z4CTM_u3.mjs:78:128)\n    at #build (file:///home/claude/trial-final-run1/plain/courses/haiku/app/node_modules/rolldown/dist/shared/rolldown-CiTwiklC.mjs:121:26)\n    at async buildEnvironment (file:///home/claude/trial-final-run1/plain/courses/haiku/app/node_modules/vite/dist/node/chunks/node.js:35414:66)\n    at async Object.build (file:///home/claude/trial-final-run1/plain/courses/haiku/app/node_modules/vite/dist/node/chunks/node.js:35850:19)\n    at async Object.buildApp (file:///home/claude/trial-final-run1/plain/courses/haiku/app/node_modules/vite/dist/node/chunks/node.js:35847:153)\n    at async CAC.<anonymous> (file:///home/claude/trial-final-run1/plain/courses/haiku/app/node_modules/vite/dist/node/cli.js:1032:3) {\n  errors: [Getter/Setter]\n}"
+    },
+    "reason": "build: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 34,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: 0 screenshots"
+  },
+  "outOfCoverage": null
+}

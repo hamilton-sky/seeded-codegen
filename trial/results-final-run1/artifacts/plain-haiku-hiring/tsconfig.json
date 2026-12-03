@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["src/server", "src/shared", "src/db", "test", "drizzle.config.ts", "vite.config.ts"],
+  "exclude": ["src/web", "node_modules", "dist"]
+}

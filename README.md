@@ -99,6 +99,9 @@ with a cheap and a strong model, judged by tests written from the request:
   of the model cost.
 - [trial/REPORT-phase4.md](trial/REPORT-phase4.md): the house stack (backend + UI) on five targets.
 - [trial/REPORT-phase4-run2.md](trial/REPORT-phase4-run2.md): eight targets, three of them complex.
+- [trial/REPORT-final.md](trial/REPORT-final.md): the final trial, four held-out complex apps (two TypeScript, two
+  Python), run twice, with a designer's and a product owner's review. Codegen with Opus matched the plain Opus agent
+  on correctness at about half the cost and a quarter of the time. Screens side by side: [docs/final-trial.md](docs/final-trial.md).
 
 ## Repository layout
 

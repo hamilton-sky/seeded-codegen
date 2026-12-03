@@ -1,0 +1,110 @@
+/* Green-on-black terminal theme. Light is a phosphor-on-paper variant; dark is the real terminal. */
+:root {
+  --pf-background: #eef5ee;
+  --pf-surface: #f8fcf8;
+  --pf-surface-raised: #ffffff;
+  --pf-text: #0b3d17;
+  --pf-muted: #3f6b4a;
+  --pf-border: #9cc7a5;
+  --pf-accent: #0a7a2a;
+  --pf-accent-contrast: #ffffff;
+  --pf-danger: #a3231c;
+  --pf-danger-surface: #fde9e7;
+  --pf-success: #0a6b25;
+  --pf-success-surface: #dcf3e1;
+  --pf-warning: #7a5a00;
+  --pf-warning-surface: #fbf1cf;
+  --pf-shadow: 0 0 0 1px rgb(10 122 42 / 12%), 0 10px 30px rgb(10 60 20 / 10%);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #000000;
+  --pf-surface: #050c06;
+  --pf-surface-raised: #0a160c;
+  --pf-text: #33ff66;
+  --pf-muted: #2fae52;
+  --pf-border: #145a26;
+  --pf-accent: #39ff6a;
+  --pf-accent-contrast: #001a07;
+  --pf-danger: #ff5f56;
+  --pf-danger-surface: #2a0805;
+  --pf-success: #39ff6a;
+  --pf-success-surface: #04240c;
+  --pf-warning: #ffd23f;
+  --pf-warning-surface: #2a2100;
+  --pf-shadow: 0 0 0 1px rgb(57 255 106 / 18%), 0 0 24px rgb(57 255 106 / 10%);
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--pf-background);
+  color: var(--pf-text);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+:root[data-theme="dark"] body {
+  text-shadow: 0 0 2px rgb(51 255 102 / 35%);
+}
+
+.app-brand::before {
+  content: "> ";
+  color: var(--pf-accent);
+}
+
+.app-brand::after {
+  content: "_";
+  animation: app-blink 1.1s steps(1) infinite;
+}
+
+@keyframes app-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-brand::after {
+    animation: none;
+  }
+}
+
+.app-stack {
+  display: flex;
+  flex-direction: column;
+  gap: calc(16px * var(--pf-density));
+}
+
+.app-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(8px * var(--pf-density));
+  align-items: center;
+}
+
+.app-user {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+
+.app-user .pf-field {
+  min-inline-size: 9rem;
+}
+
+.app-fixed {
+  padding-block: 6px;
+  display: block;
+}
+
+.app-section-title {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--pf-muted);
+}
+
+.app-section-title::before {
+  content: "## ";
+}

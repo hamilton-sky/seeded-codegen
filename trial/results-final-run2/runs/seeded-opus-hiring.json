@@ -1,0 +1,130 @@
+{
+  "cell": "seeded-opus-hiring",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "hiring",
+  "status": "ok",
+  "reason": "1 of 16 failed; first: who moves a role: recruiters hold and resume, managers close and reopen ({\"error\":\"you are not allowed to do this\"})",
+  "infra": false,
+  "seconds": 98.9,
+  "judgeSeconds": 55,
+  "calls": 2,
+  "costUsd": 0.7362644,
+  "costEstimated": false,
+  "tokens": {
+    "input": 4,
+    "output": 6069,
+    "cacheRead": 11183,
+    "cacheCreation": 46588
+  },
+  "turns": 4,
+  "retries": 0,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-03T14:18:40.718Z",
+  "spec": "/home/claude/trial-final-run2/seeded/hiring/opus/spec.0.json",
+  "custom": [
+    {
+      "path": "src/server/application.custom.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 15,
+    "fail": 1,
+    "reason": "1 of 16 failed; first: who moves a role: recruiters hold and resume, managers close and reopen ({\"error\":\"you are not allowed to do this\"})"
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "hiring_pipeline",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 48,
+    "expected": 48,
+    "files": [
+      "screenshots/seeded-opus-hiring/openings-list-light.png",
+      "screenshots/seeded-opus-hiring/openings-list-dark.png",
+      "screenshots/seeded-opus-hiring/openings-new-light.png",
+      "screenshots/seeded-opus-hiring/openings-new-dark.png",
+      "screenshots/seeded-opus-hiring/openings-new-invalid-light.png",
+      "screenshots/seeded-opus-hiring/openings-new-invalid-dark.png",
+      "screenshots/seeded-opus-hiring/openings-detail-light.png",
+      "screenshots/seeded-opus-hiring/openings-detail-dark.png",
+      "screenshots/seeded-opus-hiring/openings-edit-light.png",
+      "screenshots/seeded-opus-hiring/openings-edit-dark.png",
+      "screenshots/seeded-opus-hiring/openings-delete-light.png",
+      "screenshots/seeded-opus-hiring/openings-delete-dark.png",
+      "screenshots/seeded-opus-hiring/candidates-list-light.png",
+      "screenshots/seeded-opus-hiring/candidates-list-dark.png",
+      "screenshots/seeded-opus-hiring/candidates-new-light.png",
+      "screenshots/seeded-opus-hiring/candidates-new-dark.png",
+      "screenshots/seeded-opus-hiring/candidates-new-invalid-light.png",
+      "screenshots/seeded-opus-hiring/candidates-new-invalid-dark.png",
+      "screenshots/seeded-opus-hiring/candidates-detail-light.png",
+      "screenshots/seeded-opus-hiring/candidates-detail-dark.png",
+      "screenshots/seeded-opus-hiring/candidates-edit-light.png",
+      "screenshots/seeded-opus-hiring/candidates-edit-dark.png",
+      "screenshots/seeded-opus-hiring/candidates-delete-light.png",
+      "screenshots/seeded-opus-hiring/candidates-delete-dark.png",
+      "screenshots/seeded-opus-hiring/applications-list-light.png",
+      "screenshots/seeded-opus-hiring/applications-list-dark.png",
+      "screenshots/seeded-opus-hiring/applications-new-light.png",
+      "screenshots/seeded-opus-hiring/applications-new-dark.png",
+      "screenshots/seeded-opus-hiring/applications-new-invalid-light.png",
+      "screenshots/seeded-opus-hiring/applications-new-invalid-dark.png",
+      "screenshots/seeded-opus-hiring/applications-detail-light.png",
+      "screenshots/seeded-opus-hiring/applications-detail-dark.png",
+      "screenshots/seeded-opus-hiring/applications-edit-light.png",
+      "screenshots/seeded-opus-hiring/applications-edit-dark.png",
+      "screenshots/seeded-opus-hiring/applications-delete-light.png",
+      "screenshots/seeded-opus-hiring/applications-delete-dark.png",
+      "screenshots/seeded-opus-hiring/interviews-list-light.png",
+      "screenshots/seeded-opus-hiring/interviews-list-dark.png",
+      "screenshots/seeded-opus-hiring/interviews-new-light.png",
+      "screenshots/seeded-opus-hiring/interviews-new-dark.png",
+      "screenshots/seeded-opus-hiring/interviews-new-invalid-light.png",
+      "screenshots/seeded-opus-hiring/interviews-new-invalid-dark.png",
+      "screenshots/seeded-opus-hiring/interviews-detail-light.png",
+      "screenshots/seeded-opus-hiring/interviews-detail-dark.png",
+      "screenshots/seeded-opus-hiring/interviews-edit-light.png",
+      "screenshots/seeded-opus-hiring/interviews-edit-dark.png",
+      "screenshots/seeded-opus-hiring/interviews-delete-light.png",
+      "screenshots/seeded-opus-hiring/interviews-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

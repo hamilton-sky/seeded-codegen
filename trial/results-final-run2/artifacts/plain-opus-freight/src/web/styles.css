@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --pf-background: #f4f6f5;
+  --pf-surface: #ffffff;
+  --pf-surface-raised: #eef1f0;
+  --pf-text: #15201c;
+  --pf-muted: #5d6b66;
+  --pf-border: #d7dedb;
+  --pf-accent: #0f8a6a;
+  --pf-accent-contrast: #ffffff;
+  --pf-danger: #c2362f;
+  --pf-danger-surface: #fbeceb;
+  --pf-success: #19804f;
+  --pf-success-surface: #e5f5ec;
+  --pf-warning: #a86a06;
+  --pf-warning-surface: #fdf3e0;
+  --pf-shadow: 0 1px 2px rgb(16 24 20 / 0.06), 0 4px 16px rgb(16 24 20 / 0.06);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #0d1211;
+  --pf-surface: #141b19;
+  --pf-surface-raised: #1b2421;
+  --pf-text: #e4ebe8;
+  --pf-muted: #8b9a95;
+  --pf-border: #26312d;
+  --pf-accent: #34d3a0;
+  --pf-accent-contrast: #05140f;
+  --pf-danger: #f2766d;
+  --pf-danger-surface: #2a1513;
+  --pf-success: #4fd18b;
+  --pf-success-surface: #10261a;
+  --pf-warning: #f0b64d;
+  --pf-warning-surface: #2a2010;
+  --pf-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+@theme inline {
+  --color-background: var(--pf-background);
+  --color-surface: var(--pf-surface);
+  --color-raised: var(--pf-surface-raised);
+  --color-fg: var(--pf-text);
+  --color-muted: var(--pf-muted);
+  --color-line: var(--pf-border);
+  --color-accent: var(--pf-accent);
+  --color-accent-fg: var(--pf-accent-contrast);
+  --color-danger: var(--pf-danger);
+  --color-danger-surface: var(--pf-danger-surface);
+  --color-success: var(--pf-success);
+  --color-success-surface: var(--pf-success-surface);
+  --color-warning: var(--pf-warning);
+  --color-warning-surface: var(--pf-warning-surface);
+  --shadow-panel: var(--pf-shadow);
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html,
+body {
+  background: var(--pf-background);
+  color: var(--pf-text);
+}
+
+body {
+  @apply font-sans text-sm antialiased;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(2px);
+}
+
+@keyframes pulse-soft {
+  50% {
+    opacity: 0.45;
+  }
+}
+.skeleton {
+  animation: pulse-soft 1.4s ease-in-out infinite;
+}
