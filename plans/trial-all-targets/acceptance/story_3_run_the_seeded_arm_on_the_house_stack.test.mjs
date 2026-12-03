@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
+import { createRequire } from 'node:module';
 import {
   LONG, MODELS, REPO, SEEDED_CALL_CAP, argAfter, cellDir, cliJson, existsSync, fakeBuild, fakeSeededClaude, join,
   lastLine, node, readFileSync, readJson, refSpec, RUN_SEEDED, runsRoot, tail,
@@ -40,6 +41,11 @@ test('run-seeded.mjs asks for an ApiSpec whose schema allows hooks and actions a
   assert.equal(calls.length, 1, 'one model call');
   assert.ok(calls[0].schema && typeof calls[0].schema === 'object', 'the call should pass a JSON schema');
   for (const key of ['resources', 'hooks', 'actions']) assert.ok(schemaText(calls[0]).includes(`"${key}"`), `the schema should allow ${key}`);
+  // The schema is the generator's own (HOUSE_SPEC_JSON_SCHEMA), so the model can ask for every option it takes: a
+  // hand-built copy once left out `ui`, and no seeded app could ask for the UI kit its request named.
+  const house = createRequire(import.meta.url)(resolve(REPO, 'dist', 'http', 'spec.js')).HOUSE_SPEC_JSON_SCHEMA;
+  assert.deepEqual(calls[0].schema, house, 'the spec call should pass HOUSE_SPEC_JSON_SCHEMA');
+  assert.ok(calls[0].schema.properties.ui, 'the schema should allow ui (kit, theme, motion)');
   assert.equal(calls[0].cwd, x.cell, 'the CLI runs with cwd <PHASE4_RUNS>/seeded/<target>/<model>/');
   const builds = x.build.calls();
   assert.equal(builds.length, 1, 'the generator should run once');

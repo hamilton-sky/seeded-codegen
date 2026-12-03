@@ -182,6 +182,16 @@ page objects keep polling the page across a move, and a full page load destroys 
   child rows that refer to this row, following the list table's rules with the child's `<path>`
   (`<path>-table`, `<path>-row-<id>`), and without the column of the reference to this parent.
 
+## Who is signed in
+
+When the request says who is calling comes in request headers (`x-user-id`, and `x-user-role` when there are
+roles), the UI keeps who it acts as in the browser: `localStorage["codegen-user-id"]` (the user name) and
+`localStorage["codegen-user-role"]` (the role, if any). Every request the UI sends carries `x-user-id` from the
+first, and `x-user-role` from the second when both are set. When `codegen-user-id` is not set, the UI sends
+neither header: **it starts with nobody signed in**, never as a built-in default user, so a page opened in a fresh
+browser acts as nobody and the server's refusal (401 or 403) shows in `<path>-alert`. The page objects sign in by
+setting those two keys before the page loads. The UI may also offer its own control to set them.
+
 ## Loading
 
 While a page waits for a request, show an element with `aria-busy="true"` (for example around loading

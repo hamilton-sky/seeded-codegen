@@ -4,7 +4,7 @@ I'm the registrar of a small college. Students sign up for courses each term, an
 waiting lists. I'd like an app for the registry office.
 
 A course has a code that no other course uses (like MATH-201), a title, its department (math, physics, history or
-art), its level (a number from 100 to 499), how many credits it is worth (1 to 6) and how many seats it has. A course
+art), its level (a number from 100 to 499), how many credits it is worth (1 to 6) and how many seats it has (at least one). A course
 is open for sign-ups when we add it. We close sign-ups when term starts and can reopen them; once a closed course is
 over we archive it, but not while anyone is still on its waiting list. Archived courses are finished. Courses are
 listed by their code, a page at a time.

@@ -3,7 +3,7 @@
 I run the dispatch desk of a regional haulage firm. We plan shipments onto our trucks, load them and send them out,
 and right now it all happens on a whiteboard. I want an app for the desk.
 
-Every truck has its number plate, which no two trucks share, and how many kilograms it can carry. A truck is either
+Every truck has its number plate, which no two trucks share, and how many kilograms it can carry (always more than nothing). A truck is either
 free, out on the road, or in the workshop. We send a free truck to the workshop and take it back when it's fixed; a
 truck that is out on the road can't go to the workshop, and nobody may set where a truck is by hand. Each truck shows
 how many shipments have been planned on it. A truck that has shipments can't be removed from the system.

@@ -85,60 +85,13 @@ function wiredTargets() {
 // ---------- The schemas ----------
 
 /**
- * A deep copy of API_SPEC_JSON_SCHEMA whose resource object also allows `hooks` (array of HOOK_NAMES) and `actions`
- * (array of {name, label?}), whose field object also allows `format: "date"` and `values` (spec.md § Interfaces, the
- * field options), and which allows `checks` and the business rules (BUSINESS_JSON_SCHEMA); validateHouseSpec checks
- * the rest. API_SPEC_JSON_SCHEMA itself is not
- * changed.
+ * The house stack's ApiSpec schema, HOUSE_SPEC_JSON_SCHEMA (src/http/house-schema.ts): API_SPEC_JSON_SCHEMA plus
+ * hooks, actions, the field options, the business rules, `checks` and `ui`; validateHouseSpec checks the rest. It is
+ * the generator's own, so the model can ask for everything the generator takes (a hand-built copy here once left out
+ * `ui`, and no seeded app could ask for the kit its request named).
  */
 function specSchema() {
-  const mod = createRequire(import.meta.url)(join(REPO, "dist", "http", "spec.js"));
-  const schema = JSON.parse(JSON.stringify(mod.API_SPEC_JSON_SCHEMA));
-  const item = schema.properties.resources.items;
-  const field = item.properties.fields.items;
-  field.properties.format = { enum: ["email", "date"] };
-  field.properties.values = { type: "array", minItems: 1, maxItems: 50, items: { type: "string" } };
-  item.properties.hooks = { type: "array", items: { enum: [...mod.HOOK_NAMES] } };
-  item.properties.actions = {
-    type: "array",
-    items: {
-      type: "object",
-      additionalProperties: false,
-      required: ["name"],
-      properties: { name: { type: "string", pattern: "^[a-z][a-z0-9-]*$" }, label: { type: "string" } },
-    },
-  };
-  // The business rules (src/http/business.ts): state machines, read-only and computed fields, aggregates, owner and
-  // permissions on resources, whileParent on refs, and auth, jobs and webhooks at the top.
-  const rules = createRequire(import.meta.url)(join(REPO, "dist", "http", "business.js")).BUSINESS_JSON_SCHEMA;
-  Object.assign(field.properties, rules.field);
-  Object.assign(item.properties.refs.items.properties, rules.ref);
-  Object.assign(item.properties, rules.resource);
-  Object.assign(schema.properties, rules.top);
-  schema.properties.checks = {
-    type: "array",
-    items: {
-      type: "object",
-      additionalProperties: false,
-      required: ["name", "description", "steps"],
-      properties: {
-        name: { type: "string", pattern: "^[a-z][a-z0-9_]{0,40}$" },
-        description: { type: "string" },
-        steps: {
-          type: "array",
-          minItems: 1,
-          maxItems: 50,
-          items: {
-            type: "object",
-            additionalProperties: false,
-            required: ["action", "description"],
-            properties: { action: { type: "string" }, description: { type: "string" }, extra: { type: "object" } },
-          },
-        },
-      },
-    },
-  };
-  return schema;
+  return createRequire(import.meta.url)(join(REPO, "dist", "http", "spec.js")).HOUSE_SPEC_JSON_SCHEMA;
 }
 
 const FILES_SCHEMA = {
