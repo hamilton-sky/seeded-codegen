@@ -167,6 +167,14 @@ class BasePage(SharedBasePage):
         """The page's error Alert (`<p>-alert`), or None when none is shown."""
         return await self._text(f"[data-testid='{self.PATH}-alert']")
 
+    async def wait_for_alert(self) -> str | None:
+        """
+        Waits for the page's error Alert and returns its text, or None when none shows in time. The button an action
+        disables while its request runs may still read as enabled the moment after the click, before the app has
+        re-rendered, so one read of the Alert straight after can come before the refusal it is waiting for.
+        """
+        return await self._until(self.alert_text)
+
     async def table_rows(self, path: str | None = None) -> list[dict] | None:
         """
         The data rows of the `<path>-table` on screen, as {"id", "cells": {header: text}},

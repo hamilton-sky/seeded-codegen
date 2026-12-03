@@ -725,7 +725,7 @@ class __App__ResourcePages(PageModule):
                 if not await pom.wait_for_action(custom):
                     return _failed(step, f"{action}: DetailPage.wait_for_action() — the {custom.label} button did not "
                                          f"come back after {custom.name}, so its outcome is not shown")
-                alert = await pom.alert_text()
+                alert = await (pom.wait_for_alert() if expected_error is not None else pom.alert_text())
                 if expected_error is not None:
                     if alert and _error_matches(expected_error, alert):
                         if not await pom.wait_for_values(before):

@@ -22,7 +22,7 @@ they or a manager may remove it. Write-ups can be added, changed or removed only
 application shows how many interviews it had, how many passed the candidate and the average score. We never make an
 offer unless at least two interviews passed the candidate, and only a manager makes offers and hires. You can only hire
 into a role that is still open. Recruiters or managers can reject an application at any stage before it is decided,
-and candidates can withdraw theirs the same way; hired, rejected and withdrawn applications don't move again.
+and candidates can withdraw theirs the same way (candidates don't sign in, so anyone may withdraw an application); hired, rejected and withdrawn applications don't move again.
 
 Recruiters and managers may edit a candidate or an application; only managers delete anything. Removing a candidate
 removes their applications and interview write-ups too, but a role that still has applications can't be deleted.
