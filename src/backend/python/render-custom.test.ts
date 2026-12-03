@@ -68,6 +68,11 @@ test("the imports: the runtime's names, HttpError, and the models the signatures
   const afterOnly = renderPythonCustomStubs(model({ resources: [res({ name: "Note", path: "notes", hooks: ["afterCreate"] })] })).get("server/note_custom.py")!;
   assert.ok(!afterOnly.includes("import HttpError"), "an after-only stub never uses HttpError, so it does not import it (ruff: no unused import)");
   assert.ok(afterOnly.includes("from server.hooks import HookContext\n"));
+  // The courses trial (run 2): a stub of before_* hooks alone failed the generator's own ruff gate (F401) before the
+  // model had written a line, because nothing in it raises HttpError yet.
+  const beforeOnly = renderPythonCustomStubs(model({ resources: [res({ name: "Note", path: "notes", hooks: ["beforeCreate"] })] })).get("server/note_custom.py")!;
+  assert.ok(beforeOnly.includes("from server.http import HttpError  # noqa: F401"), beforeOnly);
+  assert.ok(!/raise HttpError/.test(beforeOnly.replace(/"""[\s\S]*?"""/g, "")), "no stub body raises it, hence the noqa");
   assert.ok(afterOnly.includes("from server.models.note import Note\n"));
   assert.ok(!afterOnly.includes("CreateNote"), "a model the stub does not use is not imported");
 });

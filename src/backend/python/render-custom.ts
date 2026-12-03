@@ -137,7 +137,10 @@ function renderStub(r: ModelResource): string {
   if (has("beforeUpdate") && !updateInputs.length) out.push(`from typing import Never`, ``);
   out.push(`from server.hooks import ${importNames([...(has("beforeUpdate") ? ["Change"] : []), "HookContext"])}`);
   // Every before_* hook's docstring and every action's body says to raise it; an after_*-only stub never mentions it.
-  if (actions.length || effects.length || hooks.some((h) => h.startsWith("before"))) out.push(`from server.http import HttpError`);
+  // Only an action's or an effect's stub body raises it, so a stub of before_* hooks alone imports it for the code
+  // still to be written, marked for ruff: the generator gates its own stub before anyone has written that code.
+  if (actions.length || effects.length) out.push(`from server.http import HttpError`);
+  else if (hooks.some((h) => h.startsWith("before"))) out.push(`from server.http import HttpError  # noqa: F401 (a before_* hook raises it to refuse)`);
   if (qualified) out.push(`from server.models import ${moduleName(r)} as ${alias}`);
   else if (models.size) out.push(`from server.models.${moduleName(r)} import ${importNames(models)}`);
 
