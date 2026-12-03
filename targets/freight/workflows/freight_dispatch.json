@@ -1,0 +1,339 @@
+{
+  "name": "freight — plan, load and send a shipment within the truck's capacity, and free the truck on delivery",
+  "description": "Written from targets/freight/requests.md only. In the UI add a truck and plan a shipment on it; loading an empty shipment is refused; add two packages and see the volume and totals; departing over the truck's capacity is refused, and after a lighter package over HTTP it departs. Over HTTP the truck is on the road, the packages are fixed, cancelling is too late and the workshop is refused. Deliver in the UI; the truck is free again, goes to the workshop, then takes no new shipment and cannot be removed. The UI finds the shipment by priority.",
+  "steps": [
+    {
+      "action": "freight_create",
+      "description": "UI: add a truck that carries 500 kg",
+      "extra": {
+        "resource": "trucks",
+        "values": {
+          "Plate": "YK21 FRT",
+          "Capacity kg": 500
+        },
+        "store_id_as": "truck_id"
+      }
+    },
+    {
+      "action": "freight_assert_detail",
+      "description": "UI: it is free, with no shipments",
+      "extra": {
+        "resource": "trucks",
+        "values": {
+          "Plate": "YK21 FRT",
+          "Status": "available",
+          "Shipment count": 0
+        }
+      }
+    },
+    {
+      "action": "freight_create",
+      "description": "UI: plan an express shipment on it",
+      "extra": {
+        "resource": "shipments",
+        "values": {
+          "Reference": "LDS-0042",
+          "Origin": "Leeds",
+          "Destination": "Glasgow",
+          "Priority": "express",
+          "Truck": "YK21 FRT"
+        },
+        "store_id_as": "ship_id"
+      }
+    },
+    {
+      "action": "freight_assert_detail",
+      "description": "UI: the shipment is planned and empty",
+      "extra": {
+        "resource": "shipments",
+        "values": {
+          "Reference": "LDS-0042",
+          "Status": "planned",
+          "Package count": 0
+        }
+      }
+    },
+    {
+      "action": "freight_action",
+      "description": "UI: Start loading an empty shipment is refused",
+      "extra": {
+        "resource": "shipments",
+        "id": "{{ship_id}}",
+        "action": "load",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "freight_create",
+      "description": "UI: add a 300 kg crate",
+      "extra": {
+        "resource": "packages",
+        "values": {
+          "Shipment": "LDS-0042",
+          "Label": "Engine crate",
+          "Weight kg": 300,
+          "Length cm": 120,
+          "Width cm": 80,
+          "Height cm": 100
+        }
+      }
+    },
+    {
+      "action": "freight_assert_detail",
+      "description": "UI: its volume is 0.96 m3",
+      "extra": {
+        "resource": "packages",
+        "values": {
+          "Label": "Engine crate",
+          "Volume m3": 0.96
+        }
+      }
+    },
+    {
+      "action": "freight_create",
+      "description": "UI: add a fragile 250 kg glass case",
+      "extra": {
+        "resource": "packages",
+        "values": {
+          "Shipment": "LDS-0042",
+          "Label": "Glass case",
+          "Weight kg": 250,
+          "Length cm": 100,
+          "Width cm": 50,
+          "Height cm": 40,
+          "Fragile": "yes"
+        },
+        "store_id_as": "glass_id"
+      }
+    },
+    {
+      "action": "freight_open_detail",
+      "description": "UI: open the shipment",
+      "extra": {
+        "resource": "shipments",
+        "id": "{{ship_id}}"
+      }
+    },
+    {
+      "action": "freight_assert_detail",
+      "description": "UI: two packages, one fragile, 550 kg",
+      "extra": {
+        "resource": "shipments",
+        "values": {
+          "Package count": 2,
+          "Fragile count": 1,
+          "Total weight kg": 550
+        }
+      }
+    },
+    {
+      "action": "freight_action",
+      "description": "UI: Start loading",
+      "extra": {
+        "resource": "shipments",
+        "id": "{{ship_id}}",
+        "action": "load",
+        "values": {
+          "Status": "loading"
+        }
+      }
+    },
+    {
+      "action": "freight_action",
+      "description": "UI: Depart with 550 kg on a 500 kg truck is refused",
+      "extra": {
+        "resource": "shipments",
+        "id": "{{ship_id}}",
+        "action": "depart",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the glass case is swapped for a lighter one",
+      "extra": {
+        "method": "PATCH",
+        "path": "/packages/{{glass_id}}",
+        "json": {
+          "weightKg": 150
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: allowed while loading",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "freight_action",
+      "description": "UI: Depart now",
+      "extra": {
+        "resource": "shipments",
+        "id": "{{ship_id}}",
+        "action": "depart",
+        "values": {
+          "Status": "in-transit",
+          "Total weight kg": 450
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look the truck up",
+      "extra": {
+        "method": "GET",
+        "path": "/trucks/{{truck_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it is on the road",
+      "extra": {
+        "path": "status",
+        "equals": "on-route"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a package added now is refused",
+      "extra": {
+        "method": "POST",
+        "path": "/packages",
+        "json": {
+          "shipmentId": "{{ship_id}}",
+          "label": "Late box",
+          "weightKg": 1,
+          "lengthCm": 10,
+          "widthCm": 10,
+          "heightCm": 10
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the shipment has left",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: cancelling after it left is refused",
+      "extra": {
+        "method": "POST",
+        "path": "/shipments/{{ship_id}}/cancel"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: too late",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the truck cannot go to the workshop while on the road",
+      "extra": {
+        "method": "POST",
+        "path": "/trucks/{{truck_id}}/service"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "freight_action",
+      "description": "UI: Deliver it",
+      "extra": {
+        "resource": "shipments",
+        "id": "{{ship_id}}",
+        "action": "deliver",
+        "values": {
+          "Status": "delivered"
+        }
+      }
+    },
+    {
+      "action": "freight_open_detail",
+      "description": "UI: open the truck",
+      "extra": {
+        "resource": "trucks",
+        "id": "{{truck_id}}"
+      }
+    },
+    {
+      "action": "freight_assert_detail",
+      "description": "UI: it is free again, with one shipment",
+      "extra": {
+        "resource": "trucks",
+        "values": {
+          "Status": "available",
+          "Shipment count": 1
+        }
+      }
+    },
+    {
+      "action": "freight_action",
+      "description": "UI: send it to the workshop",
+      "extra": {
+        "resource": "trucks",
+        "id": "{{truck_id}}",
+        "action": "service",
+        "values": {
+          "Status": "maintenance"
+        }
+      }
+    },
+    {
+      "action": "freight_create",
+      "description": "UI: a new shipment on a truck in the workshop is refused",
+      "extra": {
+        "resource": "shipments",
+        "values": {
+          "Reference": "LDS-0043",
+          "Origin": "Leeds",
+          "Destination": "York",
+          "Truck": "YK21 FRT"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "freight_delete",
+      "description": "UI: a truck with shipments cannot be removed",
+      "extra": {
+        "resource": "trucks",
+        "id": "{{truck_id}}",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "freight_open_list",
+      "description": "UI: list the express shipments",
+      "extra": {
+        "resource": "shipments",
+        "filters": {
+          "Priority": "express"
+        }
+      }
+    },
+    {
+      "action": "freight_assert_row",
+      "description": "UI: the delivered one is there",
+      "extra": {
+        "resource": "shipments",
+        "values": {
+          "Reference": "LDS-0042",
+          "Status": "delivered"
+        }
+      }
+    }
+  ]
+}
