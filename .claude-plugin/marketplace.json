@@ -1,0 +1,14 @@
+{
+  "name": "seeded-codegen",
+  "description": "Build, change and adopt apps from a JSON spec with seeded-codegen.",
+  "owner": {
+    "name": "hamilton-sky"
+  },
+  "plugins": [
+    {
+      "name": "seeded-codegen",
+      "source": "./",
+      "description": "Build, change and adopt apps from a JSON spec with seeded-codegen."
+    }
+  ]
+}

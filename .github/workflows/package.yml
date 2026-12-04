@@ -1,0 +1,45 @@
+name: package
+# The published package works from a clean install: npm pack, install the tarball in a temp folder, run the CLI and the
+# MCP server from it.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pack-and-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Pack
+        run: |
+          npm pack --pack-destination "$RUNNER_TEMP"
+          ls "$RUNNER_TEMP"/*.tgz
+      - name: Install the tarball in an empty folder
+        run: |
+          mkdir "$RUNNER_TEMP/consumer"
+          cd "$RUNNER_TEMP/consumer"
+          npm init -y
+          npm install "$RUNNER_TEMP"/seeded-codegen-*.tgz
+      - name: CLI smoke
+        working-directory: ${{ runner.temp }}/consumer
+        run: |
+          npx scg book start-here | grep -q "five rules"
+          npx seeded-codegen topic only a manager can approve | grep -q "^permissions"
+          npx scg init app
+          npx scg lint app/spec.json
+          npx scg build --help >/dev/null
+      - name: MCP smoke
+        working-directory: ${{ runner.temp }}/consumer
+        run: node "$GITHUB_WORKSPACE/scripts/mcp-smoke.mjs" node_modules/seeded-codegen/dist/cli/index.js
