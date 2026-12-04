@@ -18,7 +18,7 @@
   --pf-radius-sm: var(--ui-radius-sm);
   --pf-radius-md: var(--ui-radius-md);
   --pf-radius-lg: var(--ui-radius-lg);
-  --pf-density: var(--ui-density);
+  --pf-density: var(--cg-density);
   --pf-font: var(--ui-font);
   --pf-focus: var(--ui-accent);
 }
@@ -27,4 +27,129 @@
 td a,
 dd a {
   color: var(--pf-accent);
+}
+
+/* ── Long text and layout, until the package carries these rules itself (the rules of text.css, on its classes) ── */
+
+.pf-page-header {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.pf-page-heading {
+  min-width: 0;
+  flex: 1 1 18rem;
+}
+
+.pf-page-heading h1 {
+  font-size: clamp(1.5rem, 2.4vw, 2.2rem);
+  overflow-wrap: anywhere;
+}
+
+.pf-page-actions {
+  min-width: 0;
+  flex: 0 1 auto;
+  justify-content: flex-end;
+}
+
+/* The package stacks the header in a column here, where a flex-basis of 18rem would be a height. */
+@media (max-width: 520px) {
+  .pf-page-heading {
+    flex: 0 1 auto;
+  }
+}
+
+/* The region (index.tsx's Table) scrolls; the package's wrapper grows with the table instead of clipping it. */
+.ui-table-region .pf-table-wrap {
+  width: max-content;
+  min-width: 100%;
+  overflow: visible;
+}
+
+.pf-table td {
+  max-width: 28rem;
+  overflow-wrap: anywhere;
+}
+
+.pf-table td[data-align="end"] {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pf-badge {
+  display: inline-block;
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.pf-alert,
+.pf-field-error,
+.pf-field-label,
+.pf-empty-state h2,
+.pf-description-item dt,
+.pf-dialog-heading :is(h2, p) {
+  overflow-wrap: anywhere;
+}
+
+.pf-dialog-heading h2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+.pf-filter-bar-form > * {
+  min-width: 0;
+}
+
+.pf-filter-bar-fields {
+  display: grid;
+  flex: 1 1 24rem;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+}
+
+.pf-filter-bar-fields > * {
+  min-width: 0;
+}
+
+.pf-filter-bar-actions {
+  margin-inline-start: auto;
+}
+
+.pf-input {
+  min-width: 0;
+}
+
+.pf-form {
+  width: 100%;
+}
+
+.pf-textarea {
+  field-sizing: content;
+  max-height: 60vh;
+}
+
+.pf-description-item {
+  grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr);
+}
+
+@media (max-width: 639.98px) {
+  .pf-description-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 479.98px) {
+  .pf-dialog-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pf-dialog-actions > * {
+    width: 100%;
+  }
 }

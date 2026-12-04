@@ -7,7 +7,7 @@ change:
 ```json
 {
   "resources": [ ... ],
-  "ui": { "kit": "shadcn", "theme": "dark-compact", "motion": "full" }
+  "ui": { "kit": "shadcn", "theme": "dark-compact", "motion": "full", "layout": "auto" }
 }
 ```
 
@@ -23,6 +23,16 @@ adapter, and every adapter implements one contract, [`web-ui/contract.ts`](../we
 `Alert`, `FilterBar`, `Pagination`, `Form`, `InlineForm`, `TextField`, `TextArea`, `Checkbox`, `SelectField`,
 `DescriptionList` and `ConfirmDialog`. An adapter ends with `export const kit = { ... } satisfies UiKit`, so a
 missing component or prop fails the app's `tsc -p tsconfig.web.json` gate.
+
+`Shell` takes the navigation as data (`nav.items`: href, label, icon, current, testId) and draws it itself, so every kit has
+exactly one `<nav aria-label="Main">`, `aria-current="page"` on the current link, and a side panel that folds to a rail
+(labels stay in the DOM and in a tooltip; the choice is kept in localStorage `codegen-nav-collapsed`). Below 768px, in
+every kit, the panel is a modal drawer behind a menu button in a top bar (Escape closes it, focus returns to the button).
+`ui.layout` is `auto` or `sidebar` (Phase 1: the same). The panel-frame-ui and shadcn kits share one shell
+(`web-ui/shared/nav-shell.tsx`, `shell.css`) because the package's own `DashboardShell` cannot keep its links in a collapsed
+rail; MUI uses `Drawer`. Long text follows one set of rules in every kit (`web-ui/shared/text.css`: `ui-*` classes,
+a scrollable table region, a two-line clamp with a `title`, wrapping headings and errors, stacked dialog buttons on a
+phone), and the theme's density reaches the kits as `--cg-density`.
 
 The contract also fixes the DOM that the app's stepper site and screenshots read, the same in every kit: ids and
 `data-testid`s on the native controls, errors at `#<id>-error`, a native `<table>`, `<select>` and checkbox,

@@ -1,0 +1,151 @@
+/* Long text never breaks a layout, in any kit: the rules every kit shares. The runtime asks for a behaviour with the
+   `ui-*` classes below and does not know the kit; each adapter puts the same classes on its own elements (table
+   region, dialog actions). Imported by every kit's adapter. Copied as is (src/web/ui/text.css).
+
+   - One-line slots truncate with an ellipsis, and carry the full text in a title.
+   - Prose slots wrap anywhere (a UUID, a URL, 200 characters without a space, CJK).
+   - Every flex or grid child that holds text has min-width: 0, or neither of the two would work. */
+
+.ui-truncate {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-clamp-2 {
+  display: -webkit-box;
+  min-width: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.ui-wrap {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.ui-prose {
+  max-width: 72ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ui-nowrap {
+  white-space: nowrap;
+}
+
+.ui-num {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* Headings: balanced, wrapping anywhere, and never more than three lines (the title is in the element's title). */
+main h1,
+[role="alertdialog"] h2,
+dialog h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+main h1 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+/* Prose in alerts, field errors and dialogs. */
+[role="alert"],
+[role="status"],
+[id$="-error"],
+[role="alertdialog"] p,
+dialog p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A table sits in a scrollable region (WCAG 1.4.10): wide tables scroll inside it instead of widening the page. */
+.ui-table-region {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.ui-table-region th {
+  white-space: nowrap;
+}
+
+/* A cell wraps anywhere but never shrinks below 5rem: a narrow screen scrolls the region instead of crushing columns. */
+.ui-table-region td {
+  min-width: 5rem;
+  max-width: 28rem;
+  overflow-wrap: anywhere;
+}
+
+/* Number and date columns stay on one line, and the first column stays in view while the rest scrolls on a phone. */
+@media (max-width: 767.98px) {
+  .ui-table-region :is(th, td):first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    background: var(--ui-surface);
+  }
+}
+
+/* A description list: the term takes what it needs (from 8rem), the value the rest; one column on a phone. */
+.ui-dl {
+  display: grid;
+  grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr);
+}
+
+.ui-dl > dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 639.98px) {
+  .ui-dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A filter bar's fields: as many as fit, each from 12rem. */
+.ui-filter-fields {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+}
+
+.ui-filter-fields > * {
+  min-width: 0;
+}
+
+/* Dialogs never outgrow the screen. */
+[role="alertdialog"],
+dialog {
+  max-inline-size: min(32rem, 100vw - 2rem);
+}
+
+/* On a phone the dialog's buttons stack full width, in order: Cancel, then the destructive one last and under the thumb. */
+@media (max-width: 479.98px) {
+  .ui-dialog-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ui-dialog-actions > * {
+    width: 100%;
+  }
+}

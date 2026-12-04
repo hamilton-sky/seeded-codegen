@@ -18,6 +18,7 @@ export function FieldValue({
   resources,
   plain = false,
   badgeTestId,
+  clamp = false,
 }: {
   field: FieldConfig;
   row: Row;
@@ -27,6 +28,8 @@ export function FieldValue({
   plain?: boolean;
   /** The data-testid of a boolean's Badge. */
   badgeTestId?: string;
+  /** A table cell: text takes two lines at most, with the full text in a title (the `ui-*` classes of the kit's text.css). */
+  clamp?: boolean;
 }): ReactNode {
   const value = row[field.name];
   if (value === null || value === undefined) return "";
@@ -41,9 +44,22 @@ export function FieldValue({
     const id = String(value);
     const label = refs[field.name]?.find((o) => o.id === id)?.label ?? id;
     const parent = resources.find((r) => r.path === field.ref);
-    return parent?.get && !plain ? <Link to={routeUrl({ page: "detail", path: parent.path, id })}>{label}</Link> : label;
+    const shown = clamp ? <Clamped text={label} /> : label;
+    return parent?.get && !plain ? <Link to={routeUrl({ page: "detail", path: parent.path, id })}>{shown}</Link> : shown;
   }
-  return String(value);
+  const text = String(value);
+  if (clamp) return field.kind === "number" || field.kind === "integer" ? <span className="ui-num">{text}</span> : <Clamped text={text} />;
+  // On the detail page long text keeps its line breaks and wraps anywhere.
+  return field.kind === "textarea" ? <div className="ui-prose">{text}</div> : text;
+}
+
+/** Text of two lines at most, the whole of it in the title. */
+function Clamped({ text }: { text: string }) {
+  return (
+    <span className="ui-clamp-2" title={text}>
+      {text}
+    </span>
+  );
 }
 
 /** The rows a table's Checkboxes tick: which are ticked, and what ticking one, or the header's, does. */
@@ -92,7 +108,7 @@ export function DataTable({
     cell: (row: Row) => {
       const linked = i === 0 && resource.get;
       const blank = row[f.name] === null || row[f.name] === undefined || row[f.name] === "";
-      const value = linked && blank ? row.id : <FieldValue badgeTestId={`${p}-badge-${f.name}`} field={f} plain={linked} refs={refs} resources={resources} row={row} />;
+      const value = linked && blank ? <Clamped text={String(row.id)} /> : <FieldValue badgeTestId={`${p}-badge-${f.name}`} clamp field={f} plain={linked} refs={refs} resources={resources} row={row} />;
       return linked ? <Link to={routeUrl({ page: "detail", path: p, id: row.id })}>{value}</Link> : value;
     },
   }));

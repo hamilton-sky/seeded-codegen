@@ -77,3 +77,48 @@ test("renderUi is the same twice, and a host's compose does not change the files
   assert.equal(JSON.stringify([...files]), before);
   assert.equal(JSON.stringify([...renderUi(model, "shop", spec.checks, spec.ui)]), before);
 });
+
+// WP1.1 / WP1.2: the long-text rules and the layout system, the same in every kit.
+const blog = (): ReturnType<typeof buildApiModel> => buildApiModel(JSON.parse(readFileSync(join(repo, "examples", "http", "blog.spec.json"), "utf8")) as ApiSpec);
+
+test("every kit ships text.css with the shared long-text rules, and its adapter imports it", () => {
+  const selectors = [".ui-truncate", ".ui-clamp-2", ".ui-wrap", ".ui-prose", ".ui-nowrap", ".ui-num", ".ui-table-region", ".ui-dl", ".ui-filter-fields", ".ui-dialog-actions", "overflow-wrap: anywhere", "minmax(8rem, max-content) minmax(0, 1fr)", "repeat(auto-fit, minmax(12rem, 1fr))", "min(32rem, 100vw - 2rem)", "flex-direction: column;"];
+  for (const kit of KIT_IDS) {
+    const files = renderUi(blog(), "blog", [], { kit });
+    const css = files.get("src/web/ui/text.css");
+    assert.ok(css !== undefined, `${kit}: text.css`);
+    for (const s of selectors) assert.ok(css.includes(s), `${kit}: text.css has ${s}`);
+    assert.match(files.get("src/web/ui/index.tsx")!, /import "\.\/text\.css";/, kit);
+  }
+});
+
+test("theme.css carries the density as --cg-density, and the kits read it", () => {
+  for (const kit of KIT_IDS) {
+    const files = renderUi(blog(), "blog", [], { kit, theme: "dark-compact" });
+    assert.match(files.get("src/web/ui/theme.css")!, /--cg-density: 0\.78;/, kit);
+  }
+  assert.match(readFileSync(join(repo, "web-ui", "shadcn", "styles.css"), "utf8"), /--spacing: calc\(0\.25rem \* var\(--cg-density\)\)/);
+  assert.match(readFileSync(join(repo, "web-ui", "panel-frame-ui", "kit.css"), "utf8"), /--pf-density: var\(--cg-density\)/);
+});
+
+test("every kit's Shell draws the Main <nav>, the collapse toggle with its state, and the phone drawer, on one 768px breakpoint", () => {
+  for (const kit of KIT_IDS) {
+    const files = renderUi(blog(), "blog", [], { kit });
+    const source = [...files].filter(([p]) => /^src\/web\/ui\/[^/]+\.(tsx|css|ts)$/.test(p) && !p.endsWith("contract.ts")).map(([, t]) => t).join("\n");
+    assert.ok(source.includes(`aria-label="Main"`), `${kit}: a nav named Main`);
+    assert.ok(source.includes("nav-collapse-toggle") && source.includes("nav-menu-button"), kit);
+    assert.ok(source.includes("aria-expanded") && source.includes("aria-controls"), kit);
+    assert.ok(source.includes("codegen-nav-collapsed") || files.get("src/web/ui/shell-state.ts")!.includes("codegen-nav-collapsed"), kit);
+    assert.ok(!/max-width:\s*780px|breakpoints\.down\("lg"\)/.test(source), `${kit}: no second phone breakpoint`);
+  }
+  assert.match(readFileSync(join(repo, "web-ui", "mui", "index.tsx"), "utf8"), /md: 768/);
+});
+
+test("ShellProps takes the navigation as data and the main.tsx passes it, the layout resolved at generate time", () => {
+  for (const layout of ["auto", "sidebar"] as const) {
+    const files = renderUi(blog(), "blog", [], { layout });
+    assert.match(files.get("src/web/ui/theme.ts")!, /export const LAYOUT: ShellLayout = "sidebar";/, layout);
+    assert.match(files.get("src/web/main.tsx")!, /nav=\{\{ items: RESOURCES/);
+  }
+  assert.match(readFileSync(join(repo, "web-ui", "contract.ts"), "utf8"), /nav: \{ items: NavItem\[\] \};/);
+});

@@ -202,9 +202,9 @@ export type ApiSpec = { resources: Resource[]; checks?: Check[]; ui?: UiSpec; au
 /**
  * House stack only, with --ui: how the generated UI looks. `kit` is the component library (panel-frame-ui, shadcn,
  * mui), `theme` one of src/web/themes.ts (default, dark-compact, ocean, paper, terminal), `motion` how much it
- * animates (none, subtle, full). Every part is optional: panel-frame-ui, default, subtle.
+ * animates (none, subtle, full), `layout` where the navigation sits (auto, sidebar). Every part is optional: panel-frame-ui, default, subtle.
  */
-export type UiSpec = { kit?: "panel-frame-ui" | "shadcn" | "mui"; theme?: string; motion?: "none" | "subtle" | "full" };
+export type UiSpec = { kit?: "panel-frame-ui" | "shadcn" | "mui"; theme?: string; motion?: "none" | "subtle" | "full"; layout?: "auto" | "sidebar" };
 
 export type HookName = "beforeCreate" | "afterCreate" | "beforeUpdate" | "afterUpdate" | "beforeDelete";
 /** A custom action: `name` matches ^[a-z][a-z0-9-]*$; `label` is the button text. */
