@@ -17,6 +17,14 @@ const RUNTIME_FILES: [string, string][] = [
   ["test/web-serve.test.ts", "test/web-serve.test.ts"],
 ];
 
+/** An app with real sign-in needs its environment to start: the copied test starts it with the tests' (test/support/env.ts). */
+function withTestEnv(text: string, login: boolean): string {
+  if (!login) return text;
+  const importLine = `import { createApp } from "../src/server/app.ts";\n`;
+  if (!text.includes(importLine) || !text.includes("createApp(db)")) throw new Error("web-runtime/test/web-serve.test.ts no longer starts the app as typescript-web-host.ts's withTestEnv expects");
+  return text.replace(importLine, `${importLine}import { testEnv } from "./support/env.ts";\n`).replaceAll("createApp(db)", "createApp(db, testEnv())");
+}
+
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 const sorted = (o: Record<string, string>): Record<string, string> => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
 
@@ -38,7 +46,7 @@ export const TYPESCRIPT_WEB_HOST: WebHost = {
     files.set("test/app.test.ts", renderTests(model, { ui: true }));
     for (const [from, to] of RUNTIME_FILES) {
       if (files.has(to) || ui.has(to)) throw new Error(`web-runtime/${from} would overwrite the generated ${to}`);
-      files.set(to, readFileSync(join(RUNTIME_DIR, from), "utf8"));
+      files.set(to, withTestEnv(readFileSync(join(RUNTIME_DIR, from), "utf8"), model.auth?.providers !== undefined && to === "test/web-serve.test.ts"));
     }
     return files;
   },

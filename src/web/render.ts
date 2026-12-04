@@ -133,8 +133,8 @@ ${roles.map((r) => `          <option value=${q(r)}>${r}</option>`).join("\n")}
 `;
 }
 
-function mainTsx(name: string, roles?: string[]): string {
-  const auth = roles !== undefined;
+function mainTsx(name: string, roles?: string[], login = false): string {
+  const auth = roles !== undefined && !login;
   return `${HEADER}
 import { ${auth ? "useState, " : ""}StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -145,9 +145,9 @@ import { homeUrl } from "./runtime/config.ts";
 import { Link, useLocation } from "./runtime/navigation.tsx";
 import { HOME_PATH, Pages, useCurrentPath } from "./runtime/pages.tsx";
 import { ToastHost } from "./runtime/toast.tsx";
-import { ${auth ? "Button, InlineForm, " : ""}ModeControl, PageTransition, ${auth ? "SelectField, " : ""}Shell, ${auth ? "TextField, " : ""}UiProvider } from "./ui/index.tsx";
+import { ${auth ? "Button, InlineForm, " : ""}ModeControl, PageTransition, ${auth ? "SelectField, " : ""}Shell, ${auth ? "TextField, " : ""}UiProvider } from "./ui/index.tsx";${login ? `\nimport { SignInPage, UserMenu } from "./runtime/sign-in-page.tsx";\nimport { SIGN_IN_PATH } from "./runtime/session.ts";` : ""}
 import { HOME, LAYOUT } from "./ui/theme.ts";
-${auth ? signInTsx(roles) : ""}
+${auth ? signInTsx(roles) : ""}${login ? `\nconst ROLES: string[] = ${JSON.stringify(roles)};\n` : ""}
 function App() {
   const current = useCurrentPath(RESOURCES, HOME);
   const { pathname } = useLocation();
@@ -162,10 +162,10 @@ function App() {
           ...RESOURCES.filter((r) => r.list).map((r) => ({ current: r.path === current, href: homeUrl(r), label: r.title, testId: \`nav-\${r.path}\` })),
         ],
       }}
-      toolbar={${auth ? "<>\n          <SignIn />\n          <ModeControl />\n        </>" : "<ModeControl />"}}
+      toolbar={${auth ? "<>\n          <SignIn />\n          <ModeControl />\n        </>" : login ? "<>\n          <UserMenu />\n          <ModeControl />\n        </>" : "<ModeControl />"}}
     >
       <PageTransition transitionKey={pathname}>
-        <Pages home={HOME} resources={RESOURCES} />
+        ${login ? "{pathname === SIGN_IN_PATH ? <SignInPage roles={ROLES} /> : <Pages home={HOME} resources={RESOURCES} />}" : "<Pages home={HOME} resources={RESOURCES} />"}
       </PageTransition>
     </Shell>
   );
@@ -349,7 +349,12 @@ export const UI_COMPONENTS: Case[] = [
     element: () => createElement(ui.TextField, { ...tid("teams-field-name"), id: "teams-field-name", label: "Name", error: "name must not be blank", value: "", onChange: noop, type: "text" }),
     expect: [tag("input", 'id="teams-field-name"', 'data-testid="teams-field-name"', 'aria-invalid="true"', 'aria-describedby="teams-field-name-error"'), text("Name"), /id="teams-field-name-error"[^>]*>(<[^>]+>)*name must not be blank/],
   },
-  {
+${model.auth?.providers !== undefined ? `  {
+    name: "TextField (password)",
+    element: () => createElement(ui.TextField, { ...tid("sign-in-password"), id: "sign-in-password", label: "Password", value: "", onChange: noop, type: "password", autoComplete: "current-password" }),
+    expect: [tag("input", 'id="sign-in-password"', 'data-testid="sign-in-password"', 'type="password"', 'autoComplete="current-password"'), text("Password")],
+  },
+` : ""}  {
     name: "TextArea",
     element: () => createElement(ui.TextArea, { ...tid("teams-field-notes"), id: "teams-field-notes", label: "Notes", value: "long", onChange: noop }),
     expect: [tag("textarea", 'id="teams-field-notes"', 'data-testid="teams-field-notes"'), text("Notes"), ">long</textarea>"],
@@ -536,7 +541,7 @@ export function renderUi(model: ApiModel, name: string, checks: Check[] = [], ui
   files.set("tsconfig.web.json", json(TSCONFIG_WEB));
   files.set("vite.config.ts", viteConfig(options, HEADER));
   files.set("src/web/index.html", indexHtml(name));
-  files.set("src/web/main.tsx", mainTsx(name, model.auth?.roles));
+  files.set("src/web/main.tsx", mainTsx(name, model.auth?.roles, model.auth?.providers !== undefined));
   files.set("src/web/routes.tsx", renderRoutes(model));
   for (const r of model.resources) files.set(`src/web/${kebab(r.name)}.tsx`, renderResourcePage(r, model));
   files.set("ui-pages.json", json(uiPages(model, resolved.home)));
@@ -553,6 +558,8 @@ export function renderUi(model: ApiModel, name: string, checks: Check[] = [], ui
       files.set(path, readFileSync(join(RUNTIME_DIR, from, f), "utf8"));
     }
   }
+  if (model.auth?.providers !== undefined)
+    for (const f of ["session.ts", "sign-in-page.tsx"]) files.set(`src/web/runtime/${f}`, readFileSync(join(RUNTIME_DIR, "optional", f), "utf8"));
   return files;
 }
 
