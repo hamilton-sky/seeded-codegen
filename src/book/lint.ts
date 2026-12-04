@@ -225,7 +225,9 @@ export const LINTS: readonly LintDef[] = [
         const ri = c.spec.resources.findIndex((r) => r.name === m.name);
         const name = displayField(m);
         if (name === null || m.titleDeclared) return [];
-        const f = m.allFields.find((x) => x.name === name)!;
+        const f = [...m.allFields, ...m.serverFields].find((x) => x.name === name);
+        // A record number names the row but the server writes it: nothing to advise.
+        if (f === undefined) return [];
         const better = m.allFields.find((x) => x.name !== name && x.type === "string" && !x.isRef && !x.values && !LONG_TEXT_NAMES.includes(x.name) && NAMING_WORDS.has(lastWord(x.name)));
         const weak = f.values !== undefined || LONG_TEXT_NAMES.includes(f.name);
         const guessed = !TITLE_NAMES.includes(name) && !NAMING_WORDS.has(lastWord(name));

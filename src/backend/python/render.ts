@@ -9,6 +9,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import type { ApiModel } from "../../model/api-model";
 import { type SpecFeature, specFeatures } from "../../model/features";
+import { HINTS_PATH, renderHints } from "../../migrate/hints";
+import type { MigrationPlan } from "../../migrate/types";
 import { usesRuntimeKinds } from "../../model/field-kinds";
 import type { Check } from "../../http/spec";
 import { repoAsset } from "../../shared/assets";
@@ -205,6 +207,7 @@ function renderEnv(model: ApiModel): string {
     `from alembic import context`,
     `from sqlalchemy import Connection`,
     ``,
+    `from migrations import hints`,
     `from server import schema`,
     `from server.db import database_url, make_engine, migration_connection`,
     ...[
@@ -227,7 +230,7 @@ function renderEnv(model: ApiModel): string {
     `        connection=connection,`,
     `        target_metadata=metadata,`,
     `        render_as_batch=True,`,
-    `        process_revision_directives=schema.directives(metadata),`,
+    `        process_revision_directives=schema.directives(metadata, schema.Hints(hints.RENAMES, hints.TABLE_RENAMES, hints.BACKFILLS)),`,
     `    )`,
     `    with context.begin_transaction():`,
     `        context.run_migrations()`,
@@ -289,7 +292,7 @@ export const pyprojectFor = (model: ApiModel): string => (model.auth?.providers 
 export const PYTHON_WEB_HOST = pythonWebHost({ package: PACKAGE, pyproject: pyprojectFor });
 
 /** What renderPythonBackend takes besides the model: the --ui name, the spec's checks and its `ui` (kit, theme, motion). */
-export type PythonRenderOptions = { ui?: string; checks?: Check[]; uiOptions?: Partial<UiOptions> };
+export type PythonRenderOptions = { ui?: string; checks?: Check[]; uiOptions?: Partial<UiOptions>; migration?: MigrationPlan };
 
 export function renderPythonBackend(model: ApiModel, options: PythonRenderOptions = {}): Map<string, string> {
   const refused = capabilityErrors(model, PYTHON_CAPABILITIES, { ui: options.ui !== undefined }, [TYPESCRIPT_TARGET, PYTHON_CAPABILITIES]);
@@ -303,6 +306,8 @@ export function renderPythonBackend(model: ApiModel, options: PythonRenderOption
   files.set("requirements.txt", `${[...PINS, ...(model.auth?.providers !== undefined ? LOGIN_PINS : [])].join("\n")}\n`);
   files.set("alembic.ini", ALEMBIC_INI);
   files.set("migrations/env.py", renderEnv(model));
+  // What the next migration needs that a schema diff cannot see (renames, backfills); empty unless this build changes the spec.
+  files.set(HINTS_PATH, renderHints(options.migration ?? { renameColumns: [], renameTables: [], backfills: [] }));
   files.set("migrations/script.py.mako", SCRIPT_MAKO);
   files.set("server/__init__.py", packageInit("The generated app: create_app() in server/app.py, started by server/main.py."));
   files.set("server/models/__init__.py", packageInit("The Pydantic models: one module per resource."));

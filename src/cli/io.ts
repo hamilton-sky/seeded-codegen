@@ -13,7 +13,7 @@ export type Command = { name: string; summary: string; usage: string[]; run: (ar
 /** Prints an Outcome: as the old entry points print it, or with --json as one object. Returns its exit code. */
 export function emit(io: Io, outcome: Outcome, json: boolean): number {
   if (json) {
-    io.out(JSON.stringify({ ok: outcome.ok, exit: outcome.exit, stdout: outcome.stdout, stderr: outcome.stderr, data: outcome.data, ...(outcome.notYet ? { notYet: outcome.notYet } : {}) }, null, 2));
+    io.out(JSON.stringify({ ok: outcome.ok, exit: outcome.exit, stdout: outcome.stdout, stderr: outcome.stderr, data: outcome.data }, null, 2));
   } else {
     for (const l of outcome.stdout) io.out(l);
     for (const l of outcome.stderr) io.err(l);

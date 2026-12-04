@@ -202,21 +202,18 @@ test("the client's MCP roots are the allowed folders when it advertises them", (
     }, [a, b]);
   }));
 
-test("gate, adopt and migrate answer not-yet until their packages are merged", () =>
+test("gate, adopt and migrate are the real thing: a folder that is not an app, a missing applied spec, a document that is not there", () =>
   withDir(async (dir) =>
     withClient(dir, async (c) => {
       writeFileSync(join(dir, "spec.json"), readFileSync(join(repo, "examples", "http", "todos.spec.json")));
-      const present = (rel: string): boolean => require("node:fs").existsSync(join(__dirname, "..", `${rel}.js`));
       const gate = await c.callTool({ name: "gate", arguments: { app_dir: "." } });
-      if (!present("finish/index")) {
-        assert.equal(gate.structuredContent?.notYet, "gate");
-        assert.equal(gate.isError, true);
-      }
+      assert.equal(gate.structuredContent?.exit, 2, "not an app the generator wrote");
+      assert.match(String((gate.structuredContent?.stdout as string[]).join("\n")), /not an app the generator wrote/);
       const plan = await c.callTool({ name: "migrate_plan", arguments: { app_dir: ".", spec: { resources: [] } } });
-      if (!present("migrate/plan")) assert.equal(plan.structuredContent?.notYet, "migrate_plan");
-      const apply = await c.callTool({ name: "migrate_apply", arguments: { app_dir: ".", spec_path: "spec.json" } });
-      if (!present("migrate/plan")) assert.equal(apply.structuredContent?.notYet, "migrate_plan");
+      assert.equal(plan.structuredContent?.exit, 1);
+      assert.match(String((plan.structuredContent?.stdout as string[]).join("\n")), /applied-spec\.json is missing/);
       const adopt = await c.callTool({ name: "adopt_openapi", arguments: { path: "none.json" } });
-      if (!present("adopt/openapi")) assert.equal(adopt.structuredContent?.notYet, "adopt_openapi");
+      assert.equal(adopt.structuredContent?.ok, false);
+      assert.equal(adopt.structuredContent?.notYet, undefined);
     }),
   ));

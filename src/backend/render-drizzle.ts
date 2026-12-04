@@ -84,8 +84,10 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
   // Unique per workspace: (workspace_id, column), named so the error handler can say which field it was.
   const wsExtras = ws ? [...columns.filter((x) => (x.unique && !x.ignoreCase) || x.server === "number").map((f) => `unique(${JSON.stringify(`${sqlName}_workspace_id_${snake(f.name)}_unique`)}).on(t.workspaceId, t.${f.name})`), `index(${JSON.stringify(`${sqlName}_workspace_id_idx`)}).on(t.workspaceId)`] : [];
   const indexes = [...wsExtras, ...drizzleIndexes(r, sqlName, ws)];
-  const types = [...new Set([...columns.filter(fromCore).map((f) => kindOf(f).types.drizzle), ...(joins.length || ws ? ["text"] : []), ...(usesIndex ? ["index"] : []), ...(r.archive ? ["timestamp"] : [])])].sort();
-  const ownTypes = [...new Set(columns.filter((f) => !fromCore(f)).map((f) => kindOf(f).types.drizzle))].sort();
+  // A deprecated field is only a nullable column: no checks, no index, nothing the API reads.
+  const kept = r.deprecatedFields;
+  const types = [...new Set([...[...columns, ...kept].filter(fromCore).map((f) => kindOf(f).types.drizzle), ...(joins.length || ws ? ["text"] : []), ...(usesIndex ? ["index"] : []), ...(r.archive ? ["timestamp"] : [])])].sort();
+  const ownTypes = [...new Set([...columns, ...kept].filter((f) => !fromCore(f)).map((f) => kindOf(f).types.drizzle))].sort();
   const needsSql = checks.length > 0 || indexes.some((i) => i.includes("sql`")) || columns.some((f) => f.formula || (f.default !== undefined && kindOf(f).drizzleColumn?.default));
   const parents = [...new Set(r.allFields.filter((f) => f.isRef).map((f) => f.isRef!.resource))].map((name) => model.resources.find((p) => p.name === name)!);
 
@@ -107,6 +109,7 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
     `    createdAt: createdAt(),`,
     ...(ws ? [`    workspaceId: text("workspace_id").notNull().references(() => workspace.id),`] : []),
     ...columns.map((f) => `    ${f.name}: ${column(f, model)},`),
+    ...kept.map((f) => `    ${f.name}: ${column(f, model)}, // deprecated: kept until the field is dropped`),
     // The archive's own column: when the row was archived, null while it is not.
     ...(r.archive ? [`    archivedAt: timestamp("archived_at", { withTimezone: true }),`] : []),
     `  },`,

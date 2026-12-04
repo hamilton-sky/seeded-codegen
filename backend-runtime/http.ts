@@ -41,6 +41,20 @@ export function idParam(what: string): RequestParamHandler {
   };
 }
 
+/** Leaves the named keys out of every JSON answer of a router (a list's `items` too): what a deprecated field keeps in the database but no longer shows. */
+export function hideFields(names: readonly string[]): RequestHandler {
+  const strip = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(strip);
+    if (typeof value !== "object" || value === null || value instanceof Date) return value;
+    return Object.fromEntries(Object.entries(value).filter(([key]) => !names.includes(key)).map(([key, v]) => [key, key === "items" ? strip(v) : v]));
+  };
+  return (_req, res, next) => {
+    const json = res.json.bind(res);
+    res.json = (body?: unknown) => json(strip(body));
+    next();
+  };
+}
+
 /** A request body as a plain object: no body (or no JSON content type) is `{}`; an array, null or a scalar is a 400. */
 function bodyObject(body: unknown): Record<string, unknown> {
   if (body === undefined) return {};

@@ -90,7 +90,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const order = (t: string): string => `asc(${t}.createdAt), asc(${t}.id)`;
 
   const drizzle = new Set<string>();
-  const http = new Set<string>(["validate"]);
+  const http = new Set<string>(["validate", ...(r.deprecatedFields.length ? ["hideFields"] : [])]);
   const list = new Set<string>();
   const body: string[] = [];
   /** Module-level code above the router factory: the transitions and the move check. */
@@ -1030,6 +1030,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     `/** ${T} rows at /${r.path}: only the operations the spec declares. */`,
     `export function ${routerName(r)}(db: Db): express.Router {`,
     `  const router = express.Router();`,
+    ...(r.deprecatedFields.length ? [`  router.use(hideFields(${strings(r.deprecatedFields.map((f) => f.name))}));`] : []),
     ...body,
     ``,
     `  return router;`,

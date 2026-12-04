@@ -1,20 +1,18 @@
 // Safe migrations (WP3.3) in one command: an app in use survives four spec changes.
 // usage: node trial/accept-migrate.mjs [--strict]   (after npm run build; npm run accept:migrate does both)
 //   Needs the network for `npm install` (and no credentials). TypeScript backend only; the Python leg is WP3.4.
-// In out/accept-migrate/ (removed first), one app with a PGLITE_DATA_DIR, built with `dist/migrate/cli.js build` (the
-// pipeline with the migration step, src/migrate/build.ts) and started for real:
+// In out/accept-migrate/ (removed first), one app with a PGLITE_DATA_DIR, built with `dist/backend/build.js` (the
+// pipeline's migration step) and started for real:
 //   1. v1: build, start, seed 3 rows over HTTP.
 //   2. v2, safe: add a field and rename another with renamedFrom. Rebuild, restart: the rows are intact, the renamed
 //      column holds the old values, drizzle/ has a rename migration and an add migration, and drizzle-kit never prompted.
 //   3. v3 drops a column: exit 7, the plan's refusal line, nothing changed on disk.
 //   4. v3 with "deprecated": true on it: ok, and the database still holds every value of it.
 //   5. v4 drops it with --allow-destructive: ok, the column is gone, the other columns' data is kept.
-//   6. Delete a file in drizzle/: the layout check exits 5.
+//   6. Delete a file in drizzle/: the layout check exits 5 naming it, and so does a build.
 //   7. A second app: rename a resource (its table), and fields that carry a unique, checks, a foreign key and a generated
 //      column. The renames are the ONLY migration written (the patched snapshot leaves drizzle-kit nothing to add), and
 //      the rows survive.
-// Scenario 6 needs the layout check to know the migration history (a follow-up wiring, docs/migrations.md): until then
-// `dist/migrate/cli.js history` carries it and the scenario is reported PENDING with --strict off, FAILED with it on.
 // Last line: "accept:migrate: ok — ..." (exit 0) or "accept:migrate: FAILED — <why>" (exit 1).
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
@@ -22,6 +20,18 @@ import { existsSync, readdirSync, readFileSync, rmSync, mkdirSync, writeFileSync
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// `--backend python` runs the Python leg (trial/accept-migrate-python.mjs) instead.
+const backendAt = process.argv.indexOf("--backend");
+if (backendAt !== -1) {
+  if (process.argv[backendAt + 1] !== "python" && process.argv[backendAt + 1] !== "typescript") {
+    console.log('accept:migrate: FAILED — --backend takes "typescript" or "python"');
+    process.exit(1);
+  }
+  if (process.argv[backendAt + 1] === "python") {
+    await import("./accept-migrate-python.mjs");
+    process.exit(0);
+  }
+}
 const strict = process.argv.includes("--strict");
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(repo, "out", "accept-migrate");
@@ -29,6 +39,7 @@ const app = join(out, "app");
 const data = join(out, "pgdata");
 const cli = join(repo, "dist", "migrate", "cli.js");
 const layoutCli = join(repo, "dist", "backend", "check-layout.js");
+const buildCli = join(repo, "dist", "backend", "build.js");
 const TIMEOUT = 15 * 60_000;
 const pending = [];
 const passed = [];
@@ -67,7 +78,7 @@ const specFile = (name, spec) => {
 };
 
 const run = (args, extra = {}) => spawnSync(process.execPath, [cli, ...args], { cwd: repo, encoding: "utf8", timeout: TIMEOUT, maxBuffer: 256 << 20, env: { ...process.env, PGLITE_DATA_DIR: data }, ...extra });
-const build = (name, spec, ...flags) => run(["build", specFile(name, spec), app, ...flags]);
+const build = (name, spec, ...flags) => spawnSync(process.execPath, [buildCli, specFile(name, spec), app, ...flags], { cwd: repo, encoding: "utf8", timeout: TIMEOUT, maxBuffer: 256 << 20, env: { ...process.env, PGLITE_DATA_DIR: data } });
 
 /** Starts the app on a free port against the data dir, returns { port, stop }. */
 async function start() {
@@ -174,7 +185,17 @@ const sqlFiles = () => listing(join(app, "drizzle")).filter((f) => f.endsWith(".
   check(b.status === 0, `4: the deprecated build exited ${b.status}:\n${b.stdout}\n${b.stderr}`);
   const kept = sql("select count(notes)::int as n from tickets")[0].n;
   check(kept === 3, `4: the notes column should still hold 3 values, holds ${kept}`);
-  ok(4, `"deprecated": true keeps the column and its ${kept} values`);
+  // ... while the API no longer knows the field: not in a row, and a value sent for it is not stored
+  const server = await start();
+  const rows = await (await fetch(`http://127.0.0.1:${server.port}/tickets`)).json();
+  check(rows.length === 3 && rows.every((r) => !("notes" in r)), `4: a deprecated field must leave the API's rows, got ${JSON.stringify(rows[0])}`);
+  const made = await fetch(`http://127.0.0.1:${server.port}/tickets/${rows[0].id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ notes: "sneaky" }) });
+  const row = await made.json();
+  await server.stop();
+  check(made.status < 500 && !("notes" in row), `4: changing a deprecated field: ${made.status} ${JSON.stringify(row)}`);
+  const stored = sql("select count(notes)::int as n from tickets")[0].n;
+  check(stored === 3, `4: a value sent for a deprecated field must not be stored, the column holds ${stored} values`);
+  ok(4, `"deprecated": true keeps the column and its ${kept} values, and the field is gone from the API`);
 }
 
 // ---- 5. v4 drops it with --allow-destructive
@@ -198,12 +219,13 @@ const sqlFiles = () => listing(join(app, "drizzle")).filter((f) => f.endsWith(".
   const h = spawnSync(process.execPath, [cli, "history", app], { encoding: "utf8" });
   check(h.status === 5 && h.stdout.includes(`drizzle/${name}`), `6: "migrate history" should exit 5 naming the deleted migration, got ${h.status}:\n${h.stdout}`);
   const layout = spawnSync(process.execPath, [layoutCli, app], { encoding: "utf8" });
-  // exit 5 alone proves nothing: the layout check also refuses .codegen/ as a stray until it is wired. It must name the migration.
-  if (layout.status === 5 && layout.stdout.includes(`drizzle/${name}`)) ok(6, "a deleted migration makes the layout check exit 5, naming it");
-  else {
-    pending.push(6);
-    console.log(`PENDING 6 - "migrate history" exits 5 for a deleted migration, but check-layout exited ${layout.status} without naming drizzle/${name}: it does not read the history yet (follow-up: layout.ts, and .codegen/ as tool state)`);
-  }
+  // exit 5 alone proves nothing (a stray file also exits 5): the layout check must name the migration.
+  check(layout.status === 5 && layout.stdout.includes(`drizzle/${name}`), `6: the layout check should exit 5 naming drizzle/${name}, got ${layout.status}:\n${layout.stdout}`);
+  ok(6, "a deleted migration makes the layout check exit 5, naming it");
+  // the build itself refuses too: history is append-only, so the plan is not even made
+  const again = build("v-after-delete", v3drop, "--allow-destructive");
+  check(again.status === 5 && again.stdout.includes(`drizzle/${name}`), `6: a build over a deleted migration should exit 5 naming it, got ${again.status}:\n${again.stdout}\n${again.stderr}`);
+  ok(6, "a build over a deleted migration exits 5 and writes nothing");
   writeFileSync(file, keep);
 }
 
@@ -229,7 +251,7 @@ const sqlFiles = () => listing(join(app, "drizzle")).filter((f) => f.endsWith(".
   const f2 = join(out, "k2.spec.json");
   writeFileSync(f1, JSON.stringify(k1));
   writeFileSync(f2, JSON.stringify(k2));
-  const b1 = spawnSync(process.execPath, [cli, "build", f1, dir], { cwd: repo, encoding: "utf8", timeout: TIMEOUT, env });
+  const b1 = spawnSync(process.execPath, [buildCli, f1, dir], { cwd: repo, encoding: "utf8", timeout: TIMEOUT, env });
   check(b1.status === 0, `7: v1 build exited ${b1.status}:\n${b1.stdout}\n${b1.stderr}`);
   const script = join(dir, "node_modules", ".accept-seed.mjs");
   writeFileSync(script, `import { PGlite } from "@electric-sql/pglite"; const c = new PGlite(process.argv[2]); const r = await c.query(process.argv[3]); await c.close(); console.log(JSON.stringify(r.rows));`);
@@ -250,7 +272,7 @@ const sqlFiles = () => listing(join(app, "drizzle")).filter((f) => f.endsWith(".
   q("insert into authors (id, full_name, handle, age) values ('a1', 'Ada', 'ada', 36)");
   q("insert into posts (id, post_title, score, author_id) values ('p1', 'Engines', 21, 'a1')");
   const before = sqlFilesOf(dir);
-  const b2 = spawnSync(process.execPath, [cli, "build", f2, dir], { cwd: repo, encoding: "utf8", timeout: TIMEOUT, env });
+  const b2 = spawnSync(process.execPath, [buildCli, f2, dir], { cwd: repo, encoding: "utf8", timeout: TIMEOUT, env });
   check(b2.status === 0, `7: v2 build exited ${b2.status}:\n${b2.stdout}\n${b2.stderr}`);
   const added = sqlFilesOf(dir).filter((f) => !before.includes(f));
   check(added.length === 1 && /_rename\.sql$/.test(added[0]), `7: the renames should be the only new migration, got ${added.join(", ")}`);
@@ -278,4 +300,4 @@ const sqlFiles = () => listing(join(app, "drizzle")).filter((f) => f.endsWith(".
 }
 
 if (strict && pending.length) fail(`scenario ${pending.join(", ")} still needs the follow-up wiring (--strict)`);
-console.log(`accept:migrate: ok — scenarios ${passed.join(", ")} pass${pending.length ? `; ${pending.join(", ")} pending the layout wiring` : ""}`);
+console.log(`accept:migrate: ok — scenarios ${[...new Set(passed)].join(", ")} pass`);

@@ -42,6 +42,8 @@ export type ModelResource = Resource & {
   sortFields: string[];
   /** The many-to-many links, each with its join table (the spec's `links`, worked out). */
   joins: Join[];
+  /** The fields marked `deprecated`: columns that stay in the database (nullable) while the API, the forms and the tests no longer know them. */
+  deprecatedFields: ModelField[];
 };
 
 /** The names a record is most often called by, in the order they are preferred as its title. */
@@ -98,7 +100,9 @@ export function buildApiModel(spec: ApiSpec): ApiModel {
     ordered.push(r);
   };
   spec.resources.forEach(visit);
-  const resources: ModelResource[] = ordered.map((r) => {
+  const resources: ModelResource[] = ordered.map((full) => {
+    // A deprecated field is out of the API: the rest of the model never sees it (only the database keeps its column).
+    const r: Resource = full.fields.some((f) => f.deprecated === true) ? { ...full, fields: full.fields.filter((f) => f.deprecated !== true) } : full;
     const stateField = r.stateMachine?.field;
     const serverOf = (f: Field): ModelField["server"] => (f.name === stateField ? "state" : f.name === r.number?.field ? "number" : f.readOnly ? "readOnly" : undefined);
     const sm = r.stateMachine;
@@ -138,6 +142,7 @@ export function buildApiModel(spec: ApiSpec): ApiModel {
       searchFields: [],
       sortFields: sortableOf(r),
       joins: (r.links ?? []).map((l) => joinOf(r, byName.get(l.resource)!, l.field, l.label)),
+      deprecatedFields: full.fields.filter((f) => f.deprecated === true).map((f) => ({ ...f, optional: true, default: undefined, unique: undefined, required: false })),
     };
   });
   for (const r of resources) {

@@ -200,7 +200,7 @@ test("a spec whose hooks or actions are invalid exits 2 with one - line per prob
   }
 });
 
-const USAGE = "usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript|python] [--force]";
+const USAGE = "usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript|python] [--force] [--allow-destructive]";
 
 test("the usage line names --force; a repeated or misplaced flag exits 1 with it and writes nothing", () => {
   const d = scratch();

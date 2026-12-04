@@ -28,7 +28,7 @@ export const command: Command = {
     if (sub === "baseline") outcome = migrateBaseline(dir, { spec, dataDir: p.values["data-dir"] as string | undefined });
     else {
       if (spec === undefined) return usageFail(io, usage);
-      if (sub === "apply") outcome = migrateApply(resolve(spec), dir, { ui: p.values.ui as string | undefined, backend: p.values.backend as string | undefined, force: p.values.force === true, allowDestructive });
+      if (sub === "apply") outcome = await migrateApply(resolve(spec), dir, { ui: p.values.ui as string | undefined, backend: p.values.backend as string | undefined, force: p.values.force === true, allowDestructive });
       else {
         let next: unknown;
         try {

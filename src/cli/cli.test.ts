@@ -68,7 +68,7 @@ test("lint: 0 clean, 2 errors, 6 for warnings under --strict, 1 for a bad call; 
     assert.deepEqual(Object.keys(j).sort(), ["errors", "info", "ok", "warnings"]);
     assert.equal(j.ok, true);
     const warned = join(dir, "warned.json");
-    writeFileSync(warned, readFileSync(join(repo, "targets", "inventory", "spec.json")));
+    writeFileSync(warned, readFileSync(join(repo, "targets", "booking", "spec.json")));
     assert.equal(scg("lint", warned).status, 0, "warnings never block");
     assert.equal(scg("lint", warned, "--strict").status, 6);
     const bad = join(dir, "bad.json");
@@ -151,25 +151,19 @@ test("check: an app folder with no manifest, and a folder that is not one, are e
 
 // The packages other work packages add: until they are merged, the commands answer "not yet" (exit 1); once they are,
 // they do their own job, which their own tests cover.
-test("adopt, migrate and gate: not-yet outcomes (or the real thing once merged)", () =>
+test("adopt, migrate and gate: the real commands, and what they say to a bad call", () =>
   withDir((dir) => {
     const spec = join(dir, "spec.json");
     writeFileSync(spec, todos());
     const adopt = scg("adopt", "--db", join(dir, "none.sqlite"), "--out", join(dir, "out.json"), "--json");
-    if (existsSync(join(dist, "adopt", "db.js"))) assert.equal(adopt.status, 2, "a database that is not there is refused");
-    else {
-      assert.equal(adopt.status, 1);
-      assert.equal(JSON.parse(adopt.stdout).notYet, "adopt_db");
-    }
+    assert.equal(adopt.status, 2, "a database that is not there is refused");
+    assert.equal(JSON.parse(adopt.stdout).ok, false);
     const plan = scg("migrate", "plan", dir, "--spec", spec, "--json");
-    if (existsSync(join(dist, "migrate", "plan.js"))) assert.ok([1, 7].includes(plan.status ?? -1), "no applied spec to plan against");
-    else assert.equal(JSON.parse(plan.stdout).notYet, "migrate_plan");
+    assert.equal(plan.status, 1, "no applied spec to plan against");
+    assert.match(JSON.parse(plan.stdout).stdout.join("\n"), /applied-spec\.json is missing/);
     const gate = scg("gate", dir, "--json");
-    if (existsSync(join(dist, "finish", "index.js"))) assert.ok([0, 1, 6].includes(gate.status ?? -1));
-    else {
-      assert.equal(gate.status, 1);
-      assert.equal(JSON.parse(gate.stdout).notYet, "gate");
-    }
+    assert.equal(gate.status, 2, "not an app the generator wrote");
+    assert.match(JSON.parse(gate.stdout).stdout.join("\n"), /not an app the generator wrote/);
     assert.equal(scg("adopt").status, 1);
     assert.equal(scg("adopt", "--db", "a", "--openapi", "b").status, 1);
     assert.equal(scg("migrate").status, 1);

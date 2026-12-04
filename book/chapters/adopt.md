@@ -3,7 +3,7 @@ id: adopt
 order: 170
 title: Adopt an existing app
 read_when: the app already exists (a database, an OpenAPI document) and the request is to add to it, or to put it under the generator
-keys: [adopt, spec.extended.json, adopt-report.md]
+keys: []
 triggers: [existing app, existing database, already have, legacy, import, adopt, openapi, swagger, schema, brownfield, add to our app]
 related: [patches, relations, fields, mistakes]
 tokens: 1100

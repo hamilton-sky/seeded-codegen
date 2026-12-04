@@ -145,7 +145,7 @@ export function renderSqlAlchemy(r: ModelResource, model: ApiModel): string {
     ``,
     `import sqlalchemy as _sa`,
     ``,
-    ...(columns.some((f) => kindOf(f).sqlalchemyType?.(f).startsWith("_kinds.")) ? [`from server import kinds as _kinds`] : []),
+    ...([...columns, ...r.deprecatedFields].some((f) => kindOf(f).sqlalchemyType?.(f).startsWith("_kinds.")) ? [`from server import kinds as _kinds`] : []),
     `from server.tables import metadata as _metadata`,
     `from server.tables import new_id as _new_id`,
     `from server.tables import now as _now`,
@@ -156,6 +156,8 @@ export function renderSqlAlchemy(r: ModelResource, model: ApiModel): string {
     `    _sa.Column("id", _sa.Text(), primary_key=True, default=_new_id),`,
     `    _sa.Column("created_at", _sa.DateTime(), nullable=False, default=_now),`,
     ...columns.map((f) => `    ${f.server === "number" ? numberColumn(f) : column(f, model)},`),
+    // A deprecated field is only a nullable column, kept until the field is dropped.
+    ...r.deprecatedFields.map((f) => `    ${column(f, model)},  # deprecated`),
     ...(r.archive ? [`    _sa.Column("archived_at", _sa.DateTime(), nullable=True),`] : []),
     ...checks.map((c) => `    ${c},`),
     `)`,

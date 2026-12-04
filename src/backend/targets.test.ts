@@ -16,7 +16,7 @@ import { applyRegen, manifestText, planRegen, readManifest } from "./regen";
 import { type BackendTarget, capabilityErrors } from "./target";
 
 const sha = (text: string): string => createHash("sha256").update(text).digest("hex");
-const USAGE = "usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript|python] [--force]";
+const USAGE = "usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript|python] [--force] [--allow-destructive]";
 
 /** A fresh folder holding `files`, removed when the process exits. */
 function folder(files: Record<string, string> = {}): string {
@@ -75,8 +75,8 @@ test("each target's layout and regen rules are today's", () => {
   for (const p of ["src/server/todo.custom.ts", "a/b/x.custom.ts", ".custom.ts"]) assert.deepEqual([ts.isCustomFile(p), py.isCustomFile(p)], [true, false], p);
   for (const p of ["server/todo_custom.py", "a/b/x_custom.py"]) assert.deepEqual([ts.isCustomFile(p), py.isCustomFile(p)], [false, true], p);
   for (const p of ["src/server/app.ts", "server/app.py", "custom.ts", "custom.py", "x.custom.tsx"]) assert.deepEqual([ts.isCustomFile(p), py.isCustomFile(p)], [false, false], p);
-  assert.deepEqual(ts.ignored, { dirs: ["node_modules", "dist", "drizzle", ".git"], paths: [], files: ["package-lock.json"], anyDepthDirs: [], suffixes: [".tsbuildinfo"] });
-  assert.deepEqual(py.ignored, { dirs: [".venv", ".mypy_cache", ".ruff_cache", ".pytest_cache"], paths: ["migrations/versions"], files: [], anyDepthDirs: ["__pycache__"], suffixes: [".pyc"] });
+  assert.deepEqual(ts.ignored, { dirs: ["node_modules", "dist", "drizzle", ".git", ".codegen"], paths: [], files: ["package-lock.json"], anyDepthDirs: [], suffixes: [".tsbuildinfo"] });
+  assert.deepEqual(py.ignored, { dirs: [".codegen", ".venv", ".mypy_cache", ".ruff_cache", ".pytest_cache"], paths: ["migrations/versions"], files: [], anyDepthDirs: ["__pycache__"], suffixes: [".pyc"] });
 });
 
 test("parseArgs takes the --backend choices and the usage line from the registry it is given", () => {
@@ -86,14 +86,14 @@ test("parseArgs takes the --backend choices and the usage line from the registry
   assert.ok(r.ok, JSON.stringify(r));
   assert.equal(r.value.target, cobol);
   assert.equal(r.value.outDir, resolve("out"));
-  const usage3 = "usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript|python|cobol] [--force]";
+  const usage3 = "usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript|python|cobol] [--force] [--allow-destructive]";
   assert.deepEqual(parseArgs(["spec.json", "out", "--backend", "fortran"], targets), { ok: false, exit: 1, stdout: [], stderr: [usage3] });
   assert.deepEqual(parseArgs(["spec.json"], targets), { ok: false, exit: 1, stdout: [], stderr: [usage3] });
   // The default registry: no cobol, and today's usage line.
   assert.deepEqual(parseArgs(["spec.json", "out", "--backend", "cobol"]), { ok: false, exit: 1, stdout: [], stderr: [USAGE] });
   // A registry without Python refuses --backend python.
   const tsOnly = parseArgs(["spec.json", "out", "--backend", "python"], [TYPESCRIPT_TARGET]);
-  assert.deepEqual(tsOnly, { ok: false, exit: 1, stdout: [], stderr: ["usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript] [--force]"] });
+  assert.deepEqual(tsOnly, { ok: false, exit: 1, stdout: [], stderr: ["usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript] [--force] [--allow-destructive]"] });
 });
 
 test("the layout check knows a stand-in's custom files, tool output and stray pattern from the targets it is given", () => {

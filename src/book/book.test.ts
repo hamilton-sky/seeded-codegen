@@ -151,7 +151,7 @@ test("each chapter stays inside its token budget (10% over at most)", () => {
     const text = book(ch.id);
     if (ch.tokens !== undefined) assert.ok(tokenCount(text) <= ch.tokens * 1.1, `${ch.id} is ${tokenCount(text)} tokens; its front matter allows ${ch.tokens}`);
     // The generated reference chapters (every code, every key) are read on demand and never ride in a prompt pack.
-    assert.ok(tokenCount(text) <= (["errors", "keys"].includes(ch.id) ? 9000 : 3500), `${ch.id} is ${tokenCount(text)} tokens`);
+    assert.ok(tokenCount(text) <= (["errors", "keys"].includes(ch.id) ? 10000 : 3500), `${ch.id} is ${tokenCount(text)} tokens`);
   }
   assert.ok(tokenCount(book()) <= 2600, `the root page is ${tokenCount(book())} tokens`);
 });

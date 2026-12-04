@@ -88,7 +88,8 @@ test("Alembic: batch mode, the shared-connection recipe, SQLITE_PATH from the en
 test("Alembic's autogenerate writes migrations through server/schema.py: each table as its exact DDL, a changed table rebuilt", () => {
   const env = file(renderPythonBackend(load("src/fixtures/python-computed.spec.json")), "migrations/env.py");
   assert.ok(env.includes("from server import schema\n"), env);
-  assert.ok(env.includes("process_revision_directives=schema.directives(metadata)"), env);
+  assert.ok(env.includes("process_revision_directives=schema.directives(metadata, schema.Hints(hints.RENAMES, hints.TABLE_RENAMES, hints.BACKFILLS))"), env);
+  assert.ok(env.includes("from migrations import hints\n"), env);
 });
 
 test("the runtime is copied from python-runtime/ as is", () => {

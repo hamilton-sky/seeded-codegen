@@ -19,7 +19,7 @@ import type { BackendTarget } from "./target";
 import { PYTHON_TARGET, TARGETS, TYPESCRIPT_TARGET } from "./targets";
 
 const repo = join(__dirname, "..", "..");
-const USAGE = "usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript|python] [--force]";
+const USAGE = "usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript|python] [--force] [--allow-destructive]";
 const HOOKS = join(repo, "src", "fixtures", "hooks.spec.json");
 const CHECKS = join(repo, "src", "fixtures", "checks.spec.json");
 const HELPDESK = join(repo, "examples", "business", "helpdesk.spec.json");
@@ -82,9 +82,12 @@ function withEnv<T>(name: string, value: string | undefined, fn: () => T): T {
 
 test("parseArgs: <spec> <out>, then --ui, --backend and --force at most once each, in any order", () => {
   const a = parseArgs(["spec.json", "out/app"]);
-  assert.deepEqual(a, { ok: true, value: { specPath: "spec.json", outDir: resolve("out/app"), ui: undefined, target: TYPESCRIPT_TARGET, force: false } });
+  assert.deepEqual(a, { ok: true, value: { specPath: "spec.json", outDir: resolve("out/app"), ui: undefined, target: TYPESCRIPT_TARGET, force: false, allowDestructive: false } });
   const b = parseArgs(["spec.json", "/tmp/x", "--force", "--backend", "python", "--ui", "shop"]);
-  assert.deepEqual(b, { ok: true, value: { specPath: "spec.json", outDir: "/tmp/x", ui: "shop", target: PYTHON_TARGET, force: true } });
+  assert.deepEqual(b, { ok: true, value: { specPath: "spec.json", outDir: "/tmp/x", ui: "shop", target: PYTHON_TARGET, force: true, allowDestructive: false } });
+  const e = parseArgs(["spec.json", "/tmp/x", "--allow-destructive"]);
+  assert.ok(e.ok && e.value.allowDestructive && !e.value.force);
+  assert.equal(parseArgs(["spec.json", "/tmp/x", "--allow-destructive", "--allow-destructive"]).ok, false);
   const c = parseArgs(["spec.json", "out", "--backend", "typescript"], TARGETS);
   assert.ok(c.ok && c.value.target === TYPESCRIPT_TARGET);
   // As today, --ui takes the next argument whatever it is; checkUiName then refuses a bad name.

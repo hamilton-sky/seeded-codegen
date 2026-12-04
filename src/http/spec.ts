@@ -11,6 +11,7 @@ import { listErrors } from "./validate-lists";
 import { presentationErrors, TONES } from "./validate-presentation";
 import { kindErrors } from "./validate-kinds";
 import { ruleErrors } from "./validate-rules";
+import { deprecatedErrors } from "./validate-deprecated";
 import { hookAndActionValidator } from "./validate-hooks";
 import { fileErrors } from "./validate-files";
 
@@ -75,6 +76,12 @@ export type Field = {
   ignoreCase?: boolean;
   /** House stack only, needs `auth`. A string field holding the id of a signed-in user (an assignee): list filters take `me` for it. */
   user?: boolean;
+  /** House stack only (safe migrations). The field's name before this change: the column is renamed, its values kept. Remove it once the change has been built. */
+  renamedFrom?: string;
+  /** House stack only (safe migrations). The first step of dropping a field: the column stays in the database (nullable) and the field leaves the API, the forms and the tests. Drop the field in a later change. */
+  deprecated?: boolean;
+  /** House stack only (safe migrations). A new field filled once from an existing field of the previous version when it is added. Remove it once the change has been built. */
+  backfillFrom?: string;
 };
 
 export type Ref = {
@@ -106,6 +113,8 @@ export type Counter = { action: string; field: string; input: string; floor?: nu
 
 export type Resource = {
   name: string;
+  /** House stack only (safe migrations). The resource's name before this change: its table is renamed, its rows kept. Remove it once the change has been built. */
+  renamedFrom?: string;
   path: string;
   fields: Field[];
   refs: Ref[];
@@ -546,7 +555,7 @@ const specUiOptionErrors = Object.defineProperty(
 );
 
 /** The house stack's validators, in the order validateHouseSpec reports their messages. A spec feature adds one. */
-export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors, kindErrors, fileErrors, layoutErrors, ruleErrors];
+export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors, kindErrors, fileErrors, layoutErrors, ruleErrors, deprecatedErrors];
 
 /**
  * validateApiSpec plus the house stack's checks of `hooks`, `actions`, `checks` and the field options (`format: "date"`,

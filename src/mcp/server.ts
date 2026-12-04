@@ -75,7 +75,6 @@ export function fromOutcome(o: api.Outcome): ToolResult {
   const text = lines.length ? lines.join("\n") : o.ok ? "ok" : `failed (exit ${o.exit})`;
   const structured: Record<string, unknown> = { ok: o.ok, exit: o.exit, stdout: o.stdout, stderr: o.stderr };
   if (o.data !== undefined) structured.data = o.data;
-  if (o.notYet) structured.notYet = o.notYet;
   return textResult(text, structured, o.exit === 1);
 }
 
@@ -282,7 +281,7 @@ export function createServer(opts: ServerOptions = {}): McpServerLike {
     "Rebuild the app from a changed spec with its database migration: plan, regenerate, write the migration files, gate. Use when: migrate_plan is as the user expects. Refuses destructive changes (drops, narrowing) unless allow_destructive is true, and a plan the planner refuses is exit 7. Pitfalls: only set allow_destructive after the user agreed to lose that data.",
     { app_dir: z.string(), spec_path: z.string(), ui: z.string().optional(), backend: z.string().optional(), force: z.boolean().optional(), allow_destructive: z.boolean().optional() },
     { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-    async (a) => {
+    async (a, extra) => {
       const dir = (await inside(a, "app_dir"))!;
       const specPath = (await inside(a, "spec_path"))!;
       const allow = bool(a, "allow_destructive");
@@ -291,10 +290,9 @@ export function createServer(opts: ServerOptions = {}): McpServerLike {
         const s = await loadSpec({ spec_path: specPath });
         if ("error" in s) return s.error;
         const plan = api.migratePlan(dir, s.spec, { allowDestructive: false });
-        if (plan.notYet) return fromOutcome(plan);
         if (plan.exit !== 0) return fromOutcome({ ...plan, stdout: [...plan.stdout, "refused: pass allow_destructive only after the user agreed to these changes."] });
       }
-      return fromOutcome(api.migrateApply(specPath, dir, { ui: str(a, "ui"), backend: str(a, "backend"), force: bool(a, "force"), allowDestructive: allow }));
+      return fromOutcome(await api.migrateApply(specPath, dir, { ui: str(a, "ui"), backend: str(a, "backend"), force: bool(a, "force"), allowDestructive: allow, onStep: progress(extra, 10) }));
     },
   );
 

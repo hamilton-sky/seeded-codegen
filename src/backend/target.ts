@@ -8,9 +8,10 @@ import type { ApiModel } from "../model/api-model";
 import { BUSINESS_FEATURES, type SpecFeature, specFeatures } from "../model/features";
 import type { WebHost } from "../web/host";
 import type { UiOptions } from "../http/ui-options";
+import type { MigrationPlan } from "../migrate/types";
 
 /** A pipeline step's result: its value, or the exit code and the exact lines the CLI prints for the failure. */
-export type Step<T> = { ok: true; value: T } | { ok: false; exit: 1 | 2 | 3 | 4; stdout: string[]; stderr: string[] };
+export type Step<T> = { ok: true; value: T } | { ok: false; exit: 1 | 2 | 3 | 4 | 5 | 7; stdout: string[]; stderr: string[] };
 /** A failed Step, whatever the value would have been. */
 export type Failure = Extract<Step<never>, { ok: false }>;
 
@@ -26,7 +27,7 @@ export type GateRunner = (
 export type GateContext = { outDir: string; ui?: string; model: ApiModel; notes: readonly string[]; run: GateRunner };
 
 /** What a target's render is given besides the model: the --ui name, the spec's checks and its `ui` options. */
-export type RenderOptions = { ui?: string; checks?: Check[]; uiOptions?: Partial<UiOptions> };
+export type RenderOptions = { ui?: string; checks?: Check[]; uiOptions?: Partial<UiOptions>; /** The planned change to an app built before: what a backend writes for the migration besides the app (Python's hints). */ migration?: MigrationPlan };
 
 /**
  * Tool output the layout check skips: top-level folders, app-relative folders below the top, top-level files, folder
@@ -60,6 +61,13 @@ export interface BackendTarget {
   customDirs: readonly string[];
   ignored: IgnoredOutput;
   gate(context: GateContext): Step<{ okLine: string }>;
+  /**
+   * The migration files for a planned change (the planner is shared; how the SQL is written is the backend's), written
+   * after the app's files and before the gate. Absent: the gate's own tooling writes them.
+   */
+  writeMigrations?(outDir: string, plan: MigrationPlan): { ok: true; lines: string[] } | { ok: false; exit: number; lines: string[] };
+  /** Whether the app keeps its migrations as append-only history that `.codegen/migration-history.json` records (and the layout check verifies). */
+  migrationHistory?: boolean;
   /** How the backend hosts a --ui app: the files it adds to renderUi's. Absent: no --ui on this backend. */
   webHost?: WebHost;
 }
