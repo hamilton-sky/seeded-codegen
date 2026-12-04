@@ -8,6 +8,7 @@ import { LONG_TEXT_NAMES } from "../model/kinds/string";
 import { TS_WEB_HEADER as HEADER } from "../shared/headers";
 import { kebab, label } from "../shared/naming";
 import { fieldLabel as messageLabel, lower } from "../model/messages";
+import { scaleOf } from "../model/formats";
 import { tonesFor } from "./tones";
 
 export { LONG_TEXT_NAMES };
@@ -62,6 +63,8 @@ function fieldLiteral(f: ModelField, model: ApiModel, r?: ModelResource): string
   const parts = [`name: ${q(f.name)}`, `label: ${q(fieldLabel(f))}`, `kind: ${q(kind(f))}`, `required: ${f.required}`];
   if (f.default !== undefined) parts.push(`default: ${JSON.stringify(f.default)}`);
   if (f.immutable) parts.push(`immutable: true`);
+  if (f.type === "money") parts.push(`currency: ${q(f.currency ?? "EUR")}`, `scale: ${scaleOf(f.currency ?? "EUR")}`);
+  if (f.type === "text") parts.push(`long: true`);
   if (f.isRef) parts.push(`ref: ${q(model.resources.find((p) => p.name === f.isRef!.resource)!.path)}`);
   if (f.values) parts.push(`options: [${f.values.map(q).join(", ")}]`);
   const tones = r ? tonesFor(r, f) : undefined;

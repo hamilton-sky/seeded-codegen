@@ -2,6 +2,7 @@
 // node --test can run it. Copied as is into every --ui app (src/web/runtime/form.ts).
 import type { ZodType } from "zod";
 import type { Body, FieldConfig } from "./config.ts";
+import { formatDateTime, formatMoney, fromLocalInput, joinTags, splitTags, toLocalInput } from "./values.ts";
 
 /** What each control holds: text for every control but a Checkbox. */
 export type FormValues = Record<string, string | boolean>;
@@ -15,7 +16,13 @@ const NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
  */
 export function coerce(field: FieldConfig, raw: string | boolean): unknown {
   if (typeof raw === "boolean") return raw;
-  if (field.kind !== "number" && field.kind !== "integer") return raw;
+  if (field.kind === "datetime") return raw.trim() === "" ? undefined : fromLocalInput(raw.trim());
+  if (field.kind === "money") return raw.trim() === "" ? undefined : raw.trim();
+  if (field.kind === "tags") {
+    const tags = splitTags(raw);
+    return tags.length === 0 ? undefined : tags;
+  }
+  if (field.kind !== "number" && field.kind !== "integer" && field.kind !== "percent") return raw;
   const text = raw.trim();
   if (text === "") return undefined;
   return NUMBER.test(text) ? Number(text) : raw;
@@ -26,7 +33,8 @@ export function initialValues(fields: FieldConfig[], row?: Body): FormValues {
   const values: FormValues = {};
   for (const f of fields) {
     const v = row ? row[f.name] : f.default;
-    values[f.name] = f.kind === "boolean" ? v === true : v === undefined || v === null ? "" : String(v);
+    values[f.name] =
+      f.kind === "boolean" ? v === true : v === undefined || v === null ? "" : f.kind === "datetime" ? toLocalInput(v) : f.kind === "tags" ? joinTags(v) : String(v);
   }
   return values;
 }
@@ -38,6 +46,9 @@ export function initialValues(fields: FieldConfig[], row?: Body): FormValues {
 export function readOnlyText(field: FieldConfig, value: string | boolean, options?: { id: string; label: string }[]): string {
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (field.kind === "ref") return options?.find((o) => o.id === value)?.label ?? value;
+  // The control holds a datetime-local text; what the person reads is the same instant with its zone.
+  if (field.kind === "datetime" && value !== "") return formatDateTime(fromLocalInput(value));
+  if (field.kind === "money" && value !== "") return formatMoney(value, field.currency ?? "EUR", field.scale ?? 2);
   return value;
 }
 

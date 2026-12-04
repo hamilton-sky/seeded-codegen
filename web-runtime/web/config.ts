@@ -10,7 +10,7 @@ import type { PageStore } from "./store.ts";
  * How a field is edited: text (email: an email input; date: a date input), a TextArea, a number, a Checkbox, a select
  * of parents (ref), or a select of the field's own options (select).
  */
-export type FieldKind = "text" | "email" | "date" | "textarea" | "number" | "integer" | "boolean" | "ref" | "select";
+export type FieldKind = "text" | "email" | "date" | "textarea" | "number" | "integer" | "boolean" | "ref" | "select" | "datetime" | "money" | "url" | "tel" | "percent" | "tags";
 
 /** How a status value is badged; the same five in every kit. */
 export type Tone = "success" | "neutral" | "warning" | "danger" | "info";
@@ -21,9 +21,14 @@ export type FieldConfig = {
   kind: FieldKind;
   /** Must be given on create (no default, not optional). */
   required: boolean;
-  default?: string | number | boolean;
+  default?: string | number | boolean | string[];
   /** Shown read-only on the edit page and never sent there. */
   immutable?: boolean;
+  /** For money: the ISO 4217 code and the number of decimals it has (JPY 0, EUR 2, KWD 3). */
+  currency?: string;
+  scale?: number;
+  /** A long text field (type `text`): unlike other textareas it is a column of the list, clamped to one line. */
+  long?: boolean;
   /** For a ref: the parent resource's path. */
   ref?: string;
   /** For a select: the values the field takes, each shown as itself. */

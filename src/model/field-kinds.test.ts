@@ -30,8 +30,9 @@ const field = (name: string) => box.allFields.find((f) => f.name === name)!;
 
 test("kindOf: a field's type, format and values choose its kind", () => {
   const ids: Record<string, KindId> = { label: "string", mail: "email", day: "date", size: "enum", weight: "number", count: "integer", sealed: "boolean" };
+  // Phase 2 kinds are covered in kinds-phase2.test.ts; here only the Phase 1 field set is dispatched.
   for (const [name, id] of Object.entries(ids)) assert.equal(kindOf(field(name)).id, id, name);
-  assert.deepEqual(Object.keys(KINDS).sort(), Object.values(ids).sort());
+  assert.deepEqual(Object.keys(KINDS).sort(), [...Object.values(ids), "datetime", "money", "percent", "phone", "tags", "text", "url"].sort());
 });
 
 test("string kind: NUL, blank and the control", () => {

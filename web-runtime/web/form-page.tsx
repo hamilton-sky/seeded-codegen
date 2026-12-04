@@ -85,13 +85,14 @@ function Control({
     );
   }
   // Numbers are typed as text: a number input would hide what was typed (`12abc`) instead of letting zod name it.
-  const inputMode = field.kind === "integer" ? "numeric" : field.kind === "number" ? "decimal" : undefined;
+  const inputMode = field.kind === "integer" ? "numeric" : field.kind === "number" || field.kind === "percent" || field.kind === "money" ? "decimal" : undefined;
+  const type = field.kind === "email" ? "email" : field.kind === "date" ? "date" : field.kind === "datetime" ? "datetime-local" : field.kind === "url" ? "url" : field.kind === "tel" ? "tel" : "text";
   return (
     <TextField
       {...common}
       inputMode={inputMode}
       onChange={(e) => onChange(e.target.value)}
-      type={field.kind === "email" ? "email" : field.kind === "date" ? "date" : "text"}
+      type={type}
       value={text}
     />
   );

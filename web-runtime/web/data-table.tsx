@@ -5,6 +5,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import type { TableColumn } from "../ui/contract.ts";
 import { Badge, Table } from "../ui/index.tsx";
+import { formatDateTime, formatMoney, formatPercent } from "./values.ts";
 import { displayOf, type FieldConfig, type ResourceConfig, type Row } from "./config.ts";
 import { Link } from "./navigation.tsx";
 import { useRefOptions, type RefOptions } from "./queries.tsx";
@@ -53,7 +54,33 @@ export function FieldValue({
     const shown = clamp ? <Clamped text={label} /> : label;
     return parent?.get && !plain ? <Link to={routeUrl({ page: "detail", path: parent.path, id })}>{shown}</Link> : shown;
   }
+  if (field.kind === "datetime") return <span className="ui-num">{formatDateTime(value)}</span>;
+  if (field.kind === "money") return <span className="ui-num">{formatMoney(value, field.currency ?? "EUR", field.scale ?? 2)}</span>;
+  if (field.kind === "percent") return <span className="ui-num">{formatPercent(value)}</span>;
+  if (field.kind === "tags")
+    return (
+      <span className="ui-tags">
+        {Array.isArray(value)
+          ? value.map((t, i) => (
+              <span key={`${i}-${String(t)}`}>
+                {i > 0 ? " " : ""}
+                <span className="ui-chip">{String(t)}</span>
+              </span>
+            ))
+          : null}
+      </span>
+    );
+  if (field.kind === "url") {
+    const link = (
+      <a className={clamp ? "ui-clamp-1" : "ui-wrap"} href={String(value)} rel="noreferrer noopener" target="_blank" title={String(value)}>
+        {String(value)}
+      </a>
+    );
+    return link;
+  }
+  if (field.kind === "tel") return <a href={`tel:${String(value).replace(/[^+\d]/g, "")}`}>{String(value)}</a>;
   const text = String(value);
+  if (clamp && field.long) return <span className="ui-clamp-1" title={text}>{text}</span>;
   if (clamp) return field.kind === "number" || field.kind === "integer" ? <span className="ui-num">{text}</span> : <Clamped text={text} />;
   // On the detail page long text keeps its line breaks and wraps anywhere.
   return field.kind === "textarea" ? <div className="ui-prose">{text}</div> : text;
@@ -107,7 +134,7 @@ export function DataTable({
   const titleField = resource.display.length === 1 ? resource.fields.find((f) => f.name === resource.display[0]) : undefined;
   // Long text stays on the detail page, unless it is all the resource has.
   const shown = resource.fields.filter((f) => f.name !== omit && f !== titleField);
-  const short = shown.filter((f) => f.kind !== "textarea");
+  const short = shown.filter((f) => f.kind !== "textarea" || f.long);
   const fields = short.length ? short : shown;
   const columns: TableColumn<Row>[] = [
     {
@@ -123,7 +150,7 @@ export function DataTable({
       (f): TableColumn<Row> => ({
         key: f.name,
         header: f.label,
-        align: f.kind === "number" || f.kind === "integer" ? "end" : "start",
+        align: f.kind === "number" || f.kind === "integer" || f.kind === "percent" || f.kind === "money" ? "end" : "start",
         cell: (row: Row) => <FieldValue badgeTestId={`${p}-badge-${f.name}`} clamp field={f} refs={refs} resources={resources} row={row} />,
       }),
     ),

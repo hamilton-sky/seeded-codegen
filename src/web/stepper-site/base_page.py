@@ -36,7 +36,7 @@ class Field:
     """One field of a resource and the control the form gives it."""
     name: str
     label: str
-    #: text | email | date | textarea | number | integer | boolean | ref | select
+    #: text | email | date | textarea | number | integer | boolean | ref | select | datetime | money | url | tel | percent | tags
     kind: str
     #: None for a field only shown (set by the server): it has no control.
     locator: Locator | None

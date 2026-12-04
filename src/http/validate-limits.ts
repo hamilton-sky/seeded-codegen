@@ -69,7 +69,7 @@ function fieldLimitErrors(r: Resource, f: Field): string[] {
     const value = raw[key];
     if (value === undefined) continue;
     if (!text) {
-      if (f.type !== "phone" && f.type !== "datetime") errors.push(`${at}: ${key} only applies to string, text and url fields.`);
+      if (f.type !== "phone" && f.type !== "datetime") errors.push(`${at}: ${key} only applies to string fields (and to text and url fields).`);
       continue;
     }
     if (raw.values !== undefined) errors.push(`${at}: ${key} does not apply to a field with values; the values fix the length.`);
@@ -129,7 +129,7 @@ function compareErrors(r: Resource, serverSet: Set<string>): string[] {
       const lk = sideKind(l);
       const rk = sideKind(rt);
       if (lk === undefined || rk === undefined || lk !== rk) {
-        errors.push(`${at}: ${l.name} (${lk ?? "not comparable"}) and ${rt.name} (${rk ?? "not comparable"}) must both be numbers, both be dates or both be datetimes.`);
+        errors.push(`${at}: ${l.name} (${lk ?? "not comparable"}) and ${rt.name} (${rk ?? "not comparable"}) must both be numbers or both be dates, or both be datetimes.`);
       } else if (lk === "text" && rule.op !== "ne") {
         errors.push(`${at}: texts can only be compared with op "ne"; use numbers or dates for ${String(rule.op)}.`);
       }

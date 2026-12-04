@@ -412,7 +412,7 @@ const TextField: UiKit["TextField"] = ({ id, label, error, type = "text", inputM
     slotProps={{
       formHelperText: { id: `${id}-error` },
       htmlInput: { "data-testid": testId, "aria-label": ariaLabel, inputMode, step, ...errorProps(id, error) },
-      inputLabel: type === "date" ? { shrink: true } : undefined,
+      inputLabel: type === "date" || type === "datetime-local" ? { shrink: true } : undefined,
     }}
     type={type}
     value={value}

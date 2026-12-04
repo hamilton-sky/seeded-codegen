@@ -15,6 +15,31 @@
   white-space: nowrap;
 }
 
+.ui-clamp-1 {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-chip {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 0.5em;
+  border: 1px solid var(--ui-border, currentColor);
+  border-radius: 999px;
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
+/* Chips stay inline with a space between them, so the cell's text reads "a b c". */
+.ui-tags {
+  display: inline;
+  line-height: 1.9;
+}
+
 .ui-clamp-2 {
   display: -webkit-box;
   min-width: 0;

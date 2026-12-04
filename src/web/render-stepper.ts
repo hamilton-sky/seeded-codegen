@@ -12,6 +12,7 @@ import { repoAsset } from "../shared/assets";
 import { kebab } from "../shared/naming";
 import { editMethod, fieldLabel, kind, label, titleOf } from "./render-pages";
 import type { SampleValue } from "../model/field-kinds";
+import { scaleOf } from "../model/formats";
 import { sampleBody, sampleValue } from "./samples";
 
 type Value = SampleValue;
@@ -217,7 +218,7 @@ const idRef = (r: ModelResource): string => `{{${idKey(r)}}}`;
 /** The fields a resource's table shows: all but long text, unless that is all it has. */
 function columns(r: ModelResource, omit?: string): ModelField[] {
   const shown = r.allFields.filter((f) => f.name !== omit);
-  const short = shown.filter((f) => kind(f) !== "textarea");
+  const short = shown.filter((f) => kind(f) !== "textarea" || f.type === "text");
   return short.length ? short : shown;
 }
 
@@ -240,6 +241,31 @@ function editValue(r: ModelResource, current: Record<string, Value>): [ModelFiel
   if (bool) return [bool, !current[bool.name]];
   return null;
 }
+
+/**
+ * What a flow step says for one field: the value as the API stores it, or, for a field typed one way and shown another,
+ * `{ input, shown }`. Assumes the browser's zone is UTC and its locale en-US, which is how the accept harness starts it.
+ */
+export function uiValue(f: ModelField, v: Value): Value | { input: string; shown: string } {
+  if (f.type === "datetime" && typeof v === "string") {
+    const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::(\d{2}))?(?:\.\d+)?Z$/.exec(v);
+    if (!m) return v;
+    const sec = m[3] && m[3] !== "00" ? `:${m[3]}` : "";
+    return { input: `${m[1]}T${m[2]}${sec}`, shown: `${m[1]} ${m[2]}${sec} UTC` };
+  }
+  if (f.type === "money" && typeof v === "string") {
+    const scale = scaleOf(f.currency ?? "EUR");
+    return { input: v, shown: new Intl.NumberFormat("en-US", { style: "currency", currency: f.currency ?? "EUR", minimumFractionDigits: scale, maximumFractionDigits: scale }).format(v as unknown as number) };
+  }
+  if (f.type === "percent") return { input: String(v), shown: `${String(v)}%` };
+  if (f.type === "tags" && Array.isArray(v)) return { input: v.join(", "), shown: v.join(" ") };
+  return v;
+}
+const uiValues = (r: ModelResource, values: Record<string, Value>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(values).map(([k, v]) => {
+    const f = r.allFields.find((x) => x.name === k);
+    return [k, f && !f.isRef ? uiValue(f, v) : v];
+  }));
 
 /**
  * stepper/sites/<name>/workflows/<name>_smoke.json: for every resource, parents first, create a row with the
@@ -267,14 +293,14 @@ export function renderSmokeWorkflow(model: ApiModel, name: string): string {
     const values: Record<string, Value> = {};
     for (const f of r.allFields) values[f.name] = f.isRef ? refValue(parentOf(f, model)) : sample.body[f.name]!;
     rows.set(r.path, values);
-    act("create", `Create a ${one}`, { resource: r.path, values: { ...values }, store_id_as: idKey(r) });
+    act("create", `Create a ${one}`, { resource: r.path, values: uiValues(r, values), store_id_as: idKey(r) });
     if (has(r, "list")) {
       act("open_list", `Open the ${r.path} list`, { resource: r.path });
-      act("assert_row", `The ${r.path} list shows the new ${one}`, { resource: r.path, values: pick(values, columns(r)) });
+      act("assert_row", `The ${r.path} list shows the new ${one}`, { resource: r.path, values: uiValues(r, pick(values, columns(r))) });
     }
     if (has(r, "get")) {
       act("open_detail", `Open the new ${one}'s page`, { resource: r.path, id: idRef(r) });
-      act("assert_detail", `The ${one}'s page shows its values`, { resource: r.path, values: { ...values } });
+      act("assert_detail", `The ${one}'s page shows its values`, { resource: r.path, values: uiValues(r, values) });
       const change = hasEdit(r) ? editValue(r, values) : null;
       if (change) {
         const [f, v] = change;
@@ -295,7 +321,7 @@ export function renderSmokeWorkflow(model: ApiModel, name: string): string {
       const parent = parentOf(f, model);
       if (!has(parent, "get")) continue;
       act("open_detail", `Open the ${singular(parent)}'s page`, { resource: parent.path, id: idRef(parent) });
-      act("assert_row", `The ${singular(parent)}'s page lists the ${one}`, { resource: r.path, values: pick(values, columns(r, f.name)) });
+      act("assert_row", `The ${singular(parent)}'s page lists the ${one}`, { resource: r.path, values: uiValues(r, pick(values, columns(r, f.name))) });
     }
   }
 

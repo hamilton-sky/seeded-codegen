@@ -131,7 +131,7 @@ export const ISSUES: readonly IssueDef[] = [
   { code: "where_condition_shape", re: /: where\.\S+ must be a value or an object with exactly one of/, see: "state-machines", fix: `a condition is a value or one of { not | in | lt | lte | gt | gte }` },
   { code: "where_condition_key", re: /: where\.\S+ has ".*"; a condition is one of/, see: "state-machines", fix: "use not, in, lt, lte, gt or gte" },
   { code: "where_in_size", re: /: where\.\S+\.in must be an array of 1 to 50 values\./, see: "state-machines", fix: "1 to 50 values" },
-  { code: "where_compare_type", re: /: where\.\S+\.\w+ compares, so .* must be a number, an integer or a date field\./, see: "state-machines", fix: "compare numbers or dates only" },
+  { code: "where_compare_type", re: /: where\.\S+\.\w+ compares, so .* must be a number, an integer, a percent, a money, a date or a datetime field\./, see: "state-machines", fix: "compare numbers or dates only" },
   { code: "where_value_type", re: /: where\.\S+ must be .*; got|: where\.\S+\.\w+(\[\d+\])? must be .*; got/, see: "state-machines", fix: "give a value of the field's type (one of its values for a fixed list)" },
 
   // ---- state machines (state-machines)

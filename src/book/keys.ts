@@ -25,7 +25,7 @@ const LIVE: Record<string, KeyDoc> = {
   "resources.counters.ceiling": { chapter: "limits", doc: "the field may not go above this (409); defaults to its `max`" },
   "resources.fields": { chapter: "fields", doc: "what one record holds" },
   "resources.fields.name": { chapter: "fields", doc: "camelCase; `id` is generated and may not be declared" },
-  "resources.fields.type": { chapter: "field-types", doc: "string, number, integer or boolean" },
+  "resources.fields.type": { chapter: "field-types", doc: "string, text, number, integer, boolean, datetime, money, url, phone, percent or tags" },
   "resources.fields.format": { chapter: "field-types", doc: "`email` or `date` (YYYY-MM-DD), on a string" },
   "resources.fields.values": { chapter: "field-types", doc: "a fixed list of 1 to 50 strings: a select, a filter, a badge" },
   "resources.fields.readOnly": { chapter: "fields", doc: "set by the server, never by a client; needs a default" },
@@ -118,7 +118,10 @@ const LIVE: Record<string, KeyDoc> = {
   "resources.fields.exclusiveMin": { chapter: "limits", doc: "numbers: strict lower bound" },
   "resources.fields.exclusiveMax": { chapter: "limits", doc: "numbers: strict upper bound" },
   "resources.fields.minLength": { chapter: "limits", doc: "strings: shortest allowed" },
-  "resources.fields.maxLength": { chapter: "limits", doc: "strings: longest allowed" },
+  "resources.fields.maxLength": { chapter: "limits", doc: "strings, text and urls: longest allowed" },
+  "resources.fields.currency": { chapter: "fields", doc: "money: the ISO 4217 code that fixes the scale (EUR 2, JPY 0, KWD 3)" },
+  "resources.fields.minItems": { chapter: "limits", doc: "tags: fewest tags allowed" },
+  "resources.fields.maxItems": { chapter: "limits", doc: "tags: most tags allowed (default 20)" },
   "resources.stateMachine.tones": { chapter: "copy", doc: "badge tone per state" },
 };
 

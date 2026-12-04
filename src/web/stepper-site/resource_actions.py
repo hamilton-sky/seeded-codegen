@@ -90,8 +90,22 @@ def _truth(value):
     return None
 
 
+def _pair(value):
+    """(input, shown) when a value is spelled `{"input": ..., "shown": ...}`, else None.
+
+    A date and time, an amount, a percent and tags are typed one way and shown another (a local
+    `2031-04-10T09:30`, then `2031-04-10 09:30 UTC`); the flow says both rather than the glue guessing.
+    """
+    if isinstance(value, dict) and "input" in value and "shown" in value:
+        return value["input"], value["shown"]
+    return None
+
+
 def _shown(field, value) -> str:
     """The text a page shows for a field's value: Yes/No for a boolean, 2 for 2.0."""
+    pair = _pair(value)
+    if pair is not None:
+        return str(pair[1])
     if field.kind == "boolean":
         truth = _truth(value)
         return "Yes" if truth else "No" if truth is False else str(value)
@@ -102,6 +116,9 @@ def _shown(field, value) -> str:
 
 def _input(field, value):
     """The value to put into a field's control; None when a boolean is not yes/no."""
+    pair = _pair(value)
+    if pair is not None:
+        return str(pair[0])
     if field.kind == "boolean":
         return _truth(value)
     if isinstance(value, float) and value.is_integer():
