@@ -338,7 +338,7 @@ test("custom actions: the runtime detail page has one header button per action, 
   const queries = readFileSync(join(web, "queries.tsx"), "utf8");
   has(queries, "resource.api.counter(id, action, body)", "onSuccess: (row) => settleRow(client, resource.path, row)");
   const config = readFileSync(join(__dirname, "..", "..", "web-runtime", "web", "config.ts"), "utf8");
-  has(config, "export type ActionConfig = { name: string; label: string; field?: string; from?: string[]; to?: string };", "actions?: ActionConfig[];");
+  has(config, "export type ActionConfig = {\n  name: string;\n  label: string;\n  field?: string;\n  from?: string[];\n  to?: string;", "actions?: ActionConfig[];");
 });
 
 // ---------- field options (spec.md § Interfaces, "The spec's field options") ----------

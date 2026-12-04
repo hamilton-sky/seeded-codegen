@@ -36,13 +36,15 @@ const hasDelete = (r: ModelResource): boolean => has(r, "get") && has(r, "delete
 const parentOf = (f: ModelField, model: ApiModel): ModelResource => model.resources.find((p) => p.name === f.isRef!.resource)!;
 /** The custom actions and transitions shown on the detail page (none without one), each with its button label. */
 /** The detail page's buttons: custom actions, then transitions (with the state field's label and their from-states). */
-const actionsOf = (r: ModelResource): { name: string; label: string; state?: { label: string; from: string[]; to: string } }[] => {
+const actionsOf = (r: ModelResource): { name: string; label: string; state?: { label: string; from: string[]; to: string }; settledBy?: string }[] => {
   if (!has(r, "get")) return [];
   const sm = r.sm;
   const stateLabel = sm ? fieldLabel(r.serverFields.find((f) => f.name === sm.field)!) : "";
   return [
     ...(r.actions ?? []).map((a) => ({ name: a.name, label: a.label ?? label(a.name) })),
     ...(sm?.transitions ?? []).map((t) => ({ name: t.name, label: t.label ?? label(t.name), state: { label: stateLabel, from: t.from, to: t.to } })),
+    // Archive and Restore are enabled in turn: each is done when the other one's button is.
+    ...(r.archive ? [{ name: "archive", label: "Archive", settledBy: "restore" }, { name: "restore", label: "Restore", settledBy: "archive" }] : []),
   ];
 };
 
@@ -242,7 +244,7 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
     if (actions.length) {
       out.push(`    ACTIONS = (`, ...actions.map(
         (a) =>
-          `        Action(${py(a.name)}, ${py(a.label)}, Locators.ACTION_${upper(a.name)}${a.state ? `, state_label=${py(a.state.label)}, from_states=(${a.state.from.map((f) => `${py(f)}, `).join("")}), to_state=${py(a.state.to)}` : ""}),`,
+          `        Action(${py(a.name)}, ${py(a.label)}, Locators.ACTION_${upper(a.name)}${a.state ? `, state_label=${py(a.state.label)}, from_states=(${a.state.from.map((f) => `${py(f)}, `).join("")}), to_state=${py(a.state.to)}` : ""}${a.settledBy ? `, settled_by=Locators.ACTION_${upper(a.settledBy)}` : ""}),`,
       ), `    )`, ``);
     }
   }

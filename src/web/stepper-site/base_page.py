@@ -84,6 +84,8 @@ class Action:
     from_states: tuple = ()
     #: For a transition: the state it moves a row to (a board card's "Move to <state>" button runs it).
     to_state: str | None = None
+    #: For Archive and Restore: the other one's button, which is enabled once this one has done its work.
+    settled_by: Locator | None = None
 
 
 @dataclass(frozen=True)
@@ -795,6 +797,10 @@ class DetailPage(BasePage):
                 f"(() => {{ const b = document.querySelector({_js_str(css)}); "
                 f"return b !== null && !b.disabled; }})()"):
                 return True
+            if action.settled_by is not None:
+                return bool(await self._eval(
+                    f"(() => {{ const b = document.querySelector({_js_str(action.settled_by.css)}); "
+                    f"return b !== null && !b.disabled; }})()"))
             if action.state_label is None:
                 return False
             state = (await self.values() or {}).get(action.state_label)

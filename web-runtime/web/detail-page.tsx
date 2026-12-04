@@ -113,7 +113,7 @@ export function DetailPage({ resource, resources, id, sheet = false }: { resourc
   const moves = (resource.actions ?? []).map((a) => (
     <Button
       data-testid={`${p}-action-${a.name}`}
-      disabled={busy || (a.field !== undefined && a.from !== undefined && !a.from.includes(String(row[a.field])))}
+      disabled={busy || (a.field !== undefined && a.from !== undefined && !a.from.includes(String(row[a.field]))) || (a.archived !== undefined && (row.archivedAt != null) !== a.archived)}
       key={a.name}
       onClick={() => void runAction(a)}
       variant="secondary"

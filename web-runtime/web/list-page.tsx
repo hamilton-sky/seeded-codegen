@@ -93,6 +93,13 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
     const mode: FilterMode = resource.filterModes?.[name] ?? { match: "exact" };
     const id = `${p}-filter-${name}`;
     const set = (key: string, value: string) => store.setFilterDraft(key, value);
+    if (f.user)
+      return (
+        <SelectField aria-label={f.label} data-testid={id} id={id} key={name} label={f.label} onChange={(e) => set(name, e.target.value)} value={draft[name] ?? ""}>
+          <option value="">Anyone</option>
+          <option value="me">Mine</option>
+        </SelectField>
+      );
     if (mode.match === "range") {
       const type = endType(mode.range);
       const inputMode = mode.range === "integer" ? "numeric" : mode.range === "number" ? "decimal" : undefined;
@@ -140,7 +147,7 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
     return <TextField data-testid={id} id={id} key={name} label={f.label} onChange={(e) => set(name, e.target.value)} value={draft[name] ?? ""} />;
   };
   const filterBar =
-    resource.filters.length || searchable || sortable.length ? (
+    resource.filters.length || searchable || sortable.length || resource.archive ? (
       <FilterBar
         actions={
           <>
@@ -160,6 +167,20 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
           <TextField data-testid={`${p}-search`} id={`${p}-search`} label="Search" onChange={(e) => store.setFilterDraft("q", e.target.value)} type="search" value={draft.q ?? ""} />
         ) : null}
         {resource.filters.map(control)}
+        {resource.archive ? (
+          <SelectField
+            aria-label="Archived"
+            data-testid={`${p}-filter-archived`}
+            id={`${p}-filter-archived`}
+            label="Archived"
+            onChange={(e) => store.setFilterDraft("archived", e.target.value)}
+            value={draft.archived ?? ""}
+          >
+            <option value="">Hide archived</option>
+            <option value="true">Only archived</option>
+            <option value="all">Show all</option>
+          </SelectField>
+        ) : null}
         {sortable.length ? (
           <SelectField aria-label="Sort by" data-testid={`${p}-sort`} id={`${p}-sort`} label="Sort by" onChange={(e) => store.setFilterDraft("sort", e.target.value)} value={draft.sort ?? ""}>
             <option value="">Default order</option>

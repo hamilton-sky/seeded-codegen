@@ -68,6 +68,7 @@ does, for archiving). `npm run accept:backend` always uses `spec`.
 | `kinds` | Event listings: a moment in UTC, exact money, percent, url, phone, tags, long notes, an event's reservations summed in euros, a couple's price worked out (both backends, no custom code) | No: Phase 2 of the seeded-codegen roadmap |
 | `realworld` | The public RealWorld (Conduit) API, judged by its official API test suite | No: a later phase |
 | `sky-brain-ids` | sky-brain's Identities feature, compared with the hand-written version | No: a later phase |
+| `studio` | Rooms, bookings, shifts and van readings: rules between rows (no overlap, record numbers, archive, limits from the parent, a reading that may not go down) | Yes: phase 2 rules |
 
 The first five wired targets are the trial's five tasks (`trial/tasks/`), with their specs in `examples/http/`,
 their acceptance files in `trial/acceptance/` and their stepper workflows in `targets/<t>/workflows/`. `booking`

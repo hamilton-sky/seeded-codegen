@@ -42,6 +42,8 @@ export type FieldConfig = {
    * is not in the new form but may be changed on edit (an editable state, whose moves the server checks).
    */
   server?: "readOnly" | "editOnly";
+  /** Holds a signed-in user's id: its filter also offers "Mine" (`?<field>=me`). */
+  user?: true;
 };
 
 /**
@@ -66,7 +68,15 @@ export type CounterConfig = { action: string; label: string; input: string; inpu
  * A custom action (src/server/<n>.custom.ts) or a state machine's transition: `POST /<path>/<id>/<name>`, a button on
  * the detail page. A transition names its state `field` and the states it moves `from`: its button is enabled only then.
  */
-export type ActionConfig = { name: string; label: string; field?: string; from?: string[]; to?: string };
+export type ActionConfig = {
+  name: string;
+  label: string;
+  field?: string;
+  from?: string[];
+  to?: string;
+  /** The archive's own buttons: `false` (Archive) is enabled on a live row, `true` (Restore) on an archived one. */
+  archived?: boolean;
+};
 
 /** What a number aggregate of the row is, for the dashboard's totals. */
 export type AggregateConfig = { name: string; label: string; op: "count" | "sum" | "min" | "max" | "avg" };
@@ -99,6 +109,8 @@ export type ResourceConfig = {
   sortable?: string[];
   paginate: { defaultLimit: number; maxLimit: number } | null;
   counters: CounterConfig[];
+  /** Archive and restore: archived rows are left out of the list unless the Archived filter asks for them. */
+  archive?: true;
   /** The resource's custom actions; absent when it has none. */
   actions?: ActionConfig[];
   /** Child resources listed on this resource's detail page, and the child's field that refers here. */

@@ -86,6 +86,7 @@ function fieldLiteral(f: ModelField, model: ApiModel, r?: ModelResource): string
   const tones = r ? tonesFor(r, f) : undefined;
   if (tones) parts.push(`tones: { ${Object.entries(tones).map(([v, t]) => `${q(v)}: ${q(t)}`).join(", ")} }`);
   if (f.server) parts.push(`server: ${q(f.server === "state" && r?.sm?.editable ? "editOnly" : "readOnly")}`);
+  if (f.user) parts.push(`user: true`);
   return `{ ${parts.join(", ")} }`;
 }
 
@@ -111,6 +112,10 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
       (t) => `{ name: ${q(t.name)}, label: ${q(t.label ?? label(t.name))}, field: ${q(r.sm!.field)}, from: [${t.from.map(q).join(", ")}], to: ${q(t.to)} }`,
     ),
   ];
+  // The archive: Archive and Restore buttons (each enabled on the right rows), and the column that says when.
+  if (r.archive) {
+    actions.push(`{ name: "archive", label: "Archive", archived: false }`, `{ name: "restore", label: "Restore", archived: true }`);
+  }
   // Aggregates are read-only numbers the server adds to every row.
   const aggregates = r.aggs.map(
     (a) =>
@@ -149,6 +154,7 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     ...r.allFields.map((f) => `    ${fieldLiteral(f, model, r)},`),
     ...r.serverFields.map((f) => `    ${fieldLiteral(f, model, r)},`),
     ...links.map((l) => `    ${l},`),
+    ...(r.archive ? [`    { name: "archivedAt", label: "Archived", kind: "text", required: false, server: "readOnly" },`] : []),
     ...aggregates.map((a) => `    ${a},`),
     `  ],`,
     `  list: ${r.operations.includes("list")},`,
@@ -162,6 +168,7 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     ...(r.sortFields.length ? [`  sortable: ${list(r.sortFields.map(q))},`] : []),
     `  paginate: ${paginate},`,
     `  counters: ${list(counters)},`,
+    ...(r.archive ? [`  archive: true,`] : []),
     ...(actions.length ? [`  actions: ${list(actions)},`] : []),
     `  nested: ${list(nested)},`,
     ...(impact.length ? [`  consequences: ${list(impact)},`] : []),
