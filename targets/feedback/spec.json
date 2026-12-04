@@ -17,16 +17,14 @@
           "minLength": 2,
           "maxLength": 40,
           "unique": true,
-          "ignoreCase": true,
-          "label": "Name"
+          "ignoreCase": true
         },
         {
           "name": "feedbackCount",
           "type": "integer",
           "readOnly": true,
           "default": 0,
-          "min": 0,
-          "label": "Feedback count"
+          "min": 0
         },
         {
           "name": "averageScore",
@@ -34,8 +32,7 @@
           "readOnly": true,
           "optional": true,
           "min": 0,
-          "max": 10,
-          "label": "Average score"
+          "max": 10
         }
       ],
       "refs": [],
@@ -81,15 +78,13 @@
           "name": "comment",
           "type": "string",
           "minLength": 1,
-          "maxLength": 5000,
-          "label": "What the customer said"
+          "maxLength": 5000
         },
         {
           "name": "score",
           "type": "integer",
           "min": 0,
-          "max": 10,
-          "label": "Score"
+          "max": 10
         },
         {
           "name": "channel",
@@ -99,8 +94,7 @@
             "app",
             "phone",
             "store"
-          ],
-          "label": "Channel"
+          ]
         },
         {
           "name": "areas",
@@ -114,21 +108,18 @@
           ],
           "minItems": 0,
           "maxItems": 5,
-          "optional": true,
-          "label": "Areas"
+          "optional": true
         },
         {
           "name": "customerEmail",
           "type": "string",
           "format": "email",
-          "optional": true,
-          "label": "Customer email"
+          "optional": true
         },
         {
           "name": "receivedAt",
           "type": "datetime",
-          "optional": true,
-          "label": "Received at"
+          "optional": true
         },
         {
           "name": "sentiment",
@@ -140,7 +131,6 @@
           ],
           "default": "detractor",
           "readOnly": true,
-          "label": "Group",
           "tones": {
             "detractor": "danger",
             "passive": "warning",
@@ -155,8 +145,7 @@
             "triaged",
             "closed"
           ],
-          "default": "new",
-          "label": "Status"
+          "default": "new"
         }
       ],
       "refs": [],

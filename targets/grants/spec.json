@@ -140,8 +140,7 @@
           "name": "amountRequested",
           "type": "number",
           "min": 1000,
-          "max": 250000,
-          "label": "Amount requested (EUR)"
+          "max": 250000
         },
         {
           "name": "status",

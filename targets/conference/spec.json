@@ -13,7 +13,6 @@
         {
           "name": "fullName",
           "type": "string",
-          "label": "Full name",
           "minLength": 2,
           "maxLength": 100
         },
@@ -38,7 +37,6 @@
         {
           "name": "sessionCount",
           "type": "integer",
-          "label": "Sessions",
           "readOnly": true,
           "default": 0,
           "min": 0
@@ -122,13 +120,11 @@
         },
         {
           "name": "startsAt",
-          "type": "datetime",
-          "label": "Starts at"
+          "type": "datetime"
         },
         {
           "name": "endsAt",
-          "type": "datetime",
-          "label": "Ends at"
+          "type": "datetime"
         },
         {
           "name": "level",

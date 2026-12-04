@@ -1,6 +1,6 @@
 {
-  "name": "lab \u2014 a water sample numbered, kept cold, logged, analysed, reported and archived",
-  "description": "Written from targets/lab/requests.md only. Over HTTP a sample is registered with our number and a +01:00 time answered in UTC; one at 8 degrees is refused. The UI shows it received, refuses 8 degrees on an edit and moves it to a colder fridge. Over HTTP two log entries are written and one from before collection is refused. The UI refuses Report before analysis and Dispose during it, starts and reports it, and counts two log entries, which the API lists oldest first. Once archived it takes no log entry, drops out of the UI's list, and is still found by its id.",
+  "name": "lab — a water sample numbered, kept cold, logged, analysed, reported and archived",
+  "description": "Written from targets/lab/requests.md only. Over HTTP a sample is registered with our number and a +01:00 time answered in UTC; one at 8 degrees is refused. The UI shows it received, refuses 8 degrees on an edit and moves it to a colder fridge. Over HTTP two log entries are written and one from before collection is refused. The API refuses Report before analysis and Dispose during it (the generated page offers no button for a move that is not allowed, so a refusal is checked over HTTP); the UI starts and reports it, and counts two log entries, which the API lists oldest first. Once archived it takes no log entry, drops out of the UI's list, and is still found by its id.",
   "steps": [
     {
       "action": "http_request",
@@ -204,13 +204,18 @@
       }
     },
     {
-      "action": "lab_action",
-      "description": "UI: Report is refused before analysis",
+      "action": "http_request",
+      "description": "API: Report is refused before analysis",
       "extra": {
-        "resource": "samples",
-        "id": "{{sample_id}}",
-        "action": "report",
-        "expect_error": true
+        "method": "POST",
+        "path": "/samples/{{sample_id}}/report"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused with 409, the move is not allowed from this status",
+      "extra": {
+        "expected": 409
       }
     },
     {
@@ -226,13 +231,18 @@
       }
     },
     {
-      "action": "lab_action",
-      "description": "UI: Dispose is refused while it is in analysis",
+      "action": "http_request",
+      "description": "API: Dispose is refused while it is in analysis",
       "extra": {
-        "resource": "samples",
-        "id": "{{sample_id}}",
-        "action": "dispose",
-        "expect_error": true
+        "method": "POST",
+        "path": "/samples/{{sample_id}}/dispose"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused with 409, the move is not allowed from this status",
+      "extra": {
+        "expected": 409
       }
     },
     {

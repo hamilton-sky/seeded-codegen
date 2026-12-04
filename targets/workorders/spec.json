@@ -81,15 +81,11 @@
     {
       "name": "WorkOrder",
       "path": "work-orders",
-      "title": [
-        "number",
-        "title"
-      ],
+      "title": "number",
       "fields": [
         {
           "name": "number",
-          "type": "string",
-          "label": "Number"
+          "type": "string"
         },
         {
           "name": "title",
@@ -112,7 +108,6 @@
             "urgent"
           ],
           "default": "normal",
-          "label": "Urgency",
           "tones": {
             "low": "neutral",
             "normal": "info",
@@ -153,22 +148,19 @@
           "type": "string",
           "optional": true,
           "readOnly": true,
-          "user": true,
-          "label": "Assignee"
+          "user": true
         },
         {
           "name": "dueBy",
           "type": "datetime",
           "optional": true,
-          "readOnly": true,
-          "label": "Due by"
+          "readOnly": true
         },
         {
           "name": "closedAt",
           "type": "datetime",
           "optional": true,
-          "readOnly": true,
-          "label": "Finished at"
+          "readOnly": true
         }
       ],
       "refs": [
@@ -360,8 +352,7 @@
           "name": "body",
           "type": "text",
           "minLength": 1,
-          "maxLength": 2000,
-          "label": "Comment"
+          "maxLength": 2000
         }
       ],
       "refs": [

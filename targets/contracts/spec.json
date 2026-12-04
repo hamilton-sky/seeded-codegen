@@ -75,7 +75,6 @@
         },
         {
           "name": "annualValue",
-          "label": "Yearly value (EUR)",
           "type": "number",
           "min": 0,
           "max": 10000000
@@ -106,13 +105,11 @@
         },
         {
           "name": "owner",
-          "label": "Owner email",
           "type": "string",
           "format": "email"
         },
         {
           "name": "document",
-          "label": "Signed contract (PDF)",
           "type": "file",
           "accept": [
             "application/pdf"
@@ -131,7 +128,6 @@
         },
         {
           "name": "noticeBy",
-          "label": "Last notice day",
           "type": "string",
           "format": "date",
           "readOnly": true,

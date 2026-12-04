@@ -15,8 +15,7 @@
           "type": "string",
           "unique": true,
           "minLength": 2,
-          "maxLength": 10,
-          "label": "Plate"
+          "maxLength": 10
         },
         {
           "name": "make",
@@ -43,8 +42,7 @@
           "type": "number",
           "optional": true,
           "min": 20,
-          "max": 200,
-          "label": "Tank (litres)"
+          "max": 200
         }
       ],
       "refs": [],
@@ -114,15 +112,13 @@
       "fields": [
         {
           "name": "readAt",
-          "type": "datetime",
-          "label": "Taken at"
+          "type": "datetime"
         },
         {
           "name": "odometerKm",
           "type": "integer",
           "min": 0,
-          "max": 2000000,
-          "label": "Odometer (km)"
+          "max": 2000000
         },
         {
           "name": "litres",
@@ -135,8 +131,7 @@
           "type": "number",
           "optional": true,
           "min": 0,
-          "max": 1000,
-          "label": "Cost (EUR)"
+          "max": 1000
         },
         {
           "name": "driver",

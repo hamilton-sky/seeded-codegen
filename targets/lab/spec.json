@@ -12,8 +12,7 @@
       "fields": [
         {
           "name": "number",
-          "type": "string",
-          "label": "Sample number"
+          "type": "string"
         },
         {
           "name": "kind",
@@ -27,22 +26,19 @@
         },
         {
           "name": "collectedAt",
-          "type": "datetime",
-          "label": "Collected at"
+          "type": "datetime"
         },
         {
           "name": "location",
           "type": "string",
           "minLength": 1,
-          "maxLength": 60,
-          "label": "Storage place"
+          "maxLength": 60
         },
         {
           "name": "temperature",
           "type": "number",
           "min": -90,
-          "exclusiveMax": 8,
-          "label": "Temperature (°C)"
+          "exclusiveMax": 8
         },
         {
           "name": "notes",
@@ -160,13 +156,11 @@
           "name": "handledBy",
           "type": "string",
           "minLength": 2,
-          "maxLength": 80,
-          "label": "Handled by"
+          "maxLength": 80
         },
         {
           "name": "handledAt",
-          "type": "datetime",
-          "label": "Handled at"
+          "type": "datetime"
         },
         {
           "name": "step",

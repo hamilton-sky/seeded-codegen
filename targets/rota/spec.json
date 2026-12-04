@@ -20,8 +20,7 @@
           "name": "fullName",
           "type": "string",
           "minLength": 2,
-          "maxLength": 100,
-          "label": "Full name"
+          "maxLength": 100
         },
         {
           "name": "phone",
@@ -38,8 +37,7 @@
           "type": "string",
           "unique": true,
           "maxLength": 100,
-          "user": true,
-          "label": "User name"
+          "user": true
         }
       ],
       "refs": [],
@@ -105,34 +103,29 @@
         },
         {
           "name": "startsAt",
-          "type": "datetime",
-          "label": "Starts at"
+          "type": "datetime"
         },
         {
           "name": "endsAt",
-          "type": "datetime",
-          "label": "Ends at"
+          "type": "datetime"
         },
         {
           "name": "cap",
           "type": "integer",
           "min": 1,
-          "max": 50,
-          "label": "People needed"
+          "max": 50
         },
         {
           "name": "filled",
           "type": "integer",
           "default": 0,
-          "readOnly": true,
-          "label": "Signed up"
+          "readOnly": true
         },
         {
           "name": "spotsLeft",
           "type": "integer",
           "default": 0,
-          "readOnly": true,
-          "label": "Spots left"
+          "readOnly": true
         },
         {
           "name": "status",

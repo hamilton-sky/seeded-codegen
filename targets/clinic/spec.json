@@ -20,7 +20,6 @@
         {
           "name": "fullName",
           "type": "string",
-          "label": "Full name",
           "minLength": 1,
           "maxLength": 200
         },
@@ -74,7 +73,6 @@
         {
           "name": "fullName",
           "type": "string",
-          "label": "Full name",
           "minLength": 1,
           "maxLength": 200
         },
@@ -128,29 +126,25 @@
       "fields": [
         {
           "name": "startsAt",
-          "type": "datetime",
-          "label": "Starts at"
+          "type": "datetime"
         },
         {
           "name": "minutes",
           "type": "integer",
           "min": 15,
-          "max": 60,
-          "label": "Length (minutes)"
+          "max": 60
         },
         {
           "name": "endsAt",
           "type": "datetime",
           "readOnly": true,
-          "optional": true,
-          "label": "Ends at"
+          "optional": true
         },
         {
           "name": "reason",
           "type": "text",
           "optional": true,
-          "maxLength": 500,
-          "label": "Reason for the visit"
+          "maxLength": 500
         },
         {
           "name": "status",

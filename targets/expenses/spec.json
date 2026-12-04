@@ -14,18 +14,14 @@
     {
       "name": "CostCentre",
       "path": "cost-centres",
-      "title": [
-        "code",
-        "name"
-      ],
+      "title": "code",
       "fields": [
         {
           "name": "code",
           "type": "string",
           "unique": true,
           "minLength": 6,
-          "maxLength": 6,
-          "label": "Code"
+          "maxLength": 6
         },
         {
           "name": "name",
@@ -37,8 +33,7 @@
           "name": "budget",
           "type": "number",
           "min": 0,
-          "max": 1000000,
-          "label": "Yearly budget (EUR)"
+          "max": 1000000
         }
       ],
       "refs": [],
@@ -108,8 +103,7 @@
           "name": "description",
           "type": "string",
           "minLength": 3,
-          "maxLength": 120,
-          "label": "What it was for"
+          "maxLength": 120
         },
         {
           "name": "category",
@@ -120,21 +114,18 @@
             "lodging",
             "equipment",
             "other"
-          ],
-          "label": "Kind"
+          ]
         },
         {
           "name": "amount",
           "type": "number",
           "exclusiveMin": 0,
-          "max": 5000,
-          "label": "Amount (EUR)"
+          "max": 5000
         },
         {
           "name": "spentOn",
           "type": "string",
-          "format": "date",
-          "label": "Day spent"
+          "format": "date"
         },
         {
           "name": "notes",
@@ -175,15 +166,13 @@
           "type": "string",
           "optional": true,
           "readOnly": true,
-          "user": true,
-          "label": "Filed by"
+          "user": true
         },
         {
           "name": "approvedBy",
           "type": "string",
           "optional": true,
-          "readOnly": true,
-          "label": "Approved by"
+          "readOnly": true
         }
       ],
       "refs": [
