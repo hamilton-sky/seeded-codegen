@@ -7,6 +7,7 @@ folder under the name they have in a generated app, since a generated app is whe
 import importlib.util
 import sys
 import threading
+import time
 from pathlib import Path
 from types import ModuleType
 
@@ -93,5 +94,12 @@ def test_jobs_run_on_their_interval_and_jobs_off_starts_none() -> None:
     assert not ran.wait(0.2)
     stop()
     stop = scheduler.start_jobs(None, (job,), {})
-    assert ran.wait(5)
-    stop()
+    try:
+        assert ran.wait(5)
+    finally:
+        stop()
+    # stop() waited for the thread: nothing runs after it, so nothing leaks into a later test's log capture
+    assert not [t for t in threading.enumerate() if t.name == "job-every-moment"]
+    seen = len(calls)
+    time.sleep(0.1)
+    assert len(calls) == seen

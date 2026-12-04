@@ -18,7 +18,7 @@
 // Last line: "accept:regen: ok — ..." (exit 0) or "accept:regen: FAILED — <why>" (exit 1).
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -131,7 +131,10 @@ for (const p of FIELD_FILES) {
 const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((p) => before[p] !== after[p]).sort();
 const drizzleOk = (p) =>
   python ? p.startsWith("migrations/versions/") && before[p] === undefined : p.startsWith("drizzle/") && (before[p] === undefined || p === "drizzle/meta/_journal.json");
-const allowed = new Set([...expected, ".codegen-manifest.json"]);
+// The migration bookkeeping the build rewrites on every spec change: the spec it applied (both backends) and, for
+// TypeScript, the hashes of drizzle/. They are checked for content below, not just let through.
+const CODEGEN_FILES = python ? [".codegen/applied-spec.json"] : [".codegen/applied-spec.json", ".codegen/migration-history.json"];
+const allowed = new Set([...expected, ".codegen-manifest.json", ...CODEGEN_FILES]);
 const unexplained = changed.filter((p) => !allowed.has(p) && !drizzleOk(p));
 if (unexplained.length) fail(`files changed that the spec change does not explain: ${unexplained.join(", ")}`);
 const unchanged = expected.filter((p) => !changed.includes(p));
@@ -139,6 +142,29 @@ if (unchanged.length) fail(`files the spec change explains did not change: ${unc
 for (const p of expected) {
   if (!r2.has(p)) continue;
   if (!existsSync(join(app, p)) || !readFileSync(join(app, p)).equals(Buffer.from(r2.get(p)))) fail(`${p} is not byte-equal to spec.2's rendered bytes`);
+}
+
+// .codegen/applied-spec.json is spec.2 (what the build applied), and the history hashes are those of drizzle/ as it is now.
+const appliedFile = join(app, ".codegen", "applied-spec.json");
+if (!existsSync(appliedFile)) fail(".codegen/applied-spec.json was not written");
+if (JSON.stringify(JSON.parse(readFileSync(appliedFile, "utf8"))) !== JSON.stringify(spec2)) fail(".codegen/applied-spec.json is not spec.2");
+if (!python) {
+  const historyFile = join(app, ".codegen", "migration-history.json");
+  if (!existsSync(historyFile)) fail(".codegen/migration-history.json was not written");
+  const recorded = JSON.parse(readFileSync(historyFile, "utf8")).history ?? {};
+  const actual = {};
+  const walkDrizzle = (rel) => {
+    if (!existsSync(join(app, rel))) return;
+    for (const name of readdirSync(join(app, rel)).sort()) {
+      const path = `${rel}/${name}`;
+      if (statSync(join(app, path)).isDirectory()) walkDrizzle(path);
+      else if (name.endsWith(".sql") || name.endsWith(".json")) actual[path] = sha256(readFileSync(join(app, path)));
+    }
+  };
+  walkDrizzle("drizzle");
+  if (Object.keys(actual).length === 0) fail("drizzle/ holds no migration after the second generation");
+  if (JSON.stringify(recorded) !== JSON.stringify(actual)) fail(".codegen/migration-history.json does not hold the hashes of drizzle/ as it is now");
+  if (!Object.keys(actual).some((p) => p.endsWith(".sql") && before[p] === undefined)) fail("the new field produced no new migration file");
 }
 
 // ---------- computed fields: each regeneration builds, the database keeps its rows and becomes a fresh build's ----------
@@ -162,10 +188,10 @@ step("every computed field", (r) => (r.computed = structuredClone(ratio.resource
 step("a formula changed", (r) => (r.computed.find((c) => c.name === "big").formula = "n * n + 1"));
 
 /** Builds a spec into dir (no --ui); fails the check unless it exits 0 with an ok: line. */
-function build(spec, dir, label) {
+function build(spec, dir, label, allowDestructive = false) {
   const file = join(computedOut, `${label.replace(/[^a-z]+/g, "-")}.json`);
   writeFileSync(file, `${JSON.stringify(spec, null, 2)}\n`);
-  const r = spawnSync(process.execPath, [cli, file, dir, ...(python ? ["--backend", "python"] : [])], { cwd: repo, encoding: "utf8", timeout: TIMEOUT, maxBuffer: 256 << 20 });
+  const r = spawnSync(process.execPath, [cli, file, dir, ...(python ? ["--backend", "python"] : []), ...(allowDestructive ? ["--allow-destructive"] : [])], { cwd: repo, encoding: "utf8", timeout: TIMEOUT, maxBuffer: 256 << 20 });
   if (r.status !== 0 || !/^ok: /m.test(r.stdout ?? "")) {
     console.log(`${r.stdout ?? ""}${r.stderr ?? ""}`.trimEnd());
     fail(`computed fields, ${label}: the build ${r.error ? `failed (${r.error.message})` : `exited ${r.status ?? r.signal}`} without an ok: line`);
@@ -215,7 +241,8 @@ const WANT = [
 
 if (python) writeFileSync(dbPy, DB_PY);
 for (const [i, { label, spec }] of steps.entries()) {
-  build(spec, computedApp, label);
+  // Changing a formula drops and adds the generated column (Postgres cannot alter it): a destructive plan, so it is asked for.
+  build(spec, computedApp, label, label === "a formula changed");
   if (!python) continue;
   const state = db(computedApp, database, i === 0 ? "seed" : "read");
   const [row] = state.rows;

@@ -35,7 +35,8 @@ def start_jobs(db: Database, jobs: tuple[Job, ...], env: Mapping[str, str] | Non
     """
     Starts every job: each runs every ``every_s`` seconds, never twice at once (one thread per job, and a run that is
     still going delays the next). A run that raises is logged, and the job keeps its schedule. JOBS=off starts none.
-    Answers a stop function.
+    Answers a stop function: it ends the schedules and waits (a few seconds at most) for a run that is going, so no job
+    runs, or logs, after it has returned.
     """
     environ: Mapping[str, str] = os.environ if env is None else env
     stop = threading.Event()
@@ -49,6 +50,14 @@ def start_jobs(db: Database, jobs: tuple[Job, ...], env: Mapping[str, str] | Non
             except Exception:
                 log.exception("job %s failed", job.name)
 
-    for job in jobs:
-        threading.Thread(target=loop, args=(job,), name=f"job-{job.name}", daemon=True).start()
-    return stop.set
+    threads = [threading.Thread(target=loop, args=(job,), name=f"job-{job.name}", daemon=True) for job in jobs]
+    for thread in threads:
+        thread.start()
+
+    def stop_and_join() -> None:
+        stop.set()
+        for thread in threads:
+            if thread is not threading.current_thread():
+                thread.join(timeout=5)
+
+    return stop_and_join
