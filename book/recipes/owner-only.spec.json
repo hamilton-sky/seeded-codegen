@@ -1,0 +1,7 @@
+{ "auth": { "roles": [] },
+  "resources": [ { "name": "Note", "path": "notes",
+    "fields": [ { "name": "title", "type": "string" },
+                { "name": "notes", "type": "string", "optional": true } ],
+    "refs": [], "operations": ["create", "list", "get", "update", "delete"], "filters": [], "counters": [],
+    "owner": "ownerId",
+    "permissions": { "create": ["user"], "read": ["owner"], "update": ["owner"], "delete": ["owner"] } } ] }

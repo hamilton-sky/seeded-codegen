@@ -1,0 +1,7 @@
+{ "resources": [ { "name": "Task", "path": "tasks",
+    "fields": [ { "name": "title", "type": "string" } ],
+    "refs": [], "operations": ["create", "list", "get", "delete"], "filters": [], "counters": [] } ],
+  "checks": [ { "name": "task_created_over_the_api", "description": "A task created through the API is answered with 201.",
+    "steps": [
+      { "action": "http_request", "description": "Create a task", "extra": { "method": "POST", "path": "/tasks", "json": { "title": "Write the report" } } },
+      { "action": "http_assert_status", "description": "The API says created", "extra": { "expected": 201 } } ] } ] }
