@@ -7,7 +7,6 @@ import {
   Button as PfButton,
   Checkbox as PfCheckbox,
   ConfirmDialog as PfConfirmDialog,
-  DashboardShell,
   DescriptionList as PfDescriptionList,
   EmptyState as PfEmptyState,
   FilterBar as PfFilterBar,
@@ -27,8 +26,10 @@ import {
 } from "panel-frame-ui";
 import "panel-frame-ui/styles.css";
 import "./theme.css";
+import "./text.css";
 import "./kit.css";
 import type { UiKit } from "./contract.ts";
+import { NavShell } from "./nav-shell.tsx";
 import { MOTION, THEME } from "./theme.ts";
 
 const UiProvider: UiKit["UiProvider"] = ({ children }) => (
@@ -37,11 +38,12 @@ const UiProvider: UiKit["UiProvider"] = ({ children }) => (
   </ThemeProvider>
 );
 
-const Shell: UiKit["Shell"] = ({ brand, navigation, toolbar, children }) => (
-  <DashboardShell brand={brand} navigation={navigation} toolbar={toolbar}>
-    {children}
-  </DashboardShell>
-);
+/**
+ * The package's DashboardShell is not used: its collapsed sidebar is `inert` and empty, its landmark is an <aside>
+ * with no <nav>, and its drawer breakpoint is 780px. This is the shared shell (nav-shell.tsx), which reads the same
+ * --pf-* tokens through theme.css; every other component is the package's.
+ */
+const Shell: UiKit["Shell"] = (props) => <NavShell {...props} motion={MOTION} />;
 
 /** panel-frame-ui's ThemeSelect, named by its visible label. */
 const ModeControl: UiKit["ModeControl"] = () => {
@@ -55,10 +57,20 @@ const ModeControl: UiKit["ModeControl"] = () => {
 
 const PageTransition: UiKit["PageTransition"] = ({ transitionKey, children }) => <PfPageTransition transitionKey={transitionKey}>{children}</PfPageTransition>;
 
-const PageHeader: UiKit["PageHeader"] = (props) => <PfPageHeader {...props} />;
+/** The title in a span with a title, so a heading clamped to three lines still shows its full text on hover. */
+const PageHeader: UiKit["PageHeader"] = ({ title, actions }) => <PfPageHeader actions={actions} title={<span title={title}>{title}</span>} />;
 const Button: UiKit["Button"] = ({ variant = "primary", type = "button", ...props }) => <PfButton type={type} variant={variant} {...props} />;
-const Table: UiKit["Table"] = (props) => <PfTable {...props} />;
-const Badge: UiKit["Badge"] = (props) => <PfBadge {...props} />;
+/** In a keyboard-scrollable region named by the caption: a wide table scrolls inside it (WCAG 1.4.10). */
+const Table: UiKit["Table"] = ({ caption, ...props }) => (
+  <div aria-label={caption} className="ui-table-region" role="region" tabIndex={0}>
+    <PfTable caption={caption} {...props} />
+  </div>
+);
+const Badge: UiKit["Badge"] = ({ children, ...props }) => (
+  <PfBadge title={typeof children === "string" ? children : undefined} {...props}>
+    {children}
+  </PfBadge>
+);
 const Skeleton: UiKit["Skeleton"] = (props) => <PfSkeleton {...props} />;
 const EmptyState: UiKit["EmptyState"] = (props) => <PfEmptyState {...props} />;
 const Alert: UiKit["Alert"] = (props) => <PfAlert {...props} />;
@@ -87,7 +99,6 @@ export const kit = {
   name: "panel-frame-ui",
   UiProvider,
   Shell,
-  navLinkClass: "pf-sidebar-link",
   ModeControl,
   PageTransition,
   PageHeader,
@@ -132,4 +143,3 @@ export {
   TextField,
   UiProvider,
 };
-export const navLinkClass = kit.navLinkClass;

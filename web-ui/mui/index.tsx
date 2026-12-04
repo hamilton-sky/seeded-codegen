@@ -21,6 +21,7 @@ import {
   FormControl,
   FormControlLabel,
   FormHelperText,
+  IconButton,
   InputLabel,
   NativeSelect,
   Paper,
@@ -35,13 +36,18 @@ import {
   TextField as MuiTextField,
   ThemeProvider,
   Toolbar,
+  Tooltip,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from "@mui/material";
-import { Children, createContext, useContext, useMemo, type ReactNode } from "react";
+import { Children, createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import "./theme.css";
-import type { ColorMode, TableProps, ThemeColors, UiKit } from "./contract.ts";
+import "./text.css";
+import type { ColorMode, NavLinkProps, TableProps, ThemeColors, UiKit } from "./contract.ts";
 import { useColorMode } from "./mode.ts";
 import { enterMotion, motion, MotionLevelProvider, MotionPage, useMotionLevel } from "./motion.tsx";
+import { navInitial, useNavCollapsed } from "./shell-state.ts";
 import { MOTION, THEME } from "./theme.ts";
 
 type ModeValue = ReturnType<typeof useColorMode>;
@@ -60,6 +66,8 @@ function muiTheme(colors: ThemeColors, mode: "light" | "dark") {
       text: { primary: colors.text, secondary: colors.muted },
       divider: colors.border,
     },
+    // One phone breakpoint everywhere: md is 768px (MUI's own is 900), so `down("md")` is a phone.
+    breakpoints: { values: { xs: 0, sm: 480, md: 768, lg: 1024, xl: 1440 } },
     shape: { borderRadius: THEME.radius.sm },
     spacing: 8 * THEME.density,
     typography: { fontFamily: THEME.font, button: { textTransform: "none", fontWeight: 600 } },
@@ -86,52 +94,119 @@ const UiProvider: UiKit["UiProvider"] = ({ children }) => {
 };
 
 const DRAWER = 240;
+const RAIL = 64;
 const navLinkClass = "mui-nav-link";
+const PlainLink = ({ to, ...props }: NavLinkProps) => <a href={to} {...props} />;
 
-const Shell: UiKit["Shell"] = ({ brand, navigation, toolbar, children }) => (
-  <Box sx={{ display: "flex", minHeight: "100vh" }}>
-    <AppBar color="inherit" elevation={0} position="fixed" sx={{ zIndex: (t) => t.zIndex.drawer + 1, borderBottom: 1, borderColor: "divider" }}>
-      <Toolbar sx={{ gap: 2 }}>
-        <Typography component="div" sx={{ flexGrow: 1, fontWeight: 700 }} variant="h6">
-          {brand}
-        </Typography>
-        {/* The toolbar holds controls (a sign-in form, the theme), not panels: no card around them and one row,
-            so the fixed bar keeps its height and the 64px spacers below it stay right. */}
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 2,
-            "& .MuiPaper-root": { p: 0, bgcolor: "transparent", boxShadow: "none", border: 0, backgroundImage: "none" },
-            "& .MuiStack-root": { flexWrap: "nowrap", alignItems: "center" },
-          }}
-        >
-          {toolbar}
+/** The label stays in the DOM (the link keeps its name) but leaves the layout: the rail shows the icon only. */
+const visuallyHidden = { position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)" } as const;
+
+const Shell: UiKit["Shell"] = ({ brand, nav, LinkComponent = PlainLink, toolbar, children }) => {
+  const theme = useTheme();
+  const level = useMotionLevel();
+  // A phone is narrower than md (768px): the drawer is temporary there and permanent from md up.
+  const phone = useMediaQuery(theme.breakpoints.down("md"), { noSsr: true });
+  const [collapsed, setCollapsed] = useNavCollapsed();
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  useEffect(() => {
+    if (!phone) setOpen(false);
+  }, [phone]);
+  const rail = collapsed && !phone;
+  const width = rail ? RAIL : DRAWER;
+  const phoneOnly = { display: { xs: "inline-flex", md: "none" } };
+  const deskOnly = { display: { xs: "none", md: "inline-flex" } };
+  return (
+    <Box sx={{ display: "flex", minHeight: "100dvh" }}>
+      <Drawer
+        onClose={close}
+        open={phone ? open : true}
+        slotProps={{
+          paper: { id: "cg-sidebar", "aria-label": phone && open ? "Main menu" : undefined, sx: { width: phone ? `min(300px, 100vw - 56px)` : width, boxSizing: "border-box", overflowX: "hidden", transition: level === "none" ? "none" : theme.transitions.create("width", { duration: 180 }) } },
+          root: { keepMounted: true },
+        }}
+        sx={{
+          width: phone ? 0 : width,
+          flexShrink: 0,
+          transition: level === "none" ? "none" : theme.transitions.create("width", { duration: 180 }),
+          [`& .${navLinkClass}`]: { position: "relative", display: "flex", alignItems: "center", gap: 1.5, minWidth: 0, minHeight: { xs: 44, md: 0 }, px: 1.5, py: 1, mx: 1, borderRadius: 1, color: "text.secondary", textDecoration: "none", fontWeight: 500, ...(rail ? { justifyContent: "center", px: 0, minHeight: 0 } : {}) },
+          [`& .${navLinkClass}:hover`]: { bgcolor: "action.hover", color: "text.primary" },
+          [`& .${navLinkClass}[aria-current="page"]`]: { bgcolor: "action.selected", color: "primary.main" },
+          [`& .${navLinkClass} .mui-nav-icon`]: { display: "inline-flex", alignItems: "center", justifyContent: "center", flex: "0 0 24px", width: 24, height: 24, borderRadius: 1, fontSize: 11, fontWeight: 700, bgcolor: "action.selected" },
+          [`& .${navLinkClass}[aria-current="page"] .mui-nav-icon`]: { bgcolor: "primary.main", color: "primary.contrastText" },
+          [`& .${navLinkClass} .mui-nav-label`]: rail ? visuallyHidden : { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: { xs: "normal", md: "nowrap" }, overflowWrap: { xs: "anywhere", md: "normal" } },
+        }}
+        variant={phone ? "temporary" : "permanent"}
+      >
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: rail ? "center" : "space-between", gap: 1, minHeight: 56, px: rail ? 0 : 2.5, flexDirection: rail ? "column" : "row" }}>
+          {rail ? null : (
+            <Typography component="div" noWrap sx={{ minWidth: 0, fontWeight: 700 }} title={brand} variant="h6">
+              {brand}
+            </Typography>
+          )}
+          <IconButton aria-controls="cg-sidebar" aria-expanded={!collapsed} aria-label={collapsed ? "Expand menu" : "Collapse menu"} data-testid="nav-collapse-toggle" onClick={() => setCollapsed(!collapsed)} size="small" sx={deskOnly}>
+            <span aria-hidden="true">{collapsed ? "›" : "‹"}</span>
+          </IconButton>
+          <IconButton aria-label="Close menu" onClick={close} sx={phoneOnly}>
+            <span aria-hidden="true">×</span>
+          </IconButton>
         </Box>
-      </Toolbar>
-    </AppBar>
-    <Drawer
-      sx={{
-        width: DRAWER,
-        flexShrink: 0,
-        "& .MuiDrawer-paper": { width: DRAWER, boxSizing: "border-box" },
-        [`& .${navLinkClass}`]: { display: "block", px: 2, py: 1, mx: 1, borderRadius: 1, color: "text.secondary", textDecoration: "none", fontWeight: 500 },
-        [`& .${navLinkClass}:hover`]: { bgcolor: "action.hover", color: "text.primary" },
-        [`& .${navLinkClass}[aria-current="page"]`]: { bgcolor: "action.selected", color: "primary.main" },
-      }}
-      variant="permanent"
-    >
-      <Toolbar />
-      <Box aria-label="Main" component="nav" sx={{ display: "flex", flexDirection: "column", gap: 0.5, py: 2 }}>
-        {navigation}
+        <Box
+          aria-label="Main"
+          component="nav"
+          onClick={(event) => {
+            if (event.target instanceof Element && event.target.closest("a[href]")) close();
+          }}
+          sx={{ display: "flex", flexDirection: "column", gap: 0.5, pb: 2 }}
+        >
+          {nav.items.map((item) => (
+            <Tooltip disableFocusListener={!rail} disableHoverListener={!rail} disableTouchListener key={item.href} placement="right" title={item.label}>
+              <LinkComponent aria-current={item.current ? "page" : undefined} className={navLinkClass} data-testid={item.testId} to={item.href}>
+                <span aria-hidden="true" className="mui-nav-icon">
+                  {item.icon ?? navInitial(item.label)}
+                </span>
+                <span className="mui-nav-label">{item.label}</span>
+              </LinkComponent>
+            </Tooltip>
+          ))}
+        </Box>
+      </Drawer>
+      <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minWidth: 0 }}>
+        <AppBar color="inherit" elevation={0} position="sticky" sx={{ borderBottom: 1, borderColor: "divider" }}>
+          {/* The toolbar holds controls (a sign-in form, the theme), not panels: no card around them. On a phone it
+              wraps under the menu button and the brand. */}
+          <Toolbar sx={{ flexWrap: "wrap", gap: 1.5, py: 1, justifyContent: { xs: "flex-start", md: "flex-end" } }}>
+            <IconButton aria-controls="cg-sidebar" aria-expanded={open} aria-label="Open menu" data-testid="nav-menu-button" edge="start" onClick={() => setOpen(true)} sx={phoneOnly}>
+              <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" strokeLinecap="round" strokeWidth="2" viewBox="0 0 24 24" width="20">
+                <path d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </IconButton>
+            <Typography component="div" noWrap sx={{ display: { xs: "block", md: "none" }, flex: "1 1 0", minWidth: 0, fontWeight: 700 }} title={brand} variant="h6">
+              {brand}
+            </Typography>
+            <Box
+              sx={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                gap: 2,
+                minWidth: 0,
+                flex: { xs: "1 1 100%", md: "0 1 auto" },
+                "& .MuiPaper-root": { p: 0, bgcolor: "transparent", boxShadow: "none", border: 0, backgroundImage: "none" },
+                "& .MuiStack-root": { flexWrap: "wrap", alignItems: "center" },
+              }}
+            >
+              {toolbar}
+            </Box>
+          </Toolbar>
+        </AppBar>
+        <Box component="main" id="cg-main" sx={{ flexGrow: 1, minWidth: 0, width: "100%", maxWidth: "76rem", mx: "auto", p: { xs: 2, md: 3 } }}>
+          {children}
+        </Box>
       </Box>
-    </Drawer>
-    <Box component="main" sx={{ flexGrow: 1, minWidth: 0, p: 3 }}>
-      <Toolbar />
-      {children}
     </Box>
-  </Box>
-);
+  );
+};
 
 const ModeControl: UiKit["ModeControl"] = () => {
   const mode = useContext(ModeContext);
@@ -158,12 +233,12 @@ const PageTransition: UiKit["PageTransition"] = ({ transitionKey, children }) =>
 );
 
 const PageHeader: UiKit["PageHeader"] = ({ title, actions }) => (
-  <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", gap: 1.5, justifyContent: "space-between" }}>
-    <Typography component="h1" sx={{ fontWeight: 700 }} variant="h4">
+  <Stack direction="row" sx={{ alignItems: "flex-start", flexWrap: "wrap", gap: 1.5, justifyContent: "space-between" }}>
+    <Typography component="h1" sx={{ flex: "1 1 18rem", minWidth: 0, fontWeight: 700, overflowWrap: "anywhere", fontSize: { xs: "1.5rem", md: "2rem" } }} title={title} variant="h4">
       {title}
     </Typography>
     {actions ? (
-      <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+      <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, justifyContent: "flex-end", minWidth: 0 }}>
         {actions}
       </Stack>
     ) : null}
@@ -187,7 +262,7 @@ function Table<Row>({ columns, rows, rowKey, caption, hideCaption = false, empty
   const level = useMotionLevel();
   const align = (a?: "start" | "end") => (a === "end" ? "right" : "left");
   return (
-    <TableContainer component={Paper} {...props}>
+    <TableContainer aria-label={caption} className="ui-table-region" component={Paper} role="region" tabIndex={0} {...props}>
       <MuiTable size={THEME.density < 0.9 ? "small" : "medium"}>
         <caption style={hideCaption ? { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" } : { captionSide: "top", fontWeight: 700 }}>
           {caption}
@@ -211,7 +286,7 @@ function Table<Row>({ columns, rows, rowKey, caption, hideCaption = false, empty
           ) : (
             rows.map((row, i) => {
               const cells = columns.map((c) => (
-                <TableCell align={align(c.align)} key={c.key} sx={{ "& a": { color: "primary.main" } }}>
+                <TableCell align={align(c.align)} key={c.key} sx={{ maxWidth: "28rem", overflowWrap: "anywhere", "& a": { color: "primary.main" }, ...(c.align === "end" ? { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } : {}) }}>
                   {c.cell(row)}
                 </TableCell>
               ));
@@ -234,7 +309,7 @@ function Table<Row>({ columns, rows, rowKey, caption, hideCaption = false, empty
 }
 
 const Badge: UiKit["Badge"] = ({ tone, children, ...props }) => (
-  <Chip color={tone === "danger" ? "error" : tone === "neutral" ? "default" : tone} label={children} size="small" variant="outlined" {...props} />
+  <Chip color={tone === "danger" ? "error" : tone === "neutral" ? "default" : tone} label={children} size="small" sx={{ maxWidth: "16rem" }} title={typeof children === "string" ? children : undefined} variant="outlined" {...props} />
 );
 
 const Skeleton: UiKit["Skeleton"] = ({ style }) => <MuiSkeleton aria-hidden="true" style={style} variant="rounded" />;
@@ -270,8 +345,10 @@ const Alert: UiKit["Alert"] = ({ tone, children, ...props }) => (
 const FilterBar: UiKit["FilterBar"] = ({ label, actions, onSubmit, children }) => (
   <Paper aria-label={label} component="section" sx={{ p: 2 }}>
     <Box component="form" onSubmit={onSubmit} sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 2 }}>
-      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 2, flex: 1, "& > *": { minWidth: 200 } }}>{children}</Box>
-      <Stack direction="row" spacing={1}>
+      <Box className="ui-filter-fields" sx={{ alignItems: "flex-end", gap: 2, flex: 1 }}>
+        {children}
+      </Box>
+      <Stack direction="row" spacing={1} sx={{ ml: "auto" }}>
         {actions}
       </Stack>
     </Box>
@@ -313,7 +390,7 @@ const InlineForm: UiKit["InlineForm"] = ({ children, actions }) => (
   <Paper sx={{ p: 2 }}>
     <Stack direction="row" sx={{ alignItems: "flex-end", flexWrap: "wrap", gap: 2 }}>
       {Children.map(children, (field) => (
-        <Box sx={{ minWidth: 200 }}>{field}</Box>
+        <Box sx={{ flex: "1 1 12rem", minWidth: 0, maxWidth: "20rem" }}>{field}</Box>
       ))}
       {actions}
     </Stack>
@@ -382,7 +459,8 @@ const SelectField: UiKit["SelectField"] = ({ id, label, error, value, onChange, 
 const DescriptionList: UiKit["DescriptionList"] = ({ items, ...props }) => (
   <Paper
     component="dl"
-    sx={{ display: "grid", gridTemplateColumns: "max-content 1fr", columnGap: 3, rowGap: 1, m: 0, p: 3, "& dt": { color: "text.secondary", fontWeight: 600 }, "& dd": { m: 0 }, "& a": { color: "primary.main" } }}
+    className="ui-dl"
+    sx={{ columnGap: 3, rowGap: 1, m: 0, p: 3, "& dt": { color: "text.secondary", fontWeight: 600, minWidth: 0, overflowWrap: "anywhere" }, "& a": { color: "primary.main" } }}
     {...props}
   >
     {items.flatMap((item, i) => [<dt key={`t${i}`}>{item.label}</dt>, <dd key={`d${i}`}>{item.value}</dd>])}
@@ -391,8 +469,11 @@ const DescriptionList: UiKit["DescriptionList"] = ({ items, ...props }) => (
 
 const ConfirmDialog: UiKit["ConfirmDialog"] = ({ open, onOpenChange, onConfirm, title, description, confirmLabel, confirmDisabled, confirmTestId }) => {
   const level = useMotionLevel();
+  const theme = useTheme();
   return (
     <Dialog
+      fullWidth
+      maxWidth="xs"
       aria-describedby={description ? "confirm-description" : undefined}
       aria-labelledby="confirm-title"
       // In the page rather than a portal, so it renders on the server too (the app's component test).
@@ -403,13 +484,18 @@ const ConfirmDialog: UiKit["ConfirmDialog"] = ({ open, onOpenChange, onConfirm, 
       slotProps={{ paper: { role: "alertdialog" } }}
       transitionDuration={level === "none" ? 0 : level === "full" ? 220 : 150}
     >
-      <DialogTitle id="confirm-title">{title}</DialogTitle>
+      <DialogTitle id="confirm-title" sx={{ overflowWrap: "anywhere" }}>
+        {title}
+      </DialogTitle>
       {description ? (
         <DialogContent>
           <DialogContentText id="confirm-description">{description}</DialogContentText>
         </DialogContent>
       ) : null}
-      <DialogActions>
+      <DialogActions
+        className="ui-dialog-actions"
+        sx={{ gap: 1, "& > :not(style) ~ :not(style)": { ml: 0 }, [theme.breakpoints.down("sm")]: { flexDirection: "column-reverse", alignItems: "stretch", "& > *": { width: "100%" } } }}
+      >
         <Button onClick={() => onOpenChange(false)} variant="secondary">
           Cancel
         </Button>
@@ -425,7 +511,6 @@ export const kit = {
   name: "mui",
   UiProvider,
   Shell,
-  navLinkClass,
   ModeControl,
   PageTransition,
   PageHeader,
@@ -459,7 +544,6 @@ export {
   Form,
   InlineForm,
   ModeControl,
-  navLinkClass,
   PageHeader,
   PageTransition,
   Pagination,

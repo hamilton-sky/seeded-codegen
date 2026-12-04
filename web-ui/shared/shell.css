@@ -1,0 +1,371 @@
+/* The Shell's look for the panel-frame-ui and shadcn kits (nav-shell.tsx), from the theme's --ui-* tokens: a side panel
+   of 15rem that collapses to a 4rem rail, and below 768px (the one phone breakpoint) an off-canvas drawer opened from
+   a top bar. Copied as is beside those kits' adapters (src/web/ui/shell.css). */
+.cg-shell {
+  --cg-sidebar-width: 15rem;
+  display: grid;
+  grid-template-columns: var(--cg-sidebar-width) minmax(0, 1fr);
+  min-height: 100dvh;
+  color: var(--ui-text);
+  background: var(--ui-background);
+  font-family: var(--ui-font);
+}
+
+.cg-shell[data-collapsed="true"] {
+  --cg-sidebar-width: 4rem;
+}
+
+.cg-shell[data-motion="subtle"],
+.cg-shell[data-motion="full"] {
+  transition: grid-template-columns 0.18s ease;
+}
+
+.cg-skip {
+  position: absolute;
+  inset-inline-start: 0.5rem;
+  top: -4rem;
+  z-index: 60;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-on-accent);
+  background: var(--ui-accent);
+}
+
+.cg-skip:focus {
+  top: 0.5rem;
+}
+
+/* ── Side panel ──────────────────────────────────────────────────────────────── */
+.cg-sidebar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  min-width: 0;
+  height: 100dvh;
+  flex-direction: column;
+  border-inline-end: 1px solid var(--ui-border);
+  background: var(--ui-surface);
+  overflow-x: clip;
+  overflow-y: auto;
+}
+
+.cg-sidebar:focus {
+  outline: none;
+}
+
+.cg-sidebar-head {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(0.5rem * var(--cg-density, 1));
+  padding: calc(0.75rem * var(--cg-density, 1)) calc(0.75rem * var(--cg-density, 1)) calc(0.75rem * var(--cg-density, 1)) calc(1.25rem * var(--cg-density, 1));
+}
+
+.cg-brand,
+.cg-topbar-brand {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cg-topbar-brand {
+  display: none;
+}
+
+.cg-icon-button {
+  display: inline-flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-muted);
+  background: transparent;
+  font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cg-icon-button:hover {
+  color: var(--ui-text);
+  border-color: var(--ui-border);
+}
+
+.cg-icon-button:focus-visible,
+.cg-link:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+.cg-drawer-close,
+.cg-menu-button,
+.cg-scrim {
+  display: none;
+}
+
+.cg-nav {
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.25rem * var(--cg-density, 1));
+  padding: 0 calc(0.75rem * var(--cg-density, 1)) calc(1rem * var(--cg-density, 1));
+}
+
+.cg-link {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+  padding: calc(0.5rem * var(--cg-density, 1)) calc(0.75rem * var(--cg-density, 1));
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.cg-link:hover {
+  color: var(--ui-text);
+  background: color-mix(in srgb, var(--ui-border) 45%, var(--ui-surface));
+}
+
+.cg-link[aria-current="page"] {
+  color: var(--ui-text);
+  background: color-mix(in srgb, var(--ui-border) 45%, var(--ui-surface));
+}
+
+.cg-link-icon {
+  display: inline-flex;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: 0 0 1.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ui-radius-sm);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ui-muted);
+  background: color-mix(in srgb, var(--ui-border) 55%, transparent);
+}
+
+.cg-link[aria-current="page"] .cg-link-icon {
+  color: var(--ui-on-accent);
+  background: var(--ui-accent);
+}
+
+.cg-link-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Top bar and page ────────────────────────────────────────────────────────── */
+.cg-page {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.cg-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(0.75rem * var(--cg-density, 1));
+  padding: calc(0.75rem * var(--cg-density, 1)) calc(1.5rem * var(--cg-density, 1));
+  border-bottom: 1px solid var(--ui-border);
+  background: var(--ui-surface);
+}
+
+.cg-toolbar {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(0.75rem * var(--cg-density, 1));
+}
+
+.cg-main {
+  width: 100%;
+  max-width: 76rem;
+  min-width: 0;
+  margin-inline: auto;
+  padding: calc(1.5rem * var(--cg-density, 1)) 1.5rem calc(2.5rem * var(--cg-density, 1));
+}
+
+.cg-main:focus {
+  outline: none;
+}
+
+/* ── Rail: the panel collapsed, desktop only ─────────────────────────────────── */
+@media (min-width: 768px) {
+  .cg-shell[data-collapsed="true"] .cg-sidebar-head {
+    flex-direction: column;
+    justify-content: center;
+    padding-inline: 0.5rem;
+  }
+
+  .cg-shell[data-collapsed="true"] .cg-brand {
+    display: none;
+  }
+
+  .cg-shell[data-collapsed="true"] .cg-nav {
+    padding-inline: 0.5rem;
+  }
+
+  .cg-shell[data-collapsed="true"] .cg-link {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  /* The label leaves the layout but not the accessibility tree: the link keeps its name. */
+  .cg-shell[data-collapsed="true"] .cg-link-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .cg-shell[data-collapsed="true"] .cg-link[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    inset-block: 0.35rem;
+    inset-inline-start: -0.5rem;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--ui-accent);
+  }
+
+  /* The tooltip: fixed with top left to its static position, so the sidebar's scrolling does not clip it. */
+  .cg-shell[data-collapsed="true"] .cg-link:is(:hover, :focus-visible)::after {
+    content: attr(data-tip);
+    position: fixed;
+    inset-inline-start: 4.5rem;
+    z-index: 70;
+    max-width: 16rem;
+    padding: 0.35rem 0.6rem;
+    border-radius: var(--ui-radius-sm);
+    color: var(--ui-background);
+    background: var(--ui-text);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+}
+
+/* ── Phone: a top bar, and the panel as a drawer ─────────────────────────────── */
+@media (max-width: 767.98px) {
+  .cg-shell,
+  .cg-shell[data-collapsed="true"] {
+    --cg-sidebar-width: 0px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cg-sidebar {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 50;
+    width: min(300px, 100vw - 56px);
+    height: 100dvh;
+    border-inline-end: 1px solid var(--ui-border);
+    box-shadow: var(--ui-shadow);
+    transform: translateX(-100%);
+    visibility: hidden;
+  }
+
+  [dir="rtl"] .cg-sidebar {
+    transform: translateX(100%);
+  }
+
+  .cg-shell[data-open="true"] .cg-sidebar {
+    transform: none;
+    visibility: visible;
+  }
+
+  .cg-shell[data-motion="subtle"] .cg-sidebar,
+  .cg-shell[data-motion="full"] .cg-sidebar {
+    transition:
+      transform 0.2s ease,
+      visibility 0s linear 0.2s;
+  }
+
+  .cg-shell[data-motion="subtle"][data-open="true"] .cg-sidebar,
+  .cg-shell[data-motion="full"][data-open="true"] .cg-sidebar {
+    transition: transform 0.2s ease;
+  }
+
+  .cg-collapse-toggle {
+    display: none;
+  }
+
+  .cg-drawer-close,
+  .cg-menu-button {
+    display: inline-flex;
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .cg-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    display: block;
+    border: 0;
+    background: rgb(0 0 0 / 45%);
+  }
+
+  .cg-link {
+    min-height: 2.75rem;
+  }
+
+  .cg-link-label {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .cg-topbar {
+    justify-content: flex-start;
+    padding: calc(0.5rem * var(--cg-density, 1)) 1rem;
+  }
+
+  .cg-topbar-brand {
+    display: block;
+    flex: 1 1 0;
+  }
+
+  .cg-toolbar {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+
+  .cg-main {
+    padding-inline: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cg-shell,
+  .cg-shell * {
+    transition-duration: 0.01ms !important;
+  }
+}

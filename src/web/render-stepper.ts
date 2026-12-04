@@ -10,7 +10,7 @@ import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
 import type { Check } from "../http/spec";
 import { repoAsset } from "../shared/assets";
 import { kebab } from "../shared/naming";
-import { displayField, editMethod, fieldLabel, kind, label } from "./render-pages";
+import { displayField, editMethod, fieldLabel, kind, label, titleOf } from "./render-pages";
 import { sampleBody, sampleValue } from "./samples";
 
 type Value = string | number | boolean;
@@ -110,6 +110,7 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
       `    PATH = ${py(p)}`,
       ``,
       `    class Locators:`,
+      `        NAV_LINK = ${locator({ role: "link", name: titleOf(r), css: testid(`nav-${p}`), description: `the ${p} link in the main navigation` })}`,
       `        NEW = ${locator({ role: "button", name: "New", css: testid(`${p}-new`), description: `the New button of the ${p} list` })}`,
     );
     if (filters.length) {

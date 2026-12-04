@@ -207,17 +207,21 @@ test("main.tsx: the kit's shell, provider, mode control and page transition, wit
   const model = load("blog");
   const text = file(renderWeb(model, "blog"), "src/web/main.tsx");
   for (const part of [
-    "data-testid={`nav-${r.path}`}",
+    "testId: `nav-${r.path}`",
     "RESOURCES.filter((r) => r.list).map(",
-    "to={homeUrl(r)}",
-    "className={navLinkClass}",
-    "<Link",
+    "href: homeUrl(r)",
+    "LinkComponent={Link}",
+    `layout={LAYOUT}`,
+    "nav={{ items: RESOURCES.filter((r) => r.list).map(",
+    "current: r.path === current",
+    "label: r.title",
     "toolbar={<ModeControl />}",
     "<UiProvider>",
     "<Shell",
     "<PageTransition transitionKey={pathname}>",
     `brand="blog"`,
-    `import { ModeControl, navLinkClass, PageTransition, Shell, UiProvider } from "./ui/index.tsx";`,
+    `import { ModeControl, PageTransition, Shell, UiProvider } from "./ui/index.tsx";`,
+    `import { LAYOUT } from "./ui/theme.ts";`,
   ]) {
     assert.ok(text.includes(part), `${part} in:\n${text}`);
   }
@@ -265,7 +269,7 @@ test("navigation: a resource without a list page gets no nav link, in main.tsx a
   authors.operations = authors.operations.filter((o) => o !== "list");
   assert.deepEqual(validateApiSpec(spec), []);
   const files = renderWeb(buildApiModel(spec), "blog");
-  assert.ok(file(files, "src/web/main.tsx").includes("navigation={RESOURCES.filter((r) => r.list).map("));
+  assert.ok(file(files, "src/web/main.tsx").includes("nav={{ items: RESOURCES.filter((r) => r.list).map("));
   const t = file(files, "test/ui-components.test.ts");
   assert.ok(t.includes(`{ path: "posts", label: "Posts", href: "/ui/posts" }`), t);
   assert.ok(!t.includes(`path: "authors"`), t);

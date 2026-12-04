@@ -5,7 +5,7 @@
 // (API_SPEC_JSON_SCHEMA, HOOK_NAMES), so this file needs nothing from spec.ts at run time and the import graph stays
 // acyclic. house-schema.test.ts holds every shipped spec to it with ajv.
 import { BUSINESS_JSON_SCHEMA } from "./business";
-import { KIT_IDS, MOTION_LEVELS, THEME_IDS } from "./ui-options";
+import { KIT_IDS, LAYOUT_IDS, MOTION_LEVELS, THEME_IDS } from "./ui-options";
 import { CHECK_NAME, MAX_CHECK_STEPS, STEP_KEYS } from "./validate-checks";
 import { ACTION_NAME } from "./validate-hooks";
 
@@ -67,7 +67,7 @@ export function houseSpecJsonSchema(apiSchema: object, hookNames: readonly strin
   top.ui = {
     type: "object",
     additionalProperties: false,
-    properties: { kit: { enum: [...KIT_IDS] }, theme: { enum: [...THEME_IDS] }, motion: { enum: [...MOTION_LEVELS] } },
+    properties: { kit: { enum: [...KIT_IDS] }, theme: { enum: [...THEME_IDS] }, motion: { enum: [...MOTION_LEVELS] }, layout: { enum: [...LAYOUT_IDS] } },
   };
   return schema;
 }

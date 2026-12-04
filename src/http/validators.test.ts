@@ -60,7 +60,7 @@ const MIXED_TODAY = [
   "checks[0]: name must match ^[a-z][a-z0-9_]{0,40}$",
   "checks[0]: description must be a non-empty string.",
   "checks[0]: steps must be an array of 1 to 50 steps.",
-  "ui.colour is not a ui option (kit, theme, motion).",
+  "ui.colour is not a ui option (kit, theme, motion, layout).",
   "ui.kit must be one of panel-frame-ui, shadcn, mui.",
   "ui.theme must be one of default, dark-compact, ocean, paper, terminal.",
   "ui.motion must be one of none, subtle, full.",

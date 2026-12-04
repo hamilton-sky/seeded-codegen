@@ -31,7 +31,7 @@
 
 /* Every spacing utility (p-4, gap-3, ...) is a multiple of --spacing: the theme's density scales them all. */
 :root {
-  --spacing: calc(0.25rem * var(--ui-density));
+  --spacing: calc(0.25rem * var(--cg-density));
 }
 
 @layer base {

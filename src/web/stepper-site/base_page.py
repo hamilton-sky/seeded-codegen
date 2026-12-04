@@ -163,6 +163,30 @@ class BasePage(SharedBasePage):
             return False
         return await self._eval(f"document.querySelector({_js_str(css)}).value") == value
 
+    #: The phone's menu button (shown below 768px only); it opens the navigation drawer.
+    MENU_BUTTON = Locator(
+        role="button", name="Open menu",
+        css="[data-testid='nav-menu-button']",
+        description="menu button that opens the navigation drawer on a phone",
+    )
+
+    async def menu_button_visible(self) -> bool:
+        """Whether the phone's menu button is on screen: the navigation is then behind it."""
+        return bool(await self._eval(
+            "(() => { const b = document.querySelector(\"[data-testid='nav-menu-button']\"); if (b === null) return false; "
+            "const r = b.getBoundingClientRect(); const s = getComputedStyle(b); "
+            "return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; })()"))
+
+    async def open_menu(self) -> bool:
+        """Opens the phone's navigation drawer and waits until the button reports it open (aria-expanded)."""
+        if not await self._interact(self.MENU_BUTTON, "click"):
+            return False
+
+        async def expanded():
+            return await self._eval(
+                "document.querySelector(\"[data-testid='nav-menu-button']\")?.getAttribute('aria-expanded') === 'true'")
+        return bool(await self._until(expanded))
+
     async def alert_text(self) -> str | None:
         """The page's error Alert (`<p>-alert`), or None when none is shown."""
         return await self._text(f"[data-testid='{self.PATH}-alert']")
@@ -248,6 +272,15 @@ class ListPage(BasePage):
         if not await self._goto(self._url(query=f"?page={page}" if page > 1 else "")):
             return False
         return await self.wait_until_shown()
+
+    async def click_nav_link(self) -> bool:
+        """Clicks this resource's link in the main navigation (on a phone, with the drawer open) and waits for its URL."""
+        if not await self._interact(self.Locators.NAV_LINK, "click"):
+            return False
+
+        async def arrived():
+            return self._ui_path()[:1] == [self.PATH]
+        return bool(await self._until(arrived))
 
     async def wait_until_shown(self) -> bool:
         """Waits until the table or the empty state is shown and nothing is loading."""

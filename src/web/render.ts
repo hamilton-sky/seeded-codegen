@@ -144,7 +144,8 @@ import { createQueryClient } from "./runtime/cache.ts";
 import { homeUrl } from "./runtime/config.ts";
 import { Link, useLocation } from "./runtime/navigation.tsx";
 import { Pages, useCurrentPath } from "./runtime/pages.tsx";
-import { ${auth ? "Button, InlineForm, " : ""}ModeControl, navLinkClass, PageTransition, ${auth ? "SelectField, " : ""}Shell, ${auth ? "TextField, " : ""}UiProvider } from "./ui/index.tsx";
+import { ${auth ? "Button, InlineForm, " : ""}ModeControl, PageTransition, ${auth ? "SelectField, " : ""}Shell, ${auth ? "TextField, " : ""}UiProvider } from "./ui/index.tsx";
+import { LAYOUT } from "./ui/theme.ts";
 ${auth ? signInTsx(roles) : ""}
 function App() {
   const current = useCurrentPath(RESOURCES);
@@ -152,11 +153,9 @@ function App() {
   return (
     <Shell
       brand=${q(name)}
-      navigation={RESOURCES.filter((r) => r.list).map((r) => (
-        <Link aria-current={r.path === current ? "page" : undefined} className={navLinkClass} data-testid={\`nav-\${r.path}\`} key={r.path} to={homeUrl(r)}>
-          {r.title}
-        </Link>
-      ))}
+      layout={LAYOUT}
+      LinkComponent={Link}
+      nav={{ items: RESOURCES.filter((r) => r.list).map((r) => ({ current: r.path === current, href: homeUrl(r), label: r.title, testId: \`nav-\${r.path}\` })) }}
       toolbar={${auth ? "<>\n          <SignIn />\n          <ModeControl />\n        </>" : "<ModeControl />"}}
     >
       <PageTransition transitionKey={pathname}>
@@ -235,7 +234,8 @@ export const UI_COMPONENTS: Case[] = [
       createElement(ui.UiProvider, {
         children: createElement(ui.Shell, {
           brand: ${q(name)},
-          navigation: RESOURCES.map((r) => createElement("a", { className: ui.navLinkClass, "data-testid": \`nav-\${r.path}\`, href: r.href, key: r.path }, r.label)),
+          layout: "sidebar",
+          nav: { items: RESOURCES.map((r, i) => ({ current: i === 0, href: r.href, label: r.label, testId: \`nav-\${r.path}\` })) },
           toolbar: createElement(ui.ModeControl),
           children: createElement(ui.PageTransition, { transitionKey: "/ui/", children: createElement("p", null, "the pages") }),
         }),
@@ -243,6 +243,13 @@ export const UI_COMPONENTS: Case[] = [
     expect: [
       text(${q(name)}),
       ...RESOURCES.flatMap((r) => [tag("a", \`data-testid="nav-\${r.path}"\`, \`href="\${r.href}"\`), text(r.label)]),
+      // The kit draws the navigation: one Main landmark, the current page marked, the menu button and the collapse
+      // toggle with their aria state, and the page in a <main>.
+      tag("nav", 'aria-label="Main"'),
+      tag("a", \`data-testid="nav-\${RESOURCES[0]!.path}"\`, 'aria-current="page"'),
+      tag("button", 'data-testid="nav-menu-button"', "aria-expanded", "aria-controls"),
+      tag("button", 'data-testid="nav-collapse-toggle"', "aria-expanded", "aria-controls"),
+      /<main\\b/,
       tag("div", 'data-testid="theme"'),
       /aria-label="Theme"|>\\s*Theme\\s*</,
       "<p>the pages</p>",
@@ -270,7 +277,7 @@ export const UI_COMPONENTS: Case[] = [
         rowKey: (row: { id: string }) => row.id,
         empty: "No records yet",
       }),
-    expect: ['data-testid="teams-table"', "<table", /<caption\\b[^>]*>Teams<\\/caption>/, /<thead\\b/, /<th\\b[^>]*>(<[^>]+>)*Name/, /<tbody\\b/, '<a href="/ui/teams/t1">Rovers</a>'],
+    expect: ['data-testid="teams-table"', "<table", /<caption\\b[^>]*>Teams<\\/caption>/, /<thead\\b/, /<th\\b[^>]*>(<[^>]+>)*Name/, /<tbody\\b/, '<a href="/ui/teams/t1">Rovers</a>', tag("div", 'role="region"', 'aria-label="Teams"', 'tabindex="0"')],
   },
   {
     name: "Badge",
@@ -378,6 +385,27 @@ test(${q(`${options.kit}: the kit is "${options.kit}" and exports every contract
   assert.equal(ui.kit.name, ${q(options.kit)});
   for (const k of ["UiProvider", "Shell", "ModeControl", "PageTransition", "PageHeader", "Button", "Table", "Badge", "Skeleton", "EmptyState", "Alert", "FilterBar", "Pagination", "Form", "InlineForm", "TextField", "TextArea", "Checkbox", "SelectField", "DescriptionList", "ConfirmDialog"])
     assert.equal(typeof ui[k], "function", k);
+});
+
+test(${q(`${options.kit}: the Shell has exactly one Main landmark, links that keep their names, and the phone drawer's menu button`)}, () => {
+  const html = renderToStaticMarkup(
+    createElement(ui.UiProvider, {
+      children: createElement(ui.Shell, {
+        brand: ${q(name)},
+        layout: "sidebar",
+        nav: { items: RESOURCES.map((r, i) => ({ current: i === 0, href: r.href, label: r.label, testId: \`nav-\${r.path}\` })) },
+        toolbar: null,
+        children: createElement("p", null, "page"),
+      }),
+    }),
+  );
+  assert.equal(html.match(/<nav\\b[^>]*aria-label="Main"/g)?.length, 1, html);
+  assert.equal(html.match(/<nav\\b/g)?.length, 1, "no other <nav> in the shell");
+  assert.equal(html.match(/<a\\b[^>]*aria-current="page"/g)?.length, 1, "one current link");
+  assert.equal(html.match(/data-testid="nav-menu-button"/g)?.length, 1, "one menu button");
+  // A link's accessible name is its label in every state: the label is text inside the link, never display:none inline.
+  for (const r of RESOURCES) assert.match(html, new RegExp(\`<a\\\\b[^>]*data-testid="nav-\${r.path}"[^>]*>(?:(?!</a>).)*\${r.label}\`), r.path);
+  assert.ok(!/<a\\b[^>]*style="[^"]*display:\\s*none/.test(html), "no link is hidden inline");
 });
 
 test("the built index.html applies the stored light/dark choice inline, before paint", () => {
