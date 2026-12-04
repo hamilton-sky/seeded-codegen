@@ -70,9 +70,10 @@ export function FieldValue({
         ))}
       </span>
     );
+    // Chips wrap as boxes and escape a line clamp, so a table cell shows the tags as plain words (same text).
     return clamp ? (
       <span className="ui-clamp-2" title={tags.join(", ")}>
-        {chips}
+        {tags.join(" ")}
       </span>
     ) : (
       chips
