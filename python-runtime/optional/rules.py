@@ -36,6 +36,11 @@ def fill(message: str, *, max: object = None, total: object = None, previous: ob
     return re.sub(r"\{(max|total|previous|next)\}", lambda m: "" if values[m.group(1)] is None else text(values[m.group(1)]), message)
 
 
+def _own_workspace(table: sa.Table, values: Any) -> list[Condition]:
+    """In an app with workspaces, a rule looks only at the rows of the row's own workspace; elsewhere, at every row."""
+    return [table.c["workspace_id"] == values["workspace_id"]] if "workspace_id" in table.c else []
+
+
 def _matches(conn: sa.Connection, table: sa.Table, row_id: object, where: Condition | None) -> bool:
     """Whether row ``row_id`` matches ``where``: a rule with a condition applies only to the rows that match it."""
     if where is None:
@@ -58,7 +63,7 @@ def overlap_found(
     if begin is None or finish is None or not _matches(conn, table, values["id"], where):
         return False
     c = table.c
-    conds = [c["id"] != values["id"], *(c[name] == values[name] for name in per), c[start] < finish, c[end] > begin]
+    conds = [c["id"] != values["id"], *_own_workspace(table, values), *(c[name] == values[name] for name in per), c[start] < finish, c[end] > begin]
     if where is not None:
         conds.append(where)
     return conn.execute(sa.select(c["id"]).where(*conds).limit(1)).first() is not None
@@ -111,7 +116,7 @@ def capacity_break(
         return Break(top, own) if own is not None and own > top else None
     c = table.c
     total_expr: sa.ColumnElement[Any] = sa.func.coalesce(sa.func.sum(c[field]), 0) if mode == "sum" and field else sa.func.count()
-    conds = [c[per] == values[per]]
+    conds = [c[per] == values[per], *_own_workspace(table, values)]
     if where is not None:
         conds.append(where)
     total = conn.execute(sa.select(total_expr).where(*conds)).scalar_one()
@@ -137,7 +142,7 @@ def monotonic_break(
     if value is None or order is None:
         return None
     c = table.c
-    scope = [c["id"] != values["id"], c[field].is_not(None), *(c[name] == values[name] for name in per)]
+    scope = [c["id"] != values["id"], c[field].is_not(None), *_own_workspace(table, values), *(c[name] == values[name] for name in per)]
     before = conn.execute(
         sa.select(c[field])
         .where(*scope, c[by] <= order, c[field] >= value if strict else c[field] > value)

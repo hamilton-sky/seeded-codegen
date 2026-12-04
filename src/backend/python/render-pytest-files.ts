@@ -1,10 +1,11 @@
 // The Python app's tests of attachments and CSV: the counterpart of src/backend/render-tests-files.ts, test for test,
 // the title of each its docstring, so the gate proves both backends keep one contract. The Python backend has no auth, so
 // the tests of the rules a user must pass (401 and 403) are the TypeScript app's alone.
-import type { ApiModel, ModelResource } from "../../model/api-model";
+import { hasWorkspaces, type ApiModel, type ModelResource } from "../../model/api-model";
 import {
   appAccept,
   appMaxBytes,
+  csvRuleOf,
   csvBlankField,
   csvColumnsOf,
   csvFilterOf,
@@ -13,12 +14,18 @@ import {
   SAMPLE_FILES,
   sampleTypeOf,
   typeFieldRefuses,
+  uploadRule,
   usesFiles,
+  userFor,
 } from "../../model/files";
 import { moduleName, pyStr, tableVar } from "./names";
 import type { pyTest as PyTest } from "./render-pytest-rules";
 
 const tableRef = (r: ModelResource): string => `${moduleName(r)}_table.${tableVar(r)}`;
+
+/** A sample type no field of the app takes (an upload of it is refused whatever the field), or undefined. */
+const typeNobodyTakes = (model: ApiModel): string | undefined =>
+  ["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "text/plain", "text/csv"].find((t) => !appAccept(model).some((a) => a === t || (a.endsWith("/*") && t.startsWith(a.slice(0, -1)))));
 
 /** The sample files a model's tests upload, as the table the helpers read. */
 function sampleTable(model: ApiModel): string[] {
@@ -27,6 +34,8 @@ function sampleTable(model: ApiModel): string[] {
   for (const t of appAccept(model)) if (t in SAMPLE_FILES) types.add(t);
   types.add("image/png");
   types.add("text/plain");
+  const nobody = typeNobodyTakes(model);
+  if (nobody) types.add(nobody);
   return [...types]
     .filter((t) => t in SAMPLE_FILES)
     .sort()
@@ -53,6 +62,7 @@ export function filesSetup(model: ApiModel): string[] {
 /** The helpers the file and CSV tests share, after the CRUD helpers. */
 export function filesHelpersPy(model: ApiModel): string[] {
   const out: string[] = [];
+  const W = hasWorkspaces(model);
   if (usesFiles(model)) {
     out.push(
       ``,
@@ -63,9 +73,21 @@ export function filesHelpersPy(model: ApiModel): string[] {
       `}`,
       ``,
       ``,
-      `def upload(client: TestClient, data: bytes, name: str, content_type: str) -> Reply:`,
-      `    """POSTs \`data\` to /files as multipart form data under \`file\`."""`,
-      `    r = client.post("/files", files={"file": (name, data, content_type)})`,
+      ...(W
+        ? [
+            `#: Who uploads and downloads: the user the app's upload rule lets in (a file is its workspace's).`,
+            `FILE_USER: dict[str, str] = ${JSON.stringify(userFor(model, uploadRule(model)))}`,
+            ``,
+            ``,
+            `def upload(client: TestClient, data: bytes, name: str, content_type: str, user: dict[str, str] | None = None) -> Reply:`,
+            `    """POSTs \`data\` to /files as multipart form data under \`file\`, as \`user\` (the file user by default)."""`,
+            `    r = client.post("/files", files={"file": (name, data, content_type)}, headers=headers_of(client, FILE_USER if user is None else user))`,
+          ]
+        : [
+            `def upload(client: TestClient, data: bytes, name: str, content_type: str) -> Reply:`,
+            `    """POSTs \`data\` to /files as multipart form data under \`file\`."""`,
+            `    r = client.post("/files", files={"file": (name, data, content_type)})`,
+          ]),
       `    return Reply(r.status_code, r.json() if r.content else None)`,
       ``,
       ``,
@@ -93,9 +115,17 @@ export function filesHelpersPy(model: ApiModel): string[] {
       `    return "".join(",".join(cell(c) for c in row) + "\\r\\n" for row in rows)`,
       ``,
       ``,
-      `def send_csv(client: TestClient, path: str, text: str, content_type: str = "text/csv") -> Reply:`,
-      `    """Sends a CSV text as \`content_type\` and answers its status and JSON body."""`,
-      `    r = client.post(path, content=text.encode(), headers={"content-type": content_type})`,
+      ...(W
+        ? [
+            `def send_csv(client: TestClient, path: str, text: str, content_type: str = "text/csv", user: dict[str, str] | None = None) -> Reply:`,
+            `    """Sends a CSV text as \`content_type\`, as \`user\`, and answers its status and JSON body."""`,
+            `    r = client.post(path, content=text.encode(), headers={**headers_of(client, user or {}), "content-type": content_type})`,
+          ]
+        : [
+            `def send_csv(client: TestClient, path: str, text: str, content_type: str = "text/csv") -> Reply:`,
+            `    """Sends a CSV text as \`content_type\` and answers its status and JSON body."""`,
+            `    r = client.post(path, content=text.encode(), headers={"content-type": content_type})`,
+          ]),
       `    return Reply(r.status_code, r.json() if r.content else None)`,
     );
   }
@@ -111,6 +141,9 @@ const PNG = `SAMPLE_FILES["image/png"][1]`;
 
 function appFilesTests(model: ApiModel, used: Set<string>, pyTest: typeof PyTest): string[] {
   if (!usesFiles(model)) return [];
+  const W = hasWorkspaces(model);
+  /** With workspaces a request names who asks (the upload's workspace is the one that may read it). */
+  const DL = W ? ", headers=headers_of(client, FILE_USER)" : "";
   const max = appMaxBytes(model);
   const out: string[] = [
     ...pyTest("files: POST /files answers 201 with the id, name, size and type, and GET /files/:id gives the bytes back", ["client"], [
@@ -121,31 +154,31 @@ function appFilesTests(model: ApiModel, used: Set<string>, pyTest: typeof PyTest
       `assert r.body["name"] == "lunch.png"`,
       `assert r.body["size"] == len(data)`,
       `assert r.body["contentType"] == "image/png"`,
-      `got = client.get("/files/" + r.body["id"])`,
+      `got = client.get("/files/" + r.body["id"]${DL})`,
       `assert got.status_code == 200`,
       `assert got.headers["content-type"] == "image/png"`,
       `assert got.content == data`,
     ], used),
     ...pyTest("files: GET /files/:id names the file in Content-Disposition and is not sniffed", ["client"], [
       `r = upload(client, ${PNG}, "my lunch ü.png", "image/png")`,
-      `got = client.get("/files/" + r.body["id"])`,
+      `got = client.get("/files/" + r.body["id"]${DL})`,
       `disposition = got.headers.get("content-disposition", "")`,
       `assert disposition.startswith('inline; filename="')`,
       `assert "my%20lunch%20%C3%BC.png" in disposition, disposition`,
       `assert got.headers.get("x-content-type-options") == "nosniff"`,
-      `info = client.get("/files/" + r.body["id"] + "/info")`,
+      `info = client.get("/files/" + r.body["id"] + "/info"${DL})`,
       `assert info.json() == {"id": r.body["id"], "name": "my lunch ü.png", "size": len(${PNG}), "contentType": "image/png"}`,
     ], used),
     ...pyTest("files: an unknown file id is 404", ["client"], [
-      `assert client.get("/files/missing").status_code == 404`,
-      `assert client.get("/files/00000000-0000-4000-8000-000000000000").status_code == 404`,
-      `assert client.get("/files/..%2F..%2Fpackage.json").status_code == 404`,
+      `assert client.get("/files/missing"${DL}).status_code == 404`,
+      `assert client.get("/files/00000000-0000-4000-8000-000000000000"${DL}).status_code == 404`,
+      `assert client.get("/files/..%2F..%2Fpackage.json"${DL}).status_code == 404`,
     ], used),
     ...pyTest("files: an upload with no file part is 400", ["client"], [
-      `r = client.post("/files", files={"other": (None, "x")})`,
+      `r = client.post("/files", files={"other": (None, "x")}${DL})`,
       `assert r.status_code == 400`,
       `assert isinstance(r.json().get("error"), str)`,
-      `plain = client.post("/files", content=b"x", headers={"content-type": "text/plain"})`,
+      `plain = client.post("/files", content=b"x", headers={${W ? "**headers_of(client, FILE_USER), " : ""}"content-type": "text/plain"})`,
       `assert plain.status_code == 400`,
     ], used),
     ...pyTest("files: a file whose bytes are not what its type says is 400", ["client"], [
@@ -160,9 +193,7 @@ function appFilesTests(model: ApiModel, used: Set<string>, pyTest: typeof PyTest
       `assert isinstance(r.body["error"], str)`,
     ], used),
   ];
-  const nobody = ["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "text/plain", "text/csv"].find(
-    (t) => !appAccept(model).some((a) => a === t || (a.endsWith("/*") && t.startsWith(a.slice(0, -1)))),
-  );
+  const nobody = typeNobodyTakes(model);
   if (nobody)
     out.push(
       ...pyTest(`files: a file of a type no field takes is 400`, ["client"], [
@@ -176,6 +207,7 @@ function appFilesTests(model: ApiModel, used: Set<string>, pyTest: typeof PyTest
 
 /** The tests of one resource's file fields. */
 function fieldFileTests(r: ModelResource, model: ApiModel, used: Set<string>, pyTest: typeof PyTest): string[] {
+  const DL = hasWorkspaces(model) ? ", headers=headers_of(client, FILE_USER)" : "";
   const T = r.name;
   const m = moduleName(r);
   const P = pyStr(`/${r.path}`);
@@ -188,7 +220,7 @@ function fieldFileTests(r: ModelResource, model: ApiModel, used: Set<string>, py
         `b${k} = sample_file(client, ${pyStr(sampleTypeOf(f))})`,
         `row = post(client, ${P}, b)`,
         `assert row${k} == b${k}`,
-        `assert client.get("/files/" + row${k}).status_code == 200`,
+        `assert client.get("/files/" + row${k}${DL}).status_code == 200`,
       ], used),
     );
     const wrong = typeFieldRefuses(f, model);
@@ -223,6 +255,9 @@ function fieldFileTests(r: ModelResource, model: ApiModel, used: Set<string>, py
 /** The tests of one resource's CSV export and import. */
 function csvTests(r: ModelResource, model: ApiModel, used: Set<string>, pyTest: typeof PyTest): string[] {
   if (!r.csv) return [];
+  const W = hasWorkspaces(model);
+  const CSV_EXPORT = W ? `, headers=headers_of(client, ${JSON.stringify(userFor(model, csvRuleOf(r, "export")))})` : "";
+  const CSV_IMPORT = W ? `, user=${JSON.stringify(userFor(model, csvRuleOf(r, "import")))}` : "";
   const T = r.name;
   const m = moduleName(r);
   const path = `/${r.path}`;
@@ -232,7 +267,7 @@ function csvTests(r: ModelResource, model: ApiModel, used: Set<string>, pyTest: 
     out.push(
       ...pyTest(`${T}: GET ${path}.csv is a CSV with a header line and a line per row`, ["client"], [
         `row = make_${m}(client)`,
-        `r = client.get(${pyStr(`${path}.csv`)})`,
+        `r = client.get(${pyStr(`${path}.csv`)}${CSV_EXPORT})`,
         `assert r.status_code == 200, r.text`,
         `assert r.headers["content-type"].startswith("text/csv")`,
         `assert r.headers["content-disposition"] == ${pyStr(`attachment; filename="${r.path}.csv"`)}`,
@@ -246,8 +281,8 @@ function csvTests(r: ModelResource, model: ApiModel, used: Set<string>, pyTest: 
       out.push(
         ...pyTest(`${T}: the CSV takes the list's filters`, ["client"], [
           `make_${m}(client)`,
-          `everything = client.get(${pyStr(`${path}.csv`)}).text.strip().splitlines()`,
-          `none = client.get(${pyStr(`${path}.csv?${filter.name}=${encodeURIComponent(String(filter.value))}`)})`,
+          `everything = client.get(${pyStr(`${path}.csv`)}${CSV_EXPORT}).text.strip().splitlines()`,
+          `none = client.get(${pyStr(`${path}.csv?${filter.name}=${encodeURIComponent(String(filter.value))}`)}${CSV_EXPORT})`,
           `assert none.status_code == 200`,
           `assert len(none.text.strip().splitlines()) == 1, "only the header"`,
           `assert len(everything) >= 2`,
@@ -262,7 +297,7 @@ function csvTests(r: ModelResource, model: ApiModel, used: Set<string>, pyTest: 
     out.push(
       ...pyTest(`${T}: POST ${path}/import creates every line of a CSV`, ["client", "db"], [
         `text = csv_text(${header}, [input_${m}(client), input_${m}(client)])`,
-        `r = send_csv(client, ${importPath}, text)`,
+        `r = send_csv(client, ${importPath}, text${CSV_IMPORT})`,
         `assert r.status == 201, r.body`,
         `assert r.body == {"imported": 2}`,
         `with db.transaction() as conn:`,
@@ -273,7 +308,7 @@ function csvTests(r: ModelResource, model: ApiModel, used: Set<string>, pyTest: 
         `bad = input_${m}(client)`,
         ...(blank ? [`del bad[${pyStr(blank.name)}]`] : []),
         `text = csv_text(${header}, [good, bad])${blank ? "" : `[:-2] + ",extra\\r\\n"`}`,
-        `r = send_csv(client, ${importPath}, text)`,
+        `r = send_csv(client, ${importPath}, text${CSV_IMPORT})`,
         `assert r.status == 400, r.body`,
         `assert r.body["error"].startswith("Line 3"), r.body`,
         ...(blank ? [`assert r.body["field"] == ${pyStr(blank.name)}`] : []),
@@ -281,12 +316,12 @@ function csvTests(r: ModelResource, model: ApiModel, used: Set<string>, pyTest: 
         `    assert conn.execute(sa.select(${tableRef(r)})).all() == [], "nothing was imported"`,
       ], used),
       ...pyTest(`${T}: a CSV with a column nobody knows is 400 on line 1`, ["client"], [
-        `r = send_csv(client, ${importPath}, "no_such_column\\r\\nx\\r\\n")`,
+        `r = send_csv(client, ${importPath}, "no_such_column\\r\\nx\\r\\n"${CSV_IMPORT})`,
         `assert r.status == 400, r.body`,
         `assert r.body["error"].startswith("Line 1")`,
       ], used),
       ...pyTest(`${T}: an import that is not text/csv is 400`, ["client"], [
-        `r = send_csv(client, ${importPath}, ${pyStr(`${names.join(",")}\r\n`)}, "application/json")`,
+        `r = send_csv(client, ${importPath}, ${pyStr(`${names.join(",")}\r\n`)}, "application/json"${CSV_IMPORT})`,
         `assert r.status == 400, r.body`,
       ], used),
     );

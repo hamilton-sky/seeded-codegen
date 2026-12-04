@@ -6,6 +6,7 @@
 // (render-tests-workspaces.ts), which has the helpers that make a valid row.
 import { hasWorkspaces, type ApiModel } from "../model/api-model";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
+import { AUDIT_TITLES, SCOPE_TITLES, WORKSPACE_TITLES } from "../model/workspace-cases";
 import { kebab } from "./names";
 import { joinTable } from "./render-lists";
 
@@ -97,7 +98,7 @@ export function renderWorkspaceTests(model: ApiModel): string {
     `type Item = { id: string; name: string; role: string | null };`,
     `const mine = async (p: Person): Promise<{ active: string | null; items: Item[] }> => (await p.call("GET", "/api/workspaces")).body;`,
     ``,
-    `test("nobody signed in can neither list, create, switch nor add people", async () => {`,
+    `test(${q(WORKSPACE_TITLES.nobody)}, async () => {`,
     `  const app = await start();`,
     `  const nobody = { call: async (method: string, path: string, body?: unknown) => { const r = await fetch(app.base + path, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }); return r.status; } };`,
     `  assert.equal(await nobody.call("GET", "/api/workspaces"), 401);`,
@@ -107,7 +108,7 @@ export function renderWorkspaceTests(model: ApiModel): string {
     `  assert.equal(await nobody.call("POST", "/api/workspaces/members", { email: "a@b.test" }), 401);`,
     `});`,
     ``,
-    `test("a person creates a workspace, becomes its admin, and it is the one they have open", async () => {`,
+    `test(${q(WORKSPACE_TITLES.create)}, async () => {`,
     `  const app = await start();`,
     `  const ann = await signIn(app, "ann");`,
     `  assert.equal((await ann.call("POST", "/api/workspaces", { name: "   " })).status, 400);`,
@@ -125,7 +126,7 @@ export function renderWorkspaceTests(model: ApiModel): string {
     `  assert.deepEqual(members.body.map((m: { userId: string; role: string | null }) => [m.userId, m.role]), [["ann", "admin"]]);`,
     `});`,
     ``,
-    `test("switching opens a workspace the person is in, for that session only, and never one they are not in", async () => {`,
+    `test(${q(WORKSPACE_TITLES.switching)}, async () => {`,
     `  const app = await start();`,
     `  const ann = await signIn(app, "ann");`,
     `  const acme = (await ann.call("POST", "/api/workspaces", { name: "Acme" })).body;`,
@@ -147,7 +148,7 @@ export function renderWorkspaceTests(model: ApiModel): string {
     `  assert.equal((await mine(second)).active, acme.id);`,
     `});`,
     ``,
-    `test("an admin adds a person by the email of their account; nobody else can, and the role must be one the app has", async () => {`,
+    `test(${q(WORKSPACE_TITLES.members)}, async () => {`,
     `  const app = await start();`,
     `  const ann = await signIn(app, "ann");`,
     `  const acme = (await ann.call("POST", "/api/workspaces", { name: "Acme" })).body;`,
@@ -172,7 +173,7 @@ export function renderWorkspaceTests(model: ApiModel): string {
   if (password)
     out.push(
       ``,
-      `test("a person who signs up gets a workspace of their own, as its admin, already open", async () => {`,
+      `test(${q(WORKSPACE_TITLES.signUp)}, async () => {`,
       `  const app = await start();`,
       `  const up = await fetch(app.base + "/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json", origin: app.base }, body: JSON.stringify({ email: "pat@example.test", password: "correct horse battery", name: "Pat" }) });`,
       `  assert.equal(up.status, 200, await up.clone().text());`,
@@ -216,7 +217,7 @@ export function renderScopeGuardTest(model: ApiModel): string {
     `/** The statements of a file: its text cut at each ";" that ends one (a message with ";" inside a string is cut too, harmlessly). */`,
     `const statements = (text: string): string[] => text.split(";");`,
     ``,
-    `test("every query on a resource's rows goes through scoped(), in every router", () => {`,
+    `test(${q(SCOPE_TITLES.everyQuery)}, () => {`,
     `  for (const file of ROUTERS) {`,
     `    for (const s of statements(ownRows(file))) {`,
     `      if (/\\b(?:db|tx|q)\\s*\\.(?:update|delete)\\(|\\.from\\(|\\.\\$count\\(/.test(s)) assert.ok(s.includes("scoped(") || (s.includes("inWorkspace") && /const inWorkspace = scoped\\(/.test(server(file))), \`\${file}: a query that is not scoped:\\n\${s.trim()}\`);`,
@@ -225,7 +226,7 @@ export function renderScopeGuardTest(model: ApiModel): string {
     `  }`,
     `});`,
     ``,
-    `test("no router reads a row by id alone", () => {`,
+    `test(${q(SCOPE_TITLES.byId)}, () => {`,
     `  for (const file of ROUTERS) {`,
     `    const text = ownRows(file);`,
     `    assert.ok(!/\\.where\\(eq\\(/.test(text), \`\${file}: a .where(eq(...)) outside scoped()\`);`,
@@ -233,7 +234,7 @@ export function renderScopeGuardTest(model: ApiModel): string {
     `  }`,
     `});`,
     ``,
-    `test("the one query that is not in a workspace is the jobs' list of rows to move, and each row is worked on in its own", () => {`,
+    `test(${q(SCOPE_TITLES.jobs)}, () => {`,
     `  let jobs = "";`,
     `  try {`,
     `    jobs = server("jobs.ts");`,
@@ -265,7 +266,7 @@ export function renderAuditTests(model: ApiModel): string {
     `const NOT_READERS = ${JSON.stringify(auth.roles.filter((r) => !audit.readers.includes(r)))};`,
     `const row = (n: number) => ({ id: \`row-\${n}\`, name: \`Row \${n}\`, size: n${W ? `, workspaceId: ${q("test-workspace")}` : ""} });`,
     ``,
-    `test("an entry holds who, when, which row and what changed, and an update keeps only the changed fields", async () => {`,
+    `test(${q(AUDIT_TITLES.entry)}, async () => {`,
     `  const app = await start();`,
     `  const who = { id: "u1", role: ${auth.roles[0] ? q(auth.roles[0]) : "null"}, workspaceId: ${W ? q("test-workspace") : "null"} };`,
     `  await audit(app.db, who, { resource: ${q(resource)}, action: "create", before: null, after: row(1) });`,
@@ -293,7 +294,7 @@ export function renderAuditTests(model: ApiModel): string {
     `  assert.deepEqual(actorOf(null), { id: null, role: null, workspaceId: null });`,
     `});`,
     ``,
-    `test("an entry is written in the change's transaction: a change that is undone leaves none, one that commits keeps it", async () => {`,
+    `test(${q(AUDIT_TITLES.transaction)}, async () => {`,
     `  const app = await start();`,
     `  const who = { id: "u1", role: null, workspaceId: null };`,
     `  await assert.rejects(`,
@@ -311,7 +312,7 @@ export function renderAuditTests(model: ApiModel): string {
     `  assert.deepEqual((await app.db.select().from(log)).sort((a, b) => a.seq - b.seq).map((r) => r.action), ["create", "update"], "two entries of one change keep their order");`,
     `});`,
     ``,
-    `test("the database refuses to change or remove an entry, from any query", async () => {`,
+    `test(${q(AUDIT_TITLES.appendOnly)}, async () => {`,
     `  const app = await start();`,
     `  await audit(app.db, { id: "u1", role: null, workspaceId: null }, { resource: ${q(resource)}, action: "create", before: null, after: row(1) });`,
     `  await assert.rejects(app.db.$client.exec("UPDATE codegen_audit_log SET action = 'forged'"), /append-only/);`,
@@ -322,7 +323,7 @@ export function renderAuditTests(model: ApiModel): string {
     `  assert.equal(entry?.actorId, "u1");`,
     `});`,
     ``,
-    `test("the audit route has no way to change an entry, and only a reader may read the log", async () => {`,
+    `test(${q(AUDIT_TITLES.route)}, async () => {`,
     `  const app = await start();`,
     `  await audit(app.db, { id: "u1", role: null, workspaceId: ${W ? q("test-workspace") : "null"} }, { resource: ${q(resource)}, action: "create", before: null, after: row(1) });`,
     `  const reader = await signIn(app, "auditor", READER${W ? `, "test-workspace"` : ""});`,
@@ -345,7 +346,7 @@ export function renderAuditTests(model: ApiModel): string {
     `  assert.equal((await app.db.select().from(log)).length, 1, "reading the log wrote nothing");`,
     `});`,
     ``,
-    `test("the log can be filtered by resource, row, user and action, newest first", async () => {`,
+    `test(${q(AUDIT_TITLES.filters)}, async () => {`,
     `  const app = await start();`,
     `  const a = { id: "alice", role: null, workspaceId: ${W ? q("test-workspace") : "null"} };`,
     `  const b = { id: "bob", role: null, workspaceId: ${W ? q("test-workspace") : "null"} };`,
@@ -367,7 +368,7 @@ export function renderAuditTests(model: ApiModel): string {
   if (W)
     out.push(
       ``,
-      `test("a workspace's reader sees that workspace's entries only", async () => {`,
+      `test(${q(AUDIT_TITLES.workspace)}, async () => {`,
       `  const app = await start();`,
       `  await audit(app.db, { id: "u1", role: null, workspaceId: "test-workspace" }, { resource: ${q(resource)}, action: "create", before: null, after: row(1) });`,
       `  await audit(app.db, { id: "u2", role: null, workspaceId: "other-workspace" }, { resource: ${q(resource)}, action: "create", before: null, after: { ...row(2), workspaceId: "other-workspace" } });`,

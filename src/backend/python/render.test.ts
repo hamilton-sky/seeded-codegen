@@ -138,13 +138,15 @@ test("a resource whose module would end in _custom is refused: that suffix marks
 // ── Business rules: what the Python backend renders, and the refusal of the rest ─────────────────────────
 
 test("the Python backend renders every business rule; the fixtures use each", () => {
-  assert.deepEqual([...PYTHON_FEATURES].sort(), ["aggregates", "archive", "auth", "capacity", "computed", "jobs", "monotonic", "noOverlap", "number", "owner", "permissions", "readOnly", "stateMachine", "uniqueRules", "userFields", "webhooks", "whileParent"]);
+  assert.deepEqual([...PYTHON_FEATURES].sort(), ["aggregates", "archive", "audit", "auth", "capacity", "computed", "jobs", "monotonic", "noOverlap", "number", "owner", "permissions", "readOnly", "stateMachine", "uniqueRules", "userFields", "webhooks", "whileParent", "workspaces"]);
   const spec = JSON.parse(readFileSync(join(repo, "src/fixtures/python-rules.spec.json"), "utf8")) as ApiSpec;
   // The rules between rows (Phase 2) are used by the studio example: the two fixtures together use every feature.
   const studio = JSON.parse(readFileSync(join(repo, "examples/business/studio.spec.json"), "utf8")) as ApiSpec;
   const helpdesk = JSON.parse(readFileSync(join(repo, "examples/business/helpdesk.spec.json"), "utf8")) as ApiSpec;
   const tasks = JSON.parse(readFileSync(join(repo, "examples/business/tasks.spec.json"), "utf8")) as ApiSpec;
-  assert.deepEqual([...new Set([...businessFeatures(spec), ...businessFeatures(studio), ...businessFeatures(helpdesk), ...businessFeatures(tasks)])].sort(), [...PYTHON_FEATURES].sort());
+  // Workspaces and the audit log are used by the workspaces targets.
+  const spaces = JSON.parse(readFileSync(join(repo, "targets/workspaces/spec.json"), "utf8")) as ApiSpec;
+  assert.deepEqual([...new Set([...businessFeatures(spec), ...businessFeatures(studio), ...businessFeatures(helpdesk), ...businessFeatures(tasks), ...businessFeatures(spaces)])].sort(), [...PYTHON_FEATURES].sort());
   assert.deepEqual(businessFeatures(spec), ["aggregates", "computed", "readOnly", "stateMachine", "whileParent"]);
   const files = renderPythonBackend(load("src/fixtures/python-rules.spec.json"));
   for (const p of ["server/routers/board.py", "server/routers/card.py", "server/models/board.py", "server/tables/card.py"]) file(files, p);

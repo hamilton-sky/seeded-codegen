@@ -5,7 +5,7 @@
 // has them (python-backend spec.md § Decisions, "The UI keeps its TypeScript type sources"). The UI's own files are
 // renderUi's (src/web/render.ts).
 import { readFileSync } from "node:fs";
-import type { ApiModel } from "../../model/api-model";
+import { hasWorkspaces, type ApiModel } from "../../model/api-model";
 import { join } from "node:path";
 import { repoAsset } from "../../shared/assets";
 import type { WebHost } from "../../web/host";
@@ -82,6 +82,11 @@ export function pythonWebHost(app: PythonApp): WebHost {
         add(`src/db/${kebab(r.name)}-schema.ts`, renderDrizzle(r, model), "renderDrizzle");
       }
       add("src/db/columns.ts", readFileSync(join(BACKEND_RUNTIME_DIR, "columns.ts"), "utf8"), "backend-runtime/columns.ts");
+      // With workspaces each drizzle schema refers to the workspace table, which refers to the user and session tables.
+      if (hasWorkspaces(model)) {
+        add("src/db/auth-schema.ts", readFileSync(join(BACKEND_RUNTIME_DIR, "optional", "auth-schema.ts"), "utf8"), "backend-runtime/optional/auth-schema.ts");
+        add("src/db/workspace-schema.ts", readFileSync(join(BACKEND_RUNTIME_DIR, "optional", "workspace-schema.ts"), "utf8"), "backend-runtime/optional/workspace-schema.ts");
+      }
       // The zod schemas and the drizzle row types of the kinds beyond text, number and date import these two.
       if (usesRuntimeKinds(model)) {
         add("src/shared/kinds.ts", readFileSync(join(BACKEND_RUNTIME_DIR, "optional", "kinds.ts"), "utf8"), "backend-runtime/optional/kinds.ts");

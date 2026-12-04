@@ -14,7 +14,7 @@ tokens: 1400
 
 `auth.workspaces: true` makes the app multi-tenant. Every row of every resource belongs to one workspace; a person belongs to any number of workspaces with **a role in each**; a signed-in person has one workspace open and sees, changes and counts only that one's rows. A row of another workspace is not found (404), is not in lists, filters or aggregates, and cannot be named by a ref field (400). Every query goes through one helper, `scoped()`, and a generated test reads the routers and fails if one does not.
 
-Workspaces need real sign-in (`auth.providers`): they belong to people who signed in. The Python backend refuses the key.
+Workspaces need real sign-in (`auth.providers`): they belong to people who signed in. Both backends render it: the Python app has the same routes, tables, titles of generated tests and the same `scoped()` guard (`server/workspaces.py`, `tests/test_workspace_scope.py`).
 
 ## When to use
 

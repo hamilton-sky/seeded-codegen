@@ -7,7 +7,7 @@
 // the zod and drizzle files the pages import their schemas and row types from.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import type { ApiModel } from "../../model/api-model";
+import { hasWorkspaces, type ApiModel } from "../../model/api-model";
 import { type SpecFeature, specFeatures } from "../../model/features";
 import { HINTS_PATH, renderHints } from "../../migrate/hints";
 import type { MigrationPlan } from "../../migrate/types";
@@ -28,6 +28,7 @@ import { HEADER, renderPydantic } from "./render-pydantic";
 import { renderPyJobs, renderPyMain, renderPyWebhooks } from "./render-jobs";
 import { renderPyLoginTests, renderPyTestEnv } from "./render-login-pytest";
 import { renderPytest } from "./render-pytest";
+import { renderPyAuditTests, renderPyScopeGuardTest, renderPyWorkspaceTests } from "./render-pytest-workspaces";
 import { checkPythonNames, renderSqlAlchemy, renderTablesIndex } from "./render-sqlalchemy";
 import { PYTHON_HOST_REPLACES, pythonWebHost } from "./web-host";
 
@@ -36,7 +37,7 @@ import { PYTHON_HOST_REPLACES, pythonWebHost } from "./web-host";
  * refused before anything is rendered (the pipeline's validate, through capabilityErrors; renderPythonBackend throws
  * the same message for a caller that skips it), never rendered with that part silently left out.
  */
-export const PYTHON_FEATURES: ReadonlySet<string> = new Set(["aggregates", "auth", "computed", "jobs", "owner", "permissions", "readOnly", "stateMachine", "webhooks", "whileParent", "uniqueRules", "noOverlap", "number", "archive", "capacity", "monotonic", "userFields"]);
+export const PYTHON_FEATURES: ReadonlySet<string> = new Set(["aggregates", "audit", "auth", "computed", "jobs", "owner", "permissions", "readOnly", "stateMachine", "webhooks", "whileParent", "uniqueRules", "noOverlap", "number", "archive", "capacity", "monotonic", "userFields", "workspaces"]);
 
 /**
  * What the Python backend declares to the capability check: its --backend id, its name, and every spec feature it
@@ -213,6 +214,8 @@ function renderEnv(model: ApiModel): string {
     ...[
       ...modules.map((r) => [moduleName(r), `from server.tables import ${moduleName(r)} as ${moduleName(r)}_table`]),
       ...(login ? [["auth", "from server.tables import auth as auth_table"]] : []),
+      ...(hasWorkspaces(model) ? [["workspaces", "from server.tables import workspaces as workspaces_table"]] : []),
+      ...(model.audit ? [["audit", "from server.tables import audit as audit_table"]] : []),
       ...(webhooks ? [["webhook_outbox", "from server.tables import webhook_outbox as webhook_outbox_table"]] : []),
       // Names imported without `as` share one statement, sorted (ruff's isort).
       ["metadata", `from server.tables import metadata${model.resources.some((r) => r.number !== undefined) ? ", number_sequences" : ""}`],
@@ -221,7 +224,7 @@ function renderEnv(model: ApiModel): string {
       .map(([, line]) => line!),
     ``,
     `#: Every table, so the MetaData holds them all when Alembic compares it with the database.`,
-    `TABLES = [${[...modules.map((r) => `${moduleName(r)}_table.${tableVar(r)}`), ...(model.resources.some((r) => r.number !== undefined) ? ["number_sequences.number_sequences"] : []), ...(login ? ["auth_table.user", "auth_table.session", "auth_table.account", "auth_table.verification"] : []), ...(webhooks ? ["webhook_outbox_table.outbox"] : [])].join(", ")}]`,
+    `TABLES = [${[...modules.map((r) => `${moduleName(r)}_table.${tableVar(r)}`), ...(model.resources.some((r) => r.number !== undefined) ? ["number_sequences.number_sequences"] : []), ...(login ? ["auth_table.user", "auth_table.session", "auth_table.account", "auth_table.verification"] : []), ...(hasWorkspaces(model) ? ["workspaces_table.workspace", "workspaces_table.membership", "workspaces_table.active_workspace"] : []), ...(model.audit ? ["audit_table.audit_log"] : []), ...(webhooks ? ["webhook_outbox_table.outbox"] : [])].join(", ")}]`,
     ``,
     ``,
     `def run(connection: Connection) -> None:`,
@@ -338,6 +341,11 @@ export function renderPythonBackend(model: ApiModel, options: PythonRenderOption
     optional("webhook_outbox.py", "server/tables/webhook_outbox.py");
     files.set("server/webhooks.py", renderPyWebhooks(model));
   }
+  if (model.audit) {
+    optional("audit_tables.py", "server/tables/audit.py");
+    optional("audit.py", "server/audit.py");
+    files.set("tests/test_audit.py", renderPyAuditTests(model));
+  }
   if (model.jobs.length > 0 || model.webhooks.length > 0) {
     optional("scheduler.py", "server/scheduler.py");
     files.set("server/jobs.py", renderPyJobs(model));
@@ -346,6 +354,12 @@ export function renderPythonBackend(model: ApiModel, options: PythonRenderOption
   if (model.auth?.providers) {
     optional("login.py", "server/login.py");
     optional("auth_tables.py", "server/tables/auth.py");
+    if (hasWorkspaces(model)) {
+      optional("workspace_tables.py", "server/tables/workspaces.py");
+      optional("workspaces.py", "server/workspaces.py");
+      files.set("tests/test_workspaces.py", renderPyWorkspaceTests(model));
+      files.set("tests/test_workspace_scope.py", renderPyScopeGuardTest(model));
+    }
     files.set("tests/support/__init__.py", packageInit("What the generated tests use besides the app: its test environment and the fake Google."));
     files.set("tests/support/env.py", renderPyTestEnv(model));
     if (model.auth.providers.includes("google")) optional("fake_oidc.py", "tests/support/fake_oidc.py");

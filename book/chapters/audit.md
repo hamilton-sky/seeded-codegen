@@ -14,7 +14,7 @@ tokens: 1200
 
 `audit: true` records every create, update, delete, transition, custom action and counter of the covered resources in an **append-only** table, **in the same database transaction** as the change: a change that is undone leaves no entry and one that is kept is never missing. An entry says who (id and role), when, which workspace, the resource and row, the action, the names of the fields that changed and their values before and after. The log is read at `GET /audit` and, in the UI, in a **History** panel on a row's detail page.
 
-Needs `auth` (the log says who). The Python backend refuses the key.
+Needs `auth` (the log says who). Both backends render it: the Python app writes the same entries through `server/audit.py`, with the same append-only trigger.
 
 ## When to use
 
