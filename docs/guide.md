@@ -334,12 +334,30 @@ connection of the request's one transaction, shared with its write; raising `Htt
 Pydantic models (`server.models.<module>`; snake_case attributes, camelCase JSON), tables are
 `server.tables.<module>`. Regeneration keeps every `*_custom.py`, and the layout check counts it as custom.
 
-Business rules: the Python backend renders `aggregates`, `computed` (a stored generated column, with a CHECK that
-refuses what Postgres would), `readOnly`, `stateMachine` and `whileParent`, as the TypeScript backend does. A spec
-using any other (`auth`, `owner`, `permissions`, `jobs`, `webhooks`) exits 2 with one `- ` line naming them and
-saying to build with `--backend typescript`, before anything is written. The check is `capabilityErrors`
-(`src/backend/target.ts`) against the Python target's `supports` (`PYTHON_CAPABILITIES` in
-`src/backend/python/render.ts`).
+Business rules: the Python backend renders every one the TypeScript backend does: `aggregates`, `computed` (a stored
+generated column, with a CHECK that refuses what Postgres would), `readOnly`, `stateMachine`, `whileParent`, `auth`,
+`owner`, `permissions`, `jobs` and `webhooks`. A feature a backend does not render exits 2 with one `- ` line naming it
+and the backend that has it, before anything is written. The check is `capabilityErrors` (`src/backend/target.ts`)
+against the target's `supports` (`PYTHON_CAPABILITIES` in `src/backend/python/render.ts`).
+
+Who is calling, and sign-in. `auth` renders `server/auth.py` (`identify()`, the `x-user-id` and `x-user-role` headers by
+default, or `server/auth_custom.py` with `auth.custom`) and the routers' permission checks (401 without a user, 403 for
+one the rule does not allow, 404 for a row they may not read), with the TypeScript app's status codes and bodies.
+With `auth.providers`, `server/login.py` serves the same `/api/auth/*` routes as the TypeScript app (sign-up, sign-in,
+sign-out, session, app-config and, under `AUTH_TEST_SIGNIN=1` outside production, test sign-in): passwords are
+Argon2id (`argon2-cffi`), Google is OpenID Connect through Authlib (discovery, PKCE S256, state in a cookie and a
+database row, the ID token's signature, issuer, audience, expiry and nonce checked), sessions are rows of
+`auth_session` behind the signed `app.session_token` cookie. The app refuses to start without `AUTH_SECRET` and
+`AUTH_BASE_URL` in production, without `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` when `google` is a provider, and
+with `AUTH_TEST_SIGNIN` or `AUTH_GOOGLE_ISSUER` in production, as the TypeScript app does. The generated tests
+(`tests/test_login.py`) carry the same titles as the TypeScript app's, from `src/model/auth-cases.ts`, and use a fake
+OpenID provider (`tests/support/fake_oidc.py`).
+
+Jobs and webhooks. A webhook event is queued in the transaction of the write it reports (`server/events.py`, the
+`codegen_webhook_outbox` table) and delivered in the background: `POST` to the URL in the webhook's environment
+variable with `x-webhook-id`, `x-webhook-event` and, with `WEBHOOK_SECRET`, `x-webhook-signature`, retried with backoff.
+Each job runs on its own thread (`server/scheduler.py`; `JOBS=off` starts none); a transition job moves its rows through
+the router's own move function, one transaction each. A custom job is a function of `server/jobs_custom.py`.
 
 With `--ui <name>`, the UI is the TypeScript app's, byte for byte: the spec's `ui` (kit, theme, motion) applies as
 on TypeScript, the kit tarball is vendored the same way, and the stepper site is the same. The app serves the built

@@ -2,8 +2,8 @@
 // node trial/targets-for.mjs typescript|python [--ui]
 // --ui keeps only the targets with a workflows/ folder, the ones accept:ui runs (attachments-auth has none).
 // A target runs on every backend unless its target.json names one ("backend"), and then only on that one: claims and
-// hiring use auth, jobs and webhooks, which the Python backend refuses, and the Python-only targets' custom code is
-// Python. A target is wired when targets/<t>/target.json exists.
+// hiring once used auth, jobs and webhooks, which only the TypeScript backend rendered (both do now, so they name
+// none), and the Python-only targets' custom code is Python. A target is wired when targets/<t>/target.json exists.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

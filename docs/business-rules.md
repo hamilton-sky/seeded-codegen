@@ -97,7 +97,7 @@ generated tests and the stepper's `<app>_sign_in_as` use. The app refuses to sta
 `AUTH_GOOGLE_ISSUER` points Google's sign-in at a fake provider, only for tests (also refused in production). The
 generated `test/login.test.ts` runs the whole Google code flow against `test/support/fake-oidc.ts`.
 
-The Python backend does not render this yet (see the README: it has no `identify`, owners or permissions to feed).
+The Python backend renders it too: `server/login.py` (Argon2id passwords, Google through Authlib), with the same `/api/auth/*` routes, cookie semantics, startup refusals and test titles; see docs/guide.md section 9.
 
 ## Background jobs and webhooks
 

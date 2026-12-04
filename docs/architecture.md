@@ -68,7 +68,7 @@ target has a `webHost`.
 | Target | Supports | Refuses (exit 2) |
 | --- | --- | --- |
 | `typescript` | every feature | nothing |
-| `python` | `hooks`, `actions`, `stateMachine`, `readOnly`, `computed`, `aggregates`, `whileParent`, `ui` | `auth`, `owner`, `permissions`, `jobs`, `webhooks` |
+| `python` | every feature | nothing |
 
 To add a backend: a folder `src/backend/<lang>/` with its renderers and a `target.ts`, and one line in `TARGETS`.
 
