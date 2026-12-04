@@ -8,15 +8,9 @@ name: Finish gate
 #   spec-fixable   the same spec with the Project's name-like fields removed, so its pages have no human heading:
 #                  the gate must exit 6 with a spec-owned failure that carries a hint and a book chapter.
 #
-# KNOWN BLOCKERS of the as-is case, measured when the gate landed: it is `continue-on-error` until they are fixed, so
-# that it shows up red-but-allowed rather than hiding. Remove `known_failing` for it when both are gone.
-#   1. The generated smoke workflow does not move a parent into the state a child's `whileParent` allows, so
-#      longtext_smoke fails at "Create a task" (a generator bug: src/web/render-stepper.ts renderSmokeWorkflow).
-#   2. Without p1/fix merged (the phone-menu capture waits on the toggle it clicked; the CSS for clipped heading text)
-#      the phone menu page (<resource>-menu-open) times out on this base and the long-text probes report clipped-text
-#      on the detail pages. Measured with p1/fix merged: blocker 1 is the only failure left, and the todo target passes.
-# The spec-fixable case is not affected by either: it must still exit 6, and its failure list must hold the spec-owned
-# heading-uuid one.
+# Both blockers measured when the gate landed are fixed (the generated smoke workflow now moves a parent into the
+# state a child's `whileParent` allows, and p1/fix is merged), so the as-is case is a required check.
+# The spec-fixable case must exit 6, and its failure list must hold the spec-owned heading-uuid one.
 
 on:
   pull_request:
@@ -45,17 +39,14 @@ jobs:
     name: ${{ matrix.case }} (expect exit ${{ matrix.expect }})
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    continue-on-error: ${{ matrix.known_failing }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - case: as-is
             expect: 0
-            known_failing: true
           - case: spec-fixable
             expect: 6
-            known_failing: false
     env:
       STEPPER_DIR: ${{ github.workspace }}/.stepper
       STEPPER_PYTHON: ${{ github.workspace }}/.stepper-venv/bin/python

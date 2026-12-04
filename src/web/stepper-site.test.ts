@@ -525,3 +525,15 @@ test("field options: the smoke workflow creates the row with ordered dates and t
   const steps = (JSON.parse(file(counted, "stepper-site/stepper/sites/fieldopts/workflows/fieldopts_smoke.json")) as { steps: Record<string, unknown>[] }).steps;
   assert.deepEqual(steps.filter((s) => s.action === "fieldopts_edit").map((s) => (s.extra as Record<string, unknown>).values), [{ seats: 2 }]);
 });
+
+test("whileParent: the smoke workflow moves the parent into an allowed state on its page before it creates the child", () => {
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "src", "fixtures", "longtext.spec.json"), "utf8")) as ApiSpec;
+  const files = renderWeb(buildApiModel(spec), "longtext");
+  const workflow = JSON.parse(file(files, "stepper-site/stepper/sites/longtext/workflows/longtext_smoke.json")) as { steps: { action: string; extra: Record<string, unknown> }[] };
+  const move = workflow.steps.findIndex((s) => s.action === "longtext_action");
+  const child = workflow.steps.findIndex((s) => s.action === "longtext_create" && s.extra.resource === "tasks");
+  assert.ok(move >= 0, "a move step exists");
+  assert.ok(move < child, "the move comes before the child's create");
+  assert.equal(workflow.steps[move]!.extra.resource, "projects");
+  assert.deepEqual(Object.values(workflow.steps[move]!.extra.values as object), ["awaiting-external-review-by-underwriting"]);
+});

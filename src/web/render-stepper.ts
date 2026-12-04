@@ -14,7 +14,7 @@ import { editMethod, fieldLabel, kind, label, titleOf } from "./render-pages";
 import type { SampleValue } from "../model/field-kinds";
 import { isFileField } from "../model/files";
 import { scaleOf } from "../model/formats";
-import { sampleBody, sampleValue } from "./samples";
+import { sampleBody, sampleValue, samplesFor } from "./samples";
 
 type Value = SampleValue;
 type Step = { action: string; description: string; extra: Record<string, unknown> };
@@ -290,9 +290,20 @@ export function renderSmokeWorkflow(model: ApiModel, name: string): string {
   /** What a page shows of a row's values: a file or image is a thumbnail or a link, not text a step can compare. */
   const shown = (r: ModelResource, values: Record<string, Value>): Record<string, Value> => pick(values, r.allFields);
 
-  for (const r of model.resources) {
+  // Creation order and moves come from samplesFor: parents first, and a child whose `whileParent` leaves out its parent's
+  // initial state is created only after the parent's page has taken the transitions into an allowed state.
+  const byPath = new Map(model.resources.map((x) => [x.path, x]));
+  for (const planned of samplesFor(model, "default")) {
+    const r = byPath.get(planned.resource)!;
     const one = singular(r);
     const sample = sampleBody(r, model, 1);
+    for (const move of planned.moves ?? []) {
+      const parent = byPath.get(move.resource)!;
+      const t = parent.sm!.transitions.find((x) => x.name === move.transition)!;
+      const stateField = parent.serverFields.find((f) => f.name === parent.sm!.field)!;
+      act("action", `Move the ${singular(parent)} to ${t.to} so a ${one} can be added`, { resource: parent.path, id: idRef(parent), action: t.name, values: { [fieldLabel(stateField)]: t.to } });
+      rows.get(parent.path)![stateField.name] = t.to;
+    }
     const values: Record<string, Value> = {};
     // A file field is given the name of the file the UI attaches (the stepper site picks real bytes by its extension).
     for (const f of r.allFields) values[f.name] = f.isRef ? refValue(parentOf(f, model)) : isFileField(f) ? sample.files![f.name]!.name : sample.body[f.name]!;
