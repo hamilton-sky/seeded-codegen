@@ -3,6 +3,8 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { type ApiSpec, validateHouseSpec } from "../http/spec";
+import { PYTHON_TARGET } from "../backend/targets";
+import type { SpecFeature } from "../model/features";
 import { buildApiModel } from "../model/api-model";
 import { chapters } from "./chapters";
 import { checkSpec } from "./index";
@@ -142,6 +144,10 @@ const CASES: Record<string, Case> = {
     fire: one({ permissions: { create: ["user"], update: ["user"], delete: ["user"] } }, { auth: { roles: ["manager"] } }),
     quiet: one({ permissions: { create: ["user"], update: ["user"], delete: ["manager"] } }, { auth: { roles: ["manager"] } }),
   },
+  workspace_writes_open: {
+    fire: one({}, { auth: { roles: [], providers: ["password"], workspaces: true } }),
+    quiet: one({ permissions: { delete: ["admin"] } }, { auth: { roles: [], providers: ["password"], workspaces: true } }),
+  },
   transition_rule_implicit: {
     fire: one({ ...sm(), permissions: { create: ["user"], delete: ["user"] } }, { auth: { roles: [] } }),
     quiet: one({ ...sm(), permissions: { create: ["user"], delete: ["user"], actions: { finish: ["user"] } } }, { auth: { roles: [] } }),
@@ -260,10 +266,19 @@ test("warnings come before notes, lints run only on a spec without errors, and c
 });
 
 test("a backend that lacks a feature is refused by checkSpec with the build's message and a code", async () => {
-  const r = await checkSpec(one({}, { auth: { roles: [] } }), { backend: "python" });
-  assert.equal(r.ok, false);
-  assert.equal(r.errors[0]!.code, "backend_unsupported_feature");
-  assert.equal(r.errors[0]!.see, "backends");
+  // Both backends render every feature now, so the refusal is shown on Python with `auth` taken from what it renders.
+  const supports = PYTHON_TARGET.supports as Set<SpecFeature>;
+  supports.delete("auth");
+  try {
+    const r = await checkSpec(one({}, { auth: { roles: [] } }), { backend: "python" });
+    assert.equal(r.ok, false);
+    assert.equal(r.errors[0]!.code, "backend_unsupported_feature");
+    assert.equal(r.errors[0]!.see, "backends");
+    assert.ok((await checkSpec(one({}, { auth: { roles: [] } }), { backend: "typescript" })).ok, "TypeScript renders it");
+  } finally {
+    supports.add("auth");
+  }
+  assert.ok((await checkSpec(one({}, { auth: { roles: [] } }), { backend: "python" })).ok, "and so does Python");
   assert.equal((await checkSpec(one(), { backend: "cobol" })).errors[0]!.code, "backend_unknown");
 });
 

@@ -16,7 +16,7 @@ import { applyRegen, manifestText, planRegen, readManifest } from "./regen";
 import { type BackendTarget, capabilityErrors } from "./target";
 
 const sha = (text: string): string => createHash("sha256").update(text).digest("hex");
-const USAGE = "usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript|python] [--force]";
+const USAGE = "usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript|python] [--force] [--allow-destructive]";
 
 /** A fresh folder holding `files`, removed when the process exits. */
 function folder(files: Record<string, string> = {}): string {
@@ -59,9 +59,10 @@ test("TARGETS is TypeScript then Python; targetById finds each; TypeScript is th
   assert.equal(DEFAULT_TARGET, TYPESCRIPT_TARGET);
 });
 
-test("supports: TypeScript renders every feature, Python all but auth, owner, permissions, jobs and webhooks", () => {
+test("supports: TypeScript renders every feature, Python every one but the workspaces and the audit log", () => {
   assert.deepEqual([...TYPESCRIPT_TARGET.supports].sort(), [...SPEC_FEATURES].sort());
-  assert.deepEqual([...PYTHON_TARGET.supports].sort(), ["actions", "aggregates", "archive", "capacity", "computed", "csv", "files", "hooks", "monotonic", "noOverlap", "number", "readOnly", "stateMachine", "ui", "uniqueRules", "whileParent"]);
+  // Workspaces and the audit log are TypeScript only until the Python backend has them (docs/workspaces.md).
+  assert.deepEqual([...PYTHON_TARGET.supports].sort(), [...SPEC_FEATURES].filter((f) => f !== "audit" && f !== "workspaces").sort());
   for (const f of PYTHON_FEATURES) assert.ok(PYTHON_TARGET.supports.has(f as SpecFeature), `Python renders ${f} today`);
 });
 
@@ -74,8 +75,8 @@ test("each target's layout and regen rules are today's", () => {
   for (const p of ["src/server/todo.custom.ts", "a/b/x.custom.ts", ".custom.ts"]) assert.deepEqual([ts.isCustomFile(p), py.isCustomFile(p)], [true, false], p);
   for (const p of ["server/todo_custom.py", "a/b/x_custom.py"]) assert.deepEqual([ts.isCustomFile(p), py.isCustomFile(p)], [false, true], p);
   for (const p of ["src/server/app.ts", "server/app.py", "custom.ts", "custom.py", "x.custom.tsx"]) assert.deepEqual([ts.isCustomFile(p), py.isCustomFile(p)], [false, false], p);
-  assert.deepEqual(ts.ignored, { dirs: ["node_modules", "dist", "drizzle", ".git"], paths: [], files: ["package-lock.json"], anyDepthDirs: [], suffixes: [".tsbuildinfo"] });
-  assert.deepEqual(py.ignored, { dirs: [".venv", ".mypy_cache", ".ruff_cache", ".pytest_cache"], paths: ["migrations/versions"], files: [], anyDepthDirs: ["__pycache__"], suffixes: [".pyc"] });
+  assert.deepEqual(ts.ignored, { dirs: ["node_modules", "dist", "drizzle", ".git", ".codegen"], paths: [], files: ["package-lock.json"], anyDepthDirs: [], suffixes: [".tsbuildinfo"] });
+  assert.deepEqual(py.ignored, { dirs: [".codegen", ".venv", ".mypy_cache", ".ruff_cache", ".pytest_cache"], paths: ["migrations/versions"], files: [], anyDepthDirs: ["__pycache__"], suffixes: [".pyc"] });
 });
 
 test("parseArgs takes the --backend choices and the usage line from the registry it is given", () => {
@@ -85,14 +86,14 @@ test("parseArgs takes the --backend choices and the usage line from the registry
   assert.ok(r.ok, JSON.stringify(r));
   assert.equal(r.value.target, cobol);
   assert.equal(r.value.outDir, resolve("out"));
-  const usage3 = "usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript|python|cobol] [--force]";
+  const usage3 = "usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript|python|cobol] [--force] [--allow-destructive]";
   assert.deepEqual(parseArgs(["spec.json", "out", "--backend", "fortran"], targets), { ok: false, exit: 1, stdout: [], stderr: [usage3] });
   assert.deepEqual(parseArgs(["spec.json"], targets), { ok: false, exit: 1, stdout: [], stderr: [usage3] });
   // The default registry: no cobol, and today's usage line.
   assert.deepEqual(parseArgs(["spec.json", "out", "--backend", "cobol"]), { ok: false, exit: 1, stdout: [], stderr: [USAGE] });
   // A registry without Python refuses --backend python.
   const tsOnly = parseArgs(["spec.json", "out", "--backend", "python"], [TYPESCRIPT_TARGET]);
-  assert.deepEqual(tsOnly, { ok: false, exit: 1, stdout: [], stderr: ["usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript] [--force]"] });
+  assert.deepEqual(tsOnly, { ok: false, exit: 1, stdout: [], stderr: ["usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript] [--force] [--allow-destructive]"] });
 });
 
 test("the layout check knows a stand-in's custom files, tool output and stray pattern from the targets it is given", () => {
@@ -174,13 +175,13 @@ test("capabilityErrors names the missing features, the target's label and the fi
   const model = buildApiModel(spec);
   const cobol = standIn({ supports: new Set<SpecFeature>(SPEC_FEATURES.filter((f) => !["hooks", "actions", "ui", "auth"].includes(f))) });
   assert.deepEqual(capabilityErrors(model, cobol, { ui: false }, [TYPESCRIPT_TARGET, cobol]), [
-    "The COBOL backend does not render actions and hooks yet (it renders aggregates, archive, capacity, computed, jobs, monotonic, noOverlap, number, owner, permissions, readOnly, stateMachine, uniqueRules, userFields, webhooks and whileParent): build this spec with --backend typescript, or take those out of the spec.",
+    "The COBOL backend does not render actions and hooks yet (it renders aggregates, archive, audit, capacity, computed, jobs, monotonic, noOverlap, number, owner, permissions, readOnly, stateMachine, uniqueRules, userFields, webhooks, whileParent and workspaces): build this spec with --backend typescript, or take those out of the spec.",
   ]);
   assert.deepEqual(capabilityErrors(model, cobol, { ui: false }, [cobol, PYTHON_TARGET, TYPESCRIPT_TARGET]), [
-    "The COBOL backend does not render actions and hooks yet (it renders aggregates, archive, capacity, computed, jobs, monotonic, noOverlap, number, owner, permissions, readOnly, stateMachine, uniqueRules, userFields, webhooks and whileParent): build this spec with --backend python, or take those out of the spec.",
+    "The COBOL backend does not render actions and hooks yet (it renders aggregates, archive, audit, capacity, computed, jobs, monotonic, noOverlap, number, owner, permissions, readOnly, stateMachine, uniqueRules, userFields, webhooks, whileParent and workspaces): build this spec with --backend python, or take those out of the spec.",
   ]);
   assert.deepEqual(capabilityErrors(model, cobol, { ui: true }, [cobol]), [
-    "The COBOL backend does not render actions, hooks and ui yet (it renders aggregates, archive, capacity, computed, jobs, monotonic, noOverlap, number, owner, permissions, readOnly, stateMachine, uniqueRules, userFields, webhooks and whileParent): take those out of the spec.",
+    "The COBOL backend does not render actions, hooks and ui yet (it renders aggregates, archive, audit, capacity, computed, jobs, monotonic, noOverlap, number, owner, permissions, readOnly, stateMachine, uniqueRules, userFields, webhooks, whileParent and workspaces): take those out of the spec.",
   ], "no target renders them all: only the way out");
   const bare = standIn({ supports: new Set<SpecFeature>(["hooks"]) });
   const hooked = buildApiModel({ ...spec, resources: [{ ...spec.resources[0]!, actions: undefined }] } as ApiSpec);
@@ -211,7 +212,7 @@ test("--ui with a target that has no webHost fails validate with exit 2 and one 
   const line = refused.stdout[0]!;
   assert.ok(line.startsWith("- "), line);
   for (const word of [/\bui\b/, /\bCOBOL\b/, /--backend typescript\b/]) assert.match(line, word);
-  assert.equal(line, "- The COBOL backend does not render ui yet (it renders aggregates, archive, auth, capacity, computed, jobs, monotonic, noOverlap, number, owner, permissions, readOnly, stateMachine, uniqueRules, userFields, webhooks and whileParent): build this spec with --backend typescript, or take that out of the spec.");
+  assert.equal(line, "- The COBOL backend does not render ui yet (it renders aggregates, archive, audit, auth, capacity, computed, jobs, monotonic, noOverlap, number, owner, permissions, readOnly, stateMachine, uniqueRules, userFields, webhooks, whileParent and workspaces): build this spec with --backend typescript, or take that out of the spec.");
   // Without --ui the stand-in renders the spec; TypeScript and Python take it with --ui.
   assert.equal(validate(spec, { ...args, target: cobol }, [TYPESCRIPT_TARGET, cobol]).ok, true);
   for (const t of TARGETS) assert.equal(validate(spec, { ...args, ui: "app", target: t }).ok, true, t.id);

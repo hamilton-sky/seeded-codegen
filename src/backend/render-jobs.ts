@@ -1,6 +1,6 @@
 // Renders the background half of a generated app: src/server/webhooks.ts (the spec's webhooks), src/server/jobs.ts (the
 // spec's jobs, plus webhook delivery) and src/server/main.ts with the jobs started. Only for a spec with jobs or webhooks.
-import type { ApiModel } from "../model/api-model";
+import { hasWorkspaces, isAudited, type ApiModel } from "../model/api-model";
 import { everyMs, exportName } from "../http/business";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
 import { kebab, tableConst } from "./names";
@@ -38,6 +38,9 @@ export function renderJobs(model: ApiModel): string {
   const entries: string[] = [];
   let usesHttpError = false;
   let custom = false;
+  const W = hasWorkspaces(model);
+  const wsImports = new Set<string>();
+  const auditImports = new Set<string>();
   for (const j of model.jobs) {
     const fn = `run${pascal(j.name)}`;
     if (j.transition) {
@@ -49,6 +52,11 @@ export function renderJobs(model: ApiModel): string {
       drizzle.add("and").add("asc").add("eq").add("inArray");
       const conds = [`inArray(${table}.${r.sm!.field}, [${t.from.map(q).join(", ")}])`, ...whereCode(j.transition.where, r, table, drizzle)];
       usesHttpError = true;
+      const audited = isAudited(model, r);
+      if (W) wsImports.add("everyWorkspace").add("scoped");
+      if (audited) auditImports.add("audit").add("systemActor");
+      const found = W ? `everyWorkspace(${conds.join(", ")})` : `and(${conds.join(", ")})`;
+      const rowWhere = W ? `scoped(${table}, workspaceId, eq(${table}.id, id))` : `eq(${table}.id, id)`;
       fns.push(
         ``,
         `/**`,
@@ -56,13 +64,15 @@ export function renderJobs(model: ApiModel): string {
         ` * transaction. A row a guard refuses (409) is left as it is. Answers how many moved.`,
         ` */`,
         `export async function ${fn}(db: Db): Promise<number> {`,
-        `  const due = await db.select({ id: ${table}.id }).from(${table}).where(and(${conds.join(", ")})).orderBy(asc(${table}.createdAt), asc(${table}.id)).limit(500);`,
+        `  const due = await db.select({ id: ${table}.id${W ? `, workspaceId: ${table}.workspaceId` : ""} }).from(${table}).where(${found}).orderBy(asc(${table}.createdAt), asc(${table}.id)).limit(500);`,
         `  let moved = 0;`,
-        `  for (const { id } of due) {`,
+        `  for (const { id${W ? ", workspaceId" : ""} } of due) {`,
         `    try {`,
         `      await db.transaction(async (tx) => {`,
-        `        const row = (await tx.select().from(${table}).where(eq(${table}.id, id)))[0];`,
-        `        if (row) await ${transitions}[${q(t.name)}](tx, row, {});`,
+        `        const row = (await tx.select().from(${table}).where(${rowWhere}))[0];`,
+        ...(audited
+          ? [`        if (!row) return;`, `        const done = await ${transitions}[${q(t.name)}](tx, row, {});`, `        await audit(tx, systemActor(${W ? "row.workspaceId" : "null"}), { resource: ${q(r.name)}, action: ${q(t.name)}, before: row, after: done });`]
+          : [`        if (row) await ${transitions}[${q(t.name)}](tx, row, {});`]),
         `      });`,
         `      moved++;`,
         `    } catch (e) {`,
@@ -89,6 +99,8 @@ export function renderJobs(model: ApiModel): string {
     `import type { Db } from "../db/client.ts";`,
     ...(model.jobs.some((j) => j.transition) ? [`import * as schema from "../db/schema.ts";`] : []),
     ...(usesHttpError ? [`import { HttpError } from "./http.ts";`] : []),
+    ...(auditImports.size ? [`import { ${[...auditImports].sort().join(", ")} } from "./audit.ts";`] : []),
+    ...(wsImports.size ? [`import { ${[...wsImports].sort().join(", ")} } from "./workspaces.ts";`] : []),
     `import type { Job } from "./scheduler.ts";`,
     ...(custom ? [`import * as custom from "./jobs.custom.ts";`] : []),
     ...imports,

@@ -23,6 +23,9 @@ usage: STEPPER_PYTHON tools/screenshots.py <appDir> <baseUrl> <outDir>
 
 env: BROWSER_EXECUTABLE_PATH  the browser (default /opt/pw-browsers/chromium)
      SCREENSHOT_ROLES         for an app with sign-in: its roles, comma separated, the broadest last (optional)
+     SCREENSHOT_SIGNIN        1 for an app with real sign-in (auth.providers) started with AUTH_TEST_SIGNIN=1: the user
+                              "screenshots" is signed in through POST /api/auth/test/sign-in (a session cookie) instead
+                              of the x-user headers, for the samples and for every page
 
 Creates the sample rows over HTTP first (parents first, each ref filled with its parent's new id), then saves
 <outDir>/<resource-path>-<page>-<theme>.png for each page and each theme (light, dark; set through
@@ -55,7 +58,7 @@ VIEWPORTS = {"desktop": {"width": 1280, "height": 800}, "phone": {"width": 390, 
 SETTLE_CSS = "*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important}"
 
 THEMES = ("light", "dark")
-PAGES = ("list", "new", "new-invalid", "detail", "edit", "delete", "home", "board", "sheet", "tab")
+PAGES = ("list", "new", "new-invalid", "detail", "edit", "delete", "home", "board", "sheet", "tab", "sign-in")
 TIMEOUT_MS = 15_000
 
 
@@ -111,11 +114,22 @@ def post_json(url, body, headers):
         return json.loads(res.read().decode("utf-8"))
 
 
+def sign_in_headers(base_url, role):
+    """The Cookie header of SHOT_USER signed in through the app's test sign-in (AUTH_TEST_SIGNIN=1) with `role` (none when empty)."""
+    req = urllib.request.Request(
+        f"{base_url}/api/auth/test/sign-in", data=json.dumps({"id": SHOT_USER, "role": role}).encode("utf-8"), method="POST",
+        headers={"content-type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=15) as res:
+        return {"cookie": "; ".join(c.split(";")[0] for c in res.headers.get_all("Set-Cookie") or [])}
+
+
 def post_as(url, body, users):
-    """POSTs body as each user in turn until one is not refused (401 or 403); the last refusal is raised."""
+    """POSTs body as each user in turn until one is not refused (401 or 403); the last refusal is raised.
+    A user may be a function giving the headers, called as the request is made (a sign-in, which sets the role then)."""
     for n, headers in enumerate(users):
         try:
-            return post_json(url, body, headers)
+            return post_json(url, body, headers() if callable(headers) else headers)
         except urllib.error.HTTPError as e:
             if e.code in (401, 403) and n + 1 < len(users):
                 continue
@@ -128,7 +142,8 @@ def upload_file(url, file, users):
     head = f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{file["name"]}"\r\nContent-Type: {file["type"]}\r\n\r\n'
     payload = head.encode("utf-8") + base64.b64decode(file["base64"]) + f"\r\n--{boundary}--\r\n".encode("utf-8")
     for n, headers in enumerate(users):
-        req = urllib.request.Request(url, data=payload, method="POST", headers={"content-type": f"multipart/form-data; boundary={boundary}", **headers})
+        extra = headers() if callable(headers) else headers
+        req = urllib.request.Request(url, data=payload, method="POST", headers={"content-type": f"multipart/form-data; boundary={boundary}", **extra})
         try:
             with urllib.request.urlopen(req, timeout=15) as res:
                 return json.loads(res.read().decode("utf-8"))
@@ -139,11 +154,14 @@ def upload_file(url, file, users):
     raise RuntimeError("no user was let upload")
 
 
-def create_samples(base_url, samples, roles=()):
+def create_samples(base_url, samples, roles=(), sign_in=False):
     """POSTs each sample in order; returns {resource path: the id of its last row}. Raises RuntimeError saying which failed.
 
     With roles, a 401 or 403 (on a sample or a move) is retried as SHOT_USER with no role, then with each role in turn."""
     users = [{}] + ([{"x-user-id": SHOT_USER}] + [{"x-user-id": SHOT_USER, "x-user-role": r} for r in roles] if roles else [])
+    if sign_in:
+        # An app with real sign-in: the same users, as sessions made by its test sign-in.
+        users = [{}, lambda: sign_in_headers(base_url, "")] + [(lambda r=r: sign_in_headers(base_url, r)) for r in roles]
     ids = {}
     for s in samples:
         # A parent moved into the state a child's whileParent allows (ui-pages.json "moves"), before the child.
@@ -223,6 +241,8 @@ def ready(page, base_url, entry, ids, notes):
     elif kind == "new-invalid":
         click_or_note(page, page.get_by_test_id(f"{p}-submit"), f"the {p} form's submit button", notes, f"{p}-submit")
         page.locator(f'[aria-invalid="true"], [data-testid="{p}-form-error"]').first.wait_for(state="visible", timeout=TIMEOUT_MS)
+    elif kind == "sign-in":
+        page.locator('[data-testid="sign-in-email"], [data-testid="sign-in-google"], [data-testid="sign-in-as-user"]').first.wait_for(state="visible", timeout=TIMEOUT_MS)
     elif kind == "detail":
         page.get_by_test_id(f"{p}-detail").wait_for(state="visible", timeout=TIMEOUT_MS)
     elif kind == "home":
@@ -315,7 +335,7 @@ def main(argv):
 
     roles = read_roles()
     try:
-        ids = create_samples(base_url, samples, roles)
+        ids = create_samples(base_url, samples, roles, sign_in=os.environ.get("SCREENSHOT_SIGNIN") == "1")
     except RuntimeError as e:
         print(f"could not create the sample rows: {e}", file=sys.stderr)
         print(f"not captured: every page ({len(pages) * len(THEMES)})", file=sys.stderr)
@@ -346,7 +366,12 @@ def main(argv):
                         viewport=VIEWPORTS[args.viewport], is_mobile=phone, has_touch=phone, device_scale_factor=1,
                     )
                     context.add_init_script(f"localStorage.setItem('panel-frame-theme', {json.dumps(theme)})")
-                    if roles:
+                    if os.environ.get("SCREENSHOT_SIGNIN") == "1" and kind != "sign-in":
+                        # Real sign-in: the context holds the session cookie of SHOT_USER with the last role.
+                        signed = context.request.post(base_url + "/api/auth/test/sign-in", data={"id": SHOT_USER, "role": roles[-1] if roles else ""})
+                        if not signed.ok:
+                            raise RuntimeError(f"test sign-in answered {signed.status}: is AUTH_TEST_SIGNIN=1 set on the app?")
+                    elif roles:
                         context.add_init_script(
                             f"localStorage.setItem('codegen-user-id', {json.dumps(SHOT_USER)});"
                             f"localStorage.setItem('codegen-user-role', {json.dumps(roles[-1])})"

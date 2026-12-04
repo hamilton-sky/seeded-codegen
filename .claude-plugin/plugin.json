@@ -1,0 +1,10 @@
+{
+  "name": "seeded-codegen",
+  "version": "0.1.0",
+  "description": "Write a JSON spec, get a whole app: API, database, UI and tests. Skills and MCP tools for building, changing and adopting apps with seeded-codegen.",
+  "author": { "name": "hamilton-sky" },
+  "homepage": "https://github.com/hamilton-sky/seeded-codegen",
+  "repository": "https://github.com/hamilton-sky/seeded-codegen",
+  "license": "MIT",
+  "keywords": ["codegen", "spec", "mcp", "app-generator"]
+}

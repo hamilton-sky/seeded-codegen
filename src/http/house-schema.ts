@@ -8,6 +8,7 @@ import { BUSINESS_JSON_SCHEMA } from "./business";
 import { CURRENCIES } from "../model/formats";
 import { PHASE2_TYPES } from "./validate-kinds";
 import { DETAIL_IDS, HOME_IDS, KIT_IDS, LAYOUT_IDS, MOTION_LEVELS, THEME_IDS, VIEW_IDS } from "./ui-options";
+import { MIGRATION_JSON_SCHEMA } from "../migrate/schema";
 import { CHECK_NAME, MAX_CHECK_STEPS, STEP_KEYS } from "./validate-checks";
 import { FILTER_MATCHES } from "./filters";
 import { ACTION_NAME } from "./validate-hooks";
@@ -103,9 +104,9 @@ export function houseSpecJsonSchema(apiSchema: object, hookNames: readonly strin
   Object.assign(resource, FILES_SCHEMA.resource);
   Object.assign(field, structuredClone(RULES_JSON_SCHEMA.field));
   Object.assign(resource, structuredClone(RULES_JSON_SCHEMA.resource));
-  Object.assign(field, business.field);
+  Object.assign(field, business.field, MIGRATION_JSON_SCHEMA.field);
   Object.assign(ref, business.ref);
-  Object.assign(resource, business.resource);
+  Object.assign(resource, business.resource, MIGRATION_JSON_SCHEMA.resource);
   Object.assign(top, business.top);
   top.checks = {
     type: "array",

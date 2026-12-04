@@ -102,11 +102,16 @@ jobs:
         working-directory: python-runtime
         run: ../out/accept-backend-python/todo/app/.venv/bin/python -m pytest -p no:cacheprovider -q tests
       # The business-rules example: state machines, computed fields, aggregates, auth, jobs and webhooks in one spec.
-      # The build runs strict tsc (server and web), the vite build and the app's generated tests. TypeScript only:
-      # the Python backend refuses auth, jobs and webhooks (exit 2).
+      # The build runs the type checks (strict tsc, or ruff and strict mypy on Python), the vite build and the app's
+      # generated tests, on each backend.
       - name: Build the helpdesk example
         if: matrix.backend == 'typescript'
         run: node dist/backend/build.js examples/business/helpdesk.spec.json out/helpdesk --ui helpdesk
+      - name: Build the helpdesk example (python)
+        if: matrix.backend == 'python'
+        run: node dist/backend/build.js examples/business/helpdesk.spec.json out/helpdesk-python --ui helpdesk --backend python
+        env:
+          CODEGEN_PYTHON: ${{ steps.python.outputs.python-path }}
       - name: Upload logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

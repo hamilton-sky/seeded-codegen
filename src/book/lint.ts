@@ -225,7 +225,9 @@ export const LINTS: readonly LintDef[] = [
         const ri = c.spec.resources.findIndex((r) => r.name === m.name);
         const name = displayField(m);
         if (name === null || m.titleDeclared) return [];
-        const f = m.allFields.find((x) => x.name === name)!;
+        const f = [...m.allFields, ...m.serverFields].find((x) => x.name === name);
+        // A record number names the row but the server writes it: nothing to advise.
+        if (f === undefined) return [];
         const better = m.allFields.find((x) => x.name !== name && x.type === "string" && !x.isRef && !x.values && !LONG_TEXT_NAMES.includes(x.name) && NAMING_WORDS.has(lastWord(x.name)));
         const weak = f.values !== undefined || LONG_TEXT_NAMES.includes(f.name);
         const guessed = !TITLE_NAMES.includes(name) && !NAMING_WORDS.has(lastWord(name));
@@ -535,6 +537,20 @@ export const LINTS: readonly LintDef[] = [
         for (const rule of [p.create, p.read, p.update, p.delete, ...Object.values(p.actions ?? {})]) for (const w of rule ?? []) used.add(w);
       }
       return (c.spec.auth?.roles ?? []).flatMap((role, i) => (used.has(role) ? [] : [issue(def, `auth.roles[${i}]`, `Role "${role}" is allowed nothing beyond what "user" is.`, `name "${role}" in a permissions rule, or drop it`)]));
+    },
+  },
+  {
+    code: "workspace_writes_open",
+    severity: "info",
+    see: "workspaces",
+    about: "The spec has auth.workspaces, and a resource that can be deleted has no delete rule: every member of a workspace, whatever their role there, may delete its rows.",
+    fixes: "Add permissions.delete, e.g. [\"admin\"]: in a workspace the role is the person's role in the open workspace.",
+    check(c) {
+      const def = LINT_BY_CODE.workspace_writes_open!;
+      if (c.spec.auth?.workspaces !== true) return [];
+      return c.spec.resources.flatMap((r, ri) =>
+        r.operations.includes("delete") && (r.permissions?.delete === undefined) ? [issue(def, `resources[${ri}]`, `Any member of a workspace may delete a ${r.name}, whatever their role there.`, `add "permissions": { "delete": ["admin"] } to ${r.name} if only workspace admins should`)] : [],
+      );
     },
   },
   {

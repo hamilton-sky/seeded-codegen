@@ -180,7 +180,9 @@ type FieldProps = TestId & { id: string; label: string; error?: string; "aria-la
 export type TextFieldProps = FieldProps & {
   value: string;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  type?: "text" | "email" | "date" | "number" | "datetime-local" | "url" | "tel" | "search";
+  type?: "text" | "email" | "date" | "number" | "datetime-local" | "url" | "tel" | "search" | "password";
+  /** The browser's autofill hint, e.g. "email", "current-password", "new-password". */
+  autoComplete?: string;
   inputMode?: "numeric" | "decimal";
   step?: number;
 };

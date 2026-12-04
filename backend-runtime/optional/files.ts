@@ -22,7 +22,15 @@ import { pipeline } from "node:stream/promises";
 import express from "express";
 import { HttpError } from "./http.ts";
 
-export type FileMeta = { id: string; name: string; size: number; contentType: string; createdAt: string };
+export type FileMeta = {
+  id: string;
+  name: string;
+  size: number;
+  contentType: string;
+  createdAt: string;
+  /** With workspaces: the workspace the upload was made in; only its members may read it or name it in a row. */
+  workspaceId?: string;
+};
 
 /** Where uploads live. The seam for S3: implement these and pass the store to `useFileStore`. */
 export interface FileStore {
@@ -158,6 +166,20 @@ export function checkFiles<T>(fields: readonly FileField[], body: T): T {
   return body;
 }
 
+/**
+ * With workspaces: each upload a body names must have been made in workspace `ws`, else the same 400 as for an id that
+ * was never uploaded (an id from another workspace is not told apart from a made-up one).
+ */
+export function checkFilesIn<T>(ws: string, fields: readonly FileField[], body: T): T {
+  const values = body as Record<string, unknown>;
+  for (const f of fields) {
+    const id = Object.hasOwn(values, f.name) ? values[f.name] : undefined;
+    if (typeof id !== "string") continue;
+    if (fileStore().describe(id)?.workspaceId !== ws) throw new HttpError(400, f.unknown, f.name);
+  }
+  return body;
+}
+
 // ---- the routes ----
 
 export type FilesConfig = {
@@ -167,6 +189,8 @@ export type FilesConfig = {
   maxBytes: number;
   /** Throws (a 401 or 403) when the caller may not upload: the app's permission check, when it has `auth`; absent: anyone. */
   check?: (res: express.Response) => void;
+  /** With workspaces: the caller's open workspace (a 401 or 403 when there is none). An upload is kept in it; only it may read the upload. */
+  workspace?: (res: express.Response) => string;
 };
 
 /** The request body, at most `limit` bytes of it kept: the rest is read and dropped, so the client can still be answered. */
@@ -199,6 +223,7 @@ export function filesRouter(config: FilesConfig): express.Router {
 
   router.post("/", async (req, res) => {
     config.check?.(res);
+    const workspaceId = config.workspace?.(res);
     const type = req.get("content-type") ?? "";
     if (!/^multipart\/form-data\s*;/i.test(type)) throw new HttpError(400, "Send the file as multipart/form-data, in a part named file", "file");
     const { bytes: raw, tooLarge } = await readBody(req, limit);
@@ -216,19 +241,26 @@ export function filesRouter(config: FilesConfig): express.Router {
     const contentType = typeOf(bytes, (part as File).type, (t) => accepts(config.accept, t));
     if (contentType === null) throw new HttpError(400, "The file is not what its type says it is", "file");
     if (!accepts(config.accept, contentType)) throw new HttpError(400, `This app does not take ${contentType} files`, "file");
-    const meta: FileMeta = { id: randomUUID(), name: cleanName((part as File).name), size: bytes.length, contentType, createdAt: new Date().toISOString() };
+    const meta: FileMeta = { id: randomUUID(), name: cleanName((part as File).name), size: bytes.length, contentType, createdAt: new Date().toISOString(), ...(workspaceId === undefined ? {} : { workspaceId }) };
     await fileStore().put(meta, bytes);
     res.status(201).json({ id: meta.id, name: meta.name, size: meta.size, contentType: meta.contentType });
   });
 
+  /** The upload `id`, or null: none, or (with workspaces) one made in another workspace. */
+  const visible = (id: string, res: express.Response): FileMeta | null => {
+    const ws = config.workspace?.(res);
+    const meta = fileStore().describe(id);
+    return meta && (ws === undefined || meta.workspaceId === ws) ? meta : null;
+  };
+
   router.get("/:id/info", (req, res) => {
-    const meta = fileStore().describe(req.params.id);
+    const meta = visible(req.params.id, res);
     if (!meta) throw new HttpError(404, "File not found");
     res.json({ id: meta.id, name: meta.name, size: meta.size, contentType: meta.contentType });
   });
 
   router.get("/:id", async (req, res) => {
-    const meta = fileStore().describe(req.params.id);
+    const meta = visible(req.params.id, res);
     const stream = meta ? fileStore().open(meta.id) : null;
     if (!meta || !stream) throw new HttpError(404, "File not found");
     res.set({

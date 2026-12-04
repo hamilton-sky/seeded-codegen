@@ -1,0 +1,166 @@
+{
+  "name": "signin — an editor looks after topics, a member writes private notes",
+  "description": "Written from targets/signin/requests.md only. In the UI an editor adds a topic and a member cannot; the topic list then shows over HTTP to anyone. A member writes a note on it, sees it and its owner; an editor sees it too; an editor may remove it.",
+  "steps": [
+    {
+      "action": "signin_sign_in_as",
+      "description": "UI: Edie signs in as an editor",
+      "extra": {
+        "user": "edie",
+        "role": "editor"
+      }
+    },
+    {
+      "action": "signin_create",
+      "description": "UI: Edie adds the Ideas topic",
+      "extra": {
+        "resource": "topics",
+        "values": {
+          "Name": "Ideas"
+        },
+        "store_id_as": "topic_id"
+      }
+    },
+    {
+      "action": "signin_sign_out",
+      "description": "UI: Edie signs out",
+      "extra": {}
+    },
+    {
+      "action": "http_request",
+      "description": "API: anyone sees the Ideas topic",
+      "extra": {
+        "method": "GET",
+        "path": "/topics"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it is the first topic",
+      "extra": {
+        "path": "0.name",
+        "equals": "Ideas"
+      }
+    },
+    {
+      "action": "signin_sign_in_as",
+      "description": "UI: Mia signs in as a member",
+      "extra": {
+        "user": "mia",
+        "role": "member"
+      }
+    },
+    {
+      "action": "signin_create",
+      "description": "UI: a member cannot add a topic",
+      "extra": {
+        "resource": "topics",
+        "values": {
+          "Name": "Mine"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "signin_create",
+      "description": "UI: Mia writes a note on Ideas",
+      "extra": {
+        "resource": "notes",
+        "values": {
+          "Title": "Standup",
+          "Text": "Ship the sign-in page",
+          "Topic": "Ideas"
+        },
+        "store_id_as": "note_id"
+      }
+    },
+    {
+      "action": "signin_open_list",
+      "description": "UI: Mia's notes list shows her note",
+      "extra": {
+        "resource": "notes"
+      }
+    },
+    {
+      "action": "signin_assert_row",
+      "description": "UI: it is there",
+      "extra": {
+        "resource": "notes",
+        "values": {
+          "Title": "Standup"
+        }
+      }
+    },
+    {
+      "action": "signin_open_detail",
+      "description": "UI: Mia opens her note",
+      "extra": {
+        "resource": "notes",
+        "id": "{{note_id}}"
+      }
+    },
+    {
+      "action": "signin_assert_detail",
+      "description": "UI: the note's author is Mia's user id",
+      "extra": {
+        "resource": "notes",
+        "values": {
+          "Author id": "mia"
+        }
+      }
+    },
+    {
+      "action": "signin_sign_out",
+      "description": "UI: Mia signs out",
+      "extra": {}
+    },
+    {
+      "action": "signin_sign_in_as",
+      "description": "UI: Noa signs in as another member",
+      "extra": {
+        "user": "noa",
+        "role": "member"
+      }
+    },
+    {
+      "action": "signin_sign_out",
+      "description": "UI: Noa signs out",
+      "extra": {}
+    },
+    {
+      "action": "signin_sign_in_as",
+      "description": "UI: Edie signs in again",
+      "extra": {
+        "user": "edie",
+        "role": "editor"
+      }
+    },
+    {
+      "action": "signin_open_detail",
+      "description": "UI: an editor can read the note",
+      "extra": {
+        "resource": "notes",
+        "id": "{{note_id}}"
+      }
+    },
+    {
+      "action": "signin_assert_detail",
+      "description": "UI: it is Mia's",
+      "extra": {
+        "resource": "notes",
+        "values": {
+          "Title": "Standup",
+          "Author id": "mia"
+        }
+      }
+    },
+    {
+      "action": "signin_delete",
+      "description": "UI: an editor removes it",
+      "extra": {
+        "resource": "notes",
+        "id": "{{note_id}}"
+      }
+    }
+  ]
+}

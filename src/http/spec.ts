@@ -11,6 +11,7 @@ import { listErrors } from "./validate-lists";
 import { presentationErrors, TONES } from "./validate-presentation";
 import { kindErrors } from "./validate-kinds";
 import { ruleErrors } from "./validate-rules";
+import { deprecatedErrors } from "./validate-deprecated";
 import { hookAndActionValidator } from "./validate-hooks";
 import { fileErrors } from "./validate-files";
 
@@ -75,6 +76,12 @@ export type Field = {
   ignoreCase?: boolean;
   /** House stack only, needs `auth`. A string field holding the id of a signed-in user (an assignee): list filters take `me` for it. */
   user?: boolean;
+  /** House stack only (safe migrations). The field's name before this change: the column is renamed, its values kept. Remove it once the change has been built. */
+  renamedFrom?: string;
+  /** House stack only (safe migrations). The first step of dropping a field: the column stays in the database (nullable) and the field leaves the API, the forms and the tests. Drop the field in a later change. */
+  deprecated?: boolean;
+  /** House stack only (safe migrations). A new field filled once from an existing field of the previous version when it is added. Remove it once the change has been built. */
+  backfillFrom?: string;
 };
 
 export type Ref = {
@@ -106,6 +113,8 @@ export type Counter = { action: string; field: string; input: string; floor?: nu
 
 export type Resource = {
   name: string;
+  /** House stack only (safe migrations). The resource's name before this change: its table is renamed, its rows kept. Remove it once the change has been built. */
+  renamedFrom?: string;
   path: string;
   fields: Field[];
   refs: Ref[];
@@ -322,8 +331,18 @@ export type Rule = string[];
  * House stack only. Who is calling: by default the `x-user-id` header (the user's id) and `x-user-role` (one of
  * `roles`), as set by an auth proxy in front of the app. With `custom`, src/server/auth.custom.ts exports
  * `identify(req)` returning { id, role } or null, e.g. to check a token.
+ * With `providers`, people really sign in (a sign-in page, a session cookie): "password" (email and password) and/or
+ * "google". The session feeds the same identify, so rules are unchanged; the headers are no longer read. A new user
+ * gets `defaultRole` (one of `roles`) or no role. Not with `custom`.
+ * With `workspaces` (needs `providers`), every resource's rows belong to one workspace and a person sees only the
+ * rows of the workspace they have open: they create workspaces, switch between them and add people to them. A
+ * person's role is their role in the open workspace (`admin`, which the app adds to `roles`, is a workspace's creator
+ * and may add people), so the same rules give each workspace its own staff.
  */
-export type Auth = { roles: string[]; custom?: boolean };
+export type Auth = { roles: string[]; custom?: boolean; providers?: AuthProvider[]; defaultRole?: string; workspaces?: boolean };
+
+/** How a person signs in once `auth.providers` is set: a password the app keeps, or Google (OpenID Connect). */
+export type AuthProvider = "password" | "google";
 
 /**
  * House stack only. A job the server runs every `every` ("30s", "5m", "1h", "1d"). Either `transition`: applies that
@@ -346,7 +365,16 @@ export type Webhook = { name: string; urlEnv: string; events: string[] };
 export type Check = { name: string; description: string; steps: CheckStep[] };
 /** One workflow step from the stepper book: a block, what it does, and its params. */
 export type CheckStep = { action: string; description: string; extra?: Record<string, unknown> };
-export type ApiSpec = { resources: Resource[]; checks?: Check[]; ui?: UiSpec; auth?: Auth; jobs?: Job[]; webhooks?: Webhook[] };
+export type ApiSpec = { resources: Resource[]; checks?: Check[]; ui?: UiSpec; auth?: Auth; audit?: true | Audit; jobs?: Job[]; webhooks?: Webhook[] };
+
+/**
+ * House stack only, needs `auth`. `audit: true` keeps an append-only log of every create, update, delete, transition,
+ * action and counter: who did it, when, in which workspace, to which row, and the changed fields before and after,
+ * written in the same transaction as the change. `GET /audit` reads it (filter by resource, row id, user, action);
+ * `readers` are the roles that may (default with `auth.workspaces`: `admin`; otherwise required); `resources` narrows
+ * the log to the named resources (default: all). Every audited resource's page gets a History panel.
+ */
+export type Audit = { readers?: string[]; resources?: string[] };
 
 /**
  * House stack only, with --ui: how the generated UI looks. `kit` is the component library (panel-frame-ui, shadcn,
@@ -527,7 +555,7 @@ const specUiOptionErrors = Object.defineProperty(
 );
 
 /** The house stack's validators, in the order validateHouseSpec reports their messages. A spec feature adds one. */
-export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors, kindErrors, fileErrors, layoutErrors, ruleErrors];
+export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors, kindErrors, fileErrors, layoutErrors, ruleErrors, deprecatedErrors];
 
 /**
  * validateApiSpec plus the house stack's checks of `hooks`, `actions`, `checks` and the field options (`format: "date"`,

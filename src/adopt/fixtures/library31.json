@@ -1,0 +1,81 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Library", "version": "2.0.0" },
+  "paths": {
+    "/books": {
+      "get": {
+        "parameters": [
+          { "name": "status", "in": "query", "schema": { "type": "string" } },
+          { "name": "authorId", "in": "query", "schema": { "type": "string" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "maximum": 50, "default": 10 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer" } },
+          { "name": "page", "in": "query", "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Books",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "items": { "type": "array", "items": { "$ref": "#/components/schemas/Book" } }, "total": { "type": "integer" } }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Book" } } } },
+        "responses": { "201": { "description": "Created" } }
+      }
+    },
+    "/books/{id}": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+      "get": { "responses": { "200": { "description": "A book", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Book" } } } } } },
+      "delete": { "responses": { "204": { "description": "Deleted" } } }
+    },
+    "/books/{id}/borrow": { "post": { "responses": { "200": { "description": "ok" } } } },
+    "/books/{id}/lose": { "post": { "responses": { "200": { "description": "ok" } } } },
+    "/books/{id}/borrower": { "get": { "responses": { "200": { "description": "who" } } } },
+    "/authors": {
+      "get": { "responses": { "200": { "description": "Authors", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Author" } } } } } } },
+      "post": { "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Author" } } } }, "responses": { "201": { "description": "Created" } } }
+    },
+    "/authors/{id}": {
+      "get": { "responses": { "200": { "description": "An author", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Author" } } } } } }
+    },
+    "/authors/{id}/books": {
+      "get": { "responses": { "200": { "description": "Books", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Book" } } } } } } }
+    },
+    "/reports/overdue": { "get": { "responses": { "200": { "description": "report" } } } }
+  },
+  "webhooks": { "bookReturned": { "post": { "responses": { "200": { "description": "ok" } } } } },
+  "components": {
+    "securitySchemes": { "session": { "type": "apiKey", "in": "cookie", "name": "sid" } },
+    "schemas": {
+      "Book": {
+        "type": "object",
+        "required": ["title", "authorId", "copies"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "readOnly": true },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "isbn": { "type": ["string", "null"] },
+          "authorId": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["available", "borrowed", "lost"] },
+          "copies": { "type": "integer", "exclusiveMinimum": 0, "maximum": 99 },
+          "rating": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 5.5 },
+          "published": { "type": "string", "format": "date" },
+          "cover": { "type": "string", "format": "uri" },
+          "extra": { "allOf": [{ "type": "object" }] }
+        }
+      },
+      "Author": {
+        "allOf": [
+          { "type": "object", "required": ["name"], "properties": { "id": { "type": "string", "format": "uuid", "readOnly": true } } },
+          { "type": "object", "properties": { "name": { "type": "string" }, "born": { "type": ["string", "null"], "format": "date" } } }
+        ]
+      }
+    }
+  }
+}

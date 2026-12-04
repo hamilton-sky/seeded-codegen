@@ -10,6 +10,8 @@ import { DATA_EXCEPTION, givenRef, heldState, heldStates, pathTo, unworkable } f
 import { columnName, moduleName, pyNum, pyStr, safe, tableVar, testName } from "./names";
 import { kindOf, pyJson, REJECTION_FAMILIES, rejectionPy } from "../../model/field-kinds";
 import { decimalOf, scaleOf } from "../../model/formats";
+import { permissionCases } from "../../model/auth-cases";
+import { actionRule, ruleFor } from "../render-rules";
 import { compareRules } from "../../model/compare";
 import { counterBounds, dateFields, datetimeFields, holdsTwo, type Literal, stepRange, violation } from "../../model/sampling";
 import { HEADER } from "./render-pydantic";
@@ -653,7 +655,195 @@ function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): strin
       `assert r.body${key(a.name)} == 1`,
     ]);
   }
+
+  // Ownership and permissions: the cases src/model/auth-cases.ts decides, written for this backend.
+  const stranger = `{"x-user-id": "u2"}`;
+  for (const c of permissionCases(r, model)) {
+    switch (c.id) {
+      case "createNoUser":
+        t(c.title, [`r = call_as(client, {}, "POST", ${P}, input_${m}(client))`, `assert r.status == 401, r.body`]);
+        break;
+      case "ownerIsCaller":
+        t(c.title, [`b = input_${m}(client)`, `b${key(r.owner!)} = "someone-else"`, `row = post(client, ${P}, b)`, `assert row${key(r.owner!)} == "u1"`]);
+        break;
+      case "strangerCannotSee":
+        t(c.title, [
+          `row = make_${m}(client)`,
+          `assert call_as(client, ${stranger}, "GET", ${at("row")}).status == 404`,
+          ...(c.scopedList
+            ? [
+                `listed = call_as(client, ${stranger}, "GET", ${P})`,
+                `assert listed.status == 200`,
+                `items = listed.body if isinstance(listed.body, list) else listed.body["items"]`,
+                `assert not any(x["id"] == row["id"] for x in items)`,
+              ]
+            : []),
+        ]);
+        break;
+      case "strangerCannotDelete":
+        t(c.title, [`row = make_${m}(client)`, `assert call_as(client, ${stranger}, "DELETE", ${at("row")}).status == 403`]);
+        break;
+      case "listNoUser":
+        t(c.title, [`assert call_as(client, {}, "GET", ${P}).status == 401`]);
+        break;
+    }
+  }
+
+  // Webhooks: a created row's event is delivered, signed; a failed attempt waits before the next.
+  const listening = model.webhooks.filter((w) => w.events.includes(`${T}.created`));
+  if (listening.length) {
+    const env = model.webhooks.map((w) => `${pyStr(w.urlEnv)}: hook.url`).join(", ");
+    t(
+      `${T}: ${T}.created reaches ${listening.map((w) => w.name).join(", ")}, signed with WEBHOOK_SECRET; a failed attempt is retried later`,
+      [
+        `hook = receiver()`,
+        `try:`,
+        `    row = make_${m}(client)`,
+        `    env = {${env}, "WEBHOOK_SECRET": "s3cret"}`,
+        `    assert deliver_webhooks(db, env=env).failed == 0`,
+        `    sent = [x for x in hook.got if json.loads(x.body)["event"] == ${pyStr(`${T}.created`)} and json.loads(x.body)["row"]["id"] == row["id"]]`,
+        `    assert len(sent) == ${listening.length}`,
+        `    assert sent[0].headers["x-webhook-signature"] == "sha256=" + hmac.new(b"s3cret", sent[0].body.encode(), hashlib.sha256).hexdigest()`,
+        `    assert deliver_webhooks(db, env=env) == (0, 0), "a delivered event is not sent again"`,
+        `    make_${m}(client)`,
+        `    assert deliver_webhooks(db, env={}).failed >= 1, "no URL set counts a failed attempt"`,
+        `    assert deliver_webhooks(db, env=env).delivered == 0, "and waits before the next"`,
+        `    later = datetime.datetime.now(datetime.UTC) + datetime.timedelta(seconds=60)`,
+        `    assert deliver_webhooks(db, env=env, now=later).delivered >= 1`,
+        `finally:`,
+        `    hook.close()`,
+      ],
+      ["client", "db"],
+    );
+  }
   return out;
+}
+
+/** The tests of the scheduled transition jobs: with nothing due, a run moves nothing. */
+function jobTests(model: ApiModel, used: Set<string>): string[] {
+  return model.jobs
+    .filter((j) => j.transition)
+    .flatMap((j) =>
+      pyTest(`job ${j.name}: with no row due, a run moves nothing`, ["db"], [`job = next(x for x in JOBS if x.name == ${pyStr(j.name)})`, `assert job.run(db) == 0`], used),
+    );
+}
+
+/** A local webhook receiver: every POST it got, with its headers and body. */
+const RECEIVER = [
+  `class Got(typing.NamedTuple):`,
+  `    """One POST the receiver got."""`,
+  ``,
+  `    headers: dict[str, str]`,
+  `    body: str`,
+  ``,
+  ``,
+  `class Receiver:`,
+  `    """A local webhook receiver: its URL, and every POST it got."""`,
+  ``,
+  `    def __init__(self) -> None:`,
+  `        got: list[Got] = []`,
+  ``,
+  `        class Handler(BaseHTTPRequestHandler):`,
+  `            def do_POST(self) -> None:`,
+  `                body = self.rfile.read(int(self.headers.get("content-length") or 0)).decode("utf-8")`,
+  `                got.append(Got({k.lower(): v for k, v in self.headers.items()}, body))`,
+  `                self.send_response(204)`,
+  `                self.end_headers()`,
+  ``,
+  `            def log_message(self, format: str, *args: typing.Any) -> None:`,
+  `                """Silent."""`,
+  ``,
+  `        self.got = got`,
+  `        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)`,
+  `        self.server.daemon_threads = True`,
+  `        self.url = f"http://127.0.0.1:{self.server.server_address[1]}/hook"`,
+  `        threading.Thread(target=self.server.serve_forever, daemon=True).start()`,
+  ``,
+  `    def close(self) -> None:`,
+  `        """Stops the receiver."""`,
+  `        self.server.shutdown()`,
+  `        self.server.server_close()`,
+  ``,
+  ``,
+  `def receiver() -> Receiver:`,
+  `    """Starts a webhook receiver."""`,
+  `    return Receiver()`,
+];
+
+/** The rule tables the tests' user_for() reads: per resource path, the rule of each operation (from the spec's permissions). */
+function rulesTable(model: ApiModel): Record<string, Record<string, string[]>> {
+  const rules: Record<string, Record<string, string[]>> = {};
+  for (const r of model.resources) {
+    const ops: Record<string, string[]> = {};
+    for (const op of ["create", "read", "update", "delete"] as const) {
+      const rule = ruleFor(r, op);
+      if (rule) ops[op] = [...rule];
+    }
+    for (const name of [...(r.sm?.transitions ?? []).map((x) => x.name), ...(r.actions ?? []).map((x) => x.name), ...r.counters.map((x) => x.action)]) {
+      const rule = actionRule(r, name);
+      if (rule) ops[`action:${name}`] = [...rule];
+    }
+    rules[r.path] = ops;
+  }
+  return rules;
+}
+
+/** The helpers that call as a user: call_as(), user_for() and call(), which acts as the test's user for the operation. */
+function callHelpers(model: ApiModel): string[] {
+  const login = model.auth?.providers !== undefined;
+  const auth = model.auth;
+  if (!auth)
+    return [
+      `def call(client: TestClient, method: str, path: str, body: Row | None = None) -> Reply:`,
+      `    """Sends \`body\` as JSON (when given) and reads the answer's JSON (when it has any)."""`,
+      `    r = client.request(method, path) if body is None else client.request(method, path, json=body)`,
+      `    return Reply(r.status_code, r.json() if r.content else None)`,
+    ];
+  return [
+    `#: Per resource path, the rule of each operation (from the spec's permissions).`,
+    `RULES: dict[str, dict[str, list[str]]] = ${JSON.stringify(rulesTable(model))}`,
+    `ROLES: list[str] = ${JSON.stringify(auth.roles)}`,
+    ``,
+    ``,
+    `def user_for(method: str, path: str) -> dict[str, str]:`,
+    `    """The test's user for a request: "u1", with the first role the operation's rule names (none when it names none)."""`,
+    `    parts = [p for p in path.split("?")[0].split("/") if p]`,
+    `    rules = RULES.get(parts[0] if parts else "", {})`,
+    `    action = parts[2] if len(parts) > 2 else None`,
+    `    if method == "POST":`,
+    `        op = "create" if len(parts) < 2 else f"action:{action}"`,
+    `    else:`,
+    `        op = "read" if method == "GET" else "delete" if method == "DELETE" else "update"`,
+    `    role = next((w for w in rules.get(op, []) if w in ROLES), None)`,
+    `    return {"x-user-id": "u1"} if role is None else {"x-user-id": "u1", "x-user-role": role}`,
+    ``,
+    ``,
+    `def call(client: TestClient, method: str, path: str, body: Row | None = None) -> Reply:`,
+    `    """Calls as the test's user for that operation (see user_for)."""`,
+    `    return call_as(client, user_for(method, path), method, path, body)`,
+    ``,
+    ``,
+    ...(login
+      ? [
+          `def call_as(client: TestClient, user: dict[str, str], method: str, path: str, body: Row | None = None) -> Reply:`,
+          `    """Calls as the user the headers name ({} for nobody): signed in through test sign-in, the session cookie is what identifies them."""`,
+          `    headers: dict[str, str] = {}`,
+          `    client.cookies.clear()`,
+          `    if "x-user-id" in user:`,
+          `        signed_in = client.post("/api/auth/test/sign-in", json={"id": user["x-user-id"], "role": user.get("x-user-role", "")})`,
+          `        assert signed_in.status_code == 200, signed_in.text`,
+          `        headers["cookie"] = "; ".join(c.split(";")[0] for c in signed_in.headers.get_list("set-cookie"))`,
+          `        client.cookies.clear()`,
+          `    r = client.request(method, path, headers=headers) if body is None else client.request(method, path, headers=headers, json=body)`,
+          `    return Reply(r.status_code, r.json() if r.content else None)`,
+        ]
+      : [
+          `def call_as(client: TestClient, user: dict[str, str], method: str, path: str, body: Row | None = None) -> Reply:`,
+          `    """Calls with exactly these user headers ({} for nobody)."""`,
+          `    r = client.request(method, path, headers=user) if body is None else client.request(method, path, headers=user, json=body)`,
+          `    return Reply(r.status_code, r.json() if r.content else None)`,
+        ]),
+  ];
 }
 
 /** With `ui` (the CLI's `--ui`), the root test checks the redirect to `/ui/`, as renderTests(model, { ui: true }); every other test is the same. */
@@ -665,6 +855,9 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
   const byModule = [...model.resources].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1));
   const dates = model.resources.some((r) => dateFields(r).length > 0 || datetimeFields(r).length > 0);
   const needs = scenarioNeeds(model);
+  const webhooks = model.webhooks.length > 0;
+  // The receiver and what it takes (hashlib, hmac, json, threading, http.server) only for a resource whose created event is heard.
+  const receives = model.resources.some((r) => model.webhooks.some((w) => w.events.includes(`${r.name}.created`)));
   const setsInDb = model.resources.some((r) => [...heldStates(model, r).values()].some((p) => p === null));
   const out: string[] = [
     HEADER,
@@ -673,9 +866,10 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `Every test runs against one in-memory database, through FastAPI's TestClient, and starts on empty tables.`,
     `"""`,
     ``,
-    ...[...new Set([...(needs.threads ? ["concurrent.futures"] : []), ...(dates ? ["datetime"] : []), ...(hooked ? ["os"] : []), ...(needs.re ? ["re"] : []), ...filesImports(model)])].sort().map((m) => `import ${m}`),
+    ...[...new Set([...(needs.threads ? ["concurrent.futures"] : []), ...(dates || receives ? ["datetime"] : []), ...(receives ? ["hashlib", "hmac", "json"] : []), ...(hooked ? ["os"] : []), ...(needs.re ? ["re"] : []), ...(receives ? ["threading"] : []), ...filesImports(model)])].sort().map((m) => `import ${m}`),
     `import typing`,
     `from collections.abc import Iterator`,
+    ...(receives ? [`from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer`] : []),
     ...(hasListTests(model) ? [`from urllib.parse import urlencode`] : []),
     ``,
     `import pytest`,
@@ -684,13 +878,17 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     ``,
     `from server.app import create_app`,
     `from server.db import Database, open_db`,
+    ...(receives ? [`from server.events import deliver_webhooks`] : []),
+    ...(model.jobs.some((j) => j.transition) ? [`from server.jobs import JOBS`] : []),
     ...[
       ...byModule.map((r) => [moduleName(r), `from server.tables import ${moduleName(r)} as ${tableMod(r)}`] as const),
       ...(model.resources.some((r) => r.number !== undefined) ? [["number_sequences", `from server.tables import number_sequences`] as const] : []),
     ]
       .sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([, line]) => line),
+    ...(webhooks ? [`from server.tables.webhook_outbox import outbox`] : []),
     ...filesSetup(model),
+    ...(model.auth?.providers ? [`from tests.support.env import app_env`] : []),
     ``,
     `type Row = dict[str, typing.Any]`,
     ``,
@@ -722,7 +920,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `@pytest.fixture(scope="module")`,
     `def client(db: Database) -> Iterator[TestClient]:`,
     `    """The app on that database; an unexpected error is its 500 answer, as for a real caller."""`,
-    `    with TestClient(create_app(db), raise_server_exceptions=False) as test_client:`,
+    `    with TestClient(create_app(db${model.auth?.providers ? ", app_env()" : ""}), raise_server_exceptions=False) as test_client:`,
     `        yield test_client`,
     ``,
     ``,
@@ -733,6 +931,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `    few values (a boolean, a small integer range) never meets a row an earlier test left behind.`,
     `    """`,
     `    with db.transaction() as conn:`,
+    ...(webhooks ? [`        conn.execute(sa.delete(outbox))`] : []),
     ...model.resources.flatMap((r) => r.joins.map((j) => `        conn.execute(sa.delete(${tableMod(r)}.${safe(j.table)}))`)),
     ...[...model.resources].reverse().map((r) => `        conn.execute(sa.delete(${tableMod(r)}.${tableVar(r)}))`),
     ...(model.resources.some((r) => r.number !== undefined) ? [`        conn.execute(sa.delete(number_sequences.number_sequences))`] : []),
@@ -747,12 +946,10 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `    return n`,
     ``,
     ``,
-    `def call(client: TestClient, method: str, path: str, body: Row | None = None) -> Reply:`,
-    `    """Sends \`body\` as JSON (when given) and reads the answer's JSON (when it has any)."""`,
-    `    r = client.request(method, path) if body is None else client.request(method, path, json=body)`,
-    `    return Reply(r.status_code, r.json() if r.content else None)`,
+    ...callHelpers(model),
     ``,
     ``,
+    ...(receives ? [...RECEIVER, ``, ``] : []),
     `def post(client: TestClient, path: str, body: Row) -> Row:`,
     `    """POSTs a body that must be created: 201 with a string id."""`,
     `    r = call(client, "POST", path, body)`,
@@ -766,6 +963,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     ...fileHead,
     ...resourceLines.lines,
     ...filesTestsPy(model, used, pyTest),
+    ...jobTests(model, used),
   ];
   return `${out.join("\n")}\n`;
 }
@@ -783,7 +981,8 @@ const LEAVING = ["/ui/..%2fpackage.json", "/ui/%2e%2e/package.json", "/ui/../pac
  * there, its docstring that test's title. The app is served by uvicorn on a loopback port, as `npm start` serves it,
  * and every path goes out exactly as written through http.client: a URL library would normalise `..` away.
  */
-export function renderPytestWeb(): string {
+export function renderPytestWeb(model?: ApiModel): string {
+  const login = model?.auth?.providers !== undefined;
   const used = new Set<string>();
   const t = (title: string, body: string[]): string[] => webTest(title, body, used);
   const out: string[] = [
@@ -809,6 +1008,7 @@ export function renderPytestWeb(): string {
     ``,
     `from server.app import create_app`,
     `from server.db import open_db`,
+    ...(login ? [`from tests.support.env import app_env`] : []),
     ``,
     `APP_DIR = Path(__file__).resolve().parent.parent`,
     `WEB_DIR = APP_DIR / "dist" / "web"`,
@@ -830,7 +1030,7 @@ export function renderPytestWeb(): string {
     `    db = open_db(None)`,
     `    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)`,
     `    sock.bind(("127.0.0.1", 0))`,
-    `    server = uvicorn.Server(uvicorn.Config(create_app(db), log_level="warning"))`,
+    `    server = uvicorn.Server(uvicorn.Config(create_app(db${login ? ", app_env()" : ""}), log_level="warning"))`,
     `    thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)`,
     `    thread.start()`,
     `    deadline = time.monotonic() + 30`,

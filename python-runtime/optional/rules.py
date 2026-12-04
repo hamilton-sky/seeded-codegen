@@ -171,6 +171,19 @@ def archived_where(query: QueryParams, column: sa.ColumnElement[Any], message: s
     raise HttpError(400, message, "archived")
 
 
+def me_query(query: QueryParams, user: Any, fields: Sequence[str]) -> QueryParams:
+    """The query with ``me`` replaced by the signed-in user's id in each of ``fields``: ``?assigneeId=me``."""
+    items = list(query.multi_items())
+    for name in fields:
+        at = next((i for i, (key, _) in enumerate(items) if key == name), None)
+        if at is None or items[at][1] != "me":
+            continue
+        if user is None:
+            raise HttpError(401, "Sign in to list your own rows", name)
+        items[at] = (name, user.id)
+    return QueryParams(items)
+
+
 # ---- record numbers ----
 
 

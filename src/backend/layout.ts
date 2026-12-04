@@ -6,7 +6,8 @@
 // - generated: listed in the manifest, with the same sha256 on disk (a hand edit to it is a problem);
 // - custom: any *.custom.ts or *_custom.py (the person's code, written once as a stub and never overwritten);
 // - kept: listed in .codegen-keep (a file the person says is theirs);
-// - the manifest or .codegen-keep itself;
+// - the manifest or .codegen-keep itself, and the tool state under .codegen/ (the applied spec, the migration history),
+//   whose recorded migration files (drizzle/) must still be there and unedited;
 // - tool output under an ignored folder or name (each backend target's `ignored`, the union of them all): for the
 //   TypeScript target node_modules/, dist/, drizzle/ (drizzle-kit owns it), .git/, package-lock.json (npm writes it)
 //   and *.tsbuildinfo; for the Python target .venv/, migrations/versions/ (Alembic owns it), .mypy_cache/,
@@ -16,6 +17,7 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
+import { historyProblems, readHistory } from "../migrate/drizzle";
 import { KEEP_FILE, MANIFEST_FILE, readKeep, readManifest } from "./regen";
 import type { BackendTarget } from "./target";
 import { TARGETS } from "./targets";
@@ -28,7 +30,8 @@ export type LayoutProblem =
   | { kind: "bad-manifest"; why: string }
   | { kind: "edited"; path: string }
   | { kind: "missing"; path: string }
-  | { kind: "stray"; path: string };
+  | { kind: "stray"; path: string }
+  | { kind: "history"; line: string };
 
 /** The union of the targets' tool output, as sets. */
 function ignoredBy(targets: readonly BackendTarget[]) {
@@ -84,6 +87,9 @@ export function checkLayout(appDir: string, targets: readonly BackendTarget[] = 
   for (const path of Object.keys(files).sort()) {
     if (!onDisk.has(path) && !keep.has(path)) problems.push({ kind: "missing", path });
   }
+  // The migrations are append-only history: .codegen/migration-history.json holds their hashes (see migrate/drizzle.ts).
+  const recorded = readHistory(appDir);
+  if (recorded !== null) for (const line of historyProblems(appDir, recorded)) problems.push({ kind: "history", line });
   return problems;
 }
 
@@ -101,6 +107,8 @@ export function describe(problem: LayoutProblem, targets: readonly BackendTarget
       return `- ${problem.path} is a generated file and was edited by hand. Change the spec instead, move the code to a *.custom.ts file, or list the path in ${KEEP} to own it.`;
     case "missing":
       return `- ${problem.path} is a generated file and is missing. Generate again to restore it.`;
+    case "history":
+      return problem.line;
     case "stray": {
       const owner = targets.find((t) => t.sourceExtensions.some((e) => problem.path.endsWith(e))) ?? targets[0];
       if (owner === undefined) throw new Error(`describe: no backend target to name a custom-file pattern for the stray ${problem.path}`);

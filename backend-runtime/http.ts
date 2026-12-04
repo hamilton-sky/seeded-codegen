@@ -41,6 +41,20 @@ export function idParam(what: string): RequestParamHandler {
   };
 }
 
+/** Leaves the named keys out of every JSON answer of a router (a list's `items` too): what a deprecated field keeps in the database but no longer shows. */
+export function hideFields(names: readonly string[]): RequestHandler {
+  const strip = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(strip);
+    if (typeof value !== "object" || value === null || value instanceof Date) return value;
+    return Object.fromEntries(Object.entries(value).filter(([key]) => !names.includes(key)).map(([key, v]) => [key, key === "items" ? strip(v) : v]));
+  };
+  return (_req, res, next) => {
+    const json = res.json.bind(res);
+    res.json = (body?: unknown) => json(strip(body));
+    next();
+  };
+}
+
 /** A request body as a plain object: no body (or no JSON content type) is `{}`; an array, null or a scalar is a 400. */
 function bodyObject(body: unknown): Record<string, unknown> {
   if (body === undefined) return {};
@@ -121,7 +135,8 @@ const known = (key: string | undefined): DbMessage | undefined => (key === undef
 
 /** A message for a mapped database error that names the field or resource when the error tells it. */
 function dbMessage(e: DbError & { code: string }): DbMessage {
-  const column = ident(e.detail, /^Key \(([^)]*)\)=/);
+  // A unique value per workspace is the key (workspace_id, <column>): the column is the one the person typed.
+  const column = ident(e.detail, /^Key \((?:workspace_id, )?([^)]*)\)=/);
   const table = ident(e.table, /^(.*)$/);
   switch (e.code) {
     case "23505": {
@@ -148,7 +163,7 @@ function dbMessage(e: DbError & { code: string }): DbMessage {
       return known(constraint ? `check:${constraint}` : undefined) ?? { message: "A value is out of range" };
     }
     case "54000": {
-      const name = table ? ident(e.constraint, new RegExp(`^${table}_(.*)_unique$`)) : undefined;
+      const name = table ? ident(e.constraint, new RegExp(`^${table}_(?:workspace_id_)?(.*)_unique$`)) : undefined;
       return name ? { message: `${sentence(fieldName(name))} is too long`, field: fieldName(name) } : { message: "A value is too long" };
     }
     case "23001": {

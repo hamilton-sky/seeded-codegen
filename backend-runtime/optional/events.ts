@@ -17,14 +17,16 @@ export const backoffMs = (attempts: number): number => Math.min(2 ** attempts * 
 
 /**
  * Queues `event` ("<Resource>.<event>") about `row` for every webhook that listens to it, through the write's
- * transaction. The body is fixed now: { id, event, webhook, resource, row, at }.
+ * transaction. The body is fixed now: { id, event, webhook, resource, row, at }, with `workspaceId` when the row
+ * belongs to a workspace.
  */
 export async function enqueue(tx: Tx, event: string, resource: string, row: unknown): Promise<void> {
   const at = new Date().toISOString();
+  const workspaceId = (row as { workspaceId?: unknown } | null)?.workspaceId;
   for (const w of WEBHOOKS) {
     if (!w.events.includes(event)) continue;
     const id = randomUUID();
-    await tx.insert(outbox).values({ id, webhook: w.name, event, payload: JSON.stringify({ id, event, webhook: w.name, resource, row, at }) });
+    await tx.insert(outbox).values({ id, webhook: w.name, event, payload: JSON.stringify({ id, event, webhook: w.name, resource, row, at, ...(typeof workspaceId === "string" ? { workspaceId } : {}) }) });
   }
 }
 

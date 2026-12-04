@@ -20,8 +20,9 @@ A target is a sample project with:
   (for example `custom/src/server/item.custom.ts`, the hooks and custom actions of `Item`).
 - Beside each `custom/`, `custom-python/`: the same rules for the Python backend, with the same statuses and
   messages, laid out as in the Python app (for example `custom-python/server/item_custom.py`). `booking`, `orders`
-  and `inventory` have both. A target whose `target.json` names a backend holds only that backend's folder:
-  `claims` and `hiring` have `custom/` only, `freight` and `courses` `custom-python/` only.
+  and `inventory` have both, and so does `hiring` (its Python rules are in `custom-python/server/application_custom.py`).
+  A target whose `target.json` names a backend holds only that backend's folder: `freight` and `courses` have
+  `custom-python/` only.
 
 The acceptance file and the workflows are written from the request, never from the spec, so they check what
 was asked for.
@@ -86,8 +87,8 @@ their specs and stepper workflows come in later phases.
 `claims`, `hiring`, `freight` and `courses` are the final trial's held-out apps (`plans/final-trial-requests.md`). Each
 has its spec in `targets/<t>/spec.json`, its acceptance file in `trial/acceptance/09-claims.test.mjs` to
 `12-courses.test.mjs`, one stepper workflow, and its rules a spec cannot say in `custom/` (TypeScript) or
-`custom-python/` (Python). `claims` and `hiring` sign users in (`x-user-id`, `x-user-role`), so their spec has `auth`,
-which the Python backend refuses; `freight` and `courses` are built only with Python, and the plain arm gets
+`custom-python/` (Python). `claims` and `hiring` sign users in (`x-user-id`, `x-user-role`), so their spec has `auth`
+(and jobs and webhooks); both backends render them, and both run on each backend. `freight` and `courses` are built only with Python, and the plain arm gets
 `trial/phase4/HOUSE-STACK-PYTHON.md` for them (`trial/phase4/stack.mjs` picks the brief and the UI kit).
 
 `board-demo` is the layouts target (`ui.layout`, `ui.home` and a resource's `ui`; see `book layout`). Its reference spec is

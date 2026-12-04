@@ -151,7 +151,7 @@ test("each chapter stays inside its token budget (10% over at most)", () => {
     const text = book(ch.id);
     if (ch.tokens !== undefined) assert.ok(tokenCount(text) <= ch.tokens * 1.1, `${ch.id} is ${tokenCount(text)} tokens; its front matter allows ${ch.tokens}`);
     // The generated reference chapters (every code, every key) are read on demand and never ride in a prompt pack.
-    assert.ok(tokenCount(text) <= (["errors", "keys"].includes(ch.id) ? 9000 : 3500), `${ch.id} is ${tokenCount(text)} tokens`);
+    assert.ok(tokenCount(text) <= (["errors", "keys"].includes(ch.id) ? 10000 : 3500), `${ch.id} is ${tokenCount(text)} tokens`);
   }
   assert.ok(tokenCount(book()) <= 2600, `the root page is ${tokenCount(book())} tokens`);
 });
@@ -243,7 +243,7 @@ test("the style, backends, errors, mistakes and keys chapters list what the code
   for (const l of activeLints()) assert.ok(mistakes.includes(`\`${l.code}\``), `mistakes lacks ${l.code}`);
   const keys = book("keys");
   for (const r of schemaKeyRows()) assert.ok(keys.includes(`\`${r.path.replace(/^resources\./, "")}\``), `keys lacks ${r.path}`);
-  assert.equal(JSON.stringify(Object.keys((HOUSE_SPEC_JSON_SCHEMA as { properties: object }).properties).sort()), JSON.stringify(["auth", "checks", "jobs", "resources", "ui", "webhooks"].sort()));
+  assert.equal(JSON.stringify(Object.keys((HOUSE_SPEC_JSON_SCHEMA as { properties: object }).properties).sort()), JSON.stringify(["audit", "auth", "checks", "jobs", "resources", "ui", "webhooks"].sort()));
 });
 
 // ---------- 6. findTopic and promptPack ----------

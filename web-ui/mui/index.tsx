@@ -464,7 +464,7 @@ const InlineForm: UiKit["InlineForm"] = ({ children, actions }) => (
 /** The error under a control, at `#<id>-error`, and the attributes that point the control at it. */
 const errorProps = (id: string, error?: string) => (error ? { "aria-invalid": true, "aria-describedby": `${id}-error` } : {});
 
-const TextField: UiKit["TextField"] = ({ id, label, error, type = "text", inputMode, step, "data-testid": testId, "aria-label": ariaLabel, value, onChange }) => (
+const TextField: UiKit["TextField"] = ({ id, label, error, type = "text", autoComplete, inputMode, step, "data-testid": testId, "aria-label": ariaLabel, value, onChange }) => (
   <MuiTextField
     error={error !== undefined}
     fullWidth
@@ -475,7 +475,7 @@ const TextField: UiKit["TextField"] = ({ id, label, error, type = "text", inputM
     size={THEME.density < 0.9 ? "small" : "medium"}
     slotProps={{
       formHelperText: { id: `${id}-error` },
-      htmlInput: { "data-testid": testId, "aria-label": ariaLabel, inputMode, step, ...errorProps(id, error) },
+      htmlInput: { "data-testid": testId, "aria-label": ariaLabel, autoComplete, inputMode, step, ...errorProps(id, error) },
       inputLabel: type === "date" || type === "datetime-local" ? { shrink: true } : undefined,
     }}
     type={type}

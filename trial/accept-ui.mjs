@@ -34,6 +34,7 @@ import { copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, re
 import net from "node:net";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { loginOf, loginEnv, stopFakeOidc } from "./app-env.mjs";
 import { shotRoles } from "./shot-roles.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -230,7 +231,7 @@ const freePort = () => new Promise((res, rej) => {
 async function startApp(appDir, logFile) {
   const port = await freePort();
   let output = "";
-  const env = { ...process.env, PORT: String(port) };
+  const env = { ...process.env, PORT: String(port), ...(await loginEnv(appDir, port)) };
   delete env.NODE_TEST_CONTEXT;
   const proc = spawn("npm", ["start", "--silent"], { cwd: appDir, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
   const c = { proc, group: true, forward: false, closed: new Promise((r) => proc.on("close", r)) };
@@ -338,7 +339,7 @@ async function acceptTarget(name) {
     const server = await startApp(app, join(out, "screenshots.app.log"));
     try {
       const py = await run(PYTHON, [screenshotsPy, app, server.base, shotsDir], {
-        env: { ...process.env, BROWSER_EXECUTABLE_PATH: BROWSER, PYTHONDONTWRITEBYTECODE: "1", SCREENSHOT_ROLES: shotRoles(target.spec) },
+        env: { ...process.env, BROWSER_EXECUTABLE_PATH: BROWSER, PYTHONDONTWRITEBYTECODE: "1", SCREENSHOT_ROLES: shotRoles(target.spec), ...(loginOf(app) ? { SCREENSHOT_SIGNIN: "1" } : {}) },
         timeoutMs: SHOTS_MS, logFile: join(out, "screenshots.log"), group: true,
       });
       if (py.code !== 0) {

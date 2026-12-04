@@ -16,6 +16,10 @@ import { HEADER } from "./render-pydantic";
 export function checkPythonNames(model: ApiModel): void {
   for (const r of model.resources) {
     // A path ending in _custom.py is the person's file to regeneration and the layout check: never written over.
+    // server/tables/auth.py holds the sign-in tables (auth.providers), and server/auth_custom.py is the person's identify() (auth.custom).
+    if ((model.auth?.providers || model.auth?.custom) && moduleName(r) === "auth") throw new Error(`${r.name}: its Python module would be auth, which the spec's auth uses (server/tables/auth.py with auth.providers, server/auth_custom.py with auth.custom); rename the resource.`);
+    if (model.webhooks.length > 0 && moduleName(r) === "webhook_outbox") throw new Error(`${r.name}: its Python module would be webhook_outbox, which the spec's webhooks use (server/tables/webhook_outbox.py); rename the resource.`);
+    if (model.jobs.some((j) => j.custom) && moduleName(r) === "jobs") throw new Error(`${r.name}: its Python module would be jobs, whose jobs_custom.py holds the spec's custom jobs; rename the resource.`);
     if (moduleName(r).endsWith("_custom")) throw new Error(`${r.name}: its Python module would be ${moduleName(r)}, and a file ending in _custom.py is the person's own, never generated; rename the resource.`);
     for (const f of [...r.allFields, ...r.serverFields])
       if (f.name === "id" || f.name === "createdAt") throw new Error(`${r.name}.${f.name} is generated; rename the field or ref that uses it.`);
@@ -141,7 +145,7 @@ export function renderSqlAlchemy(r: ModelResource, model: ApiModel): string {
     ``,
     `import sqlalchemy as _sa`,
     ``,
-    ...(columns.some((f) => kindOf(f).sqlalchemyType?.(f).startsWith("_kinds.")) ? [`from server import kinds as _kinds`] : []),
+    ...([...columns, ...r.deprecatedFields].some((f) => kindOf(f).sqlalchemyType?.(f).startsWith("_kinds.")) ? [`from server import kinds as _kinds`] : []),
     `from server.tables import metadata as _metadata`,
     `from server.tables import new_id as _new_id`,
     `from server.tables import now as _now`,
@@ -152,6 +156,8 @@ export function renderSqlAlchemy(r: ModelResource, model: ApiModel): string {
     `    _sa.Column("id", _sa.Text(), primary_key=True, default=_new_id),`,
     `    _sa.Column("created_at", _sa.DateTime(), nullable=False, default=_now),`,
     ...columns.map((f) => `    ${f.server === "number" ? numberColumn(f) : column(f, model)},`),
+    // A deprecated field is only a nullable column, kept until the field is dropped.
+    ...r.deprecatedFields.map((f) => `    ${column(f, model)},  # deprecated`),
     ...(r.archive ? [`    _sa.Column("archived_at", _sa.DateTime(), nullable=True),`] : []),
     ...checks.map((c) => `    ${c},`),
     `)`,
@@ -182,7 +188,7 @@ export function renderTablesIndex(model: ApiModel): string {
   return `${[
     HEADER,
     ``,
-    `The MetaData every table module adds its table to (${model.resources.map((r) => `server.tables.${moduleName(r)}`).join(", ")}).`,
+    `The MetaData every table module adds its table to (${[...model.resources.map((r) => `server.tables.${moduleName(r)}`), ...(model.auth?.providers ? ["server.tables.auth"] : []), ...(model.webhooks.length > 0 ? ["server.tables.webhook_outbox"] : [])].join(", ")}).`,
     `Its naming convention names every constraint, so Alembic's autogenerate can match and drop them.`,
     `"""`,
     ``,

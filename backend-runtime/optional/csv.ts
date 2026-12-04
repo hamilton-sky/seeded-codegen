@@ -5,7 +5,7 @@
 // Imports are all or nothing: parseCsv and csvRows check the whole file (the header, then each cell's type) and the
 // router then creates the rows in one transaction, so a bad line leaves nothing behind. Lines are counted as an editor
 // shows them, the header being line 1; a value with a line break counts the lines it spans.
-import { eq } from "drizzle-orm";
+import { and, eq, type SQL } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { Request } from "express";
 import type { Db } from "../db/client.ts";
@@ -181,14 +181,21 @@ export function atLine(line: number, e: unknown, describe: (e: unknown) => { mes
 }
 
 /** The parent a ref column of an import points at: its table and id column, the column its single title field is (null when the title is not one field), and what it is called in a message. */
-export type RefParent = { table: PgTable; id: AnyPgColumn; title: AnyPgColumn | null; what: string };
+export type RefParent = {
+  table: PgTable;
+  id: AnyPgColumn;
+  title: AnyPgColumn | null;
+  what: string;
+  /** With workspaces: only rows of the open workspace count (a row of another is "no such row"). */
+  scope?: SQL;
+};
 
 /** The id of the parent row a ref cell names: the cell is an id, or the parent's title (when one field names it and exactly one row has it); else a 400 naming the field. */
 export async function resolveRef(q: Pick<Db, "select">, parent: RefParent, cell: string, field: string): Promise<string> {
-  const byId = await q.select({ id: parent.id }).from(parent.table).where(eq(parent.id, cell)).limit(1);
+  const byId = await q.select({ id: parent.id }).from(parent.table).where(and(eq(parent.id, cell), parent.scope)).limit(1);
   if (byId.length > 0) return cell;
   if (parent.title !== null) {
-    const byTitle = await q.select({ id: parent.id }).from(parent.table).where(eq(parent.title, cell)).limit(2);
+    const byTitle = await q.select({ id: parent.id }).from(parent.table).where(and(eq(parent.title, cell), parent.scope)).limit(2);
     if (byTitle.length === 1) return String(byTitle[0]!.id);
     if (byTitle.length > 1) throw new HttpError(400, `More than one ${parent.what} is called ${JSON.stringify(cell)}; use its id`, field);
     throw new HttpError(400, `There is no ${parent.what} called ${JSON.stringify(cell)}`, field);

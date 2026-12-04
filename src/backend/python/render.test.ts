@@ -88,7 +88,8 @@ test("Alembic: batch mode, the shared-connection recipe, SQLITE_PATH from the en
 test("Alembic's autogenerate writes migrations through server/schema.py: each table as its exact DDL, a changed table rebuilt", () => {
   const env = file(renderPythonBackend(load("src/fixtures/python-computed.spec.json")), "migrations/env.py");
   assert.ok(env.includes("from server import schema\n"), env);
-  assert.ok(env.includes("process_revision_directives=schema.directives(metadata)"), env);
+  assert.ok(env.includes("process_revision_directives=schema.directives(metadata, schema.Hints(hints.RENAMES, hints.TABLE_RENAMES, hints.BACKFILLS))"), env);
+  assert.ok(env.includes("from migrations import hints\n"), env);
 });
 
 test("the runtime is copied from python-runtime/ as is", () => {
@@ -136,32 +137,33 @@ test("a resource whose module would end in _custom is refused: that suffix marks
 
 // ── Business rules: what the Python backend renders, and the refusal of the rest ─────────────────────────
 
-test("the Python backend renders state machines, readOnly, computed fields, aggregates, whileParent and the rules between rows; the fixtures use each", () => {
-  assert.deepEqual([...PYTHON_FEATURES].sort(), ["aggregates", "archive", "capacity", "computed", "monotonic", "noOverlap", "number", "readOnly", "stateMachine", "uniqueRules", "whileParent"]);
+test("the Python backend renders every business rule; the fixtures use each", () => {
+  assert.deepEqual([...PYTHON_FEATURES].sort(), ["aggregates", "archive", "auth", "capacity", "computed", "jobs", "monotonic", "noOverlap", "number", "owner", "permissions", "readOnly", "stateMachine", "uniqueRules", "userFields", "webhooks", "whileParent"]);
   const spec = JSON.parse(readFileSync(join(repo, "src/fixtures/python-rules.spec.json"), "utf8")) as ApiSpec;
   // The rules between rows (Phase 2) are used by the studio example: the two fixtures together use every feature.
   const studio = JSON.parse(readFileSync(join(repo, "examples/business/studio.spec.json"), "utf8")) as ApiSpec;
-  assert.deepEqual([...new Set([...businessFeatures(spec), ...businessFeatures(studio)])].sort(), [...PYTHON_FEATURES].sort());
+  const helpdesk = JSON.parse(readFileSync(join(repo, "examples/business/helpdesk.spec.json"), "utf8")) as ApiSpec;
+  const tasks = JSON.parse(readFileSync(join(repo, "examples/business/tasks.spec.json"), "utf8")) as ApiSpec;
+  assert.deepEqual([...new Set([...businessFeatures(spec), ...businessFeatures(studio), ...businessFeatures(helpdesk), ...businessFeatures(tasks)])].sort(), [...PYTHON_FEATURES].sort());
   assert.deepEqual(businessFeatures(spec), ["aggregates", "computed", "readOnly", "stateMachine", "whileParent"]);
   const files = renderPythonBackend(load("src/fixtures/python-rules.spec.json"));
   for (const p of ["server/routers/board.py", "server/routers/card.py", "server/models/board.py", "server/tables/card.py"]) file(files, p);
+  for (const p of ["server/auth.py", "server/jobs.py", "server/events.py", "server/scheduler.py", "server/webhooks.py", "server/tables/webhook_outbox.py"]) assert.ok(!files.has(p), `${p} only when the spec uses it`);
+  assert.deepEqual(businessFeatures(helpdesk), ["aggregates", "auth", "computed", "jobs", "owner", "permissions", "readOnly", "stateMachine", "webhooks", "whileParent"]);
+  const desk = renderPythonBackend(load("examples/business/helpdesk.spec.json"));
+  for (const p of ["server/auth.py", "server/jobs.py", "server/events.py", "server/scheduler.py", "server/webhooks.py", "server/tables/webhook_outbox.py"]) file(desk, p);
+  assert.match(file(desk, "server/main.py"), /start_jobs\(db, JOBS\)/, "main.py starts the jobs");
 });
 
-test("a spec using a business rule the Python backend does not render is refused, naming each and --backend typescript", () => {
-  const helpdesk = load("examples/business/helpdesk.spec.json");
-  assert.throws(
-    () => renderPythonBackend(helpdesk),
-    (e: Error) => {
-      assert.match(e.message, /does not render auth, jobs, owner, permissions and webhooks\b/, e.message);
-      assert.match(e.message, /--backend typescript/);
-      assert.ok(!e.message.includes("\n"), "one line");
-      return true;
-    },
-  );
+test("webhooks and jobs: an app without them is what it was; one with them gets the outbox, the scheduler and the jobs", () => {
   const todos = JSON.parse(readFileSync(join(repo, "examples/http/todos.spec.json"), "utf8")) as ApiSpec;
   const hooked = { ...todos, webhooks: [{ name: "out", urlEnv: "OUT_URL", events: ["Todo.created"] }] } as ApiSpec;
   assert.deepEqual(validateHouseSpec(hooked), []);
-  assert.throws(() => renderPythonBackend(buildApiModel(hooked)), /does not render webhooks yet/, "one feature: named alone");
+  const files = renderPythonBackend(buildApiModel(hooked));
+  assert.match(file(files, "server/routers/todo.py"), /enqueue\(conn, "Todo.created", "Todo", answer\(row\)\)/);
+  assert.match(file(files, "server/jobs.py"), /Job\("deliver-webhooks"/);
+  assert.match(file(files, "migrations/env.py"), /webhook_outbox_table\.outbox/);
+  assert.ok(!file(renderPythonBackend(buildApiModel(todos)), "server/main.py").includes("start_jobs"));
   const none = { ...todos, jobs: [], webhooks: [] } as ApiSpec;
   assert.ok(renderPythonBackend(buildApiModel(none)).has("server/app.py"), "empty jobs and webhooks use nothing");
 });

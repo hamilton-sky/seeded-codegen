@@ -1,0 +1,69 @@
+{
+  "auth": { "roles": ["member"], "providers": ["password"], "defaultRole": "member", "workspaces": true },
+  "audit": true,
+  "ui": { "kit": "shadcn", "theme": "ocean", "motion": "subtle" },
+  "resources": [
+    {
+      "name": "Room", "path": "rooms",
+      "fields": [
+        { "name": "name", "type": "string", "unique": true, "ignoreCase": true },
+        { "name": "seats", "type": "integer", "min": 1, "default": 4 }
+      ],
+      "refs": [], "operations": ["create", "list", "get", "update"], "filters": [], "counters": [],
+      "archive": true,
+      "csv": { "export": true, "import": true }
+    },
+    {
+      "name": "Booking", "path": "bookings",
+      "fields": [
+        { "name": "guest", "type": "string" },
+        { "name": "startsOn", "type": "string", "format": "date" },
+        { "name": "endsOn", "type": "string", "format": "date" },
+        { "name": "status", "type": "string", "values": ["booked", "cancelled"], "default": "booked" },
+        { "name": "code", "type": "string" }
+      ],
+      "refs": [ { "resource": "Room", "field": "roomId", "onDelete": "restrict" } ],
+      "operations": ["create", "list", "get", "update", "delete"],
+      "filters": ["roomId", "status"], "counters": [],
+      "compare": [ { "left": "endsOn", "op": "gt", "right": "startsOn" } ],
+      "number": { "field": "code", "pattern": "BK-{NNNN}" },
+      "noOverlap": { "start": "startsOn", "end": "endsOn", "per": ["roomId"], "where": { "status": "booked" } },
+      "unique": [ { "fields": ["guest", "startsOn"], "where": { "status": "booked" }, "ignoreCase": true } ]
+    },
+    {
+      "name": "Shift", "path": "shifts",
+      "fields": [ { "name": "title", "type": "string" }, { "name": "slots", "type": "integer", "min": 1, "default": 2 } ],
+      "refs": [], "operations": ["create", "list", "get", "update"], "filters": [], "counters": []
+    },
+    {
+      "name": "Signup", "path": "signups",
+      "fields": [ { "name": "volunteer", "type": "string" } ],
+      "refs": [ { "resource": "Shift", "field": "shiftId", "onDelete": "cascade", "nestedList": true } ],
+      "operations": ["create", "list", "get", "update", "delete"], "filters": ["shiftId"], "counters": [],
+      "capacity": [ { "per": "shiftId", "max": { "parent": "slots" }, "message": "This shift is full ({max} places)" } ]
+    },
+    {
+      "name": "Tag", "path": "tags",
+      "fields": [ { "name": "name", "type": "string", "unique": true } ],
+      "refs": [], "operations": ["create", "list", "get", "update", "delete"], "filters": [], "counters": []
+    },
+    {
+      "name": "Book", "path": "books",
+      "fields": [
+        { "name": "title", "type": "string", "maxLength": 120 },
+        { "name": "author", "type": "string", "maxLength": 80 },
+        { "name": "pages", "type": "integer", "min": 1, "max": 5000 },
+        { "name": "status", "type": "string", "values": ["available", "lost"], "default": "available" },
+        { "name": "cover", "type": "image", "optional": true }
+      ],
+      "refs": [],
+      "links": [ { "resource": "Tag", "field": "tagIds" } ],
+      "operations": ["create", "list", "get", "update", "delete"],
+      "filters": [ { "field": "status", "match": "any" }, "tagIds", { "field": "pages", "match": "range" }, { "field": "author", "match": "contains" } ],
+      "search": { "fields": ["title", "author"] },
+      "sortable": ["title", "pages"],
+      "counters": [],
+      "csv": { "export": true, "import": true }
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-// CLI: node dist/backend/build.js <spec.json> <outDir> [--ui <name>] [--backend <id>] [--force]
+// CLI: node dist/backend/build.js <spec.json> <outDir> [--ui <name>] [--backend <id>] [--force] [--allow-destructive]
 // (the --backend ids are the registry's, src/backend/targets.ts; without --backend its DEFAULT_TARGET builds the app).
 // Validates the spec (printing model-readable errors and exiting 2 if invalid), renders the app with the chosen
 // backend target, writes it through the regeneration plan, then runs the target's gate in the app folder.
@@ -12,11 +12,15 @@
 // would lose a hand edit, or that cannot be made safely, prints one "- " line per path and exits 4, writing nothing.
 // If applying the plan stops halfway (a file changed after planning), it also exits 4, and the "- " line says how
 // many files were already written or deleted and that running the same command again finishes the generation.
+// Before rendering, a change to an app that was built before is planned against .codegen/applied-spec.json (src/migrate/):
+// a destructive change, or a new required column with no default, prints one "- " line per refusal and exits 7 with nothing
+// written, unless --allow-destructive says it is meant. What the plan allows is written as migrations before the gate, and a
+// green gate records the spec and the migration history. A migration file edited or deleted since is exit 5.
 // A gate step that fails prints GATE FAILED (<step>) with its output on stderr and exits 3; a passing gate prints the
 // target's "ok:" line. Each stage is a step in pipeline.ts; this file only runs them in order, prints what they return
 // and exits with their code.
 import { spawnSync } from "node:child_process";
-import { apply, checkUiName, gate, type GateRunner, loadSpec, parseArgs, plan, render, type Step, validate, validateChecks, vendorTarball } from "./pipeline";
+import { apply, checkUiName, gate, type GateRunner, loadSpec, parseArgs, plan, planChange, recordChange, render, type Step, validate, validateChecks, vendorTarball, writeChange } from "./pipeline";
 
 /** The gate's runner: each step a child process in the app folder, its output captured. */
 const spawnRunner: GateRunner = (_step, command, args, { cwd, env }) => {
@@ -37,12 +41,17 @@ async function main(): Promise<void> {
   need(checkUiName(args));
   const raw = need(loadSpec(args.specPath));
   const { spec, model } = need(validate(raw, args));
-  const { files, stubs } = need(render(spec, model, args));
+  // The change is planned against the spec the app was last built from before anything is rendered or written.
+  const migration = need(planChange(raw, args));
+  for (const line of migration.lines) console.log(line);
+  const { files, stubs } = need(render(spec, model, args, migration.plan));
   const tarball = need(vendorTarball(spec, args));
   need(await validateChecks(files, spec, args));
   const planned = need(plan(files, tarball, stubs, args));
   for (const line of need(apply(planned, stubs, args)).lines) console.log(line);
+  for (const line of need(writeChange(migration, args)).lines) console.log(line);
   console.log(need(gate(model, planned.plan.notes, args, spawnRunner)).okLine);
+  recordChange(raw, args);
 }
 
 main().catch((e: unknown) => {
