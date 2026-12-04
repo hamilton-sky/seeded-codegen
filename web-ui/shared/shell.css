@@ -15,6 +15,14 @@
   --cg-sidebar-width: 4rem;
 }
 
+/* The package's own shell sets this on everything inside it; without it a 100%-wide, padded <main> overflows. */
+.cg-shell,
+.cg-shell *,
+.cg-shell *::before,
+.cg-shell *::after {
+  box-sizing: border-box;
+}
+
 .cg-shell[data-motion="subtle"],
 .cg-shell[data-motion="full"] {
   transition: grid-template-columns 0.18s ease;

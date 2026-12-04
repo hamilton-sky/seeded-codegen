@@ -122,7 +122,7 @@ const Shell: UiKit["Shell"] = ({ brand, nav, LinkComponent = PlainLink, toolbar,
         onClose={close}
         open={phone ? open : true}
         slotProps={{
-          paper: { id: "cg-sidebar", "aria-label": phone && open ? "Main menu" : undefined, sx: { width: phone ? `min(300px, 100vw - 56px)` : width, boxSizing: "border-box", overflowX: "hidden", transition: level === "none" ? "none" : theme.transitions.create("width", { duration: 180 }) } },
+          paper: { id: "cg-sidebar", "aria-label": phone && open ? "Main menu" : undefined, sx: { width: phone ? `min(300px, 100vw - 56px)` : width, boxSizing: "border-box", overflowX: "hidden", border: 0, borderRadius: 0, borderInlineEnd: 1, borderColor: "divider", transition: level === "none" ? "none" : theme.transitions.create("width", { duration: 180 }) } },
           root: { keepMounted: true },
         }}
         sx={{
@@ -172,7 +172,7 @@ const Shell: UiKit["Shell"] = ({ brand, nav, LinkComponent = PlainLink, toolbar,
         </Box>
       </Drawer>
       <Box sx={{ display: "flex", flexDirection: "column", flexGrow: 1, minWidth: 0 }}>
-        <AppBar color="inherit" elevation={0} position="sticky" sx={{ borderBottom: 1, borderColor: "divider" }}>
+        <AppBar color="inherit" elevation={0} position="sticky" sx={{ border: 0, borderRadius: 0, borderBottom: 1, borderColor: "divider" }} variant="elevation">
           {/* The toolbar holds controls (a sign-in form, the theme), not panels: no card around them. On a phone it
               wraps under the menu button and the brand. */}
           <Toolbar sx={{ flexWrap: "wrap", gap: 1.5, py: 1, justifyContent: { xs: "flex-start", md: "flex-end" } }}>
@@ -494,7 +494,7 @@ const ConfirmDialog: UiKit["ConfirmDialog"] = ({ open, onOpenChange, onConfirm, 
       ) : null}
       <DialogActions
         className="ui-dialog-actions"
-        sx={{ gap: 1, "& > :not(style) ~ :not(style)": { ml: 0 }, [theme.breakpoints.down("sm")]: { flexDirection: "column-reverse", alignItems: "stretch", "& > *": { width: "100%" } } }}
+        sx={{ gap: 1, "& > :not(style) ~ :not(style)": { ml: 0 }, [theme.breakpoints.down("sm")]: { flexDirection: "column", alignItems: "stretch", "& > *": { width: "100%" } } }}
       >
         <Button onClick={() => onOpenChange(false)} variant="secondary">
           Cancel

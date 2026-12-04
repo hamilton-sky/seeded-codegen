@@ -82,7 +82,7 @@ test("renderUi is the same twice, and a host's compose does not change the files
 const blog = (): ReturnType<typeof buildApiModel> => buildApiModel(JSON.parse(readFileSync(join(repo, "examples", "http", "blog.spec.json"), "utf8")) as ApiSpec);
 
 test("every kit ships text.css with the shared long-text rules, and its adapter imports it", () => {
-  const selectors = [".ui-truncate", ".ui-clamp-2", ".ui-wrap", ".ui-prose", ".ui-nowrap", ".ui-num", ".ui-table-region", ".ui-dl", ".ui-filter-fields", ".ui-dialog-actions", "overflow-wrap: anywhere", "minmax(8rem, max-content) minmax(0, 1fr)", "repeat(auto-fit, minmax(12rem, 1fr))", "min(32rem, 100vw - 2rem)", "flex-direction: column-reverse"];
+  const selectors = [".ui-truncate", ".ui-clamp-2", ".ui-wrap", ".ui-prose", ".ui-nowrap", ".ui-num", ".ui-table-region", ".ui-dl", ".ui-filter-fields", ".ui-dialog-actions", "overflow-wrap: anywhere", "minmax(8rem, max-content) minmax(0, 1fr)", "repeat(auto-fit, minmax(12rem, 1fr))", "min(32rem, 100vw - 2rem)", "flex-direction: column;"];
   for (const kit of KIT_IDS) {
     const files = renderUi(blog(), "blog", [], { kit });
     const css = files.get("src/web/ui/text.css");

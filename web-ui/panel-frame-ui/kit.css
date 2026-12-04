@@ -52,6 +52,13 @@ dd a {
   justify-content: flex-end;
 }
 
+/* The package stacks the header in a column here, where a flex-basis of 18rem would be a height. */
+@media (max-width: 520px) {
+  .pf-page-heading {
+    flex: 0 1 auto;
+  }
+}
+
 /* The region (index.tsx's Table) scrolls; the package's wrapper grows with the table instead of clipping it. */
 .ui-table-region .pf-table-wrap {
   width: max-content;
@@ -138,7 +145,7 @@ dd a {
 
 @media (max-width: 479.98px) {
   .pf-dialog-actions {
-    flex-direction: column-reverse;
+    flex-direction: column;
     align-items: stretch;
   }
 

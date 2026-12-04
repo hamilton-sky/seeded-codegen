@@ -82,15 +82,14 @@ dialog p {
   overflow-x: auto;
 }
 
-.ui-table-region :is(th, td) {
-  overflow-wrap: anywhere;
+.ui-table-region th {
+  white-space: nowrap;
 }
 
+/* A cell wraps anywhere but never shrinks below 5rem: a narrow screen scrolls the region instead of crushing columns. */
 .ui-table-region td {
+  min-width: 5rem;
   max-width: 28rem;
-}
-
-.ui-table-region td a {
   overflow-wrap: anywhere;
 }
 
@@ -139,10 +138,10 @@ dialog {
   max-inline-size: min(32rem, 100vw - 2rem);
 }
 
-/* On a phone the dialog's buttons stack, the destructive one last and under the thumb. */
+/* On a phone the dialog's buttons stack full width, in order: Cancel, then the destructive one last and under the thumb. */
 @media (max-width: 479.98px) {
   .ui-dialog-actions {
-    flex-direction: column-reverse;
+    flex-direction: column;
     align-items: stretch;
   }
 
