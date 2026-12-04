@@ -92,7 +92,8 @@ test("the extraction finds the testids of both sources and writes them with the 
   assert.ok(fromTs.length > 0, "render-stepper.ts should have testid(`...`) calls");
   assert.ok(fromPy.length > 0, "src/web/stepper-site/*.py should have data-testid='...' selectors");
   // The main navigation's ids (the menu button, a resource's link) belong to the app, not to a resource: `nav-<path>`.
-  for (const id of [...fromTs, ...fromPy]) assert.match(id, /^(<path>-|nav-|home-)/, `${id} should start with <path>-, nav- or home-`);
+  // So do the sign-in page's and the top bar's, in an app with real sign-in: `sign-in-*`, `sign-out`, `session-user`.
+  for (const id of [...fromTs, ...fromPy]) assert.match(id, /^(<path>-|nav-|home-|sign-in|sign-out$|session-)/, `${id} should start with <path>-, nav-, home-, sign-in, sign-out or session-`);
   assert.ok(fromTs.some((id) => id.includes("<field>")) && fromTs.some((id) => id.includes("<action>")), `placeholders: ${fromTs.join(", ")}`);
 });
 

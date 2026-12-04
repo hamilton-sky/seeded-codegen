@@ -19,11 +19,11 @@ logger = logging.getLogger(__name__)
 
 
 def _field(testid: str, label: str, description: str) -> Locator:
-    return Locator(label=label, css=f"[data-testid='{testid}']", description=description)
+    return Locator(label=label, css=f'[data-testid="{testid}"]', description=description)
 
 
 def _button(testid: str, name: str, description: str) -> Locator:
-    return Locator(role="button", name=name, css=f"[data-testid='{testid}']", description=description)
+    return Locator(role="button", name=name, css=f'[data-testid="{testid}"]', description=description)
 
 
 class SignInPage(BasePage):
@@ -82,7 +82,7 @@ class SignInPage(BasePage):
     async def error_text(self) -> str | None:
         """The error the sign-in page shows (the form's, the Google button's or Sign in as's), or None."""
         for testid in ("sign-in-error", "sign-in-google-error", "sign-in-as-error"):
-            text = await self._text(f"[data-testid='{testid}']")
+            text = await self._text(f'[data-testid="{testid}"]')
             if text:
                 return text
         return None

@@ -58,6 +58,8 @@ the build (exit 4). Exit codes: `0` ok, `1` usage, `2` invalid spec, `3` gate fa
 | Custom code | `src/server/<resource>.custom.ts` | `server/<module>_custom.py` |
 | Gate | `npm install`, drizzle-kit, strict `tsc`, generated tests | venv, pip, Alembic, ruff, strict mypy, pytest |
 
+Real sign-in (`auth.providers`: email and password, "Continue with Google"; Better Auth, a sign-in page in every UI kit) is on the TypeScript backend; the Python backend still refuses `auth` ([docs/business-rules.md](docs/business-rules.md#real-sign-in)).
+
 A spec that uses a feature the chosen backend does not render is refused before anything is written, with one line
 naming the features and a backend that has them. Each backend declares what it renders in its target
 (`supports`), so the check is the same for every backend.

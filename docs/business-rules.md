@@ -70,6 +70,35 @@ field, not both. Transitions and custom actions are shown as their own group on 
 - The owner field is set to the caller on create and is never accepted from the client.
 - The UI gets a sign-in bar (user and role) that it sends as those headers.
 
+## Real sign-in
+
+```json
+"auth": {"roles": ["member", "editor"], "providers": ["password", "google"], "defaultRole": "member"}
+```
+
+With `providers`, people sign in for real instead of by header: an email and password the app keeps (`"password"`)
+and/or "Continue with Google" (`"google"`). Better Auth (TypeScript backend only) keeps the users and sessions in four
+tables (`auth_user`, `auth_session`, `auth_account`, `auth_verification`) and serves `/api/auth/*`; its session is the
+app's `identify`, so `user`, `owner` and role rules work unchanged and the `x-user-*` headers are no longer read. A
+person who signs up gets `defaultRole` (or no role); a client cannot choose it. `providers` and `custom` cannot go
+together. The UI gets a sign-in page (`/ui/sign-in`), a Sign out button and the signed-in name in the top bar, in every
+kit.
+
+The person who runs the app sets, and the app refuses to start without (naming what is missing):
+
+| Variable | |
+|---|---|
+| `AUTH_SECRET` | 32+ random characters; required when `NODE_ENV=production` |
+| `AUTH_BASE_URL` | where the app is reached; required when `NODE_ENV=production` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | with `google`: an OAuth client (type Web application) created in Google Cloud Console, with `<AUTH_BASE_URL>/api/auth/callback/google` as its redirect URI |
+
+Testing: `AUTH_TEST_SIGNIN=1` adds `POST /api/auth/test/sign-in {id, role?}` (sign in as anyone, no password), which the
+generated tests and the stepper's `<app>_sign_in_as` use. The app refuses to start with it while `NODE_ENV=production`.
+`AUTH_GOOGLE_ISSUER` points Google's sign-in at a fake provider, only for tests (also refused in production). The
+generated `test/login.test.ts` runs the whole Google code flow against `test/support/fake-oidc.ts`.
+
+The Python backend does not render this yet (see the README: it has no `identify`, owners or permissions to feed).
+
 ## Background jobs and webhooks
 
 ```json
