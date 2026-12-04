@@ -269,8 +269,8 @@ test("the spec schema is API_SPEC_JSON_SCHEMA whose resources also allow hooks a
   const rules = require(join(repo, "dist", "http", "business.js")).BUSINESS_JSON_SCHEMA;
   assert.deepEqual(item.properties.stateMachine, rules.resource.stateMachine, "the copy allows the business rules");
   assert.deepEqual(schema.properties.webhooks, rules.top.webhooks);
-  const { values: _v, readOnly: _ro, label: _lb, tones: _tn, exclusiveMin: _xn, exclusiveMax: _xx, minLength: _ml, maxLength: _xl, currency: _cur, minItems: _mi, maxItems: _xi, accept: _ac, maxBytes: _mb, ...fieldRest } = field.properties;
-  const { title: _tt, hooks: _h, hookSets: _hs, actions: _a, compare: _cmp, stateMachine: _sm, computed: _c, aggregates: _ag, owner: _o, permissions: _p, csv: _csv, ui: _ui, sortable: _so, search: _se, links: _li, filters: houseFilters, ...rest } = item.properties;
+  const { values: _v, readOnly: _ro, label: _lb, tones: _tn, exclusiveMin: _xn, exclusiveMax: _xx, minLength: _ml, maxLength: _xl, currency: _cur, minItems: _mi, maxItems: _xi, accept: _ac, maxBytes: _mb, ignoreCase: _ic, user: _us, ...fieldRest } = field.properties;
+  const { title: _tt, hooks: _h, hookSets: _hs, actions: _a, compare: _cmp, stateMachine: _sm, computed: _c, aggregates: _ag, owner: _o, permissions: _p, csv: _csv, ui: _ui, sortable: _so, search: _se, links: _li, filters: houseFilters, unique: _uq, noOverlap: _no, number: _nm, archive: _ar, capacity: _cp, monotonic: _mo, ...rest } = item.properties;
   assert.deepEqual(Object.keys(item.properties.ui.properties).sort(), ["childTabs", "detail", "view"], "the copy allows a resource's ui");
   // The list keys the house schema adds: sortable, search, links, and filters that may also be { field, match }.
   assert.deepEqual(houseFilters.items.oneOf[0], { type: "string" }, "a filter is still a field name");

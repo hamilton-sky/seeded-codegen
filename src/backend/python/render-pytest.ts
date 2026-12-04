@@ -16,7 +16,7 @@ import { HEADER } from "./render-pydantic";
 import { hasListTests, listTests } from "./render-pytest-lists";
 import { pyValue } from "./render-rules";
 import { filesHelpersPy, filesImports, filesSetup, filesTestsPy } from "./render-pytest-files";
-import { constraintTests, scenarioNeeds } from "./render-pytest-rules";
+import { constraintTests, pyTest, scenarioNeeds } from "./render-pytest-rules";
 
 type Counter = ModelResource["counters"][number];
 
@@ -33,12 +33,6 @@ const key = (field: string): string => `[${pyStr(field)}]`;
 const sampleValue = (f: ModelField, r: ModelResource): string => kindOf(f).samplePy(f, r);
 
 const status = (call: string, code: number): string => `assert ${call}.status == ${code}`;
-
-/** One test: `def test_<title>(<fixtures>) -> None:` with the title as its docstring. */
-export function pyTest(title: string, fixtures: string[], body: string[], used: Set<string>): string[] {
-  const params = fixtures.map((f) => `${f}: ${f === "db" ? "Database" : "TestClient"}`).join(", ");
-  return [``, ``, `def ${testName(title, used)}(${params}) -> None:`, `    ${pyStr(title)}`, ...body.map((l) => `    ${l}`)];
-}
 
 /** render-tests.ts's rootTests: `GET /` is the JSON 404, or with `ui` the redirect to `/ui/` and an unknown path's 404. */
 function rootTests(ui: boolean, used: Set<string>): string[] {

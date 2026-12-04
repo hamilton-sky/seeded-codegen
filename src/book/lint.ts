@@ -678,6 +678,33 @@ export const LINTS: readonly LintDef[] = [
     },
   },
   {
+    code: "rule_in_words_not_in_spec",
+    severity: "info",
+    see: "business-rules",
+    request: true,
+    about: "The request describes a rule between rows (a double booking, a name that is taken, a reference number, archive and restore, \"my\" rows, a limit from the parent, a reading that may not go down) and the spec has no key for it.",
+    fixes: "Use unique, noOverlap, number, archive, user, capacity or monotonic (book business-rules).",
+    check(c) {
+      const def = LINT_BY_CODE.rule_in_words_not_in_spec!;
+      if (!c.request) return [];
+      const rs = c.spec.resources as unknown as Record<string, unknown>[];
+      const any = (key: string): boolean => rs.some((r) => r[key] !== undefined);
+      const phrases: { re: RegExp; key: string; has: boolean }[] = [
+        { re: /\b(double[- ]?book\w*|overlap\w*|clash\w*|at the same time|same (room|slot|time) twice)\b/i, key: "noOverlap", has: any("noOverlap") },
+        { re: /\b(already exists|no duplicates?|not twice|only one \w+ per|one \w+ per|same name twice|different (spelling|case)|regardless of case|ignoring case)\b/i, key: "unique", has: any("unique") || rs.some((r) => (r.fields as Record<string, unknown>[]).some((f) => f.unique === true)) },
+        { re: /\b(reference number|record number|ticket number|case number|numbered like|looks like [A-Z]{2,4}-)\b/i, key: "number", has: any("number") },
+        { re: /\b(archive[ds]?|restore[ds]?|soft[- ]delete|don'?t (really )?delete|never delete)\b/i, key: "archive", has: any("archive") },
+        { re: /\b(assigned to me|my (tickets|tasks|items|cases|bookings|requests)|mine|assignee)\b/i, key: "user", has: rs.some((r) => (r.fields as Record<string, unknown>[]).some((f) => f.user === true)) },
+        { re: /\b(fully booked|is full|seats left|places left|at most \d+ per|no more than the (capacity|seats|places)|hours in total|budget of)\b/i, key: "capacity", has: any("capacity") },
+        { re: /\b(odometer|meter reading|may not go (down|below)|never (go )?(down|decrease)|cumulative|can'?t be lower than the (last|previous))\b/i, key: "monotonic", has: any("monotonic") },
+      ];
+      return phrases.flatMap((p) => {
+        const m = p.re.exec(c.request!);
+        return m && !p.has ? [issue(def, "", `"${m[0]}" is a rule between rows; the spec has no ${p.key} for it.`, `use ${p.key} (book business-rules)`)] : [];
+      });
+    },
+  },
+  {
     code: "no_checks_for_rules",
     severity: "info",
     see: "checks",

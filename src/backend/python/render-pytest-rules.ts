@@ -4,9 +4,14 @@
 import type { ApiModel, ModelResource } from "../../model/api-model";
 import { ruleScenarios, type Expect, type Scenario, type Step, type V } from "../../model/rule-scenarios";
 import { givenRef } from "../render-tests-rules";
-import { columnName, moduleName, pyStr, tableVar } from "./names";
+import { columnName, moduleName, pyStr, tableVar, testName } from "./names";
 import { pyValue } from "./render-rules";
-import { pyTest } from "./render-pytest";
+
+/** One test: `def test_<title>(<fixtures>) -> None:` with the title as its docstring. */
+export function pyTest(title: string, fixtures: string[], body: string[], used: Set<string>): string[] {
+  const params = fixtures.map((f) => `${f}: ${f === "db" ? "Database" : "TestClient"}`).join(", ");
+  return [``, ``, `def ${testName(title, used)}(${params}) -> None:`, `    ${pyStr(title)}`, ...body.map((l) => `    ${l}`)];
+}
 
 const tableRef = (r: ModelResource): string => `${moduleName(r)}_table.${tableVar(r)}`;
 

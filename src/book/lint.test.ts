@@ -158,6 +158,12 @@ const CASES: Record<string, Case> = {
     request: "Every night, overdue things must be closed.",
     quietRequest: "Things have a name.",
   },
+  rule_in_words_not_in_spec: {
+    fire: one({}),
+    quiet: one({}),
+    request: "Two bookings must never overlap for the same room.",
+    quietRequest: "Things have a name.",
+  },
   request_style_ignored: {
     fire: one(),
     quiet: one({}, { ui: { kit: "mui" } }),

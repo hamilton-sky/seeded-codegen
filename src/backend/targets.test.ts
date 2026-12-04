@@ -61,7 +61,7 @@ test("TARGETS is TypeScript then Python; targetById finds each; TypeScript is th
 
 test("supports: TypeScript renders every feature, Python all but auth, owner, permissions, jobs and webhooks", () => {
   assert.deepEqual([...TYPESCRIPT_TARGET.supports].sort(), [...SPEC_FEATURES].sort());
-  assert.deepEqual([...PYTHON_TARGET.supports].sort(), ["actions", "aggregates", "computed", "csv", "files", "hooks", "readOnly", "stateMachine", "ui", "whileParent"]);
+  assert.deepEqual([...PYTHON_TARGET.supports].sort(), ["actions", "aggregates", "archive", "capacity", "computed", "csv", "files", "hooks", "monotonic", "noOverlap", "number", "readOnly", "stateMachine", "ui", "uniqueRules", "whileParent"]);
   for (const f of PYTHON_FEATURES) assert.ok(PYTHON_TARGET.supports.has(f as SpecFeature), `Python renders ${f} today`);
 });
 
@@ -174,13 +174,13 @@ test("capabilityErrors names the missing features, the target's label and the fi
   const model = buildApiModel(spec);
   const cobol = standIn({ supports: new Set<SpecFeature>(SPEC_FEATURES.filter((f) => !["hooks", "actions", "ui", "auth"].includes(f))) });
   assert.deepEqual(capabilityErrors(model, cobol, { ui: false }, [TYPESCRIPT_TARGET, cobol]), [
-    "The COBOL backend does not render actions and hooks yet (it renders aggregates, computed, jobs, owner, permissions, readOnly, stateMachine, webhooks and whileParent): build this spec with --backend typescript, or take those out of the spec.",
+    "The COBOL backend does not render actions and hooks yet (it renders aggregates, archive, capacity, computed, jobs, monotonic, noOverlap, number, owner, permissions, readOnly, stateMachine, uniqueRules, userFields, webhooks and whileParent): build this spec with --backend typescript, or take those out of the spec.",
   ]);
   assert.deepEqual(capabilityErrors(model, cobol, { ui: false }, [cobol, PYTHON_TARGET, TYPESCRIPT_TARGET]), [
-    "The COBOL backend does not render actions and hooks yet (it renders aggregates, computed, jobs, owner, permissions, readOnly, stateMachine, webhooks and whileParent): build this spec with --backend python, or take those out of the spec.",
+    "The COBOL backend does not render actions and hooks yet (it renders aggregates, archive, capacity, computed, jobs, monotonic, noOverlap, number, owner, permissions, readOnly, stateMachine, uniqueRules, userFields, webhooks and whileParent): build this spec with --backend python, or take those out of the spec.",
   ]);
   assert.deepEqual(capabilityErrors(model, cobol, { ui: true }, [cobol]), [
-    "The COBOL backend does not render actions, hooks and ui yet (it renders aggregates, computed, jobs, owner, permissions, readOnly, stateMachine, webhooks and whileParent): take those out of the spec.",
+    "The COBOL backend does not render actions, hooks and ui yet (it renders aggregates, archive, capacity, computed, jobs, monotonic, noOverlap, number, owner, permissions, readOnly, stateMachine, uniqueRules, userFields, webhooks and whileParent): take those out of the spec.",
   ], "no target renders them all: only the way out");
   const bare = standIn({ supports: new Set<SpecFeature>(["hooks"]) });
   const hooked = buildApiModel({ ...spec, resources: [{ ...spec.resources[0]!, actions: undefined }] } as ApiSpec);
@@ -211,7 +211,7 @@ test("--ui with a target that has no webHost fails validate with exit 2 and one 
   const line = refused.stdout[0]!;
   assert.ok(line.startsWith("- "), line);
   for (const word of [/\bui\b/, /\bCOBOL\b/, /--backend typescript\b/]) assert.match(line, word);
-  assert.equal(line, "- The COBOL backend does not render ui yet (it renders aggregates, auth, computed, jobs, owner, permissions, readOnly, stateMachine, webhooks and whileParent): build this spec with --backend typescript, or take that out of the spec.");
+  assert.equal(line, "- The COBOL backend does not render ui yet (it renders aggregates, archive, auth, capacity, computed, jobs, monotonic, noOverlap, number, owner, permissions, readOnly, stateMachine, uniqueRules, userFields, webhooks and whileParent): build this spec with --backend typescript, or take that out of the spec.");
   // Without --ui the stand-in renders the spec; TypeScript and Python take it with --ui.
   assert.equal(validate(spec, { ...args, target: cobol }, [TYPESCRIPT_TARGET, cobol]).ok, true);
   for (const t of TARGETS) assert.equal(validate(spec, { ...args, ui: "app", target: t }).ok, true, t.id);

@@ -23,7 +23,7 @@ const HOOKS = join(repo, "src", "fixtures", "hooks.spec.json");
 const CHECKS = join(repo, "src", "fixtures", "checks.spec.json");
 const HELPDESK = join(repo, "examples", "business", "helpdesk.spec.json");
 const HELPDESK_PYTHON_LINE =
-  "- The Python backend does not render auth, jobs, owner, permissions and webhooks yet (it renders aggregates, computed, readOnly, stateMachine and whileParent): build this spec with --backend typescript, or take those out of the spec.";
+  "- The Python backend does not render auth, jobs, owner, permissions and webhooks yet (it renders aggregates, archive, capacity, computed, monotonic, noOverlap, number, readOnly, stateMachine, uniqueRules and whileParent): build this spec with --backend typescript, or take those out of the spec.";
 const NOTE = (path: string) => `note: ${path} is left as it is: no resource declares hooks or actions for it any more, so nothing imports it`;
 
 const root = mkdtempSync(join(tmpdir(), "pipeline-test-"));

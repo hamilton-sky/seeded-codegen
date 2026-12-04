@@ -35,10 +35,10 @@ const model = (spec: unknown) => {
   return buildApiModel(spec as ApiSpec);
 };
 
-test("SPEC_FEATURES are the fifteen features; the business rules are the ten businessFeatures can name", () => {
-  assert.deepEqual([...SPEC_FEATURES].sort(), ["actions", "aggregates", "auth", "computed", "csv", "files", "hooks", "jobs", "owner", "permissions", "readOnly", "stateMachine", "ui", "webhooks", "whileParent"]);
+test("SPEC_FEATURES are the twenty features; the business rules are the ten businessFeatures can name", () => {
+  assert.deepEqual([...SPEC_FEATURES].sort(), ["actions", "aggregates", "archive", "auth", "capacity", "computed", "csv", "files", "hooks", "jobs", "monotonic", "noOverlap", "number", "owner", "permissions", "readOnly", "stateMachine", "ui", "uniqueRules", "userFields", "webhooks", "whileParent"]);
   assert.equal(new Set(SPEC_FEATURES).size, SPEC_FEATURES.length, "no duplicates");
-  assert.deepEqual([...BUSINESS_FEATURES].sort(), ["aggregates", "auth", "computed", "jobs", "owner", "permissions", "readOnly", "stateMachine", "webhooks", "whileParent"]);
+  assert.deepEqual([...BUSINESS_FEATURES].sort(), ["aggregates", "archive", "auth", "capacity", "computed", "jobs", "monotonic", "noOverlap", "number", "owner", "permissions", "readOnly", "stateMachine", "uniqueRules", "userFields", "webhooks", "whileParent"]);
   for (const f of BUSINESS_FEATURES) assert.ok(SPEC_FEATURES.includes(f), `${f} is a spec feature`);
 });
 

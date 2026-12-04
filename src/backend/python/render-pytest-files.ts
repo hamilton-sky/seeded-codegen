@@ -16,7 +16,7 @@ import {
   usesFiles,
 } from "../../model/files";
 import { moduleName, pyStr, tableVar } from "./names";
-import type { pyTest as PyTest } from "./render-pytest";
+import type { pyTest as PyTest } from "./render-pytest-rules";
 
 const tableRef = (r: ModelResource): string => `${moduleName(r)}_table.${tableVar(r)}`;
 
