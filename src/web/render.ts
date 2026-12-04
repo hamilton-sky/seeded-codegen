@@ -6,7 +6,7 @@
 // callers: the files a TypeScript `--ui <name>` app adds to, or replaces in, renderBackend(model).
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ApiModel } from "../model/api-model";
+import { hasWorkspaces, type ApiModel } from "../model/api-model";
 import type { Check } from "../http/spec";
 import { TYPESCRIPT_WEB_HOST } from "../backend/typescript-web-host";
 import { repoAsset } from "../shared/assets";
@@ -47,6 +47,7 @@ export function uiNameErrors(name: string): string[] {
 export function uiSpecErrors(model: ApiModel): string[] {
   return [
     ...model.resources.filter((r) => r.path === "ui").map((r) => `${r.name}: path "ui" is where --ui serves the UI; choose another path.`),
+    ...(hasWorkspaces(model) ? model.resources.filter((r) => r.path === "workspaces").map((r) => `${r.name}: path "workspaces" is where --ui serves the Workspaces page; choose another path.`) : []),
     ...model.resources
       .filter((r) => RESERVED_PAGE_FILES.includes(kebab(r.name)))
       .map((r) => `${r.name}: its UI page file would be src/web/${kebab(r.name)}.tsx, which --ui writes itself; choose another resource name.`),
@@ -133,7 +134,7 @@ ${roles.map((r) => `          <option value=${q(r)}>${r}</option>`).join("\n")}
 `;
 }
 
-function mainTsx(name: string, roles?: string[], login = false): string {
+function mainTsx(name: string, roles?: string[], login = false, workspaces = false): string {
   const auth = roles !== undefined && !login;
   return `${HEADER}
 import { ${auth ? "useState, " : ""}StrictMode } from "react";
@@ -145,7 +146,7 @@ import { homeUrl } from "./runtime/config.ts";
 import { Link, useLocation } from "./runtime/navigation.tsx";
 import { HOME_PATH, Pages, useCurrentPath } from "./runtime/pages.tsx";
 import { ToastHost } from "./runtime/toast.tsx";
-import { ${auth ? "Button, InlineForm, " : ""}ModeControl, PageTransition, ${auth ? "SelectField, " : ""}Shell, ${auth ? "TextField, " : ""}UiProvider } from "./ui/index.tsx";${login ? `\nimport { SignInPage, UserMenu } from "./runtime/sign-in-page.tsx";\nimport { SIGN_IN_PATH } from "./runtime/session.ts";` : ""}
+import { ${auth ? "Button, InlineForm, " : ""}ModeControl, PageTransition, ${auth ? "SelectField, " : ""}Shell, ${auth ? "TextField, " : ""}UiProvider } from "./ui/index.tsx";${login ? `\nimport { SignInPage, UserMenu } from "./runtime/sign-in-page.tsx";\nimport { SIGN_IN_PATH } from "./runtime/session.ts";` : ""}${workspaces ? `\nimport { WorkspacesPage, WorkspaceSwitcher } from "./runtime/workspaces-page.tsx";\nimport { WORKSPACES_PATH } from "./runtime/workspaces.ts";` : ""}
 import { HOME, LAYOUT } from "./ui/theme.ts";
 ${auth ? signInTsx(roles) : ""}${login ? `\nconst ROLES: string[] = ${JSON.stringify(roles)};\n` : ""}
 function App() {
@@ -159,13 +160,13 @@ function App() {
       nav={{
         items: [
           ...(HOME === "dashboard" ? [{ current: current === HOME_PATH, href: "/ui/", label: "Overview", testId: "nav-home" }] : []),
-          ...RESOURCES.filter((r) => r.list).map((r) => ({ current: r.path === current, href: homeUrl(r), label: r.title, testId: \`nav-\${r.path}\` })),
+          ...RESOURCES.filter((r) => r.list).map((r) => ({ current: r.path === current, href: homeUrl(r), label: r.title, testId: \`nav-\${r.path}\` })),${workspaces ? `\n          { current: pathname === WORKSPACES_PATH, href: WORKSPACES_PATH, label: "Workspaces", testId: "nav-workspaces" },` : ""}
         ],
       }}
-      toolbar={${auth ? "<>\n          <SignIn />\n          <ModeControl />\n        </>" : login ? "<>\n          <UserMenu />\n          <ModeControl />\n        </>" : "<ModeControl />"}}
+      toolbar={${auth ? "<>\n          <SignIn />\n          <ModeControl />\n        </>" : login ? `<>\n          ${workspaces ? "<WorkspaceSwitcher />\n          " : ""}<UserMenu />\n          <ModeControl />\n        </>` : "<ModeControl />"}}
     >
       <PageTransition transitionKey={pathname}>
-        ${login ? "{pathname === SIGN_IN_PATH ? <SignInPage roles={ROLES} /> : <Pages home={HOME} resources={RESOURCES} />}" : "<Pages home={HOME} resources={RESOURCES} />"}
+        ${login ? (workspaces ? "{pathname === SIGN_IN_PATH ? <SignInPage roles={ROLES} /> : pathname === WORKSPACES_PATH ? <WorkspacesPage roles={ROLES} /> : <Pages home={HOME} resources={RESOURCES} />}" : "{pathname === SIGN_IN_PATH ? <SignInPage roles={ROLES} /> : <Pages home={HOME} resources={RESOURCES} />}") : "<Pages home={HOME} resources={RESOURCES} />"}
       </PageTransition>
     </Shell>
   );
@@ -541,7 +542,7 @@ export function renderUi(model: ApiModel, name: string, checks: Check[] = [], ui
   files.set("tsconfig.web.json", json(TSCONFIG_WEB));
   files.set("vite.config.ts", viteConfig(options, HEADER));
   files.set("src/web/index.html", indexHtml(name));
-  files.set("src/web/main.tsx", mainTsx(name, model.auth?.roles, model.auth?.providers !== undefined));
+  files.set("src/web/main.tsx", mainTsx(name, model.auth?.roles, model.auth?.providers !== undefined, hasWorkspaces(model)));
   files.set("src/web/routes.tsx", renderRoutes(model));
   for (const r of model.resources) files.set(`src/web/${kebab(r.name)}.tsx`, renderResourcePage(r, model));
   files.set("ui-pages.json", json(uiPages(model, resolved.home)));
@@ -560,6 +561,8 @@ export function renderUi(model: ApiModel, name: string, checks: Check[] = [], ui
   }
   if (model.auth?.providers !== undefined)
     for (const f of ["session.ts", "sign-in-page.tsx"]) files.set(`src/web/runtime/${f}`, readFileSync(join(RUNTIME_DIR, "optional", f), "utf8"));
+  const extra = [...(hasWorkspaces(model) ? ["workspaces-page.tsx"] : []), ...(hasWorkspaces(model) || model.audit ? ["workspaces.ts"] : []), ...(model.audit ? ["history.tsx"] : [])];
+  for (const f of extra) files.set(`src/web/runtime/${f}`, readFileSync(join(RUNTIME_DIR, "optional", f), "utf8"));
   return files;
 }
 

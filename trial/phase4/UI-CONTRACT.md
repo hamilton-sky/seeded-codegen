@@ -253,6 +253,18 @@ Google"), instead of the headers above. The session is a cookie the server sets;
 | `sign-in-link` | every page | The top bar's **Sign in** link, shown when nobody is signed in. |
 | `session-user` | every page | The top bar's text for the signed-in person: their name, and their role in brackets when they have one. |
 | `sign-out` | every page | The top bar's **Sign out** button, shown when someone is signed in. |
+| `workspace-select` | every page | Teams only: the top bar's `<select>` of the person's teams; choosing one opens it and reloads. |
+| `workspace-table` | team page | Teams only: the table of the person's teams (name, their role, which is open). |
+| `workspace-name` | team page | Teams only: the new workspace's name control. |
+| `workspace-create` | team page | Teams only: the **Create workspace** button. |
+| `workspace-members` | team page | Teams only: the table of the open team's people. |
+| `workspace-member-email` | team page | Teams only, for an admin: the email of the account to add. |
+| `workspace-member-role` | team page | Teams only, for an admin: the role `<select>` of the person to add. |
+| `workspace-add-member` | team page | Teams only, for an admin: the **Add a person** button. |
+| `workspace-notice` | team page | Teams only: the success message after a person is added. |
+| `workspace-error` | team page | Teams only: the error message of creating a team or adding a person. |
+| `history-table` | detail | Audit only: the History panel's table of changes, newest first (when, who, what, changes). |
+| `history-error` | detail | Audit only: the note shown instead of the table when the person may not read the log. |
 
 ## Loading
 

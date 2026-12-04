@@ -3,7 +3,7 @@
 // API calls, and the resource's UI store (a small Zustand store, so the spec never names one). Everything the pages
 // do with that lives in the hand-written runtime (web-runtime/web/).
 import { filterName } from "../http/filters";
-import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
+import { isAudited, type ApiModel, type ModelResource, type ModelField } from "../model/api-model";
 import { uiControl } from "../model/field-kinds";
 import { LONG_TEXT_NAMES } from "../model/kinds/string";
 import { TS_WEB_HEADER as HEADER } from "../shared/headers";
@@ -137,6 +137,7 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     `import { resourceApi } from "./runtime/api.ts";`,
     `import type { ResourceConfig } from "./runtime/config.ts";`,
     `import { createPageStore } from "./runtime/store.ts";`,
+    ...(isAudited(model, r) ? [`import { historyPanel } from "./runtime/history.tsx";`] : []),
     ``,
     `/** The API calls the ${r.name} pages make, typed by the shared zod schemas and the table's row. */`,
     `export const api = resourceApi<Row, Create, ${editType ? "Edit" : "never"}>(${q(r.path)}, { edit: ${edit ? q(edit) : "null"}, paginate: ${paginate} });`,
@@ -172,6 +173,7 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     ...(actions.length ? [`  actions: ${list(actions)},`] : []),
     `  nested: ${list(nested)},`,
     ...(impact.length ? [`  consequences: ${list(impact)},`] : []),
+    ...(isAudited(model, r) ? [`  panel: historyPanel(${q(r.name)}),`] : []),
     `  view: ${q(r.ui?.view ?? "table")},`,
     `  detail: ${q(r.ui?.detail ?? "page")},`,
     `  childTabs: ${r.ui?.childTabs === true},`,

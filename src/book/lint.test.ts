@@ -144,6 +144,10 @@ const CASES: Record<string, Case> = {
     fire: one({ permissions: { create: ["user"], update: ["user"], delete: ["user"] } }, { auth: { roles: ["manager"] } }),
     quiet: one({ permissions: { create: ["user"], update: ["user"], delete: ["manager"] } }, { auth: { roles: ["manager"] } }),
   },
+  workspace_writes_open: {
+    fire: one({}, { auth: { roles: [], providers: ["password"], workspaces: true } }),
+    quiet: one({ permissions: { delete: ["admin"] } }, { auth: { roles: [], providers: ["password"], workspaces: true } }),
+  },
   transition_rule_implicit: {
     fire: one({ ...sm(), permissions: { create: ["user"], delete: ["user"] } }, { auth: { roles: [] } }),
     quiet: one({ ...sm(), permissions: { create: ["user"], delete: ["user"], actions: { finish: ["user"] } } }, { auth: { roles: [] } }),

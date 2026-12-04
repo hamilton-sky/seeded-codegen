@@ -23,9 +23,9 @@ The app is also called directly, not only through its pages.
   with a `title`, a `status` and the `projectId` it is on. Every row has an `id`. A failure has an `error` that says
   why in a sentence.
 - Success is 200, or 201 when something is made and 204 when something is removed. 400 is something wrong in what was
-  sent, 401 is "sign in first", 403 is "you may not do this", and 404 is a row you may not see (another company's):
+  sent, 401 is "sign in first", 403 is "you may not do this", and 409 is a project name already used in the same company, and 404 is a row you may not see (another company's):
   it is as if it did not exist.
 - People sign up, sign in and out at `/api/auth`. Workspaces are at `/api/workspaces` (mine; create; switch with
   `{ workspaceId }`; `/members` lists the people and adds one by `{ email, role? }`). The history is at
-  `/audit?resource=Task&id=<id>`, newest first, as `{ items, total }`, each with `action`, `actorId`, `changed`,
+  `/audit?resource=Task&id=<id>` (it can also be filtered by `user`, the id of who made the change), newest first, as `{ items, total }`, each with `action`, `actorId`, `changed`,
   `before` and `after`.

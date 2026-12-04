@@ -5,7 +5,7 @@
 // resource's `ui.childTabs` says so (`?tab=<child path>`); with `sheet` the same content shows in a side sheet over the
 // list (`?open=<id>`), its buttons in the sheet's footer, instead of a page.
 // Copied as is into every --ui app (src/web/runtime/detail-page.tsx).
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Breadcrumbs, Button, ConfirmDialog, DescriptionList, InlineForm, PageHeader, Sheet, Tabs, TextField } from "../ui/index.tsx";
 import { errorText } from "./api.ts";
 import { deleteCopy, displayOf, homeUrl, type ActionConfig, type CounterConfig, type ResourceConfig, type Row } from "./config.ts";
@@ -77,6 +77,8 @@ export function DetailPage({ resource, resources, id, sheet = false }: { resourc
     );
   }
   const row: Row = load.data;
+  /** The record's own panel (the History of an audited resource), if the page config has one. */
+  const Panel = resource.panel as ((props: { id: string }) => ReactNode) | undefined;
   /** Runs one change to the row; the row it answers with replaces the shown one, a refusal shows in the Alert. */
   const act = async (change: () => Promise<void>) => {
     setBusy(true);
@@ -167,21 +169,26 @@ export function DetailPage({ resource, resources, id, sheet = false }: { resourc
   const tabbed = resource.childTabs && nestedConfigs.length > 0;
   const wanted = tabParam(search);
   const tab = wanted === DETAILS_TAB || nestedConfigs.some(({ config }) => config.path === wanted) ? wanted! : DETAILS_TAB;
+  const panel = Panel ? <Panel id={id} /> : null;
   const content = tabbed ? (
-    <Tabs
-      data-testid={`${p}-tabs`}
-      label={`${displayOf(resource, row)} sections`}
-      onChange={(next) => navigate(withParams(pathname, search, { tab: next === DETAILS_TAB ? null : next }), { replace: true })}
-      tabs={[
-        { id: DETAILS_TAB, label: "Details", testId: `${p}-tab-${DETAILS_TAB}`, panel: values },
-        ...nestedConfigs.map(({ config }, i) => ({ id: config.path, label: config.title, count: nestedCounts[config.path], testId: `${p}-tab-${config.path}`, panel: nestedTables[i] })),
-      ]}
-      value={tab}
-    />
+    <>
+      <Tabs
+        data-testid={`${p}-tabs`}
+        label={`${displayOf(resource, row)} sections`}
+        onChange={(next) => navigate(withParams(pathname, search, { tab: next === DETAILS_TAB ? null : next }), { replace: true })}
+        tabs={[
+          { id: DETAILS_TAB, label: "Details", testId: `${p}-tab-${DETAILS_TAB}`, panel: values },
+          ...nestedConfigs.map(({ config }, i) => ({ id: config.path, label: config.title, count: nestedCounts[config.path], testId: `${p}-tab-${config.path}`, panel: nestedTables[i] })),
+        ]}
+        value={tab}
+      />
+      {panel}
+    </>
   ) : (
     <>
       {values}
       {nestedTables}
+      {panel}
     </>
   );
   const dialog = resource.delete ? (

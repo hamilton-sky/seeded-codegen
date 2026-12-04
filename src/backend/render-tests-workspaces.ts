@@ -156,7 +156,7 @@ function isolationTests(r: ModelResource, model: ApiModel): string[] {
   return out;
 }
 
-function auditTests(r: ModelResource): string[] {
+function auditTests(r: ModelResource, model: ApiModel): string[] {
   const T = r.name;
   const path = `/${r.path}`;
   const ops = new Set(r.operations);
@@ -169,7 +169,7 @@ function auditTests(r: ModelResource): string[] {
       `assert.equal(log.length, 1);`,
       `assert.equal(log[0]!.action, "create");`,
       `assert.equal(log[0]!.actorId, "u1");`,
-      `assert.equal(log[0]!.workspaceId, "test-workspace");`,
+      `assert.equal(log[0]!.workspaceId, ${hasWorkspaces(model) ? '"test-workspace"' : "null"});`,
       `assert.equal(log[0]!.before, null);`,
       `assert.equal(log[0]!.after?.id, row.id);`,
     ]),
@@ -221,5 +221,5 @@ function auditTests(r: ModelResource): string[] {
 
 /** The per-resource tests of an app with workspaces or an audit log. */
 export function workspaceResourceTests(model: ApiModel): string[] {
-  return model.resources.flatMap((r) => [...(hasWorkspaces(model) ? isolationTests(r, model) : []), ...(isAudited(model, r) ? auditTests(r) : [])]);
+  return model.resources.flatMap((r) => [...(hasWorkspaces(model) ? isolationTests(r, model) : []), ...(isAudited(model, r) ? auditTests(r, model) : [])]);
 }

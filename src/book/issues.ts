@@ -48,6 +48,7 @@ export const ISSUES: readonly IssueDef[] = [
   { code: "ui_name_pattern", re: /^The --ui name .* must match/, see: "style", fix: "use lower-case letters and digits, starting with a letter" },
   { code: "ui_name_reserved", re: /^The --ui name ".*" is reserved by the stepper/, see: "style", fix: "choose a name that is not on the reserved list" },
   { code: "ui_path_reserved", re: /path "ui" is where --ui serves the UI/, see: "resources", fix: "choose another path for the resource" },
+  { code: "ui_path_workspaces_reserved", re: /path "workspaces" is where --ui serves the Workspaces page/, see: "workspaces", fix: "choose another path for the resource" },
   { code: "ui_page_file_clash", re: /its UI page file would be src\/web\//, see: "resources", fix: "choose another resource name" },
   { code: "ui_shape", re: /^ui must be an object/, see: "style", fix: `ui is an object: { "kit": ..., "theme": ..., "motion": ..., "layout": ... }` },
   { code: "ui_key_unknown", re: /^ui\.\S+ is not a ui option/, see: "style", fix: "use only the ui keys the book lists" },

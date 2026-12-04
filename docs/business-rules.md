@@ -99,6 +99,37 @@ generated `test/login.test.ts` runs the whole Google code flow against `test/sup
 
 The Python backend renders it too: `server/login.py` (Argon2id passwords, Google through Authlib), with the same `/api/auth/*` routes, cookie semantics, startup refusals and test titles; see docs/guide.md section 9.
 
+## Workspaces
+
+```json
+"auth": {"roles": ["member"], "providers": ["password"], "defaultRole": "member", "workspaces": true}
+```
+
+`auth.workspaces` (needs `providers`) makes the app multi-tenant. Every resource gets a `workspace_id` column; a person
+belongs to any number of workspaces with a role in each (`auth_workspace`, `auth_membership`, and `auth_active_workspace`
+for the one a session has open), and `identify` returns the role *in the open workspace*, so permission rules mean "in
+this workspace". `admin` always exists as a role; whoever creates a workspace is its admin, and signing up creates a
+personal one. Every query a router makes goes through `scoped()` (`src/server/workspaces.ts`): another workspace's row is
+a 404 to get, change and delete, absent from lists, filters and aggregates, and a ref field naming it is a 400
+(`assertRefs`). `unique` fields are unique per workspace. Routes: `GET/POST /api/workspaces`, `POST /api/workspaces/switch`,
+`GET/POST /api/workspaces/members` (an admin adds someone who already has an account, by email). The UI gets a switcher in
+the top bar and a Workspaces page; the stepper gets `<app>_create_workspace`, `_switch_workspace`, `_add_member` and
+`_assert_workspace`. Jobs work each row in its own workspace. The generated tests prove the isolation of every resource
+operation by operation, and `test/workspace-scope.test.ts` fails if a router has a query that is not scoped.
+
+## Audit log
+
+```json
+"audit": true            // or { "readers": ["manager"], "resources": ["Order"] }
+```
+
+Needs `auth`. Every create, update, delete, transition, action and counter of the covered resources is appended to
+`codegen_audit_log` **in the same transaction** as the change (who, role, when, workspace, resource, row, action, the
+names of the changed fields, and their values before and after). A trigger makes the table refuse `UPDATE` and
+`DELETE`; `GET /audit?resource=&id=&user=&action=` (newest first, `{items, total}`) is the only route, for `audit.readers`
+(default `admin` with workspaces; otherwise required) and scoped to the open workspace. The UI shows a History panel on
+the detail page; the stepper has `<app>_assert_history`. TypeScript backend only.
+
 ## Background jobs and webhooks
 
 ```json
