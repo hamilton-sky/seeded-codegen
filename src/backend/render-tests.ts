@@ -11,6 +11,7 @@ import { tableConst, tableSqlName } from "./names";
 import { filesHelpers, filesTests } from "./render-tests-files";
 import { hookAwareTs, hookHelpersTs } from "./hook-tests";
 import { declaresCustom } from "./render-custom";
+import { listTests } from "./render-tests-lists";
 import { bodyWith, extraTables, givenRef, heldState, heldStates, jobTests, moveLines, rulesHelpers, rulesImports, rulesTests } from "./render-tests-rules";
 
 type Counter = ModelResource["counters"][number];
@@ -415,7 +416,7 @@ function rootTests(ui: boolean): string[] {
 
 /** With `ui` (the CLI's `--ui`), the `GET /` block checks the redirect to `/ui/`; every other block is the same. */
 export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): string {
-  const resourceLines = hookAwareTs(model.resources.flatMap((r) => [...resourceTests(r), ...refTests(r, model), ...counterTests(r), ...rulesTests(r, model)]), model);
+  const resourceLines = hookAwareTs(model.resources.flatMap((r) => [...resourceTests(r), ...refTests(r, model), ...counterTests(r), ...rulesTests(r, model), ...listTests(r, model)]), model);
   const hooked = resourceLines.tolerant.length > 0;
   const out: string[] = [
     HEADER,

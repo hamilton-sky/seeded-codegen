@@ -126,6 +126,14 @@ const CASES: Record<string, Case> = {
     fire: one({ fields: [{ name: "name", type: "string" }, { name: "owner", type: "string" }], filters: ["owner"] }),
     quiet: one({ fields: [{ name: "name", type: "string" }, status()], filters: ["status"] }),
   },
+  filter_exact_ordered: {
+    fire: one({ fields: [{ name: "name", type: "string" }, { name: "price", type: "number" }], filters: ["price"] }),
+    quiet: one({ fields: [{ name: "name", type: "string" }, { name: "price", type: "number" }], filters: [{ field: "price", match: "range" }] }),
+  },
+  link_not_filtered: {
+    fire: two(parent(), child({}, { links: [{ resource: "Parent", field: "parentIds" }], refs: [] }) as never),
+    quiet: two(parent(), child({}, { links: [{ resource: "Parent", field: "parentIds" }], refs: [], filters: ["parentIds"] }) as never),
+  },
   writes_open_with_auth: {
     fire: one({}, { auth: { roles: [] } }),
     quiet: one({ permissions: { create: ["user"], update: ["user"], delete: ["user"] } }, { auth: { roles: [] } }),

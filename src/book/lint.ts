@@ -476,6 +476,37 @@ export const LINTS: readonly LintDef[] = [
     },
   },
   {
+    code: "filter_exact_ordered",
+    severity: "warning",
+    see: "filters",
+    about: "An exact filter on a number or a date: nobody types the one price or day that matches, they want between two.",
+    fixes: 'Use { "field": "...", "match": "range" } for ?fMin and ?fMax.',
+    check(c) {
+      const def = LINT_BY_CODE.filter_exact_ordered!;
+      return c.spec.resources.flatMap((r, ri) =>
+        r.filters.flatMap((entry, qi) => {
+          const q = filterName(entry);
+          const f = r.fields.find((x) => x.name === q);
+          if (filterMatch(entry) !== "exact" || !f || !(f.type === "number" || f.type === "integer" || f.format === "date")) return [];
+          return [issue(def, `resources[${ri}].filters[${qi}]`, `${r.name}: filter "${q}" matches one exact ${f.format === "date" ? "date" : "number"}.`, `use { "field": "${q}", "match": "range" } so a caller can ask for from and to`)];
+        }),
+      );
+    },
+  },
+  {
+    code: "link_not_filtered",
+    severity: "warning",
+    see: "relations",
+    about: "A many-to-many link whose ids cannot be filtered by: the list has no way to ask for the rows of one tag.",
+    fixes: "List the link's field in filters.",
+    check(c) {
+      const def = LINT_BY_CODE.link_not_filtered!;
+      return c.spec.resources.flatMap((r, ri) =>
+        r.operations.includes("list") ? (r.links ?? []).flatMap((l, li) => (r.filters.some((e) => filterName(e) === l.field) ? [] : [issue(def, `resources[${ri}].links[${li}]`, `${r.name}: the ${l.field} of its links cannot be filtered by.`, `add "${l.field}" to ${r.name}.filters, so the list can show the rows of one ${l.resource}`)])) : [],
+      );
+    },
+  },
+  {
     code: "writes_open_with_auth",
     severity: "warning",
     see: "permissions",

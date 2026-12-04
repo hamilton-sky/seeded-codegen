@@ -7,12 +7,13 @@ import type { Formula } from "../../http/business";
 import { hookMaySet, presenceType } from "../../model/hook-sets";
 import { hookAwarePy, hookHelpersPy } from "./hook-pytest";
 import { DATA_EXCEPTION, givenRef, heldState, heldStates, pathTo, unworkable } from "../render-tests-rules";
-import { columnName, moduleName, pyNum, pyStr, tableVar, testName } from "./names";
+import { columnName, moduleName, pyNum, pyStr, safe, tableVar, testName } from "./names";
 import { kindOf, pyJson, REJECTION_FAMILIES, rejectionPy } from "../../model/field-kinds";
 import { decimalOf, scaleOf } from "../../model/formats";
 import { compareRules } from "../../model/compare";
 import { counterBounds, dateFields, datetimeFields, holdsTwo, type Literal, stepRange, violation } from "../../model/sampling";
 import { HEADER } from "./render-pydantic";
+import { hasListTests, listTests } from "./render-pytest-lists";
 import { pyValue } from "./render-rules";
 import { filesHelpersPy, filesImports, filesSetup, filesTestsPy } from "./render-pytest-files";
 
@@ -664,7 +665,7 @@ function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): strin
 export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): string {
   const used = new Set<string>();
   const fileHead = fileTests(model, used, options.ui === true);
-  const resourceLines = hookAwarePy(model.resources.flatMap((r) => [...resourceTests(r, used), ...refTests(r, model, used), ...counterTests(r, used), ...rulesTests(r, model, used)]), model);
+  const resourceLines = hookAwarePy(model.resources.flatMap((r) => [...resourceTests(r, used), ...refTests(r, model, used), ...counterTests(r, used), ...rulesTests(r, model, used), ...listTests(r, model, used, pyTest)]), model);
   const hooked = resourceLines.tolerant.length > 0;
   const byModule = [...model.resources].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1));
   const dates = model.resources.some((r) => dateFields(r).length > 0 || datetimeFields(r).length > 0);
@@ -679,6 +680,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     ...[...new Set([...(dates ? ["datetime"] : []), ...(hooked ? ["os"] : []), ...filesImports(model)])].sort().map((m) => `import ${m}`),
     `import typing`,
     `from collections.abc import Iterator`,
+    ...(hasListTests(model) ? [`from urllib.parse import urlencode`] : []),
     ``,
     `import pytest`,
     `import sqlalchemy as sa`,
@@ -730,6 +732,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `    few values (a boolean, a small integer range) never meets a row an earlier test left behind.`,
     `    """`,
     `    with db.transaction() as conn:`,
+    ...model.resources.flatMap((r) => r.joins.map((j) => `        conn.execute(sa.delete(${tableMod(r)}.${safe(j.table)}))`)),
     ...[...model.resources].reverse().map((r) => `        conn.execute(sa.delete(${tableMod(r)}.${tableVar(r)}))`),
     `    seq.clear()`,
     `    parents.clear()`,

@@ -228,13 +228,16 @@ test("a cascade test that needs a second parent is left out when the parent hold
   has(block(text, "Move: deleting a Vault that still has a Move (restrict) is 409"), "409");
 });
 
-/** sha256 of renderTests(model) for each example spec, taken before the `ui` option existed (commit 1ed3c0d). */
+/**
+ * sha256 of renderTests(model) for each example spec, taken before the `ui` option existed (commit 1ed3c0d), and re-pinned once
+ * in Phase 2: every list with a text title now takes `?q=`, so each resource gets the search tests (src/model/list-tests.ts).
+ */
 const TESTS_BEFORE_UI: Record<string, string> = {
-  todos: "91e55d610fdf730338afe371605e73b0333d7ff10e99d26413857334d23933a0",
-  books: "055c30c89c3cc70773c797d96ab4a67621b07fdf69d524c85f4ad53deeb67319",
-  contacts: "2a6e4f66c9d8358d0034a68e511aa67245dccb31567fde8de62c0da07b4cb38b",
-  inventory: "0f2a099beac774b008d61593667928e71f84badb40a6d2bf60af0c207531eec9",
-  blog: "01a85eb76ae271e431c4a05dd507fe6c1f282e395a6022b58afdedda7064d2cd",
+  todos: "6693d41f2f065e81c8938c80afead8a7d8f3d4295a4cfe424d87c955a5e6b6df",
+  books: "dabf57ced421b826177eb00f1019a34996a9ed9d9803d158616d802a265faddb",
+  contacts: "9dad8cf357e21c79ef090145e5257fc4722536925e012e27c02a56753703e5d3",
+  inventory: "a2dcf6075ffe9e965f71018382b5f479c675a970de2fce537cf0b83eeddcb51d",
+  blog: "e673068f125e2473bc62b1c08d266db26259df1a8ce27dff79aecc00661381f2",
 };
 
 for (const [name, hash] of Object.entries(TESTS_BEFORE_UI)) {
