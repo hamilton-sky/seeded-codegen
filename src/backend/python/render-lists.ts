@@ -27,33 +27,34 @@ export type ListQuery = {
   listing: string[];
 };
 
-export function listQuery(r: ModelResource): ListQuery {
+/** `params` names the query the filters read: `request.query_params`, or a copy with `me` worked out (see server/rules.py `me_query`). */
+export function listQuery(r: ModelResource, params = "request.query_params"): ListQuery {
   const listing = new Set<string>();
   const conditions: string[] = [];
   const of = (match: string) => r.filterSpecs.filter((f) => f.match === match && !f.link);
   const exact = of("exact");
   if (exact.length) {
     listing.add("filter_where");
-    conditions.push(`filter_where(request.query_params, {${exact.map((f) => `${pyStr(f.field)}: (${col(r, f.field)}, ${pyStr(filterType(columnOf(r, f.field)!))})`).join(", ")}})`);
+    conditions.push(`filter_where(${params}, {${exact.map((f) => `${pyStr(f.field)}: (${col(r, f.field)}, ${pyStr(filterType(columnOf(r, f.field)!))})`).join(", ")}})`);
   }
   const any = of("any");
   if (any.length) {
     listing.add("any_where");
-    conditions.push(`any_where(request.query_params, {${any.map((f) => `${pyStr(f.field)}: (${col(r, f.field)}, ${pyStr(columnOf(r, f.field) ? filterType(columnOf(r, f.field)!) : "string")})`).join(", ")}})`);
+    conditions.push(`any_where(${params}, {${any.map((f) => `${pyStr(f.field)}: (${col(r, f.field)}, ${pyStr(columnOf(r, f.field) ? filterType(columnOf(r, f.field)!) : "string")})`).join(", ")}})`);
   }
   const ranges = of("range");
   if (ranges.length) {
     listing.add("range_where");
-    conditions.push(`range_where(request.query_params, {${ranges.map((f) => `${pyStr(f.field)}: (${col(r, f.field)}, ${pyStr(f.range!)}${f.range === "money" ? `, ${scaleFor(columnOf(r, f.field)! as never)}` : ""})`).join(", ")}})`);
+    conditions.push(`range_where(${params}, {${ranges.map((f) => `${pyStr(f.field)}: (${col(r, f.field)}, ${pyStr(f.range!)}${f.range === "money" ? `, ${scaleFor(columnOf(r, f.field)! as never)}` : ""})`).join(", ")}})`);
   }
   const contains = of("contains");
   if (contains.length) {
     listing.add("contains_where");
-    conditions.push(`contains_where(request.query_params, {${contains.map((f) => `${pyStr(f.field)}: ${col(r, f.field)}`).join(", ")}})`);
+    conditions.push(`contains_where(${params}, {${contains.map((f) => `${pyStr(f.field)}: ${col(r, f.field)}`).join(", ")}})`);
   }
   if (r.searchFields.length) {
     listing.add("search_where");
-    conditions.push(`search_where(request.query_params, [${r.searchFields.map((n) => col(r, n)).join(", ")}])`);
+    conditions.push(`search_where(${params}, [${r.searchFields.map((n) => col(r, n)).join(", ")}])`);
   }
   if (r.joins.length) {
     listing.add("link_where");
@@ -61,7 +62,7 @@ export function listQuery(r: ModelResource): ListQuery {
       const jt = joinRef(r, j.table);
       return `${pyStr(j.field)}: (${jt}, ${jt}.c[${pyStr(j.ownColumn)}], ${jt}.c[${pyStr(j.otherColumn)}], ${col(r, "id")})`;
     });
-    conditions.push(`link_where(request.query_params, {${entries.join(", ")}})`);
+    conditions.push(`link_where(${params}, {${entries.join(", ")}})`);
   }
   const lines: string[] = [];
   if (conditions.length === 1 && exact.length === 1 && conditions[0]!.startsWith("filter_where")) {
@@ -74,7 +75,7 @@ export function listQuery(r: ModelResource): ListQuery {
   if (r.sortFields.length) {
     listing.add("sort_order");
     const text = (name: string): boolean => name !== "createdAt" && columnOf(r, name)?.type === "string" && columnOf(r, name)?.format !== "date";
-    lines.push(`sorted_by = sort_order(request.query_params, {${r.sortFields.map((n) => `${pyStr(n)}: (${col(r, n)}, ${text(n) ? "True" : "False"})`).join(", ")}})`);
+    lines.push(`sorted_by = sort_order(${params}, {${r.sortFields.map((n) => `${pyStr(n)}: (${col(r, n)}, ${text(n) ? "True" : "False"})`).join(", ")}})`);
     sorted = true;
   }
   return { lines, hasWhere: conditions.length > 0, sorted, listing: [...listing] };

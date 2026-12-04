@@ -16,7 +16,7 @@ import { appAccept, appMaxBytes, csvColumnsOf, usesFiles } from "../../model/fil
 import { HEADER, INT_MAX, INT_MIN } from "./render-pydantic";
 import { article, fstr, pyTuple, pyWhere } from "./render-rules";
 import { decorates, joinRef, linkHelpers, listQuery, setLinkFn } from "./render-lists";
-import { archiveMessages, archivedParentMessage, capacityRules, hasWriteChecks, monotonicRules, numberRule, overlapRules } from "../../model/rules";
+import { archiveMessages, archivedParentMessage, capacityRules, hasWriteChecks, monotonicRules, numberRule, overlapRules, userFields } from "../../model/rules";
 
 const modelMod = (r: ModelResource): string => `${moduleName(r)}_model`;
 const tableMod = (r: ModelResource): string => `${moduleName(r)}_table`;
@@ -91,6 +91,9 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const authNames = new Set<string>();
   // An action with a rule on its way (permissions, whileParent, aggregates, archive) is written out here, not through action_route.
   const richActions = user || wpUpdate.length > 0 || decorated || archive || actions.some((a) => emits(model, r, a.name));
+  // `?assignee=me` and the like: a user field's "me" is the caller's id.
+  const users = userFields(r);
+  const meLines = (): string[] => (users.length ? [`params = rules.me_query(request.query_params, user, (${users.map((f) => pyStr(f.name)).join(", ")},))`] : []);
   // What a where in this router needs imported: datetime, when a where compares with "today".
   const needs: { today?: boolean } = {};
 
@@ -502,8 +505,8 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   );
 
   if (ops.has("list")) {
-    const lines: string[] = [];
-    const query = listQuery(r);
+    const lines: string[] = [...meLines()];
+    const query = listQuery(r, meLines().length ? "params" : undefined);
     for (const name of query.listing) listing.add(name);
     lines.push(...query.lines);
     const readRule = ruleFor(r, "read");
@@ -548,8 +551,8 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const csvConsts: string[] = [];
   let csvResponse = false;
   if (csv?.export) {
-    const lines: string[] = [];
-    const exportQuery = listQuery(r);
+    const lines: string[] = [...meLines()];
+    const exportQuery = listQuery(r, meLines().length ? "params" : undefined);
     for (const name of exportQuery.listing) listing.add(name);
     lines.push(...exportQuery.lines);
     const keys = [`${col(r, "createdAt")}.asc()`, `${col(r, "id")}.asc()`];

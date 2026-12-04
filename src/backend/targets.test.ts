@@ -59,9 +59,10 @@ test("TARGETS is TypeScript then Python; targetById finds each; TypeScript is th
   assert.equal(DEFAULT_TARGET, TYPESCRIPT_TARGET);
 });
 
-test("supports: TypeScript renders every feature, Python every one too", () => {
+test("supports: TypeScript renders every feature, Python every one but the workspaces and the audit log", () => {
   assert.deepEqual([...TYPESCRIPT_TARGET.supports].sort(), [...SPEC_FEATURES].sort());
-  assert.deepEqual([...PYTHON_TARGET.supports].sort(), [...SPEC_FEATURES].sort());
+  // Workspaces and the audit log are TypeScript only until the Python backend has them (docs/workspaces.md).
+  assert.deepEqual([...PYTHON_TARGET.supports].sort(), [...SPEC_FEATURES].filter((f) => f !== "audit" && f !== "workspaces").sort());
   for (const f of PYTHON_FEATURES) assert.ok(PYTHON_TARGET.supports.has(f as SpecFeature), `Python renders ${f} today`);
 });
 

@@ -34,7 +34,7 @@ import { PYTHON_HOST_REPLACES, pythonWebHost } from "./web-host";
  * refused before anything is rendered (the pipeline's validate, through capabilityErrors; renderPythonBackend throws
  * the same message for a caller that skips it), never rendered with that part silently left out.
  */
-export const PYTHON_FEATURES: ReadonlySet<string> = new Set(["aggregates", "auth", "computed", "jobs", "owner", "permissions", "readOnly", "stateMachine", "webhooks", "whileParent", "uniqueRules", "noOverlap", "number", "archive", "capacity", "monotonic"]);
+export const PYTHON_FEATURES: ReadonlySet<string> = new Set(["aggregates", "auth", "computed", "jobs", "owner", "permissions", "readOnly", "stateMachine", "webhooks", "whileParent", "uniqueRules", "noOverlap", "number", "archive", "capacity", "monotonic", "userFields"]);
 
 /**
  * What the Python backend declares to the capability check: its --backend id, its name, and every spec feature it
