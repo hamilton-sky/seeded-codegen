@@ -43,8 +43,11 @@ export function listCases(r: ModelResource, model: ApiModel): ListCase[] {
   const T = r.name;
   const ops = new Set(r.operations);
   const out: ListCase[] = [];
+  // A resource whose rows are capped per parent (a capacity rule) cannot have the second row these tests make under the test's
+  // one parent: its search, filter and sort tests would be refused with a 409 that is the rule working, so they are left out.
+  const capped = (r.capacity?.length ?? 0) > 0;
   if (ops.has("list")) {
-    const search = r.searchFields.filter((n) => SEARCH_OK(r, n));
+    const search = capped ? [] : r.searchFields.filter((n) => SEARCH_OK(r, n));
     if (search.length) {
       out.push(
         { kind: "search-find", title: `${T}: ?q= finds a row by a word of a search field, ignoring case`, field: search[0], fields: search },
@@ -52,7 +55,7 @@ export function listCases(r: ModelResource, model: ApiModel): ListCase[] {
         { kind: "search-escape", title: `${T}: ?q= takes %, _ and \\ as plain text`, field: search[0], fields: search },
       );
     }
-    for (const spec of r.filterSpecs) {
+    for (const spec of capped ? [] : r.filterSpecs) {
       const f = r.allFields.find((x) => x.name === spec.field);
       if (!f || spec.link) continue;
       if (spec.match === "range" && spec.range)
@@ -65,7 +68,7 @@ export function listCases(r: ModelResource, model: ApiModel): ListCase[] {
       if (spec.match === "any" && f.values && f.values.length >= 2 && !f.unique)
         out.push({ kind: "any", title: `${T}: a repeated ?${spec.field}= matches any of the values`, field: spec.field, values: f.values.slice(0, 2) });
     }
-    for (const name of r.sortFields) {
+    for (const name of capped ? [] : r.sortFields) {
       const f = r.allFields.find((x) => x.name === name);
       if (!f || f.type === "boolean") continue;
       out.push({ kind: "sort", title: `${T}: ?sort=${name} and ?sort=-${name} order the list`, field: name, text: f.type === "string" && f.format !== "date" && !f.values });
