@@ -12,9 +12,9 @@ name: Finish gate
 # that it shows up red-but-allowed rather than hiding. Remove `known_failing` for it when both are gone.
 #   1. The generated smoke workflow does not move a parent into the state a child's `whileParent` allows, so
 #      longtext_smoke fails at "Create a task" (a generator bug: src/web/render-stepper.ts renderSmokeWorkflow).
-#   2. The phone menu page (<resource>-menu-open) times out waiting for aria-expanded=true on this base; the kit fix
-#      (p1/fix, "phone menu capture waits on the toggle it clicked") and the CSS fixes for clipped heading text land
-#      separately. Until they merge the long-text probes also report clipped-text on the detail pages.
+#   2. Without p1/fix merged (the phone-menu capture waits on the toggle it clicked; the CSS for clipped heading text)
+#      the phone menu page (<resource>-menu-open) times out on this base and the long-text probes report clipped-text
+#      on the detail pages. Measured with p1/fix merged: blocker 1 is the only failure left, and the todo target passes.
 # The spec-fixable case is not affected by either: it must still exit 6, and its failure list must hold the spec-owned
 # heading-uuid one.
 
