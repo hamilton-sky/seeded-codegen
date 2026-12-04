@@ -189,12 +189,16 @@ function renderEnv(model: ApiModel): string {
     ``,
     `from server import schema`,
     `from server.db import database_url, make_engine, migration_connection`,
-    ...[...modules.map((r) => [moduleName(r), `from server.tables import ${moduleName(r)} as ${moduleName(r)}_table`]), ["metadata", "from server.tables import metadata"]]
+    ...[
+      ...modules.map((r) => [moduleName(r), `from server.tables import ${moduleName(r)} as ${moduleName(r)}_table`]),
+      // Names imported without `as` share one statement, sorted (ruff's isort).
+      ["metadata", `from server.tables import metadata${model.resources.some((r) => r.number !== undefined) ? ", number_sequences" : ""}`],
+    ]
       .sort(([a], [b]) => (a! < b! ? -1 : 1))
       .map(([, line]) => line!),
     ``,
     `#: Every table, so the MetaData holds them all when Alembic compares it with the database.`,
-    `TABLES = [${modules.map((r) => `${moduleName(r)}_table.${tableVar(r)}`).join(", ")}]`,
+    `TABLES = [${[...modules.map((r) => `${moduleName(r)}_table.${tableVar(r)}`), ...(model.resources.some((r) => r.number !== undefined) ? ["number_sequences.number_sequences"] : [])].join(", ")}]`,
     ``,
     ``,
     `def run(connection: Connection) -> None:`,
@@ -309,6 +313,9 @@ export function renderPythonBackend(model: ApiModel, options: PythonRenderOption
   // Attachments and CSV, each runtime file only when a field or a resource uses it.
   if (usesFiles(model)) files.set("server/files.py", readFileSync(join(RUNTIME_DIR, "optional", "files.py"), "utf8"));
   if (model.resources.some((r) => r.csv !== undefined)) files.set("server/csvio.py", readFileSync(join(RUNTIME_DIR, "optional", "csvio.py"), "utf8"));
+  // The rules runtime when a router imports it, and the record numbers' table when a resource has a `number`.
+  if (routers.some((t) => t.includes("from server import rules"))) files.set("server/rules.py", readFileSync(join(RUNTIME_DIR, "optional", "rules.py"), "utf8"));
+  if (model.resources.some((r) => r.number !== undefined)) files.set("server/tables/number_sequences.py", readFileSync(join(RUNTIME_DIR, "optional", "number_sequences.py"), "utf8"));
   if (web !== undefined) {
     // The host's files replace package.json and pyproject.toml; neither they nor renderUi's write over any other.
     for (const [path, text] of PYTHON_WEB_HOST.compose(model, { name: ui!, files: web, packages: uiPackages(options.uiOptions) })) {

@@ -159,6 +159,7 @@ function rowModel(r: ModelResource): string[] {
     const attr = attrName(f.name);
     out.push(`    ${attr}: ${kindOf(f).types.python}${f.optional ? " | None" : ""}${fieldArgs(attr, columnName(f.name), f.name, false)}`);
   }
+  if (r.archive) out.push(`    archived_at: datetime.datetime | None = pydantic.Field(default=None, serialization_alias="archivedAt")`);
   out.push(
     ``,
     `    @pydantic.field_serializer("created_at")`,
@@ -166,6 +167,14 @@ function rowModel(r: ModelResource): string[] {
     `        """As JavaScript's toISOString() writes it."""`,
     `        return rules.iso_utc(value)`,
   );
+  if (r.archive)
+    out.push(
+      ``,
+      `    @pydantic.field_serializer("archived_at")`,
+      `    def _archived_at(self, value: datetime.datetime | None) -> str | None:`,
+      `        """As JavaScript's toISOString() writes it; null while the row is not archived."""`,
+      `        return None if value is None else rules.iso_utc(value)`,
+    );
   if (numbers.length) {
     out.push(
       ``,

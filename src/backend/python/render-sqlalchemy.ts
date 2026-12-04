@@ -7,6 +7,8 @@ import type { ApiModel, ModelResource, ModelField } from "../../model/api-model"
 import { compareCheckName, compareRules, SQL_OP } from "../../model/compare";
 import { kindOf, msg } from "../../model/field-kinds";
 import { formulaSql, formulaType, literal, type Formula, type SqlNumberType } from "../../http/business";
+import { uniqueRules } from "../../model/rules";
+import { whereSql } from "../render-constraints";
 import { columnName, moduleName, pyNum, pyStr, safe, tableSqlName, tableVar } from "./names";
 import { HEADER } from "./render-pydantic";
 
@@ -43,8 +45,23 @@ function column(f: ModelField, model: ApiModel): string {
   }
   args.push(`nullable=${f.optional ? "True" : "False"}`);
   if (f.default !== undefined) args.push(serverDefault(f));
-  if (f.unique) args.push("unique=True");
+  // A unique value compared without case is a unique index on lower(column) (see indexes), not a column constraint.
+  if (f.unique && !f.ignoreCase) args.push("unique=True");
   return `_sa.Column(${args.join(", ")})`;
+}
+
+/** A record number's column: the server writes it on create, and no two rows share one. */
+function numberColumn(f: ModelField): string {
+  return `_sa.Column(${[pyStr(columnName(f.name)), `_sa.${kindOf(f).types.sqlalchemy}()`, "nullable=False", "unique=True"].join(", ")})`;
+}
+
+/** The unique indexes of the table (unique together, with a condition, without case), as statements after the table. */
+function indexes(r: ModelResource, sqlName: string): string[] {
+  return uniqueRules(r, sqlName).map((u) => {
+    const keys = u.fields.map((f) => (u.folded.includes(f) ? `_sa.func.lower(${tableVar(r)}.c[${pyStr(columnName(f.name))}])` : `${tableVar(r)}.c[${pyStr(columnName(f.name))}]`));
+    const where = u.where === undefined ? "" : `, sqlite_where=_sa.text(${pyStr(whereSql(u.where, (b) => (b ? "1" : "0")).map((p) => (typeof p === "string" ? p : `"${columnName(p.col)}"`)).join(""))})`;
+    return `_sa.Index(${[pyStr(u.name), ...keys].join(", ")}, unique=True${where})`;
+  });
 }
 
 /** SQLite's test that a value fits the Postgres type of a formula step; numeric has no bounds to check. */
@@ -134,9 +151,11 @@ export function renderSqlAlchemy(r: ModelResource, model: ApiModel): string {
     `    _metadata,`,
     `    _sa.Column("id", _sa.Text(), primary_key=True, default=_new_id),`,
     `    _sa.Column("created_at", _sa.DateTime(), nullable=False, default=_now),`,
-    ...columns.map((f) => `    ${column(f, model)},`),
+    ...columns.map((f) => `    ${f.server === "number" ? numberColumn(f) : column(f, model)},`),
+    ...(r.archive ? [`    _sa.Column("archived_at", _sa.DateTime(), nullable=True),`] : []),
     ...checks.map((c) => `    ${c},`),
     `)`,
+    ...(uniqueRules(r, sqlName).length ? [``, ...indexes(r, sqlName)] : []),
   ];
   // A many-to-many link: a join table holding one row per pair, deleted with either side, as the TypeScript app's.
   for (const j of r.joins) {
@@ -202,16 +221,26 @@ export function renderTablesIndex(model: ApiModel): string {
 /** The entries of `metadata.info["db_messages"]`: the same keys and messages as the TypeScript app's src/db/messages.ts. */
 function dbMessages(model: ApiModel): string[] {
   const entries: string[] = [];
-  const entry = (key: string, message: string, field: string): void => void entries.push(`    ${pyStr(key)}: {"message": ${pyStr(message)}, "field": ${pyStr(field)}},`);
+  const seen = new Set<string>();
+  const entry = (key: string, message: string, field: string): void => {
+    if (seen.has(key)) return;
+    seen.add(key);
+    entries.push(`    ${pyStr(key)}: {"message": ${pyStr(message)}, "field": ${pyStr(field)}},`);
+  };
   for (const r of model.resources) {
     const sqlName = tableSqlName(r.path);
     for (const f of [...r.allFields, ...r.serverFields]) {
       const col = columnName(f.name);
       for (const l of kindOf(f).limits(f)) entry(`check:${sqlName}_${col}_${l.rule}`, l.message, f.name);
-      if (f.unique) entry(`unique:${sqlName}.${col}`, msg.unique(r, f), f.name);
+      if ((f.unique && !f.ignoreCase) || f.server === "number") entry(`unique:${sqlName}.${col}`, msg.unique(r, f), f.name);
       if (f.isRef) entry(`fk:${sqlName}.${col}`, msg.noParent(model.resources.find((p) => p.name === f.isRef!.resource)!), f.name);
     }
     for (const rule of compareRules(r)) entry(`check:${compareCheckName(sqlName, rule)}`, rule.message, rule.left.name);
+    // A unique index: SQLite names an expression index (`index 'name'`) and lists the columns of a plain one.
+    for (const u of uniqueRules(r, sqlName)) {
+      entry(`unique:${u.name}`, u.message, u.fields[0]!.name);
+      if (u.folded.length === 0) entry(`unique:${sqlName}.${u.fields.map((f) => columnName(f.name)).join(",")}`, u.message, u.fields[0]!.name);
+    }
   }
   return entries;
 }

@@ -21,7 +21,7 @@
         { "name": "status", "type": "string", "values": ["booked", "cancelled"], "default": "booked" },
         { "name": "code", "type": "string" }
       ],
-      "refs": [ { "resource": "Room", "field": "roomId" } ],
+      "refs": [ { "resource": "Room", "field": "roomId", "onDelete": "restrict" } ],
       "operations": ["create", "list", "get", "update", "delete"],
       "filters": ["roomId", "status"],
       "counters": [],

@@ -446,6 +446,17 @@ def _integrity(exc: IntegrityError, metadata: MetaData) -> tuple[int, str, str |
             field = _field(m.group(2))
             message, named = say(f"unique:{m.group(1)}.{m.group(2)}", f"{sentence(field)} is already taken", field)
             return 409, message, named
+        # A unique index on an expression names itself (`index 'bookings_guest_uq'`); one on columns lists them
+        # (`bookings.guest, bookings.starts_on`): the app's message is under `unique:<index>` or `unique:<table>.<a>,<b>`.
+        named_index = re.fullmatch(r"UNIQUE constraint failed: index '([a-z0-9_]+)'", text)
+        if named_index:
+            message, named = say(f"unique:{named_index.group(1)}", "A value that must be unique is already taken")
+            return 409, message, named
+        listed = re.fullmatch(r"UNIQUE constraint failed: ([a-z0-9_]+)\.([a-z0-9_]+(?:, [a-z0-9_]+\.[a-z0-9_]+)+)", text)
+        if listed:
+            columns = [listed.group(2).split(", ")[0], *(part.split(".", 1)[1] for part in listed.group(2).split(", ")[1:])]
+            message, named = say(f"unique:{listed.group(1)}.{','.join(columns)}", "A value that must be unique is already taken")
+            return 409, message, named
         return 409, "A value that must be unique is already taken", None
     if code == 787:  # SQLITE_CONSTRAINT_FOREIGNKEY: names no column; the routers check refs first
         return 400, "A reference does not match an existing row", None

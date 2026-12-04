@@ -16,6 +16,7 @@ import { HEADER } from "./render-pydantic";
 import { hasListTests, listTests } from "./render-pytest-lists";
 import { pyValue } from "./render-rules";
 import { filesHelpersPy, filesImports, filesSetup, filesTestsPy } from "./render-pytest-files";
+import { constraintTests, scenarioNeeds } from "./render-pytest-rules";
 
 type Counter = ModelResource["counters"][number];
 
@@ -665,10 +666,11 @@ function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): strin
 export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): string {
   const used = new Set<string>();
   const fileHead = fileTests(model, used, options.ui === true);
-  const resourceLines = hookAwarePy(model.resources.flatMap((r) => [...resourceTests(r, used), ...refTests(r, model, used), ...counterTests(r, used), ...rulesTests(r, model, used), ...listTests(r, model, used, pyTest)]), model);
+  const resourceLines = hookAwarePy(model.resources.flatMap((r) => [...resourceTests(r, used), ...refTests(r, model, used), ...counterTests(r, used), ...rulesTests(r, model, used), ...listTests(r, model, used, pyTest), ...constraintTests(r, model, used)]), model);
   const hooked = resourceLines.tolerant.length > 0;
   const byModule = [...model.resources].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1));
   const dates = model.resources.some((r) => dateFields(r).length > 0 || datetimeFields(r).length > 0);
+  const needs = scenarioNeeds(model);
   const setsInDb = model.resources.some((r) => [...heldStates(model, r).values()].some((p) => p === null));
   const out: string[] = [
     HEADER,
@@ -677,7 +679,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `Every test runs against one in-memory database, through FastAPI's TestClient, and starts on empty tables.`,
     `"""`,
     ``,
-    ...[...new Set([...(dates ? ["datetime"] : []), ...(hooked ? ["os"] : []), ...filesImports(model)])].sort().map((m) => `import ${m}`),
+    ...[...new Set([...(needs.threads ? ["concurrent.futures"] : []), ...(dates ? ["datetime"] : []), ...(hooked ? ["os"] : []), ...(needs.re ? ["re"] : []), ...filesImports(model)])].sort().map((m) => `import ${m}`),
     `import typing`,
     `from collections.abc import Iterator`,
     ...(hasListTests(model) ? [`from urllib.parse import urlencode`] : []),
@@ -688,7 +690,12 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     ``,
     `from server.app import create_app`,
     `from server.db import Database, open_db`,
-    ...byModule.map((r) => `from server.tables import ${moduleName(r)} as ${tableMod(r)}`),
+    ...[
+      ...byModule.map((r) => [moduleName(r), `from server.tables import ${moduleName(r)} as ${tableMod(r)}`] as const),
+      ...(model.resources.some((r) => r.number !== undefined) ? [["number_sequences", `from server.tables import number_sequences`] as const] : []),
+    ]
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([, line]) => line),
     ...filesSetup(model),
     ``,
     `type Row = dict[str, typing.Any]`,
@@ -734,6 +741,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `    with db.transaction() as conn:`,
     ...model.resources.flatMap((r) => r.joins.map((j) => `        conn.execute(sa.delete(${tableMod(r)}.${safe(j.table)}))`)),
     ...[...model.resources].reverse().map((r) => `        conn.execute(sa.delete(${tableMod(r)}.${tableVar(r)}))`),
+    ...(model.resources.some((r) => r.number !== undefined) ? [`        conn.execute(sa.delete(number_sequences.number_sequences))`] : []),
     `    seq.clear()`,
     `    parents.clear()`,
     ``,
