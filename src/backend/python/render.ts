@@ -70,6 +70,8 @@ export const PINS = [
   "mypy==2.4.1",
   "pytest==9.2.0",
   "httpx2==2.17.0",
+  // fastapi 0.165 pulls opentelemetry-api unpinned; 1.46.0 makes every request answer 500, so a fresh .venv must get 1.45.0.
+  "opentelemetry-api==1.45.0",
 ];
 
 /**
