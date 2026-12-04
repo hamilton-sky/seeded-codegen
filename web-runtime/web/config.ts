@@ -58,7 +58,7 @@ export type Consequence = {
 };
 
 /** How one filter matches, and for a range what its ends are. */
-export type FilterMode = { match: "exact" | "any" | "range" | "contains"; range?: "number" | "integer" | "date" | "datetime" };
+export type FilterMode = { match: "exact" | "any" | "range" | "contains"; range?: "number" | "integer" | "date" | "datetime" | "instant" | "money" };
 
 export type CounterConfig = { action: string; label: string; input: string; inputLabel: string };
 
