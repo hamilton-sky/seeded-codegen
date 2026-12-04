@@ -10,7 +10,7 @@ related: [fields, limits, mistakes]
 
 Once an app holds real rows, every spec change is also a change to those rows. The generator reads your new spec against
 the last one it applied (`.codegen/applied-spec.json`), sorts every change into a class, and tells you before it writes
-anything. A change that could lose or break data is refused with exit code 7 and a sentence that names the safe way.
+anything. `build` does this on its own (no separate command), on both backends; the plan is printed first. A change that could lose or break data is refused with exit code 7 and a sentence that names the safe way.
 
 ## The four classes
 
@@ -38,8 +38,11 @@ anything. A change that could lose or break data is refused with exit code 7 and
 - `deprecated` keeps the data. Dropping is a second, separate change.
 - `backfillFrom` runs once, when the new column is added: `UPDATE ... SET new = CAST(old AS type)`. It names a field of
   the previous version. Remove it afterwards.
-- Never edit or delete a file in `drizzle/` (or `migrations/versions/`): history is append-only, and the layout check
-  (exit 5) refuses it.
+- Never edit or delete a file in `drizzle/`: history is append-only. `.codegen/migration-history.json` holds their hashes,
+  and both the layout check and `build` refuse an edited or missing one (exit 5). (`migrations/versions/` on the Python
+  backend is Alembic's; the planner and its exit 7 are the same.)
+- A deprecated field cannot be used anywhere else in the spec (a filter, `title`, a `unique` rule, a formula...): the spec is refused until you take it out there. It cannot be `unique`, the owner, the state or the record number either.
+- A `renamedFrom` or `backfillFrom` left in after the change was built is only a note; remove it.
 
 ## Reading a refusal
 

@@ -1,8 +1,7 @@
 # Safe migrations
 
-How a spec change reaches a database that already holds rows. Status: the planner, the SQL scan, the migration writer and
-the acceptance script are built (WP3.3, WP3.4 design and hints). The gate wiring and the Python side are follow-ups, listed
-at the end. How we got to drizzle-kit's behaviour: [migrations-spike.md](migrations-spike.md).
+How a spec change reaches a database that already holds rows. Status: built and wired into `build` on both backends (the planner, the SQL
+scan, the migration writer, the Python hints, `deprecated` rendering). How we got to drizzle-kit's behaviour: [migrations-spike.md](migrations-spike.md).
 
 ## The flow
 
@@ -85,51 +84,66 @@ names and the expressions inside checks and generated columns (with matching `RE
 `.codegen/migration-history.json` records `path -> sha256` of every `drizzle/*.sql` and `drizzle/meta/*.json`
 (`historyHashes`, `historyProblems`). An edited or missing recorded file is a problem; a new file is not.
 
-## Commands (temporary entry `node dist/migrate/cli.js`)
+## Commands (`seeded-codegen migrate ...`; `node dist/migrate/cli.js` for `history` and `baseline`)
 
 | Command | |
 |---|---|
 | `plan <appDir> --spec <new.json> [--json] [--allow-destructive]` | the plan against `.codegen/applied-spec.json`; exit 7 when it would be refused |
 | `baseline <appDir> [--spec <spec.json>] [--data-dir <dir>]` | generate `0000` when `drizzle/` has none; record every migration as applied in `drizzle.__drizzle_migrations` (hash and time) without running it; with `--spec`, record the applied spec |
 | `history <appDir>` | exit 5 when a recorded migration was edited or deleted |
-| `build <spec.json> <appDir> [build options] [--allow-destructive]` | `build` with the migration step (`src/migrate/build.ts`): plan, write files, write migrations, gate, record |
+| `build <spec.json> <appDir> [build options] [--allow-destructive]` | the build itself (`dist/backend/build.js`): plan, write files, write migrations, gate, record |
 
 `npm run accept:migrate` runs `trial/accept-migrate.mjs`: seven scenarios against a real app with a data folder
 (v1 seeded; v2 add and rename; v3 drop refused with exit 7; `deprecated`; `--allow-destructive`; a deleted migration; renames
 across a unique, checks, a foreign key and a generated column). Scenario 6 reports `PENDING` until the layout wiring below
 exists; `--strict` makes that a failure.
 
-## Python (WP3.4): design
+## Wired into the build (Phase 3 integration)
+
+`build` (`node dist/backend/build.js`, `seeded-codegen build`, `build_app`, `migrate_apply`) runs the planner itself, in
+`src/backend/pipeline.ts` (`planChange`, `writeChange`, `recordChange`):
+
+1. before anything is rendered or written, an app that was built before is planned against `.codegen/applied-spec.json`:
+   a destructive change or a new required column with no default is exit 7 (one `- ` line each, nothing written) unless
+   `--allow-destructive`; an app that has migrations but no applied spec is exit 7 with the way on (`migrate baseline`);
+   a recorded migration that was edited or deleted is exit 5;
+2. the target writes what the plan allows between `apply` and the gate: TypeScript through `writeMigrations`
+   (`src/migrate/drizzle.ts`: renames, drizzle-kit generate, the SQL scan, backfills); Python through Alembic's
+   autogenerate with `migrations/hints.py` (below);
+3. a green gate records the spec (`.codegen/applied-spec.json`) and, for TypeScript, the history hashes
+   (`.codegen/migration-history.json`).
+
+`.codegen/` is tool state: both targets list it among the ignored folders of the layout check, and the check itself reads
+the recorded history, so an edited or deleted `drizzle/` file is exit 5 naming it (`check-layout`, and `build`).
+`src/migrate/build.ts` (the temporary driver) is gone; `migrate apply` is the same build.
+
+A field marked `deprecated: true` is a column and nothing else: `buildApiModel` takes it out of `allFields`, so the zod
+schemas, the routes, the CSV, the UI and the generated tests never see it, and the router hides it from every answer
+(`hideFields`, TypeScript; the Pydantic model on Python). `ModelResource.deprecatedFields` carries it to the table
+renderers, which write a nullable column without a default, check or index. `validate-deprecated.ts` refuses a spec that
+still uses a deprecated field somewhere else.
+
+## Python
 
 The planner is shared: a Python build reads `.codegen/applied-spec.json`, gets the same plan, the same refusals and the
-same exit 7. What differs is how the SQL is written. `python-runtime/server/schema.py` rebuilds a SQLite table whenever its
-stored `CREATE TABLE` differs from the metadata's DDL, copying the columns both versions hold. Without a hint a renamed
-column is in neither set and is dropped. So:
+same exit 7. `renderHints(plan)` (`src/migrate/hints.ts`) writes `migrations/hints.py` (`RENAMES`, `TABLE_RENAMES`,
+`BACKFILLS`; empty when the build changes nothing), `migrations/env.py` passes it to `server/schema.py`, and a table
+Alembic would drop and add is rebuilt instead: a renamed column is copied under its new name, a backfilled one filled from
+its expression, a renamed table copied from the old one. The downgrade is the same rebuild the other way. A rebuild that
+adds a NOT NULL column with no default never happens: the planner refuses it first.
 
-1. `renderHints(plan)` (`src/migrate/hints.ts`, built and tested here) produces `migrations/hints.py` with
-   `RENAMES = {table: {new_col: old_col}}`, `TABLE_RENAMES = {new: old}` and
-   `BACKFILLS = {table: {new_col: 'CAST("old" AS TYPE)'}}`. Same plan, same bytes.
-2. `RebuildTable` gets the hints: the aside copy selects `old_col AS new_col` for a hinted column, and a `BACKFILLS`
-   expression is evaluated in the copy. A column in neither version's shared set and without a hint is dropped only when the
-   planner allowed it.
-3. A rebuild that adds a NOT NULL column with no default is refused by the planner (needs-default), never by a failing
-   `INSERT ... SELECT`.
-4. `migrations/versions/` is history, with the same hashes; `baseline` runs `alembic stamp head`.
+## Acceptance
 
-## Follow-ups (the integration after Phase 1 merges)
+`npm run accept:migrate` runs `trial/accept-migrate.mjs`: seven scenarios against a real app with a data folder (v1
+seeded; v2 add and rename; v3 drop refused with exit 7; `deprecated`, including that the API stops showing the field;
+`--allow-destructive`; a deleted migration is exit 5 from the layout check and from `build`; renames across a unique,
+checks, a foreign key and a generated column). `node trial/accept-migrate.mjs --backend python` runs the Python leg
+(`trial/accept-migrate-python.mjs`: rename and add, the refusal, `deprecated`, the allowed drop, on a SQLite file). CI:
+`.github/workflows/accept-migrate.yml`.
 
-The planner and writer are not yet called by `build` itself. The exact list is in the build report; in short:
+## Still to do
 
-1. `src/backend/typescript-target.ts` gate: plan before render/apply, `writeMigrations` after apply, before `npm run db:generate`;
-   write `.codegen/applied-spec.json` and the history after a green gate (what `src/migrate/build.ts` does now). Then delete
-   `build.ts` and move the CLI to `codegen migrate ...` (WP3.1).
-2. `src/backend/regen.ts`, `layout.ts`: `.codegen/` as tool state (or in the manifest) and `drizzle/` history hashes in the layout check (exit 5).
-3. `deprecated` rendering: `src/model/api-model.ts` and the renderers leave the field out of the API, the UI and the tests and
-   make the column nullable; the zod and the router tests then no longer require it.
-4. `src/http/spec.ts` types for `renamedFrom`, `deprecated`, `backfillFrom`; a lint rule for a `renamedFrom` or `backfillFrom`
-   left in after it was applied (the planner already returns it as a note).
-5. `src/backend/edit.ts` `--dry-run` prints the plan lines.
-6. Python: `render.ts` writes `migrations/hints.py` from `renderHints`, `schema.py` reads it, the gate calls the planner,
-   `baseline` runs `alembic stamp head`, and `python-runtime/tests/test_schema.py` gains the rename, backfill and refused NOT NULL cases.
-7. `--db` (data-aware plan: count the affected rows) and the Postgres/real-database baseline.
-8. A CI workflow `.github/workflows/accept-migrate.yml` (typescript, then the python leg).
+- `--db` (data-aware plan: count the affected rows) and a Postgres or real-database baseline.
+- `src/backend/edit.ts --dry-run` printing the plan lines.
+- A lint rule for a `renamedFrom` or `backfillFrom` left in after it was applied (the planner returns it as a note).
+- `alembic stamp head` in the Python `baseline`.

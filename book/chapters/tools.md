@@ -41,18 +41,20 @@ book, spec, lint, build, gate. Every door has each step.
 
 The book itself is also an MCP resource: `codegen://book/{chapter}`, and the spec's JSON Schema is `codegen://schema/house-spec` (CLI: `scg schema`). The prompts `new-app` and `change-app` carry the loop.
 
+The twelve MCP tools: `book`, `find_topic`, `lint_spec`, `validate_spec`, `build_app`, `patch_spec`, `check_app`, `adopt_db`, `adopt_openapi`, `migrate_plan`, `migrate_apply`, `gate`. `build_app` and `scg build` plan the change against the spec the app was last built from, so a destructive change is refused (exit 7) with no flag to remember; `migrate_apply` is the same build with `allow_destructive` and progress.
+
 ## Exit codes
 
 | Code | Meaning | Do |
 |---|---|---|
 | 0 | ok | |
-| 1 | usage, an unreadable file, or a package not in this build yet | fix the call |
+| 1 | usage, or an unreadable file | fix the call |
 | 2 | the spec was refused | change the spec; each `- ` line has a path and a fix |
 | 3 | a gate step failed | read `GATE FAILED (<step>)` |
 | 4 | regeneration would lose a hand edit | move the code to a custom file, or list it in `.codegen-keep` |
-| 5 | layout problem | `check` lists each file |
+| 5 | layout problem, or a migration that was edited or deleted | `check` lists each file |
 | 6 | finish gate failed (or `lint --strict` with warnings) | fix the spec-owned items |
-| 7 | migration refused | ask the user before `--allow-destructive` |
+| 7 | migration refused (also what `build` says to a destructive change) | ask the user before `--allow-destructive` |
 
 `--json` on any CLI command prints one object `{ok, exit, stdout, stderr, data}`; `lint --json` prints `{ok, errors, warnings, info}`, the same JSON the `lint_spec` tool returns.
 

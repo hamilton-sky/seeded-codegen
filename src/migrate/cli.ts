@@ -1,11 +1,9 @@
-// TEMPORARY entry: node dist/migrate/cli.js <command> ... until `codegen` (WP3.1) has `migrate` subcommands.
+// node dist/migrate/cli.js <command> ...: the parts of `migrate` that are not the build (`seeded-codegen migrate apply` is the build).
 //   plan <appDir> --spec <new.json> [--json] [--allow-destructive]   the plan; exit 7 when it would be refused
 //   baseline <appDir> [--spec <spec.json>] [--data-dir <dir>]        generate 0000 if there is none; record every migration as applied
 //   history <appDir>                                                 exit 5 when a migration file was edited or deleted
-//   build <spec.json> <appDir> [build options] [--allow-destructive] the pipeline with the migration step (build.ts)
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import { migrateBuild } from "./build";
 import { APPLIED_SPEC, generateBaseline, historyProblems, readAppliedSpec, readHistory, recordApplied, writeAppliedSpec, writeHistory } from "./drizzle";
 import { formatPlan, planMigration } from "./plan";
 
@@ -13,7 +11,6 @@ const USAGE = [
   "usage: migrate plan <appDir> --spec <new.json> [--json] [--allow-destructive]",
   "       migrate baseline <appDir> [--spec <spec.json>] [--data-dir <dir>]",
   "       migrate history <appDir>",
-  "       migrate build <spec.json> <appDir> [--ui <name>] [--backend <id>] [--force] [--allow-destructive]",
 ];
 
 function usage(why?: string): never {
@@ -58,7 +55,6 @@ function readJson(path: string): unknown {
 
 async function main(): Promise<void> {
   const [command, ...rest] = process.argv.slice(2);
-  if (command === "build") return migrateBuild(rest);
   if (command === "plan") {
     const specPath = option(rest, "--spec");
     const json = flag(rest, "--json");
