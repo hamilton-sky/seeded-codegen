@@ -1,0 +1,12 @@
+{"what": "reference spec (seeded opus, book prompt)", "target": "clinic", "status": "ok", "costUsd": 2.335217}
+{"what": "reference spec (seeded opus, book prompt)", "target": "expenses", "status": "custom_failed", "costUsd": 4.9746636}
+{"what": "reference spec (seeded opus, book prompt)", "target": "contracts", "status": "gate_failed", "costUsd": 0.6211286}
+{"what": "reference spec (seeded opus, book prompt)", "target": "workorders", "status": "gate_failed", "costUsd": 0.6806806}
+{"what": "reference spec (seeded opus, book prompt)", "target": "conference", "status": "gate_failed", "costUsd": 0.6277152}
+{"what": "reference spec (seeded opus, book prompt)", "target": "menu", "status": "ok", "costUsd": 5.3700142}
+{"what": "reference spec (seeded opus, book prompt)", "target": "rota", "status": "custom_failed", "costUsd": 5.362511}
+{"what": "reference spec (seeded opus, book prompt)", "target": "lab", "status": "ok", "costUsd": 3.015059}
+{"what": "reference spec (seeded opus, book prompt)", "target": "grants", "status": "gate_failed", "costUsd": 0.6886508}
+{"what": "reference spec (seeded opus, book prompt)", "target": "fleet", "status": "gate_failed", "costUsd": 0.6115738}
+{"what": "reference spec (seeded opus, book prompt)", "target": "assets", "status": "custom_failed", "costUsd": 5.2898872}
+{"what": "reference spec (seeded opus, book prompt)", "target": "feedback", "status": "custom_failed", "costUsd": 4.949603}

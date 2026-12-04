@@ -1,0 +1,203 @@
+{
+  "ui": {
+    "kit": "mui",
+    "theme": "dark-compact",
+    "motion": "subtle"
+  },
+  "resources": [
+    {
+      "name": "Van",
+      "path": "vans",
+      "title": "plate",
+      "fields": [
+        {
+          "name": "plate",
+          "type": "string",
+          "unique": true,
+          "minLength": 2,
+          "maxLength": 10,
+          "label": "Plate"
+        },
+        {
+          "name": "make",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        {
+          "name": "fuel",
+          "type": "string",
+          "values": [
+            "diesel",
+            "petrol",
+            "electric"
+          ],
+          "tones": {
+            "diesel": "neutral",
+            "petrol": "warning",
+            "electric": "info"
+          }
+        },
+        {
+          "name": "tankLitres",
+          "type": "number",
+          "optional": true,
+          "min": 20,
+          "max": 200,
+          "label": "Tank (litres)"
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "fuel"
+      ],
+      "counters": [],
+      "sort": {
+        "field": "plate",
+        "caseInsensitive": true
+      },
+      "sortable": [
+        "plate",
+        "make",
+        "fuel"
+      ],
+      "search": {
+        "fields": [
+          "plate",
+          "make"
+        ]
+      },
+      "aggregates": [
+        {
+          "name": "odometerKm",
+          "op": "max",
+          "children": "Reading",
+          "field": "odometerKm"
+        },
+        {
+          "name": "readingCount",
+          "op": "count",
+          "children": "Reading"
+        },
+        {
+          "name": "litresTotal",
+          "op": "sum",
+          "children": "Reading",
+          "field": "litres"
+        },
+        {
+          "name": "costTotal",
+          "op": "sum",
+          "children": "Reading",
+          "field": "cost"
+        }
+      ],
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate"
+      ],
+      "ui": {
+        "childTabs": true
+      }
+    },
+    {
+      "name": "Reading",
+      "path": "readings",
+      "title": "driver",
+      "fields": [
+        {
+          "name": "readAt",
+          "type": "datetime",
+          "label": "Taken at"
+        },
+        {
+          "name": "odometerKm",
+          "type": "integer",
+          "min": 0,
+          "max": 2000000,
+          "label": "Odometer (km)"
+        },
+        {
+          "name": "litres",
+          "type": "number",
+          "optional": true,
+          "exclusiveMin": 0
+        },
+        {
+          "name": "cost",
+          "type": "number",
+          "optional": true,
+          "min": 0,
+          "max": 1000,
+          "label": "Cost (EUR)"
+        },
+        {
+          "name": "driver",
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Van",
+          "field": "vanId",
+          "onDelete": "restrict",
+          "nestedList": true
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "vanId",
+        "driver",
+        {
+          "field": "readAt",
+          "match": "range"
+        },
+        {
+          "field": "odometerKm",
+          "match": "range"
+        }
+      ],
+      "counters": [],
+      "sort": {
+        "field": "readAt"
+      },
+      "sortable": [
+        "readAt",
+        "odometerKm",
+        "driver"
+      ],
+      "search": {
+        "fields": [
+          "driver"
+        ]
+      },
+      "paginate": {
+        "defaultLimit": 50,
+        "maxLimit": 500
+      },
+      "csv": {
+        "export": true,
+        "import": true
+      },
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate"
+      ]
+    }
+  ]
+}
