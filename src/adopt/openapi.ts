@@ -254,8 +254,13 @@ export function draftFromOpenApi(doc: Obj): Draft {
         add("unmapped", at, "The generator has no updated-at column; the property is not adopted.");
         continue;
       }
+      const hinted = isObj(raw) && typeof raw["x-ref"] === "string" ? byName.get(raw["x-ref"]) : undefined;
       const m = /^(.+?)(Id|_id)$/.exec(prop);
-      const target = m ? [...built.values()].find((x) => x !== b && (camel(x.res.name) === camel(m[1]!) || camel(singular(x.found.seg)) === camel(m[1]!))) : undefined;
+      let target = hinted ?? (m ? [...built.values()].find((x) => x !== b && (camel(x.res.name) === camel(m[1]!) || camel(singular(x.found.seg)) === camel(m[1]!))) : undefined);
+      if (target === b) {
+        add("unmapped", at, "A reference to its own resource: a spec resource cannot refer to itself, so the property stays a plain field.");
+        target = undefined;
+      }
       if (target && isObj(raw) && (raw.type === "string" || raw.type === "integer" || (Array.isArray(raw.type) && raw.type.some((t: string) => t === "string" || t === "integer")))) {
         refCandidates.push({ prop, target, nestedConfirmed: nestedParents.includes(target) });
         continue;
@@ -279,7 +284,6 @@ export function draftFromOpenApi(doc: Obj): Draft {
     for (const c of refCandidates) {
       const name = c.prop.replace(/_id$/, "Id");
       const ref: DraftRef = { resource: c.target.res.name, field: FIELD_RE.test(name) ? name : camel(c.prop), onDelete: onDeleteHint(b.props[c.prop]) ?? "restrict" };
-      if (c.target === b) continue;
       if (c.nestedConfirmed) ref.nestedList = true;
       res.refs.push(ref);
       taken.add(ref.field);
@@ -318,7 +322,6 @@ export function draftFromOpenApi(doc: Obj): Draft {
     } else add("unmapped", `securitySchemes.${n}`, `${s.type} security is not adopted.`);
   }
   for (const k of ["webhooks"]) if (isObj(doc[k]) && Object.keys(doc[k]).length) add("unmapped", k, "Webhooks in the document are not adopted.");
-  void byName;
   const resources = [...built.values()].map((b) => b.res);
   // Ref targets can be listed after their children; the model orders them, but a self-ref is refused by validateApiSpec.
   return { resources, ...(auth ? { auth } : {}), report };
@@ -452,7 +455,8 @@ export function stateForVerb(verb: string, states: string[]): string | undefined
 }
 
 function applyActions(b: { props: Obj; res: DraftResource }, f: Found, res: DraftResource, built: Map<string, any>, add: (l: ReportEntry["level"], w: string, m: string) => void): void {
-  const stateProp = STATE_FIELDS.find((n) => isObj(b.props[n]) && Array.isArray(b.props[n].enum));
+  const hintedField = f.actions.map((a) => a.route.op["x-transition"]?.field).find((n): n is string => typeof n === "string");
+  const stateProp = hintedField ?? STATE_FIELDS.find((n) => isObj(b.props[n]) && Array.isArray(b.props[n].enum));
   const stateField = stateProp ? res.fields.find((x) => x.name === stateProp && x.values) : undefined;
   const transitions: { name: string; from: string[]; to: string; label?: string }[] = [];
   for (const a of f.actions) {
@@ -477,7 +481,7 @@ function applyActions(b: { props: Obj; res: DraftResource }, f: Found, res: Draf
       continue;
     }
     if (stateField && isObj(hint) && Array.isArray(hint.from) && typeof hint.to === "string") {
-      transitions.push({ name, from: hint.from.map(String), to: hint.to, ...(typeof op.summary === "string" && op["x-label"] ? { label: String(op["x-label"]) } : {}) });
+      transitions.push({ name, from: hint.from.map(String), to: hint.to, ...(typeof op["x-label"] === "string" ? { label: op["x-label"] } : {}) });
       add("mapped", at, `Transition ${name}: ${hint.from.join(", ")} -> ${hint.to}.`);
       continue;
     }
@@ -487,7 +491,7 @@ function applyActions(b: { props: Obj; res: DraftResource }, f: Found, res: Draf
       transitions.push({ name, from, to });
       add("guess", at, `Read as transition ${name} of ${stateField.name}: ${from.join(", ")} -> ${to}, from the verb's name. Confirm the target state and which states it may start from (OpenAPI does not say); delete it to keep the route a custom action.`);
     } else {
-      (res.actions ??= []).push({ name });
+      (res.actions ??= []).push({ name, ...(typeof op["x-label"] === "string" ? { label: op["x-label"] } : {}) });
       add("guess", at, `Kept as custom action ${name}: its handler stays hand-written (src/server/${kebabPath(res.name)}.custom.ts).`);
     }
   }
@@ -507,6 +511,9 @@ function applyActions(b: { props: Obj; res: DraftResource }, f: Found, res: Draf
 
 function applyList(b: { props: Obj }, route: Route | undefined, res: DraftResource, add: (l: ReportEntry["level"], w: string, m: string) => void): void {
   if (!route) return;
+  const fieldNames = new Set([...res.fields.map((x) => x.name), ...res.refs.map((r) => r.field)]);
+  const sortHint = route.op["x-default-sort"];
+  if (isObj(sortHint) && typeof sortHint.field === "string" && fieldNames.has(sortHint.field)) res.sort = { field: sortHint.field, ...(sortHint.caseInsensitive === true ? { caseInsensitive: true } : {}) };
   const params = [...(Array.isArray(route.pathItem.parameters) ? route.pathItem.parameters : []), ...(Array.isArray(route.op.parameters) ? route.op.parameters : [])].filter((p: Obj) => p.in === "query");
   const fields = new Set([...res.fields.map((x) => x.name), ...res.refs.map((r) => r.field)]);
   const at = (p: string): string => `GET /${res.path} ?${p}`;
@@ -520,9 +527,9 @@ function applyList(b: { props: Obj }, route: Route | undefined, res: DraftResour
     else if (SORT_PARAMS.has(n)) {
       const d = isObj(p.schema) && typeof p.schema.default === "string" ? p.schema.default : undefined;
       const fld = d?.replace(/^-/, "");
-      const hint = isObj(route.op["x-default-sort"]) ? route.op["x-default-sort"] : undefined;
-      if (hint && typeof hint.field === "string" && fields.has(hint.field)) res.sort = { field: hint.field, ...(hint.caseInsensitive === true ? { caseInsensitive: true } : {}) };
-      else if (fld && fields.has(fld)) {
+      if (res.sort) {
+        // the hint already named it
+      } else if (fld && fields.has(fld)) {
         res.sort = { field: fld };
         add("guess", at(n), `Default sort ${d} is read as sort by ${fld}; the spec has one fixed sort, not a sort parameter.`);
       } else add("unmapped", at(n), "A sort parameter is not adopted (the spec has one fixed sort).");

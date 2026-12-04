@@ -5,7 +5,7 @@
 // bounds, string lengths, date-time formats). `finish` splits them: `spec` is what the generator accepts now,
 // `extended` keeps them for after Phase 1 (docs/adopt.md lists the renderer work), and every key held back is a
 // `pending` line in the report, so nothing is dropped silently.
-import { parseFormula } from "../http/business";
+import { type Formula, parseFormula } from "../http/business";
 import type { ApiSpec, Field, Ref, Resource } from "../http/spec";
 import { validateHouseSpec } from "../http/spec";
 import { camel, columnFollowsField, fieldName, FIELD_RE, kebabPath, PATH_RE, resourceName, tableFollowsPath } from "./names";
@@ -224,10 +224,34 @@ function computedOf(c: NormColumn, t: NormTable): { name: string; type: "number"
     if (/^\(.*\)$/s.test(formula) && depthOk(formula.slice(1, -1))) formula = formula.slice(1, -1);
   }
   formula = formula.replace(/\s*([*/+-])\s*/g, " $1 ").replace(/\s+/g, " ").trim();
-  if (typeof parseFormula(formula) === "string") return null;
+  const parsed = parseFormula(formula);
+  if (typeof parsed === "string") return null;
+  formula = printFormula(parsed);
   const name = fieldName(c.name);
   if (!FIELD_RE.test(name) || !columnFollowsField(name, c.name)) return null;
   return { name, type: c.type, formula };
+}
+
+/** A formula with the parentheses it needs and no others: `((a * b) * c) / 2` -> `a * b * c / 2`. */
+export function printFormula(f: Formula, parent: "+" | "-" | "*" | "/" | "neg" | null = null, side: "l" | "r" = "l"): string {
+  const prec = { "+": 1, "-": 1, "*": 2, "/": 2 } as const;
+  switch (f.kind) {
+    case "num":
+      return String(f.value);
+    case "field":
+      return f.name;
+    case "neg": {
+      const t = `-${printFormula(f.arg, "neg")}`;
+      return parent === null || parent === "+" || parent === "-" ? t : `(${t})`;
+    }
+    case "op": {
+      const t = `${printFormula(f.left, f.op, "l")} ${f.op} ${printFormula(f.right, f.op, "r")}`;
+      if (parent === null) return t;
+      if (parent === "neg") return `(${t})`;
+      const needs = prec[f.op] < prec[parent] || (prec[f.op] === prec[parent] && side === "r" && (parent === "-" || parent === "/"));
+      return needs ? `(${t})` : t;
+    }
+  }
 }
 
 /** True when the parentheses in `s` close in order (so the pair around it can be dropped). */

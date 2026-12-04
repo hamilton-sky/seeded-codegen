@@ -6,6 +6,8 @@ import { openTestPg } from "./pglite-testkit";
 import { adoptNorm } from "./emit";
 import { introspectPostgres } from "./db/postgres";
 import { validateHouseSpec } from "../http/spec";
+import { renderBackend } from "../backend/render";
+import { buildApiModel } from "../model/api-model";
 import type { AdoptResult, ReportEntry } from "./types";
 
 const FIXTURES = join(__dirname, "..", "..", "src", "adopt", "fixtures");
@@ -164,4 +166,11 @@ test("an empty database is a refusal, not an empty spec", async () => {
   const r = await adoptDdl(`CREATE VIEW v AS SELECT 1 AS a;`);
   assert.equal(r.spec.resources.length, 0);
   assert.match(r.errors[0]!, /Nothing could be adopted/);
+});
+
+test("the shop spec renders: the generator takes the adopted spec as a build input", async () => {
+  const r = await adoptDdl(readFileSync(join(FIXTURES, "shop.pg.sql"), "utf8"));
+  const files = renderBackend(buildApiModel(r.spec));
+  assert.ok(files.has("src/db/order-schema.ts"));
+  assert.ok(files.has("src/db/line-total-schema.ts"));
 });

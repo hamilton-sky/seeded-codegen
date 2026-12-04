@@ -5,8 +5,8 @@
 // Where OpenAPI has no word for what the spec says, an `x-` key carries it so adopt can read it back exactly. A
 // third-party document has none of them, and adopt falls back to guessing from names (and says so in its report):
 //   x-unique, x-immutable   on a property          x-on-delete      on a ref property
-//   x-computed (formula)    on a property          x-transition     on POST /x/{id}/<name>: { from, to }
-//   x-counter               on POST /x/{id}/<name> x-default-sort   on the list operation
+//   x-computed (formula)    on a property          x-ref            on a ref property: the parent's resource name
+//   x-transition { field, from, to }, x-counter, x-label   on POST /x/{id}/<name>          x-default-sort   on the list operation
 import type { ApiModel, ModelField, ModelResource } from "../model/api-model";
 
 type Obj = Record<string, unknown>;
@@ -30,7 +30,10 @@ function property(f: ModelField, r: ModelResource): Obj {
     const src = r.computed?.find((c) => c.name === f.name);
     if (src) p["x-computed"] = src.formula;
   }
-  if (f.isRef) p["x-on-delete"] = f.isRef.onDelete;
+  if (f.isRef) {
+    p["x-on-delete"] = f.isRef.onDelete;
+    p["x-ref"] = f.isRef.resource;
+  }
   return p;
 }
 
@@ -83,10 +86,10 @@ export function renderOpenApi(model: ApiModel, opts: { title?: string; version?:
     for (const t of r.sm?.transitions ?? [])
       paths[`/${r.path}/{id}/${t.name}`] = {
         parameters: [idParam],
-        post: { operationId: `${t.name}${r.name}`, summary: t.label ?? t.name, "x-transition": { from: t.from, to: t.to }, responses: { "200": ok("The moved row", ref(r.name)), "404": ok("Not found"), "409": ok("Not allowed from this state") } },
+        post: { operationId: `${t.name}${r.name}`, summary: t.label ?? t.name, ...(t.label ? { "x-label": t.label } : {}), "x-transition": { field: r.sm!.field, from: t.from, to: t.to }, responses: { "200": ok("The moved row", ref(r.name)), "404": ok("Not found"), "409": ok("Not allowed from this state") } },
       };
     for (const a of r.actions ?? [])
-      paths[`/${r.path}/{id}/${a.name}`] = { parameters: [idParam], post: { operationId: `${a.name}${r.name}`, summary: a.label ?? a.name, responses: { "200": ok("The row", ref(r.name)), "404": ok("Not found") } } };
+      paths[`/${r.path}/{id}/${a.name}`] = { parameters: [idParam], post: { operationId: `${a.name}${r.name}`, summary: a.label ?? a.name, ...(a.label ? { "x-label": a.label } : {}), responses: { "200": ok("The row", ref(r.name)), "404": ok("Not found") } } };
     for (const c of r.counters)
       paths[`/${r.path}/{id}/${c.action}`] = {
         parameters: [idParam],
