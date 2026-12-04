@@ -31,11 +31,14 @@ async function probe(base, readyPath, deadline, cut) {
   return `answered ${r.status}`;
 }
 
-/** Starts the app in dir; it counts as started once GET <readyPath> (its first resource list) answers 2xx. */
-export async function startApp(dir, readyPath) {
+/**
+ * Starts the app in dir; it counts as started once GET <readyPath> (its first resource list) answers 2xx.
+ * `env` (optional) is extra environment for the app: an object, or a function of the port it will listen on.
+ */
+export async function startApp(dir, readyPath, env = {}) {
   if (typeof readyPath !== 'string' || !readyPath.startsWith('/')) throw new Error(`startApp(dir, readyPath): readyPath must be a path starting with /, got ${JSON.stringify(readyPath)}`);
   const port = await freePort();
-  const proc = spawn('npm', ['start', '--silent'], { cwd: dir, env: { ...process.env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  const proc = spawn('npm', ['start', '--silent'], { cwd: dir, env: { ...process.env, PORT: String(port), ...(typeof env === 'function' ? env(port) : env) }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   let log = ''; proc.stdout.on('data', d => log += d); proc.stderr.on('data', d => log += d);
   const base = `http://127.0.0.1:${port}`;
   const deadline = Date.now() + START_MS;
