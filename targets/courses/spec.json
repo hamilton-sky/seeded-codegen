@@ -1,7 +1,7 @@
 {
   "resources": [
     {
-      "name": "Course", "path": "courses",
+      "name": "Course", "path": "courses", "title": "code",
       "fields": [
         { "name": "code", "type": "string", "unique": true },
         { "name": "title", "type": "string" },
@@ -33,7 +33,7 @@
       }
     },
     {
-      "name": "Student", "path": "students",
+      "name": "Student", "path": "students", "title": "fullName",
       "fields": [
         { "name": "fullName", "type": "string" },
         { "name": "email", "type": "string", "format": "email", "unique": true },

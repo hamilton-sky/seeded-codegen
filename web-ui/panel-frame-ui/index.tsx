@@ -58,7 +58,7 @@ const PageTransition: UiKit["PageTransition"] = ({ transitionKey, children }) =>
 const PageHeader: UiKit["PageHeader"] = (props) => <PfPageHeader {...props} />;
 const Button: UiKit["Button"] = ({ variant = "primary", type = "button", ...props }) => <PfButton type={type} variant={variant} {...props} />;
 const Table: UiKit["Table"] = (props) => <PfTable {...props} />;
-const Badge: UiKit["Badge"] = (props) => <PfBadge {...props} />;
+const Badge: UiKit["Badge"] = ({ tone, ...props }) => <PfBadge tone={tone === "info" ? "accent" : tone} {...props} />;
 const Skeleton: UiKit["Skeleton"] = (props) => <PfSkeleton {...props} />;
 const EmptyState: UiKit["EmptyState"] = (props) => <PfEmptyState {...props} />;
 const Alert: UiKit["Alert"] = (props) => <PfAlert {...props} />;

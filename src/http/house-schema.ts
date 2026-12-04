@@ -9,6 +9,7 @@ import { KIT_IDS, MOTION_LEVELS, THEME_IDS } from "./ui-options";
 import { CHECK_NAME, MAX_CHECK_STEPS, STEP_KEYS } from "./validate-checks";
 import { ACTION_NAME } from "./validate-hooks";
 import { MAX_LENGTH_LIMIT } from "./validate-limits";
+import { TONES } from "./validate-presentation";
 
 // COMPARE_OPS is spec.ts's, handed in as a literal so this file never imports spec.ts at run time.
 const COMPARE_OPS = ["lt", "lte", "gt", "gte", "ne"] as const;
@@ -36,6 +37,8 @@ export function houseSpecJsonSchema(apiSchema: object, hookNames: readonly strin
   field.minLength = { type: "integer", minimum: 0, maximum: MAX_LENGTH_LIMIT };
   field.maxLength = { type: "integer", minimum: 1, maximum: MAX_LENGTH_LIMIT };
   field.label = { type: "string", minLength: 1, maxLength: 60 };
+  field.tones = { type: "object", additionalProperties: { enum: [...TONES] } };
+  resource.title = { oneOf: [{ type: "string" }, { type: "array", minItems: 1, maxItems: 3, items: { type: "string" } }] };
   resource.compare = {
     type: "array",
     maxItems: 10,

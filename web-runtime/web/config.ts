@@ -12,6 +12,9 @@ import type { PageStore } from "./store.ts";
  */
 export type FieldKind = "text" | "email" | "date" | "textarea" | "number" | "integer" | "boolean" | "ref" | "select";
 
+/** How a status value is badged; the same five in every kit. */
+export type Tone = "success" | "neutral" | "warning" | "danger" | "info";
+
 export type FieldConfig = {
   name: string;
   label: string;
@@ -25,11 +28,26 @@ export type FieldConfig = {
   ref?: string;
   /** For a select: the values the field takes, each shown as itself. */
   options?: string[];
+  /** For a select: each value's badge tone in a table and on the detail page. */
+  tones?: Record<string, Tone>;
   /**
    * Set by the server: "readOnly" is in no form (a state, a read-only, owner or computed field, an aggregate); "editOnly"
    * is not in the new form but may be changed on edit (an editable state, whose moves the server checks).
    */
   server?: "readOnly" | "editOnly";
+};
+
+/**
+ * What deleting a record means for the rows of a child resource that refer to it: a cascade deletes them with it, a
+ * restrict refuses the delete while there are any. `count` says where the number comes from: the child's nested list
+ * on the detail page, a count aggregate on the row, or nowhere (the dialog then names the children without a number).
+ */
+export type Consequence = {
+  child: string;
+  plural: string;
+  singular: string;
+  onDelete: "cascade" | "restrict";
+  count: { nested: true } | { field: string } | null;
 };
 
 export type CounterConfig = { action: string; label: string; input: string; inputLabel: string };
@@ -48,8 +66,8 @@ export type ResourceConfig = {
   /** The plural heading and navigation label, e.g. "Blog posts". */
   title: string;
   singular: string;
-  /** The field a row is shown by elsewhere (its first required string field), or null for its id. */
-  display: string | null;
+  /** The fields that name a record (at most 3, joined with " · "); empty for a resource with no text field. */
+  display: string[];
   fields: FieldConfig[];
   list: boolean;
   get: boolean;
@@ -64,6 +82,8 @@ export type ResourceConfig = {
   actions?: ActionConfig[];
   /** Child resources listed on this resource's detail page, and the child's field that refers here. */
   nested: { child: string; field: string }[];
+  /** The child resources that refer to this one, for the delete dialog; absent when none does. */
+  consequences?: Consequence[];
   createSchema: ZodType;
   editSchema: ZodType | null;
   api: ResourceApi<Row, Body, Body>;
@@ -71,13 +91,70 @@ export type ResourceConfig = {
   store: PageStore;
 };
 
-/** How a row is named on other pages: its display field when set and not blank, else its id. */
+/**
+ * How a row is named wherever it is shown: its title fields' values (the non-blank ones, joined with " · "), else
+ * the resource and the first six characters of its id, `Order 3F2A1C`. Never a whole id.
+ */
 export function displayOf(resource: ResourceConfig, row: Row): string {
-  const value = resource.display === null ? undefined : row[resource.display];
-  return typeof value === "string" && value.trim() !== "" ? value : row.id;
+  const parts = resource.display.map((name) => row[name]).filter((v): v is string => typeof v === "string" && v.trim() !== "");
+  return parts.length ? parts.join(" · ") : `${resource.singular} ${row.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
 }
 
 /** Where the navigation and "back to the list" go: the list page, or the new page for a resource without one. */
 export function homeUrl(resource: ResourceConfig): string {
   return routeUrl(resource.list ? { page: "list", path: resource.path } : { page: "new", path: resource.path });
+}
+
+/** A count and its noun: `1 task`, `3 tasks`. */
+const counted = (n: number, c: Consequence): string => `${n} ${n === 1 ? c.singular : c.plural}`;
+
+/** A list in words: `a`, `a and b`, `a, b and c`. */
+const inWords = (items: string[]): string => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+
+/**
+ * What the delete dialog of one record says, from what refers to it (`counts`: rows per child resource, where known).
+ * A cascade child is deleted with the record: named with its count when the count is known. A restrict child that has
+ * rows blocks the delete: the dialog says so (and `blocked` is set), and the server still has the last word if the
+ * person confirms. A restrict child whose count is not known is named in the dialog, since the server will refuse if
+ * it has any.
+ */
+export function deleteCopy(
+  resource: ResourceConfig,
+  row: Row,
+  counts: Record<string, number>,
+): { title: string; description: string; confirmLabel: string; blocked?: true } {
+  const title = displayOf(resource, row);
+  const kids = resource.consequences ?? [];
+  const holding = kids.filter((c) => c.onDelete === "restrict" && (counts[c.child] ?? 0) > 0);
+  const out = { title: `Delete “${title}”?`, confirmLabel: `Delete ${resource.singular.toLowerCase()}` };
+  if (holding.length)
+    return {
+      ...out,
+      description: `It still has ${inWords(holding.map((c) => counted(counts[c.child]!, c)))}, so it can't be deleted until they are deleted or moved.`,
+      blocked: true,
+    };
+  const cascading = kids.filter((c) => c.onDelete === "cascade" && counts[c.child] !== 0);
+  const known = cascading.filter((c) => counts[c.child] !== undefined).map((c) => counted(counts[c.child]!, c));
+  const unknown = cascading.filter((c) => counts[c.child] === undefined).map((c) => c.plural);
+  const guarded = kids.filter((c) => c.onDelete === "restrict" && counts[c.child] === undefined).map((c) => c.plural);
+  const parts = [
+    `This deletes the ${resource.singular.toLowerCase()}${known.length ? ` and its ${inWords(known)}` : ""}${unknown.length ? `${known.length ? ", and any" : " and any"} ${inWords(unknown)} it has` : ""}.`,
+    ...(guarded.length ? [`It can't be deleted while it has ${inWords(guarded)}.`] : []),
+    `You can't undo this.`,
+  ];
+  return { ...out, description: parts.join(" ") };
+}
+
+/** What the dialog for deleting several records says: their titles (three, then "and n more") and that it cannot be undone. */
+export function deleteManyCopy(resource: ResourceConfig, rows: Row[]): { title: string; description: string; confirmLabel: string } {
+  const n = rows.length;
+  const noun = n === 1 ? resource.singular.toLowerCase() : resource.title.toLowerCase();
+  const titles = rows.slice(0, 3).map((r) => `“${displayOf(resource, r)}”`);
+  const shown = n > 3 ? `${titles.join(", ")} and ${n - 3} more` : inWords(titles);
+  const cascades = (resource.consequences ?? []).filter((c) => c.onDelete === "cascade").map((c) => c.plural);
+  return {
+    title: `Delete ${n} ${noun}?`,
+    description: `This deletes ${shown}${cascades.length ? `, and their ${inWords(cascades)}` : ""}. You can't undo this.`,
+    confirmLabel: `Delete ${n} ${noun}`,
+  };
 }

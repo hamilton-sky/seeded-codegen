@@ -5,6 +5,7 @@ import { uiOptionErrors } from "./ui-options";
 import { checkErrors } from "./validate-checks";
 import { fieldOptionErrors } from "./validate-fields";
 import { limitErrors } from "./validate-limits";
+import { presentationErrors, TONES } from "./validate-presentation";
 import { hookAndActionValidator } from "./validate-hooks";
 
 export type FieldType = "string" | "number" | "integer" | "boolean";
@@ -33,6 +34,8 @@ export type Field = {
   maxLength?: number;
   /** House stack only. What people call the field: the form's label, the column header, the name in every message. Default: the name, split into words. */
   label?: string;
+  /** House stack only. On a field with `values`: how each value is badged, `{ "overdue": "danger" }`. Values left out get a tone from their name (done, paid, active are success; cancelled, failed danger; blocked, overdue warning), else neutral. */
+  tones?: Record<string, Tone>;
   /** Strings only. date: a calendar date written YYYY-MM-DD. */
   format?: "email" | "date";
   /** Strings only: the field takes only one of these. */
@@ -65,6 +68,10 @@ export type Ref = {
   whileParent?: WhileParent;
 };
 
+/** How a status shows as a badge: the colors every kit has. `info` is for a state that is neither good nor bad news (new, draft). */
+export type Tone = (typeof TONES)[number];
+export { TONES };
+
 export type WhileParent = { states: string[]; operations?: ("create" | "update" | "delete")[] };
 
 /** POST /<path>/:id/<action> with {"<input>": integer} adds input to an integer field. */
@@ -76,6 +83,8 @@ export type Resource = {
   fields: Field[];
   refs: Ref[];
   operations: Operation[];
+  /** House stack only. The field or fields (at most 3, joined with " · ") that name a record: its heading, its first column, its label in a select and in the delete dialog. Default: the first required text field called name, title, label, subject, summary, reference, code or email, else the first text field. */
+  title?: string | string[];
   /** Fields usable as exact-match query parameters on list. */
   filters: string[];
   sort?: { field: string; caseInsensitive?: boolean };
@@ -125,6 +134,8 @@ export type StateMachine = {
   /** The status field, declared in `fields` with `values` and a `default`. */
   field: string;
   transitions: Transition[];
+  /** House stack only. How each state shows as a badge (see Field.tones); an alternative to putting `tones` on the field. */
+  tones?: Record<string, Tone>;
   /** PATCH (and PUT) may also set the field, but only to its current value or along a transition from it (else 409). */
   editable?: boolean;
 };
@@ -394,7 +405,7 @@ const specUiOptionErrors = Object.defineProperty(
 );
 
 /** The house stack's validators, in the order validateHouseSpec reports their messages. A spec feature adds one. */
-export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors];
+export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors];
 
 /**
  * validateApiSpec plus the house stack's checks of `hooks`, `actions`, `checks` and the field options (`format: "date"`,
