@@ -1,0 +1,311 @@
+{
+  "name": "menu \u2014 a dish costed from its recipe, kept off the menu until its margin clears the floor",
+  "description": "Written from targets/menu/requests.md only. The UI adds two ingredients (a fraction of a cent is refused) and a dish, which costs nothing and can't be published empty. Over HTTP two lines are added with their cents rounded, and a repeated ingredient is refused. The UI shows cost 3.05 and margin 66.11; when cod's price goes up the dish's cost follows at once and it falls below the floor, so Publish is refused until the price is raised. On the menu its recipe is frozen, the UI lists it, cod can't be removed and the dish can't be deleted.",
+  "steps": [
+    {
+      "action": "menu_create",
+      "description": "UI: add cod, bought by the kilo",
+      "extra": {
+        "resource": "ingredients",
+        "values": {
+          "Name": "Salt cod",
+          "Unit": "kg",
+          "Cost per unit": 12.4
+        },
+        "store_id_as": "cod_id"
+      }
+    },
+    {
+      "action": "menu_create",
+      "description": "UI: add cream, by the litre",
+      "extra": {
+        "resource": "ingredients",
+        "values": {
+          "Name": "Cream",
+          "Unit": "l",
+          "Cost per unit": 4.5
+        },
+        "store_id_as": "cream_id"
+      }
+    },
+    {
+      "action": "menu_create",
+      "description": "UI: a price in fractions of a cent is refused",
+      "extra": {
+        "resource": "ingredients",
+        "values": {
+          "Name": "Garlic",
+          "Unit": "kg",
+          "Cost per unit": 3.555
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "menu_create",
+      "description": "UI: add the dish",
+      "extra": {
+        "resource": "dishes",
+        "values": {
+          "Name": "Bacalhau com natas",
+          "Section": "main",
+          "Price": 9
+        },
+        "store_id_as": "dish_id"
+      }
+    },
+    {
+      "action": "menu_assert_detail",
+      "description": "UI: a draft that costs nothing yet",
+      "extra": {
+        "resource": "dishes",
+        "values": {
+          "Name": "Bacalhau com natas",
+          "Status": "draft",
+          "Cost": 0,
+          "Line count": 0
+        }
+      }
+    },
+    {
+      "action": "menu_action",
+      "description": "UI: Publish is refused, the recipe is empty",
+      "extra": {
+        "resource": "dishes",
+        "id": "{{dish_id}}",
+        "action": "publish",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: 125 g of cod go in",
+      "extra": {
+        "method": "POST",
+        "path": "/dish-lines",
+        "json": {
+          "dishId": "{{dish_id}}",
+          "ingredientId": "{{cod_id}}",
+          "quantity": 0.125
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the line costs 1.55",
+      "extra": {
+        "path": "lineCost",
+        "equals": 1.55
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: and a third of a litre of cream",
+      "extra": {
+        "method": "POST",
+        "path": "/dish-lines",
+        "json": {
+          "dishId": "{{dish_id}}",
+          "ingredientId": "{{cream_id}}",
+          "quantity": 0.333
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: 1.4985 rounds to 1.50",
+      "extra": {
+        "path": "lineCost",
+        "equals": 1.5
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: cod a second time is refused",
+      "extra": {
+        "method": "POST",
+        "path": "/dish-lines",
+        "json": {
+          "dishId": "{{dish_id}}",
+          "ingredientId": "{{cod_id}}",
+          "quantity": 0.05
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "menu_open_detail",
+      "description": "UI: open the dish",
+      "extra": {
+        "resource": "dishes",
+        "id": "{{dish_id}}"
+      }
+    },
+    {
+      "action": "menu_assert_detail",
+      "description": "UI: it costs 3.05 and keeps 66.11%",
+      "extra": {
+        "resource": "dishes",
+        "values": {
+          "Cost": 3.05,
+          "Margin": 66.11,
+          "Line count": 2
+        }
+      }
+    },
+    {
+      "action": "menu_edit",
+      "description": "UI: cod went up to 24.80 a kilo",
+      "extra": {
+        "resource": "ingredients",
+        "id": "{{cod_id}}",
+        "values": {
+          "Cost per unit": 24.8
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the dish shows the new cost at once",
+      "extra": {
+        "method": "GET",
+        "path": "/dishes/{{dish_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: cost 3.10 + 1.50",
+      "extra": {
+        "path": "cost",
+        "equals": 4.6
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: below the floor now",
+      "extra": {
+        "path": "lowMargin",
+        "equals": true
+      }
+    },
+    {
+      "action": "menu_action",
+      "description": "UI: Publish is refused, the margin is below 65%",
+      "extra": {
+        "resource": "dishes",
+        "id": "{{dish_id}}",
+        "action": "publish",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "menu_edit",
+      "description": "UI: raise the price to 14",
+      "extra": {
+        "resource": "dishes",
+        "id": "{{dish_id}}",
+        "values": {
+          "Price": 14
+        }
+      }
+    },
+    {
+      "action": "menu_action",
+      "description": "UI: now it goes on the menu",
+      "extra": {
+        "resource": "dishes",
+        "id": "{{dish_id}}",
+        "action": "publish",
+        "values": {
+          "Status": "on-menu"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the recipe is frozen while it is on the menu",
+      "extra": {
+        "method": "POST",
+        "path": "/dish-lines",
+        "json": {
+          "dishId": "{{dish_id}}",
+          "ingredientId": "{{cream_id}}",
+          "quantity": 0.1
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "menu_open_list",
+      "description": "UI: list the mains on the menu",
+      "extra": {
+        "resource": "dishes",
+        "filters": {
+          "Section": "main",
+          "Status": "on-menu"
+        }
+      }
+    },
+    {
+      "action": "menu_assert_row",
+      "description": "UI: the bacalhau is there",
+      "extra": {
+        "resource": "dishes",
+        "values": {
+          "Name": "Bacalhau com natas",
+          "Status": "on-menu"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: cod is used, so it cannot be removed",
+      "extra": {
+        "method": "DELETE",
+        "path": "/ingredients/{{cod_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "menu_delete",
+      "description": "UI: deleting a dish on the menu is refused",
+      "extra": {
+        "resource": "dishes",
+        "id": "{{dish_id}}",
+        "expect_error": true
+      }
+    }
+  ]
+}

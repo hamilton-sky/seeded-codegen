@@ -1,0 +1,471 @@
+{
+  "name": "expenses \u2014 a train ticket from draft to paid, approved by a manager who is not the claimant",
+  "description": "Written from targets/expenses/requests.md only. Over HTTP finance sets up a cost centre (a manager can't). The UI refuses an expense filed with nobody signed in. Over HTTP Ann files a train ticket; a fraction of a cent is refused and a hotel over 25 euros can't be sent in without a receipt. The UI shows the draft and refuses Submit with nobody signed in. Over HTTP Ann sends it in, can't approve it herself, Max approves it; the UI lists it among the approved and shows the centre's used budget. Only finance pays it, it is then frozen, and the centre can't be removed.",
+  "steps": [
+    {
+      "action": "http_request",
+      "description": "API: finance sets up a cost centre",
+      "extra": {
+        "method": "POST",
+        "path": "/cost-centres",
+        "json": {
+          "code": "CC-104",
+          "name": "Delivery Lisbon",
+          "budget": 500
+        },
+        "headers": {
+          "x-user-id": "fay",
+          "x-user-role": "finance"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: set up",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "cc_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a manager cannot set one up",
+      "extra": {
+        "method": "POST",
+        "path": "/cost-centres",
+        "json": {
+          "code": "CC-105",
+          "name": "Sneaky",
+          "budget": 1
+        },
+        "headers": {
+          "x-user-id": "max",
+          "x-user-role": "manager"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: forbidden",
+      "extra": {
+        "expected": 403
+      }
+    },
+    {
+      "action": "expenses_create",
+      "description": "UI: filing an expense with nobody signed in is refused",
+      "extra": {
+        "resource": "expenses",
+        "values": {
+          "Cost centre": "CC-104",
+          "Description": "Train to Porto",
+          "Category": "travel",
+          "Amount": 18.5,
+          "Spent on": "2026-11-02"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Ann files a train ticket",
+      "extra": {
+        "method": "POST",
+        "path": "/expenses",
+        "json": {
+          "costCentreId": "{{cc_id}}",
+          "description": "Train to Porto",
+          "category": "travel",
+          "amount": 18.5,
+          "spentOn": "2026-11-02",
+          "notes": "Client workshop, return ticket"
+        },
+        "headers": {
+          "x-user-id": "ann"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: filed",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: a draft",
+      "extra": {
+        "path": "status",
+        "equals": "draft"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: Ann's",
+      "extra": {
+        "path": "claimantId",
+        "equals": "ann"
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "exp_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: an amount in fractions of a cent is refused",
+      "extra": {
+        "method": "POST",
+        "path": "/expenses",
+        "json": {
+          "costCentreId": "{{cc_id}}",
+          "description": "Coffee",
+          "category": "meals",
+          "amount": 3.455,
+          "spentOn": "2026-11-02"
+        },
+        "headers": {
+          "x-user-id": "ann"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a hotel over 25 euros with no receipt",
+      "extra": {
+        "method": "POST",
+        "path": "/expenses",
+        "json": {
+          "costCentreId": "{{cc_id}}",
+          "description": "Hotel Porto",
+          "category": "lodging",
+          "amount": 96,
+          "spentOn": "2026-11-02"
+        },
+        "headers": {
+          "x-user-id": "ann"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: filed as a draft",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "hotel_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: it cannot be sent in without a receipt",
+      "extra": {
+        "method": "POST",
+        "path": "/expenses/{{hotel_id}}/submit",
+        "headers": {
+          "x-user-id": "ann"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "expenses_open_detail",
+      "description": "UI: open the train ticket",
+      "extra": {
+        "resource": "expenses",
+        "id": "{{exp_id}}"
+      }
+    },
+    {
+      "action": "expenses_assert_detail",
+      "description": "UI: a draft for 18.50 on Delivery Lisbon",
+      "extra": {
+        "resource": "expenses",
+        "values": {
+          "Description": "Train to Porto",
+          "Cost centre": "CC-104",
+          "Category": "travel",
+          "Amount": 18.5,
+          "Status": "draft"
+        }
+      }
+    },
+    {
+      "action": "expenses_action",
+      "description": "UI: Submit with nobody signed in is refused",
+      "extra": {
+        "resource": "expenses",
+        "id": "{{exp_id}}",
+        "action": "submit",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Ann sends it in",
+      "extra": {
+        "method": "POST",
+        "path": "/expenses/{{exp_id}}/submit",
+        "headers": {
+          "x-user-id": "ann"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: submitted",
+      "extra": {
+        "path": "status",
+        "equals": "submitted"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Ann cannot approve it",
+      "extra": {
+        "method": "POST",
+        "path": "/expenses/{{exp_id}}/approve",
+        "headers": {
+          "x-user-id": "ann"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: forbidden",
+      "extra": {
+        "expected": 403
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Max approves it",
+      "extra": {
+        "method": "POST",
+        "path": "/expenses/{{exp_id}}/approve",
+        "headers": {
+          "x-user-id": "max",
+          "x-user-role": "manager"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: approved",
+      "extra": {
+        "path": "status",
+        "equals": "approved"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: by Max",
+      "extra": {
+        "path": "approvedBy",
+        "equals": "max"
+      }
+    },
+    {
+      "action": "expenses_open_list",
+      "description": "UI: list the approved expenses",
+      "extra": {
+        "resource": "expenses",
+        "filters": {
+          "Status": "approved"
+        }
+      }
+    },
+    {
+      "action": "expenses_assert_row",
+      "description": "UI: the train ticket is there",
+      "extra": {
+        "resource": "expenses",
+        "values": {
+          "Description": "Train to Porto",
+          "Status": "approved"
+        }
+      }
+    },
+    {
+      "action": "expenses_assert_row",
+      "description": "UI: the hotel is not",
+      "extra": {
+        "resource": "expenses",
+        "values": {
+          "Description": "Hotel Porto"
+        },
+        "present": false
+      }
+    },
+    {
+      "action": "expenses_open_detail",
+      "description": "UI: open the cost centre",
+      "extra": {
+        "resource": "cost-centres",
+        "id": "{{cc_id}}"
+      }
+    },
+    {
+      "action": "expenses_assert_detail",
+      "description": "UI: 18.50 of its budget is used",
+      "extra": {
+        "resource": "cost-centres",
+        "values": {
+          "Code": "CC-104",
+          "Budget": 500,
+          "Approved total": 18.5
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Max cannot pay it",
+      "extra": {
+        "method": "POST",
+        "path": "/expenses/{{exp_id}}/pay",
+        "headers": {
+          "x-user-id": "max",
+          "x-user-role": "manager"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: forbidden",
+      "extra": {
+        "expected": 403
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: finance pays it",
+      "extra": {
+        "method": "POST",
+        "path": "/expenses/{{exp_id}}/pay",
+        "headers": {
+          "x-user-id": "fay",
+          "x-user-role": "finance"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: paid",
+      "extra": {
+        "path": "status",
+        "equals": "paid"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Ann cannot change a paid expense",
+      "extra": {
+        "method": "PATCH",
+        "path": "/expenses/{{exp_id}}",
+        "json": {
+          "amount": 19
+        },
+        "headers": {
+          "x-user-id": "ann"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "expenses_open_detail",
+      "description": "UI: open it again",
+      "extra": {
+        "resource": "expenses",
+        "id": "{{exp_id}}"
+      }
+    },
+    {
+      "action": "expenses_assert_detail",
+      "description": "UI: it shows paid",
+      "extra": {
+        "resource": "expenses",
+        "values": {
+          "Status": "paid",
+          "Amount": 18.5
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: finance cannot remove the cost centre, it has expenses",
+      "extra": {
+        "method": "DELETE",
+        "path": "/cost-centres/{{cc_id}}",
+        "headers": {
+          "x-user-id": "fay",
+          "x-user-role": "finance"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    }
+  ]
+}

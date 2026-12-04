@@ -1,0 +1,444 @@
+{
+  "name": "workorders \u2014 an urgent report taken, worked and closed by its technician, with a comment on the way",
+  "description": "Written from targets/workorders/requests.md only. The UI adds a location and refuses a duplicate name and a floor above 40. Over HTTP a lecturer reports a gas smell as urgent and it is numbered; nobody signed in can't report. The UI shows it reported and refuses Take with nobody signed in. Over HTTP the lecturer can't take it, Tom does, Tia can't start it, Tom does, and the title is then frozen. A comment is added; the UI shows it in progress with one comment and one open order at the location. Tom finishes it, comments stop, the UI lists it as done with nothing open, and the location can't be removed.",
+  "steps": [
+    {
+      "action": "workorders_create",
+      "description": "UI: add the chemistry lab as a location",
+      "extra": {
+        "resource": "locations",
+        "values": {
+          "Name": "Chemistry lab 2.14",
+          "Floor": 2
+        },
+        "store_id_as": "loc_id"
+      }
+    },
+    {
+      "action": "workorders_create",
+      "description": "UI: a location with the same name is refused",
+      "extra": {
+        "resource": "locations",
+        "values": {
+          "Name": "Chemistry lab 2.14",
+          "Floor": 3
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "workorders_create",
+      "description": "UI: a floor above 40 is refused",
+      "extra": {
+        "resource": "locations",
+        "values": {
+          "Name": "Roof garden",
+          "Floor": 41
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a lecturer reports a gas smell as urgent",
+      "extra": {
+        "method": "POST",
+        "path": "/work-orders",
+        "json": {
+          "locationId": "{{loc_id}}",
+          "title": "Gas smell near fume hood",
+          "details": "Faint smell since 8am.\nHood 3 switched off.",
+          "priority": "urgent"
+        },
+        "headers": {
+          "x-user-id": "prof"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: reported",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it is reported",
+      "extra": {
+        "path": "status",
+        "equals": "reported"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: by the lecturer",
+      "extra": {
+        "path": "reportedBy",
+        "equals": "prof"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it has a number",
+      "extra": {
+        "path": "number",
+        "contains": "WO-"
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "wo_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: reporting with nobody signed in is refused",
+      "extra": {
+        "method": "POST",
+        "path": "/work-orders",
+        "json": {
+          "locationId": "{{loc_id}}",
+          "title": "Anonymous tip"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: who are you",
+      "extra": {
+        "expected": 401
+      }
+    },
+    {
+      "action": "workorders_open_detail",
+      "description": "UI: open the work order",
+      "extra": {
+        "resource": "work-orders",
+        "id": "{{wo_id}}"
+      }
+    },
+    {
+      "action": "workorders_assert_detail",
+      "description": "UI: urgent, reported, at the lab",
+      "extra": {
+        "resource": "work-orders",
+        "values": {
+          "Title": "Gas smell near fume hood",
+          "Location": "Chemistry lab 2.14",
+          "Priority": "urgent",
+          "Status": "reported",
+          "Comment count": 0
+        }
+      }
+    },
+    {
+      "action": "workorders_action",
+      "description": "UI: Take with nobody signed in is refused",
+      "extra": {
+        "resource": "work-orders",
+        "id": "{{wo_id}}",
+        "action": "take",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the lecturer cannot take it",
+      "extra": {
+        "method": "POST",
+        "path": "/work-orders/{{wo_id}}/take",
+        "headers": {
+          "x-user-id": "prof"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: forbidden",
+      "extra": {
+        "expected": 403
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Tom takes it",
+      "extra": {
+        "method": "POST",
+        "path": "/work-orders/{{wo_id}}/take",
+        "headers": {
+          "x-user-id": "tom",
+          "x-user-role": "technician"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it is Tom's",
+      "extra": {
+        "path": "assigneeId",
+        "equals": "tom"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: assigned",
+      "extra": {
+        "path": "status",
+        "equals": "assigned"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Tia cannot start Tom's work order",
+      "extra": {
+        "method": "POST",
+        "path": "/work-orders/{{wo_id}}/start",
+        "headers": {
+          "x-user-id": "tia",
+          "x-user-role": "technician"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: forbidden",
+      "extra": {
+        "expected": 403
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Tom starts",
+      "extra": {
+        "method": "POST",
+        "path": "/work-orders/{{wo_id}}/start",
+        "headers": {
+          "x-user-id": "tom",
+          "x-user-role": "technician"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the lecturer cannot change the title once work has started",
+      "extra": {
+        "method": "PATCH",
+        "path": "/work-orders/{{wo_id}}",
+        "json": {
+          "title": "Gas smell, hood 3"
+        },
+        "headers": {
+          "x-user-id": "prof"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the lecturer adds a comment",
+      "extra": {
+        "method": "POST",
+        "path": "/comments",
+        "json": {
+          "workOrderId": "{{wo_id}}",
+          "body": "Smell is stronger near the sink now."
+        },
+        "headers": {
+          "x-user-id": "prof"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: written by the lecturer",
+      "extra": {
+        "path": "authorId",
+        "equals": "prof"
+      }
+    },
+    {
+      "action": "workorders_open_detail",
+      "description": "UI: open the work order again",
+      "extra": {
+        "resource": "work-orders",
+        "id": "{{wo_id}}"
+      }
+    },
+    {
+      "action": "workorders_assert_detail",
+      "description": "UI: in progress, with one comment",
+      "extra": {
+        "resource": "work-orders",
+        "values": {
+          "Status": "in-progress",
+          "Comment count": 1
+        }
+      }
+    },
+    {
+      "action": "workorders_open_detail",
+      "description": "UI: open the location",
+      "extra": {
+        "resource": "locations",
+        "id": "{{loc_id}}"
+      }
+    },
+    {
+      "action": "workorders_assert_detail",
+      "description": "UI: one open work order",
+      "extra": {
+        "resource": "locations",
+        "values": {
+          "Name": "Chemistry lab 2.14",
+          "Open count": 1
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Tom finishes",
+      "extra": {
+        "method": "POST",
+        "path": "/work-orders/{{wo_id}}/finish",
+        "headers": {
+          "x-user-id": "tom",
+          "x-user-role": "technician"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: done",
+      "extra": {
+        "path": "status",
+        "equals": "done"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the finish is recorded",
+      "extra": {
+        "path": "closedAt",
+        "exists": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: no more comments on a done work order",
+      "extra": {
+        "method": "POST",
+        "path": "/comments",
+        "json": {
+          "workOrderId": "{{wo_id}}",
+          "body": "Thanks!"
+        },
+        "headers": {
+          "x-user-id": "prof"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "workorders_open_list",
+      "description": "UI: list the done work orders",
+      "extra": {
+        "resource": "work-orders",
+        "filters": {
+          "Status": "done"
+        }
+      }
+    },
+    {
+      "action": "workorders_assert_row",
+      "description": "UI: the gas smell is there",
+      "extra": {
+        "resource": "work-orders",
+        "values": {
+          "Title": "Gas smell near fume hood",
+          "Status": "done"
+        }
+      }
+    },
+    {
+      "action": "workorders_open_detail",
+      "description": "UI: open the location again",
+      "extra": {
+        "resource": "locations",
+        "id": "{{loc_id}}"
+      }
+    },
+    {
+      "action": "workorders_assert_detail",
+      "description": "UI: nothing open there now",
+      "extra": {
+        "resource": "locations",
+        "values": {
+          "Open count": 0
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a supervisor cannot remove the location, it has a work order",
+      "extra": {
+        "method": "DELETE",
+        "path": "/locations/{{loc_id}}",
+        "headers": {
+          "x-user-id": "sue",
+          "x-user-role": "supervisor"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    }
+  ]
+}

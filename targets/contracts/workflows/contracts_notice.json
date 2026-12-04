@@ -1,0 +1,334 @@
+{
+  "name": "contracts \u2014 a supplier and its contract, with a last notice day that follows the notice period",
+  "description": "Written from targets/contracts/requests.md only. The UI adds a supplier and refuses a website without http and a duplicate name. Over HTTP a contract is entered as a draft with our reference and a notice day 60 days before its end; one ending before it starts is refused with its field named. The UI shows it, refuses Activate with no signed PDF, and moving to 90 days notice moves the notice day. A draft can't be renewed. The UI lists the drafts and deletes a second one; the supplier counts one contract and can't be removed.",
+  "steps": [
+    {
+      "action": "contracts_create",
+      "description": "UI: add the laundry supplier",
+      "extra": {
+        "resource": "suppliers",
+        "values": {
+          "Name": "Lavandaria Sol",
+          "Website": "https://lavandaria-sol.example.pt",
+          "Phone": "+351 21 444 0101"
+        },
+        "store_id_as": "sup_id"
+      }
+    },
+    {
+      "action": "contracts_assert_detail",
+      "description": "UI: it has no contracts yet",
+      "extra": {
+        "resource": "suppliers",
+        "values": {
+          "Name": "Lavandaria Sol",
+          "Contract count": 0
+        }
+      }
+    },
+    {
+      "action": "contracts_create",
+      "description": "UI: a website without http is refused",
+      "extra": {
+        "resource": "suppliers",
+        "values": {
+          "Name": "Frutas Lda",
+          "Website": "frutas.example.pt"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "contracts_create",
+      "description": "UI: a second supplier with the same name is refused",
+      "extra": {
+        "resource": "suppliers",
+        "values": {
+          "Name": "Lavandaria Sol"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: enter the laundry contract",
+      "extra": {
+        "method": "POST",
+        "path": "/contracts",
+        "json": {
+          "supplierId": "{{sup_id}}",
+          "title": "Laundry for all hotels",
+          "annualValue": 48000,
+          "startDate": "2030-07-01",
+          "endDate": "2031-06-30",
+          "owner": "rui@hotels.example",
+          "notes": "Price fixed for the first year."
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: entered",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: a draft",
+      "extra": {
+        "path": "status",
+        "equals": "draft"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: notice is due 60 days before the end",
+      "extra": {
+        "path": "noticeBy",
+        "equals": "2031-05-01"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it has our reference",
+      "extra": {
+        "path": "reference",
+        "contains": "CT-"
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "ct_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a contract that ends before it starts is refused",
+      "extra": {
+        "method": "POST",
+        "path": "/contracts",
+        "json": {
+          "supplierId": "{{sup_id}}",
+          "title": "Backwards",
+          "annualValue": 1,
+          "startDate": "2031-01-01",
+          "endDate": "2030-01-01",
+          "owner": "rui@hotels.example"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the answer names a field",
+      "extra": {
+        "path": "fields",
+        "exists": true
+      }
+    },
+    {
+      "action": "contracts_open_detail",
+      "description": "UI: open the contract",
+      "extra": {
+        "resource": "contracts",
+        "id": "{{ct_id}}"
+      }
+    },
+    {
+      "action": "contracts_assert_detail",
+      "description": "UI: it shows the supplier, value, notice day and draft",
+      "extra": {
+        "resource": "contracts",
+        "values": {
+          "Title": "Laundry for all hotels",
+          "Supplier": "Lavandaria Sol",
+          "Annual value": 48000,
+          "Notice by": "2031-05-01",
+          "Status": "draft"
+        }
+      }
+    },
+    {
+      "action": "contracts_action",
+      "description": "UI: Activate is refused, no signed PDF is attached",
+      "extra": {
+        "resource": "contracts",
+        "id": "{{ct_id}}",
+        "action": "activate",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "contracts_edit",
+      "description": "UI: give 90 days notice instead",
+      "extra": {
+        "resource": "contracts",
+        "id": "{{ct_id}}",
+        "values": {
+          "Notice days": 90
+        }
+      }
+    },
+    {
+      "action": "contracts_assert_detail",
+      "description": "UI: the last notice day moves to 1 April",
+      "extra": {
+        "resource": "contracts",
+        "values": {
+          "Notice days": 90,
+          "Notice by": "2031-04-01"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: read it back",
+      "extra": {
+        "method": "GET",
+        "path": "/contracts/{{ct_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: notice by 1 April",
+      "extra": {
+        "path": "noticeBy",
+        "equals": "2031-04-01"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a draft cannot be renewed",
+      "extra": {
+        "method": "POST",
+        "path": "/contracts/{{ct_id}}/renew"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a second, smaller contract",
+      "extra": {
+        "method": "POST",
+        "path": "/contracts",
+        "json": {
+          "supplierId": "{{sup_id}}",
+          "title": "Spa towels",
+          "annualValue": 3200.5,
+          "startDate": "2030-09-01",
+          "endDate": "2031-08-31",
+          "owner": "ana@hotels.example"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: entered",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "towels_id"
+      }
+    },
+    {
+      "action": "contracts_open_list",
+      "description": "UI: list the draft contracts",
+      "extra": {
+        "resource": "contracts",
+        "filters": {
+          "Status": "draft"
+        }
+      }
+    },
+    {
+      "action": "contracts_assert_row",
+      "description": "UI: the laundry contract is listed",
+      "extra": {
+        "resource": "contracts",
+        "values": {
+          "Title": "Laundry for all hotels",
+          "Status": "draft"
+        }
+      }
+    },
+    {
+      "action": "contracts_delete",
+      "description": "UI: delete the towels draft",
+      "extra": {
+        "resource": "contracts",
+        "id": "{{towels_id}}"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: it is gone",
+      "extra": {
+        "method": "GET",
+        "path": "/contracts/{{towels_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: not found",
+      "extra": {
+        "expected": 404
+      }
+    },
+    {
+      "action": "contracts_open_detail",
+      "description": "UI: open the supplier",
+      "extra": {
+        "resource": "suppliers",
+        "id": "{{sup_id}}"
+      }
+    },
+    {
+      "action": "contracts_assert_detail",
+      "description": "UI: one contract, none active",
+      "extra": {
+        "resource": "suppliers",
+        "values": {
+          "Contract count": 1,
+          "Active value": 0
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the supplier cannot be removed while it has the contract",
+      "extra": {
+        "method": "DELETE",
+        "path": "/suppliers/{{sup_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    }
+  ]
+}
