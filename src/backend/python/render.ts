@@ -23,6 +23,7 @@ import { usesFiles } from "../../model/files";
 import { moduleName, tableVar } from "./names";
 import { renderApp, renderRouter } from "./render-fastapi";
 import { HEADER, renderPydantic } from "./render-pydantic";
+import { renderPyLoginTests, renderPyTestEnv } from "./render-login-pytest";
 import { renderPytest } from "./render-pytest";
 import { checkPythonNames, renderSqlAlchemy, renderTablesIndex } from "./render-sqlalchemy";
 import { PYTHON_HOST_REPLACES, pythonWebHost } from "./web-host";
@@ -32,7 +33,7 @@ import { PYTHON_HOST_REPLACES, pythonWebHost } from "./web-host";
  * refused before anything is rendered (the pipeline's validate, through capabilityErrors; renderPythonBackend throws
  * the same message for a caller that skips it), never rendered with that part silently left out.
  */
-export const PYTHON_FEATURES: ReadonlySet<string> = new Set(["aggregates", "computed", "readOnly", "stateMachine", "whileParent", "uniqueRules", "noOverlap", "number", "archive", "capacity", "monotonic"]);
+export const PYTHON_FEATURES: ReadonlySet<string> = new Set(["aggregates", "auth", "computed", "owner", "permissions", "readOnly", "stateMachine", "whileParent", "uniqueRules", "noOverlap", "number", "archive", "capacity", "monotonic"]);
 
 /**
  * What the Python backend declares to the capability check: its --backend id, its name, and every spec feature it
@@ -67,12 +68,26 @@ export const PINS = [
   "httpx2==2.17.0",
 ];
 
+/**
+ * What `auth.providers` adds (the sign-in code of python-runtime/optional/login.py): Authlib (the Google OpenID Connect
+ * client; 1.9.11 is the current release), argon2-cffi (Argon2id password hashes) and joserfc (the ID token's signature),
+ * which Authlib itself builds on and login.py imports directly, so it is pinned too.
+ */
+export const LOGIN_PINS = ["authlib==1.9.11", "argon2-cffi==25.1.0", "joserfc==1.8.0"];
+
 /** `npm start` runs the app with its own .venv: how every harness in this repo starts an app. */
 export const PACKAGE = {
   name: "generated-backend",
   private: true,
   scripts: { start: ".venv/bin/python -m server.main" },
 };
+
+/** Authlib ships no type hints: what login.py takes from it is untyped to strict mypy, which is told so (only for an app that imports it). */
+const MYPY_AUTHLIB = `
+[[tool.mypy.overrides]]
+module = ["authlib", "authlib.*"]
+ignore_missing_imports = true
+`;
 
 const PYPROJECT = `${PY_BACKEND_HASH_HEADER}
 # The settings of the app's gate: ruff, mypy (strict) and pytest. migrations/versions/ is Alembic's output: skipped.
@@ -171,6 +186,7 @@ def downgrade() -> None:
 
 /** migrations/env.py: the app's connection when the app migrates itself, else the database at SQLITE_PATH. */
 function renderEnv(model: ApiModel): string {
+  const login = model.auth?.providers !== undefined;
   const modules = [...model.resources].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1));
   return `${[
     HEADER,
@@ -191,6 +207,7 @@ function renderEnv(model: ApiModel): string {
     `from server.db import database_url, make_engine, migration_connection`,
     ...[
       ...modules.map((r) => [moduleName(r), `from server.tables import ${moduleName(r)} as ${moduleName(r)}_table`]),
+      ...(login ? [["auth", "from server.tables import auth as auth_table"]] : []),
       // Names imported without `as` share one statement, sorted (ruff's isort).
       ["metadata", `from server.tables import metadata${model.resources.some((r) => r.number !== undefined) ? ", number_sequences" : ""}`],
     ]
@@ -198,7 +215,7 @@ function renderEnv(model: ApiModel): string {
       .map(([, line]) => line!),
     ``,
     `#: Every table, so the MetaData holds them all when Alembic compares it with the database.`,
-    `TABLES = [${[...modules.map((r) => `${moduleName(r)}_table.${tableVar(r)}`), ...(model.resources.some((r) => r.number !== undefined) ? ["number_sequences.number_sequences"] : [])].join(", ")}]`,
+    `TABLES = [${[...modules.map((r) => `${moduleName(r)}_table.${tableVar(r)}`), ...(model.resources.some((r) => r.number !== undefined) ? ["number_sequences.number_sequences"] : []), ...(login ? ["auth_table.user", "auth_table.session", "auth_table.account", "auth_table.verification"] : [])].join(", ")}`,
     ``,
     ``,
     `def run(connection: Connection) -> None:`,
@@ -262,8 +279,11 @@ export function runtimeFiles(dir: string): string[] {
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
+/** The app's pyproject.toml: with real sign-in, Authlib's missing type hints are allowed for mypy. */
+export const pyprojectFor = (model: ApiModel): string => (model.auth?.providers !== undefined ? `${PYPROJECT}${MYPY_AUTHLIB}` : PYPROJECT);
+
 /** How the Python backend hosts a --ui app (web-host.ts), given this app's package.json and pyproject.toml. */
-export const PYTHON_WEB_HOST = pythonWebHost({ package: PACKAGE, pyproject: PYPROJECT });
+export const PYTHON_WEB_HOST = pythonWebHost({ package: PACKAGE, pyproject: pyprojectFor });
 
 /** What renderPythonBackend takes besides the model: the --ui name, the spec's checks and its `ui` (kit, theme, motion). */
 export type PythonRenderOptions = { ui?: string; checks?: Check[]; uiOptions?: Partial<UiOptions> };
@@ -276,8 +296,8 @@ export function renderPythonBackend(model: ApiModel, options: PythonRenderOption
   const web = ui === undefined ? undefined : renderUi(model, ui, options.checks, options.uiOptions);
   const files = new Map<string, string>();
   files.set("package.json", json(PACKAGE));
-  files.set("pyproject.toml", PYPROJECT);
-  files.set("requirements.txt", `${PINS.join("\n")}\n`);
+  files.set("pyproject.toml", pyprojectFor(model));
+  files.set("requirements.txt", `${[...PINS, ...(model.auth?.providers !== undefined ? LOGIN_PINS : [])].join("\n")}\n`);
   files.set("alembic.ini", ALEMBIC_INI);
   files.set("migrations/env.py", renderEnv(model));
   files.set("migrations/script.py.mako", SCRIPT_MAKO);
@@ -297,6 +317,20 @@ export function renderPythonBackend(model: ApiModel, options: PythonRenderOption
     if (path.startsWith("tests/")) continue; // the runtime's own tests, run from python-runtime/; the app has tests/test_app.py
     if (files.has(path)) throw new Error(`python-runtime/${path} would overwrite the generated ${path}`);
     files.set(path, readFileSync(join(RUNTIME_DIR, path), "utf8"));
+  }
+  // Who is calling (every spec with `auth`), and real sign-in (`auth.providers`): its routes, tables and tests.
+  const optional = (from: string, to: string): void => {
+    if (files.has(to)) throw new Error(`python-runtime/optional/${from} would overwrite the generated ${to}`);
+    files.set(to, readFileSync(join(RUNTIME_DIR, "optional", from), "utf8"));
+  };
+  if (model.auth) optional("auth.py", "server/auth.py");
+  if (model.auth?.providers) {
+    optional("login.py", "server/login.py");
+    optional("auth_tables.py", "server/tables/auth.py");
+    files.set("tests/support/__init__.py", packageInit("What the generated tests use besides the app: its test environment and the fake Google."));
+    files.set("tests/support/env.py", renderPyTestEnv(model));
+    if (model.auth.providers.includes("google")) optional("fake_oidc.py", "tests/support/fake_oidc.py");
+    files.set("tests/test_login.py", renderPyLoginTests(model));
   }
   // The hooks runtime only when a router or a custom file uses it, so an app without hooks, actions or effects is what it
   // was before.

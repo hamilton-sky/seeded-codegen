@@ -5,8 +5,9 @@
 import type { ApiModel, ModelResource } from "../../model/api-model";
 import type { HookName } from "../../http/spec";
 import { declaresCustom } from "../render-custom";
-import { columnOf, whereWords, whileParentRefs, type WriteOp } from "../render-rules";
-import { attrName, columnName, fromImport, moduleName, pyNum, pyStr, tableVar } from "./names";
+import { actionRule, columnOf, needsUser, ruleFor, whereWords, whileParentRefs, type WriteOp } from "../render-rules";
+import type { Rule } from "../../http/spec";
+import { attrName, columnName, fromImport, importNames, moduleName, pyNum, pyStr, tableVar } from "./names";
 import { actionFunctionName, customModule } from "./render-custom";
 import { compareRules } from "../../model/compare";
 import { decimalOf, scaleOf } from "../../model/formats";
@@ -22,9 +23,22 @@ const tableMod = (r: ModelResource): string => `${moduleName(r)}_table`;
 const tableRef = (r: ModelResource): string => `${tableMod(r)}.${tableVar(r)}`;
 const col = (r: ModelResource, field: string): string => `${tableRef(r)}.c[${pyStr(columnName(field))}]`;
 
+/** Whether a line of handler code reads the caller (the name `user`, not the text "user" in a rule). */
+const usesUser = (line: string): boolean => /\buser\b(?!")/.test(line);
+
+/** The body with `user = user_of(request)` put in front of the first top-level line that reads the caller or opens the transaction; nothing when no line reads the caller. */
+function withUser(body: string[]): string[] {
+  if (!body.some(usesUser)) return body;
+  const at = body.findIndex((l) => !l.startsWith(" ") && (l.startsWith("with ") || usesUser(l)));
+  return [...body.slice(0, at), `user = user_of(request)`, ...body.slice(at)];
+}
+
+/** Whether a line of handler code reads the loaded row `current`. */
+const readsCurrent = (line: string): boolean => /\bcurrent\b/.test(line);
+
 /** A handler: the decorator, then `def <name>(request: Request) -> <type>:` and its body. */
 function handler(decorator: string, name: string, returns: string, doc: string, body: string[]): string[] {
-  return [``, `    ${decorator}`, `    def ${name}(request: Request) -> ${returns}:`, `        """${doc}"""`, ...body.map((l) => `        ${l}`)];
+  return [``, `    ${decorator}`, `    def ${name}(request: Request) -> ${returns}:`, `        """${doc}"""`, ...withUser(body).map((l) => `        ${l}`)];
 }
 
 const get = (path: string): string => `@routes.api_route(${pyStr(path)}, methods=["GET", "HEAD"])`;
@@ -71,8 +85,12 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const checked = hasWriteChecks(r);
   const numbered = numberRule(r);
   const archived = archiveMessages(r);
-  // An action with a rule on its way (whileParent, aggregates, archive) is written out here, not through action_route.
-  const richActions = wpUpdate.length > 0 || decorated || archive;
+  // Permissions and ownership (spec.ts: owner, permissions; render-express.ts is the reference).
+  const owner = r.owner;
+  const user = needsUser(r);
+  const authNames = new Set<string>();
+  // An action with a rule on its way (permissions, whileParent, aggregates, archive) is written out here, not through action_route.
+  const richActions = user || wpUpdate.length > 0 || decorated || archive;
   // What a where in this router needs imported: datetime, when a where compares with "today".
   const needs: { today?: boolean } = {};
 
@@ -94,7 +112,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     actions.length > 0 ||
     transitions.length > 0 ||
     archive ||
-    (ops.has("delete") && wpDelete.length > 0);
+    (ops.has("delete") && (user || wpDelete.length > 0));
   if (r.hooks?.length) hooks.add("HookContext");
   if (needsLoad || ops.has("delete")) http.add("path_id");
 
@@ -104,6 +122,23 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const showModel = (m: string): string => {
     const dump = `${m}.model_dump(mode="json", by_alias=True)`;
     return decorated ? `present(conn, ${dump})` : dump;
+  };
+
+  /** The id of the user who owns `row` (a query row), or None when the resource has no owner. */
+  const ownerOf = (row: string): string => (owner ? `${row}._mapping[${pyStr(columnName(owner))}]` : "None");
+  /** A row the caller may not read is the resource's 404. */
+  const readCheck = (row: string): string[] => {
+    const rule = ruleFor(r, "read");
+    if (!rule) return [];
+    authNames.add("can_read");
+    http.add("HttpError");
+    return [`if not can_read(user, ${pyTuple(rule)}, ${ownerOf(row)}):`, `    raise HttpError(404, ${pyStr(`${T} not found`)})`];
+  };
+  /** 401 without a user where the rule needs one, 403 for a user it does not allow. */
+  const allowLine = (rule: Rule | undefined, row: string | null): string[] => {
+    if (!rule) return [];
+    authNames.add("allow");
+    return [`allow(user, ${pyTuple(rule)}${row === null ? "" : `, ${ownerOf(row)}`})`];
   };
 
   /**
@@ -394,6 +429,13 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   }
   /** The record number is taken in the create's transaction, so a refused create gives it back. */
   const numberLine = numbered ? [`    values[${pyStr(columnName(numbered.field.name))}] = rules.record_number(conn, ${pyStr(numbered.key)}, ${pyStr(numbered.pattern)}, ${numbered.yearly ? "True" : "False"})`] : [];
+  // An owned row needs a user to own it, whatever the create rule says; the owner is the caller, whatever the body says.
+  const createRule = ruleFor(r, "create") ?? (owner ? ["user"] : undefined);
+  const ownerValue = (values: string): string[] => {
+    if (!owner) return [];
+    authNames.add("require_user");
+    return [`${values}[${pyStr(columnName(owner))}] = require_user(user).id`];
+  };
   body.push(
     ...handler(
       `@routes.post(${pyStr(`/${r.path}`)})`,
@@ -402,6 +444,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       `POST /${r.path}: 201 and the new row.`,
       createHooks
         ? [
+            ...allowLine(createRule, null),
             `body = validate(${modelMod(r)}.Create${T}, request)`,
             ...readLinks,
             `with db.transaction() as conn:`,
@@ -410,6 +453,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
             ...(hook("beforeCreate") ? [`    body = ${C}.before_create(body, ctx)`] : []),
             `    values = body.model_dump(by_alias=True, exclude_unset=True)`,
             ...indent(archivedParents((c) => `values[${pyStr(c)}]`)),
+            ...indent(ownerValue("values")),
             ...(refs.length ? [`    check_refs(conn, values)`] : []),
             ...numberLine,
             `    row = conn.execute(sa.insert(${tableRef(r)}).values(values).returning(*${tableRef(r)}.c)).one()`,
@@ -425,8 +469,10 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
             `    return JSONResponse(${show("row")}, status_code=201)`,
           ]
         : [
+            ...allowLine(createRule, null),
             `values = validate(${modelMod(r)}.Create${T}, request).model_dump(by_alias=True, exclude_unset=True)`,
             ...readLinks,
+            ...ownerValue("values"),
             `with db.transaction() as conn:`,
             ...indent(parentChecks("create", (c) => `values[${pyStr(c)}]`)),
             ...indent(archivedParents((c) => `values[${pyStr(c)}]`)),
@@ -445,10 +491,18 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     const query = listQuery(r);
     for (const name of query.listing) listing.add(name);
     lines.push(...query.lines);
-    const filtered = query.hasWhere || archive;
+    const readRule = ruleFor(r, "read");
+    // A user who may read only their own rows lists only those (scope: their id); the filters are checked first, as the TypeScript router does.
+    const scoped = readRule !== undefined && owner !== undefined;
+    const filtered = query.hasWhere || archive || scoped;
     if (archive) {
       if (!query.hasWhere) lines.push(`where: sa.ColumnElement[bool] = sa.true()`);
       lines.push(`hidden = rules.archived_where(request.query_params, ${col(r, "archivedAt")}, ${pyStr(archived.filter)})`, `if hidden is not None:`, `    where = sa.and_(where, hidden)`);
+    }
+    if (readRule) {
+      authNames.add("read_scope");
+      lines.push(`scope = read_scope(user, ${pyTuple(readRule)})`);
+      if (owner) lines.push(...(query.hasWhere || archive ? [] : [`where: sa.ColumnElement[bool] = sa.true()`]), `if scope is not None:`, `    where = sa.and_(where, ${col(r, owner)} == scope)`);
     }
     const keys = [`${col(r, "createdAt")}.asc()`, `${col(r, "id")}.asc()`];
     if (r.sort) {
@@ -559,8 +613,9 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     body.push(
       ...handler(get(`/${r.path}/{id}`), "get_row", "JSONResponse", `GET /${r.path}/:id: the row, or 404.`, [
         `row_id = path_id(request, ${pyStr(T)})`,
-        `with db.transaction() as conn:`,
-        `    return JSONResponse(${show("load(conn, row_id)")})`,
+        ...(ruleFor(r, "read")
+          ? [`with db.transaction() as conn:`, `    row = load(conn, row_id)`, ...indent(readCheck("row")), `    return JSONResponse(${show("row")})`]
+          : [`with db.transaction() as conn:`, `    return JSONResponse(${show("load(conn, row_id)")})`]),
       ]),
     );
 
@@ -584,6 +639,8 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     ...(hook("beforeUpdate") ? [`    ${C}.before_update(${rowModel("current")}, ${change}, ctx)`] : []),
   ];
   if (hook("beforeUpdate") && (ops.has("replace") || ops.has("update"))) hooks.add("InputChange");
+  /** The update rule's checks on the loaded `current`: read (404), then update (401/403). */
+  const updatePerms = [...readCheck("current"), ...allowLine(ruleFor(r, "update"), "current")];
 
   if (ops.has("replace")) {
     // Optional fields left out are cleared; an immutable one keeps its value.
@@ -595,6 +652,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         `row_id = path_id(request, ${pyStr(T)})`,
         `with db.transaction() as conn:`,
         `    current = load(conn, row_id)`,
+        ...indent(updatePerms),
         ...indent(archivedGuard("current")),
         ...(updateHooks
           ? [
@@ -631,6 +689,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         `row_id = path_id(request, ${pyStr(T)})`,
         `with db.transaction() as conn:`,
         `    current = load(conn, row_id)`,
+        ...indent(updatePerms),
         ...indent(archivedGuard("current")),
         ...(updateHooks
           ? [
@@ -653,11 +712,17 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     for (const { child } of restrict) if (child !== r) others.set(child.name, child);
     if (restrict.length) http.add("HttpError");
     http.add("found");
+    const deletePerms = [...readCheck("current"), ...allowLine(ruleFor(r, "delete"), "current")];
     body.push(
       ...handler(`@routes.delete(${pyStr(`/${r.path}/{id}`)})`, "delete_row", "Response", `DELETE /${r.path}/:id: 204 and no body.`, [
         `row_id = path_id(request, ${pyStr(T)})`,
         `with db.transaction() as conn:`,
-        ...(hook("beforeDelete") || wpDelete.length ? [`    current = load(conn, row_id)`] : []),
+        ...(hook("beforeDelete") || wpDelete.length || deletePerms.some(readsCurrent)
+          ? [`    current = load(conn, row_id)`]
+          : deletePerms.length
+            ? [`    load(conn, row_id)`]
+            : []),
+        ...indent(deletePerms),
         ...indent(parentChecks("delete", (c) => `current._mapping[${pyStr(c)}]`)),
         ...restrict.flatMap(({ child, ref }) => [
           `    if conn.execute(sa.select(${col(child, "id")}).where(${col(child, ref.field)} == row_id).limit(1)).first() is not None:`,
@@ -672,12 +737,21 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
 
   for (const { child, ref } of nested) {
     if (child !== r) others.set(child.name, child);
+    const childRead = ruleFor(child, "read");
+    // A user who may read only their own children sees only those (scope: their id), as the list does.
+    if (childRead) authNames.add("read_scope");
     body.push(
       ...handler(get(`/${r.path}/{id}/${child.path}`), `nested_${moduleName(child)}`, "JSONResponse", `GET /${r.path}/:id/${child.path}: the ${T}'s ${child.path}, in order.`, [
         `row_id = path_id(request, ${pyStr(T)})`,
         `with db.transaction() as conn:`,
-        `    load(conn, row_id)`,
-        `    rows = conn.execute(sa.select(${tableRef(child)}).where(${col(child, ref.field)} == row_id${child.archive ? `, ${col(child, "archivedAt")}.is_(None)` : ""}).order_by(${col(child, "createdAt")}.asc(), ${col(child, "id")}.asc())).all()`,
+        ...(ruleFor(r, "read") ? [`    parent = load(conn, row_id)`, ...indent(readCheck("parent"))] : [`    load(conn, row_id)`]),
+        ...(childRead
+          ? [
+              `    scope = read_scope(user, ${pyTuple(childRead)})`,
+              ...(child.owner ? [`    where: sa.ColumnElement[bool] = ${child.archive ? `sa.and_(${col(child, ref.field)} == row_id, ${col(child, "archivedAt")}.is_(None))` : `${col(child, ref.field)} == row_id`}`, `    if scope is not None:`, `        where = sa.and_(where, ${col(child, child.owner)} == scope)`] : []),
+            ]
+          : []),
+        `    rows = conn.execute(sa.select(${tableRef(child)}).where(${childRead && child.owner ? "where" : `${col(child, ref.field)} == row_id${child.archive ? `, ${col(child, "archivedAt")}.is_(None)` : ""}`}).order_by(${col(child, "createdAt")}.asc(), ${col(child, "id")}.asc())).all()`,
         `    return JSONResponse([${modelMod(child)}.${child.name}.model_validate(row._mapping).model_dump(mode="json", by_alias=True) for row in rows])`,
       ]),
     );
@@ -705,11 +779,13 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     http.add("HttpError").add("integer_input");
     if (hook("beforeUpdate")) hooks.add("CounterChange");
     const c = col(r, counter.field);
+    const perms = [...readCheck("current"), ...allowLine(actionRule(r, counter.action), "current")];
     body.push(
       ...handler(`@routes.post(${pyStr(`/${r.path}/{id}/${counter.action}`)})`, `counter_${counter.action.replace(/-/g, "_")}`, "JSONResponse", `POST /${r.path}/:id/${counter.action}: adds ${counter.input} to ${counter.field} within ${floor} and ${ceiling}, in one conditional UPDATE.`, [
         `row_id = path_id(request, ${pyStr(T)})`,
         `with db.transaction() as conn:`,
-        updateHooks || wpUpdate.length || archive ? `    current = load(conn, row_id)` : `    load(conn, row_id)`,
+        updateHooks || wpUpdate.length || archive || perms.some(readsCurrent) ? `    current = load(conn, row_id)` : `    load(conn, row_id)`,
+        ...indent(perms),
         ...indent(archivedGuard("current")),
         ...indent(parentChecks("update", (x) => `current._mapping[${pyStr(x)}]`)),
         `    delta = integer_input(request, ${pyStr(counter.input)})`,
@@ -744,6 +820,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         `body = request_json(request)`,
         `with db.transaction() as conn:`,
         `    current = load(conn, row_id)`,
+        ...indent([...readCheck("current"), ...allowLine(actionRule(r, a.name), "current")]),
         ...indent(archivedGuard("current")),
         ...indent(parentChecks("update", (x) => `current._mapping[${pyStr(x)}]`)),
         `    done = ${C}.${actionFunctionName(a.name)}(${rowModel("current")}, body, HookContext(db=conn))`,
@@ -761,6 +838,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         ...(t.effect ? [`body = request_json(request)`] : []),
         `with db.transaction() as conn:`,
         `    current = load(conn, row_id)`,
+        ...indent([...readCheck("current"), ...allowLine(actionRule(r, t.name), "current")]),
         ...indent(archivedGuard("current")),
         ...indent(parentChecks("update", (x) => `current._mapping[${pyStr(x)}]`)),
         `    done = move_${fn(t.name)}(conn, ${rowModel("current")}${t.effect ? ", body" : ""})`,
@@ -792,6 +870,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const usesRules = body.some((l) => l.includes("rules."));
   // The resources whose model and table modules the router imports, in module order.
   const modules = [r, ...others.values()].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : moduleName(a) > moduleName(b) ? 1 : 0));
+  if (body.some((l) => l.includes("user = user_of(request)"))) authNames.add("user_of");
   const modelUses = new Set<ModelResource>([r, ...nested.map((n) => n.child), ...joins.map((j) => model.resources.find((x) => x.name === j.target)!)]);
   const out: string[] = [
     HEADER,
@@ -807,6 +886,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     `from fastapi.responses import JSONResponse${ops.has("delete") || csvResponse ? ", Response" : ""}`,
     ``,
     ...(custom || needsKinds || usesRules ? [`from server import ${[...(custom ? [C] : []), ...(needsKinds ? ["kinds"] : []), ...(usesRules ? ["rules"] : [])].sort().join(", ")}`] : []),
+    ...(authNames.size ? fromImport("server.auth", authNames) : []),
     ...(csvUsed.size ? fromImport("server.csvio", csvUsed) : []),
     `from server.db import Database`,
     ...(hooks.size ? fromImport("server.hooks", hooks) : []),
@@ -840,23 +920,33 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
  */
 export function renderApp(model: ApiModel, options: { ui?: boolean } = {}): string {
   const ui = options.ui === true;
+  const auth = model.auth;
+  const login = auth?.providers !== undefined;
+  const custom = auth?.custom === true && !login;
+  const header = auth !== undefined && !login && !custom;
+  const roles = pyTuple(auth?.roles ?? []);
   return `${[
     HEADER,
     ``,
     `create_app(db): the routes of every resource, the body reader and the error handlers of server/http.py.`,
     `"""`,
     ``,
-    `from fastapi import FastAPI`,
+    ...(login ? [`import os`, `from collections.abc import Mapping`, ``] : []),
+    `from fastapi import FastAPI${header || custom ? ", Request" : ""}`,
     ...(ui ? [`from fastapi.responses import RedirectResponse`] : []),
     ``,
     ...(ui ? [`from server import web`] : []),
+    ...(auth ? [`from server.auth import Authenticate${header ? ", User, header_user" : custom ? ", User" : ""}`] : []),
+    ...(custom ? [`from server.auth_custom import identify`] : []),
     `from server.db import Database`,
     ...(usesFiles(model) ? [`from server.files import files_router`] : []),
     `from server.http import install`,
+    ...(login ? [`from server.login import LoginOptions, create_login`] : []),
     ...[...model.resources]
       .sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1))
       .map((r) => `from server.routers import ${moduleName(r)} as ${moduleName(r)}_router`),
     `from server.tables import metadata`,
+    ...(header ? [``, `#: The app's roles, from the spec.`, `ROLES = ${roles}`, ``, ``, `def header_identify(request: Request) -> User | None:`, `    """The caller the x-user-id and x-user-role headers name."""`, `    return header_user(request, ROLES)`] : []),
     ...(ui
       ? [
           ``,
@@ -868,10 +958,26 @@ export function renderApp(model: ApiModel, options: { ui?: boolean } = {}): stri
       : []),
     ``,
     ``,
-    `def create_app(db: Database) -> FastAPI:`,
-    `    """The app on \`db\`. No docs routes: every path the app does not serve is the JSON 404."""`,
+    login
+      ? `def create_app(db: Database, env: Mapping[str, str] | None = None) -> FastAPI:`
+      : `def create_app(db: Database) -> FastAPI:`,
+    `    """The app on \`db\`${login ? " and the environment \`env\` (the process's when unset)" : ""}. No docs routes: every path the app does not serve is the JSON 404."""`,
     `    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)`,
+    ...(login
+      ? [
+          `    login = create_login(`,
+          `        db,`,
+          `        LoginOptions(roles=${roles}, providers=${pyTuple(auth!.providers!)}${auth!.defaultRole !== undefined ? `, default_role=${pyStr(auth!.defaultRole)}` : ""}),`,
+          `        os.environ if env is None else env,`,
+          `    )`,
+          `    # Added before install(): the body reader is then outside it, as express.json() is before authenticate().`,
+          `    app.add_middleware(Authenticate, identify=login.identify)`,
+        ]
+      : auth
+        ? [`    # Added before install(): the body reader is then outside it, as express.json() is before authenticate().`, `    app.add_middleware(Authenticate, identify=${custom ? "identify" : "header_identify"})`]
+        : []),
     `    install(app, metadata)`,
+    ...(login ? [`    app.include_router(login.router)`] : []),
     ...(ui ? [`    app.add_api_route("/", to_ui, methods=["GET", "HEAD"])`] : []),
     ...(usesFiles(model) ? [`    app.include_router(files_router(${JSON.stringify(appAccept(model))}, ${appMaxBytes(model)}))`] : []),
     ...model.resources.map((r) => `    app.include_router(${moduleName(r)}_router.router(db))`),

@@ -76,6 +76,10 @@ class HttpError(Exception):
         return {"error": self.message} if self.field is None else {"error": self.message, "field": self.field}
 
 
+class StartupError(Exception):
+    """The app cannot start with what it was given (its environment): the message says what to change, and main prints it."""
+
+
 # ---------- Rules: the zod checks of the TypeScript app, as functions the generated models call ----------
 
 

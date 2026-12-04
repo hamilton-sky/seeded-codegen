@@ -189,7 +189,8 @@ function renderStub(r: ModelResource): string {
 }
 
 /** The stub of tests/test_<module>_custom.py: a TestClient fixture and one smoke test; pin what your hooks do here. */
-function renderTestStub(r: ModelResource): string {
+function renderTestStub(r: ModelResource, model: ApiModel): string {
+  const login = model.auth?.providers !== undefined;
   const T = r.name;
   const sets = r.hookSets === undefined ? "every server-set and defaulted field is treated as hook-settable, because hookSets is absent" : `hookSets: ${r.hookSets.join(", ") || "none"}`;
   return `${[
@@ -206,13 +207,14 @@ function renderTestStub(r: ModelResource): string {
     ``,
     `from server.app import create_app`,
     `from server.db import open_db`,
+    ...(login ? [`from tests.support.env import app_env`] : []),
     ``,
     ``,
     `@pytest.fixture(scope="module")`,
     `def client() -> Iterator[TestClient]:`,
     `    """The app on its own in-memory database."""`,
     `    database = open_db(None)`,
-    `    with TestClient(create_app(database), raise_server_exceptions=False) as test_client:`,
+    `    with TestClient(create_app(database${login ? ", app_env()" : ""}), raise_server_exceptions=False) as test_client:`,
     `        yield test_client`,
     `    database.close()`,
     ``,
@@ -229,12 +231,40 @@ function renderTestStub(r: ModelResource): string {
   ].join("\n")}\n`;
 }
 
+/** The path of the person's identify(): server/auth_custom.py. */
+export const PYTHON_AUTH_CUSTOM = "server/auth_custom.py";
+
+/** The stub of server/auth_custom.py: identify(request), starting from the header default. */
+function renderAuthStub(roles: readonly string[]): string {
+  return `${[
+    `"""`,
+    `Hand-written: who is calling. The app calls identify(request) on every request; a rule's "user", "owner" and role names`,
+    `are checked against what it returns. seeded-codegen wrote this stub once and never touches this file again.`,
+    `It starts as the default (the x-user-id and x-user-role headers): replace it, e.g. to verify a token. Raise`,
+    `HttpError(401, message) to answer 401.`,
+    `"""`,
+    ``,
+    `from fastapi import Request`,
+    ``,
+    `from server.auth import User, header_user`,
+    ``,
+    `#: The app's roles, from the spec.`,
+    `ROLES: tuple[str, ...] = (${roles.map(pyStr).join(", ")}${roles.length === 1 ? "," : ""})`,
+    ``,
+    ``,
+    `def identify(request: Request) -> User | None:`,
+    `    """The caller, or None for nobody."""`,
+    `    return header_user(request, ROLES)`,
+  ].join("\n")}\n`;
+}
+
 /** One stub per resource with hooks, actions or transition effects, keyed by its app-relative path; a test stub for each with hooks. */
 export function renderPythonCustomStubs(model: ApiModel): Map<string, string> {
   const stubs = new Map<string, string>();
   for (const r of model.resources) {
     if (declaresCustom(r)) stubs.set(pythonCustomPath(r), renderStub(r));
-    if ((r.hooks?.length ?? 0) > 0) stubs.set(pythonCustomTestPath(r), renderTestStub(r));
+    if ((r.hooks?.length ?? 0) > 0) stubs.set(pythonCustomTestPath(r), renderTestStub(r, model));
   }
+  if (model.auth?.custom) stubs.set(PYTHON_AUTH_CUSTOM, renderAuthStub(model.auth.roles));
   return stubs;
 }
