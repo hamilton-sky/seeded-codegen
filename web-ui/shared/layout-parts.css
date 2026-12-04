@@ -165,8 +165,13 @@
   flex-direction: column;
   gap: calc(1rem * var(--cg-density, 1));
   padding: calc(1rem * var(--cg-density, 1)) calc(1.25rem * var(--cg-density, 1));
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: auto;
+}
+
+/* The sheet is narrow: a row's terms sit above their values (as on a phone), so a long value has the whole width. */
+.cg-sheet .ui-dl,
+.cg-sheet .pf-description-item {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .cg-sheet-foot {
@@ -379,8 +384,20 @@
 
 .cg-card-actions {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
   gap: calc(0.5rem * var(--cg-density, 1));
+}
+
+/* A move button names its state ("Move to approved-pending-final-signature…"): it wraps inside the card, never past it. */
+.cg-card-actions :is(button, a, [role="button"]) {
+  flex: 0 1 auto;
+  max-width: 100%;
+  height: auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 /* ── Stats ───────────────────────────────────────────────────────────────────── */

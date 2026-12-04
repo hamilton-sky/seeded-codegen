@@ -1,0 +1,42 @@
+{
+  "resources": [
+    {
+      "name": "Team",
+      "path": "teams",
+      "fields": [ { "name": "name", "type": "string" } ],
+      "refs": [],
+      "operations": ["create", "list", "get", "delete"],
+      "filters": [],
+      "counters": [],
+      "aggregates": [
+        { "name": "ticketCount", "op": "count", "children": "Ticket" },
+        { "name": "totalPoints", "op": "sum", "children": "Ticket", "field": "points" }
+      ],
+      "ui": { "childTabs": true }
+    },
+    {
+      "name": "Ticket",
+      "path": "tickets",
+      "fields": [
+        { "name": "title", "type": "string" },
+        { "name": "points", "type": "integer", "min": 0 },
+        { "name": "status", "type": "string", "values": ["new", "triaged", "in-progress", "resolved"], "default": "new" }
+      ],
+      "refs": [ { "resource": "Team", "field": "teamId", "onDelete": "restrict", "nestedList": true } ],
+      "operations": ["create", "list", "get", "update", "delete"],
+      "filters": ["status"],
+      "counters": [],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          { "name": "triage", "from": ["new"], "to": "triaged", "label": "Triage" },
+          { "name": "start", "from": ["triaged"], "to": "in-progress", "label": "Start" },
+          { "name": "resolve", "from": ["in-progress"], "to": "resolved", "label": "Resolve" },
+          { "name": "reopen", "from": ["resolved"], "to": "new", "label": "Reopen" }
+        ]
+      },
+      "ui": { "view": "board", "detail": "sheet" }
+    }
+  ],
+  "ui": { "kit": "shadcn", "theme": "default", "motion": "subtle", "layout": "topbar", "home": "dashboard" }
+}

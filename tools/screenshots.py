@@ -53,7 +53,7 @@ VIEWPORTS = {"desktop": {"width": 1280, "height": 800}, "phone": {"width": 390, 
 SETTLE_CSS = "*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important}"
 
 THEMES = ("light", "dark")
-PAGES = ("list", "new", "new-invalid", "detail", "edit", "delete")
+PAGES = ("list", "new", "new-invalid", "detail", "edit", "delete", "home", "board", "sheet", "tab")
 TIMEOUT_MS = 15_000
 
 
@@ -190,7 +190,7 @@ def ready(page, base_url, entry, ids, notes):
     page.add_style_tag(content=SETTLE_CSS)
     kind = entry["page"]
     if kind == "list":
-        page.locator(f'[data-testid="{p}-table"], [data-testid="{p}-empty"]').first.wait_for(state="visible", timeout=TIMEOUT_MS)
+        page.locator(f'[data-testid="{p}-table"], [data-testid="{p}-empty"], [data-testid="{p}-board"]').first.wait_for(state="visible", timeout=TIMEOUT_MS)
     elif kind in ("new", "edit"):
         page.get_by_test_id(f"{p}-submit").wait_for(state="visible", timeout=TIMEOUT_MS)
     elif kind == "new-invalid":
@@ -198,6 +198,16 @@ def ready(page, base_url, entry, ids, notes):
         page.locator(f'[aria-invalid="true"], [data-testid="{p}-form-error"]').first.wait_for(state="visible", timeout=TIMEOUT_MS)
     elif kind == "detail":
         page.get_by_test_id(f"{p}-detail").wait_for(state="visible", timeout=TIMEOUT_MS)
+    elif kind == "home":
+        page.get_by_test_id("home-counts").wait_for(state="visible", timeout=TIMEOUT_MS)
+        page.locator('[data-testid^="home-latest-"]').first.wait_for(state="visible", timeout=TIMEOUT_MS)
+    elif kind == "board":
+        page.get_by_test_id(f"{p}-board").wait_for(state="visible", timeout=TIMEOUT_MS)
+    elif kind == "sheet":
+        page.get_by_test_id(f"{p}-sheet").wait_for(state="visible", timeout=TIMEOUT_MS)
+        page.get_by_test_id(f"{p}-detail").wait_for(state="visible", timeout=TIMEOUT_MS)
+    elif kind == "tab":
+        page.locator('[role="tab"][aria-selected="true"]').first.wait_for(state="visible", timeout=TIMEOUT_MS)
     elif kind == "delete":
         click_or_note(page, page.get_by_test_id(f"{p}-delete"), f"the {p} Delete button", notes, f"{p}-delete")
         page.get_by_test_id(f"{p}-confirm-delete").wait_for(state="visible", timeout=TIMEOUT_MS)

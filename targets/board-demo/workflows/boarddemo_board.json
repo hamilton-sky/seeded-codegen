@@ -1,0 +1,234 @@
+{
+  "name": "board demo \u2014 tickets on a board, in a sheet and as a team's tab, with an overview",
+  "description": "Written from targets/board-demo/requests.md only. Add a team and two tickets in the UI; the overview counts them. Move a ticket on with its card's button and check the server agrees; move the other over HTTP, see a wrong move refused, and see the board follow. Open a ticket in the side sheet and a team's tickets in its tab.",
+  "steps": [
+    {
+      "action": "boarddemo_create",
+      "description": "UI: add a team",
+      "extra": {
+        "resource": "teams",
+        "values": {
+          "Name": "Support"
+        },
+        "store_id_as": "team_id"
+      }
+    },
+    {
+      "action": "boarddemo_create",
+      "description": "UI: add a ticket to the team",
+      "extra": {
+        "resource": "tickets",
+        "values": {
+          "Team": "Support",
+          "Title": "Printer is down",
+          "Points": 5
+        },
+        "store_id_as": "printer_id"
+      }
+    },
+    {
+      "action": "boarddemo_create",
+      "description": "UI: add a second ticket",
+      "extra": {
+        "resource": "tickets",
+        "values": {
+          "Team": "Support",
+          "Title": "VPN drops",
+          "Points": 3
+        },
+        "store_id_as": "vpn_id"
+      }
+    },
+    {
+      "action": "boarddemo_open_home",
+      "description": "UI: the overview counts the team, both tickets and their points, and lists the newest ticket",
+      "extra": {
+        "counts": {
+          "teams": 1,
+          "tickets": 2
+        },
+        "states": {
+          "tickets": {
+            "new": 2,
+            "triaged": 0,
+            "in-progress": 0,
+            "resolved": 0
+          }
+        },
+        "totals": {
+          "teams.ticketCount": 2,
+          "teams.totalPoints": 8
+        },
+        "latest": {
+          "tickets": [
+            "VPN drops"
+          ]
+        }
+      }
+    },
+    {
+      "action": "boarddemo_open_board",
+      "description": "UI: both tickets are in the new column",
+      "extra": {
+        "resource": "tickets",
+        "columns": {
+          "new": [
+            "Printer is down",
+            "VPN drops"
+          ]
+        },
+        "counts": {
+          "new": 2,
+          "triaged": 0
+        }
+      }
+    },
+    {
+      "action": "boarddemo_move_card",
+      "description": "UI: move the printer ticket on with its card button",
+      "extra": {
+        "resource": "tickets",
+        "id": "{{printer_id}}",
+        "to": "triaged"
+      }
+    },
+    {
+      "action": "boarddemo_open_board",
+      "description": "UI: it is now in the triaged column",
+      "extra": {
+        "resource": "tickets",
+        "columns": {
+          "new": [
+            "VPN drops"
+          ],
+          "triaged": [
+            "Printer is down"
+          ]
+        },
+        "counts": {
+          "new": 1,
+          "triaged": 1
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the move reached the server",
+      "extra": {
+        "method": "GET",
+        "path": "/tickets/{{printer_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: found",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the ticket is triaged",
+      "extra": {
+        "path": "status",
+        "equals": "triaged"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: triage the other ticket over HTTP",
+      "extra": {
+        "method": "POST",
+        "path": "/tickets/{{vpn_id}}/triage"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the move is accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: it cannot be resolved straight from triaged",
+      "extra": {
+        "method": "POST",
+        "path": "/tickets/{{vpn_id}}/resolve"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: a move from the wrong state is a conflict",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: with an error message",
+      "extra": {
+        "path": "error",
+        "exists": true
+      }
+    },
+    {
+      "action": "boarddemo_open_board",
+      "description": "UI: the board shows the move made over HTTP",
+      "extra": {
+        "resource": "tickets",
+        "counts": {
+          "new": 0,
+          "triaged": 2,
+          "in-progress": 0
+        }
+      }
+    },
+    {
+      "action": "boarddemo_open_detail",
+      "description": "UI: open a ticket in the side sheet over the board",
+      "extra": {
+        "resource": "tickets",
+        "id": "{{printer_id}}",
+        "sheet": true
+      }
+    },
+    {
+      "action": "boarddemo_assert_detail",
+      "description": "UI: the sheet shows the ticket",
+      "extra": {
+        "resource": "tickets",
+        "values": {
+          "Title": "Printer is down",
+          "Points": "5",
+          "Status": "triaged"
+        }
+      }
+    },
+    {
+      "action": "boarddemo_open_tab",
+      "description": "UI: the team's tickets are a tab with a count",
+      "extra": {
+        "resource": "teams",
+        "id": "{{team_id}}",
+        "tab": "tickets",
+        "count": 2
+      }
+    },
+    {
+      "action": "boarddemo_open_home",
+      "description": "UI: the overview counts the moves",
+      "extra": {
+        "counts": {
+          "tickets": 2
+        },
+        "states": {
+          "tickets": {
+            "new": 0,
+            "triaged": 2
+          }
+        }
+      }
+    }
+  ]
+}

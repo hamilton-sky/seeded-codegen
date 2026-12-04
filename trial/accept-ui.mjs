@@ -38,6 +38,8 @@ import { shotRoles } from "./shot-roles.mjs";
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const targetsDir = join(repo, "targets");
 const BACKENDS = ["typescript", "python"];
+/** The --ui name of a target: its folder name without dashes (a --ui name is [a-z][a-z0-9]*): board-demo is boarddemo, and its actions boarddemo_*. */
+const uiNameOf = (target) => target.replace(/[^a-z0-9]/g, "");
 /** Where a target's app and logs go, and its screenshots, per backend. */
 const outRoot = (python) => join(repo, "out", python ? "accept-ui-python" : "accept-ui");
 const shotsRoot = (python) => join(repo, "out", python ? "screenshots-python" : "screenshots");
@@ -160,7 +162,7 @@ function refuseIfOccupied() {
       + "update the checkout to playwright-stepper-framework main 491814f or later", 2);
   }
   const paths = [];
-  for (const t of names) paths.push(join("poms", t), join("stepper", "sites", t));
+  for (const t of names) paths.push(join("poms", uiNameOf(t)), join("stepper", "sites", uiNameOf(t)));
   // Where the run's screenshots land (the workflows' path has no sites/<x>/): trial/stepper.mjs refuses it too.
   paths.push(join("stepper", "sites", "shared", "artifacts"));
   const taken = paths.filter((p) => present(join(STEPPER_DIR, p))).sort();
@@ -280,7 +282,7 @@ async function acceptTarget(name) {
   const app = join(out, "app");
   if (target.custom) cpSync(target.custom, app, { recursive: true });
 
-  const gen = await run(process.execPath, [cli, target.spec, app, "--ui", name, ...(target.python ? ["--backend", "python"] : [])],
+  const gen = await run(process.execPath, [cli, target.spec, app, "--ui", uiNameOf(name), ...(target.python ? ["--backend", "python"] : [])],
     { timeoutMs: GENERATE_MS, logFile: join(out, "generate.log"), group: true });
   if (gen.code !== 0) {
     console.log(`${name}: generation failed (${gen.timedOut ? "timed out" : `exit ${gen.code ?? gen.signal}`}); see ${relative(repo, join(out, "generate.log"))}:`);

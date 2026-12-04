@@ -308,7 +308,7 @@ class HomePage(BasePage):
         if text is None:
             return None
         try:
-            return float(text.replace(",", "").split()[-1])
+            return float(text.replace(",", "").split()[0])
         except (ValueError, IndexError):
             return None
 

@@ -152,7 +152,7 @@ export function Board({ label, columns, ...props }: BoardProps) {
 export function BoardCard({ title, href, LinkComponent = PlainLink, meta, actions, ...props }: BoardCardProps): ReactNode {
   return (
     <article className="cg-card" data-testid={props["data-testid"]}>
-      <h3 className="cg-card-title">{href !== undefined ? <LinkComponent to={href}>{title}</LinkComponent> : title}</h3>
+      <h3 className="cg-card-title" title={title}>{href !== undefined ? <LinkComponent to={href}>{title}</LinkComponent> : title}</h3>
       {meta ? <div className="cg-card-meta">{meta}</div> : null}
       {actions ? <div className="cg-card-actions">{actions}</div> : null}
     </article>

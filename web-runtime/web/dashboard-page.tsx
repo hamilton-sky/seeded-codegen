@@ -53,7 +53,7 @@ export function DashboardPage({ resources }: { resources: ResourceConfig[] }) {
                   {field?.options
                     ? countsByState(rows, field.name, field.options).map(({ value, count }) => (
                         <Badge data-testid={`home-state-${r.path}-${value}`} key={value} tone={field.tones?.[value] ?? "neutral"}>
-                          {`${value} ${count}`}
+                          {`${count} ${value}`}
                         </Badge>
                       ))
                     : null}

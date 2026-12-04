@@ -1,11 +1,14 @@
 // The long-text screenshot matrix: every UI kit x theme x light/dark x desktop/phone, with deliberately long sample
 // data, screenshotted and checked by the DOM layout probes (assets/layout-probes.js).
-// usage: node trial/matrix.mjs [--subset ci|full] [--dry-run] [--kit <id,...>] [--theme <id,...>] [--out <dir>]
+// usage: node trial/matrix.mjs [--subset ci|full] [--dry-run] [--kit <id,...>] [--theme <id,...>] [--layout <id,...>] [--out <dir>]
 //                              [--feedback] [--reuse]
 //   (after npm run build)
 //
-//   --subset ci    (default) every kit x {default, its extreme theme} x light/dark x desktop/phone = 24 cells
-//   --subset full  every kit x all 5 themes x light/dark x desktop/phone = 60 cells
+//   --subset ci    (default) every kit x {default, its extreme theme} x light/dark x desktop/phone = 24 cells. The layout
+//                  rotates: a kit's default theme is drawn in one layout and its extreme theme in the other, and the
+//                  next kit starts with the other one, so each kit sees sidebar and topbar and each layout both a
+//                  default and an extreme theme.
+//   --subset full  every kit x all 5 themes x both layouts x light/dark x desktop/phone = 120 cells (the nightly)
 //   --dry-run      print the plan (builds, theme swaps, runs, cells) and stop; nothing is built or started
 //   --kit, --theme keep only those kits / themes (comma separated); a development filter, the cell counts follow
 //   --out          where everything goes (default out/matrix; removed first unless --reuse)
@@ -16,9 +19,11 @@
 //      BROWSER_EXECUTABLE_PATH   the browser (default /opt/pw-browsers/chromium)
 //
 // Cheap on purpose. The theme is baked into a generated app at build time (src/web/ui/theme.css and theme.ts), so the
-// matrix builds ONE app per kit with the generator (npm install, tsc, vite: minutes), then for each further theme
-// rewrites only those two files with the generator's own themeCss/themeTs and runs `npm run build` (vite only, about
-// 10 s). Light and dark are not builds: trial/screenshots.py sets localStorage "panel-frame-theme" before the page
+// matrix builds ONE app per kit with the generator (npm install, tsc, vite: minutes), then for each further theme or
+// layout rewrites only those two files with the generator's own themeCss/themeTs (the layout is a constant in
+// theme.ts too) and runs `npm run build` (vite only, about 10 s). The app is built from the longtext spec with a
+// dashboard home, a board on Project, a sheet for its detail and its tasks as tabs, so every layout and page kind
+// is drawn: home, board, sheet and tab pages are shot beside the ordinary six. Light and dark are not builds: trial/screenshots.py sets localStorage "panel-frame-theme" before the page
 // loads, and takes both in one run. The viewport is a Playwright context option (phone: 390x844, touch, scale 1).
 // Each (kit, theme, viewport) run starts a fresh copy of the app, because the sample rows are created over HTTP
 // and a second run against the same in-memory database would collide on the unique fields.
@@ -41,6 +46,8 @@ const MODES = ["light", "dark"];
 const VIEWPORTS = ["desktop", "phone"];
 /** The one extreme theme per kit the CI subset adds to "default". */
 const EXTREME = { "panel-frame-ui": "terminal", shadcn: "dark-compact", mui: "paper" };
+const LAYOUTS = ["sidebar", "topbar"];
+const HOME = "dashboard";
 const SPEC = join(repo, "src", "fixtures", "longtext.spec.json");
 const APP_NAME = "longtext";
 const GENERATE_MS = 20 * 60_000;
@@ -55,7 +62,7 @@ const fail = (message, code = 1) => {
 
 // ── Arguments ─────────────────────────────────────────────────────────────────
 
-const args = { subset: "ci", dryRun: false, kits: null, themes: null, out: join(repo, "out", "matrix"), feedback: false, reuse: false };
+const args = { subset: "ci", dryRun: false, kits: null, themes: null, layouts: null, out: join(repo, "out", "matrix"), feedback: false, reuse: false };
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
@@ -64,10 +71,11 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === "--dry-run") args.dryRun = true;
   else if (a === "--kit") args.kits = value().split(",");
   else if (a === "--theme") args.themes = value().split(",");
+  else if (a === "--layout") args.layouts = value().split(",");
   else if (a === "--out") args.out = resolve(value());
   else if (a === "--feedback") args.feedback = true;
   else if (a === "--reuse") args.reuse = true;
-  else fail(`unknown argument ${a}. usage: node trial/matrix.mjs [--subset ci|full] [--dry-run] [--kit ids] [--theme ids] [--out dir] [--feedback] [--reuse]`, 2);
+  else fail(`unknown argument ${a}. usage: node trial/matrix.mjs [--subset ci|full] [--dry-run] [--kit ids] [--theme ids] [--layout ids] [--out dir] [--feedback] [--reuse]`, 2);
 }
 if (!["ci", "full"].includes(args.subset)) fail(`--subset must be ci or full, not ${args.subset}`, 2);
 
@@ -79,34 +87,44 @@ const { themeById } = require(distOf("web/themes.js"));
 
 for (const k of args.kits ?? []) if (!KIT_IDS.includes(k)) fail(`--kit ${k}: one of ${KIT_IDS.join(", ")}`, 2);
 for (const t of args.themes ?? []) if (!THEME_IDS.includes(t)) fail(`--theme ${t}: one of ${THEME_IDS.join(", ")}`, 2);
+for (const l of args.layouts ?? []) if (!LAYOUTS.includes(l)) fail(`--layout ${l}: one of ${LAYOUTS.join(", ")}`, 2);
 
 // ── The plan ──────────────────────────────────────────────────────────────────
 
-/** Per kit, the themes it covers; `default` is the one the generator builds, every other costs a swap and a vite build. */
-function buildPlan(subset, kits, themes) {
+/**
+ * Per kit, the (theme, layout) pairs it covers. The first pair of a kit is the one the generator builds (the default
+ * theme in the kit's first layout); every other pair costs a theme/layout swap and a vite build.
+ */
+function buildPlan(subset, kits, themes, layouts) {
+  const keep = (c) => (!themes || themes.includes(c.theme)) && (!layouts || layouts.includes(c.layout));
   const perKit = KIT_IDS.filter((k) => !kits || kits.includes(k)).map((kit) => {
-    const all = subset === "full" ? [...THEME_IDS] : ["default", EXTREME[kit]];
-    return { kit, themes: all.filter((t) => !themes || themes.includes(t)) };
-  }).filter((k) => k.themes.length);
-  const runs = perKit.flatMap(({ kit, themes: ts }) => ts.flatMap((theme) => VIEWPORTS.map((viewport) => ({ kit, theme, viewport }))));
+    const first = LAYOUTS[KIT_IDS.indexOf(kit) % LAYOUTS.length];
+    const other = LAYOUTS.find((l) => l !== first);
+    const all = subset === "full"
+      ? THEME_IDS.flatMap((theme) => [first, other].map((layout) => ({ theme, layout })))
+      : [{ theme: "default", layout: first }, { theme: EXTREME[kit], layout: other }];
+    const generated = all.find((c) => c.theme === "default" && c.layout === first);
+    return { kit, generated, combos: all.filter(keep) };
+  }).filter((k) => k.combos.length);
+  const runs = perKit.flatMap(({ kit, combos }) => combos.flatMap(({ theme, layout }) => VIEWPORTS.map((viewport) => ({ kit, theme, layout, viewport }))));
   return {
     subset,
     kits: perKit,
     generatorBuilds: perKit.length,
-    themeSwaps: perKit.reduce((n, k) => n + k.themes.filter((t) => t !== "default").length, 0),
+    themeSwaps: perKit.reduce((n, k) => n + k.combos.filter((c) => c !== k.generated).length, 0),
     runs,
     cells: runs.length * MODES.length,
   };
 }
 
-const plan = buildPlan(args.subset, args.kits, args.themes);
+const plan = buildPlan(args.subset, args.kits, args.themes, args.layouts);
 
 function printPlan() {
-  console.log(`matrix (${plan.subset}): ${plan.cells} cells = ${plan.kits.length} kit(s) x themes x ${MODES.join("/")} x ${VIEWPORTS.join("/")}`);
+  console.log(`matrix (${plan.subset}): ${plan.cells} cells = ${plan.kits.length} kit(s) x themes x layouts x ${MODES.join("/")} x ${VIEWPORTS.join("/")}`);
   console.log(`  ${plan.generatorBuilds} generator build(s), ${plan.themeSwaps} theme swap(s) + vite build, ${plan.runs.length} screenshot run(s) (each takes light and dark)`);
-  for (const { kit, themes } of plan.kits) {
-    console.log(`  ${kit}: ${themes.map((t) => (t === "default" ? "default (generator)" : `${t} (swap)`)).join(", ")}`);
-    for (const t of themes) for (const v of VIEWPORTS) console.log(`    ${kit}/${t}/${v}: ${MODES.join(" + ")}`);
+  for (const { kit, combos, generated } of plan.kits) {
+    console.log(`  ${kit}: ${combos.map((c) => `${c.theme}+${c.layout} (${c === generated ? "generator" : "swap"})`).join(", ")}`);
+    for (const c of combos) for (const v of VIEWPORTS) console.log(`    ${kit}/${c.theme}/${c.layout}/${v}: ${MODES.join(" + ")}`);
   }
 }
 
@@ -192,14 +210,16 @@ const violations = [];
 const cells = [];
 
 /** One app per kit, built with the generator at its default theme. */
-async function buildKit(kit) {
+async function buildKit(kit, layout) {
   const dir = join(args.out, "apps", kit);
   const app = join(dir, "app");
   if (args.reuse && existsSync(join(app, "ui-pages.json"))) return app;
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const spec = JSON.parse(readFileSync(SPEC, "utf8"));
-  spec.ui = { ...(spec.ui ?? {}), kit, theme: "default", motion: "none" };
+  spec.ui = { ...(spec.ui ?? {}), kit, theme: "default", motion: "none", layout, home: HOME };
+  // Every page kind of the layouts: the first resource is a board with a sheet for its detail and its nested tasks as tabs.
+  spec.resources[0].ui = { view: "board", detail: "sheet", childTabs: true };
   const specPath = join(dir, "spec.json");
   writeFileSync(specPath, JSON.stringify(spec, null, 2));
   console.log(`[${kit}] generating the app (npm install, tsc, vite)...`);
@@ -210,28 +230,28 @@ async function buildKit(kit) {
 }
 
 /** Rewrites the app's theme files with the generator's own renderers and rebuilds the web bundle with vite. */
-async function swapTheme(kit, app, theme) {
+async function swapTheme(kit, app, theme, layout) {
   const t = themeById(theme);
   writeFileSync(join(app, "src/web/ui/theme.css"), themeCss(t));
-  writeFileSync(join(app, "src/web/ui/theme.ts"), themeTs({ kit, theme, motion: "none" }));
+  writeFileSync(join(app, "src/web/ui/theme.ts"), themeTs({ kit, theme, motion: "none", layout, home: HOME }, { layout, home: HOME }));
   const r = await run("npm", ["run", "build", "--silent"], { cwd: app, timeoutMs: VITE_MS });
-  if (r.code !== 0) throw new Error(`vite build for theme ${theme} failed (${r.timedOut ? "timed out" : `exit ${r.code}`}):\n${r.output.trimEnd().split("\n").slice(-15).join("\n")}`);
+  if (r.code !== 0) throw new Error(`vite build for theme ${theme} and layout ${layout} failed (${r.timedOut ? "timed out" : `exit ${r.code}`}):\n${r.output.trimEnd().split("\n").slice(-15).join("\n")}`);
 }
 
-async function shoot(kit, theme, viewport, app) {
-  const label = `${kit}/${theme}/${viewport}`;
-  const shots = join(args.out, "shots", kit, theme, viewport);
-  const probesFile = join(args.out, "runs", `${kit}.${theme}.${viewport}.json`);
+async function shoot(kit, theme, layout, viewport, app) {
+  const label = `${kit}/${theme}/${layout}/${viewport}`;
+  const shots = join(args.out, "shots", kit, theme, layout, viewport);
+  const probesFile = join(args.out, "runs", `${kit}.${theme}.${layout}.${viewport}.json`);
   mkdirSync(dirname(probesFile), { recursive: true });
   let server;
   try {
     server = await startApp(app);
     const r = await run(PYTHON, [join(repo, "trial", "screenshots.py"), app, server.base, shots, "--profile", "long", "--viewport", viewport,
-      "--probes", probesFile, "--cell", `${kit}/${theme}`], {
+      "--probes", probesFile, "--cell", `${kit}/${theme}/${layout}`], {
       env: { ...process.env, BROWSER_EXECUTABLE_PATH: BROWSER, PYTHONDONTWRITEBYTECODE: "1" },
       timeoutMs: SHOTS_MS,
     });
-    writeFileSync(join(args.out, "runs", `${kit}.${theme}.${viewport}.log`), r.output);
+    writeFileSync(join(args.out, "runs", `${kit}.${theme}.${layout}.${viewport}.log`), r.output);
     // 0: clean. 3: violations, every page captured. 1: some page was not captured, but the ones that were are judged
     // (the probes file is written whenever the browser got that far). Anything else means nothing was judged.
     if (r.code !== 0 && r.code !== 3) {
@@ -241,9 +261,9 @@ async function shoot(kit, theme, viewport, app) {
     const data = JSON.parse(readFileSync(probesFile, "utf8"));
     for (const mode of MODES) {
       const mine = data.violations.filter((v) => v.mode === mode);
-      cells.push({ kit, theme, viewport, mode, violations: mine.length, pages: data.pages.filter((p) => p.mode === mode).length });
+      cells.push({ kit, theme, layout, viewport, mode, violations: mine.length, pages: data.pages.filter((p) => p.mode === mode).length });
     }
-    violations.push(...data.violations.map((v) => ({ ...v, kit, theme })));
+    violations.push(...data.violations.map((v) => ({ ...v, kit, theme, layout })));
     console.log(`  ${label}: ${data.violations.length} violation(s) over ${data.pages.length} pages`);
   } catch (e) {
     failures.push(`${label}: ${e.message}`);
@@ -252,29 +272,30 @@ async function shoot(kit, theme, viewport, app) {
   }
 }
 
-for (const { kit, themes } of plan.kits) {
+for (const { kit, combos, generated } of plan.kits) {
   if (stopping) break;
   let app;
   try {
-    app = await buildKit(kit);
+    app = await buildKit(kit, generated.layout);
   } catch (e) {
     failures.push(`${kit}: ${e.message}`);
     continue;
   }
-  for (const theme of themes) {
+  for (const combo of combos) {
+    const { theme, layout } = combo;
     try {
-      if (theme !== "default") {
-        console.log(`[${kit}] theme ${theme}: swap + vite build`);
-        await swapTheme(kit, app, theme);
+      if (combo !== generated) {
+        console.log(`[${kit}] theme ${theme}, layout ${layout}: swap + vite build`);
+        await swapTheme(kit, app, theme, layout);
       } else if (args.reuse) {
-        // A reused app may have been left on another theme by an earlier run: put the generator's own files back.
-        await swapTheme(kit, app, "default");
+        // A reused app may have been left on another theme or layout by an earlier run: put the generator's own files back.
+        await swapTheme(kit, app, "default", generated.layout);
       }
     } catch (e) {
-      failures.push(`${kit}/${theme}: ${e.message}`);
+      failures.push(`${kit}/${theme}/${layout}: ${e.message}`);
       continue;
     }
-    for (const viewport of VIEWPORTS) await shoot(kit, theme, viewport, app);
+    for (const viewport of VIEWPORTS) await shoot(kit, theme, layout, viewport, app);
   }
 }
 

@@ -58,6 +58,7 @@ does, for archiving). `npm run accept:backend` always uses `spec`.
 | `booking` | Room bookings: dates, overlapping bookings refused | Yes: phase 4 run 2 |
 | `orders` | Products, orders and their lines: placing takes stock and totals the order | Yes: phase 4 run 2 |
 | `projects` | Projects and their tasks: allowed status moves, a project closes once every task is done | Yes: phase 4 run 2 |
+| `board-demo` | A support desk: teams and tickets on a status board, a ticket in a side sheet, a team's tickets as a tab, an overview home, a top menu (TypeScript, shadcn) | Yes: phase 2, layouts |
 | `claims` | Insurance claims: roles, owners, a claim's allowed moves, items only while drafted, a nightly lapse, payment webhooks (TypeScript, MUI) | Yes: the final trial |
 | `hiring` | Openings, candidates, applications and interviews: roles, a hiring pipeline, an offer after two passed interviews, an opening that fills itself (TypeScript, terminal look) | Yes: the final trial |
 | `freight` | Trucks, shipments and packages: weight against capacity on departure, a truck that goes on route and comes back (Python, shadcn) | Yes: the final trial |
@@ -85,6 +86,11 @@ has its spec in `targets/<t>/spec.json`, its acceptance file in `trial/acceptanc
 `custom-python/` (Python). `claims` and `hiring` sign users in (`x-user-id`, `x-user-role`), so their spec has `auth`,
 which the Python backend refuses; `freight` and `courses` are built only with Python, and the plain arm gets
 `trial/phase4/HOUSE-STACK-PYTHON.md` for them (`trial/phase4/stack.mjs` picks the brief and the UI kit).
+
+`board-demo` is the layouts target (`ui.layout`, `ui.home` and a resource's `ui`; see `book layout`). Its reference spec is
+`targets/board-demo/spec.json`, its acceptance file `trial/acceptance/28-board-demo.test.mjs` and its one stepper workflow
+`targets/board-demo/workflows/boarddemo_board.json`. A `--ui` name is letters and digits only, so `accept:ui` builds a
+target whose folder has a dash under its name without the dash: the actions are `boarddemo_*`.
 
 ## How to run them
 

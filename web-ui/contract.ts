@@ -235,7 +235,8 @@ export type TabsProps = TestId & {
 export type BoardColumnProps = { id: string; label: string; tone: BadgeProps["tone"]; count: number; empty?: string; testId?: string; children: ReactNode };
 export type BoardProps = TestId & { label: string; columns: BoardColumnProps[] };
 export type BoardCardProps = TestId & {
-  title: ReactNode;
+  /** The record's name. Cut to three lines on a card, so the heading carries it whole as a tooltip. */
+  title: string;
   /** The title links here (the record's page). */
   href?: string;
   LinkComponent?: ComponentType<NavLinkProps>;

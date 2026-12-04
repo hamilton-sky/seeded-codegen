@@ -373,7 +373,7 @@ function Table<Row>({ columns, rows, rowKey, caption, hideCaption = false, empty
 }
 
 const Badge: UiKit["Badge"] = ({ tone, children, ...props }) => (
-  <Chip color={tone === "danger" ? "error" : tone === "neutral" ? "default" : tone} label={children} size="small" sx={{ maxWidth: "16rem" }} title={typeof children === "string" ? children : undefined} variant="outlined" {...props} />
+  <Chip color={tone === "danger" ? "error" : tone === "neutral" ? "default" : tone} label={children} size="small" sx={{ maxWidth: "min(16rem, 100%)" }} title={typeof children === "string" ? children : undefined} variant="outlined" {...props} />
 );
 
 const Skeleton: UiKit["Skeleton"] = ({ style }) => <MuiSkeleton aria-hidden="true" style={style} variant="rounded" />;
@@ -615,7 +615,7 @@ const Sheet: UiKit["Sheet"] = ({ open, onOpenChange, title, description, childre
           {description}
         </Typography>
       ) : null}
-      <Stack spacing={2} sx={{ flex: "1 1 auto", minHeight: 0, minWidth: 0, overflowX: "hidden", overflowY: "auto", px: 2.5, py: 2 }}>
+      <Stack spacing={2} sx={{ flex: "1 1 auto", minHeight: 0, minWidth: 0, overflow: "auto", px: 2.5, py: 2 }}>
         {children}
       </Stack>
       {footer ? (
@@ -696,7 +696,7 @@ const Board: UiKit["Board"] = ({ label, columns, "data-testid": testId }) => {
 
 const BoardCard: UiKit["BoardCard"] = ({ title, href, LinkComponent = PlainLink, meta, actions, "data-testid": testId }) => (
   <Paper component="article" data-testid={testId} sx={{ p: 1.5, display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }}>
-    <Typography component="h3" sx={{ overflowWrap: "anywhere", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 3, overflow: "hidden", fontWeight: 600 }} variant="body1">
+    <Typography component="h3" sx={{ overflowWrap: "anywhere", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 3, overflow: "hidden", fontWeight: 600 }} title={title} variant="body1">
       {href !== undefined ? (
         <MuiLink color="primary" component={LinkComponent} to={href} underline="hover">
           {title}
@@ -710,7 +710,7 @@ const BoardCard: UiKit["BoardCard"] = ({ title, href, LinkComponent = PlainLink,
         {meta}
       </Typography>
     ) : null}
-    {actions ? <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>{actions}</Box> : null}
+    {actions ? <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, minWidth: 0, "& .MuiButtonBase-root": { maxWidth: "100%", minWidth: 0, whiteSpace: "normal", overflowWrap: "anywhere", height: "auto" } }}>{actions}</Box> : null}
   </Paper>
 );
 
@@ -741,7 +741,7 @@ const StatCard: UiKit["StatCard"] = ({ label, value, href, LinkComponent = Plain
       ) : (
         <Box sx={sx}>{head}</Box>
       )}
-      {children ? <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>{children}</Box> : null}
+      {children ? <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, minWidth: 0 }}>{children}</Box> : null}
     </Paper>
   );
 };
