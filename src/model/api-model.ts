@@ -25,6 +25,10 @@ export type ModelResource = Resource & {
   /** Each aggregate with its child resource (`child`) and the child's ref field to this resource (`ref`). */
   aggs: ModelAggregate[];
 };
+/** Whether the resource declares any hook, action or transition effect (and so has a custom file its router imports). */
+export const declaresCustom = (r: ModelResource): boolean =>
+  (r.hooks?.length ?? 0) > 0 || (r.actions?.length ?? 0) > 0 || (r.sm?.transitions.some((t) => t.effect) ?? false);
+
 export type ApiModel = { resources: ModelResource[]; auth?: Auth; jobs: Job[]; webhooks: Webhook[] };
 
 /** The one ref field of resource `child` that points at `parent` (validateHouseSpec makes sure there is exactly one). */

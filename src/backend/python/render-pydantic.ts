@@ -5,6 +5,7 @@
 // as zod does not): a bool is not a number, 1.0 is the integer 1, null is a wrong type.
 import type { ApiModel, ModelResource, ModelField } from "../../model/api-model";
 import { INT_MAX, INT_MIN } from "../../shared/constants";
+import { bounds, kindOf } from "../../model/field-kinds";
 import { PY_BACKEND_DOCSTRING } from "../../shared/headers";
 import { attrName, columnName, pyNum, pyStr } from "./names";
 
@@ -14,60 +15,25 @@ export const HEADER = PY_BACKEND_DOCSTRING;
 /** zod's integers are bounded to 32 bits by the TypeScript app (Postgres integer); the Python app keeps the bound. */
 export { INT_MAX, INT_MIN };
 
-/** The longest unique string a caller may send, as in the TypeScript app. */
-const UNIQUE_MAX = 800;
-
-const PY_TYPE = { string: "str", number: "float", integer: "int", boolean: "bool" } as const;
-
 type Mode = "create" | "replace" | "update";
 
 /** The check function of one field: `_check_<attr>`. */
 const checkName = (f: ModelField): string => `_check_${attrName(f.name)}`;
 
 /** The bounds zod checks for a number field: an integer's are clamped to 32 bits. */
-export function bounds(f: ModelField): { min?: number; max?: number } {
-  if (f.type !== "integer") return { min: f.min, max: f.max };
-  return { min: Math.max(f.min ?? INT_MIN, INT_MIN), max: Math.min(f.max ?? INT_MAX, INT_MAX) };
-}
+export { bounds };
 
-/** `_check_<attr>(value)`: the field's rules in zod's order; returns the value to keep (an integer as an int). */
+/** `_check_<attr>(value)`: the field's rules in zod's order (its kind's, src/model/kinds/); returns the value to keep. */
 function checkFunction(f: ModelField): string[] {
-  const n = f.name;
-  const fail = (message: string): string => `        raise rules.rule(${pyStr(message)})`;
-  const lines: string[] = [];
-  const when = (condition: string, message: string): void => {
-    lines.push(`    if ${condition}:`, fail(message));
-  };
-  switch (f.type) {
-    case "string": {
-      lines.push(``, ``, `def ${checkName(f)}(value: object) -> str:`, `    """${n}: the TypeScript app's rules, first failing first."""`);
-      when("not isinstance(value, str)", `${n} must be a string`);
-      when(`"\\0" in value`, `${n} must not contain a NUL character`);
-      if (f.unique) when(`rules.js_length(value) > ${UNIQUE_MAX}`, `${n} must be at most ${UNIQUE_MAX} characters`);
-      if (f.required) when("rules.js_blank(value)", `${n} must not be blank`);
-      if (f.format === "email") when("not rules.is_email(value)", `${n} must be an email`);
-      if (f.format === "date") when("not rules.is_date(value)", `${n} must be a date written YYYY-MM-DD`);
-      if (f.values) when(`value not in (${f.values.map(pyStr).join(", ")}${f.values.length === 1 ? "," : ""})`, `${n} must be one of ${f.values.join(", ")}`);
-      lines.push(`    return value`);
-      return lines;
-    }
-    case "number":
-    case "integer": {
-      const { min, max } = bounds(f);
-      lines.push(``, ``, `def ${checkName(f)}(value: object) -> int | float:`, `    """${n}: the TypeScript app's rules, first failing first."""`);
-      when("not rules.is_number(value)", `${n} must be a number`);
-      if (f.type === "integer") when("not rules.is_safe_integer(value)", `${n} must be an integer`);
-      if (min !== undefined) when(`value < ${pyNum(min)}`, `${n} must be at least ${min}`);
-      if (max !== undefined) when(`value > ${pyNum(max)}`, `${n} must be at most ${max}`);
-      lines.push(f.type === "integer" ? `    return rules.whole(value)` : `    return value`);
-      return lines;
-    }
-    case "boolean":
-      lines.push(``, ``, `def ${checkName(f)}(value: object) -> bool:`, `    """${n}: true or false."""`);
-      when("not isinstance(value, bool)", `${n} must be true or false`);
-      lines.push(`    return value`);
-      return lines;
-  }
+  const k = kindOf(f).python(f);
+  return [
+    ``,
+    ``,
+    `def ${checkName(f)}(value: object) -> ${k.returns}:`,
+    `    """${k.doc}"""`,
+    ...k.steps.flatMap((step) => [`    if ${step.when}:`, `        raise rules.rule(${pyStr(step.message)})`]),
+    `    return ${k.ret}`,
+  ];
 }
 
 /** The server-set fields a body may hold (a state machine's field, readOnly fields): checked when sent, then dropped. */
@@ -118,11 +84,11 @@ function inputModel(r: ModelResource, mode: Mode): string[] {
   for (const f of fields) {
     const attr = attrName(f.name);
     const send = mustSend(f, mode);
-    out.push(`    ${attr}: ${PY_TYPE[f.type]}${send ? "" : " | None"}${fieldArgs(attr, f.name, columnName(f.name), !send)}`);
+    out.push(`    ${attr}: ${kindOf(f).types.python}${send ? "" : " | None"}${fieldArgs(attr, f.name, columnName(f.name), !send)}`);
   }
   for (const f of kept) {
     const attr = attrName(f.name);
-    out.push(`    ${attr}: ${PY_TYPE[f.type]} | None${fieldArgs(attr, f.name, columnName(f.name), true)}`);
+    out.push(`    ${attr}: ${kindOf(f).types.python} | None${fieldArgs(attr, f.name, columnName(f.name), true)}`);
   }
   if (fields.length || kept.length) out.push(``);
   out.push(
@@ -171,7 +137,7 @@ function rowModel(r: ModelResource): string[] {
   ];
   for (const f of columns) {
     const attr = attrName(f.name);
-    out.push(`    ${attr}: ${PY_TYPE[f.type]}${f.optional ? " | None" : ""}${fieldArgs(attr, columnName(f.name), f.name, false)}`);
+    out.push(`    ${attr}: ${kindOf(f).types.python}${f.optional ? " | None" : ""}${fieldArgs(attr, columnName(f.name), f.name, false)}`);
   }
   out.push(
     ``,

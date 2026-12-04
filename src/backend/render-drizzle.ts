@@ -1,14 +1,13 @@
 // Renders src/db/<kebab>-schema.ts (one drizzle pgTable per resource) and src/db/schema.ts (re-exports them all).
 import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
+import { KINDS, kindOf } from "../model/field-kinds";
 import { formulaSql } from "../http/business";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
 import { JS_RESERVED_WORDS } from "../shared/naming";
 import { kebab, snake, tableConst, tableSqlName } from "./names";
 
-const COLUMN_TYPE = { string: "text", number: "doublePrecision", integer: "integer", boolean: "boolean" } as const;
-
 /** Names a table const must not take: every name a schema file declares or imports, and JavaScript's reserved words. */
-const TAKEN = new Set(["pgTable", "check", "sql", "id", "createdAt", ...Object.values(COLUMN_TYPE), ...JS_RESERVED_WORDS]);
+const TAKEN = new Set(["pgTable", "check", "sql", "id", "createdAt", ...Object.values(KINDS).map((k) => k.types.drizzle), ...JS_RESERVED_WORDS]);
 
 /** Fails, naming the resource, when the generated names would clash or not compile. */
 function checkNames(model: ApiModel): void {
@@ -26,7 +25,7 @@ function checkNames(model: ApiModel): void {
 }
 
 function column(f: ModelField, model: ApiModel): string {
-  let s = `${COLUMN_TYPE[f.type]}(${JSON.stringify(snake(f.name))})`;
+  let s = `${kindOf(f).types.drizzle}(${JSON.stringify(snake(f.name))})`;
   // A computed field: Postgres works it out from the row's other columns and stores it (GENERATED ALWAYS AS ... STORED).
   if (f.formula) return `${s}.generatedAlwaysAs(sql\`${formulaSql(f.formula, (name) => `"${snake(name)}"`)}\`)`;
   if (f.server === "owner") return `${s}.notNull()`;
@@ -48,10 +47,9 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
   const columns = [...r.allFields, ...r.serverFields];
   for (const f of columns) {
     const col = snake(f.name);
-    if (f.min !== undefined) checks.push(`check(${JSON.stringify(`${sqlName}_${col}_min`)}, sql\`\${t.${f.name}} >= ${f.min}\`)`);
-    if (f.max !== undefined) checks.push(`check(${JSON.stringify(`${sqlName}_${col}_max`)}, sql\`\${t.${f.name}} <= ${f.max}\`)`);
+    for (const l of kindOf(f).limits(f)) checks.push(`check(${JSON.stringify(`${sqlName}_${col}_${l.rule}`)}, sql\`\${t.${f.name}} ${l.op} ${l.value}\`)`);
   }
-  const types = [...new Set(columns.map((f) => COLUMN_TYPE[f.type]))].sort();
+  const types = [...new Set(columns.map((f) => kindOf(f).types.drizzle))].sort();
   const needsSql = checks.length > 0 || columns.some((f) => f.formula);
   const parents = [...new Set(r.allFields.filter((f) => f.isRef).map((f) => f.isRef!.resource))].map((name) => model.resources.find((p) => p.name === name)!);
 

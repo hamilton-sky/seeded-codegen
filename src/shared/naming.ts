@@ -38,3 +38,12 @@ export const exportName = (name: string, suffix: "Action" | "Job" = "Action"): s
   const camel = name.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase());
   return RESERVED.has(camel) ? camel + suffix : camel;
 };
+
+/** `fullName` -> `Full name`, `BlogPost` -> `Blog post`, `bump-up` -> `Bump up`. */
+export function label(name: string): string {
+  const words = name
+    .replace(/-/g, " ")
+    .replace(/(?!^)([A-Z])/g, " $1")
+    .toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

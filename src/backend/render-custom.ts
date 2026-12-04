@@ -1,15 +1,13 @@
 // Renders the stub of src/server/<kebab>.custom.ts for each resource that declares hooks or custom actions: the
 // hand-written half of the app. build.ts writes a stub only when the file does not exist yet, and never again.
 // A stub hook does nothing; a stub action answers 501, so a rule nobody wrote fails visibly.
-import type { ApiModel, ModelResource } from "../model/api-model";
+import { declaresCustom, type ApiModel, type ModelResource } from "../model/api-model";
 import { exportName } from "../http/business";
 import { actionExportName, HOOK_NAMES, type HookName } from "../http/spec";
 import { kebab } from "./names";
 import { JOBS_CUSTOM, renderJobsStub } from "./render-jobs";
 
-/** Whether the resource declares any hook or action (and so has a custom file the router imports). */
-export const declaresCustom = (r: ModelResource): boolean =>
-  (r.hooks?.length ?? 0) > 0 || (r.actions?.length ?? 0) > 0 || (r.sm?.transitions.some((t) => t.effect) ?? false);
+export { declaresCustom };
 
 /** The custom file's path in the app. */
 export const customPath = (r: ModelResource): string => `src/server/${kebab(r.name)}.custom.ts`;

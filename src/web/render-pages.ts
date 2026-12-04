@@ -3,22 +3,16 @@
 // API calls, and the resource's UI store (a small Zustand store, so the spec never names one). Everything the pages
 // do with that lives in the hand-written runtime (web-runtime/web/).
 import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
+import { uiControl } from "../model/field-kinds";
+import { LONG_TEXT_NAMES } from "../model/kinds/string";
 import { TS_WEB_HEADER as HEADER } from "../shared/headers";
-import { kebab } from "../shared/naming";
+import { kebab, label } from "../shared/naming";
 
-/** String fields with one of these names get a TextArea (spec.md § Decisions, "Long text"). */
-export const LONG_TEXT_NAMES: readonly string[] = ["body", "content", "description", "notes", "summary", "text"];
+export { LONG_TEXT_NAMES };
 
 const q = (s: string): string => JSON.stringify(s);
 
-/** `fullName` -> `Full name`, `BlogPost` -> `Blog post`, `bump-up` -> `Bump up`. */
-export function label(name: string): string {
-  const words = name
-    .replace(/-/g, " ")
-    .replace(/(?!^)([A-Z])/g, " $1")
-    .toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
+export { label };
 
 /** The plural heading and navigation label: the path with dashes as spaces, capitalised (`blog-posts` -> `Blog posts`). */
 export const titleOf = (r: ModelResource): string => label(r.path);
@@ -36,19 +30,8 @@ export function editMethod(r: ModelResource): "PUT" | "PATCH" | null {
   return null;
 }
 
-export function kind(f: ModelField): string {
-  if (f.isRef) return "ref";
-  switch (f.type) {
-    case "string":
-      if (f.values) return "select";
-      if (f.format === "date") return "date";
-      return f.format === "email" ? "email" : LONG_TEXT_NAMES.includes(f.name) ? "textarea" : "text";
-    case "boolean":
-      return "boolean";
-    default:
-      return f.type;
-  }
-}
+/** How the UI edits a field: its kind's control (src/model/field-kinds.ts), `ref` for a ref field. */
+export const kind = uiControl;
 
 /** The label a field's control gets: its name split and capitalised; a ref takes its parent's name. */
 export function fieldLabel(f: ModelField): string {

@@ -4,11 +4,10 @@
 // foreign keys with their ON DELETE, and the min/max CHECKs named <table>_<column>_min|max. A computed column has one
 // more CHECK, <table>_<column>_computed, refusing the rows Postgres cannot work it out for.
 import type { ApiModel, ModelResource, ModelField } from "../../model/api-model";
+import { kindOf } from "../../model/field-kinds";
 import { formulaSql, formulaType, literal, type Formula, type SqlNumberType } from "../../http/business";
 import { columnName, moduleName, pyNum, pyStr, tableSqlName, tableVar } from "./names";
 import { HEADER } from "./render-pydantic";
-
-const COLUMN_TYPE = { string: "Text", number: "Float", integer: "Integer", boolean: "Boolean" } as const;
 
 /** Fails, naming the resource, when a field would take one of the two generated columns. */
 export function checkPythonNames(model: ApiModel): void {
@@ -29,7 +28,7 @@ function serverDefault(f: ModelField): string {
 }
 
 function column(f: ModelField, model: ApiModel): string {
-  const args = [pyStr(columnName(f.name)), `_sa.${COLUMN_TYPE[f.type]}()`];
+  const args = [pyStr(columnName(f.name)), `_sa.${kindOf(f).types.sqlalchemy}()`];
   // A computed field: the database works it out from the row's other columns and stores it, as Postgres does for the
   // TypeScript app (GENERATED ALWAYS AS ... STORED).
   if (f.formula) return `_sa.Column(${[...args, `_sa.Computed(${pyStr(formulaSql(f.formula, (name) => `"${columnName(name)}"`))}, persisted=True)`, "nullable=True"].join(", ")})`;
@@ -104,8 +103,7 @@ export function renderSqlAlchemy(r: ModelResource, model: ApiModel): string {
     checks.push(`_sa.CheckConstraint(${pyStr(computedCheck(f, r))}, name=${pyStr(`${sqlName}_${columnName(f.name)}_computed`)})`);
   for (const f of columns) {
     const col = columnName(f.name);
-    if (f.min !== undefined) checks.push(`_sa.CheckConstraint(${pyStr(`"${col}" >= ${pyNum(f.min)}`)}, name=${pyStr(`${sqlName}_${col}_min`)})`);
-    if (f.max !== undefined) checks.push(`_sa.CheckConstraint(${pyStr(`"${col}" <= ${pyNum(f.max)}`)}, name=${pyStr(`${sqlName}_${col}_max`)})`);
+    for (const l of kindOf(f).limits(f)) checks.push(`_sa.CheckConstraint(${pyStr(`"${col}" ${l.op} ${pyNum(l.value)}`)}, name=${pyStr(`${sqlName}_${col}_${l.rule}`)})`);
   }
   const out: string[] = [
     HEADER,
