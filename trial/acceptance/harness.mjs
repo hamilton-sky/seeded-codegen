@@ -58,7 +58,8 @@ export async function startApp(dir, readyPath) {
     return { status: r.status, body: json };
   };
   const stop = () => { try { process.kill(-proc.pid, 'SIGKILL'); } catch {} };
-  return { call, stop };
+  // base: the app's origin, for a check that sends or reads something other than JSON (a file upload, a CSV).
+  return { call, stop, base };
 }
 
 export const APP_DIR = process.env.APP_DIR;

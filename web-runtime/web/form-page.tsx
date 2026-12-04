@@ -7,6 +7,7 @@ import { useState, type FormEvent } from "react";
 import { Button, Checkbox, DescriptionList, Form, PageHeader, SelectField, TextArea, TextField } from "../ui/index.tsx";
 import { ApiError, errorText } from "./api.ts";
 import { homeUrl, type FieldConfig, type ResourceConfig } from "./config.ts";
+import { FileControl } from "./files.tsx";
 import { fieldErrors, formBody, initialValues, readOnlyText, type FormValues } from "./form.ts";
 import { navigate } from "./navigation.tsx";
 import { useCreate, useEdit, useRefOptions, useRow, type RefOptions } from "./queries.tsx";
@@ -59,6 +60,7 @@ function Control({
   // A select sits inside its <label>, so its name would also hold the chosen option: aria-label keeps it the label.
   if (field.kind === "boolean") return <Checkbox {...common} checked={value === true} onChange={(e) => onChange(e.target.checked)} />;
   const text = typeof value === "string" ? value : "";
+  if (field.kind === "file" || field.kind === "image") return <FileControl error={error} field={field} id={id} onChange={onChange} value={text} />;
   if (field.kind === "textarea") return <TextArea {...common} onChange={(e) => onChange(e.target.value)} value={text} />;
   if (field.kind === "ref" && parentListed) {
     return (

@@ -11,6 +11,7 @@ import { KIT_IDS, LAYOUT_IDS, MOTION_LEVELS, THEME_IDS } from "./ui-options";
 import { CHECK_NAME, MAX_CHECK_STEPS, STEP_KEYS } from "./validate-checks";
 import { ACTION_NAME } from "./validate-hooks";
 import { MAX_LENGTH_LIMIT } from "./validate-limits";
+import { FILES_SCHEMA } from "./validate-files";
 import { TONES } from "./validate-presentation";
 
 // COMPARE_OPS is spec.ts's, handed in as a literal so this file never imports spec.ts at run time.
@@ -67,6 +68,10 @@ export function houseSpecJsonSchema(apiSchema: object, hookNames: readonly strin
       properties: { name: { type: "string", pattern: ACTION_NAME.source }, label: { type: "string" } },
     },
   };
+  // Attachments and CSV (src/http/validate-files.ts).
+  field.type = { enum: [...((field.type as { enum: string[] }).enum), ...FILES_SCHEMA.fieldTypes] };
+  Object.assign(field, FILES_SCHEMA.field);
+  Object.assign(resource, FILES_SCHEMA.resource);
   Object.assign(field, business.field);
   Object.assign(ref, business.ref);
   Object.assign(resource, business.resource);

@@ -31,12 +31,24 @@ WAIT_S = 10.0
 _POLL_S = 0.1
 
 
+#: Small valid files a file field is given, by extension: the type and the bytes (base64). The server tells a file's type
+#: from its bytes, so a name's extension picks real ones.
+_SAMPLE_FILES = {
+    "png": ("image/png", "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="),
+    "jpg": ("image/jpeg", "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA="),
+    "jpeg": ("image/jpeg", "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA="),
+    "pdf": ("application/pdf", "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyA+PgplbmRvYmoKdHJhaWxlcgo8PCAvUm9vdCAxIDAgUiA+PgolJUVPRgo="),
+    "txt": ("text/plain", "c2FtcGxlIHRleHQK"),
+    "csv": ("text/csv", "YSxiCjEsMgo="),
+}
+
+
 @dataclass(frozen=True)
 class Field:
     """One field of a resource and the control the form gives it."""
     name: str
     label: str
-    #: text | email | date | textarea | number | integer | boolean | ref | select | datetime | money | url | tel | percent | tags
+    #: text | email | date | textarea | number | integer | boolean | ref | select | datetime | money | url | tel | percent | tags | file | image
     kind: str
     #: None for a field only shown (set by the server): it has no control.
     locator: Locator | None
@@ -344,12 +356,39 @@ class FormPage(BasePage):
             return await self._exists(self.Locators.SAVE.css) or (await self.alert_text()) is not None
         return bool(await self._until(ready)) and await self._exists(self.Locators.SAVE.css)
 
+    async def _attach(self, field: Field, name: str) -> bool:
+        """
+        Chooses a file in a file or image field's input, as a person would from the picker: a small valid file of the
+        type the name's extension says, under that name. The control uploads it at once, so this waits until it shows
+        the file it holds.
+        """
+        css = field.locator.css
+        extension = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+        content_type, data = _SAMPLE_FILES.get(extension, ("application/octet-stream", "c2FtcGxl"))
+        script = (
+            "(() => { const input = document.querySelector(" + _js_str(css) + "); if (!input) return false;"
+            " const bytes = Uint8Array.from(atob(" + _js_str(data) + "), (c) => c.charCodeAt(0));"
+            " const transfer = new DataTransfer();"
+            " transfer.items.add(new File([bytes], " + _js_str(name) + ", { type: " + _js_str(content_type) + " }));"
+            " input.files = transfer.files; input.dispatchEvent(new Event('change', { bubbles: true })); return true; })()"
+        )
+        if not await self._eval(script):
+            return False
+        current = f"[data-testid='{self.PATH}-field-{field.name}-current']"
+
+        async def held():
+            return await self._exists(current) or (await self._text(f"#{self.PATH}-field-{field.name}-error")) is not None
+        await self._until(held)
+        return await self._exists(current)
+
     async def set_value(self, field: Field, value) -> bool:
         """
         Puts a value into a field's control and reads it back: ticks a checkbox, chooses a parent or
         one of a select's options, types text (a date input takes YYYY-MM-DD, as fill() sets it).
         """
         css = field.locator.css
+        if field.kind in ("file", "image"):
+            return await self._attach(field, str(value))
         if field.kind == "boolean":
             want = bool(value)
             checked = await self._eval(f"document.querySelector({_js_str(css)})?.checked ?? null")

@@ -208,3 +208,16 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
   console.error(err);
   res.status(500).json({ error: "internal error" });
 };
+
+/**
+ * What the caller is told about an error they caused: an HttpError's status, message and field, or a database error
+ * they can cause (see errorHandler); undefined for anything else (a bug, which stays a 500). A CSV import uses it to say
+ * which line broke a rule.
+ */
+export function clientError(err: unknown): { status: number; message: string; field?: string } | undefined {
+  if (err instanceof HttpError) return err.field === undefined ? { status: err.status, message: err.message } : { status: err.status, message: err.message, field: err.field };
+  const db = dbError(err);
+  if (!db) return undefined;
+  const answer = dbMessage(db);
+  return { status: dbStatus(db.code)!, message: answer.message, ...(answer.field === undefined ? {} : { field: answer.field }) };
+}

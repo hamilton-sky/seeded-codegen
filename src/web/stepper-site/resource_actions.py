@@ -99,6 +99,9 @@ def _pair(value):
     if isinstance(value, dict) and "input" in value and "shown" in value:
         return value["input"], value["shown"]
     return None
+#: A file or image shows as a link or a thumbnail, not as text a page can be compared with: the form's own check (the
+#: control holds the file it uploaded) stands for it.
+_FILE_KINDS = ("file", "image")
 
 
 def _shown(field, value) -> str:
@@ -232,7 +235,7 @@ class __App__ResourcePages(PageModule):
                 if pairs:
                     if not await pom.apply_filters():
                         return _failed(step, f"{action}: apply_filters() did not show the filtered {resource.path} list")
-                    expected = {f.label: _shown(f, v) for f, v in pairs}
+                    expected = {f.label: _shown(f, v) for f, v in pairs if f.kind not in _FILE_KINDS}
                     rows = await pom.settled_rows(expected=expected, every=True) or []
                     wrong = [r["cells"] for r in rows if not _row_matches(
                         r["cells"], {k: v for k, v in expected.items() if k in r["cells"]})]
@@ -308,7 +311,7 @@ class __App__ResourcePages(PageModule):
                     detail_page = self._build_pom(resource.detail_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
                     if not await detail_page.wait_until_shown():
                         return _failed(step, f"{action}: the new {resource.singular.lower()}'s page did not show the row")
-                    expected = {"Id": row_id, **{f.label: _shown(f, v) for f, v in pairs}}
+                    expected = {"Id": row_id, **{f.label: _shown(f, v) for f, v in pairs if f.kind not in _FILE_KINDS}}
                     if not await detail_page.wait_for_values(expected):
                         return _failed(step, f"{action}: the new {resource.singular.lower()}'s page does not show "
                                              f"{expected}; it shows {await detail_page.values()}")
@@ -316,7 +319,7 @@ class __App__ResourcePages(PageModule):
                     listing = self._build_pom(resource.list_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
                     if not await listing.wait_until_shown():
                         return _failed(step, f"{action}: the {resource.path} list did not show after Create")
-                    expected = {f.label: _shown(f, v) for f, v in pairs}
+                    expected = {f.label: _shown(f, v) for f, v in pairs if f.kind not in _FILE_KINDS}
                     rows = await listing.settled_rows(expected=expected) or []
                     found = [r for r in rows if _row_matches(r["cells"], {k: v for k, v in expected.items() if k in r["cells"]})]
                     if not found:
@@ -392,7 +395,7 @@ class __App__ResourcePages(PageModule):
                 if outcome != "saved" or detail != row_id:
                     return _failed(step, f"{action}: the form did not save, and the row's page did not open")
                 detail_page = self._build_pom(resource.detail_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
-                expected = {f.label: _shown(f, v) for f, v in pairs}
+                expected = {f.label: _shown(f, v) for f, v in pairs if f.kind not in _FILE_KINDS}
                 if not await detail_page.wait_for_values(expected):
                     return _failed(step, f"{action}: the row's page does not show {expected}; it shows "
                                          f"{await detail_page.values()}")
@@ -474,7 +477,7 @@ class __App__ResourcePages(PageModule):
                 shown = await pom.values()
                 if shown is None:
                     return _failed(step, f"{action}: no {resource.singular.lower()} detail page is shown")
-                expected = {f.label: _shown(f, v) for f, v in pairs}
+                expected = {f.label: _shown(f, v) for f, v in pairs if f.kind not in _FILE_KINDS}
                 if not await pom.wait_for_values(expected):
                     shown = await pom.values() or {}
                     wrong = {k: shown.get(k) for k, v in expected.items() if shown.get(k) != v}
@@ -670,7 +673,7 @@ class __App__ResourcePages(PageModule):
                 settings = load_settings()
                 driver = self._driver(page)
                 pom = self._build_pom(resource.form_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
-                expected = {f.label: _shown(f, v) for f, v in pairs}
+                expected = {f.label: _shown(f, v) for f, v in pairs if f.kind not in _FILE_KINDS}
 
                 rows = await pom.settled_rows(resource.path, expected if present else None)
                 if rows is None:
@@ -759,7 +762,7 @@ class __App__ResourcePages(PageModule):
                                          f"{expected_error!r}; DetailPage.alert_text() shows {alert or 'no error'}")
                 if alert:
                     return _failed(step, f"{action}: {custom.name} was refused: {alert}")
-                expected = {f.label: _shown(f, v) for f, v in pairs}
+                expected = {f.label: _shown(f, v) for f, v in pairs if f.kind not in _FILE_KINDS}
                 if not await pom.wait_for_values(expected):
                     return _failed(step, f"{action}: DetailPage.wait_for_values() did not see {expected} after "
                                          f"{custom.name}; the page shows {await pom.values()}")

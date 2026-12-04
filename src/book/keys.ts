@@ -25,7 +25,7 @@ const LIVE: Record<string, KeyDoc> = {
   "resources.counters.ceiling": { chapter: "limits", doc: "the field may not go above this (409); defaults to its `max`" },
   "resources.fields": { chapter: "fields", doc: "what one record holds" },
   "resources.fields.name": { chapter: "fields", doc: "camelCase; `id` is generated and may not be declared" },
-  "resources.fields.type": { chapter: "field-types", doc: "string, text, number, integer, boolean, datetime, money, url, phone, percent or tags" },
+  "resources.fields.type": { chapter: "field-types", doc: "string, text, number, integer, boolean, datetime, money, url, phone, percent, tags, file or image" },
   "resources.fields.format": { chapter: "field-types", doc: "`email` or `date` (YYYY-MM-DD), on a string" },
   "resources.fields.values": { chapter: "field-types", doc: "a fixed list of 1 to 50 strings: a select, a filter, a badge" },
   "resources.fields.readOnly": { chapter: "fields", doc: "set by the server, never by a client; needs a default" },
@@ -124,6 +124,13 @@ const LIVE: Record<string, KeyDoc> = {
   "resources.fields.minItems": { chapter: "limits", doc: "tags: fewest tags allowed" },
   "resources.fields.maxItems": { chapter: "limits", doc: "tags: most tags allowed (default 20)" },
   "resources.stateMachine.tones": { chapter: "copy", doc: "badge tone per state" },
+  "resources.fields.accept": { chapter: "attachments", doc: "file and image fields: the content types it takes (`application/pdf`, `image/*`)" },
+  "resources.fields.maxBytes": { chapter: "attachments", doc: "file and image fields: the largest upload, in bytes (default 10 MB, at most 100 MB)" },
+  "resources.csv": { chapter: "csv", doc: "a spreadsheet export of the list and an import that creates rows from one" },
+  "resources.csv.export": { chapter: "csv", doc: "GET /<path>.csv: the list, with its filters, as CSV" },
+  "resources.csv.import": { chapter: "csv", doc: "POST /<path>/import: a text/csv body, every line created or none" },
+  "resources.csv.exportRule": { chapter: "csv", doc: "who may export (default: who may list)" },
+  "resources.csv.importRule": { chapter: "csv", doc: "who may import (default: who may create)" },
 };
 
 export const KEY_DOCS: Record<string, KeyDoc> = LIVE;

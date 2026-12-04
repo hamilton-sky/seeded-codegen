@@ -14,6 +14,7 @@ import { compareRules } from "../../model/compare";
 import { counterBounds, dateFields, datetimeFields, holdsTwo, type Literal, stepRange, violation } from "../../model/sampling";
 import { HEADER } from "./render-pydantic";
 import { pyValue } from "./render-rules";
+import { filesHelpersPy, filesImports, filesSetup, filesTestsPy } from "./render-pytest-files";
 
 type Counter = ModelResource["counters"][number];
 
@@ -675,8 +676,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `Every test runs against one in-memory database, through FastAPI's TestClient, and starts on empty tables.`,
     `"""`,
     ``,
-    ...(dates ? [`import datetime`] : []),
-    ...(hooked ? [`import os`] : []),
+    ...[...new Set([...(dates ? ["datetime"] : []), ...(hooked ? ["os"] : []), ...filesImports(model)])].sort().map((m) => `import ${m}`),
     `import typing`,
     `from collections.abc import Iterator`,
     ``,
@@ -687,6 +687,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `from server.app import create_app`,
     `from server.db import Database, open_db`,
     ...byModule.map((r) => `from server.tables import ${moduleName(r)} as ${tableMod(r)}`),
+    ...filesSetup(model),
     ``,
     `type Row = dict[str, typing.Any]`,
     ``,
@@ -756,8 +757,10 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `    return row`,
     ...(hooked ? hookHelpersPy(resourceLines.tolerant) : []),
     ...model.resources.flatMap((r) => helpers(r, model)),
+    ...filesHelpersPy(model),
     ...fileHead,
     ...resourceLines.lines,
+    ...filesTestsPy(model, used, pyTest),
   ];
   return `${out.join("\n")}\n`;
 }

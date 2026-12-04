@@ -8,9 +8,9 @@ import type { PageStore } from "./store.ts";
 
 /**
  * How a field is edited: text (email: an email input; date: a date input), a TextArea, a number, a Checkbox, a select
- * of parents (ref), or a select of the field's own options (select).
+ * of parents (ref), a select of the field's own options (select), or a file input that uploads at once (file, image).
  */
-export type FieldKind = "text" | "email" | "date" | "textarea" | "number" | "integer" | "boolean" | "ref" | "select" | "datetime" | "money" | "url" | "tel" | "percent" | "tags";
+export type FieldKind = "text" | "email" | "date" | "textarea" | "number" | "integer" | "boolean" | "ref" | "select" | "datetime" | "money" | "url" | "tel" | "percent" | "tags" | "file" | "image";
 
 /** How a status value is badged; the same five in every kit. */
 export type Tone = "success" | "neutral" | "warning" | "danger" | "info";
@@ -33,6 +33,8 @@ export type FieldConfig = {
   ref?: string;
   /** For a select: the values the field takes, each shown as itself. */
   options?: string[];
+  /** For a file or image: the types its input offers (a type like `image/png` or a family like `image/*`). */
+  accept?: string[];
   /** For a select: each value's badge tone in a table and on the detail page. */
   tones?: Record<string, Tone>;
   /**
@@ -79,6 +81,8 @@ export type ResourceConfig = {
   /** The method of the edit page, or null when there is none. */
   edit: "PUT" | "PATCH" | null;
   delete: boolean;
+  /** The CSV buttons of the list: export the rows shown, import a file; absent without `csv` in the spec. */
+  csv?: { export: boolean; import: boolean };
   /** Field names usable as exact-match filters on the list. */
   filters: string[];
   paginate: { defaultLimit: number; maxLimit: number } | null;

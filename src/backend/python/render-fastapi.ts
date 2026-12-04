@@ -11,6 +11,7 @@ import { actionFunctionName, customModule } from "./render-custom";
 import { compareRules } from "../../model/compare";
 import { decimalOf, scaleOf } from "../../model/formats";
 import { filterType, msg } from "../../model/field-kinds";
+import { appAccept, appMaxBytes, csvColumnsOf, usesFiles } from "../../model/files";
 import { HEADER, INT_MAX, INT_MIN } from "./render-pydantic";
 import { article, fstr, pyTuple, pyWhere } from "./render-rules";
 
@@ -358,6 +359,89 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     body.push(...handler(get(`/${r.path}`), "list_rows", "JSONResponse", `GET /${r.path}: ${r.paginate ? `{"items": [...], "total": N}` : "every row"}, in order.`, lines));
   }
 
+  // ---- CSV: the list as a spreadsheet (GET /<path>.csv), and rows from one (POST /<path>/import) ----
+  const csv = r.csv;
+  const csvUsed = new Set<string>();
+  const csvConsts: string[] = [];
+  let csvResponse = false;
+  if (csv?.export) {
+    const lines: string[] = [];
+    if (r.filters.length) {
+      listing.add("filter_where");
+      const entries = r.filters.map((name) => `${pyStr(name)}: (${col(r, name)}, ${pyStr(columnOf(r, name)!.type)})`);
+      lines.push(`found_where = filter_where(request.query_params, {${entries.join(", ")}})`, `where = sa.true() if found_where is None else found_where`);
+    }
+    const keys = [`${col(r, "createdAt")}.asc()`, `${col(r, "id")}.asc()`];
+    if (r.sort) {
+      const c = col(r, r.sort.field);
+      keys.unshift(`${r.sort.caseInsensitive ? `sa.func.lower(${c})` : c}.asc().nulls_last()`);
+    }
+    const columns = csvColumnsOf(r, model);
+    csvConsts.push(`CSV_EXPORT: list[tuple[str, CsvType]] = [${columns.map((c) => `(${pyStr(c.name)}, ${pyStr(c.type)})`).join(", ")}]`);
+    csvUsed.add("format_csv").add("csv_cell").add("CsvType");
+    csvResponse = true;
+    lines.push(
+      `query = sa.select(${tableRef(r)})${r.filters.length ? ".where(where)" : ""}.order_by(${keys.join(", ")})`,
+      `with db.transaction() as conn:`,
+      `    rows = [answer(row) for row in conn.execute(query).all()]`,
+      `text = format_csv([[name for name, _ in CSV_EXPORT], *[[csv_cell(row.get(name), kind) for name, kind in CSV_EXPORT] for row in rows]])`,
+      `return Response(text, media_type="text/csv; charset=utf-8", headers={"Content-Disposition": ${pyStr(`attachment; filename="${r.path}.csv"`)}})`,
+    );
+    body.push(...handler(get(`/${r.path}.csv`), "export_csv", "Response", `GET /${r.path}.csv: the rows of the list (its filters) as CSV, a header line first.`, lines));
+  }
+  if (csv?.import) {
+    const all = csvColumnsOf(r, model);
+    const columns = all.filter((c) => c.import);
+    csvUsed.add("CsvColumn").add("at_line").add("csv_rows").add("decode_csv").add("parse_csv");
+    csvConsts.push(
+      `CSV_IMPORT = [${columns.map((c) => `CsvColumn(${pyStr(c.name)}, ${pyStr(c.type)}, ${c.required ? "True" : "False"}${c.aliases.length ? `, (${c.aliases.map(pyStr).join(", ")},)` : ""})`).join(", ")}]`,
+      `CSV_IGNORED = [${all.filter((c) => !c.import).map((c) => pyStr(c.name)).join(", ")}]`,
+    );
+    http.add("request_csv").add("check_body").add("client_error");
+    const refLines = parents.flatMap(({ field, parent }) => {
+      if (parent !== r) others.set(parent.name, parent);
+      csvUsed.add("resolve_ref");
+      const title = parent.titleFields.length === 1 ? pyStr(columnName(parent.titleFields[0]!)) : "None";
+      const what = pyStr(parent.name.replace(/(?!^)([A-Z])/g, " $1").toLowerCase());
+      const f = pyStr(field.name);
+      return [`if isinstance(cells.get(${f}), str):`, `    cells[${f}] = resolve_ref(conn, ${tableRef(parent)}, ${title}, ${what}, cells[${f}], ${f})`];
+    });
+    const create = createHooks
+      ? [
+          `body = check_body(${modelMod(r)}.Create${T}, cells)`,
+          ...parentChecks("create", (c) => `body.${attrName(refs.find((f) => columnName(f.name) === c)!.name)}`),
+          `ctx = HookContext(db=conn)`,
+          ...(hook("beforeCreate") ? [`body = ${C}.before_create(body, ctx)`] : []),
+          `values = body.model_dump(by_alias=True, exclude_unset=True)`,
+          ...(refs.length ? [`check_refs(conn, values)`] : []),
+          `row = conn.execute(sa.insert(${tableRef(r)}).values(values).returning(*${tableRef(r)}.c)).one()`,
+          ...(hook("afterCreate") ? [`${C}.after_create(${rowModel("row")}, ctx)`] : []),
+        ]
+      : [
+          `values = check_body(${modelMod(r)}.Create${T}, cells).model_dump(by_alias=True, exclude_unset=True)`,
+          ...parentChecks("create", (c) => `values[${pyStr(c)}]`),
+          ...(refs.length ? [`check_refs(conn, values)`] : []),
+          `conn.execute(sa.insert(${tableRef(r)}).values(values))`,
+        ];
+    if (createHooks) hooks.add("HookContext");
+    body.push(
+      ...handler(`@routes.post(${pyStr(`/${r.path}/import`)})`, "import_csv", "JSONResponse", `POST /${r.path}/import: the rows of a text/csv body, all created in one transaction (201 and the count) or none (a 400 naming the line).`, [
+        `rows = csv_rows(parse_csv(decode_csv(request_csv(request))), CSV_IMPORT, CSV_IGNORED)`,
+        `with db.transaction() as conn:`,
+        `    for item in rows:`,
+        `        cells = item.body`,
+        `        try:`,
+        ...[...refLines, ...create].map((l) => `            ${l}`),
+        `        except Exception as e:`,
+        `            fault = at_line(item.line, e, client_error(e, metadata))`,
+        `            if fault is None:`,
+        `                raise`,
+        `            raise fault from e`,
+        `    return JSONResponse({"imported": len(rows)}, status_code=201)`,
+      ]),
+    );
+  }
+
   if (ops.has("get"))
     body.push(
       ...handler(get(`/${r.path}/{id}`), "get_row", "JSONResponse", `GET /${r.path}/:id: the row, or 404.`, [
@@ -558,16 +642,22 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     ``,
     `import sqlalchemy as sa`,
     `from fastapi import APIRouter, Request`,
-    `from fastapi.responses import JSONResponse${ops.has("delete") ? ", Response" : ""}`,
+    `from fastapi.responses import JSONResponse${ops.has("delete") || csvResponse ? ", Response" : ""}`,
     ``,
     ...(custom || needsKinds ? [`from server import ${[...(custom ? [C] : []), ...(needsKinds ? ["kinds"] : [])].join(", ")}`] : []),
+    ...(csvUsed.size ? [`from server.csvio import ${importNames(csvUsed)}`] : []),
     `from server.db import Database`,
     ...(hooks.size ? [`from server.hooks import ${importNames(hooks)}`] : []),
     `from server.http import ${importNames(http)}`,
   ];
   if (listing.size) out.push(`from server.listing import ${importNames(listing)}`);
   for (const u of modules) if (modelUses.has(u)) out.push(`from server.models import ${moduleName(u)} as ${modelMod(u)}`);
-  for (const u of modules) out.push(`from server.tables import ${moduleName(u)} as ${tableMod(u)}`);
+  // ruff sorts these by the name imported, so `metadata` (a CSV import's) falls among the tables.
+  const tableImports = modules.map((u) => ({ name: moduleName(u), line: `from server.tables import ${moduleName(u)} as ${tableMod(u)}` }));
+  if (csv?.import) tableImports.push({ name: "metadata", line: `from server.tables import metadata` });
+  tableImports.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  for (const t of tableImports) out.push(t.line);
+  if (csvConsts.length) out.push(``, ...csvConsts);
   out.push(
     ``,
     ``,
@@ -599,6 +689,7 @@ export function renderApp(model: ApiModel, options: { ui?: boolean } = {}): stri
     ``,
     ...(ui ? [`from server import web`] : []),
     `from server.db import Database`,
+    ...(usesFiles(model) ? [`from server.files import files_router`] : []),
     `from server.http import install`,
     ...[...model.resources]
       .sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1))
@@ -620,6 +711,7 @@ export function renderApp(model: ApiModel, options: { ui?: boolean } = {}): stri
     `    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)`,
     `    install(app, metadata)`,
     ...(ui ? [`    app.add_api_route("/", to_ui, methods=["GET", "HEAD"])`] : []),
+    ...(usesFiles(model) ? [`    app.include_router(files_router(${JSON.stringify(appAccept(model))}, ${appMaxBytes(model)}))`] : []),
     ...model.resources.map((r) => `    app.include_router(${moduleName(r)}_router.router(db))`),
     ...(ui ? [`    app.include_router(web.router())`] : []),
     `    return app`,

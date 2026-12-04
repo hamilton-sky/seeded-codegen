@@ -1,0 +1,138 @@
+{
+  "resources": [
+    {
+      "name": "Project",
+      "path": "projects",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "unique": true,
+          "maxLength": 80
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [],
+      "counters": [],
+      "csv": {
+        "export": true,
+        "import": true
+      }
+    },
+    {
+      "name": "Claim",
+      "path": "claims",
+      "title": "summary",
+      "fields": [
+        {
+          "name": "summary",
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "values": [
+            "travel",
+            "meals",
+            "other"
+          ],
+          "default": "other"
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "exclusiveMin": 0,
+          "max": 100000
+        },
+        {
+          "name": "receipt",
+          "type": "file",
+          "accept": [
+            "application/pdf",
+            "image/*"
+          ],
+          "maxBytes": 2097152,
+          "optional": true
+        },
+        {
+          "name": "photo",
+          "type": "image",
+          "optional": true
+        },
+        {
+          "name": "notes",
+          "type": "string",
+          "optional": true,
+          "maxLength": 500
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Project",
+          "field": "projectId",
+          "onDelete": "restrict",
+          "nestedList": true
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "projectId",
+        "kind"
+      ],
+      "paginate": {
+        "defaultLimit": 20,
+        "maxLimit": 100
+      },
+      "counters": [],
+      "csv": {
+        "export": true,
+        "import": true
+      }
+    },
+    {
+      "name": "Contract",
+      "path": "contracts",
+      "title": "title",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "maxLength": 120
+        },
+        {
+          "name": "document",
+          "type": "file",
+          "accept": [
+            "application/pdf"
+          ],
+          "maxBytes": 1048576
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [],
+      "counters": []
+    }
+  ]
+}

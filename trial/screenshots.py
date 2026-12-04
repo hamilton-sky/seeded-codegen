@@ -34,12 +34,14 @@ and the pages are loaded signed in as that user with the last role (localStorage
 """
 
 import argparse
+import base64
 import json
 import os
 import shutil
 import sys
 import urllib.error
 import urllib.request
+import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import probe_feedback  # noqa: E402
@@ -119,6 +121,23 @@ def post_as(url, body, users):
             raise
 
 
+def upload_file(url, file, users):
+    """POSTs a sample file (ui-pages.json "files": name, type, base64) as multipart form data, as each user in turn until one is not refused."""
+    boundary = "----samples" + uuid.uuid4().hex
+    head = f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{file["name"]}"\r\nContent-Type: {file["type"]}\r\n\r\n'
+    payload = head.encode("utf-8") + base64.b64decode(file["base64"]) + f"\r\n--{boundary}--\r\n".encode("utf-8")
+    for n, headers in enumerate(users):
+        req = urllib.request.Request(url, data=payload, method="POST", headers={"content-type": f"multipart/form-data; boundary={boundary}", **headers})
+        try:
+            with urllib.request.urlopen(req, timeout=15) as res:
+                return json.loads(res.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403) and n + 1 < len(users):
+                continue
+            raise
+    raise RuntimeError("no user was let upload")
+
+
 def create_samples(base_url, samples, roles=()):
     """POSTs each sample in order; returns {resource path: the id of its last row}. Raises RuntimeError saying which failed.
 
@@ -138,6 +157,14 @@ def create_samples(base_url, samples, roles=()):
             except (urllib.error.URLError, ValueError, OSError) as e:
                 raise RuntimeError(f"POST /{parent}/<id>/{transition} failed: {e}") from e
         body = dict(s["body"])
+        # A file or image field (ui-pages.json "files"): the file is uploaded first and the row names its id.
+        for field, file in s.get("files", {}).items():
+            try:
+                body[field] = upload_file(f"{base_url}/files", file, users)["id"]
+            except urllib.error.HTTPError as e:
+                raise RuntimeError(f"POST /files for {s['resource']}.{field} answered {e.code}: {e.read().decode('utf-8', 'replace')[:300]}") from e
+            except (urllib.error.URLError, ValueError, OSError, KeyError) as e:
+                raise RuntimeError(f"POST /files for {s['resource']}.{field} failed: {e}") from e
         for field, parent in s.get("refs", {}).items():
             if parent not in ids:
                 raise RuntimeError(f"sample {s['resource']}: its ref {field} names {parent}, which has no sample before it")

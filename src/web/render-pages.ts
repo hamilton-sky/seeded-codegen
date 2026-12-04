@@ -8,6 +8,7 @@ import { LONG_TEXT_NAMES } from "../model/kinds/string";
 import { TS_WEB_HEADER as HEADER } from "../shared/headers";
 import { kebab, label } from "../shared/naming";
 import { fieldLabel as messageLabel, lower } from "../model/messages";
+import { acceptOf, isFileField } from "../model/files";
 import { scaleOf } from "../model/formats";
 import { tonesFor } from "./tones";
 
@@ -67,6 +68,7 @@ function fieldLiteral(f: ModelField, model: ApiModel, r?: ModelResource): string
   if (f.type === "text") parts.push(`long: true`);
   if (f.isRef) parts.push(`ref: ${q(model.resources.find((p) => p.name === f.isRef!.resource)!.path)}`);
   if (f.values) parts.push(`options: [${f.values.map(q).join(", ")}]`);
+  if (isFileField(f)) parts.push(`accept: [${acceptOf(f).map(q).join(", ")}]`);
   const tones = r ? tonesFor(r, f) : undefined;
   if (tones) parts.push(`tones: { ${Object.entries(tones).map(([v, t]) => `${q(v)}: ${q(t)}`).join(", ")} }`);
   if (f.server) parts.push(`server: ${q(f.server === "state" && r?.sm?.editable ? "editOnly" : "readOnly")}`);
@@ -131,6 +133,7 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     `  get: ${r.operations.includes("get")},`,
     `  edit: ${edit ? q(edit) : "null"},`,
     `  delete: ${r.operations.includes("delete")},`,
+    ...(r.csv ? [`  csv: { export: ${r.csv.export === true}, import: ${r.csv.import === true} },`] : []),
     `  filters: ${list(r.filters.map(q))},`,
     `  paginate: ${paginate},`,
     `  counters: ${list(counters)},`,

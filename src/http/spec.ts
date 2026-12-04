@@ -8,12 +8,14 @@ import { limitErrors } from "./validate-limits";
 import { presentationErrors, TONES } from "./validate-presentation";
 import { kindErrors } from "./validate-kinds";
 import { hookAndActionValidator } from "./validate-hooks";
+import { fileErrors } from "./validate-files";
 
 /**
- * `datetime`, `text`, `money`, `url`, `phone`, `percent` and `tags` are the house stack's (spec.md § Interfaces); the v2
- * schema (API_SPEC_JSON_SCHEMA) stays the four it was, and HOUSE_SPEC_JSON_SCHEMA adds the rest.
+ * `datetime`, `text`, `money`, `url`, `phone`, `percent` and `tags`, and the `file` and `image` of attachments, are the
+ * house stack's (spec.md § Interfaces); the v2 schema (API_SPEC_JSON_SCHEMA) stays the four it was, and
+ * HOUSE_SPEC_JSON_SCHEMA adds the rest.
  */
-export type FieldType = "string" | "number" | "integer" | "boolean" | "datetime" | "text" | "money" | "url" | "phone" | "percent" | "tags";
+export type FieldType = "string" | "number" | "integer" | "boolean" | "datetime" | "text" | "money" | "url" | "phone" | "percent" | "tags" | "file" | "image";
 export type Operation = "create" | "list" | "get" | "replace" | "update" | "delete";
 
 export type Field = {
@@ -50,6 +52,13 @@ export type Field = {
   maxItems?: number;
   /** Strings only: the field takes only one of these. */
   values?: string[];
+  /**
+   * House stack only. `file` and `image` fields: the content types the field takes, exact (`application/pdf`) or a family
+   * (`image/*`); default for `file` is pdf, images and text (plain, csv), for `image` the raster images (png, jpeg, gif, webp).
+   */
+  accept?: string[];
+  /** House stack only. `file` and `image` fields: the largest file in bytes (default 10 MiB, at most 100 MiB). */
+  maxBytes?: number;
   /** Set on create, never changed after: 400 if sent to replace or update. */
   immutable?: boolean;
   /**
@@ -127,7 +136,15 @@ export type Resource = {
    * skipped while either field is empty. The fields are both numbers, or both `format: "date"` (`ne` also takes two texts).
    */
   compare?: Compare[];
+  /**
+   * House stack only. CSV files: `export` adds GET /<path>.csv (the list, with the list's filters, as a spreadsheet) and
+   * `import` adds POST /<path>/import (a text/csv body; every row in or none). Who may: `exportRule` (default: the read rule)
+   * and `importRule` (default: the create rule).
+   */
+  csv?: Csv;
 };
+
+export type Csv = { export?: boolean; import?: boolean; exportRule?: Rule; importRule?: Rule };
 
 /** `left <op> right` must hold: lt, lte, gt, gte or ne. `message` replaces the generated "End date must be after start date". */
 export type Compare = { left: string; op: "lt" | "lte" | "gt" | "gte" | "ne"; right: string; message?: string };
@@ -417,7 +434,7 @@ const specUiOptionErrors = Object.defineProperty(
 );
 
 /** The house stack's validators, in the order validateHouseSpec reports their messages. A spec feature adds one. */
-export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors, kindErrors];
+export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors, kindErrors, fileErrors];
 
 /**
  * validateApiSpec plus the house stack's checks of `hooks`, `actions`, `checks` and the field options (`format: "date"`,

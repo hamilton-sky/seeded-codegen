@@ -7,6 +7,7 @@ import type { TableColumn } from "../ui/contract.ts";
 import { Badge, Table } from "../ui/index.tsx";
 import { formatDateTime, formatMoney, formatPercent } from "./values.ts";
 import { displayOf, type FieldConfig, type ResourceConfig, type Row } from "./config.ts";
+import { FileValue } from "./files.tsx";
 import { Link } from "./navigation.tsx";
 import { useRefOptions, type RefOptions } from "./queries.tsx";
 import { routeUrl } from "./router.ts";
@@ -88,6 +89,7 @@ export function FieldValue({
     return link;
   }
   if (field.kind === "tel") return <a href={`tel:${String(value).replace(/[^+\d]/g, "")}`}>{String(value)}</a>;
+  if (field.kind === "file" || field.kind === "image") return <FileValue field={field} id={String(value)} small={clamp} />;
   const text = String(value);
   if (clamp && field.long) return <span className="ui-clamp-1" title={text}>{text}</span>;
   if (clamp) return field.kind === "number" || field.kind === "integer" ? <span className="ui-num">{text}</span> : <Clamped text={text} />;

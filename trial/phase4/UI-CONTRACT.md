@@ -43,6 +43,7 @@ These are the only `data-testid` values the page objects look for. Put each one 
 | data-testid | Page | Element |
 |---|---|---|
 | `<path>-new` | list | The **New** button. It opens `/ui/<path>/new`. |
+| `<path>-export`, `<path>-import` | list | Only for a resource with `csv`: **Export CSV** downloads the list as shown; **Import CSV** opens a file picker and sends the file. The result of an import shows in `<path>-csv-notice`. |
 | `<path>-table` | list, detail | The table of rows: a `<table>`, or an element holding one. |
 | `<path>-row-<id>` | list, detail | Each data row: a `<tr>` in the table's `<tbody>`. |
 | `<path>-empty` | list | The empty state, shown instead of the table when there are no rows. |
@@ -51,6 +52,7 @@ These are the only `data-testid` values the page objects look for. Put each one 
 | `<path>-alert` | every page | The error message when a request fails or is refused. |
 | `<path>-submit` | form | The submit button: **Create** on the new form, **Save** on the edit form. |
 | `<path>-field-<field>` | form | The control of one field (and its `id`, see below). |
+| `<path>-field-<field>-current` | form | For a file or image field, shown once a file is chosen and uploaded: the file the field holds (a thumbnail or a link). |
 | `<path>-form-error` | form | The form's own error message, for a refusal that is not about one field. |
 | `<path>-detail` | detail | The `<dl>` of the row's labels and values. |
 | `<path>-edit` | detail | The **Edit** button. It opens `/ui/<path>/<id>/edit`. |

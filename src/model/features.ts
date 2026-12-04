@@ -16,6 +16,8 @@ export type SpecFeature =
   | "jobs"
   | "webhooks"
   | "whileParent"
+  | "files"
+  | "csv"
   | "ui";
 
 export const SPEC_FEATURES: readonly SpecFeature[] = [
@@ -31,6 +33,8 @@ export const SPEC_FEATURES: readonly SpecFeature[] = [
   "jobs",
   "webhooks",
   "whileParent",
+  "files",
+  "csv",
   "ui",
 ];
 
@@ -68,6 +72,8 @@ export function specFeatures(model: ApiModel, options: { ui?: boolean } = {}): S
     if (r.refs.some((ref) => ref.whileParent !== undefined)) used.add("whileParent");
     if ((r.hooks?.length ?? 0) > 0) used.add("hooks");
     if ((r.actions?.length ?? 0) > 0) used.add("actions");
+    if (r.fields.some((f) => f.type === "file" || f.type === "image")) used.add("files");
+    if (r.csv !== undefined) used.add("csv");
   }
   if (options.ui === true) used.add("ui");
   return [...used].sort();

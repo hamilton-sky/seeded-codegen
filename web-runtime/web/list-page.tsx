@@ -7,6 +7,7 @@ import { useState, type FormEvent } from "react";
 import { Button, ConfirmDialog, EmptyState, FilterBar, PageHeader, Pagination, SelectField, TextField } from "../ui/index.tsx";
 import { errorText } from "./api.ts";
 import { deleteManyCopy, type ResourceConfig } from "./config.ts";
+import { useCsv } from "./csv-actions.tsx";
 import { DataTable } from "./data-table.tsx";
 import { navigate, useLocation } from "./navigation.tsx";
 import { usePageState, useList, useRemove } from "./queries.tsx";
@@ -23,6 +24,7 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
   const ticked = usePageState(resource, (s) => s.selected);
   const store = resource.store.getState();
   const state = useList(resource, filters, page);
+  const csv = useCsv(resource, filters);
   const remove = useRemove(resource);
   const [confirming, setConfirming] = useState(false);
   // Set in the handler itself, so Delete selected is disabled before the click returns (see detail-page.tsx).
@@ -106,10 +108,11 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
     <>
       <PageHeader
         actions={
-          empty ? undefined : (
+          empty && !resource.csv?.import ? undefined : (
             <>
-              {deleteSelected}
-              {newButton}
+              {csv.buttons}
+              {empty ? null : deleteSelected}
+              {empty ? null : newButton}
             </>
           )
         }
@@ -117,6 +120,7 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
       />
       {filterBar}
       {error !== null ? <ErrorAlert message={error} path={p} /> : null}
+      {csv.notice}
       {state.status === "loading" ? <Loading path={p} /> : null}
       {state.status === "error" ? <ErrorAlert message={errorText(state.error)} path={p} /> : null}
       {empty ? (

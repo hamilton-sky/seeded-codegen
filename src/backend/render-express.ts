@@ -3,6 +3,8 @@
 import type { ApiModel, ModelResource } from "../model/api-model";
 import { compareRules } from "../model/compare";
 import { filterType, msg } from "../model/field-kinds";
+import { appAccept, appMaxBytes, csvColumnsOf, fileChecks, uploadRule, usesFiles } from "../model/files";
+import { singular } from "../model/messages";
 import { exportName } from "../http/business";
 import { actionExportName, type HookName, type Rule } from "../http/spec";
 import { scaleOf } from "../model/formats";
@@ -15,6 +17,7 @@ import { actionRule, columnOf, emits, needsUser, ruleFor, strings, tableOf, uses
 const q = (s: string): string => JSON.stringify(s);
 
 const routerName = (r: ModelResource): string => `${tableConst(r.path)}Router`;
+const csvRouterName = (r: ModelResource): string => `${tableConst(r.path)}CsvRouter`;
 
 /** One handler: `router.<method>("<path>", async (req, res) => { ...body });` */
 function handler(method: string, path: string, body: string[]): string[] {
@@ -156,34 +159,37 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   // An owned row needs a user to own it, whatever the create rule says.
   const createRule = ruleFor(r, "create") ?? (owner ? ["user"] : undefined);
   const insertValues = (v: string): string => (owner ? `{ ...${v}, ${owner}: user!.id }` : v);
+  /**
+   * What creating one row does, in a transaction `tx` (and its hook context `ctx`): the body checked, the parents'
+   * states, beforeCreate, the insert, afterCreate, the event; the lines end by returning the stored row. POST / runs
+   * it once, a CSV import once per line.
+   */
+  const createCore = (src: string): string[] => [
+    `const body = validate(create${T}Schema, ${src});`,
+    ...createParents,
+    ...(hook("beforeCreate")
+      ? [bind("beforeCreate", "(input: typeof body, ctx: HookContext) => Promise<typeof body>"), `const input = await beforeCreate(body, ctx);`]
+      : []),
+    `const [row] = await tx.insert(${table}).values(${insertValues(hook("beforeCreate") ? "input" : "body")}).returning();`,
+    ...(hook("afterCreate")
+      ? (drizzle.add("eq"),
+        [
+          bind("afterCreate", "(current: NonNullable<typeof row>, ctx: HookContext) => Promise<void>"),
+          `await afterCreate(found(row, ${q(T)}), ctx);`,
+          `// The hook may have changed the row (a server-set field it settles): answer with what is stored now.`,
+          `const [stored] = await tx.select().from(${table}).where(eq(${table}.id, found(row, ${q(T)}).id));`,
+        ])
+      : []),
+    ...(emits(model, r, "created") ? (http.add("found"), emit("created", `found(${hook("afterCreate") ? "stored" : "row"}, ${q(T)})`, "tx")) : []),
+    `return ${hook("afterCreate") ? "stored" : "row"};`,
+  ];
   if (createTx) {
     if (hook("afterCreate")) http.add("found");
     body.push(
       ...handler("post", "/", [
         ...userLine,
         ...allow(createRule, null),
-        ...transaction(
-          [
-            `const body = validate(create${T}Schema, req.body);`,
-            ...createParents,
-            ...(hook("beforeCreate")
-              ? [bind("beforeCreate", "(input: typeof body, ctx: HookContext) => Promise<typeof body>"), `const input = await beforeCreate(body, ctx);`]
-              : []),
-            `const [row] = await tx.insert(${table}).values(${insertValues(hook("beforeCreate") ? "input" : "body")}).returning();`,
-            ...(hook("afterCreate")
-              ? (drizzle.add("eq"),
-                [
-                  bind("afterCreate", "(current: NonNullable<typeof row>, ctx: HookContext) => Promise<void>"),
-                  `await afterCreate(found(row, ${q(T)}), ctx);`,
-                  `// The hook may have changed the row (a server-set field it settles): answer with what is stored now.`,
-                  `const [stored] = await tx.select().from(${table}).where(eq(${table}.id, found(row, ${q(T)}).id));`,
-                ])
-              : []),
-            ...(emits(model, r, "created") ? (http.add("found"), emit("created", `found(${hook("afterCreate") ? "stored" : "row"}, ${q(T)})`, "tx")) : []),
-            `return ${hook("afterCreate") ? "stored" : "row"};`,
-          ],
-          aggs.length ? `res.status(201).json(${show(`found(result, ${q(T)})`)});` : `res.status(201).json(result);`,
-        ),
+        ...transaction(createCore("req.body"), aggs.length ? `res.status(201).json(${show(`found(result, ${q(T)})`)});` : `res.status(201).json(result);`),
       ]),
     );
     if (aggs.length) http.add("found");
@@ -200,10 +206,15 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   }
 
   // ---- list ----
-  if (ops.has("list")) {
+  /**
+   * The lines that work out which rows a list holds (the caller, the filters in the query, the read scope) and the name
+   * of the condition they leave (empty: every row). The CSV export is the same list, so it reads them the same way;
+   * `scoped: false` leaves out the read rule's scope (an export with a rule of its own).
+   */
+  const listWhere = (scoped: boolean): { lines: string[]; where: string } => {
     drizzle.add("asc");
     const lines: string[] = [...userLine];
-    const readRule = ruleFor(r, "read");
+    const readRule = scoped ? ruleFor(r, "read") : undefined;
     let where = "";
     if (r.filters.length) {
       list.add("filterWhere");
@@ -224,6 +235,10 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         where = "visible";
       }
     }
+    return { lines, where };
+  };
+  if (ops.has("list")) {
+    const { lines, where } = listWhere(true);
     const keys = [order(table)];
     if (r.sort) {
       if (r.sort.caseInsensitive) drizzle.add("sql");
@@ -241,6 +256,83 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       lines.push(aggs.length ? `res.json(${showAll(`await ${select}`)});` : `res.json(await ${select});`);
     }
     body.push(...handler("get", "/", lines));
+  }
+
+  // ---- CSV: the list as a spreadsheet, and rows from one ----
+  const csv = r.csv;
+  const csvUsed = new Set<string>();
+  /** The second router of the file: GET /<path>.csv, mounted by app.ts beside the resource's own. */
+  const csvTop: string[] = [];
+  if (csv?.export) {
+    const exportScoped = csv.exportRule === undefined;
+    const { lines, where } = listWhere(exportScoped);
+    if (csv.exportRule) {
+      // Its own rule: checked first, before the query is read.
+      auth.add("allow").add("userOf");
+      if (!user) lines.unshift(`const user = userOf(res);`);
+      lines.splice(1, 0, `allow(user, ${strings(csv.exportRule)});`);
+    }
+    const keys = [order(table)];
+    if (r.sort) {
+      if (r.sort.caseInsensitive) drizzle.add("sql");
+      keys.unshift(r.sort.caseInsensitive ? `sql\`lower(\${${col(r.sort.field)}})\`` : `asc(${col(r.sort.field)})`);
+    }
+    const columns = csvColumnsOf(r, model);
+    csvTop.push(``, `/** The CSV columns of ${T}: the export's header and what each cell is written as. */`, `const CSV_EXPORT = [${columns.map((c) => `[${q(c.name)}, ${q(c.type)}]`).join(", ")}] as const;`);
+    lines.push(
+      `const rows = await db.select().from(${table})${where ? `.where(${where})` : ""}.orderBy(${keys.join(", ")});`,
+      `res.set({ "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": ${q(`attachment; filename="${r.path}.csv"`)} });`,
+      `res.send(formatCsv([CSV_EXPORT.map(([name]) => name), ...rows.map((row) => CSV_EXPORT.map(([name, type]) => csvCell((row as Record<string, unknown>)[name], type)))]));`,
+    );
+    csvTop.push(``, `/** GET /${r.path}.csv: the rows of the list (its filters, its read scope) as CSV, a header line first. */`, `export function ${csvRouterName(r)}(db: Db): express.Router {`, `  const router = express.Router();`, ...handler("get", "/", lines), ``, `  return router;`, `}`);
+    csvUsed.add("csvCell").add("formatCsv");
+  }
+  if (csv?.import) {
+    const importRule = csv.importRule ?? createRule;
+    const columns = csvColumnsOf(r, model).filter((c) => c.import);
+    const refParents = r.allFields.filter((f) => f.isRef).map((f) => ({ f, parent: model.resources.find((p) => p.name === f.isRef!.resource)! }));
+    const needUser = user || csv.importRule !== undefined;
+    const withHooks = hook("beforeCreate") || hook("afterCreate");
+    top.push(
+      ``,
+      `/** The columns a CSV import reads for ${T}; the header may also name a ref by its parent's title field. */`,
+      `const CSV_MAX_BYTES = 10 * 1024 * 1024;`,
+      `const CSV_IMPORT: CsvColumn[] = [${columns.map((c) => `{ name: ${q(c.name)}, type: ${q(c.type)}, required: ${c.required}${c.aliases.length ? `, aliases: ${strings(c.aliases)}` : ""} }`).join(", ")}];`,
+      `/** The columns of an export that an import leaves alone. */`,
+      `const CSV_IGNORED = ${strings(csvColumnsOf(r, model).filter((c) => !c.import).map((c) => c.name))};`,
+    );
+    csvUsed.add("atLine").add("csvRows").add("parseCsv").add("readCsv").add("type CsvColumn");
+    http.add("clientError");
+    const refLines = refParents.flatMap(({ f, parent }) => {
+      const pt = tableOf(model, parent.name);
+      const title = parent.titleFields.length === 1 ? `${pt}.${parent.titleFields[0]}` : "null";
+      csvUsed.add("resolveRef");
+      return [`if (typeof cells.${f.name} === "string") cells.${f.name} = await resolveRef(tx, { table: ${pt}, id: ${pt}.id, title: ${title}, what: ${q(singular(parent))} }, cells.${f.name}, ${q(f.name)});`];
+    });
+    const importLines = [
+      ...(needUser ? (auth.add("userOf"), [`const user = userOf(res);`]) : []),
+      ...allow(importRule, null),
+      `const rows = csvRows(parseCsv(await readCsv(req, CSV_MAX_BYTES)), CSV_IMPORT, CSV_IGNORED);`,
+      `const imported = await db.transaction(async (tx) => {`,
+      ...(withHooks ? [`  const ctx: HookContext = { db: tx };`] : []),
+      `  const create = async (input: unknown) => {`,
+      ...createCore("input").map((l) => `    ${l}`),
+      `  };`,
+      `  for (const { line, body: cells } of rows) {`,
+      `    try {`,
+      ...refLines.map((l) => `      ${l}`),
+      `      await create(cells);`,
+      `    } catch (e) {`,
+      `      throw atLine(line, e, clientError);`,
+      `    }`,
+      `  }`,
+      `  return rows.length;`,
+      `});`,
+      `res.status(201).json({ imported });`,
+    ];
+    if (withHooks) hooks.add("type HookContext");
+    // /import is one segment, so no :id route takes it.
+    body.push(...handler("post", "/import", importLines));
   }
 
   // ---- update hooks and rules shared by PUT, PATCH and counters ----
@@ -660,8 +752,23 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     ...(ops.has("update") ? [`update${T}Schema`] : []),
     ...(ops.has("update") && compareRules(r).length ? [`crossed${T}Rules`] : []),
   ];
+  // A resource with file fields checks the uploads a body names, after the schema has checked its shape (see checkFiles).
+  const checks = fileChecks(r);
+  if (checks.length) {
+    http.delete("validate");
+    http.add("validate as validateBody");
+    top.push(
+      ``,
+      `/** The uploads ${T}'s file fields may name: their types and limits, and what a refusal says. */`,
+      `const FILE_FIELDS: FileField[] = ${JSON.stringify(checks, null, 2).replace(/^/gm, "").replace(/\n/g, "\n")};`,
+      ``,
+      `/** validate(), then the check that each file a body names was uploaded and is one the field takes. */`,
+      `const validate = <S extends z.ZodType>(schema: S, input: unknown): z.output<S> => checkFiles(FILE_FIELDS, validateBody(schema, input));`,
+    );
+  }
   const sorted = (names: Set<string>): string => [...names].sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1)).join(", ");
   const out: string[] = [HEADER, `import express from "express";`];
+  if (checks.length) out.push(`import type { z } from "zod";`);
   if (drizzle.size) out.push(`import { ${sorted(drizzle)} } from "drizzle-orm";`);
   out.push(
     `import { ${schemas.join(", ")} } from "../shared/${kebab(T)}.ts";`,
@@ -670,6 +777,8 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     `import { ${sorted(http)} } from "./http.ts";`,
   );
   if (list.size) out.push(`import { ${sorted(list)} } from "./list.ts";`);
+  if (checks.length) out.push(`import { checkFiles, type FileField } from "./files.ts";`);
+  if (csvUsed.size) out.push(`import { ${[...csvUsed].sort((a, b) => (a.replace("type ", "").toLowerCase() < b.replace("type ", "").toLowerCase() ? -1 : 1)).join(", ")} } from "./csv.ts";`);
   if (auth.size) out.push(`import { ${sorted(auth)} } from "./auth.ts";`);
   if (custom) out.push(`import * as custom from "./${kebab(T)}.custom.ts";`);
   if (hooks.size) out.push(`import { ${sorted(hooks)} } from "./hooks.ts";`);
@@ -685,6 +794,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     ``,
     `  return router;`,
     `}`,
+    ...csvTop,
   );
   return `${out.join("\n")}\n`;
 }
@@ -698,15 +808,19 @@ const article = (word: string): string => (/^[aeiou]/i.test(word) ? "an" : "a");
  */
 export function renderApp(model: ApiModel, options: { ui?: boolean } = {}): string {
   const ui = options.ui === true;
+  /** Who may upload, when the app has auth and an uploader needs to be someone (see uploadRule). */
+  const rule = usesFiles(model) ? uploadRule(model) : undefined;
+  const uploads = rule !== undefined;
   return `${[
     HEADER,
     `import express from "express";`,
     `import type { Db } from "../db/client.ts";`,
     `import { DB_MESSAGES } from "../db/messages.ts";`,
     `import { errorHandler, notFound, registerDbMessages } from "./http.ts";`,
-    ...model.resources.map((r) => `import { ${routerName(r)} } from "./${kebab(r.name)}-router.ts";`),
+    ...model.resources.map((r) => `import { ${routerName(r)}${r.csv?.export ? `, ${csvRouterName(r)}` : ""} } from "./${kebab(r.name)}-router.ts";`),
+    ...(usesFiles(model) ? [`import { filesRouter } from "./files.ts";`] : []),
     ...(ui ? [`import { web } from "./web.ts";`] : []),
-    ...(model.auth ? [`import { authenticate${model.auth.custom ? "" : ", headerUser"} } from "./auth.ts";`] : []),
+    ...(model.auth ? [`import { ${uploads ? "allow, " : ""}authenticate${model.auth.custom ? "" : ", headerUser"}${uploads ? ", userOf" : ""} } from "./auth.ts";`] : []),
     ...(model.auth?.custom ? [`import { identify } from "./auth.custom.ts";`] : []),
     ``,
     `export function createApp(db: Db): express.Express {`,
@@ -717,7 +831,13 @@ export function renderApp(model: ApiModel, options: { ui?: boolean } = {}): stri
       ? [model.auth.custom ? `  app.use(authenticate(identify));` : `  app.use(authenticate((req) => headerUser(req, ${JSON.stringify(model.auth.roles)})));`]
       : []),
     ...(ui ? [`  app.get("/", (_req, res) => {`, `    res.redirect("/ui/");`, `  });`] : []),
-    ...model.resources.map((r) => `  app.use(${q(`/${r.path}`)}, ${routerName(r)}(db));`),
+    ...(usesFiles(model)
+      ? [`  app.use("/files", filesRouter({ accept: ${strings(appAccept(model))}, maxBytes: ${appMaxBytes(model)}${uploads ? `, check: (res) => allow(userOf(res), ${strings(rule)})` : ""} }));`]
+      : []),
+    ...model.resources.flatMap((r) => [
+      ...(r.csv?.export ? [`  app.use(${q(`/${r.path}.csv`)}, ${csvRouterName(r)}(db));`] : []),
+      `  app.use(${q(`/${r.path}`)}, ${routerName(r)}(db));`,
+    ]),
     ...(ui ? [`  app.use("/ui", web());`] : []),
     `  app.use(notFound);`,
     `  app.use(errorHandler);`,

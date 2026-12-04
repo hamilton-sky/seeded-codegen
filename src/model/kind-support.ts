@@ -6,7 +6,7 @@ import type { ModelField, ModelResource } from "./api-model";
 import * as msg from "./messages";
 import type { Bound } from "./messages";
 
-export type KindId = "string" | "number" | "integer" | "boolean" | "date" | "email" | "enum" | "datetime" | "text" | "money" | "url" | "phone" | "percent" | "tags";
+export type KindId = "string" | "number" | "integer" | "boolean" | "date" | "email" | "enum" | "datetime" | "text" | "money" | "url" | "phone" | "percent" | "tags" | "file" | "image";
 
 /** One step of a Python check function: the condition that refuses the value, and the message it is refused with. */
 export type PyStep = { when: string; message: string; /** A Python expression for a message that is worked out (a walrus name), instead of `message`. */ messageExpr?: string };

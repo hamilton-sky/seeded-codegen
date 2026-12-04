@@ -7,6 +7,7 @@ import type { ApiModel, ModelResource, ModelField } from "../../model/api-model"
 import { INT_MAX, INT_MIN } from "../../shared/constants";
 import { compareRules, PY_BREAKS } from "../../model/compare";
 import { kindOf, msg } from "../../model/field-kinds";
+import { fileFieldsOf } from "../../model/files";
 import { PY_BACKEND_DOCSTRING } from "../../shared/headers";
 import { attrName, columnName, pyNum, pyStr } from "./names";
 
@@ -192,6 +193,7 @@ export function renderPydantic(r: ModelResource, _model: ApiModel): string {
     ``,
     `import pydantic`,
     ``,
+    ...(fileFieldsOf(r).length ? [`from server import files`] : []),
     `from server import http as rules`,
     ...(kinds ? [`from server import kinds`] : []),
     ``,

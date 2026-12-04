@@ -101,7 +101,7 @@ function messages(rel: string): { readings: string[]; line: number }[] {
   return out;
 }
 
-const VALIDATOR_FILES = ["http/spec.ts", "http/business.ts", "http/validate-fields.ts", "http/validate-kinds.ts", "http/validate-hooks.ts", "http/validate-checks.ts", "http/ui-options.ts", "web/render.ts"];
+const VALIDATOR_FILES = ["http/spec.ts", "http/business.ts", "http/validate-fields.ts", "http/validate-kinds.ts", "http/validate-hooks.ts", "http/validate-checks.ts", "http/ui-options.ts", "web/render.ts", "http/validate-files.ts"];
 
 test("every message a validator pushes is classified: no spec_invalid", () => {
   const unclassified: string[] = [];

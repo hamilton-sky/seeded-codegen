@@ -35,7 +35,7 @@ export function required(f: Named & Pick<ModelField, "values" | "type">): string
   const noun = lower(fieldLabel(f));
   if (f.type === "boolean") return `Choose yes or no for ${noun}`;
   if (f.type === "tags") return `Add at least one tag to ${noun}`;
-  const verb = f.isRef || f.values ? "Choose" : "Enter";
+  const verb = f.isRef || f.values || f.type === "file" || f.type === "image" ? "Choose" : "Enter";
   return `${verb} ${article(noun)} ${noun}`;
 }
 

@@ -12,6 +12,8 @@ import { dateKind } from "./kinds/date";
 import { datetimeKind } from "./kinds/datetime";
 import { emailKind } from "./kinds/email";
 import { enumKind } from "./kinds/enum";
+import { fileKind } from "./kinds/file";
+import { imageKind } from "./kinds/image";
 import { integerKind } from "./kinds/integer";
 import { moneyKind } from "./kinds/money";
 import { numberKind } from "./kinds/number";
@@ -37,6 +39,8 @@ export const KINDS: Record<KindId, FieldKind> = {
   phone: phoneKind,
   percent: percentKind,
   tags: tagsKind,
+  file: fileKind,
+  image: imageKind,
 };
 
 /** The kind of a field: `values` makes it an enum, `format` a date or an email, else its type. */

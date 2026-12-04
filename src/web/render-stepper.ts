@@ -12,6 +12,7 @@ import { repoAsset } from "../shared/assets";
 import { kebab } from "../shared/naming";
 import { editMethod, fieldLabel, kind, label, titleOf } from "./render-pages";
 import type { SampleValue } from "../model/field-kinds";
+import { isFileField } from "../model/files";
 import { scaleOf } from "../model/formats";
 import { sampleBody, sampleValue } from "./samples";
 
@@ -285,13 +286,16 @@ export function renderSmokeWorkflow(model: ApiModel, name: string): string {
     return has(parent, "list") && title.length ? title.join(" \u00b7 ") : idRef(parent);
   };
   const pick = (values: Record<string, Value>, fields: ModelField[]): Record<string, Value> =>
-    Object.fromEntries(fields.filter((f) => f.name in values).map((f) => [f.name, values[f.name]!]));
+    Object.fromEntries(fields.filter((f) => f.name in values && !isFileField(f)).map((f) => [f.name, values[f.name]!]));
+  /** What a page shows of a row's values: a file or image is a thumbnail or a link, not text a step can compare. */
+  const shown = (r: ModelResource, values: Record<string, Value>): Record<string, Value> => pick(values, r.allFields);
 
   for (const r of model.resources) {
     const one = singular(r);
     const sample = sampleBody(r, model, 1);
     const values: Record<string, Value> = {};
-    for (const f of r.allFields) values[f.name] = f.isRef ? refValue(parentOf(f, model)) : sample.body[f.name]!;
+    // A file field is given the name of the file the UI attaches (the stepper site picks real bytes by its extension).
+    for (const f of r.allFields) values[f.name] = f.isRef ? refValue(parentOf(f, model)) : isFileField(f) ? sample.files![f.name]!.name : sample.body[f.name]!;
     rows.set(r.path, values);
     act("create", `Create a ${one}`, { resource: r.path, values: uiValues(r, values), store_id_as: idKey(r) });
     if (has(r, "list")) {
@@ -300,7 +304,7 @@ export function renderSmokeWorkflow(model: ApiModel, name: string): string {
     }
     if (has(r, "get")) {
       act("open_detail", `Open the new ${one}'s page`, { resource: r.path, id: idRef(r) });
-      act("assert_detail", `The ${one}'s page shows its values`, { resource: r.path, values: uiValues(r, values) });
+      act("assert_detail", `The ${one}'s page shows its values`, { resource: r.path, values: uiValues(r, shown(r, values)) });
       const change = hasEdit(r) ? editValue(r, values) : null;
       if (change) {
         const [f, v] = change;

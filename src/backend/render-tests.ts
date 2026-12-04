@@ -6,7 +6,9 @@ import { kindOf, REJECTION_FAMILIES, rejectionTs } from "../model/field-kinds";
 import { compareRules } from "../model/compare";
 import { counterBounds, holdsTwo, type Literal, stepRange, violation } from "../model/sampling";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
+import { usesFiles } from "../model/files";
 import { tableConst, tableSqlName } from "./names";
+import { filesHelpers, filesTests } from "./render-tests-files";
 import { hookAwareTs, hookHelpersTs } from "./hook-tests";
 import { declaresCustom } from "./render-custom";
 import { bodyWith, extraTables, givenRef, heldState, heldStates, jobTests, moveLines, rulesHelpers, rulesImports, rulesTests } from "./render-tests-rules";
@@ -426,6 +428,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `import * as schema from "../src/db/schema.ts";`,
     `import { createApp } from "../src/server/app.ts";`,
     ...rulesImports(model),
+    ...(usesFiles(model) ? [`import { mkdtempSync, rmSync } from "node:fs";`, `import { tmpdir } from "node:os";`, `import { join } from "node:path";`] : []),
     ``,
     `type Row = { id: string } & Record<string, unknown>;`,
     ``,
@@ -437,6 +440,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `/** Per parent resource, the one row this test's children refer to (see shared<Name>()). */`,
     `const parents = new Map<string, Row>();`,
     ``,
+    ...(usesFiles(model) ? [`const filesDir = mkdtempSync(join(tmpdir(), "app-test-files-"));`, `process.env.FILES_DIR = filesDir;`, ``] : []),
     `before(async () => {`,
     `  db = await openDb();`,
     `  server = createApp(db).listen(0, "127.0.0.1");`,
@@ -445,6 +449,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `});`,
     ``,
     `after(async () => {`,
+    ...(usesFiles(model) ? [`  rmSync(filesDir, { recursive: true, force: true });`] : []),
     `  server.close();`,
     `  await db.$client.close();`,
     `});`,
@@ -496,6 +501,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     ...(hooked ? hookHelpersTs(resourceLines.tolerant) : []),
     ...model.resources.flatMap((r) => helpers(r, model)),
     ...rulesHelpers(model),
+    ...filesHelpers(model),
     ``,
     ...rootTests(options.ui === true),
     ``,
@@ -518,6 +524,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `});`,
     ...resourceLines.lines,
     ...jobTests(model),
+    ...filesTests(model),
   ];
   return `${out.join("\n")}\n`;
 }

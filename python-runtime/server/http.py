@@ -43,6 +43,10 @@ BODY_LIMIT = 102400
 #: The key under the request's state where the parsed body is kept; absent when there was no JSON body.
 BODY_KEY = "json_body"
 
+#: The key where a ``text/csv`` body's bytes are kept (a CSV import), and the most such a body may hold: 10 MiB.
+CSV_KEY = "csv_body"
+CSV_LIMIT = 10 * 1024 * 1024
+
 #: The largest integer a JavaScript number holds exactly (Number.MAX_SAFE_INTEGER).
 MAX_SAFE_INTEGER = 9007199254740991
 
@@ -160,7 +164,11 @@ def request_body(request: Request) -> dict[str, object]:
 
 def validate[M: BaseModel](model: type[M], request: Request) -> M:
     """Checks the request body with a generated model; the first failing rule's message becomes a 400."""
-    body = request_body(request)
+    return check_body(model, request_body(request))
+
+
+def check_body[M: BaseModel](model: type[M], body: dict[str, object]) -> M:
+    """Checks a body (the request's, or one line of a CSV import) with a generated model; the first failing rule's message becomes a 400."""
     try:
         return model.model_validate(body)
     except ValidationError as e:
@@ -321,10 +329,10 @@ def _decompress(raw: bytes, encoding: str) -> bytes:
     return data
 
 
-async def _read(scope: Scope, receive: Receive) -> bytes:
-    """The raw body, at most BODY_LIMIT bytes: a declared or actual length above it is a 413."""
+async def _read(scope: Scope, receive: Receive, limit: int = BODY_LIMIT) -> bytes:
+    """The raw body, at most ``limit`` bytes (BODY_LIMIT unless given): a declared or actual length above it is a 413."""
     length = _header(scope, b"content-length")
-    if length is not None and length.strip().isdigit() and int(length) > BODY_LIMIT:
+    if length is not None and length.strip().isdigit() and int(length) > limit:
         raise HttpError(413, "the body is too large")
     chunks: list[bytes] = []
     size = 0
@@ -334,7 +342,7 @@ async def _read(scope: Scope, receive: Receive) -> bytes:
             break
         chunk = bytes(message.get("body", b""))
         size += len(chunk)
-        if size > BODY_LIMIT:
+        if size > limit:
             raise HttpError(413, "the body is too large")
         chunks.append(chunk)
         if not message.get("more_body", False):
@@ -392,7 +400,22 @@ class BodyReader:
                 await response(scope, receive, send)
                 return
             scope.setdefault("state", {})[BODY_KEY] = value
+        elif (_header(scope, b"content-type") or "").partition(";")[0].strip().lower() == "text/csv":
+            try:
+                scope.setdefault("state", {})[CSV_KEY] = await _read(scope, receive, CSV_LIMIT)
+            except HttpError as e:
+                await JSONResponse(e.body(), status_code=e.status)(scope, receive, send)
+                return
         await self.app(scope, receive, send)
+
+
+def request_csv(request: Request) -> bytes:
+    """The bytes of a ``text/csv`` request body; a request of another type is a 400."""
+    state: dict[str, object] = request.scope.get("state", {})
+    body = state.get(CSV_KEY)
+    if not isinstance(body, bytes):
+        raise HttpError(400, "Send the file as text/csv")
+    return body
 
 
 # ---------- Errors -> JSON ----------
@@ -483,3 +506,15 @@ def install(app: FastAPI, metadata: MetaData) -> None:
     app.add_exception_handler(RequestValidationError, bad_request)
     app.add_exception_handler(IntegrityError, integrity)
     app.add_exception_handler(Exception, internal)
+
+
+def client_error(exc: Exception, metadata: MetaData) -> tuple[str, str | None] | None:
+    """
+    What the caller is told about an error they caused, as ``(message, field)``: an HttpError's, or a constraint the
+    request broke (see ``install``); None for anything else (a bug, which stays a 500). A CSV import uses it to say which
+    line broke a rule.
+    """
+    if isinstance(exc, HttpError):
+        return exc.message, exc.field
+    answer = _integrity(exc, metadata) if isinstance(exc, IntegrityError) else None
+    return None if answer is None else (answer[1], answer[2])

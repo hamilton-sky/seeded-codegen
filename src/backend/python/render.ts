@@ -19,6 +19,7 @@ import { renderUi } from "../../web/render";
 import { declaresCustom } from "../render-custom";
 import { capabilityErrors } from "../target";
 import { TYPESCRIPT_TARGET } from "../typescript-target";
+import { usesFiles } from "../../model/files";
 import { moduleName, tableVar } from "./names";
 import { renderApp, renderRouter } from "./render-fastapi";
 import { HEADER, renderPydantic } from "./render-pydantic";
@@ -41,7 +42,7 @@ export const PYTHON_FEATURES: ReadonlySet<string> = new Set(["aggregates", "comp
 export const PYTHON_CAPABILITIES: { id: string; label: string; supports: ReadonlySet<SpecFeature> } = {
   id: "python",
   label: "Python",
-  supports: new Set<SpecFeature>([...(PYTHON_FEATURES as ReadonlySet<SpecFeature>), "hooks", "actions", "ui"]),
+  supports: new Set<SpecFeature>([...(PYTHON_FEATURES as ReadonlySet<SpecFeature>), "hooks", "actions", "files", "csv", "ui"]),
 };
 
 /** The spec features a model uses that the Python backend does not render, sorted. */
@@ -305,6 +306,9 @@ export function renderPythonBackend(model: ApiModel, options: PythonRenderOption
     if (files.has("server/kinds.py")) throw new Error("python-runtime/optional/kinds.py would overwrite the generated server/kinds.py");
     files.set("server/kinds.py", readFileSync(join(RUNTIME_DIR, "optional", "kinds.py"), "utf8"));
   }
+  // Attachments and CSV, each runtime file only when a field or a resource uses it.
+  if (usesFiles(model)) files.set("server/files.py", readFileSync(join(RUNTIME_DIR, "optional", "files.py"), "utf8"));
+  if (model.resources.some((r) => r.csv !== undefined)) files.set("server/csvio.py", readFileSync(join(RUNTIME_DIR, "optional", "csvio.py"), "utf8"));
   if (web !== undefined) {
     // The host's files replace package.json and pyproject.toml; neither they nor renderUi's write over any other.
     for (const [path, text] of PYTHON_WEB_HOST.compose(model, { name: ui!, files: web, packages: uiPackages(options.uiOptions) })) {

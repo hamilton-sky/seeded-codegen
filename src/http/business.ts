@@ -380,7 +380,7 @@ export function businessFeatures(spec: ApiSpec): string[] {
 
 // ---------- the checks ----------
 
-function ruleErrors(at: string, rule: unknown, roles: string[], hasOwner: boolean, ownerAllowed: boolean): string[] {
+export function ruleErrors(at: string, rule: unknown, roles: string[], hasOwner: boolean, ownerAllowed: boolean): string[] {
   const words = list(rule);
   if (!words || words.length === 0) return [`${at} must be a non-empty array of "anyone", "user", "owner" or role names.`];
   const errors: string[] = [];

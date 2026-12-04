@@ -151,13 +151,15 @@ export function genFieldTypes(): string {
     [code(`{ "type": "phone" }`), "a phone number (7 to 20 characters)", code(messages.phone(L)), control({ name: "phone", type: "phone", required: true })],
     [code(`{ "type": "percent" }`), "a number from 0 to 100 with at most 2 decimals", `${code(messages.wrongType({ ...L, type: "percent" as const }))}; ${code(messages.percentDecimals(L))}`, control({ name: "discount", type: "percent", required: true })],
     [code(`{ "type": "tags" }`), "a list of short words (1 to 40 characters each, at most 20, lower case, once each); with \`values\` a list of choices", `${code(messages.wrongType({ ...L, type: "tags" as const }))}; ${code(messages.maxItems(L, 20))}`, control({ name: "labels", type: "tags", required: true })],
+    [code(`{ "type": "file", "accept": ["application/pdf"] }`), "a receipt, a scan, a contract (book attachments)", `${code("Choose a <label>")} when blank; ${code("<Label> must be a file that was uploaded first")}; the type and size checks`, "file input; a download link"],
+    [code(`{ "type": "image" }`), "a photo or a picture (book attachments)", `as a file, pictures only`, "file input; a thumbnail"],
   ];
   const long = LONG_TEXT_NAMES.map(code).join(", ");
   return `# Field types
 
 ## What it is
 
-A field has one type, and a string may carry a \`format\` or a list of \`values\`. The type decides the API check, the form control and the column. The types are \`string\`, \`number\`, \`integer\`, \`boolean\`, and \`datetime\`, \`text\`, \`money\`, \`url\`, \`phone\`, \`percent\` and \`tags\` (the table below). A time of day without a date or a file upload is not in the spec; keep it as a \`string\` or a hook (\`book hooks\`).
+A field has one type, and a string may carry a \`format\` or a list of \`values\`. The type decides the API check, the form control and the column. The types are \`string\`, \`number\`, \`integer\`, \`boolean\`, \`datetime\`, \`text\`, \`money\`, \`url\`, \`phone\`, \`percent\`, \`tags\`, and the \`file\` and \`image\` of \`attachments\` (the table below). A time of day without a date is not in the spec; keep it as a \`string\` or a hook (\`book hooks\`).
 
 ## When to use
 
@@ -292,6 +294,8 @@ const FAMILY: { see: string; title: string }[] = [
   { see: "computed", title: "Computed fields and aggregates" },
   { see: "permissions", title: "Auth and permissions" },
   { see: "jobs-webhooks", title: "Jobs and webhooks" },
+  { see: "attachments", title: "Attachments" },
+  { see: "csv", title: "CSV export and import" },
   { see: "hooks", title: "Hooks and actions" },
   { see: "copy", title: "Copy" },
   { see: "checks", title: "Checks" },

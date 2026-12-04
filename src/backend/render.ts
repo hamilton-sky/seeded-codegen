@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { ApiModel } from "../model/api-model";
 import { usesRuntimeKinds } from "../model/field-kinds";
 import { repoAsset } from "../shared/assets";
+import { usesFiles } from "../model/files";
 import { kebab } from "./names";
 import { renderDbMessages, renderDrizzle, renderSchemaIndex } from "./render-drizzle";
 import { renderApp, renderRouter } from "./render-express";
@@ -95,6 +96,8 @@ export function renderBackend(model: ApiModel): Map<string, string> {
     optional("kinds.ts", "src/shared/kinds.ts");
     optional("column-types.ts", "src/db/column-types.ts");
   }
+  if (usesFiles(model)) optional("files.ts", "src/server/files.ts");
+  if (model.resources.some((r) => r.csv !== undefined)) optional("csv.ts", "src/server/csv.ts");
   if (webhooks) {
     optional("events.ts", "src/server/events.ts");
     optional("webhook-outbox-schema.ts", "src/db/webhook-outbox-schema.ts");

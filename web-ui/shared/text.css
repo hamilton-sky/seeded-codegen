@@ -199,3 +199,74 @@ dialog {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+/* Attachments (a file or image field): the native file input with its label, the current file and its error, the same
+   in every kit. Colours come from the kit's own variables with a fallback, so a kit that names them differently
+   still reads. */
+.ui-file {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.ui-file-label {
+  font-weight: 500;
+}
+
+.ui-file-input {
+  max-width: 100%;
+  min-width: 0;
+  font: inherit;
+}
+
+.ui-file-current {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.ui-file-note {
+  font-size: 0.875em;
+  opacity: 0.75;
+}
+
+.ui-file-error {
+  margin: 0;
+  color: var(--ui-danger, #b42318);
+  font-size: 0.875em;
+}
+
+.ui-file-clear {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-accent, currentColor);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ui-file-thumb {
+  display: inline-block;
+  line-height: 0;
+}
+
+.ui-file-img {
+  display: block;
+  max-width: 16rem;
+  max-height: 16rem;
+  border-radius: 0.375rem;
+  object-fit: contain;
+}
+
+.ui-file-img-small {
+  max-width: 3rem;
+  max-height: 3rem;
+}
+
+.ui-file-link {
+  color: var(--ui-accent, inherit);
+}

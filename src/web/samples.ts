@@ -6,12 +6,22 @@
 // The screenshots read it; ticket 04's smoke workflow reuses sampleBody.
 import type { ApiModel, ModelResource, ModelField, ModelTransition } from "../model/api-model";
 import { kindOf, type SampleValue } from "../model/field-kinds";
+import { isFileField, SAMPLE_FILES, sampleTypeOf } from "../model/files";
 import { decimalOf, minorOf } from "../model/formats";
 import { scaleFor } from "../model/kinds/money";
 import { editMethod } from "./render-pages";
 
 export type UiPage = { resource: string; page: "list" | "new" | "new-invalid" | "detail" | "edit" | "delete"; url: string };
-export type Sample = { resource: string; body: Record<string, SampleValue>; refs: Record<string, string>; moves?: Move[] };
+export type Sample = {
+  resource: string;
+  body: Record<string, SampleValue>;
+  refs: Record<string, string>;
+  moves?: Move[];
+  /** The file and image fields: whoever creates the row uploads each file (POST /files) and puts its id in `body` first. */
+  files?: Record<string, SampleFile>;
+};
+/** A small valid file to upload for a file field: its name, type and bytes (base64). */
+export type SampleFile = { name: string; type: string; base64: string };
 /** Before a sample is created: POST /<resource>/<the parent sample's id>/<transition>, in order. */
 export type Move = { resource: string; transition: string };
 export type UiPages = { pages: UiPage[]; samples: Sample[]; longSamples: Sample[] };
@@ -145,11 +155,17 @@ function longValue(f: ModelField, n: number, r: ModelResource): SampleValue | un
 export function sampleBody(r: ModelResource, model: ApiModel, n = 1, profile: SampleProfile = "default"): Sample {
   const body: Sample["body"] = {};
   const refs: Sample["refs"] = {};
+  const files: NonNullable<Sample["files"]> = {};
   for (const f of r.allFields) {
     if (f.isRef) refs[f.name] = model.resources.find((p) => p.name === f.isRef!.resource)!.path;
-    else body[f.name] = sampleValue(f, n, r, profile);
+    else if (isFileField(f)) {
+      const type = sampleTypeOf(f);
+      const sample = SAMPLE_FILES[type];
+      // A type with no sample (a family like text/*, or an unusual one) takes a line of text sent as that type.
+      files[f.name] = { name: `${f.name}-${n}.${sample?.ext ?? "txt"}`, type: sample ? type : "text/plain", base64: sample?.base64 ?? SAMPLE_FILES["text/plain"]!.base64 };
+    } else body[f.name] = sampleValue(f, n, r, profile);
   }
-  return { resource: r.path, body, refs };
+  return { resource: r.path, body, refs, ...(Object.keys(files).length ? { files } : {}) };
 }
 
 /** The shortest list of transitions (any: the app runs their guards and effects) from `from` to one of `to`. */

@@ -94,6 +94,16 @@ export const ISSUES: readonly IssueDef[] = [
   { code: "counter_not_integer", re: /: counter ".*" needs an integer field;/, see: "limits", fix: "make the counter's field an integer" },
   { code: "counter_duplicate", re: /: counter action ".*" is declared twice\./, see: "limits", fix: "rename one counter action" },
 
+  // ---- attachments and CSV (attachments, csv)
+  { code: "file_option_not_file", re: /: \w+ only applies to file and image fields\./, see: "attachments", fix: "make the field a file or image, or drop the key" },
+  { code: "file_key_not_allowed", re: /does not apply to a \w+ field; it holds the id of an upload\./, see: "attachments", fix: "drop the key: a file field has accept and maxBytes only" },
+  { code: "file_accept_shape", re: /: accept (must be a list|lists )|: accept\[\d+\]|: an image field takes only image types/, see: "attachments", fix: 'a list of content types like ["application/pdf", "image/*"]; an image takes image types only' },
+  { code: "file_max_bytes", re: /: maxBytes must be a whole number of bytes/, see: "attachments", fix: "a whole number from 1 to 104857600" },
+  { code: "file_not_filterable", re: /is a \w+ field; a file is not found by its id\.|cannot be sorted by the .* file field\.|a compare rule cannot use a file field\./, see: "attachments", fix: "leave file fields out of filters, sort and compare" },
+  { code: "files_path_reserved", re: /the path "files" is the app's upload route/, see: "attachments", fix: "choose another path for the resource" },
+  { code: "csv_shape", re: /: csv (has the key|turns nothing on|must be an object like)|: csv\.\w+ must be true or false/, see: "csv", fix: "csv is { export?, import?, exportRule?, importRule? } with export or import true" },
+  { code: "csv_needs_operation", re: /: csv\.(export needs the "list"|import needs the "create") operation/, see: "csv", fix: "add list (for export) or create (for import) to operations" },
+  { code: "csv_rule", re: /: csv\.(exportRule|importRule|\w+ (is for|needs))/, see: "csv", fix: "a rule is a list of roles, \"user\" or \"owner\"; it needs auth and export or import on" },
   // ---- fields (fields, limits)
   { code: "field_id_declared", re: /\.id is generated; remove it from fields\./, see: "fields", fix: "remove id from fields; every row has one" },
   { code: "field_duplicate", re: /^[A-Z]\w*\.\w+ is declared twice\./, see: "fields", fix: "declare each field once" },
