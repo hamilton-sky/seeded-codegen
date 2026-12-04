@@ -2,19 +2,25 @@
 // linked, server-set columns are split out) and parents ordered before children. The v1 and v2 generators aside,
 // every renderer imports it from here.
 import { type Formula, parseFormula } from "../http/business";
+import { type Join, joinOf, type ListFilter, listFilters, searchFieldsOf, sortableOf } from "./lists";
 import type { Aggregate, ApiSpec, Auth, Field, Guard, Job, Ref, Resource, Transition, Webhook } from "../http/spec";
 
 /**
  * `server` marks a column no client writes (house stack): "readOnly" (a readOnly field), "state" (a stateMachine's
  * field), "owner" (set from the caller) or "computed" (worked out by the database from `formula`).
  */
-export type ModelField = Field & { required: boolean; isRef?: Ref; server?: "readOnly" | "state" | "owner" | "computed"; formula?: Formula };
+export type ModelField = Field & { required: boolean; isRef?: Ref; server?: "readOnly" | "state" | "owner" | "computed" | "number"; formula?: Formula };
 /** A guard or aggregate's children: the child resource and its ref field to this resource. */
 export type ChildLink = { child: string; field: string };
 export type ModelTransition = Omit<Transition, "guards"> & { guards: (Guard & ChildLink)[] };
 export type ModelStateMachine = { field: string; initial: string; states: string[]; editable: boolean; transitions: ModelTransition[] };
 /** An aggregate with its child resource (`child`) and the child's ref field to this resource (`ref`). */
-export type ModelAggregate = Aggregate & { child: string; ref: string };
+export type ModelAggregate = Aggregate & {
+  child: string;
+  ref: string;
+  /** The currency of a money field's sum, minimum, maximum or average: the answer is money, a decimal string at its scale. */
+  currency?: string;
+};
 export type ModelResource = Resource & {
   /** The fields a client sends: the spec's fields (but server-set ones) and the ref fields. */
   allFields: ModelField[];
@@ -28,6 +34,14 @@ export type ModelResource = Resource & {
   titleFields: string[];
   /** Whether `titleFields` came from the spec (false: the generator guessed, which the lint warns about). */
   titleDeclared: boolean;
+  /** Every list filter with its match and the query parameters it reads (`filters` holds the spec's entries as written). */
+  filterSpecs: ListFilter[];
+  /** The fields `?q=` searches: the spec's `search.fields`, else the title fields that are text; empty: no search. */
+  searchFields: string[];
+  /** The fields `?sort=` accepts. */
+  sortFields: string[];
+  /** The many-to-many links, each with its join table (the spec's `links`, worked out). */
+  joins: Join[];
 };
 
 /** The names a record is most often called by, in the order they are preferred as its title. */
@@ -50,9 +64,9 @@ export function titleFieldsOf(r: Resource): { fields: string[]; declared: boolea
   const first = named ?? text[0];
   return { fields: first ? [first.name] : [], declared: false };
 }
-/** Whether the resource declares any hook, action or transition effect (and so has a custom file its router imports). */
-export const declaresCustom = (r: ModelResource): boolean =>
-  (r.hooks?.length ?? 0) > 0 || (r.actions?.length ?? 0) > 0 || (r.sm?.transitions.some((t) => t.effect) ?? false);
+// Kept in its own module so a field kind can import it without a cycle through this one (this module imports lists.ts,
+// which reads the kinds).
+export { declaresCustom } from "./declares";
 
 export type ApiModel = { resources: ModelResource[]; auth?: Auth; jobs: Job[]; webhooks: Webhook[] };
 
@@ -73,7 +87,7 @@ export function buildApiModel(spec: ApiSpec): ApiModel {
   spec.resources.forEach(visit);
   const resources: ModelResource[] = ordered.map((r) => {
     const stateField = r.stateMachine?.field;
-    const serverOf = (f: Field): ModelField["server"] => (f.name === stateField ? "state" : f.readOnly ? "readOnly" : undefined);
+    const serverOf = (f: Field): ModelField["server"] => (f.name === stateField ? "state" : f.name === r.number?.field ? "number" : f.readOnly ? "readOnly" : undefined);
     const sm = r.stateMachine;
     const smField = sm ? r.fields.find((f) => f.name === sm.field) : undefined;
     return {
@@ -85,7 +99,7 @@ export function buildApiModel(spec: ApiSpec): ApiModel {
       serverFields: [
         ...r.fields.filter((f) => serverOf(f)).map((f) => ({ ...f, required: false, server: serverOf(f) })),
         ...(r.owner ? [{ name: r.owner, type: "string" as const, required: false, server: "owner" as const }] : []),
-        ...(r.computed ?? []).map((c) => ({ name: c.name, type: c.type, optional: true, required: false, server: "computed" as const, formula: parseFormula(c.formula) as Formula })),
+        ...(r.computed ?? []).map((c) => ({ name: c.name, type: c.type, ...(c.type === "money" ? { currency: c.currency ?? "EUR" } : {}), optional: true, required: false, server: "computed" as const, formula: parseFormula(c.formula) as Formula })),
       ],
       children: [],
       sm:
@@ -101,11 +115,23 @@ export function buildApiModel(spec: ApiSpec): ApiModel {
               })),
             }
           : undefined,
-      aggs: (r.aggregates ?? []).map((a) => ({ ...a, child: a.children, ref: refField(byName, a.children, r.name) })),
+      aggs: (r.aggregates ?? []).map((a) => {
+        const of = byName.get(a.children)?.fields.find((f) => f.name === a.field);
+        return { ...a, child: a.children, ref: refField(byName, a.children, r.name), ...(of?.type === "money" ? { currency: of.currency ?? "EUR" } : {}) };
+      }),
       titleFields: titleFieldsOf(r).fields,
       titleDeclared: titleFieldsOf(r).declared,
+      filterSpecs: [],
+      searchFields: [],
+      sortFields: sortableOf(r),
+      joins: (r.links ?? []).map((l) => joinOf(r, byName.get(l.resource)!, l.field, l.label)),
     };
   });
+  for (const r of resources) {
+    const columns = [...r.allFields, ...r.serverFields];
+    r.filterSpecs = listFilters(r, [...columns, ...r.refs.map((x) => ({ name: x.field, type: "string" as const })), ...r.joins.map((j) => ({ name: j.field, type: "string" as const }))]);
+    r.searchFields = r.operations.includes("list") ? searchFieldsOf(r, r.titleFields) : [];
+  }
   for (const r of resources)
     for (const ref of r.refs) resources.find((p) => p.name === ref.resource)!.children.push({ child: r.name, ref });
   return { resources, auth: spec.auth, jobs: spec.jobs ?? [], webhooks: spec.webhooks ?? [] };

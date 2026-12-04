@@ -269,13 +269,18 @@ test("the spec schema is API_SPEC_JSON_SCHEMA whose resources also allow hooks a
   const rules = require(join(repo, "dist", "http", "business.js")).BUSINESS_JSON_SCHEMA;
   assert.deepEqual(item.properties.stateMachine, rules.resource.stateMachine, "the copy allows the business rules");
   assert.deepEqual(schema.properties.webhooks, rules.top.webhooks);
-  const { values: _v, readOnly: _ro, label: _lb, tones: _tn, exclusiveMin: _xn, exclusiveMax: _xx, minLength: _ml, maxLength: _xl, ...fieldRest } = field.properties;
-  const { title: _tt, hooks: _h, hookSets: _hs, actions: _a, compare: _cmp, stateMachine: _sm, computed: _c, aggregates: _ag, owner: _o, permissions: _p, ...rest } = item.properties;
+  const { values: _v, readOnly: _ro, label: _lb, tones: _tn, exclusiveMin: _xn, exclusiveMax: _xx, minLength: _ml, maxLength: _xl, currency: _cur, minItems: _mi, maxItems: _xi, accept: _ac, maxBytes: _mb, ignoreCase: _ic, user: _us, ...fieldRest } = field.properties;
+  const { title: _tt, hooks: _h, hookSets: _hs, actions: _a, compare: _cmp, stateMachine: _sm, computed: _c, aggregates: _ag, owner: _o, permissions: _p, csv: _csv, ui: _ui, sortable: _so, search: _se, links: _li, filters: houseFilters, unique: _uq, noOverlap: _no, number: _nm, archive: _ar, capacity: _cp, monotonic: _mo, ...rest } = item.properties;
+  assert.deepEqual(Object.keys(item.properties.ui.properties).sort(), ["childTabs", "detail", "view"], "the copy allows a resource's ui");
+  // The list keys the house schema adds: sortable, search, links, and filters that may also be { field, match }.
+  assert.deepEqual(houseFilters.items.oneOf[0], { type: "string" }, "a filter is still a field name");
+  assert.deepEqual(Object.keys(houseFilters.items.oneOf[1].properties).sort(), ["field", "match"]);
+  const moduleFilters = mod.API_SPEC_JSON_SCHEMA.properties.resources.items.properties.filters;
   const { whileParent: _wp, ...refRest } = rest.refs.items.properties;
-  const fields = { ...rest.fields, items: { ...field, properties: { ...fieldRest, format: moduleField.properties.format } } };
+  const fields = { ...rest.fields, items: { ...field, properties: { ...fieldRest, type: moduleField.properties.type, format: moduleField.properties.format } } };
   const refs = { ...rest.refs, items: { ...rest.refs.items, properties: refRest } };
   const top = schema.properties;
-  assert.deepEqual({ ...schema, properties: { resources: { ...top.resources, items: { ...item, properties: { ...rest, fields, refs } } } } },
+  assert.deepEqual({ ...schema, properties: { resources: { ...top.resources, items: { ...item, properties: { ...rest, filters: moduleFilters, fields, refs } } } } },
     JSON.parse(JSON.stringify(mod.API_SPEC_JSON_SCHEMA)), "everything else is the module's schema");
   assert.equal(mod.API_SPEC_JSON_SCHEMA.properties.resources.items.properties.hooks, undefined, "src/http/spec.ts is not changed");
   assert.deepEqual(moduleField.properties.format, { enum: ["email"] }, "API_SPEC_JSON_SCHEMA still offers email only");

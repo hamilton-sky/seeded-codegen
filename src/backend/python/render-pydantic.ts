@@ -7,6 +7,7 @@ import type { ApiModel, ModelResource, ModelField } from "../../model/api-model"
 import { INT_MAX, INT_MIN } from "../../shared/constants";
 import { compareRules, PY_BREAKS } from "../../model/compare";
 import { kindOf, msg } from "../../model/field-kinds";
+import { fileFieldsOf } from "../../model/files";
 import { PY_BACKEND_DOCSTRING } from "../../shared/headers";
 import { attrName, columnName, pyNum, pyStr } from "./names";
 
@@ -29,7 +30,7 @@ function checkFunction(f: ModelField): string[] {
     ``,
     `def ${checkName(f)}(value: object) -> ${k.returns}:`,
     `    """${k.doc}"""`,
-    ...k.steps.flatMap((step) => [`    if ${step.when}:`, `        raise rules.rule(${pyStr(step.message)}, ${pyStr(f.name)})`]),
+    ...k.steps.flatMap((step) => [`    if ${step.when}:`, `        raise rules.rule(${step.messageExpr ?? pyStr(step.message)}, ${pyStr(f.name)})`]),
     `    return ${k.ret}`,
   ];
 }
@@ -142,7 +143,7 @@ function inputModel(r: ModelResource, mode: Mode): string[] {
 function rowModel(r: ModelResource): string[] {
   // Every column: the client fields, then the server-set ones (state, readOnly, computed), as the table has them.
   const columns = [...r.allFields, ...r.serverFields];
-  const numbers = columns.filter((f) => f.type === "number");
+  const numbers = columns.filter((f) => f.type === "number" || f.type === "percent");
   const out: string[] = [
     ``,
     ``,
@@ -158,6 +159,7 @@ function rowModel(r: ModelResource): string[] {
     const attr = attrName(f.name);
     out.push(`    ${attr}: ${kindOf(f).types.python}${f.optional ? " | None" : ""}${fieldArgs(attr, columnName(f.name), f.name, false)}`);
   }
+  if (r.archive) out.push(`    archived_at: datetime.datetime | None = pydantic.Field(default=None, serialization_alias="archivedAt")`);
   out.push(
     ``,
     `    @pydantic.field_serializer("created_at")`,
@@ -165,6 +167,14 @@ function rowModel(r: ModelResource): string[] {
     `        """As JavaScript's toISOString() writes it."""`,
     `        return rules.iso_utc(value)`,
   );
+  if (r.archive)
+    out.push(
+      ``,
+      `    @pydantic.field_serializer("archived_at")`,
+      `    def _archived_at(self, value: datetime.datetime | None) -> str | None:`,
+      `        """As JavaScript's toISOString() writes it; null while the row is not archived."""`,
+      `        return None if value is None else rules.iso_utc(value)`,
+    );
   if (numbers.length) {
     out.push(
       ``,
@@ -178,6 +188,9 @@ function rowModel(r: ModelResource): string[] {
 }
 
 export function renderPydantic(r: ModelResource, _model: ApiModel): string {
+  const checks = [...r.allFields, ...checkedServerFields(r)].flatMap((f) => checkFunction(f));
+  // The value rules of the kinds beyond text, number and date (server/kinds.py), only when a check function calls them.
+  const kinds = checks.some((l) => /\bkinds\.[a-z_]+\(/.test(l));
   const out: string[] = [
     HEADER,
     ``,
@@ -189,11 +202,13 @@ export function renderPydantic(r: ModelResource, _model: ApiModel): string {
     ``,
     `import pydantic`,
     ``,
+    ...(fileFieldsOf(r).length ? [`from server import files`] : []),
     `from server import http as rules`,
+    ...(kinds ? [`from server import kinds`] : []),
     ``,
     `_CONFIG = pydantic.ConfigDict(validate_by_name=True, validate_by_alias=True, protected_namespaces=())`,
   ];
-  for (const f of [...r.allFields, ...checkedServerFields(r)]) out.push(...checkFunction(f));
+  out.push(...checks);
   out.push(...crossedFunction(r));
   out.push(...rowModel(r));
   for (const mode of ["create", "replace", "update"] as const) out.push(...inputModel(r, mode));

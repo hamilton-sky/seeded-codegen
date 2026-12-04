@@ -7,7 +7,7 @@ change:
 ```json
 {
   "resources": [ ... ],
-  "ui": { "kit": "shadcn", "theme": "dark-compact", "motion": "full", "layout": "auto" }
+  "ui": { "kit": "shadcn", "theme": "dark-compact", "motion": "full", "layout": "auto", "home": "auto" }
 }
 ```
 
@@ -21,14 +21,15 @@ The runtime never imports a component library. It imports from `src/web/ui/index
 adapter, and every adapter implements one contract, [`web-ui/contract.ts`](../web-ui/contract.ts): `UiProvider`,
 `Shell`, `ModeControl`, `PageTransition`, `PageHeader`, `Button`, `Table`, `Badge`, `Skeleton`, `EmptyState`,
 `Alert`, `FilterBar`, `Pagination`, `Form`, `InlineForm`, `TextField`, `TextArea`, `Checkbox`, `SelectField`,
-`DescriptionList` and `ConfirmDialog`. An adapter ends with `export const kit = { ... } satisfies UiKit`, so a
+`DescriptionList`, `ConfirmDialog`, and the layout parts `Breadcrumbs`, `Sheet`, `Tabs`, `Board` and `BoardCard`,
+`StatGrid` and `StatCard`, and `Toaster`. An adapter ends with `export const kit = { ... } satisfies UiKit`, so a
 missing component or prop fails the app's `tsc -p tsconfig.web.json` gate.
 
 `Shell` takes the navigation as data (`nav.items`: href, label, icon, current, testId) and draws it itself, so every kit has
 exactly one `<nav aria-label="Main">`, `aria-current="page"` on the current link, and a side panel that folds to a rail
 (labels stay in the DOM and in a tooltip; the choice is kept in localStorage `codegen-nav-collapsed`). Below 768px, in
 every kit, the panel is a modal drawer behind a menu button in a top bar (Escape closes it, focus returns to the button).
-`ui.layout` is `auto` or `sidebar` (Phase 1: the same). The panel-frame-ui and shadcn kits share one shell
+`ui.layout` is `auto`, `sidebar` or `topbar` (see Layouts below). The panel-frame-ui and shadcn kits share one shell
 (`web-ui/shared/nav-shell.tsx`, `shell.css`) because the package's own `DashboardShell` cannot keep its links in a collapsed
 rail; MUI uses `Drawer`. Long text follows one set of rules in every kit (`web-ui/shared/text.css`: `ui-*` classes,
 a scrollable table region, a two-line clamp with a `title`, wrapping headings and errors, stacked dialog buttons on a
@@ -49,6 +50,30 @@ every component and checks that DOM. So the same stepper workflows pass on every
 To add a kit, add `web-ui/<kit>/index.tsx` (plus any CSS it imports) and an entry in `KITS` in
 [`src/web/kits.ts`](../src/web/kits.ts) with its exact npm versions and vite plugins. The unit tests and the app's
 component test cover it from there.
+
+## Layouts
+
+The structure of the pages is a second choice beside the look, made when the app is generated (`LAYOUT` and `HOME` in
+`src/web/ui/theme.ts`) and drawn by every kit from the same runtime pages:
+
+| Key | Values | What it changes |
+| --- | --- | --- |
+| `ui.layout` | `auto`, `sidebar`, `topbar` | The navigation: a side panel that folds to a rail, or one bar across the top (the links wrap, never hide). `auto` is the top bar for at most four resources with a list and no sign-in, else the side panel. Under 768px both are the same drawer. |
+| `ui.home` | `auto`, `list`, `dashboard` | `/ui/`: the first list, or an overview with a count card per resource, a count per state, the totals of number aggregates and the newest rows. `auto` is the overview for three or more lists or any state machine. |
+| `resources[].ui.view` | `table`, `board` | The list as a column per state with a button on each card for each move it may make (not dragging: the keyboard has the same moves). Needs a state machine. |
+| `resources[].ui.detail` | `page`, `sheet` | A row opens in a side sheet over the list, `?open=<id>`; the direct page still works. |
+| `resources[].ui.childTabs` | boolean | A detail page shows its nested lists as tabs, `?tab=<child path>`. |
+
+Every detail and form page has breadcrumbs, and a success is a toast (the error alert, with its `data-testid`, stays on the
+page for the stepper). The components that draw them are in the contract (`Breadcrumbs`, `Sheet`, `Tabs`, `Board`,
+`StatGrid`, `Toaster`) and shared by panel-frame-ui and shadcn in `web-ui/shared/layout-parts.tsx`; MUI has its own. The Sheet is a native modal `<dialog>` in
+panel-frame-ui and shadcn and an MUI `Drawer` in MUI. The stepper site gets `<app>_open_home`, `<app>_open_board`,
+`<app>_move_card` and `<app>_open_tab` (and `open_detail` takes `sheet: true`), generated only where the spec has the
+layout. The `board-demo` target (`targets/board-demo/`) uses all of them.
+
+The long-text screenshot matrix (`trial/matrix.mjs`) draws every kit in both layouts with a dashboard home, a board, a
+sheet and tabs: the CI subset rotates the layout over its cells (a kit's default theme in one layout and its extreme
+theme in the other), the nightly full matrix covers every theme in both, 120 cells.
 
 ## Themes
 
@@ -93,4 +118,5 @@ non-default style, so CI covers every kit:
 | booking | shadcn | terminal | none |
 | orders | mui | dark-compact | full |
 | projects | panel-frame-ui | paper | full |
+| board-demo | shadcn | default | subtle (top bar, overview, board, sheet, tabs) |
 | the rest | panel-frame-ui | default | subtle |

@@ -50,7 +50,7 @@ test("uiOptions fills in the defaults; uiOptionErrors names each bad part", () =
   assert.deepEqual(uiOptions({ kit: "mui" }), { ...DEFAULT_UI, kit: "mui" });
   assert.deepEqual(uiOptionErrors(undefined), []);
   assert.deepEqual(uiOptionErrors({ kit: "shadcn", theme: "paper", motion: "full" }), []);
-  assert.deepEqual(uiOptionErrors("mui"), ["ui must be an object { kit?, theme?, motion?, layout? }."]);
+  assert.deepEqual(uiOptionErrors("mui"), ["ui must be an object { kit?, theme?, motion?, layout?, home? }."]);
   const errors = uiOptionErrors({ kit: "bootstrap", theme: "neon", motion: "lots", colour: "red" });
   assert.equal(errors.length, 4, errors.join("\n"));
   assert.ok(errors.some((e) => e.includes(KIT_IDS.join(", "))));

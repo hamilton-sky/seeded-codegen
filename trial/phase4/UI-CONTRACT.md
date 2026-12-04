@@ -43,14 +43,21 @@ These are the only `data-testid` values the page objects look for. Put each one 
 | data-testid | Page | Element |
 |---|---|---|
 | `<path>-new` | list | The **New** button. It opens `/ui/<path>/new`. |
+| `<path>-export`, `<path>-import` | list | Only for a resource with `csv`: **Export CSV** downloads the list as shown; **Import CSV** opens a file picker and sends the file. The result of an import shows in `<path>-csv-notice`. |
 | `<path>-table` | list, detail | The table of rows: a `<table>`, or an element holding one. |
 | `<path>-row-<id>` | list, detail | Each data row: a `<tr>` in the table's `<tbody>`. |
 | `<path>-empty` | list | The empty state, shown instead of the table when there are no rows. |
 | `<path>-filter-<field>` | list | One filter control, per filterable field. |
+| `<path>-filter-<field>-min` | list | The lower end of a range filter. |
+| `<path>-filter-<field>-max` | list | The upper end of a range filter. |
+| `<path>-search` | list | The search box, a `type="search"` input: the query `?q=`. |
+| `<path>-sort` | list | The **Sort by** select: `<label> ascending` and `<label> descending` per sortable field. |
+| `<path>-clear-filters` | list | The **Clear** button of the filter form: no filters, no search, the default order. |
 | `<path>-pagination` | list | The element around the pagination controls. |
 | `<path>-alert` | every page | The error message when a request fails or is refused. |
 | `<path>-submit` | form | The submit button: **Create** on the new form, **Save** on the edit form. |
 | `<path>-field-<field>` | form | The control of one field (and its `id`, see below). |
+| `<path>-field-<field>-current` | form | For a file or image field, shown once a file is chosen and uploaded: the file the field holds (a thumbnail or a link). |
 | `<path>-form-error` | form | The form's own error message, for a refusal that is not about one field. |
 | `<path>-detail` | detail | The `<dl>` of the row's labels and values. |
 | `<path>-edit` | detail | The **Edit** button. It opens `/ui/<path>/<id>/edit`. |
@@ -59,6 +66,16 @@ These are the only `data-testid` values the page objects look for. Put each one 
 | `<path>-counter-<action>-input` | detail | The number input of a counter action. |
 | `<path>-counter-<action>-button` | detail | The button that sends that counter action. |
 | `<path>-action-<action>` | detail | The button of an action that takes no input. |
+| `<path>-board` | list | Instead of the table, when the resource is shown as a board: the region that holds the columns. |
+| `<path>-card-<id>` | list | One card on the board, a row of that state's column. |
+| `<path>-move-<id>-<transition>` | list | The button on a card that makes that transition. |
+| `<path>-tab-<tab>` | detail | One tab of a detail page with child tabs (`role="tab"`). `<tab>` is the child resource's path, or `details`. |
+| `home-alert` | home | The error message when the overview cannot load. |
+| `home-counts` | home | The overview's grid of count cards (present when the home page is a dashboard). |
+| `home-count-<path>-value` | home | The number of rows of a resource. |
+| `home-state-<path>-<state>` | home | The number of rows of a resource in one state. |
+| `home-total-<path>-<aggregate>-value` | home | An aggregate's total over a resource's rows. |
+| `home-latest-<path>` | home | The list of a resource's newest rows. |
 | `nav-<path>` | every page | The link to a resource's list in the main navigation. |
 | `nav-menu-button` | every page | The button that opens the main navigation on a narrow screen (under 768px), where the navigation is hidden behind it. Visible only there; an app that never hides its navigation needs none. |
 
@@ -94,6 +111,17 @@ The page objects read an element's text with its whitespace collapsed and trimme
 Buttons carry these texts: **New**, **Apply**, **Next**, **Create**, **Save**, **Edit**, **Delete**. A counter
 button carries its action's label (`score` gives **Score**), and an action button its action's label.
 
+## Layout variants
+
+The same pages may be drawn another way. The page objects look for these only when the request asks for them:
+
+- **Dashboard home.** `/ui/` shows `home-counts` with one count card per resource, instead of the first resource's list.
+- **Board.** `/ui/<path>?view=board` shows `<path>-board`: a column per state, a card per row, and one move button per
+  transition a card may make (a button, so the keyboard reaches it). `?view=table` is the table.
+- **Sheet.** `/ui/<path>?open=<id>` shows the row's detail in a side sheet over the list. The detail testids are the same.
+- **Child tabs.** A detail page whose nested lists are tabs. `?tab=<tab>` selects one. Every panel stays in the page.
+- **Toasts.** A success message may be a toast (`data-testid="toast"`, `role="status"`). Errors stay in `<path>-alert`.
+
 ## The list page
 
 - While its rows load, the page shows something with `aria-busy="true"`. Then it shows exactly one of: the
@@ -107,7 +135,14 @@ button carries its action's label (`score` gives **Score**), and an action butto
   `<path>-filter-<field>`, labelled with the field's label. A boolean filter is a native `<select>` with the
   options `Any`, `Yes` and `No`; any other filter is a text input. All filter controls sit in one `<form>`
   whose submit button (`type="submit"`) reads **Apply**. The list changes on Apply, not while typing.
-  A filter matches the value exactly.
+  A filter matches the value exactly. A filter the requests describe differently is built to match: a range is
+  two inputs, `<path>-filter-<field>-min` and `-max`, labelled "<label> from" and "<label> to"; a filter of
+  several values is a native `<select multiple>`; a filter on part of a text is labelled "<label> contains". A search
+  box (`<path>-search`, a `type="search"` input labelled **Search**) sits in the same form, which is then a
+  `role="search"` landmark. A list that is empty because of its filters says so, in the `<path>-empty` state, and
+  offers to clear them. A field that holds several rows of another resource (many-to-many) is a native
+  `<select multiple>` in the form, its options the other resource's titles, and chips (their titles, in order) in a
+  table and on the detail page.
 - Pagination, when the requests ask for it: under the table, an element `<path>-pagination` holding a
   **Previous** button, an element with the class `pf-pagination-status` whose text names the page
   (`Page 2`), and a **Next** button as the last `<button>` inside it. Moving to another page changes that

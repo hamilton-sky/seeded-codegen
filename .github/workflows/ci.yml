@@ -150,7 +150,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: hamilton-sky/playwright-stepper-framework
-          ref: 7a7346eb554080341e9ab34a42bdc4ce00620ce6
+          ref: ab0470fe804c60c5fb06021201e0379aa8a4bbb4
           path: .stepper
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -198,9 +198,9 @@ jobs:
           chromium_path="$("$STEPPER_PYTHON" -c "from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()")"
           echo "BROWSER_EXECUTABLE_PATH=$chromium_path" >> "$GITHUB_ENV"
       - if: matrix.backend == 'typescript'
-        run: npm run accept:ui -- --backend typescript $(node trial/targets-for.mjs typescript)
+        run: npm run accept:ui -- --backend typescript $(node trial/targets-for.mjs typescript --ui)
       - if: matrix.backend == 'python'
-        run: npm run accept:ui:python -- $(node trial/targets-for.mjs python)
+        run: npm run accept:ui:python -- $(node trial/targets-for.mjs python --ui)
         env:
           CODEGEN_PYTHON: ${{ steps.python.outputs.python-path }}
       - name: Upload screenshots and logs

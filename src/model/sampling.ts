@@ -93,9 +93,16 @@ export function compareSamples(r: ModelResource): Map<string, number> {
  * declaration order, unless `compare` rules say one date comes after another: then the dates are ordered by them, so
  * every sample row satisfies the rules.
  */
-export function dateIndex(f: ModelField, r: ModelResource): number {
-  const dates = dateFields(r);
-  const rules = compareRules(r).filter((x) => x.kind === "date" && x.op !== "ne");
+export const dateIndex = (f: ModelField, r: ModelResource): number => orderedIndex(f, dateFields(r), "date", r);
+
+/** The resource's `type: "datetime"` fields, in declaration order. */
+export const datetimeFields = (r: ModelResource): ModelField[] => r.allFields.filter((f) => f.type === "datetime");
+
+/** A datetime field's index among the resource's datetimes, ordered as dateIndex orders dates. */
+export const datetimeIndex = (f: ModelField, r: ModelResource): number => orderedIndex(f, datetimeFields(r), "datetime", r);
+
+function orderedIndex(f: ModelField, dates: ModelField[], kind: "date" | "datetime", r: ModelResource): number {
+  const rules = compareRules(r).filter((x) => x.kind === kind && x.op !== "ne");
   if (!rules.length) return dates.indexOf(f);
   // before.get(a) = the dates that must come earlier than a.
   const before = new Map<string, Set<string>>(dates.map((d) => [d.name, new Set<string>()]));
@@ -121,6 +128,9 @@ export type Violation = { create: [Literal, Literal]; patch?: { field: string; v
 
 const EARLY = "1999-01-01";
 const LATE = "2999-12-31";
+/** The same two days as instants, for the datetime rules. */
+const EARLY_AT = "1999-01-01T00:00:00.000Z";
+const LATE_AT = "2999-12-31T00:00:00.000Z";
 
 /** The number a field's sample rows hold, when every row holds the same (not unique): see numberSample. */
 function storedNumber(f: ModelField, r: ModelResource): number | undefined {
@@ -157,14 +167,16 @@ export function violation(rule: ReturnType<typeof compareRules>[number], r: Mode
     }
     return { create, patch };
   }
-  const same = rule.kind === "date" ? "2030-06-01" : left.format === "email" ? "same@example.com" : "same";
+  const at = rule.kind === "datetime";
+  const same = at ? "2030-06-01T00:00:00.000Z" : rule.kind === "date" ? "2030-06-01" : left.format === "email" ? "same@example.com" : "same";
   if (op === "ne") return { create: [same, same], patch: patchable ? { field: patchable.name, value: { copy: (patchable === left ? right : left).name } } : undefined };
   // lt and lte want the left side earlier (smaller); gt and gte, later.
   const wantsSmaller = op === "lt" || op === "lte";
-  const small = rule.kind === "date" ? "2030-06-01" : "a";
-  const large = rule.kind === "date" ? "2030-06-02" : "b";
+  const small = at ? "2030-06-01T00:00:00.000Z" : rule.kind === "date" ? "2030-06-01" : "a";
+  const large = at ? "2030-06-02T00:00:00.000Z" : rule.kind === "date" ? "2030-06-02" : "b";
   if (rule.kind === "text") return undefined;
   const create: [Literal, Literal] = wantsSmaller ? [large, small] : [small, large];
-  const toBreak = patchable === left ? (wantsSmaller ? LATE : EARLY) : wantsSmaller ? EARLY : LATE;
+  const [early, late] = at ? [EARLY_AT, LATE_AT] : [EARLY, LATE];
+  const toBreak = patchable === left ? (wantsSmaller ? late : early) : wantsSmaller ? early : late;
   return { create, patch: patchable ? { field: patchable.name, value: toBreak } : undefined };
 }

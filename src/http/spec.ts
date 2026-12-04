@@ -1,14 +1,25 @@
 // v2 spec: an HTTP CRUD API. As in v1, the AI model only fills in this object; it never writes code.
 import { businessErrors } from "./business";
+import type { Filter } from "./filters";
 import { houseSpecJsonSchema } from "./house-schema";
-import { uiOptionErrors } from "./ui-options";
+import { uiOptionErrors, type ResourceUi } from "./ui-options";
+import { layoutErrors } from "./validate-layout";
 import { checkErrors } from "./validate-checks";
 import { fieldOptionErrors } from "./validate-fields";
 import { limitErrors } from "./validate-limits";
+import { listErrors } from "./validate-lists";
 import { presentationErrors, TONES } from "./validate-presentation";
+import { kindErrors } from "./validate-kinds";
+import { ruleErrors } from "./validate-rules";
 import { hookAndActionValidator } from "./validate-hooks";
+import { fileErrors } from "./validate-files";
 
-export type FieldType = "string" | "number" | "integer" | "boolean";
+/**
+ * `datetime`, `text`, `money`, `url`, `phone`, `percent` and `tags`, and the `file` and `image` of attachments, are the
+ * house stack's (spec.md § Interfaces); the v2 schema (API_SPEC_JSON_SCHEMA) stays the four it was, and
+ * HOUSE_SPEC_JSON_SCHEMA adds the rest.
+ */
+export type FieldType = "string" | "number" | "integer" | "boolean" | "datetime" | "text" | "money" | "url" | "phone" | "percent" | "tags" | "file" | "image";
 export type Operation = "create" | "list" | "get" | "replace" | "update" | "delete";
 
 export type Field = {
@@ -29,7 +40,7 @@ export type Field = {
    */
   exclusiveMin?: number;
   exclusiveMax?: number;
-  /** House stack only. Strings only (not a date or a field with `values`): the length of the text, in characters. */
+  /** House stack only. Text, url and phone only (not a date or a field with `values`): the length of the text, in characters. */
   minLength?: number;
   maxLength?: number;
   /** House stack only. What people call the field: the form's label, the column header, the name in every message. Default: the name, split into words. */
@@ -38,8 +49,20 @@ export type Field = {
   tones?: Record<string, Tone>;
   /** Strings only. date: a calendar date written YYYY-MM-DD. */
   format?: "email" | "date";
+  /** House stack only. Money only: the ISO 4217 code of the currency (EUR, USD, JPY); it fixes the decimals (2, 0, 3...). */
+  currency?: string;
+  /** House stack only. Tags only: how many tags the field holds, at least and at most (default 0 and 20). */
+  minItems?: number;
+  maxItems?: number;
   /** Strings only: the field takes only one of these. */
   values?: string[];
+  /**
+   * House stack only. `file` and `image` fields: the content types the field takes, exact (`application/pdf`) or a family
+   * (`image/*`); default for `file` is pdf, images and text (plain, csv), for `image` the raster images (png, jpeg, gif, webp).
+   */
+  accept?: string[];
+  /** House stack only. `file` and `image` fields: the largest file in bytes (default 10 MiB, at most 100 MiB). */
+  maxBytes?: number;
   /** Set on create, never changed after: 400 if sent to replace or update. */
   immutable?: boolean;
   /**
@@ -48,6 +71,10 @@ export type Field = {
    * may change it, e.g. an order's `total` that `place` works out.
    */
   readOnly?: boolean;
+  /** House stack only. With `unique`, strings only: two values that differ only in case (`Ann@x.io`, `ann@x.io`) are the same value. */
+  ignoreCase?: boolean;
+  /** House stack only, needs `auth`. A string field holding the id of a signed-in user (an assignee): list filters take `me` for it. */
+  user?: boolean;
 };
 
 export type Ref = {
@@ -85,9 +112,25 @@ export type Resource = {
   operations: Operation[];
   /** House stack only. The field or fields (at most 3, joined with " · ") that name a record: its heading, its first column, its label in a select and in the delete dialog. Default: the first required text field called name, title, label, subject, summary, reference, code or email, else the first text field. */
   title?: string | string[];
-  /** Fields usable as exact-match query parameters on list. */
-  filters: string[];
+  /**
+   * Fields usable as query parameters on list. A name is an exact match (`?status=open`); an object picks how it
+   * matches (see Filter). The v2 JSON schema takes names only; the house schema takes both.
+   */
+  filters: (string | Filter)[];
+  /** The default order of list; in the house stack `?sort=` (see `sortable`) overrides it. */
   sort?: { field: string; caseInsensitive?: boolean };
+  /** House stack only. The fields `?sort=<field>` and `?sort=-<field>` (descending) may order list by; any other is a 400. */
+  sortable?: string[];
+  /**
+   * House stack only. `?q=<words>` on list: every word must be a case-insensitive substring of at least one of `fields`
+   * (text fields). Left out, the title fields (see `title`) are searched, so every list with a text title has a search box.
+   */
+  search?: { fields: string[] };
+  /**
+   * House stack only. Many-to-many: each entry gives the resource an array field (`tagIds`) of the ids of rows of another
+   * resource, kept in a join table. See Link.
+   */
+  links?: Link[];
   /** When set, list takes limit/offset and returns {items, total}; otherwise list returns an array. */
   paginate?: { defaultLimit: number; maxLimit: number };
   counters: Counter[];
@@ -117,7 +160,78 @@ export type Resource = {
    * skipped while either field is empty. The fields are both numbers, or both `format: "date"` (`ne` also takes two texts).
    */
   compare?: Compare[];
+  /**
+   * House stack only. CSV files: `export` adds GET /<path>.csv (the list, with the list's filters, as a spreadsheet) and
+   * `import` adds POST /<path>/import (a text/csv body; every row in or none). Who may: `exportRule` (default: the read rule)
+   * and `importRule` (default: the create rule).
+   */
+  csv?: Csv;
+  /**
+   * House stack only, with --ui. How the UI shows this resource: `view: "board"` draws its list as a status board, a
+   * column per state of its stateMachine (needs one); `detail: "sheet"` opens a row in a side sheet over the list, kept in
+   * `?open=<id>`; `childTabs: true` shows its nested lists as tabs on the detail page. Each part is optional.
+   */
+  ui?: ResourceUi;
+  /** House stack only. Several fields that are unique together, with a condition and without case. See UniqueRule. */
+  unique?: UniqueRule[];
+  /** House stack only. Intervals of this resource that may not overlap, per scope. See NoOverlap. */
+  noOverlap?: NoOverlap | NoOverlap[];
+  /** House stack only. A human record number the server gives each new row: `CT-2027-0042`. See NumberRule. */
+  number?: NumberRule;
+  /** House stack only. Soft delete: `POST /:id/archive` and `/restore`, archived rows hidden unless `?archived=true`, and read-only. */
+  archive?: boolean;
+  /** House stack only. A count, a sum or a value of this resource's rows bounded by a number or by a field of the parent. See Capacity. */
+  capacity?: Capacity[];
+  /** House stack only. A number or date that may not go down from one row to the next of the same parent. See Monotonic. */
+  monotonic?: Monotonic[];
 };
+
+export type Csv = { export?: boolean; import?: boolean; exportRule?: Rule; importRule?: Rule };
+
+export type { Filter, FilterMatch } from "./filters";
+
+/**
+ * House stack only. A many-to-many link to rows of `resource` that carries no data of its own (a post's tags, a
+ * session's speakers). `field` (e.g. "tagIds") is the array of ids the API takes and answers on create, replace and
+ * update; sending it replaces the whole set. A link with data of its own (a role, a quantity) is a resource with two refs.
+ */
+export type Link = { resource: string; field: string; label?: string };
+
+/**
+ * House stack only. `["roomId", "day"]` (the fields are unique together), or `{ fields, where?, ignoreCase?, name?, message? }`:
+ * `where` limits the rule to the rows it matches (a live application per candidate: `{ "stage": { "not": "rejected" } }`),
+ * `ignoreCase` compares the text fields without case, `name` is the database constraint's name and `message` replaces the
+ * generated "A booking with this room and day already exists". A duplicate is a 409.
+ */
+export type UniqueRule = string[] | { fields: string[]; where?: Where; ignoreCase?: boolean; name?: string; message?: string };
+
+/**
+ * House stack only. Two rows with the same `per` values (a room, a practitioner; none: all rows) may not have intervals
+ * `[start, end)` that overlap: one that ends when the next starts is fine. Checked inside the write's transaction, after taking a
+ * lock for the scope, so two requests at once cannot both pass. `where` limits the rule to the rows it matches (only
+ * `status: booked` rows hold a slot). An overlap is a 409.
+ */
+export type NoOverlap = { start: string; end: string; per?: string[]; where?: Where; message?: string };
+
+/**
+ * House stack only. The server fills `field` (a plain text field) on create with `pattern`: text with `{YYYY}`, `{YY}` and
+ * one run of `N` for the counter, e.g. `CT-{YYYY}-{NNNN}` is `CT-2027-0042`. The counter is taken in the create's transaction
+ * (no two rows share a number, a refused create gives its number back). `resetYearly` starts again at 1 each year.
+ */
+export type NumberRule = { field: string; pattern: string; resetYearly?: boolean };
+
+/**
+ * House stack only. For this resource's rows with the same `per` value (a ref to the parent, or any field), the number of
+ * rows (default), the `sum` of a number field, or each row's `each` value, may be at most `max`: a number, or a field of the
+ * parent, `{ "parent": "capacity" }`. `where` limits the rows counted. Count and sum over the limit are a 409, `each` a 400.
+ */
+export type Capacity = { per: string; sum?: string; each?: string; max: number | { parent: string }; where?: Where; message?: string };
+
+/**
+ * House stack only. Among rows with the same `per` values, in the order of `by` (default: when they were created), `field`
+ * may not go down (with `strict`: must go up): a new row, or an edit, must fit between its neighbours. A 400 naming the field.
+ */
+export type Monotonic = { field: string; per?: string[]; by?: string; strict?: boolean; message?: string };
 
 /** `left <op> right` must hold: lt, lte, gt, gte or ne. `message` replaces the generated "End date must be after start date". */
 export type Compare = { left: string; op: "lt" | "lte" | "gt" | "gte" | "ne"; right: string; message?: string };
@@ -180,7 +294,7 @@ export type Scalar = string | number | boolean;
  * numbers, + - * / and parentheses, e.g. "quantity * unitPrice". Read-only; empty when a field it uses is empty. An
  * integer formula may not divide.
  */
-export type ComputedField = { name: string; type: "number" | "integer"; formula: string };
+export type ComputedField = { name: string; type: "number" | "integer" | "money"; formula: string; /** A money field's currency. */ currency?: string };
 
 /**
  * A number worked out from this row's children of resource `children` (by its ref to this resource) that match `where`:
@@ -237,9 +351,9 @@ export type ApiSpec = { resources: Resource[]; checks?: Check[]; ui?: UiSpec; au
 /**
  * House stack only, with --ui: how the generated UI looks. `kit` is the component library (panel-frame-ui, shadcn,
  * mui), `theme` one of src/web/themes.ts (default, dark-compact, ocean, paper, terminal), `motion` how much it
- * animates (none, subtle, full), `layout` where the navigation sits (auto, sidebar). Every part is optional: panel-frame-ui, default, subtle.
+ * animates (none, subtle, full), `layout` where the navigation sits (auto, sidebar, topbar), `home` what /ui/ shows (auto, list, dashboard). Every part is optional: panel-frame-ui, default, subtle.
  */
-export type UiSpec = { kit?: "panel-frame-ui" | "shadcn" | "mui"; theme?: string; motion?: "none" | "subtle" | "full"; layout?: "auto" | "sidebar" };
+export type UiSpec = { kit?: "panel-frame-ui" | "shadcn" | "mui"; theme?: string; motion?: "none" | "subtle" | "full"; layout?: "auto" | "sidebar" | "topbar"; home?: "auto" | "list" | "dashboard" };
 
 export type HookName = "beforeCreate" | "afterCreate" | "beforeUpdate" | "afterUpdate" | "beforeDelete";
 /** A custom action: `name` matches ^[a-z][a-z0-9-]*$; `label` is the button text. */
@@ -347,16 +461,18 @@ export function validateApiSpec(spec: ApiSpec): string[] {
       if (f.name === "id") errors.push(`${r.name}.id is generated; remove it from fields.`);
       if (fields.has(f.name)) errors.push(`${r.name}.${f.name} is declared twice.`);
       fields.set(f.name, f);
-      const numeric = f.type === "number" || f.type === "integer";
+      // The kinds of the house stack take their own bounds and defaults (validate-kinds.ts checks them).
+      const numeric = f.type === "number" || f.type === "integer" || f.type === "percent" || f.type === "money";
+      const ownDefault = !["string", "number", "integer", "boolean"].includes(f.type);
       if ((f.min !== undefined || f.max !== undefined) && !numeric) errors.push(`${r.name}.${f.name}: min/max only apply to number or integer fields.`);
       if (f.min !== undefined && f.max !== undefined && f.min > f.max) errors.push(`${r.name}.${f.name}: min is greater than max.`);
       if (f.format && f.type !== "string") errors.push(`${r.name}.${f.name}: format only applies to string fields.`);
-      if (f.default !== undefined) {
+      if (f.default !== undefined && !ownDefault) {
         const t = typeof f.default;
         const ok = f.type === "string" ? t === "string" : f.type === "boolean" ? t === "boolean" : t === "number" && (f.type !== "integer" || Number.isInteger(f.default));
         if (!ok) errors.push(`${r.name}.${f.name}: default must be a ${f.type}.`);
-        if (f.optional) errors.push(`${r.name}.${f.name}: use either optional or default, not both.`);
       }
+      if (f.default !== undefined && f.optional) errors.push(`${r.name}.${f.name}: use either optional or default, not both.`);
       if (f.unique && f.optional) errors.push(`${r.name}.${f.name}: a unique field cannot be optional.`);
     }
     for (const ref of r.refs) {
@@ -365,10 +481,15 @@ export function validateApiSpec(spec: ApiSpec): string[] {
       if (fields.has(ref.field)) errors.push(`${r.name}.${ref.field} is the ref field for ${ref.resource}; remove it from fields.`);
       fields.set(ref.field, { name: ref.field, type: "string", immutable: false });
     }
+    // A many-to-many link's field (`tagIds`) can be filtered on: `?tagIds=<id>` keeps the rows linked to that row.
+    for (const l of r.links ?? []) if (typeof l?.field === "string" && !fields.has(l.field)) fields.set(l.field, { name: l.field, type: "string" });
     if (!r.operations.includes("create")) errors.push(`${r.name}: operations must include "create".`);
     if (r.paginate && r.paginate.defaultLimit > r.paginate.maxLimit) errors.push(`${r.name}: paginate.defaultLimit is greater than maxLimit.`);
     if ((r.paginate || r.sort || r.filters.length) && !r.operations.includes("list")) errors.push(`${r.name}: filters, sort and paginate need the "list" operation.`);
-    for (const q of r.filters) if (!fields.has(q)) errors.push(`${r.name}: filter "${q}" is not a field. Fields: ${[...fields.keys()].join(", ")}.`);
+    for (const entry of r.filters) {
+      const q = typeof entry === "object" && entry !== null ? entry.field : entry;
+      if (typeof q !== "string" || !fields.has(q)) errors.push(`${r.name}: filter "${String(q)}" is not a field. Fields: ${[...fields.keys()].join(", ")}.`);
+    }
     if (r.sort && !fields.has(r.sort.field)) errors.push(`${r.name}: sort field "${r.sort.field}" is not a field.`);
     const actions = new Set<string>();
     for (const c of r.counters) {
@@ -387,10 +508,11 @@ export const HOUSE_SPEC_JSON_SCHEMA = houseSpecJsonSchema(API_SPEC_JSON_SCHEMA, 
 
 // Moved beside the validators that use them; callers keep importing them from here.
 export { actionExportName } from "./validate-hooks";
+export { FILTER_MATCHES, filterMatch, filterName } from "./filters";
 export { isDateString } from "./validate-fields";
 
 /** The checks each resource gets, in turn: its field options, then its hooks and actions. */
-export const RESOURCE_VALIDATORS: readonly ((resource: Resource, spec: ApiSpec) => string[])[] = [fieldOptionErrors, hookAndActionValidator(HOOK_NAMES)];
+export const RESOURCE_VALIDATORS: readonly ((resource: Resource, spec: ApiSpec) => string[])[] = [fieldOptionErrors, hookAndActionValidator(HOOK_NAMES), listErrors];
 
 /** RESOURCE_VALIDATORS for each resource in turn, so each resource's messages stay together. */
 function resourceOptionErrors(spec: ApiSpec): string[] {
@@ -405,7 +527,7 @@ const specUiOptionErrors = Object.defineProperty(
 );
 
 /** The house stack's validators, in the order validateHouseSpec reports their messages. A spec feature adds one. */
-export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors];
+export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors, kindErrors, fileErrors, layoutErrors, ruleErrors];
 
 /**
  * validateApiSpec plus the house stack's checks of `hooks`, `actions`, `checks` and the field options (`format: "date"`,

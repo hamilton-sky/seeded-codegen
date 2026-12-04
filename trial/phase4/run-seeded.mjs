@@ -20,6 +20,15 @@
 // more than 8) go back once as an optional review turn; a revised spec the generator refuses or fails is dropped and
 // the spec before the review is generated again, so the review can only help.
 //
+// FINISH_GATE=1 (default: off, so old trials stay comparable) runs the finish gate (src/finish: the built app's stepper
+// workflows, and screenshots in its own kit and theme, light and dark, desktop and phone, ordinary and long sample data)
+// after a build that succeeded. The spec-owned failures go back to the model in the same session as one message, grouped by
+// page, each with its hint and the book chapter's text, and the app is generated again from the revised spec; at most
+// FINISH_ROUNDS (default 2) times, then the gate looks once more. FINISH_IMAGES=1 attaches the two worst screenshots
+// (stream-json input; text only otherwise). The generator's own bugs and a person's custom code are recorded in run.json's
+// `finish`, never sent back. The run ledger (RUN_CAP_USD, default 3 x the call cap, on with FINISH_GATE=1 or when set) stops
+// a run with status cost_capped before a call that could pass it. PHASE4_FINISH names another finish module (tests).
+//
 // usage: node trial/phase4/run-seeded.mjs <target> <model>   (model: haiku | opus)
 // env:   PHASE4_BUILD_MINUTES (default 20): the generator, gate included, is killed with its process group after this.
 //        STEPPER_DIR, STEPPER_PYTHON: the stepper the book is read from (and the generator validates checks with).
@@ -29,7 +38,8 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, normalize, posix, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CALL_CAP, MODELS, lastLines, runClaude, spawnGroup } from "./claude.mjs";
+import { readFileSync as readBytes } from "node:fs";
+import { CALL_CAP, MODELS, lastLines, runCapUsd, runClaude, spawnGroup, streamUserMessage } from "./claude.mjs";
 import { targetStack } from "./stack.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -360,6 +370,43 @@ function gateOutput(text) {
   return `${from.slice(0, GATE_KEEP / 2)}\n[... ${from.length - GATE_KEEP} characters cut ...]\n${from.slice(-GATE_KEEP / 2)}`;
 }
 
+// ---------- The finish gate (FINISH_GATE=1) ----------
+
+/** FINISH_GATE, FINISH_ROUNDS, FINISH_IMAGES and the run ledger's cap for a model; a bad value is a usage refusal. */
+function finishOptions(model, env = process.env) {
+  const flag = (name) => {
+    const v = env[name] ?? "";
+    if (v === "" || v === "0") return false;
+    if (v === "1") return true;
+    return usage(`${name} must be 1 or 0, got ${JSON.stringify(v)}`);
+  };
+  const on = flag("FINISH_GATE");
+  const images = flag("FINISH_IMAGES");
+  let rounds = 2;
+  if (env.FINISH_ROUNDS !== undefined && env.FINISH_ROUNDS !== "") {
+    rounds = Number(env.FINISH_ROUNDS);
+    if (!Number.isInteger(rounds) || rounds < 0 || rounds > 5) usage(`FINISH_ROUNDS must be a whole number from 0 to 5, got ${JSON.stringify(env.FINISH_ROUNDS)}`);
+  }
+  let runCap = null;
+  try {
+    // The ledger is part of this feature: without FINISH_GATE and without a RUN_CAP_USD of its own, a run is not capped.
+    if (on || (env.RUN_CAP_USD ?? "") !== "") runCap = runCapUsd(model, env);
+  } catch (e) {
+    usage(e instanceof Error ? e.message : String(e));
+  }
+  return { on, images, rounds, runCap };
+}
+
+/** The finish module: PHASE4_FINISH (tests), else the compiled src/finish (dist/finish/index.js). */
+function finishApi() {
+  const file = process.env.PHASE4_FINISH ? resolve(process.env.PHASE4_FINISH) : join(REPO, "dist", "finish", "index.js");
+  try {
+    return createRequire(import.meta.url)(file);
+  } catch (e) {
+    return usage(`FINISH_GATE=1 needs the compiled finish gate (npm run build) at ${file}: ${e instanceof Error ? e.message : e}`);
+  }
+}
+
 // ---------- The run ----------
 
 /** A stub path the generator printed: relative, normalised and inside app/; else why not. */
@@ -399,6 +446,7 @@ async function runCell(target, model) {
   const firstPrompt = specPrompt(target, pack && !pack.chapters.includes("checks") ? null : await readBookChapters(target), stack, pack);
   const modelId = MODELS[model];
   const cap = CALL_CAP.seeded[model];
+  const fin = finishOptions(model);
 
   mkdirSync(runs, { recursive: true });
   const runsNow = realpathSync(runs);
@@ -420,14 +468,25 @@ async function runCell(target, model) {
   let session = null;
   const end = (status, reason) => ({ status, reason });
 
-  /** One CLI call; null when it answered, else the status and reason that end the run. */
-  async function call(prompt, schemaText) {
+  /**
+   * One CLI call; null when it answered, else the status and reason that end the run. `images` (PNG paths) go along as
+   * image blocks, which needs the CLI's stream-json input: the prompt then travels on stdin instead of in argv.
+   */
+  async function call(prompt, schemaText, images = []) {
     if (run.calls > 0 && !session) return { done: end("model_error", "the previous call left no session_id to resume") };
-    const args = ["-p", prompt, "--model", modelId, "--output-format", "json", "--max-budget-usd", String(cap), "--tools", "",
-      "--strict-mcp-config", "--json-schema", schemaText];
+    // The run ledger: what is spent plus the most this call may cost must stay within the run's cap.
+    if (fin.runCap !== null && run.costUsd + cap > fin.runCap) {
+      return { done: end("cost_capped", `the run's cost cap is $${fin.runCap}: $${round(run.costUsd, 4)} is spent and the next call may cost up to $${cap}, so it was not made (RUN_CAP_USD)`) };
+    }
+    const common = ["--model", modelId, "--max-budget-usd", String(cap), "--tools", "", "--strict-mcp-config", "--json-schema", schemaText];
+    const withImages = images.length > 0;
+    const args = withImages
+      ? ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", ...common]
+      : ["-p", prompt, "--output-format", "json", ...common];
     if (session) args.push("--resume", session);
     run.calls++;
-    const r = await runClaude({ args, cwd: cell, env: process.env, timeoutMs: CALL_MINUTES * 60_000, cap });
+    const input = withImages ? streamUserMessage(prompt, images.map((f) => readBytes(f).toString("base64"))) : undefined;
+    const r = await runClaude({ args, cwd: cell, env: process.env, timeoutMs: CALL_MINUTES * 60_000, cap, input });
     run.costUsd += r.costUsd;
     if (r.costEstimated) {
       run.costEstimated = true; // no recorded cost: counted at the cap, and its tokens and turns at 0
@@ -535,25 +594,28 @@ async function runCell(target, model) {
     break;
   }
 
-  // The custom files: the stubs to the model, its files written over them, the app generated again.
-  if (!outcome && stubs.length) {
-    run.custom = stubs.map((s) => ({ path: s.path, written: false }));
-    prompt = customPrompt(stubs, appContext(app, stubs, python));
+  /**
+   * The custom files: the stubs to the model, its files written over them, the app generated again. `offer` is the stubs
+   * asked for (every one the first time; after a finish round, only the ones its revised spec added). Null when the files
+   * are written and the gate passes, else the status and reason that end the run.
+   */
+  async function customFiles(offer) {
+    for (const s of offer) if (!run.custom.some((e) => e.path === s.path)) run.custom.push({ path: s.path, written: false });
+    let prompt = customPrompt(offer, appContext(app, offer, python));
     let askSpec = false; // the next call asks for the spec (after a custom-exports mismatch), not the files
     let specAsked = false; // a mismatch sends the spec back once; after that it is the files' to fix
     for (;;) {
       if (askSpec) {
         askSpec = false;
         const c = await call(prompt, schema);
-        if (c.done) { outcome = c.done; break; }
+        if (c.done) return c.done;
         const b = await specAnswer(c.answer);
-        if (b.timedOut) { outcome = end("gate_failed", failed(b)); break; }
+        if (b.timedOut) { return end("gate_failed", failed(b)); }
         if (b.code === 0) break;
         const fixable = b.code === 2 || (b.code === 3 && !b.output.trimStart().startsWith("GATE FAILED (stepper validate)"));
-        if (!fixable) { outcome = end("gate_failed", failed(b)); break; }
+        if (!fixable) { return end("gate_failed", failed(b)); }
         if (run.retries >= MAX_RETRIES) {
-          outcome = end(b.code === 2 ? "spec_invalid" : "custom_failed", `still failing after ${MAX_RETRIES} retries: ${b.code === 2 ? b.problems || b.output.trim() : failed(b)}`);
-          break;
+          return end(b.code === 2 ? "spec_invalid" : "custom_failed", `still failing after ${MAX_RETRIES} retries: ${b.code === 2 ? b.problems || b.output.trim() : failed(b)}`);
         }
         run.retries++;
         if (b.code === 2) { askSpec = true; prompt = retryPrompt(b.problems || b.output.trim()); continue; }
@@ -562,9 +624,9 @@ async function runCell(target, model) {
         continue;
       }
       const c = await call(prompt, files);
-      if (c.done) { outcome = c.done; break; }
+      if (c.done) return c.done;
       const given = c.answer && typeof c.answer === "object" && Array.isArray(c.answer.files) ? c.answer.files : null;
-      if (!given) { outcome = end("model_error", `call ${run.calls}: the custom-file answer has no files array`); break; }
+      if (!given) { return end("model_error", `call ${run.calls}: the custom-file answer has no files array`); }
       const seen = new Set();
       for (const f of given) {
         const path = f && typeof f.path === "string" ? f.path : JSON.stringify(f?.path ?? null);
@@ -577,12 +639,12 @@ async function runCell(target, model) {
         entry.written = true;
       }
       const b = await generate(run.spec);
-      if (b.timedOut) { outcome = end("gate_failed", failed(b)); break; }
+      if (b.timedOut) { return end("gate_failed", failed(b)); }
       if (b.code === 0) break;
       // The stepper could not validate the checks this time (it passed the first generation): not the model's to fix.
       const stepperDown = b.output.trimStart().startsWith("GATE FAILED (stepper validate)");
       if (b.code === 3 && !stepperDown && run.custom.some((e) => e.written)) {
-        if (run.retries >= MAX_RETRIES) { outcome = end("custom_failed", `the gate still failed after ${MAX_RETRIES} retries: ${failed(b)}`); break; }
+        if (run.retries >= MAX_RETRIES) { return end("custom_failed", `the gate still failed after ${MAX_RETRIES} retries: ${failed(b)}`); }
         run.retries++;
         if (!specAsked && b.output.trimStart().startsWith("GATE FAILED (custom exports)")) {
           specAsked = true;
@@ -593,10 +655,84 @@ async function runCell(target, model) {
         prompt = gatePrompt(gateOutput(b.output), stubs, appContext(app, stubs, python));
         continue;
       }
-      outcome = end("gate_failed", failed(b));
-      break;
+      return end("gate_failed", failed(b));
+    }
+    return null;
+  }
+  if (!outcome && stubs.length) outcome = await customFiles(stubs);
+
+  /**
+   * The finish gate: the built app is checked; the spec-owned failures go back to the model in the same session as one
+   * message (at most fin.rounds times), the revised spec is generated again, and the gate looks again. The generator's
+   * bugs and a person's custom code are recorded and never sent. Null when the run goes on as it was (a failed finish call
+   * is a note, never the run's end), else the status and reason that end it: cost_capped, or a regeneration that failed.
+   */
+  async function finishPhase() {
+    const api = finishApi();
+    const record = run.finish = { rounds: 0, failuresByOwner: { spec: 0, generator: 0, custom: 0 }, costUsd: 0, ok: null };
+    let chapterText = () => "";
+    try { chapterText = (id) => bookApi().book(id); } catch { /* the book is optional here: chapters are then only named */ }
+    /** call(), its cost counted into run.finish. */
+    const finishCall = async (prompt, schemaText, images) => {
+      const before = run.costUsd;
+      try { return await call(prompt, schemaText, images); } finally { record.costUsd = round(record.costUsd + run.costUsd - before, 10); }
+    };
+    for (let n = 1; ; n++) {
+      let spec;
+      try { spec = JSON.parse(readFileSync(run.spec, "utf8")); } catch { spec = undefined; }
+      const res = await api.finishGate(app, { round: n, outDir: join(cell, "finish"), ...(spec ? { spec } : {}) });
+      if (!res.report) {
+        record.error = (res.lines ?? []).join(" ");
+        notes.push(`the finish gate did not run: ${record.error}`);
+        return null;
+      }
+      writeFileSync(join(cell, `finish.${n}.json`), JSON.stringify(res.report, null, 2) + "\n");
+      record.ok = res.report.ok;
+      record.failuresByOwner = api.countByOwner(res.report.failures);
+      if (n === 1) record.initialFailuresByOwner = record.failuresByOwner;
+      const message = record.rounds < fin.rounds ? api.agentMessage(res.report, { images: fin.images, bookText: chapterText, chapterChars: 6000 }) : null;
+      if (!message) {
+        if (record.failuresByOwner.spec) notes.push(`finish: ${record.failuresByOwner.spec} spec-owned failure(s) remain after ${record.rounds} round(s)`);
+        return null;
+      }
+      const keep = run.spec;
+      const c = await finishCall(message.text, schema, message.images);
+      if (c.done) {
+        if (c.done.status === "cost_capped") return c.done;
+        notes.push(`the finish round ended (${c.done.status}): ${c.done.reason}`);
+        return null;
+      }
+      record.rounds++;
+      let b = await specAnswer(c.answer);
+      // The validator's messages go back under the shared retry budget, as for any spec.
+      while (b.code === 2 && run.retries < MAX_RETRIES) {
+        run.retries++;
+        const again = await finishCall(retryPrompt(b.problems || b.output.trim()), schema);
+        if (again.done) {
+          if (again.done.status === "cost_capped") return again.done;
+          break;
+        }
+        b = await specAnswer(again.answer);
+      }
+      if (b.code !== 0) {
+        notes.push(`finish: the revised spec was dropped (${b.how}); the spec before it was generated again`);
+        run.spec = keep;
+        const back = await generate(keep);
+        return back.code === 0 ? null : end("gate_failed", failed(back));
+      }
+      const had = stubs.length;
+      collectStubs(b);
+      if (stubs.length > had) {
+        const o = await customFiles(stubs.slice(had));
+        if (o) return o;
+      }
     }
   }
+
+  // The finish gate (FINISH_GATE=1): the built app is looked at, and what the spec can fix goes back to the model.
+  if (!outcome && fin.on) outcome = await finishPhase();
+
+
 
   outcome ??= end("ok", "");
   run.status = outcome.status;

@@ -85,6 +85,18 @@ const CASES: Record<string, Case> = {
     fire: one({ fields: [{ name: "name", type: "string" }, { name: "contactEmail", type: "string" }] }),
     quiet: one({ fields: [{ name: "name", type: "string" }, { name: "contactEmail", type: "string", format: "email" }] }),
   },
+  money_as_number: {
+    fire: one({ fields: [{ name: "name", type: "string" }, { name: "price", type: "number", min: 0 }] }),
+    quiet: one({ fields: [{ name: "name", type: "string" }, { name: "price", type: "money", currency: "EUR", min: 0 }, { name: "ratio", type: "number" }] }),
+  },
+  datetime_as_string: {
+    fire: one({ fields: [{ name: "name", type: "string" }, { name: "startsAt", type: "string" }] }),
+    quiet: one({ fields: [{ name: "name", type: "string" }, { name: "startsAt", type: "datetime" }] }),
+  },
+  url_as_string: {
+    fire: one({ fields: [{ name: "name", type: "string" }, { name: "website", type: "string" }] }),
+    quiet: one({ fields: [{ name: "name", type: "string" }, { name: "website", type: "url" }] }),
+  },
   status_field_without_machine: {
     fire: one({ fields: [{ name: "name", type: "string" }, status()] }),
     quiet: one(sm()),
@@ -114,6 +126,14 @@ const CASES: Record<string, Case> = {
     fire: one({ fields: [{ name: "name", type: "string" }, { name: "owner", type: "string" }], filters: ["owner"] }),
     quiet: one({ fields: [{ name: "name", type: "string" }, status()], filters: ["status"] }),
   },
+  filter_exact_ordered: {
+    fire: one({ fields: [{ name: "name", type: "string" }, { name: "price", type: "number" }], filters: ["price"] }),
+    quiet: one({ fields: [{ name: "name", type: "string" }, { name: "price", type: "number" }], filters: [{ field: "price", match: "range" }] }),
+  },
+  link_not_filtered: {
+    fire: two(parent(), child({}, { links: [{ resource: "Parent", field: "parentIds" }], refs: [] }) as never),
+    quiet: two(parent(), child({}, { links: [{ resource: "Parent", field: "parentIds" }], refs: [], filters: ["parentIds"] }) as never),
+  },
   writes_open_with_auth: {
     fire: one({}, { auth: { roles: [] } }),
     quiet: one({ permissions: { create: ["user"], update: ["user"], delete: ["user"] } }, { auth: { roles: [] } }),
@@ -138,6 +158,12 @@ const CASES: Record<string, Case> = {
     request: "Every night, overdue things must be closed.",
     quietRequest: "Things have a name.",
   },
+  rule_in_words_not_in_spec: {
+    fire: one({}),
+    quiet: one({}),
+    request: "Two bookings must never overlap for the same room.",
+    quietRequest: "Things have a name.",
+  },
   request_style_ignored: {
     fire: one(),
     quiet: one({}, { ui: { kit: "mui" } }),
@@ -146,6 +172,23 @@ const CASES: Record<string, Case> = {
   too_many_columns: {
     fire: one({ fields: Array.from({ length: 11 }, (_, i) => ({ name: i ? `field${"abcdefghij"[i - 1]}` : "name", type: "string" })) }),
     quiet: one({ fields: Array.from({ length: 5 }, (_, i) => ({ name: i ? `field${"abcdefghij"[i - 1]}` : "name", type: "string" })) }),
+  },
+  board_state_count: {
+    fire: one({ ...sm(), ui: { view: "board" } }),
+    quiet: one({
+      fields: [{ name: "name", type: "string" }, status(["new", "doing", "done"])],
+      stateMachine: { field: "status", transitions: [{ name: "start", from: ["new"], to: "doing", label: "Start" }, { name: "finish", from: ["doing"], to: "done", label: "Finish" }] },
+      ui: { view: "board" },
+    }),
+  },
+  topbar_many_links: {
+    fire: { resources: ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"].map((n) => res(n)), ui: { layout: "topbar" } } as unknown as ApiSpec,
+    quiet: one({}, { ui: { layout: "topbar" } }),
+  },
+  request_layout_ignored: {
+    fire: one(sm()),
+    quiet: one({ ...sm(), ui: { view: "board" } }),
+    request: "Show the things as a board.",
   },
   no_checks_for_rules: {
     fire: one({ hooks: ["beforeCreate"] }),

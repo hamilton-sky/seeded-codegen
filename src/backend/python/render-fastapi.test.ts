@@ -132,13 +132,15 @@ test("rendering is deterministic", () => {
 // ── Hooks and actions (ticket 03) ───────────────────────────────────────────────────────────────────────
 
 /** sha256 of every router and server/app.py of a spec, as ticket 02 left them: a spec without hooks or actions. */
+// Phase 2 re-pinned these once: every list with a text title now takes `?q=` (src/model/lists.ts searchFieldsOf), which adds
+// the search lines to each list route. Hooks still add nothing: the next change to these hashes must be one on purpose.
 const BEFORE_HOOKS: Record<string, string> = {
-  "src/fixtures/python-kitchen.spec.json": "cda5103336c8576ce5ff79c9304147642c1711f0032aa453a5048be7f96d4786",
-  "examples/http/blog.spec.json": "f21a6a162e82f361e1d0f35cd0fa9dc63ce4d77d415a729cd6126b3b4ace2063",
-  "examples/http/books.spec.json": "05bb16d0fd67fc43891b6b7e2eecd4047ff08fd6c10e5880299026ab771e82bf",
-  "examples/http/contacts.spec.json": "cff35ada9de8a5c8967aa627ae2dbac32cec7671d5207414e37440f6cd8c14d2",
-  "examples/http/inventory.spec.json": "a555f40fd31f68dde79b59fe5a9587855986753066f562619c165314533b9333",
-  "examples/http/todos.spec.json": "399fd3ae32e55276dbdee5c3589809f546f1210e4b6f430081914cca91cba24e",
+  "src/fixtures/python-kitchen.spec.json": "f2f34047c432ccd673d7b4bd6711d384baa0bec80dd351662a03cabe0dfb3d75",
+  "examples/http/blog.spec.json": "69621143b2bfeb0d9a3aa4a8cff4d3aca73cf32de2c6ce8c85192237ec92f41a",
+  "examples/http/books.spec.json": "8e7f3e812b40db75ea3f9c59bda48e2836fb8b24bb2ebce470051206b98dfd00",
+  "examples/http/contacts.spec.json": "2bbb2ecff6bd6502f3a9eea5c7208f13fbec7fca480d7fb5e61245d03ccbe54e",
+  "examples/http/inventory.spec.json": "5cfc82f5b67cb90ff4a5a471582cc8a339b5d9ce5708d8e66fc59235b7e908d4",
+  "examples/http/todos.spec.json": "00d89c5b7c312bc618d629c985cb501f2bef839c7d62a075ffd12fb423bf9471",
 };
 
 test("a resource without hooks or actions renders exactly as before hooks existed", () => {

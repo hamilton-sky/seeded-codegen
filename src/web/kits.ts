@@ -4,14 +4,14 @@
 // the motion level are kit-neutral: theme.ts and theme.css below carry them, and each kit maps them onto its styling.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type KitId, resolveLayout, type UiOptions } from "../http/ui-options";
+import { type KitId, type ResolvedUi, type UiOptions } from "../http/ui-options";
 import { repoAsset } from "../shared/assets";
 import { UI_KIT_NOTICE as HEADER } from "../shared/headers";
 import { themeById, type Theme, type ThemeColors } from "./themes";
 import { PFU_TARBALL_NAME } from "./vendor";
 
 // The UI options are declared on the spec side (src/http/ui-options.ts); callers keep importing them from here.
-export { DEFAULT_UI, KIT_IDS, LAYOUT_IDS, type KitId, type LayoutId, MOTION_LEVELS, type MotionLevel, resolveLayout, THEME_IDS, type UiOptions, uiOptionErrors, uiOptions } from "../http/ui-options";
+export { DEFAULT_UI, HOME_IDS, type HomeId, KIT_IDS, LAYOUT_IDS, type KitId, type LayoutId, MOTION_LEVELS, type MotionLevel, type ResolvedUi, resolveUi, THEME_IDS, type UiOptions, uiOptionErrors, uiOptions } from "../http/ui-options";
 
 type Kit = {
   dependencies: Record<string, string>;
@@ -33,7 +33,7 @@ export const KITS: Record<KitId, Kit> = {
     dependencies: { "panel-frame-ui": `file:vendor/${PFU_TARBALL_NAME}` },
     devDependencies: {},
     tarball: true,
-    shared: ["nav-shell.tsx", "shell-state.ts", "shell.css", "text.css"],
+    shared: ["layout-parts.tsx", "layout-parts.css", "nav-shell.tsx", "shell-state.ts", "shell.css", "text.css"],
     viteImports: [],
     vitePlugins: [],
   },
@@ -41,7 +41,7 @@ export const KITS: Record<KitId, Kit> = {
     dependencies: { "class-variance-authority": "0.7.1", clsx: "2.1.1", motion: MOTION, "tailwind-merge": "3.7.0" },
     devDependencies: { "@tailwindcss/vite": "4.3.5", tailwindcss: "4.3.5" },
     tarball: false,
-    shared: ["mode.ts", "motion.tsx", "nav-shell.tsx", "shell-state.ts", "shell.css", "text.css"],
+    shared: ["layout-parts.tsx", "layout-parts.css", "mode.ts", "motion.tsx", "nav-shell.tsx", "shell-state.ts", "shell.css", "text.css"],
     viteImports: [`import tailwindcss from "@tailwindcss/vite";`],
     vitePlugins: ["tailwindcss()"],
   },
@@ -69,8 +69,8 @@ export function kitFiles(kit: KitId): Map<string, string> {
   return files;
 }
 
-/** src/web/ui/theme.ts: the theme's tokens and the motion level, for the kit's provider. */
-export function themeTs(options: UiOptions): string {
+/** src/web/ui/theme.ts: the theme's tokens, the motion level and the resolved layout and home, for the kit's provider and the app. */
+export function themeTs(options: UiOptions, resolved: ResolvedUi): string {
   const theme = themeById(options.theme)!;
   return `// ${HEADER}
 import type { MotionLevel, ShellLayout, Theme } from "./contract.ts";
@@ -80,7 +80,10 @@ export const THEME: Theme = ${JSON.stringify(theme, null, 2)};
 export const MOTION: MotionLevel = ${JSON.stringify(options.motion)};
 
 /** The navigation layout, resolved when the app was generated. */
-export const LAYOUT: ShellLayout = ${JSON.stringify(resolveLayout(options.layout))};
+export const LAYOUT: ShellLayout = ${JSON.stringify(resolved.layout)};
+
+/** What /ui/ shows, resolved when the app was generated. */
+export const HOME: "list" | "dashboard" = ${JSON.stringify(resolved.home)};
 `;
 }
 

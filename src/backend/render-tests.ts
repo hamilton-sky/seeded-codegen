@@ -6,9 +6,13 @@ import { kindOf, REJECTION_FAMILIES, rejectionTs } from "../model/field-kinds";
 import { compareRules } from "../model/compare";
 import { counterBounds, holdsTwo, type Literal, stepRange, violation } from "../model/sampling";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
+import { usesFiles } from "../model/files";
 import { tableConst, tableSqlName } from "./names";
+import { filesHelpers, filesTests } from "./render-tests-files";
 import { hookAwareTs, hookHelpersTs } from "./hook-tests";
 import { declaresCustom } from "./render-custom";
+import { listTests } from "./render-tests-lists";
+import { constraintTests } from "./render-tests-constraints";
 import { bodyWith, extraTables, givenRef, heldState, heldStates, jobTests, moveLines, rulesHelpers, rulesImports, rulesTests } from "./render-tests-rules";
 
 type Counter = ModelResource["counters"][number];
@@ -172,6 +176,18 @@ function resourceTests(r: ModelResource): string[] {
             ...rej.values.flatMap((v) => [`b.${f.name} = ${rejectionTs(v)};`, status(`call("POST", ${q(path)}, b)`, 400)]),
           ]),
         );
+  // What a kind stores and answers where that is not what was sent (an amount at its scale, an instant in UTC, tags once each).
+  for (const f of r.allFields)
+    for (const n of kindOf(f).normalizations?.(f, r) ?? [])
+      out.push(
+        ...block(`${T}: ${n.title}`, [
+          `const b = await input${T}();`,
+          `b.${f.name} = ${JSON.stringify(n.send)};`,
+          `const row = await post(${q(path)}, b);`,
+          `assert.deepEqual(row.${f.name}, ${JSON.stringify(n.expect)});`,
+          ...(ops.has("get") ? [`const r = await call("GET", ${at("row.id")});`, `assert.deepEqual((r.body as Row).${f.name}, ${JSON.stringify(n.expect)});`] : []),
+        ]),
+      );
   // Rules between two fields: a body that breaks each is 400 with the rule's message, and so is a PATCH that crosses it
   // against the stored row (the schema alone cannot see that one).
   for (const rule of compareRules(r)) {
@@ -401,7 +417,7 @@ function rootTests(ui: boolean): string[] {
 
 /** With `ui` (the CLI's `--ui`), the `GET /` block checks the redirect to `/ui/`; every other block is the same. */
 export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): string {
-  const resourceLines = hookAwareTs(model.resources.flatMap((r) => [...resourceTests(r), ...refTests(r, model), ...counterTests(r), ...rulesTests(r, model)]), model);
+  const resourceLines = hookAwareTs(model.resources.flatMap((r) => [...resourceTests(r), ...refTests(r, model), ...counterTests(r), ...rulesTests(r, model), ...listTests(r, model), ...constraintTests(r, model)]), model);
   const hooked = resourceLines.tolerant.length > 0;
   const out: string[] = [
     HEADER,
@@ -414,6 +430,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `import * as schema from "../src/db/schema.ts";`,
     `import { createApp } from "../src/server/app.ts";`,
     ...rulesImports(model),
+    ...(usesFiles(model) ? [`import { mkdtempSync, rmSync } from "node:fs";`, `import { tmpdir } from "node:os";`, `import { join } from "node:path";`] : []),
     ``,
     `type Row = { id: string } & Record<string, unknown>;`,
     ``,
@@ -425,6 +442,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `/** Per parent resource, the one row this test's children refer to (see shared<Name>()). */`,
     `const parents = new Map<string, Row>();`,
     ``,
+    ...(usesFiles(model) ? [`const filesDir = mkdtempSync(join(tmpdir(), "app-test-files-"));`, `process.env.FILES_DIR = filesDir;`, ``] : []),
     `before(async () => {`,
     `  db = await openDb();`,
     `  server = createApp(db).listen(0, "127.0.0.1");`,
@@ -433,6 +451,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `});`,
     ``,
     `after(async () => {`,
+    ...(usesFiles(model) ? [`  rmSync(filesDir, { recursive: true, force: true });`] : []),
     `  server.close();`,
     `  await db.$client.close();`,
     `});`,
@@ -484,6 +503,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     ...(hooked ? hookHelpersTs(resourceLines.tolerant) : []),
     ...model.resources.flatMap((r) => helpers(r, model)),
     ...rulesHelpers(model),
+    ...filesHelpers(model),
     ``,
     ...rootTests(options.ui === true),
     ``,
@@ -506,6 +526,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `});`,
     ...resourceLines.lines,
     ...jobTests(model),
+    ...filesTests(model),
   ];
   return `${out.join("\n")}\n`;
 }

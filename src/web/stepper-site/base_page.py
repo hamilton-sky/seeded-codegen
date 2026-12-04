@@ -31,12 +31,24 @@ WAIT_S = 10.0
 _POLL_S = 0.1
 
 
+#: Small valid files a file field is given, by extension: the type and the bytes (base64). The server tells a file's type
+#: from its bytes, so a name's extension picks real ones.
+_SAMPLE_FILES = {
+    "png": ("image/png", "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="),
+    "jpg": ("image/jpeg", "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA="),
+    "jpeg": ("image/jpeg", "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA="),
+    "pdf": ("application/pdf", "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyA+PgplbmRvYmoKdHJhaWxlcgo8PCAvUm9vdCAxIDAgUiA+PgolJUVPRgo="),
+    "txt": ("text/plain", "c2FtcGxlIHRleHQK"),
+    "csv": ("text/csv", "YSxiCjEsMgo="),
+}
+
+
 @dataclass(frozen=True)
 class Field:
     """One field of a resource and the control the form gives it."""
     name: str
     label: str
-    #: text | email | date | textarea | number | integer | boolean | ref | select
+    #: text | email | date | textarea | number | integer | boolean | ref | select | datetime | money | url | tel | percent | tags | file | image | links
     kind: str
     #: None for a field only shown (set by the server): it has no control.
     locator: Locator | None
@@ -44,6 +56,13 @@ class Field:
     #: For a ref: the parent's path, and whether the parent has a list to choose from.
     ref: str | None = None
     choose: bool = False
+    #: For a ref to a parent with no title: the parent's singular. The page shows such a parent as
+    #: "<singular> <first 6 hex digits of its id, upper case>" (displayOf in the web runtime).
+    untitled: str | None = None
+    #: For a filter: exact | any | range | contains. A range's upper end is `upper`; `range` types its ends.
+    match: str = "exact"
+    upper: Locator | None = None
+    range: str | None = None
 
 
 @dataclass(frozen=True)
@@ -66,6 +85,10 @@ class Action:
     #: For a state-machine transition: the label of the state field, and the states the button is enabled in.
     state_label: str | None = None
     from_states: tuple = ()
+    #: For a transition: the state it moves a row to (a board card's "Move to <state>" button runs it).
+    to_state: str | None = None
+    #: For Archive and Restore: the other one's button, which is enabled once this one has done its work.
+    settled_by: Locator | None = None
 
 
 @dataclass(frozen=True)
@@ -85,6 +108,13 @@ class Resource:
     actions: tuple = ()
     #: Fields the pages show but the form has no control for: set by the server, or worked out from children.
     shown: tuple = ()
+    #: The status board of a resource with a state machine (None when the UI offers none), and its states in column order.
+    board_page: type | None = None
+    states: tuple = ()
+    #: The detail page's tabs after "details", one per nested list (the child's path), when the spec asks for tabs.
+    tabs: tuple = ()
+    #: Whether a row opens in a side sheet over the list (`?open=<id>`).
+    sheet: bool = False
 
 
 def _js_str(value: str) -> str:
@@ -143,15 +173,18 @@ class BasePage(SharedBasePage):
 
     async def _choose(self, locator: Locator, option_text: str, wait: bool = False) -> bool:
         """
-        Selects the option shown as `option_text` in a native select (its Locator's css), and reads it
-        back. With `wait`, waits for the option to appear: a ref's options load after the form.
+        Selects the option shown as `option_text` in a native select (its Locator's css), or else the
+        option whose value it is (a ref to a parent with no title is named by its id), and reads it back.
+        With `wait`, waits for the option to appear: a ref's options load after the form.
         """
         css = locator.css
 
         async def option_value():
             return await self._eval(
                 f"(() => {{ const s = document.querySelector({_js_str(css)}); if (s === null || !s.options) return null; "
-                f"const o = [...s.options].find((x) => x.text.trim() === {_js_str(option_text)}); "
+                f"const o = [...s.options].find((x) => x.text.trim() === {_js_str(option_text)}) "
+                # A parent with no title shows a made-up label ("Project 3F2A1C"), so a flow names it by its id.
+                f"?? [...s.options].find((x) => x.value !== '' && x.value === {_js_str(option_text)}); "
                 f"return o === undefined ? null : o.value; }})()")
         value = await (self._until(option_value) if wait else option_value())
         if value is None:
@@ -162,6 +195,33 @@ class BasePage(SharedBasePage):
             logger.warning("could not choose %r in %s: %s", option_text, locator.description, exc)
             return False
         return await self._eval(f"document.querySelector({_js_str(css)}).value") == value
+
+    async def _choose_many(self, locator: Locator, option_texts, wait: bool = False) -> bool:
+        """
+        Selects exactly the options shown as `option_texts` in a native <select multiple> (an empty list
+        clears it), tells the page with a change event, and reads the selection back. With `wait`, waits
+        for the options to appear: the linked rows load after the form.
+        """
+        css = locator.css
+        wanted = [str(t) for t in option_texts]
+
+        async def present():
+            return await self._eval(
+                f"(() => {{ const s = document.querySelector({_js_str(css)}); if (s === null || !s.options || !s.multiple) return null; "
+                f"const have = [...s.options].map((o) => o.text.trim()); "
+                f"return {json.dumps(wanted)}.every((t) => have.includes(t)) ? true : null; }})()")
+        if not await (self._until(present) if wait else present()):
+            return False
+        await self._eval(
+            f"(() => {{ const s = document.querySelector({_js_str(css)}); const want = new Set({json.dumps(wanted)}); "
+            f"for (const o of s.options) o.selected = want.has(o.text.trim()); "
+            f"s.dispatchEvent(new Event('change', {{ bubbles: true }})); return true; }})()")
+
+        async def chosen():
+            got = await self._eval(
+                f"[...(document.querySelector({_js_str(css)})?.selectedOptions ?? [])].map((o) => o.text.trim()).sort()")
+            return True if got == sorted(set(wanted)) else None
+        return bool(await self._until(chosen))
 
     #: The phone's menu button (shown below 768px only); it opens the navigation drawer.
     MENU_BUTTON = Locator(
@@ -221,11 +281,12 @@ class BasePage(SharedBasePage):
                 }});
         }})()""")
 
-    async def settled_rows(self, path: str | None = None, expected: dict | None = None, every: bool = False):
+    async def settled_rows(self, path: str | None = None, expected: dict | None = None, every: bool = False, check=None):
         """
         The rows of the `<path>-table` once nothing is loading: [] for the empty state, None when
         neither is shown. With `expected` (header -> text), waits up to WAIT_S for a row having all of
-        it; with `every`, for every row to have the expected texts of the columns it has.
+        it; with `every`, for every row to have the expected texts of the columns it has. With `check`
+        (cells -> bool), waits for every row to pass it.
         """
         def has(cells: dict, partial: bool) -> bool:
             return all(cells.get(k) == v for k, v in expected.items() if not partial or k in cells)
@@ -236,6 +297,8 @@ class BasePage(SharedBasePage):
             rows = await self.table_rows(path)
             if rows is None:
                 return [] if await self.shows_empty(path) else None
+            if check is not None and not all(check(r["cells"]) for r in rows):
+                return None
             if expected is not None:
                 ok = all(has(r["cells"], True) for r in rows) if every else any(has(r["cells"], False) for r in rows)
                 if not ok:
@@ -255,6 +318,140 @@ class BasePage(SharedBasePage):
 
     async def is_loading(self) -> bool:
         return await self._exists("[aria-busy='true']")
+
+
+class HomePage(BasePage):
+    """/ui/ as a dashboard: a card per resource with its row count, the count per state, totals and the latest rows."""
+
+    PATH = ""
+
+    @property
+    def url(self) -> str:
+        return f"{self.base_url}/"
+
+    async def open(self) -> bool:
+        """Opens /ui/ and waits for the dashboard's counts to show (False when the home is not a dashboard)."""
+        if not await self._goto(self.url):
+            return False
+
+        async def shown():
+            if await self.is_loading():
+                return None
+            return await self._exists("[data-testid='home-counts']") or (await self._text("[data-testid='home-alert']")) is not None \
+                or await self._exists("[data-testid$='-table'], [data-testid$='-empty']")
+        await self._until(shown)
+        return await self._exists("[data-testid='home-counts']")
+
+    async def alert_text(self) -> str | None:
+        return await self._text("[data-testid='home-alert']")
+
+    async def _number(self, css: str) -> float | None:
+        text = await self._text(css)
+        if text is None:
+            return None
+        try:
+            return float(text.replace(",", "").split()[0])
+        except (ValueError, IndexError):
+            return None
+
+    async def count(self, path: str) -> int | None:
+        """The row count on a resource's card, or None when it has no card."""
+        n = await self._number(f"[data-testid='home-count-{path}-value']")
+        return None if n is None else int(n)
+
+    async def state_count(self, path: str, state: str) -> int | None:
+        """The count on a state's badge of a resource's card (`open 3` is 3), or None when there is none."""
+        n = await self._number(f"[data-testid='home-state-{path}-{state}']")
+        return None if n is None else int(n)
+
+    async def total(self, path: str, name: str) -> float | None:
+        """The value of a resource's aggregate total card, or None when there is none."""
+        return await self._number(f"[data-testid='home-total-{path}-{name}-value']")
+
+    async def latest_titles(self, path: str) -> list[str] | None:
+        """The titles in the "Latest" table of a resource, newest first, or None when the dashboard has none."""
+        return await self._eval(f"""(() => {{
+            const host = document.querySelector({_js_str(f"[data-testid='home-latest-{path}']")});
+            if (host === null) return null;
+            return [...host.querySelectorAll('tbody tr')].map((tr) => {_TEXT}(tr.firstElementChild));
+        }})()""")
+
+
+class BoardPage(BasePage):
+    """A resource's list as a status board: a column per state, a card per row, a move button per allowed transition."""
+
+    STATES: tuple = ()
+
+    @property
+    def url(self) -> str:
+        return self._url(query="?view=board")
+
+    def _board_css(self) -> str:
+        return f"[data-testid='{self.PATH}-board']"
+
+    async def open(self) -> bool:
+        """Opens the board and waits until it is shown (False when the page shows an error or no board)."""
+        if not await self._goto(self.url):
+            return False
+        return await self.wait_until_shown()
+
+    async def wait_until_shown(self) -> bool:
+        async def shown():
+            if await self.is_loading():
+                return None
+            return await self._exists(self._board_css()) or (await self.alert_text()) is not None
+        await self._until(shown)
+        return await self._exists(self._board_css())
+
+    async def is_shown(self) -> bool:
+        return await self._exists(self._board_css())
+
+    async def columns(self) -> dict[str, list[dict]] | None:
+        """The board as {state: [{"id", "title"}]} in column order, or None when no board is shown."""
+        return await self._eval(f"""(() => {{
+            const board = document.querySelector({_js_str(self._board_css())});
+            if (board === null) return null;
+            const cards = {_js_str(f"{self.PATH}-card-")};
+            const out = {{}};
+            for (const col of board.querySelectorAll('section[data-state]')) {{
+                out[col.dataset.state] = [...col.querySelectorAll('article')].map((a) => ({{
+                    id: (a.dataset.testid || '').slice(cards.length),
+                    title: {_TEXT}(a.querySelector('h3') || a),
+                }}));
+            }}
+            return out;
+        }})()""")
+
+    async def card_state(self, row_id: str) -> str | None:
+        """The state whose column holds a row's card, or None when no column does."""
+        css = f"[data-testid='{self.PATH}-card-{row_id}']"
+        return await self._eval(f"document.querySelector({_js_str(css)})?.closest('section[data-state]')?.dataset.state ?? null")
+
+    async def wait_for_card_in(self, row_id: str, state: str) -> bool:
+        async def there():
+            return (await self.card_state(row_id)) == state
+        return bool(await self._until(there))
+
+    def move_button(self, row_id: str, action: Action) -> Locator:
+        return Locator(
+            role="button",
+            css=f"[data-testid='{self.PATH}-move-{row_id}-{action.name}']",
+            description=f"the {action.label} (Move to {action.to_state}) button on a card of the {self.PATH} board",
+        )
+
+    async def click_move(self, row_id: str, action: Action) -> bool:
+        """Clicks a card's move button for one transition (False when the card has no such button or it is disabled)."""
+        button = self.move_button(row_id, action)
+        if not await self._exists(button.css):
+            return False
+        return await self._interact(button, "click")
+
+    async def move_labels(self, row_id: str) -> list[str]:
+        """The texts of the move buttons on a card."""
+        return await self._eval(f"""(() => {{
+            const card = document.querySelector({_js_str(f"[data-testid='{self.PATH}-card-{row_id}']")});
+            return card === null ? [] : [...card.querySelectorAll("button")].map({_TEXT});
+        }})()""") or []
 
 
 class ListPage(BasePage):
@@ -292,10 +489,38 @@ class ListPage(BasePage):
         return bool(await self._until(shown)) and (await self.alert_text()) is None
 
     async def set_filter(self, field: Field, value) -> bool:
-        """Puts `value` into one filter control: text for strings and numbers, Any/Yes/No for booleans."""
-        if field.kind == "boolean":
-            return await self._choose(field.locator, str(value))
+        """
+        Puts `value` into one filter control: text for strings and numbers, Any/Yes/No for booleans, an option's
+        text for a select, a parent or a linked row (a list of them for an `any` filter), {min, max} for a range.
+        """
+        if field.match == "range":
+            return await self.set_range(field, value.get("min"), value.get("max"))
+        if field.match == "any":
+            return await self._choose_many(field.locator, value, wait=True)
+        if field.kind in ("boolean", "select") or (field.kind in ("ref", "links") and field.choose):
+            return await self._choose(field.locator, str(value), wait=field.kind in ("ref", "links"))
         return await self._interact(field.locator, "fill", value=str(value))
+
+    async def set_range(self, field: Field, low, high) -> bool:
+        """Types the ends of a range filter; an end left out (None) is cleared."""
+        for locator, end in ((field.locator, low), (field.upper, high)):
+            if not await self._interact(locator, "fill", value="" if end is None else str(end)):
+                return False
+        return True
+
+    async def search(self, query: str) -> bool:
+        """Types `query` into the search box (an empty one clears it)."""
+        return await self._interact(self.Locators.SEARCH, "fill", value=query)
+
+    async def set_sort(self, option_text: str) -> bool:
+        """Chooses an option of the Sort by select, as shown: `Title ascending`."""
+        return await self._choose(self.Locators.SORT, option_text)
+
+    async def clear_filters(self) -> bool:
+        """Clicks Clear and waits until the list is shown again."""
+        if not await self._interact(self.Locators.CLEAR, "click"):
+            return False
+        return await self.wait_until_shown()
 
     async def apply_filters(self) -> bool:
         """Clicks Apply and waits until the list is shown again."""
@@ -344,12 +569,39 @@ class FormPage(BasePage):
             return await self._exists(self.Locators.SAVE.css) or (await self.alert_text()) is not None
         return bool(await self._until(ready)) and await self._exists(self.Locators.SAVE.css)
 
+    async def _attach(self, field: Field, name: str) -> bool:
+        """
+        Chooses a file in a file or image field's input, as a person would from the picker: a small valid file of the
+        type the name's extension says, under that name. The control uploads it at once, so this waits until it shows
+        the file it holds.
+        """
+        css = field.locator.css
+        extension = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+        content_type, data = _SAMPLE_FILES.get(extension, ("application/octet-stream", "c2FtcGxl"))
+        script = (
+            "(() => { const input = document.querySelector(" + _js_str(css) + "); if (!input) return false;"
+            " const bytes = Uint8Array.from(atob(" + _js_str(data) + "), (c) => c.charCodeAt(0));"
+            " const transfer = new DataTransfer();"
+            " transfer.items.add(new File([bytes], " + _js_str(name) + ", { type: " + _js_str(content_type) + " }));"
+            " input.files = transfer.files; input.dispatchEvent(new Event('change', { bubbles: true })); return true; })()"
+        )
+        if not await self._eval(script):
+            return False
+        current = f"[data-testid='{self.PATH}-field-{field.name}-current']"
+
+        async def held():
+            return await self._exists(current) or (await self._text(f"#{self.PATH}-field-{field.name}-error")) is not None
+        await self._until(held)
+        return await self._exists(current)
+
     async def set_value(self, field: Field, value) -> bool:
         """
         Puts a value into a field's control and reads it back: ticks a checkbox, chooses a parent or
         one of a select's options, types text (a date input takes YYYY-MM-DD, as fill() sets it).
         """
         css = field.locator.css
+        if field.kind in ("file", "image"):
+            return await self._attach(field, str(value))
         if field.kind == "boolean":
             want = bool(value)
             checked = await self._eval(f"document.querySelector({_js_str(css)})?.checked ?? null")
@@ -358,6 +610,8 @@ class FormPage(BasePage):
             if checked != want and not await self._interact(field.locator, "click"):
                 return False
             return await self._eval(f"document.querySelector({_js_str(css)}).checked") == want
+        if field.kind == "links":
+            return await self._choose_many(field.locator, value if isinstance(value, (list, tuple)) else [value], wait=True)
         if field.kind == "ref" and field.choose:
             return await self._choose(field.locator, str(value), wait=True)
         if field.kind == "select":
@@ -423,6 +677,57 @@ class DetailPage(BasePage):
         if not await self._goto(self._url(row_id)):
             return False
         return await self.wait_until_shown()
+
+    async def open_sheet(self, row_id: str) -> bool:
+        """Opens the list at `?open=<id>` and waits until the row shows in the side sheet over it."""
+        if not await self._goto(self._url(query=f"?open={quote(str(row_id), safe='')}")):
+            return False
+        css = f"[role='dialog'] [data-testid='{self.PATH}-detail']"
+
+        async def shown():
+            return await self._exists(css) or (await self.alert_text()) is not None
+        await self._until(shown)
+        return await self._exists(css)
+
+    async def tab_ids(self) -> list[str]:
+        """The ids of the tabs shown on the page (`details`, then one per nested list), in order."""
+        prefix = f"{self.PATH}-tab-"
+        return await self._eval(f"""(() => [...document.querySelectorAll('[role=tab][data-testid]')]
+            .map((t) => t.dataset.testid).filter((id) => id.startsWith({_js_str(prefix)}))
+            .map((id) => id.slice({_js_str(prefix)}.length)))()""") or []
+
+    async def selected_tab(self) -> str | None:
+        prefix = f"{self.PATH}-tab-"
+        return await self._eval(f"""(() => {{
+            const t = document.querySelector('[role=tab][aria-selected=true][data-testid^={_js_str(prefix)}]');
+            return t === null ? null : t.dataset.testid.slice({_js_str(prefix)}.length);
+        }})()""")
+
+    async def open_tab(self, tab: str) -> bool:
+        """Clicks a tab (a nested list's path, or `details`) and waits until it is selected and its panel is shown."""
+        shown = f"[data-testid='{self.PATH}-tab-{tab}']"
+        if not await self._exists(shown):
+            return False
+        locator = Locator(
+            role="tab",
+            css=f"[data-testid='{self.PATH}-tab-{tab}']",
+            description=f"the {tab} tab on a {self.PATH} page",
+        )
+        if not await self._interact(locator, "click"):
+            return False
+
+        async def selected():
+            return (await self.selected_tab()) == tab
+        if not await self._until(selected):
+            return False
+        return bool(await self._eval(
+            f"(() => {{ const t = document.querySelector({_js_str(shown)}); const p = document.getElementById(t.getAttribute('aria-controls')); "
+            f"return p !== null && !p.hidden; }})()"))
+
+    async def tab_count(self, tab: str) -> int | None:
+        """The number shown beside a tab's label, or None when it has none."""
+        text = await self._text(f"[data-testid='{self.PATH}-tab-{tab}'] .cg-tab-count, [data-testid='{self.PATH}-tab-{tab}'] .MuiChip-label")
+        return int(text) if text is not None and text.isdigit() else None
 
     async def wait_until_shown(self) -> bool:
         async def ready():
@@ -498,6 +803,10 @@ class DetailPage(BasePage):
                 f"(() => {{ const b = document.querySelector({_js_str(css)}); "
                 f"return b !== null && !b.disabled; }})()"):
                 return True
+            if action.settled_by is not None:
+                return bool(await self._eval(
+                    f"(() => {{ const b = document.querySelector({_js_str(action.settled_by.css)}); "
+                    f"return b !== null && !b.disabled; }})()"))
             if action.state_label is None:
                 return False
             state = (await self.values() or {}).get(action.state_label)

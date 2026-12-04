@@ -5,5 +5,6 @@ import { numberKind } from "./number";
 export const integerKind: FieldKind = {
   ...numberKind,
   id: "integer",
+  range: "integer",
   types: { drizzle: "integer", sqlalchemy: "Integer", python: "int" },
 };

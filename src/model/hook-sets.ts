@@ -36,5 +36,5 @@ export const hookedPaths = (model: ApiModel): string[] => model.resources.filter
 
 /** A line of text a hook-set field's value is asserted by: present, and of its type (or null). */
 export function presenceType(f: Pick<ModelField, "type" | "values">): string {
-  return f.type === "integer" || f.type === "number" ? "number" : f.type === "boolean" ? "boolean" : "string";
+  return f.type === "integer" || f.type === "number" || f.type === "percent" ? "number" : f.type === "boolean" ? "boolean" : f.type === "tags" ? "object" : "string";
 }

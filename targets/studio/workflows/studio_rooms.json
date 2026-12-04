@@ -1,0 +1,110 @@
+{
+  "name": "studio — rooms, bookings and archiving",
+  "description": "Written from targets/studio/requests.md only. Add a room in the UI, book it over HTTP and see the server's booking code, see an overlapping booking and a differently capitalised room name refused, then archive the room in the UI and see it is hidden from the list, and that no booking can be added to it.",
+  "steps": [
+    {
+      "action": "studio_create",
+      "description": "UI: add a room",
+      "extra": {
+        "resource": "rooms",
+        "values": { "Name": "Harbour Room", "Seats": 12 },
+        "store_id_as": "room_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the same name in other capitals",
+      "extra": {
+        "method": "POST",
+        "path": "/rooms",
+        "json": { "name": "HARBOUR room", "seats": 3 }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: is a conflict",
+      "extra": { "expected": 409 }
+    },
+    {
+      "action": "http_request",
+      "description": "API: book the room",
+      "extra": {
+        "method": "POST",
+        "path": "/bookings",
+        "json": { "guest": "Ana", "roomId": "{{room_id}}", "startsOn": "2031-05-01", "endsOn": "2031-05-04" }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: created",
+      "extra": { "expected": 201 }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the server numbered it",
+      "extra": { "path": "code", "contains": "-0001" }
+    },
+    {
+      "action": "http_request",
+      "description": "API: an overlapping booking of the same room",
+      "extra": {
+        "method": "POST",
+        "path": "/bookings",
+        "json": { "guest": "Bo", "roomId": "{{room_id}}", "startsOn": "2031-05-03", "endsOn": "2031-05-06" }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: is a conflict",
+      "extra": { "expected": 409 }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a booking that starts the day the other ends",
+      "extra": {
+        "method": "POST",
+        "path": "/bookings",
+        "json": { "guest": "Cy", "roomId": "{{room_id}}", "startsOn": "2031-05-04", "endsOn": "2031-05-06" }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: is fine",
+      "extra": { "expected": 201 }
+    },
+    {
+      "action": "studio_action",
+      "description": "UI: archive the room",
+      "extra": {
+        "resource": "rooms",
+        "id": "{{room_id}}",
+        "action": "archive",
+        "values": { "Name": "Harbour Room", "Seats": 12 }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the live list of rooms",
+      "extra": { "method": "GET", "path": "/rooms" }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the archived room is not in it",
+      "extra": { "path": "", "length": 0 }
+    },
+    {
+      "action": "http_request",
+      "description": "API: book the archived room",
+      "extra": {
+        "method": "POST",
+        "path": "/bookings",
+        "json": { "guest": "Di", "roomId": "{{room_id}}", "startsOn": "2032-01-01", "endsOn": "2032-01-02" }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: is a conflict",
+      "extra": { "expected": 409 }
+    }
+  ]
+}

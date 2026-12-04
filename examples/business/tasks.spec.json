@@ -1,0 +1,19 @@
+{
+  "auth": { "roles": ["member", "admin"] },
+  "resources": [
+    {
+      "name": "Task", "path": "tasks",
+      "fields": [
+        { "name": "title", "type": "string" },
+        { "name": "reference", "type": "string" },
+        { "name": "assigneeId", "type": "string", "optional": true, "user": true }
+      ],
+      "refs": [],
+      "operations": ["create", "list", "get", "update", "delete"],
+      "filters": ["assigneeId"],
+      "counters": [],
+      "archive": true,
+      "number": { "field": "reference", "pattern": "TK-{NNNN}" }
+    }
+  ]
+}

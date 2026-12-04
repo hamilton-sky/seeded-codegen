@@ -1,0 +1,213 @@
+{
+  "name": "attachments \u2014 a contract with its signed PDF and a claim with a receipt and a photo, attached in the UI",
+  "description": "Written from targets/attachments/requests.md only. In the UI add a project, a contract with its PDF picked in the form, and a claim with a receipt and a photo; over HTTP the rows hold the uploads, which download with their type, the claims export as CSV, and an id nobody uploaded is refused naming the field.",
+  "steps": [
+    {
+      "action": "attachments_create",
+      "description": "UI: add a project",
+      "extra": {
+        "resource": "projects",
+        "values": {
+          "Name": "Office move"
+        },
+        "store_id_as": "project_id"
+      }
+    },
+    {
+      "action": "attachments_create",
+      "description": "UI: add a contract, attaching its signed PDF in the form",
+      "extra": {
+        "resource": "contracts",
+        "values": {
+          "Title": "Lease 2027",
+          "Document": "lease.pdf"
+        },
+        "store_id_as": "contract_id"
+      }
+    },
+    {
+      "action": "attachments_assert_detail",
+      "description": "UI: the contract page shows its title",
+      "extra": {
+        "resource": "contracts",
+        "values": {
+          "Title": "Lease 2027"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "Over HTTP: the contract holds the id of an upload",
+      "extra": {
+        "method": "GET",
+        "path": "/contracts/{{contract_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "The contract is there",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "Keep the upload's id",
+      "extra": {
+        "path": "document",
+        "store_as": "document_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "The signed PDF downloads",
+      "extra": {
+        "method": "GET",
+        "path": "/files/{{document_id}}/info"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "It is the PDF that was picked",
+      "extra": {
+        "path": "contentType",
+        "equals": "application/pdf"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "Under the name it had",
+      "extra": {
+        "path": "name",
+        "equals": "lease.pdf"
+      }
+    },
+    {
+      "action": "attachments_create",
+      "description": "UI: file a claim with a receipt (PDF) and a photo",
+      "extra": {
+        "resource": "claims",
+        "values": {
+          "Project": "Office move",
+          "Summary": "Removal van",
+          "Kind": "travel",
+          "Amount": 420,
+          "Receipt": "van-receipt.pdf",
+          "Photo": "van.png"
+        },
+        "store_id_as": "claim_id"
+      }
+    },
+    {
+      "action": "attachments_assert_detail",
+      "description": "UI: the claim page shows its values",
+      "extra": {
+        "resource": "claims",
+        "values": {
+          "Project": "Office move",
+          "Summary": "Removal van",
+          "Amount": 420
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "Over HTTP: the claim names both uploads",
+      "extra": {
+        "method": "GET",
+        "path": "/claims/{{claim_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "The photo is set",
+      "extra": {
+        "path": "photo",
+        "exists": true
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "Keep the photo's id",
+      "extra": {
+        "path": "photo",
+        "store_as": "photo_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "The photo is an image",
+      "extra": {
+        "method": "GET",
+        "path": "/files/{{photo_id}}/info"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "Of the type that was picked",
+      "extra": {
+        "path": "contentType",
+        "equals": "image/png"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "The photo's bytes download",
+      "extra": {
+        "method": "GET",
+        "path": "/files/{{photo_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "Found",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "The claims download as CSV",
+      "extra": {
+        "method": "GET",
+        "path": "/claims.csv?projectId={{project_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "Answered",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "A claim naming an upload nobody made is refused",
+      "extra": {
+        "method": "POST",
+        "path": "/claims",
+        "json": {
+          "projectId": "{{project_id}}",
+          "summary": "Ghost",
+          "amount": 1,
+          "receipt": "00000000-0000-4000-8000-000000000000"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "Refused",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "Naming the field",
+      "extra": {
+        "path": "field",
+        "equals": "receipt"
+      }
+    }
+  ]
+}

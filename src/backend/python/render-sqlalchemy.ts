@@ -7,7 +7,9 @@ import type { ApiModel, ModelResource, ModelField } from "../../model/api-model"
 import { compareCheckName, compareRules, SQL_OP } from "../../model/compare";
 import { kindOf, msg } from "../../model/field-kinds";
 import { formulaSql, formulaType, literal, type Formula, type SqlNumberType } from "../../http/business";
-import { columnName, moduleName, pyNum, pyStr, tableSqlName, tableVar } from "./names";
+import { uniqueRules } from "../../model/rules";
+import { whereSql } from "../render-constraints";
+import { columnName, moduleName, pyNum, pyStr, safe, tableSqlName, tableVar } from "./names";
 import { HEADER } from "./render-pydantic";
 
 /** Fails, naming the resource, when a field would take one of the two generated columns. */
@@ -23,13 +25,16 @@ export function checkPythonNames(model: ApiModel): void {
 /** The server default of a field with a spec default: SQL the database fills in when the insert leaves it out. */
 function serverDefault(f: ModelField): string {
   const d = f.default;
+  const own = kindOf(f).sqlalchemyDefault;
+  if (own) return `server_default=_sa.text(${pyStr(own(f))})`;
   if (typeof d === "string") return `server_default=${pyStr(d)}`;
   if (typeof d === "boolean") return `server_default=_sa.text(${pyStr(d ? "1" : "0")})`;
   return `server_default=_sa.text(${pyStr(pyNum(d as number))})`;
 }
 
 function column(f: ModelField, model: ApiModel): string {
-  const args = [pyStr(columnName(f.name)), `_sa.${kindOf(f).types.sqlalchemy}()`];
+  const k = kindOf(f);
+  const args = [pyStr(columnName(f.name)), k.sqlalchemyType ? k.sqlalchemyType(f) : `_sa.${k.types.sqlalchemy}()`];
   // A computed field: the database works it out from the row's other columns and stores it, as Postgres does for the
   // TypeScript app (GENERATED ALWAYS AS ... STORED).
   if (f.formula) return `_sa.Column(${[...args, `_sa.Computed(${pyStr(formulaSql(f.formula, (name) => `"${columnName(name)}"`))}, persisted=True)`, "nullable=True"].join(", ")})`;
@@ -40,8 +45,23 @@ function column(f: ModelField, model: ApiModel): string {
   }
   args.push(`nullable=${f.optional ? "True" : "False"}`);
   if (f.default !== undefined) args.push(serverDefault(f));
-  if (f.unique) args.push("unique=True");
+  // A unique value compared without case is a unique index on lower(column) (see indexes), not a column constraint.
+  if (f.unique && !f.ignoreCase) args.push("unique=True");
   return `_sa.Column(${args.join(", ")})`;
+}
+
+/** A record number's column: the server writes it on create, and no two rows share one. */
+function numberColumn(f: ModelField): string {
+  return `_sa.Column(${[pyStr(columnName(f.name)), `_sa.${kindOf(f).types.sqlalchemy}()`, "nullable=False", "unique=True"].join(", ")})`;
+}
+
+/** The unique indexes of the table (unique together, with a condition, without case), as statements after the table. */
+function indexes(r: ModelResource, sqlName: string): string[] {
+  return uniqueRules(r, sqlName).map((u) => {
+    const keys = u.fields.map((f) => (u.folded.includes(f) ? `_sa.func.lower(${tableVar(r)}.c[${pyStr(columnName(f.name))}])` : `${tableVar(r)}.c[${pyStr(columnName(f.name))}]`));
+    const where = u.where === undefined ? "" : `, sqlite_where=_sa.text(${pyStr(whereSql(u.where, (b) => (b ? "1" : "0")).map((p) => (typeof p === "string" ? p : `"${columnName(p.col)}"`)).join(""))})`;
+    return `_sa.Index(${[pyStr(u.name), ...keys].join(", ")}, unique=True${where})`;
+  });
 }
 
 /** SQLite's test that a value fits the Postgres type of a formula step; numeric has no bounds to check. */
@@ -87,7 +107,7 @@ function computedCheck(f: ModelField, r: ModelResource): string {
   };
   const formula = f.formula!;
   walk(formula);
-  if (formula.kind !== "field") conditions.add(`${sql(formula)} ${RANGE[f.type === "integer" ? "int4" : "float8"]}`);
+  if (formula.kind !== "field") conditions.add(`${sql(formula)} ${RANGE[f.type === "integer" ? "int4" : f.type === "money" ? "int8" : "float8"]}`);
   return [...conditions].map((c) => `(${c})`).join(" AND ");
 }
 
@@ -104,7 +124,11 @@ export function renderSqlAlchemy(r: ModelResource, model: ApiModel): string {
     checks.push(`_sa.CheckConstraint(${pyStr(computedCheck(f, r))}, name=${pyStr(`${sqlName}_${columnName(f.name)}_computed`)})`);
   for (const f of columns) {
     const col = columnName(f.name);
-    for (const l of kindOf(f).limits(f)) checks.push(`_sa.CheckConstraint(${pyStr(`${l.of === "length" ? `length("${col}")` : `"${col}"`} ${l.op} ${pyNum(l.value)}`)}, name=${pyStr(`${sqlName}_${col}_${l.rule}`)})`);
+    for (const l of kindOf(f).limits(f)) {
+      if (l.expr && l.expr.sqlite === undefined) continue; // a Postgres-only CHECK: the Python app is SQLite
+      const test = l.expr ? l.expr.sqlite!.replaceAll("{col}", `"${col}"`) : `${l.of === "length" ? `length("${col}")` : `"${col}"`} ${l.op} ${pyNum(l.value)}`;
+      checks.push(`_sa.CheckConstraint(${pyStr(test)}, name=${pyStr(`${sqlName}_${col}_${l.rule}`)})`);
+    }
   }
   // Rules between two columns: a CHECK is null (and passes) while either is null, as the rule skips an empty side.
   for (const rule of compareRules(r))
@@ -117,6 +141,7 @@ export function renderSqlAlchemy(r: ModelResource, model: ApiModel): string {
     ``,
     `import sqlalchemy as _sa`,
     ``,
+    ...(columns.some((f) => kindOf(f).sqlalchemyType?.(f).startsWith("_kinds.")) ? [`from server import kinds as _kinds`] : []),
     `from server.tables import metadata as _metadata`,
     `from server.tables import new_id as _new_id`,
     `from server.tables import now as _now`,
@@ -126,10 +151,28 @@ export function renderSqlAlchemy(r: ModelResource, model: ApiModel): string {
     `    _metadata,`,
     `    _sa.Column("id", _sa.Text(), primary_key=True, default=_new_id),`,
     `    _sa.Column("created_at", _sa.DateTime(), nullable=False, default=_now),`,
-    ...columns.map((f) => `    ${column(f, model)},`),
+    ...columns.map((f) => `    ${f.server === "number" ? numberColumn(f) : column(f, model)},`),
+    ...(r.archive ? [`    _sa.Column("archived_at", _sa.DateTime(), nullable=True),`] : []),
     ...checks.map((c) => `    ${c},`),
     `)`,
+    ...(uniqueRules(r, sqlName).length ? [``, ...indexes(r, sqlName)] : []),
   ];
+  // A many-to-many link: a join table holding one row per pair, deleted with either side, as the TypeScript app's.
+  for (const j of r.joins) {
+    const target = model.resources.find((x) => x.name === j.target)!;
+    out.push(
+      ``,
+      `# The ${j.label} of a ${r.name}: one row per ${r.name} and ${target.name} linked.`,
+      `${safe(j.table)} = _sa.Table(`,
+      `    ${pyStr(j.table)},`,
+      `    _metadata,`,
+      `    _sa.Column(${pyStr(j.ownColumn)}, _sa.Text(), _sa.ForeignKey(${pyStr(`${sqlName}.id`)}, ondelete="CASCADE"), nullable=False),`,
+      `    _sa.Column(${pyStr(j.otherColumn)}, _sa.Text(), _sa.ForeignKey(${pyStr(`${tableSqlName(target.path)}.id`)}, ondelete="CASCADE"), nullable=False),`,
+      `    _sa.PrimaryKeyConstraint(${pyStr(j.ownColumn)}, ${pyStr(j.otherColumn)}),`,
+      `    _sa.Index(${pyStr(`${j.table}_${j.otherColumn}_index`)}, ${pyStr(j.otherColumn)}),`,
+      `)`,
+    );
+  }
   return `${out.join("\n")}\n`;
 }
 
@@ -178,16 +221,26 @@ export function renderTablesIndex(model: ApiModel): string {
 /** The entries of `metadata.info["db_messages"]`: the same keys and messages as the TypeScript app's src/db/messages.ts. */
 function dbMessages(model: ApiModel): string[] {
   const entries: string[] = [];
-  const entry = (key: string, message: string, field: string): void => void entries.push(`    ${pyStr(key)}: {"message": ${pyStr(message)}, "field": ${pyStr(field)}},`);
+  const seen = new Set<string>();
+  const entry = (key: string, message: string, field: string): void => {
+    if (seen.has(key)) return;
+    seen.add(key);
+    entries.push(`    ${pyStr(key)}: {"message": ${pyStr(message)}, "field": ${pyStr(field)}},`);
+  };
   for (const r of model.resources) {
     const sqlName = tableSqlName(r.path);
     for (const f of [...r.allFields, ...r.serverFields]) {
       const col = columnName(f.name);
       for (const l of kindOf(f).limits(f)) entry(`check:${sqlName}_${col}_${l.rule}`, l.message, f.name);
-      if (f.unique) entry(`unique:${sqlName}.${col}`, msg.unique(r, f), f.name);
+      if ((f.unique && !f.ignoreCase) || f.server === "number") entry(`unique:${sqlName}.${col}`, msg.unique(r, f), f.name);
       if (f.isRef) entry(`fk:${sqlName}.${col}`, msg.noParent(model.resources.find((p) => p.name === f.isRef!.resource)!), f.name);
     }
     for (const rule of compareRules(r)) entry(`check:${compareCheckName(sqlName, rule)}`, rule.message, rule.left.name);
+    // A unique index: SQLite names an expression index (`index 'name'`) and lists the columns of a plain one.
+    for (const u of uniqueRules(r, sqlName)) {
+      entry(`unique:${u.name}`, u.message, u.fields[0]!.name);
+      if (u.folded.length === 0) entry(`unique:${sqlName}.${u.fields.map((f) => columnName(f.name)).join(",")}`, u.message, u.fields[0]!.name);
+    }
   }
   return entries;
 }

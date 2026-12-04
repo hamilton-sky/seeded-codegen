@@ -7,12 +7,16 @@ import type { Formula } from "../../http/business";
 import { hookMaySet, presenceType } from "../../model/hook-sets";
 import { hookAwarePy, hookHelpersPy } from "./hook-pytest";
 import { DATA_EXCEPTION, givenRef, heldState, heldStates, pathTo, unworkable } from "../render-tests-rules";
-import { columnName, moduleName, pyNum, pyStr, tableVar, testName } from "./names";
-import { kindOf, REJECTION_FAMILIES, rejectionPy } from "../../model/field-kinds";
+import { columnName, moduleName, pyNum, pyStr, safe, tableVar, testName } from "./names";
+import { kindOf, pyJson, REJECTION_FAMILIES, rejectionPy } from "../../model/field-kinds";
+import { decimalOf, scaleOf } from "../../model/formats";
 import { compareRules } from "../../model/compare";
-import { counterBounds, dateFields, holdsTwo, type Literal, stepRange, violation } from "../../model/sampling";
+import { counterBounds, dateFields, datetimeFields, holdsTwo, type Literal, stepRange, violation } from "../../model/sampling";
 import { HEADER } from "./render-pydantic";
+import { hasListTests, listTests } from "./render-pytest-lists";
 import { pyValue } from "./render-rules";
+import { filesHelpersPy, filesImports, filesSetup, filesTestsPy } from "./render-pytest-files";
+import { constraintTests, pyTest, scenarioNeeds } from "./render-pytest-rules";
 
 type Counter = ModelResource["counters"][number];
 
@@ -29,12 +33,6 @@ const key = (field: string): string => `[${pyStr(field)}]`;
 const sampleValue = (f: ModelField, r: ModelResource): string => kindOf(f).samplePy(f, r);
 
 const status = (call: string, code: number): string => `assert ${call}.status == ${code}`;
-
-/** One test: `def test_<title>(<fixtures>) -> None:` with the title as its docstring. */
-export function pyTest(title: string, fixtures: string[], body: string[], used: Set<string>): string[] {
-  const params = fixtures.map((f) => `${f}: ${f === "db" ? "Database" : "TestClient"}`).join(", ");
-  return [``, ``, `def ${testName(title, used)}(${params}) -> None:`, `    ${pyStr(title)}`, ...body.map((l) => `    ${l}`)];
-}
 
 /** render-tests.ts's rootTests: `GET /` is the JSON 404, or with `ui` the redirect to `/ui/` and an unknown path's 404. */
 function rootTests(ui: boolean, used: Set<string>): string[] {
@@ -225,6 +223,16 @@ function resourceTests(r: ModelResource, used: Set<string>): string[] {
           `b = input_${m}(client)`,
           ...rej.values.flatMap((v) => [`b${key(f.name)} = ${rejectionPy(v)}`, status(`call(client, "POST", ${P}, b)`, 400)]),
         ]);
+  // What a kind stores and answers where that is not what was sent, as render-tests.ts has them.
+  for (const f of r.allFields)
+    for (const n of kindOf(f).normalizations?.(f, r) ?? [])
+      t(`${T}: ${n.title}`, [
+        `b = input_${m}(client)`,
+        `b${key(f.name)} = ${pyJson(n.send)}`,
+        `row = post(client, ${P}, b)`,
+        `assert row${key(f.name)} == ${pyJson(n.expect)}`,
+        ...(ops.has("get") ? [`r = call(client, "GET", ${at("row")})`, `assert r.body${key(f.name)} == ${pyJson(n.expect)}`] : []),
+      ]);
   // Rules between two fields, as render-tests.ts has them.
   for (const rule of compareRules(r)) {
     const v = violation(rule, r);
@@ -431,6 +439,20 @@ function formulaPy(f: Formula, row: string): string {
   }
 }
 
+/** A money formula over the row `row` as a Python expression in minor units (an amount's text times 10^scale). */
+function formulaMoneyPy(f: Formula, row: string, moneyFields: Map<string, number>): string {
+  switch (f.kind) {
+    case "num":
+      return pyNum(f.value);
+    case "field":
+      return moneyFields.has(f.name) ? `round(float(${row}[${pyStr(f.name)}]) * ${10 ** moneyFields.get(f.name)!})` : `${row}[${pyStr(f.name)}]`;
+    case "neg":
+      return `(-${formulaMoneyPy(f.arg, row, moneyFields)})`;
+    case "op":
+      return `(${formulaMoneyPy(f.left, row, moneyFields)} ${f.op} ${formulaMoneyPy(f.right, row, moneyFields)})`;
+  }
+}
+
 /**
  * render-tests-rules.ts's rulesTests, for the rules the Python backend renders (render.ts PYTHON_FEATURES): server-set
  * fields, the state machine, whileParent, computed fields and aggregates. Each test sets up only what the spec alone
@@ -582,6 +604,16 @@ function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): strin
 
   // Computed fields: the stored value is the formula over the row.
   for (const c of r.serverFields.filter((x) => x.formula)) {
+    if (c.type === "money") {
+      const scale = scaleOf(c.currency ?? "EUR");
+      const amounts = new Map(r.allFields.filter((x) => x.type === "money").map((x) => [x.name, scaleOf(x.currency ?? "EUR")]));
+      t(`${T}: ${c.name} is worked out from the row`, [
+        `row = make_${m}(client)`,
+        `want = ${formulaMoneyPy(c.formula!, "row", amounts)}`,
+        `assert row${key(c.name)} == f"{want / ${10 ** scale}:.${scale}f}", (row${key(c.name)}, want)`,
+      ]);
+      continue;
+    }
     t(`${T}: ${c.name} is worked out from the row`, [
       `row = make_${m}(client)`,
       `want = ${formulaPy(c.formula!, "row")}`,
@@ -601,7 +633,7 @@ function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): strin
   }
 
   // Aggregates: a row with no children has count and sum 0, min, max and avg null.
-  const empty = (a: ModelResource["aggs"][number], v: string): string => (a.op === "count" || a.op === "sum" ? `assert ${v}${key(a.name)} == 0` : `assert ${v}${key(a.name)} is None`);
+  const empty = (a: ModelResource["aggs"][number], v: string): string => (a.op === "count" || a.op === "sum" ? `assert ${v}${key(a.name)} == ${a.currency !== undefined ? pyStr(decimalOf(0, scaleOf(a.currency))) : "0"}` : `assert ${v}${key(a.name)} is None`);
   if (r.aggs.length && r.operations.includes("get"))
     t(`${T}: with no children, ${r.aggs.map((a) => a.name).join(", ")} ${r.aggs.length > 1 ? "are" : "is"} empty`, [
       `row = make_${m}(client)`,
@@ -628,10 +660,11 @@ function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): strin
 export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): string {
   const used = new Set<string>();
   const fileHead = fileTests(model, used, options.ui === true);
-  const resourceLines = hookAwarePy(model.resources.flatMap((r) => [...resourceTests(r, used), ...refTests(r, model, used), ...counterTests(r, used), ...rulesTests(r, model, used)]), model);
+  const resourceLines = hookAwarePy(model.resources.flatMap((r) => [...resourceTests(r, used), ...refTests(r, model, used), ...counterTests(r, used), ...rulesTests(r, model, used), ...listTests(r, model, used, pyTest), ...constraintTests(r, model, used)]), model);
   const hooked = resourceLines.tolerant.length > 0;
   const byModule = [...model.resources].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1));
-  const dates = model.resources.some((r) => dateFields(r).length > 0);
+  const dates = model.resources.some((r) => dateFields(r).length > 0 || datetimeFields(r).length > 0);
+  const needs = scenarioNeeds(model);
   const setsInDb = model.resources.some((r) => [...heldStates(model, r).values()].some((p) => p === null));
   const out: string[] = [
     HEADER,
@@ -640,10 +673,10 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `Every test runs against one in-memory database, through FastAPI's TestClient, and starts on empty tables.`,
     `"""`,
     ``,
-    ...(dates ? [`import datetime`] : []),
-    ...(hooked ? [`import os`] : []),
+    ...[...new Set([...(needs.threads ? ["concurrent.futures"] : []), ...(dates ? ["datetime"] : []), ...(hooked ? ["os"] : []), ...(needs.re ? ["re"] : []), ...filesImports(model)])].sort().map((m) => `import ${m}`),
     `import typing`,
     `from collections.abc import Iterator`,
+    ...(hasListTests(model) ? [`from urllib.parse import urlencode`] : []),
     ``,
     `import pytest`,
     `import sqlalchemy as sa`,
@@ -651,7 +684,13 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     ``,
     `from server.app import create_app`,
     `from server.db import Database, open_db`,
-    ...byModule.map((r) => `from server.tables import ${moduleName(r)} as ${tableMod(r)}`),
+    ...[
+      ...byModule.map((r) => [moduleName(r), `from server.tables import ${moduleName(r)} as ${tableMod(r)}`] as const),
+      ...(model.resources.some((r) => r.number !== undefined) ? [["number_sequences", `from server.tables import number_sequences`] as const] : []),
+    ]
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([, line]) => line),
+    ...filesSetup(model),
     ``,
     `type Row = dict[str, typing.Any]`,
     ``,
@@ -694,7 +733,9 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `    few values (a boolean, a small integer range) never meets a row an earlier test left behind.`,
     `    """`,
     `    with db.transaction() as conn:`,
+    ...model.resources.flatMap((r) => r.joins.map((j) => `        conn.execute(sa.delete(${tableMod(r)}.${safe(j.table)}))`)),
     ...[...model.resources].reverse().map((r) => `        conn.execute(sa.delete(${tableMod(r)}.${tableVar(r)}))`),
+    ...(model.resources.some((r) => r.number !== undefined) ? [`        conn.execute(sa.delete(number_sequences.number_sequences))`] : []),
     `    seq.clear()`,
     `    parents.clear()`,
     ``,
@@ -721,8 +762,10 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `    return row`,
     ...(hooked ? hookHelpersPy(resourceLines.tolerant) : []),
     ...model.resources.flatMap((r) => helpers(r, model)),
+    ...filesHelpersPy(model),
     ...fileHead,
     ...resourceLines.lines,
+    ...filesTestsPy(model, used, pyTest),
   ];
   return `${out.join("\n")}\n`;
 }

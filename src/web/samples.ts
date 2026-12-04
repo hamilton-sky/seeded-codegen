@@ -5,11 +5,24 @@
 // short row and a long one and the detail, edit and delete pages open the long one.
 // The screenshots read it; ticket 04's smoke workflow reuses sampleBody.
 import type { ApiModel, ModelResource, ModelField, ModelTransition } from "../model/api-model";
-import { kindOf } from "../model/field-kinds";
-import { editMethod } from "./render-pages";
+import { kindOf, type SampleValue } from "../model/field-kinds";
+import { isFileField, SAMPLE_FILES, sampleTypeOf } from "../model/files";
+import { decimalOf, minorOf } from "../model/formats";
+import { scaleFor } from "../model/kinds/money";
+import type { HomeId } from "../http/ui-options";
+import { boardable, editMethod, tabsOf } from "./render-pages";
 
-export type UiPage = { resource: string; page: "list" | "new" | "new-invalid" | "detail" | "edit" | "delete"; url: string };
-export type Sample = { resource: string; body: Record<string, string | number | boolean>; refs: Record<string, string>; moves?: Move[] };
+export type UiPage = { resource: string; page: "list" | "new" | "new-invalid" | "detail" | "edit" | "delete" | "home" | "board" | "sheet" | "tab"; url: string };
+export type Sample = {
+  resource: string;
+  body: Record<string, SampleValue>;
+  refs: Record<string, string>;
+  moves?: Move[];
+  /** The file and image fields: whoever creates the row uploads each file (POST /files) and puts its id in `body` first. */
+  files?: Record<string, SampleFile>;
+};
+/** A small valid file to upload for a file field: its name, type and bytes (base64). */
+export type SampleFile = { name: string; type: string; base64: string };
 /** Before a sample is created: POST /<resource>/<the parent sample's id>/<transition>, in order. */
 export type Move = { resource: string; transition: string };
 export type UiPages = { pages: UiPage[]; samples: Sample[]; longSamples: Sample[] };
@@ -17,7 +30,7 @@ export type UiPages = { pages: UiPage[]; samples: Sample[]; longSamples: Sample[
 export type SampleProfile = "default" | "long";
 
 /** The pages a resource's operations allow, in the order a person meets them. */
-export function resourcePages(r: ModelResource): UiPage[] {
+export function resourcePages(r: ModelResource, model?: ApiModel): UiPage[] {
   const ops = new Set(r.operations);
   const at = (page: UiPage["page"], url: string): UiPage => ({ resource: r.path, page, url });
   const base = `/ui/${r.path}`;
@@ -28,6 +41,10 @@ export function resourcePages(r: ModelResource): UiPage[] {
     ...(ops.has("get") ? [at("detail", `${base}/:id`)] : []),
     ...(ops.has("get") && editMethod(r) ? [at("edit", `${base}/:id/edit`)] : []),
     ...(ops.has("get") && ops.has("delete") ? [at("delete", `${base}/:id`)] : []),
+    // The other layouts of the same resource, only where the spec asks for them (ui.view, ui.detail, ui.childTabs).
+    ...(boardable(r) && r.ui?.view === "board" ? [at("board", `${base}?view=board`)] : []),
+    ...(r.ui?.detail === "sheet" && ops.has("get") && ops.has("list") ? [at("sheet", `${base}?open=:id`)] : []),
+    ...(model && tabsOf(r, model).length ? [at("tab", `${base}/:id?tab=${tabsOf(r, model)[0]}`)] : []),
   ];
 }
 
@@ -42,7 +59,7 @@ export function resourcePages(r: ModelResource): UiPage[] {
  * With `profile` "long" the text, email, number and `values` fields take longValue's stress values instead; dates,
  * booleans and a field's default stay as above (a date must stay a date, and a default is what the spec accepts).
  */
-export function sampleValue(f: ModelField, n: number, r: ModelResource, profile: SampleProfile = "default"): string | number | boolean {
+export function sampleValue(f: ModelField, n: number, r: ModelResource, profile: SampleProfile = "default"): SampleValue {
   if (profile === "long") {
     const v = longValue(f, n, r);
     if (v !== undefined) return v;
@@ -96,7 +113,32 @@ function longText(i: number, n: number, max: number, unique: boolean): string {
  * unbroken token or mixed Unicode in turn (each at `maxLength`, else LONG_TEXT_LENGTH, token 90), an email a
  * 64-character local part, a number its max or LONG_NUMBER, a `values` field its longest value.
  */
-function longValue(f: ModelField, n: number, r: ModelResource): string | number | undefined {
+function longValue(f: ModelField, n: number, r: ModelResource): SampleValue | undefined {
+  switch (f.type) {
+    case "text": {
+      // Two paragraphs: long enough to clamp in a list and to wrap in the detail, with the line break the detail keeps.
+      const max = f.maxLength ?? 600;
+      return fit(`${longText(0, n, Math.floor(max / 2), false)}\n\n${longText(2, n, Math.floor(max / 2) - 2, false)}`, max);
+    }
+    case "url":
+      return fit(`https://example.com/a/very/long/unbroken/path/segment/${"0123456789abcdef".repeat(12)}`, f.maxLength ?? 190);
+    case "phone":
+      return "+44 (0) 20.7946-0001";
+    case "percent":
+      return f.exclusiveMax !== undefined ? undefined : (f.max ?? 100);
+    case "money": {
+      const s = scaleFor(f);
+      const big = minorOf(`9999999.${"9".repeat(s)}`.replace(/\.$/, ""), s)!;
+      const cap = f.max !== undefined ? (minorOf(f.max, s) ?? big) : big;
+      return f.exclusiveMax !== undefined || f.exclusiveMin !== undefined ? undefined : decimalOf(Math.max(Math.min(big, cap), f.min !== undefined ? (minorOf(f.min, s) ?? 0) : 0), s);
+    }
+    case "tags": {
+      const count = Math.min(f.maxItems ?? 6, f.values?.length ?? 6, 6);
+      return f.values ? f.values.slice(0, count) : Array.from({ length: count }, (_, i) => `${i + 1}-${"long-tag-".repeat(5)}`.slice(0, 40).replace(/-$/, "x"));
+    }
+    case "datetime":
+      return undefined;
+  }
   if (f.type === "number" || f.type === "integer") {
     const whole = f.type === "integer";
     let v = whole ? Math.floor(LONG_NUMBER) : LONG_NUMBER;
@@ -118,11 +160,17 @@ function longValue(f: ModelField, n: number, r: ModelResource): string | number 
 export function sampleBody(r: ModelResource, model: ApiModel, n = 1, profile: SampleProfile = "default"): Sample {
   const body: Sample["body"] = {};
   const refs: Sample["refs"] = {};
+  const files: NonNullable<Sample["files"]> = {};
   for (const f of r.allFields) {
     if (f.isRef) refs[f.name] = model.resources.find((p) => p.name === f.isRef!.resource)!.path;
-    else body[f.name] = sampleValue(f, n, r, profile);
+    else if (isFileField(f)) {
+      const type = sampleTypeOf(f);
+      const sample = SAMPLE_FILES[type];
+      // A type with no sample (a family like text/*, or an unusual one) takes a line of text sent as that type.
+      files[f.name] = { name: `${f.name}-${n}.${sample?.ext ?? "txt"}`, type: sample ? type : "text/plain", base64: sample?.base64 ?? SAMPLE_FILES["text/plain"]!.base64 };
+    } else body[f.name] = sampleValue(f, n, r, profile);
   }
-  return { resource: r.path, body, refs };
+  return { resource: r.path, body, refs, ...(Object.keys(files).length ? { files } : {}) };
 }
 
 /** The shortest list of transitions (any: the app runs their guards and effects) from `from` to one of `to`. */
@@ -177,6 +225,7 @@ export function samplesFor(model: ApiModel, profile: SampleProfile): Sample[] {
 }
 
 /** The contents of ui-pages.json: every page, the ordinary samples and the long profile's samples. */
-export function uiPages(model: ApiModel): UiPages {
-  return { pages: model.resources.flatMap(resourcePages), samples: samplesFor(model, "default"), longSamples: samplesFor(model, "long") };
+export function uiPages(model: ApiModel, home: HomeId = "list"): UiPages {
+  const overview: UiPage[] = home === "dashboard" ? [{ resource: "home", page: "home", url: "/ui/" }] : [];
+  return { pages: [...overview, ...model.resources.flatMap((r) => resourcePages(r, model))], samples: samplesFor(model, "default"), longSamples: samplesFor(model, "long") };
 }

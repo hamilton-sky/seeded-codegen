@@ -1,0 +1,1 @@
+{"spec": "targets/workorders/spec.json", "acceptance": "trial/acceptance/16-workorders.test.mjs", "backend": "typescript"}

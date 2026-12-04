@@ -1,0 +1,40 @@
+{
+  "resources": [
+    {
+      "name": "Room", "path": "rooms",
+      "fields": [ { "name": "name", "type": "string" } ],
+      "refs": [],
+      "operations": ["create", "list", "get", "update"],
+      "filters": [],
+      "counters": []
+    },
+    {
+      "name": "Slot", "path": "slots",
+      "fields": [
+        { "name": "guest", "type": "string" },
+        { "name": "startsAt", "type": "datetime" },
+        { "name": "endsAt", "type": "datetime" },
+        { "name": "price", "type": "money", "currency": "EUR" }
+      ],
+      "refs": [ { "resource": "Room", "field": "roomId", "onDelete": "restrict" } ],
+      "operations": ["create", "list", "get", "update", "delete"],
+      "filters": [ "roomId", { "field": "startsAt", "match": "range" } ],
+      "counters": [],
+      "compare": [ { "left": "endsAt", "op": "gt", "right": "startsAt" } ],
+      "noOverlap": { "start": "startsAt", "end": "endsAt", "per": ["roomId"] }
+    },
+    {
+      "name": "Reading", "path": "readings",
+      "fields": [
+        { "name": "meter", "type": "string" },
+        { "name": "takenAt", "type": "datetime" },
+        { "name": "value", "type": "integer", "min": 0 }
+      ],
+      "refs": [],
+      "operations": ["create", "list", "get", "update", "delete"],
+      "filters": [],
+      "counters": [],
+      "monotonic": [ { "field": "takenAt", "per": ["meter"], "strict": true } ]
+    }
+  ]
+}

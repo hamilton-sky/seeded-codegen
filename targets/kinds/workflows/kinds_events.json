@@ -1,0 +1,548 @@
+{
+  "name": "kinds — events with every kind of value",
+  "description": "Written from targets/kinds/requests.md only. Moments in UTC, exact money, percent, web address, phone, labels and audience, in the UI and checked against the API.",
+  "steps": [
+    {
+      "action": "kinds_create",
+      "description": "UI: an event needs a title, a start, an end, a price and an audience — a bare form is refused",
+      "extra": {
+        "resource": "events",
+        "values": {
+          "Title": ""
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the refused event was not added",
+      "extra": {
+        "method": "GET",
+        "path": "/events"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the list answers",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: no event exists yet",
+      "extra": {
+        "path": "items",
+        "length": 0
+      }
+    },
+    {
+      "action": "kinds_create",
+      "description": "UI: add an event with every kind of value, typed as a person types them",
+      "extra": {
+        "resource": "events",
+        "values": {
+          "Title": "Jazz night",
+          "Notes": "Doors at 7. Bring a friend.",
+          "Starts at": {
+            "input": "2031-04-10T19:30",
+            "shown": "2031-04-10 19:30 UTC"
+          },
+          "Ends at": {
+            "input": "2031-04-10T22:00",
+            "shown": "2031-04-10 22:00 UTC"
+          },
+          "Ticket price": {
+            "input": "25.5",
+            "shown": "€25.50"
+          },
+          "Discount": {
+            "input": "12.5",
+            "shown": "12.5%"
+          },
+          "Website": "https://venue.example/jazz",
+          "Contact phone": "+44 20 7946 0001",
+          "Labels": {
+            "input": "Jazz, Outdoor, jazz",
+            "shown": "jazz outdoor"
+          },
+          "Audience": {
+            "input": "members, guests",
+            "shown": "members guests"
+          }
+        },
+        "store_id_as": "jazz_id"
+      }
+    },
+    {
+      "action": "kinds_assert_detail",
+      "description": "UI: the event's page shows each value the way a person reads it",
+      "extra": {
+        "resource": "events",
+        "values": {
+          "Title": "Jazz night",
+          "Notes": "Doors at 7. Bring a friend.",
+          "Starts at": {
+            "input": "",
+            "shown": "2031-04-10 19:30 UTC"
+          },
+          "Ends at": {
+            "input": "",
+            "shown": "2031-04-10 22:00 UTC"
+          },
+          "Ticket price": {
+            "input": "",
+            "shown": "€25.50"
+          },
+          "Discount": {
+            "input": "",
+            "shown": "12.5%"
+          },
+          "Website": "https://venue.example/jazz",
+          "Contact phone": "+44 20 7946 0001",
+          "Labels": {
+            "input": "",
+            "shown": "jazz outdoor"
+          },
+          "Audience": {
+            "input": "",
+            "shown": "members guests"
+          }
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look the event up by its id",
+      "extra": {
+        "method": "GET",
+        "path": "/events/{{jazz_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: it is found",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the start is kept in UTC",
+      "extra": {
+        "path": "startsAt",
+        "equals": "2031-04-10T19:30:00.000Z"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the end is kept in UTC",
+      "extra": {
+        "path": "endsAt",
+        "equals": "2031-04-10T22:00:00.000Z"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the price is the exact amount, as text",
+      "extra": {
+        "path": "ticketPrice",
+        "equals": "25.50"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the discount is 12.5",
+      "extra": {
+        "path": "discount",
+        "equals": 12.5
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the labels are in lower case, once each",
+      "extra": {
+        "path": "labels",
+        "equals": [
+          "jazz",
+          "outdoor"
+        ]
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the audience is as chosen",
+      "extra": {
+        "path": "audience",
+        "equals": [
+          "members",
+          "guests"
+        ]
+      }
+    },
+    {
+      "action": "kinds_create",
+      "description": "UI: a second event ends before it starts — refused",
+      "extra": {
+        "resource": "events",
+        "values": {
+          "Title": "Backwards",
+          "Starts at": {
+            "input": "2031-05-01T20:00",
+            "shown": "-"
+          },
+          "Ends at": {
+            "input": "2031-05-01T19:00",
+            "shown": "-"
+          },
+          "Ticket price": {
+            "input": "5",
+            "shown": "-"
+          },
+          "Audience": "press"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "kinds_create",
+      "description": "UI: a price with three decimals is refused",
+      "extra": {
+        "resource": "events",
+        "values": {
+          "Title": "Pricey",
+          "Starts at": {
+            "input": "2031-05-01T20:00",
+            "shown": "-"
+          },
+          "Ends at": {
+            "input": "2031-05-01T21:00",
+            "shown": "-"
+          },
+          "Ticket price": {
+            "input": "5.123",
+            "shown": "-"
+          },
+          "Audience": "press"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "kinds_create",
+      "description": "UI: a discount over 100 is refused",
+      "extra": {
+        "resource": "events",
+        "values": {
+          "Title": "Too cheap",
+          "Starts at": {
+            "input": "2031-05-01T20:00",
+            "shown": "-"
+          },
+          "Ends at": {
+            "input": "2031-05-01T21:00",
+            "shown": "-"
+          },
+          "Ticket price": {
+            "input": "5",
+            "shown": "-"
+          },
+          "Discount": {
+            "input": "101",
+            "shown": "-"
+          },
+          "Audience": "press"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "kinds_edit",
+      "description": "UI: change the title and the price of the jazz night",
+      "extra": {
+        "resource": "events",
+        "id": "{{jazz_id}}",
+        "values": {
+          "Title": "Jazz night, second set",
+          "Ticket price": {
+            "input": "30",
+            "shown": "€30.00"
+          }
+        }
+      }
+    },
+    {
+      "action": "kinds_assert_detail",
+      "description": "UI: the page shows the new title and price",
+      "extra": {
+        "resource": "events",
+        "values": {
+          "Title": "Jazz night, second set",
+          "Ticket price": {
+            "input": "",
+            "shown": "€30.00"
+          },
+          "Starts at": {
+            "input": "",
+            "shown": "2031-04-10 19:30 UTC"
+          }
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: look the changed event up",
+      "extra": {
+        "method": "GET",
+        "path": "/events/{{jazz_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: it is found",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the price is now 30.00",
+      "extra": {
+        "path": "ticketPrice",
+        "equals": "30.00"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the start did not move",
+      "extra": {
+        "path": "startsAt",
+        "equals": "2031-04-10T19:30:00.000Z"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add an event over HTTP, written in another zone",
+      "extra": {
+        "method": "POST",
+        "path": "/events",
+        "json": {
+          "title": "Late show",
+          "startsAt": "2031-06-01T23:00:00+02:00",
+          "endsAt": "2031-06-02T01:00:00+02:00",
+          "ticketPrice": "0",
+          "audience": [
+            "guests"
+          ],
+          "labels": [
+            "late"
+          ],
+          "contactPhone": "+1 202 555 0100",
+          "website": "https://venue.example/late"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: it was added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: its start is in UTC",
+      "extra": {
+        "path": "startsAt",
+        "equals": "2031-06-01T21:00:00.000Z"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: a free event costs 0.00",
+      "extra": {
+        "path": "ticketPrice",
+        "equals": "0.00"
+      }
+    },
+    {
+      "action": "kinds_open_list",
+      "description": "UI: the list shows both events",
+      "extra": {
+        "resource": "events"
+      }
+    },
+    {
+      "action": "kinds_assert_row",
+      "description": "UI: the late show is listed with its UTC start, free ticket and labels",
+      "extra": {
+        "resource": "events",
+        "values": {
+          "Title": "Late show",
+          "Starts at": {
+            "input": "",
+            "shown": "2031-06-01 21:00 UTC"
+          },
+          "Ticket price": {
+            "input": "",
+            "shown": "€0.00"
+          },
+          "Discount": {
+            "input": "",
+            "shown": "0%"
+          },
+          "Contact phone": "+1 202 555 0100",
+          "Labels": {
+            "input": "",
+            "shown": "late"
+          },
+          "Audience": {
+            "input": "",
+            "shown": "guests"
+          }
+        }
+      }
+    },
+    {
+      "action": "kinds_assert_row",
+      "description": "UI: the jazz night is listed, too",
+      "extra": {
+        "resource": "events",
+        "values": {
+          "Title": "Jazz night, second set",
+          "Ticket price": {
+            "input": "",
+            "shown": "€30.00"
+          }
+        }
+      }
+    },
+    {
+      "action": "kinds_create",
+      "description": "UI: reserve a place at the jazz night",
+      "extra": {
+        "resource": "reservations",
+        "values": {
+          "Event": "Jazz night, second set",
+          "Guest": "Ada",
+          "Amount": {
+            "input": "12.5",
+            "shown": "€12.50"
+          }
+        }
+      }
+    },
+    {
+      "action": "kinds_create",
+      "description": "UI: a reservation with three decimals is refused",
+      "extra": {
+        "resource": "reservations",
+        "values": {
+          "Event": "Jazz night, second set",
+          "Guest": "Bo",
+          "Amount": {
+            "input": "1.005",
+            "shown": "-"
+          }
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "kinds_create",
+      "description": "UI: a second reservation",
+      "extra": {
+        "resource": "reservations",
+        "values": {
+          "Event": "Jazz night, second set",
+          "Guest": "Cy",
+          "Amount": {
+            "input": "0.01",
+            "shown": "€0.01"
+          }
+        }
+      }
+    },
+    {
+      "action": "kinds_open_detail",
+      "description": "UI: open the jazz night again",
+      "extra": {
+        "resource": "events",
+        "id": "{{jazz_id}}"
+      }
+    },
+    {
+      "action": "kinds_assert_detail",
+      "description": "UI: it shows what the reservations add up to, in euros, and the smallest, largest and average amount",
+      "extra": {
+        "resource": "events",
+        "values": {
+          "Reservation count": "2",
+          "Takings": {
+            "input": "",
+            "shown": "€12.51"
+          },
+          "Smallest": {
+            "input": "",
+            "shown": "€0.01"
+          },
+          "Largest": {
+            "input": "",
+            "shown": "€12.50"
+          },
+          "Average": {
+            "input": "",
+            "shown": "€6.26"
+          }
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the same, as exact text",
+      "extra": {
+        "method": "GET",
+        "path": "/events/{{jazz_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: takings",
+      "extra": {
+        "path": "takings",
+        "equals": "12.51"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the average of 12.50 and 0.01 is 6.255, which goes to the even cent, 6.26",
+      "extra": {
+        "path": "average",
+        "equals": "6.26"
+      }
+    },
+    {
+      "action": "kinds_delete",
+      "description": "UI: delete the jazz night",
+      "extra": {
+        "resource": "events",
+        "id": "{{jazz_id}}"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: it is gone",
+      "extra": {
+        "method": "GET",
+        "path": "/events/{{jazz_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: 404",
+      "extra": {
+        "expected": 404
+      }
+    }
+  ]
+}

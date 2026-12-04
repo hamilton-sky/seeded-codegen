@@ -2,18 +2,25 @@
 // src/server/app.ts: createApp(db) with JSON bodies, every router, and the runtime's 404 and error handlers.
 import type { ApiModel, ModelResource } from "../model/api-model";
 import { compareRules } from "../model/compare";
+import { archiveMessages, archivedParentMessage, hasWriteChecks, numberRule, userFields } from "../model/rules";
 import { msg } from "../model/field-kinds";
+import { appAccept, appMaxBytes, csvColumnsOf, fileChecks, uploadRule, usesFiles } from "../model/files";
+import { singular } from "../model/messages";
 import { exportName } from "../http/business";
 import { actionExportName, type HookName, type Rule } from "../http/spec";
+import { scaleOf } from "../model/formats";
 import { INT_MAX, INT_MIN } from "../shared/constants";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
 import { kebab, tableConst } from "./names";
+import { checkFunction, type Needs } from "./render-constraints";
 import { declaresCustom } from "./render-custom";
+import { decorates, joinTable, linkHelpers, listQuery, setLinkName, tableOfResource } from "./render-lists";
 import { actionRule, columnOf, emits, needsUser, ruleFor, strings, tableOf, usesTx, whereCode, whereWords, whileParentRefs, type WriteOp } from "./render-rules";
 
 const q = (s: string): string => JSON.stringify(s);
 
 const routerName = (r: ModelResource): string => `${tableConst(r.path)}Router`;
+const csvRouterName = (r: ModelResource): string => `${tableConst(r.path)}CsvRouter`;
 
 /** One handler: `router.<method>("<path>", async (req, res) => { ...body });` */
 function handler(method: string, path: string, body: string[]): string[] {
@@ -47,11 +54,20 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const custom = declaresCustom(r);
   // The business rules (spec.ts: stateMachine, whileParent, permissions, owner, aggregates, webhooks): a resource
   // without them renders exactly as before too.
-  const txRuntime = usesTx(model, r);
+  const txRuntime = usesTx(model, r) || r.joins.length > 0;
   const sm = r.sm;
   const owner = r.owner;
   const user = needsUser(r);
   const aggs = r.aggs;
+  const joins = r.joins;
+  // Aggregates and link ids are added to every row the routes answer (present, below).
+  const decorated = decorates(r);
+  // The data rules (src/model/rules.ts): record numbers, archive, rules that look at other rows, user fields.
+  const numbered = numberRule(r);
+  const archive = r.archive === true;
+  const checked = hasWriteChecks(r);
+  const users = userFields(r);
+  const archived = archiveMessages(r);
   const hook = (h: HookName): boolean => r.hooks?.includes(h) ?? false;
   // A hook is called through a local bound to its full § Interfaces type: a hand-written hook with fewer parameters
   // is assignable to that type (so it is still checked), but a direct call with every argument would not compile.
@@ -64,9 +80,11 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     ops.has("update") ||
     r.counters.length > 0 ||
     nested.length > 0 ||
+    joins.length > 0 ||
     hook("beforeDelete") ||
     actions.length > 0 ||
     transitions.length > 0 ||
+    archive ||
     (ops.has("delete") && (user || whileParentRefs(r, "delete").length > 0 || emits(model, r, "deleted")));
   const byId = (id: string): string => `eq(${col("id")}, ${id})`;
   const order = (t: string): string => `asc(${t}.createdAt), asc(${t}.id)`;
@@ -77,9 +95,15 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const body: string[] = [];
   /** Module-level code above the router factory: the transitions and the move check. */
   const top: string[] = [];
+  /** Whether an aggregate answers money, which needs the decimal helpers of src/shared/kinds.ts. */
+  let moneyKinds = false;
   const hooks = new Set<string>();
   const auth = new Set<string>();
+  /** What the data rules import from ./rules.ts and ./numbers.ts. */
+  const rules = new Set<string>();
+  const numbers = new Set<string>();
   let enqueue = false;
+  const needs: Needs = { drizzle, rules, http };
 
   // ---- the business rules' code, each returning lines ----
   /** The caller's user, at the top of a handler that checks a rule. */
@@ -118,6 +142,35 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     }
     return out;
   };
+  /** A row that is archived refuses every write: 409, naming the way back. */
+  const archivedGuard = (row: string): string[] => {
+    if (!archive) return [];
+    http.add("HttpError");
+    return [`if (${row}.archivedAt) throw new HttpError(409, ${q(archived.archived)});`];
+  };
+  /** A child is not added to an archived parent (create, or an update that moves it to another parent). */
+  const archivedParents = (parentId: (field: string) => string, d: string, onlyChanged?: (field: string) => string): string[] => {
+    const out: string[] = [];
+    for (const ref of r.refs) {
+      const parent = model.resources.find((p) => p.name === ref.resource)!;
+      if (!parent.archive) continue;
+      const pt = tableOf(model, parent.name);
+      drizzle.add("eq");
+      http.add("HttpError");
+      const lines = [
+        `const [holder] = await ${d}.select({ archivedAt: ${pt}.archivedAt }).from(${pt}).where(eq(${pt}.id, ${parentId(ref.field)}));`,
+        `if (holder?.archivedAt) throw new HttpError(409, ${q(archivedParentMessage(parent, r))}, ${q(ref.field)});`,
+      ];
+      out.push(onlyChanged ? `if (${onlyChanged(ref.field)}) {` : `{`, ...lines.map((l) => `  ${l}`), `}`);
+    }
+    return out;
+  };
+  /** The check of the rules that look at other rows, on a stored row, inside the transaction `tx`. */
+  const checkRules = (row: string): string[] => {
+    if (!checked) return [];
+    http.add("found");
+    return [`await check${T}Rules(tx, ${row});`];
+  };
   /** Queues the event for every webhook that listens to it, in the write's transaction. */
   const emit = (event: string, row: string, d: string): string[] => {
     if (!emits(model, r, event)) return [];
@@ -125,8 +178,8 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     return [`await enqueue(${d}, ${q(`${T}.${event}`)}, ${q(T)}, ${row});`];
   };
   /** The row as answered: with its aggregates when it has any. */
-  const show = (row: string): string => (aggs.length ? `await present(db, ${row})` : row);
-  const showAll = (rows: string): string => (aggs.length ? `await presentAll(db, ${rows})` : rows);
+  const show = (row: string): string => (decorated ? `await present(db, ${row})` : row);
+  const showAll = (rows: string): string => (decorated ? `await presentAll(db, ${rows})` : rows);
 
   const hasId = needsLoad || ops.has("delete");
   if (hasId) {
@@ -148,69 +201,96 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   }
 
   // ---- create ----
-  const createParents = parentChecks("create", (f) => `body.${f}`, "tx");
-  const createTx = hook("beforeCreate") || hook("afterCreate") || createParents.length > 0 || emits(model, r, "created");
+  const createParents = [...parentChecks("create", (f) => `body.${f}`, "tx"), ...archivedParents((f) => `body.${f}`, "tx")];
+  const createTx = hook("beforeCreate") || hook("afterCreate") || createParents.length > 0 || emits(model, r, "created") || joins.length > 0 || checked || numbered !== undefined;
+  /** Each link field's ids from the body (a 400 for a bad array), read right after the body is checked; and their writes after the row is stored. */
+  const readLinks = joins.map((j) => `const ${j.field} = linkIds(req.body, ${q(j.field)});`);
+  const writeLinks = (row: string, d: string, orEmpty = false): string[] =>
+    joins.map((j) => `${orEmpty ? "" : `if (${j.field} !== undefined) `}await ${setLinkName(r, j.field)}(${d}, ${row}, ${orEmpty ? `${j.field} ?? []` : j.field});`);
+  if (joins.length) {
+    list.add("linkIds");
+    drizzle.add("eq").add("inArray");
+    http.add("HttpError");
+  }
   // An owned row needs a user to own it, whatever the create rule says.
   const createRule = ruleFor(r, "create") ?? (owner ? ["user"] : undefined);
-  const insertValues = (v: string): string => (owner ? `{ ...${v}, ${owner}: user!.id }` : v);
+  const insertValues = (v: string): string => {
+    const extra = [...(owner ? [`${owner}: user!.id`] : []), ...(numbered ? [numbered.field.name] : [])];
+    return extra.length ? `{ ...${v}, ${extra.join(", ")} }` : v;
+  };
+  /**
+   * What creating one row does, in a transaction `tx` (and its hook context `ctx`): the body checked, the parents'
+   * states, beforeCreate, the insert, afterCreate, the event; the lines end by returning the stored row. POST / runs
+   * it once, a CSV import once per line.
+   */
+  const createCore = (src: string, links = src === "req.body"): string[] => [
+    `const body = validate(create${T}Schema, ${src});`,
+    ...(links ? readLinks : []),
+    ...createParents,
+    ...(hook("beforeCreate")
+      ? [bind("beforeCreate", "(input: typeof body, ctx: HookContext) => Promise<typeof body>"), `const input = await beforeCreate(body, ctx);`]
+      : []),
+    ...(numbered
+      ? (numbers.add("recordNumber"), [`const ${numbered.field.name} = await recordNumber(tx, ${q(numbered.key)}, ${q(numbered.pattern)}, ${numbered.yearly});`])
+      : []),
+    `const [row] = await tx.insert(${table}).values(${insertValues(hook("beforeCreate") ? "input" : "body")}).returning();`,
+    ...(links && joins.length ? (http.add("found"), writeLinks(`found(row, ${q(T)}).id`, "tx")) : []),
+    ...checkRules(`found(row, ${q(T)})`),
+    ...(hook("afterCreate")
+      ? (drizzle.add("eq"),
+        [
+          bind("afterCreate", "(current: NonNullable<typeof row>, ctx: HookContext) => Promise<void>"),
+          `await afterCreate(found(row, ${q(T)}), ctx);`,
+          `// The hook may have changed the row (a server-set field it settles): answer with what is stored now.`,
+          `const [stored] = await tx.select().from(${table}).where(eq(${table}.id, found(row, ${q(T)}).id));`,
+        ])
+      : []),
+    ...(emits(model, r, "created") ? (http.add("found"), emit("created", `found(${hook("afterCreate") ? "stored" : "row"}, ${q(T)})`, "tx")) : []),
+    `return ${hook("afterCreate") ? "stored" : "row"};`,
+  ];
   if (createTx) {
     if (hook("afterCreate")) http.add("found");
     body.push(
       ...handler("post", "/", [
         ...userLine,
         ...allow(createRule, null),
-        ...transaction(
-          [
-            `const body = validate(create${T}Schema, req.body);`,
-            ...createParents,
-            ...(hook("beforeCreate")
-              ? [bind("beforeCreate", "(input: typeof body, ctx: HookContext) => Promise<typeof body>"), `const input = await beforeCreate(body, ctx);`]
-              : []),
-            `const [row] = await tx.insert(${table}).values(${insertValues(hook("beforeCreate") ? "input" : "body")}).returning();`,
-            ...(hook("afterCreate")
-              ? (drizzle.add("eq"),
-                [
-                  bind("afterCreate", "(current: NonNullable<typeof row>, ctx: HookContext) => Promise<void>"),
-                  `await afterCreate(found(row, ${q(T)}), ctx);`,
-                  `// The hook may have changed the row (a server-set field it settles): answer with what is stored now.`,
-                  `const [stored] = await tx.select().from(${table}).where(eq(${table}.id, found(row, ${q(T)}).id));`,
-                ])
-              : []),
-            ...(emits(model, r, "created") ? (http.add("found"), emit("created", `found(${hook("afterCreate") ? "stored" : "row"}, ${q(T)})`, "tx")) : []),
-            `return ${hook("afterCreate") ? "stored" : "row"};`,
-          ],
-          aggs.length ? `res.status(201).json(${show(`found(result, ${q(T)})`)});` : `res.status(201).json(result);`,
-        ),
+        ...transaction(createCore("req.body"), decorated ? `res.status(201).json(${show(`found(result, ${q(T)})`)});` : `res.status(201).json(result);`),
       ]),
     );
-    if (aggs.length) http.add("found");
+    if (decorated) http.add("found");
   } else {
-    if (aggs.length) http.add("found");
+    if (decorated) http.add("found");
     body.push(
       ...handler("post", "/", [
         ...userLine,
         ...allow(createRule, null),
         `const [row] = await db.insert(${table}).values(${insertValues(`validate(create${T}Schema, req.body)`)}).returning();`,
-        `res.status(201).json(${aggs.length ? show(`found(row, ${q(T)})`) : "row"});`,
+        `res.status(201).json(${decorated ? show(`found(row, ${q(T)})`) : "row"});`,
       ]),
     );
   }
 
   // ---- list ----
-  if (ops.has("list")) {
+  /**
+   * The lines that work out which rows a list holds (the caller, the filters in the query, the read scope) and the name
+   * of the condition they leave (empty: every row). The CSV export is the same list, so it reads them the same way;
+   * `scoped: false` leaves out the read rule's scope (an export with a rule of its own).
+   */
+  const listWhere = (scoped: boolean): { lines: string[]; where: string; sorted: boolean } => {
     drizzle.add("asc");
     const lines: string[] = [...userLine];
-    const readRule = ruleFor(r, "read");
-    let where = "";
-    if (r.filters.length) {
-      list.add("filterWhere");
-      const entries = r.filters.map((name) => {
-        const f = columnOf(r, name)!;
-        return `${name}: [${col(name)}, ${q(f.type)}]`;
-      });
-      lines.push(`const where = filterWhere(req.query, { ${entries.join(", ")} });`);
-      where = "where";
+    const readRule = scoped ? ruleFor(r, "read") : undefined;
+    // `?assignee=me` and the like: a user field's "me" is the caller's id.
+    let queryExpr = "req.query";
+    if (users.length) {
+      rules.add("meQuery");
+      queryExpr = `meQuery(req.query, user, ${strings(users.map((f) => f.name))})`;
     }
+    const query = listQuery(r, model, queryExpr);
+    for (const name of query.drizzle) drizzle.add(name);
+    for (const name of query.list) list.add(name);
+    lines.push(...query.lines);
+    let where = query.where;
     if (readRule) {
       // A user who may read only their own rows lists only those (scope: their id); otherwise every row (null).
       auth.add("readScope");
@@ -221,31 +301,125 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         where = "visible";
       }
     }
+    if (archive) {
+      // Archived rows are left out unless asked for: ?archived=true lists only them, ?archived=all both.
+      rules.add("archivedWhere");
+      drizzle.add("and");
+      lines.push(`const listed = and(${where ? `${where}, ` : ""}archivedWhere(req.query, ${col("archivedAt")}, ${q(archived.filter)}));`);
+      where = "listed";
+    }
+    return { lines, where, sorted: query.sorted };
+  };
+  if (ops.has("list")) {
+    const { lines, where, sorted } = listWhere(true);
     const keys = [order(table)];
     if (r.sort) {
       if (r.sort.caseInsensitive) drizzle.add("sql");
       keys.unshift(r.sort.caseInsensitive ? `sql\`lower(\${${col(r.sort.field)}})\`` : `asc(${col(r.sort.field)})`);
     }
+    // `?sort=` goes first: the default order breaks its ties.
+    if (sorted) keys.unshift("...sorted");
     const select = `db.select().from(${table})${where ? `.where(${where})` : ""}.orderBy(${keys.join(", ")})`;
     if (r.paginate) {
       list.add("pageParams");
       lines.push(
         `const { limit, offset } = pageParams(req.query, ${r.paginate.defaultLimit}, ${r.paginate.maxLimit});`,
         `const items = await ${select}.limit(limit).offset(offset);`,
-        `res.json({ ${aggs.length ? `items: ${showAll("items")}` : "items"}, total: await db.$count(${table}${where ? `, ${where}` : ""}) });`,
+        `res.json({ ${decorated ? `items: ${showAll("items")}` : "items"}, total: await db.$count(${table}${where ? `, ${where}` : ""}) });`,
       );
     } else {
-      lines.push(aggs.length ? `res.json(${showAll(`await ${select}`)});` : `res.json(await ${select});`);
+      lines.push(decorated ? `res.json(${showAll(`await ${select}`)});` : `res.json(await ${select});`);
     }
     body.push(...handler("get", "/", lines));
   }
 
+  // ---- CSV: the list as a spreadsheet, and rows from one ----
+  const csv = r.csv;
+  const csvUsed = new Set<string>();
+  /** The second router of the file: GET /<path>.csv, mounted by app.ts beside the resource's own. */
+  const csvTop: string[] = [];
+  if (csv?.export) {
+    const exportScoped = csv.exportRule === undefined;
+    const { lines, where, sorted } = listWhere(exportScoped);
+    if (csv.exportRule) {
+      // Its own rule: checked first, before the query is read.
+      auth.add("allow").add("userOf");
+      if (!user) lines.unshift(`const user = userOf(res);`);
+      lines.splice(1, 0, `allow(user, ${strings(csv.exportRule)});`);
+    }
+    const keys = [order(table)];
+    if (r.sort) {
+      if (r.sort.caseInsensitive) drizzle.add("sql");
+      keys.unshift(r.sort.caseInsensitive ? `sql\`lower(\${${col(r.sort.field)}})\`` : `asc(${col(r.sort.field)})`);
+    }
+    if (sorted) keys.unshift("...sorted");
+    const columns = csvColumnsOf(r, model);
+    csvTop.push(``, `/** The CSV columns of ${T}: the export's header and what each cell is written as. */`, `const CSV_EXPORT = [${columns.map((c) => `[${q(c.name)}, ${q(c.type)}]`).join(", ")}] as const;`);
+    lines.push(
+      `const rows = await db.select().from(${table})${where ? `.where(${where})` : ""}.orderBy(${keys.join(", ")});`,
+      `res.set({ "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": ${q(`attachment; filename="${r.path}.csv"`)} });`,
+      `res.send(formatCsv([CSV_EXPORT.map(([name]) => name), ...rows.map((row) => CSV_EXPORT.map(([name, type]) => csvCell((row as Record<string, unknown>)[name], type)))]));`,
+    );
+    csvTop.push(``, `/** GET /${r.path}.csv: the rows of the list (its filters, its read scope) as CSV, a header line first. */`, `export function ${csvRouterName(r)}(db: Db): express.Router {`, `  const router = express.Router();`, ...handler("get", "/", lines), ``, `  return router;`, `}`);
+    csvUsed.add("csvCell").add("formatCsv");
+  }
+  if (csv?.import) {
+    const importRule = csv.importRule ?? createRule;
+    const columns = csvColumnsOf(r, model).filter((c) => c.import);
+    const refParents = r.allFields.filter((f) => f.isRef).map((f) => ({ f, parent: model.resources.find((p) => p.name === f.isRef!.resource)! }));
+    const needUser = user || csv.importRule !== undefined;
+    const withHooks = hook("beforeCreate") || hook("afterCreate");
+    top.push(
+      ``,
+      `/** The columns a CSV import reads for ${T}; the header may also name a ref by its parent's title field. */`,
+      `const CSV_MAX_BYTES = 10 * 1024 * 1024;`,
+      `const CSV_IMPORT: CsvColumn[] = [${columns.map((c) => `{ name: ${q(c.name)}, type: ${q(c.type)}, required: ${c.required}${c.aliases.length ? `, aliases: ${strings(c.aliases)}` : ""} }`).join(", ")}];`,
+      `/** The columns of an export that an import leaves alone. */`,
+      `const CSV_IGNORED = ${strings(csvColumnsOf(r, model).filter((c) => !c.import).map((c) => c.name))};`,
+    );
+    csvUsed.add("atLine").add("csvRows").add("parseCsv").add("readCsv").add("type CsvColumn");
+    http.add("clientError");
+    const refLines = refParents.flatMap(({ f, parent }) => {
+      const pt = tableOf(model, parent.name);
+      const title = parent.titleFields.length === 1 ? `${pt}.${parent.titleFields[0]}` : "null";
+      csvUsed.add("resolveRef");
+      return [`if (typeof cells.${f.name} === "string") cells.${f.name} = await resolveRef(tx, { table: ${pt}, id: ${pt}.id, title: ${title}, what: ${q(singular(parent))} }, cells.${f.name}, ${q(f.name)});`];
+    });
+    const importLines = [
+      ...(needUser ? (auth.add("userOf"), [`const user = userOf(res);`]) : []),
+      ...allow(importRule, null),
+      `const rows = csvRows(parseCsv(await readCsv(req, CSV_MAX_BYTES)), CSV_IMPORT, CSV_IGNORED);`,
+      `const imported = await db.transaction(async (tx) => {`,
+      ...(withHooks ? [`  const ctx: HookContext = { db: tx };`] : []),
+      `  const create = async (input: unknown) => {`,
+      ...createCore("input").map((l) => `    ${l}`),
+      `  };`,
+      `  for (const { line, body: cells } of rows) {`,
+      `    try {`,
+      ...refLines.map((l) => `      ${l}`),
+      `      await create(cells);`,
+      `    } catch (e) {`,
+      `      throw atLine(line, e, clientError);`,
+      `    }`,
+      `  }`,
+      `  return rows.length;`,
+      `});`,
+      `res.status(201).json({ imported });`,
+    ];
+    if (withHooks) hooks.add("type HookContext");
+    // /import is one segment, so no :id route takes it.
+    body.push(...handler("post", "/import", importLines));
+  }
+
   // ---- update hooks and rules shared by PUT, PATCH and counters ----
   const editableState = sm?.editable === true;
+  const moved = (f: string): string => `body.${f} !== undefined && body.${f} !== row.${f}`;
+  const archivedMoves = archivedParents((f) => `body.${f}!`, "tx", moved);
   const updateParents = (d: string): string[] => [
     ...parentChecks("update", (f) => `row.${f}`, d),
     // A row moved to another parent is added to that parent.
-    ...parentChecks("create", (f) => `body.${f}!`, d, (f) => `body.${f} !== undefined && body.${f} !== row.${f}`),
+    ...parentChecks("create", (f) => `body.${f}!`, d, moved),
+    ...(d === "tx" ? archivedMoves : []),
   ];
   const moveCheck = editableState ? [`if (body.${sm!.field} !== undefined && body.${sm!.field} !== row.${sm!.field}) await check${T}Move(tx, row, body.${sm!.field});`] : [];
   /** beforeUpdate, when declared, with the current row `row` and the change (`input`: the change's input type). */
@@ -256,17 +430,18 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const afterUpdate = (stored: string): string[] =>
     hook("afterUpdate") ? [bind("afterUpdate", "(current: typeof row, before: typeof row, ctx: HookContext) => Promise<void>"), `await afterUpdate(${stored}, row, ctx);`] : [];
   const updateHooks = hook("beforeUpdate") || hook("afterUpdate");
-  const updateTx = updateHooks || whileParentRefs(r, "update").length > 0 || whileParentRefs(r, "create").length > 0 || editableState || emits(model, r, "updated");
-  /** The update rule's checks on the loaded `row`: read (404), then update (401/403). */
-  const updatePerms = [...readCheck("row"), ...allow(ruleFor(r, "update"), "row")];
+  const updateTx =
+    updateHooks || whileParentRefs(r, "update").length > 0 || whileParentRefs(r, "create").length > 0 || editableState || emits(model, r, "updated") || joins.length > 0 || checked || archivedMoves.length > 0;
+  /** The update rule's checks on the loaded `row`: read (404), then update (401/403), then not archived (409). */
+  const updatePerms = [...readCheck("row"), ...allow(ruleFor(r, "update"), "row"), ...archivedGuard("row")];
   const updatedEvent = (stored: string): string[] => emit("updated", stored, "tx");
   /**
    * afterUpdate, when declared, with the stored row and the row before; then the response, or in a transaction the
    * transaction's value.
    */
   const answerUpdate = (stored: string): string[] =>
-    hook("afterUpdate") || emits(model, r, "updated")
-      ? [`const stored = found(${stored}, ${q(T)});`, ...afterUpdate("stored"), ...updatedEvent("stored"), `return stored;`]
+    hook("afterUpdate") || emits(model, r, "updated") || checked
+      ? [`const stored = found(${stored}, ${q(T)});`, ...checkRules("stored"), ...afterUpdate("stored"), ...updatedEvent("stored"), `return stored;`]
       : [updateTx ? `return found(${stored}, ${q(T)});` : `res.json(${show(`found(${stored}, ${q(T)})`)});`];
 
   if (ops.has("get"))
@@ -291,9 +466,12 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
               `const row = await ${load}(req.params.id, tx);`,
               ...rules,
               `const body = validate(replace${T}Schema, req.body);`,
+              ...readLinks,
               ...updateParents("tx"),
               ...moveCheck,
               ...beforeUpdate(`{ op: "replace", input: body }`, "typeof body"),
+              // PUT replaces the whole row: a link field left out is emptied, as an optional field left out is cleared.
+              ...writeLinks("row.id", "tx", true),
               ...(cleared.length ? [] : [`if (Object.keys(body).length === 0) {`, `  return row;`, `}`]),
               `const [replaced] = await tx.update(${table}).set(${cleared.length ? `{ ${cleared.join(", ")}, ...body }` : "body"}).where(${byId("row.id")}).returning();`,
               ...answerUpdate("replaced"),
@@ -342,10 +520,13 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       `const row = await ${load}(req.params.id${updateTx ? ", tx" : ""});`,
       ...updatePerms,
       `const body = validate(update${T}Schema, req.body);`,
+      ...readLinks,
       ...compareLines,
       ...(updateTx ? updateParents("tx") : []),
       ...moveCheck,
       ...beforeUpdate(`{ op: "update", input: body }`, "typeof body"),
+      // PATCH changes only what is sent: a link field sent replaces its whole set.
+      ...writeLinks("row.id", "tx"),
       `if (Object.keys(body).length === 0) {`,
       ...(updateTx ? [`  return row;`] : [`  res.json(${show("row")});`, `  return;`]),
       `}`,
@@ -408,8 +589,34 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       }
     }
     if (user || needsUser(child)) auth.add("userOf");
+    if (child.archive) {
+      drizzle.add("and").add("isNull");
+      where = `and(${where}, isNull(${c}.archivedAt))`;
+    }
     lines.push(`res.json(await db.select().from(${c}).where(${where}).orderBy(${order(c)}));`);
     body.push(...handler("get", `/:id/${child.path}`, lines));
+  }
+
+  // ---- linked rows: GET /<path>/:id/<other path> ----
+  for (const j of joins) {
+    const target = model.resources.find((x) => x.name === j.target)!;
+    const t = tableOfResource(target);
+    const jt = joinTable(j.table);
+    drizzle.add("asc").add("eq").add("getTableColumns");
+    const lines = [...userLine];
+    if (ruleFor(r, "read")) lines.push(`const row = await ${load}(req.params.id);`, ...readCheck("row"));
+    else lines.push(`await ${load}(req.params.id);`);
+    lines.push(
+      `res.json(`,
+      `  await db`,
+      `    .select(getTableColumns(${t}))`,
+      `    .from(${t})`,
+      `    .innerJoin(${jt}, eq(${jt}.${j.otherProp}, ${t}.id))`,
+      `    .where(eq(${jt}.${j.ownProp}, req.params.id))`,
+      `    .orderBy(${order(t)}),`,
+      `);`,
+    );
+    body.push(...handler("get", `/:id/${target.path}`, lines));
   }
 
   // ---- counters ----
@@ -420,10 +627,10 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     drizzle.add("and").add("sql");
     http.add("HttpError").add("integerInput");
     const field = col(counter.field);
-    const counterTx = updateHooks || whileParentRefs(r, "update").length > 0 || emits(model, r, "updated");
+    const counterTx = updateHooks || whileParentRefs(r, "update").length > 0 || emits(model, r, "updated") || checked;
     const result = counterTx ? "updated" : "row";
     const loadCall = `${load}(req.params.id${counterTx ? ", tx" : ""})`;
-    const perms = [...readCheck("row"), ...allow(actionRule(r, counter.action), "row")];
+    const perms = [...readCheck("row"), ...allow(actionRule(r, counter.action), "row"), ...archivedGuard("row")];
     const lines = [
       counterTx || perms.length ? `const row = await ${loadCall};` : `await ${loadCall};`,
       ...perms,
@@ -440,6 +647,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       `  await ${loadCall};`,
       `  throw new HttpError(409, delta < 0 ? ${q(`${counter.field} cannot go below ${floor}`)} : ${q(`${counter.field} cannot go above ${ceiling}`)});`,
       `}`,
+      ...(checked ? checkRules(result) : []),
       ...afterUpdate(result),
       ...emit("updated", result, "tx"),
     ];
@@ -457,7 +665,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   // ---- custom actions ----
   // A resource with only hooks and actions keeps the hooks runtime's actionRoute; with any business rule on the
   // action's way (permissions, whileParent, an event, aggregates) the route is written out here.
-  const richActions = user || whileParentRefs(r, "update").length > 0 || aggs.length > 0 || actions.some((a) => emits(model, r, a.name));
+  const richActions = user || whileParentRefs(r, "update").length > 0 || decorated || archive || actions.some((a) => emits(model, r, a.name));
   if (actions.length && !richActions) hooks.add("actionRoute");
   for (const a of actions) {
     if (!richActions) {
@@ -472,6 +680,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
             `const row = await ${load}(req.params.id, tx);`,
             ...readCheck("row"),
             ...allow(actionRule(r, a.name), "row"),
+            ...archivedGuard("row"),
             ...parentChecks("update", (x) => `row.${x}`, "tx"),
             `const done = await custom.${actionExportName(a.name)}(row, req.body, ctx);`,
             ...emit(a.name, "done", "tx"),
@@ -512,6 +721,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       lines.push(
         `const [moved] = await tx.update(${table}).set({ ${sm.field}: ${q(t.to)} }).where(and(${byId("row.id")}, eq(${col(sm.field)}, ${state}))).returning();`,
         `if (!moved) throw new HttpError(409, ${q(`the ${singular} changed while it was being moved; try again`)});`,
+        ...(checked ? [`await check${T}Rules(tx, moved);`] : []),
       );
       if (t.effect) {
         hooks.add("type HookContext");
@@ -584,6 +794,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
               `const row = await ${load}(req.params.id, tx);`,
               ...readCheck("row"),
               ...allow(actionRule(r, t.name), "row"),
+              ...archivedGuard("row"),
               ...parentChecks("update", (x) => `row.${x}`, "tx"),
               `return ${transitionsName}[${q(t.name)}](tx, row, req.body);`,
             ],
@@ -594,20 +805,60 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     }
   }
 
-  // ---- aggregates ----
-  if (aggs.length) {
+  // ---- archive and restore ----
+  if (archive) {
+    http.add("HttpError").add("found");
+    for (const name of ["archive", "restore"] as const) {
+      const lines = [
+        `const row = await ${load}(req.params.id, tx);`,
+        ...readCheck("row"),
+        ...allow(actionRule(r, name), "row"),
+        `if (${name === "archive" ? "row.archivedAt" : "!row.archivedAt"}) throw new HttpError(409, ${q(name === "archive" ? archived.already : archived.not)});`,
+        `const done = found((await tx.update(${table}).set({ archivedAt: ${name === "archive" ? "new Date()" : "null"} }).where(${byId("row.id")}).returning())[0], ${q(T)});`,
+        ...emit(name, "done", "tx"),
+        `return done;`,
+      ];
+      body.push(...handler("post", `/:id/${name}`, [...userLine, ...transaction(lines, `res.json(${show("result")});`)]));
+    }
+  }
+
+  // ---- link helpers ----
+  top.push(...linkHelpers(r, model));
+
+  // ---- aggregates and link ids: worked out when a row is answered ----
+  if (decorated) {
     drizzle.add("inArray").add("and").add("sql");
     hooks.add("type Tx");
     const lines: string[] = [];
     const fields: string[] = [];
+    let usesMoney = false;
+    for (const j of joins) {
+      const jt = joinTable(j.table);
+      drizzle.add("asc");
+      lines.push(
+        `const ${j.field} = new Map<string, string[]>();`,
+        `for (const x of await q.select({ key: ${jt}.${j.ownProp}, value: ${jt}.${j.otherProp} }).from(${jt}).where(inArray(${jt}.${j.ownProp}, ids)).orderBy(asc(${jt}.${j.otherProp}))) {`,
+        `  ${j.field}.set(x.key, [...(${j.field}.get(x.key) ?? []), x.value]);`,
+        `}`,
+      );
+      fields.push(`${j.field}: ${j.field}.get(row.id) ?? []`);
+    }
     for (const a of aggs) {
       const child = model.resources.find((x) => x.name === a.child)!;
       const ct = tableOf(model, child.name);
       const use = new Set<string>();
       const conds = [`inArray(${ct}.${a.ref}, ids)`, ...whereCode(a.where, child, ct, use)];
       for (const u of use) drizzle.add(u);
-      const value =
-        a.op === "count"
+      // Money: the column holds minor units, so the database adds, compares and counts them as whole numbers (text,
+      // so a total past 2^53 stays exact) and the answer is a decimal string at the currency's scale.
+      const money = a.currency !== undefined;
+      const value = money
+        ? a.op === "avg"
+          ? `sql<string>\`cast(coalesce(sum(\${${ct}.${a.field}}), 0) as text) || ':' || count(\${${ct}.${a.field}})\``
+          : a.op === "sum"
+            ? `sql<string>\`cast(coalesce(sum(\${${ct}.${a.field}}), 0) as text)\``
+            : `sql<string | null>\`cast(${a.op}(\${${ct}.${a.field}}) as text)\``
+        : a.op === "count"
           ? "sql<number>`count(*)`.mapWith(Number)"
           : a.op === "sum"
             ? `sql<number>\`coalesce(sum(\${${ct}.${a.field}}), 0)\`.mapWith(Number)`
@@ -615,11 +866,17 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       lines.push(
         `const ${a.name} = new Map((await q.select({ key: ${ct}.${a.ref}, value: ${value} }).from(${ct}).where(and(${conds.join(", ")})).groupBy(${ct}.${a.ref})).map((x) => [x.key, x.value]));`,
       );
-      fields.push(`${a.name}: ${a.name}.get(row.id) ?? ${a.op === "count" || a.op === "sum" ? "0" : "null"}`);
+      if (money) {
+        const scale = scaleOf(a.currency!);
+        const one = a.op === "avg" ? `(() => { const [sum, n] = (${a.name}.get(row.id) ?? "0:0").split(":"); return n === "0" ? null : decimalOfMinor(divideHalfEven(BigInt(sum!), BigInt(n!)), ${scale}); })()` : a.op === "sum" ? `decimalOfMinor(${a.name}.get(row.id) ?? "0", ${scale})` : `(${a.name}.get(row.id) ?? null) === null ? null : decimalOfMinor(${a.name}.get(row.id)!, ${scale})`;
+        fields.push(`${a.name}: ${one}`);
+        usesMoney = true;
+      } else fields.push(`${a.name}: ${a.name}.get(row.id) ?? ${a.op === "count" || a.op === "sum" ? "0" : "null"}`);
     }
+    if (usesMoney) moneyKinds = true;
     top.push(
       ``,
-      `/** ${T} rows as answered: each with ${aggs.map((a) => a.name).join(", ")}, worked out from its children. */`,
+      `/** ${T} rows as answered: each with ${[...aggs.map((a) => a.name), ...joins.map((j) => `${j.field} (the ids of its ${j.label})`)].join(", ")}. */`,
       `async function presentAll(q: Db | Tx, rows: schema.${T}[]) {`,
       `  if (rows.length === 0) return [];`,
       `  const ids = rows.map((row) => row.id);`,
@@ -632,8 +889,9 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     );
   }
 
+  if (checked) top.push(``, ...checkFunction(r, model, needs));
   if (body.some((l) => l.includes("const ctx: HookContext"))) hooks.add("type HookContext");
-  if (txRuntime || aggs.length) hooks.add("type Tx");
+  if (txRuntime || decorated) hooks.add("type Tx");
   if (user) auth.add("userOf");
 
   const schemas = [
@@ -642,8 +900,23 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     ...(ops.has("update") ? [`update${T}Schema`] : []),
     ...(ops.has("update") && compareRules(r).length ? [`crossed${T}Rules`] : []),
   ];
+  // A resource with file fields checks the uploads a body names, after the schema has checked its shape (see checkFiles).
+  const checks = fileChecks(r);
+  if (checks.length) {
+    http.delete("validate");
+    http.add("validate as validateBody");
+    top.push(
+      ``,
+      `/** The uploads ${T}'s file fields may name: their types and limits, and what a refusal says. */`,
+      `const FILE_FIELDS: FileField[] = ${JSON.stringify(checks, null, 2).replace(/^/gm, "").replace(/\n/g, "\n")};`,
+      ``,
+      `/** validate(), then the check that each file a body names was uploaded and is one the field takes. */`,
+      `const validate = <S extends z.ZodType>(schema: S, input: unknown): z.output<S> => checkFiles(FILE_FIELDS, validateBody(schema, input));`,
+    );
+  }
   const sorted = (names: Set<string>): string => [...names].sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1)).join(", ");
   const out: string[] = [HEADER, `import express from "express";`];
+  if (checks.length) out.push(`import type { z } from "zod";`);
   if (drizzle.size) out.push(`import { ${sorted(drizzle)} } from "drizzle-orm";`);
   out.push(
     `import { ${schemas.join(", ")} } from "../shared/${kebab(T)}.ts";`,
@@ -652,9 +925,14 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     `import { ${sorted(http)} } from "./http.ts";`,
   );
   if (list.size) out.push(`import { ${sorted(list)} } from "./list.ts";`);
+  if (checks.length) out.push(`import { checkFiles, type FileField } from "./files.ts";`);
+  if (csvUsed.size) out.push(`import { ${[...csvUsed].sort((a, b) => (a.replace("type ", "").toLowerCase() < b.replace("type ", "").toLowerCase() ? -1 : 1)).join(", ")} } from "./csv.ts";`);
+  if (numbers.size) out.push(`import { ${sorted(numbers)} } from "./numbers.ts";`);
+  if (rules.size) out.push(`import { ${sorted(rules)} } from "./rules.ts";`);
   if (auth.size) out.push(`import { ${sorted(auth)} } from "./auth.ts";`);
   if (custom) out.push(`import * as custom from "./${kebab(T)}.custom.ts";`);
   if (hooks.size) out.push(`import { ${sorted(hooks)} } from "./hooks.ts";`);
+  if (moneyKinds) out.push(`import { decimalOfMinor, divideHalfEven } from "../shared/kinds.ts";`);
   if (enqueue) out.push(`import { enqueue } from "./events.ts";`);
   out.push(
     ...top,
@@ -666,6 +944,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     ``,
     `  return router;`,
     `}`,
+    ...csvTop,
   );
   return `${out.join("\n")}\n`;
 }
@@ -679,15 +958,19 @@ const article = (word: string): string => (/^[aeiou]/i.test(word) ? "an" : "a");
  */
 export function renderApp(model: ApiModel, options: { ui?: boolean } = {}): string {
   const ui = options.ui === true;
+  /** Who may upload, when the app has auth and an uploader needs to be someone (see uploadRule). */
+  const rule = usesFiles(model) ? uploadRule(model) : undefined;
+  const uploads = rule !== undefined;
   return `${[
     HEADER,
     `import express from "express";`,
     `import type { Db } from "../db/client.ts";`,
     `import { DB_MESSAGES } from "../db/messages.ts";`,
     `import { errorHandler, notFound, registerDbMessages } from "./http.ts";`,
-    ...model.resources.map((r) => `import { ${routerName(r)} } from "./${kebab(r.name)}-router.ts";`),
+    ...model.resources.map((r) => `import { ${routerName(r)}${r.csv?.export ? `, ${csvRouterName(r)}` : ""} } from "./${kebab(r.name)}-router.ts";`),
+    ...(usesFiles(model) ? [`import { filesRouter } from "./files.ts";`] : []),
     ...(ui ? [`import { web } from "./web.ts";`] : []),
-    ...(model.auth ? [`import { authenticate${model.auth.custom ? "" : ", headerUser"} } from "./auth.ts";`] : []),
+    ...(model.auth ? [`import { ${uploads ? "allow, " : ""}authenticate${model.auth.custom ? "" : ", headerUser"}${uploads ? ", userOf" : ""} } from "./auth.ts";`] : []),
     ...(model.auth?.custom ? [`import { identify } from "./auth.custom.ts";`] : []),
     ``,
     `export function createApp(db: Db): express.Express {`,
@@ -698,7 +981,13 @@ export function renderApp(model: ApiModel, options: { ui?: boolean } = {}): stri
       ? [model.auth.custom ? `  app.use(authenticate(identify));` : `  app.use(authenticate((req) => headerUser(req, ${JSON.stringify(model.auth.roles)})));`]
       : []),
     ...(ui ? [`  app.get("/", (_req, res) => {`, `    res.redirect("/ui/");`, `  });`] : []),
-    ...model.resources.map((r) => `  app.use(${q(`/${r.path}`)}, ${routerName(r)}(db));`),
+    ...(usesFiles(model)
+      ? [`  app.use("/files", filesRouter({ accept: ${strings(appAccept(model))}, maxBytes: ${appMaxBytes(model)}${uploads ? `, check: (res) => allow(userOf(res), ${strings(rule)})` : ""} }));`]
+      : []),
+    ...model.resources.flatMap((r) => [
+      ...(r.csv?.export ? [`  app.use(${q(`/${r.path}.csv`)}, ${csvRouterName(r)}(db));`] : []),
+      `  app.use(${q(`/${r.path}`)}, ${routerName(r)}(db));`,
+    ]),
     ...(ui ? [`  app.use("/ui", web());`] : []),
     `  app.use(notFound);`,
     `  app.use(errorHandler);`,

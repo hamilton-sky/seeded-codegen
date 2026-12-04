@@ -124,8 +124,15 @@ function dbMessage(e: DbError & { code: string }): DbMessage {
   const column = ident(e.detail, /^Key \(([^)]*)\)=/);
   const table = ident(e.table, /^(.*)$/);
   switch (e.code) {
-    case "23505":
-      return known(table && column ? `unique:${table}.${column}` : undefined) ?? (column ? { message: `${sentence(fieldName(column))} is already taken`, field: fieldName(column) } : { message: "A value that must be unique is already taken" });
+    case "23505": {
+      // A unique index over several columns, an expression or a condition is named in the error (`constraint`).
+      const index = ident(e.constraint, /^(.*)$/);
+      return (
+        known(index ? `unique:${index}` : undefined) ??
+        known(table && column ? `unique:${table}.${column}` : undefined) ??
+        (column ? { message: `${sentence(fieldName(column))} is already taken`, field: fieldName(column) } : { message: "A value that must be unique is already taken" })
+      );
+    }
     case "23503": {
       const parent = ident(e.detail, /is not present in table "([^"]*)"/);
       return (
@@ -208,3 +215,16 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
   console.error(err);
   res.status(500).json({ error: "internal error" });
 };
+
+/**
+ * What the caller is told about an error they caused: an HttpError's status, message and field, or a database error
+ * they can cause (see errorHandler); undefined for anything else (a bug, which stays a 500). A CSV import uses it to say
+ * which line broke a rule.
+ */
+export function clientError(err: unknown): { status: number; message: string; field?: string } | undefined {
+  if (err instanceof HttpError) return err.field === undefined ? { status: err.status, message: err.message } : { status: err.status, message: err.message, field: err.field };
+  const db = dbError(err);
+  if (!db) return undefined;
+  const answer = dbMessage(db);
+  return { status: dbStatus(db.code)!, message: answer.message, ...(answer.field === undefined ? {} : { field: answer.field }) };
+}

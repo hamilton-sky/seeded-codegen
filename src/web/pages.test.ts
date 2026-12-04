@@ -115,7 +115,7 @@ for (const name of EXAMPLES) {
     // RESOURCES in model order: parents first.
     has(routes, `export const RESOURCES: ResourceConfig[] = [${model.resources.map((r) => `${r.name[0]!.toLowerCase()}${r.name.slice(1)}Resource`).join(", ")}];`);
     const main = file(files, "src/web/main.tsx");
-    has(main, `import { RESOURCES } from "./routes.tsx";`, "<Pages resources={RESOURCES} />");
+    has(main, `import { RESOURCES } from "./routes.tsx";`, "<Pages home={HOME} resources={RESOURCES} />");
     hasNot(main, `<div id="app-content" />`);
   });
 
@@ -338,7 +338,7 @@ test("custom actions: the runtime detail page has one header button per action, 
   const queries = readFileSync(join(web, "queries.tsx"), "utf8");
   has(queries, "resource.api.counter(id, action, body)", "onSuccess: (row) => settleRow(client, resource.path, row)");
   const config = readFileSync(join(__dirname, "..", "..", "web-runtime", "web", "config.ts"), "utf8");
-  has(config, "export type ActionConfig = { name: string; label: string; field?: string; from?: string[] };", "actions?: ActionConfig[];");
+  has(config, "export type ActionConfig = {\n  name: string;\n  label: string;\n  field?: string;\n  from?: string[];\n  to?: string;", "actions?: ActionConfig[];");
 });
 
 // ---------- field options (spec.md § Interfaces, "The spec's field options") ----------
@@ -398,7 +398,7 @@ test("field options: the runtime's FieldKind has date and select, FieldConfig it
 
 test("field options: the form renders a date as a TextField of type date, a select as a native SelectField of its options after Choose…", () => {
   const form = readFileSync(join(__dirname, "..", "..", "web-runtime", "web", "form-page.tsx"), "utf8");
-  assert.match(form, /type=\{field\.kind === "email" \? "email" : field\.kind === "date" \? "date" : "text"\}/, "a date input");
+  assert.match(form, /type = field\.kind === "email" \? "email" : field\.kind === "date" \? "date" : field\.kind === "datetime" \? "datetime-local"/, "a date input");
   const at = form.indexOf(`if (field.kind === "select")`);
   assert.ok(at >= 0, "a select branch");
   const branch = form.slice(at, form.indexOf("</SelectField>", at));

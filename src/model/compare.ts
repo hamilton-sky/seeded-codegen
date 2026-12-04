@@ -13,7 +13,7 @@ export type CompareRule = {
   /** The message: the spec's own, else `End date must be after start date`. */
   message: string;
   /** Both sides are dates (strings in YYYY-MM-DD order), else numbers (or, for `ne`, texts). */
-  kind: "date" | "number" | "text";
+  kind: "date" | "datetime" | "number" | "text";
 };
 
 /** Each rule of the resource with its two fields; a rule naming a field that is not there is skipped (the validator refuses it). */
@@ -23,7 +23,7 @@ export function compareRules(r: ModelResource): CompareRule[] {
     const left = r.allFields.find((f) => f.name === c.left);
     const right = r.allFields.find((f) => f.name === c.right);
     if (!left || !right) return;
-    const kind = left.format === "date" ? "date" : left.type === "string" ? "text" : "number";
+    const kind = left.type === "datetime" ? "datetime" : left.format === "date" ? "date" : left.type === "string" ? "text" : "number";
     rules.push({ n: i + 1, left, right, op: c.op, message: msg.compareMessage(left, c.op, right, c.message), kind });
   });
   return rules;

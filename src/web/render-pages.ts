@@ -2,12 +2,16 @@
 // between resources: its fields, labels, operations, filters, pagination, counters and nested lists, and its typed
 // API calls, and the resource's UI store (a small Zustand store, so the spec never names one). Everything the pages
 // do with that lives in the hand-written runtime (web-runtime/web/).
+import { filterName } from "../http/filters";
 import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
 import { uiControl } from "../model/field-kinds";
 import { LONG_TEXT_NAMES } from "../model/kinds/string";
 import { TS_WEB_HEADER as HEADER } from "../shared/headers";
 import { kebab, label } from "../shared/naming";
 import { fieldLabel as messageLabel, lower } from "../model/messages";
+import { acceptOf, isFileField } from "../model/files";
+import { scaleOf } from "../model/formats";
+import { BOARD_MAX_STATES, BOARD_MIN_STATES } from "../http/ui-options";
 import { tonesFor } from "./tones";
 
 export { LONG_TEXT_NAMES };
@@ -24,6 +28,18 @@ export const configName = (r: ModelResource): string => `${r.name[0]!.toLowerCas
 
 /** The const a resource's UI store is exported as: `BlogPost` -> `blogPostStore`. */
 export const storeName = (r: ModelResource): string => `${r.name[0]!.toLowerCase()}${r.name.slice(1)}Store`;
+
+/** Whether the resource's list can be a status board: a state machine and a list, with 3 to 7 states unless the spec asks for a board. */
+export function boardable(r: ModelResource): boolean {
+  if (!r.sm || !r.operations.includes("list")) return false;
+  return r.ui?.view === "board" || (r.sm.states.length >= BOARD_MIN_STATES && r.sm.states.length <= BOARD_MAX_STATES);
+}
+
+/** The paths of the nested lists a resource's detail page shows as tabs (none unless the spec's ui.childTabs asks for them). */
+export const tabsOf = (r: ModelResource, model: ApiModel): string[] =>
+  r.ui?.childTabs === true && r.operations.includes("get")
+    ? r.children.filter(({ ref }) => ref.nestedList).map(({ child }) => model.resources.find((c) => c.name === child)!.path)
+    : [];
 
 /** The method of the edit page: PATCH when the spec has update, else PUT when it has replace, else none. */
 export function editMethod(r: ModelResource): "PUT" | "PATCH" | null {
@@ -62,11 +78,15 @@ function fieldLiteral(f: ModelField, model: ApiModel, r?: ModelResource): string
   const parts = [`name: ${q(f.name)}`, `label: ${q(fieldLabel(f))}`, `kind: ${q(kind(f))}`, `required: ${f.required}`];
   if (f.default !== undefined) parts.push(`default: ${JSON.stringify(f.default)}`);
   if (f.immutable) parts.push(`immutable: true`);
+  if (f.type === "money") parts.push(`currency: ${q(f.currency ?? "EUR")}`, `scale: ${scaleOf(f.currency ?? "EUR")}`);
+  if (f.type === "text") parts.push(`long: true`);
   if (f.isRef) parts.push(`ref: ${q(model.resources.find((p) => p.name === f.isRef!.resource)!.path)}`);
   if (f.values) parts.push(`options: [${f.values.map(q).join(", ")}]`);
+  if (isFileField(f)) parts.push(`accept: [${acceptOf(f).map(q).join(", ")}]`);
   const tones = r ? tonesFor(r, f) : undefined;
   if (tones) parts.push(`tones: { ${Object.entries(tones).map(([v, t]) => `${q(v)}: ${q(t)}`).join(", ")} }`);
   if (f.server) parts.push(`server: ${q(f.server === "state" && r?.sm?.editable ? "editOnly" : "readOnly")}`);
+  if (f.user) parts.push(`user: true`);
   return `{ ${parts.join(", ")} }`;
 }
 
@@ -89,13 +109,27 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
   const actions = [
     ...(r.actions ?? []).map((a) => `{ name: ${q(a.name)}, label: ${q(a.label ?? label(a.name))} }`),
     ...(r.sm?.transitions ?? []).map(
-      (t) => `{ name: ${q(t.name)}, label: ${q(t.label ?? label(t.name))}, field: ${q(r.sm!.field)}, from: [${t.from.map(q).join(", ")}] }`,
+      (t) => `{ name: ${q(t.name)}, label: ${q(t.label ?? label(t.name))}, field: ${q(r.sm!.field)}, from: [${t.from.map(q).join(", ")}], to: ${q(t.to)} }`,
     ),
   ];
+  // The archive: Archive and Restore buttons (each enabled on the right rows), and the column that says when.
+  if (r.archive) {
+    actions.push(`{ name: "archive", label: "Archive", archived: false }`, `{ name: "restore", label: "Restore", archived: true }`);
+  }
   // Aggregates are read-only numbers the server adds to every row.
-  const aggregates = r.aggs.map((a) => `{ name: ${q(a.name)}, label: ${q(label(a.name))}, kind: "number", required: false, server: "readOnly" }`);
+  const aggregates = r.aggs.map(
+    (a) =>
+      `{ name: ${q(a.name)}, label: ${q(label(a.name))}, kind: ${a.currency !== undefined ? '"money"' : '"number"'}, ${a.currency !== undefined ? `currency: ${q(a.currency)}, scale: ${scaleOf(a.currency)}, ` : ""}required: false, server: "readOnly" }`,
+  );
   const display = displayFields(r);
   const impact = consequences(r, model);
+  const links = r.joins.map((j) => {
+    const target = model.resources.find((x) => x.name === j.target)!;
+    return `{ name: ${q(j.field)}, label: ${q(`${j.label[0]!.toUpperCase()}${j.label.slice(1)}`)}, kind: "links", required: false, ref: ${q(target.path)} }`;
+  });
+  const modes = r.filterSpecs
+    .filter((f) => f.match !== "exact")
+    .map((f) => `${q(f.field)}: { match: ${q(f.match)}${f.range ? `, range: ${q(f.range)}` : ""} }`);
   return `${[
     HEADER,
     `import type { ${r.name} as Row } from "../db/${n}-schema.ts";`,
@@ -119,18 +153,31 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     `  fields: [`,
     ...r.allFields.map((f) => `    ${fieldLiteral(f, model, r)},`),
     ...r.serverFields.map((f) => `    ${fieldLiteral(f, model, r)},`),
+    ...links.map((l) => `    ${l},`),
+    ...(r.archive ? [`    { name: "archivedAt", label: "Archived", kind: "text", required: false, server: "readOnly" },`] : []),
     ...aggregates.map((a) => `    ${a},`),
     `  ],`,
     `  list: ${r.operations.includes("list")},`,
     `  get: ${r.operations.includes("get")},`,
     `  edit: ${edit ? q(edit) : "null"},`,
     `  delete: ${r.operations.includes("delete")},`,
-    `  filters: ${list(r.filters.map(q))},`,
+    ...(r.csv ? [`  csv: { export: ${r.csv.export === true}, import: ${r.csv.import === true} },`] : []),
+    `  filters: ${list([...new Set(r.filters.map((e) => filterName(e)))].map(q))},`,
+    ...(modes.length ? [`  filterModes: { ${modes.join(", ")} },`] : []),
+    ...(r.searchFields.length ? [`  search: true,`] : []),
+    ...(r.sortFields.length ? [`  sortable: ${list(r.sortFields.map(q))},`] : []),
     `  paginate: ${paginate},`,
     `  counters: ${list(counters)},`,
+    ...(r.archive ? [`  archive: true,`] : []),
     ...(actions.length ? [`  actions: ${list(actions)},`] : []),
     `  nested: ${list(nested)},`,
     ...(impact.length ? [`  consequences: ${list(impact)},`] : []),
+    `  view: ${q(r.ui?.view ?? "table")},`,
+    `  detail: ${q(r.ui?.detail ?? "page")},`,
+    `  childTabs: ${r.ui?.childTabs === true},`,
+    ...(r.sm ? [`  stateField: ${q(r.sm.field)},`] : []),
+    ...(r.aggs.length ? [`  aggregates: ${list(r.aggs.map((a) => `{ name: ${q(a.name)}, label: ${q(label(a.name))}, op: ${q(a.op)} }`))},`] : []),
+    `  newestLast: ${r.sort === undefined},`,
     `  createSchema,`,
     `  editSchema: ${editSchema ? "editSchema" : "null"},`,
     `  api,`,

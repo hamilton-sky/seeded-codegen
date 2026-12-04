@@ -16,6 +16,7 @@ from __future__ import annotations
 import importlib
 import logging
 import math
+import re
 
 from stepper.engine.interfaces import StepConfig, StepResult
 from stepper.engine.glue.base_page_module import PageModule
@@ -26,6 +27,9 @@ logger = logging.getLogger(__name__)
 
 #: Each resource's URL path and its POM module under poms/__app__/pages/.
 RESOURCE_MODULES: dict[str, str] = __RESOURCE_MODULES__
+
+#: What /ui/ shows in this app: "dashboard" (counts, states, totals, latest rows) or "list" (the first list).
+HOME = __HOME__
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -90,23 +94,122 @@ def _truth(value):
     return None
 
 
+def _pair(value):
+    """(input, shown) when a value is spelled `{"input": ..., "shown": ...}`, else None.
+
+    A date and time, an amount, a percent and tags are typed one way and shown another (a local
+    `2031-04-10T09:30`, then `2031-04-10 09:30 UTC`); the flow says both rather than the glue guessing.
+    """
+    if isinstance(value, dict) and "input" in value and "shown" in value:
+        return value["input"], value["shown"]
+    return None
+#: A file or image shows as a link or a thumbnail, not as text a page can be compared with: the form's own check (the
+#: control holds the file it uploaded) stands for it.
+_FILE_KINDS = ("file", "image")
+
+
 def _shown(field, value) -> str:
-    """The text a page shows for a field's value: Yes/No for a boolean, 2 for 2.0."""
+    """The text a page shows for a field's value: Yes/No for a boolean, 2 for 2.0, the sorted chips of a set."""
+    pair = _pair(value)
+    if pair is not None:
+        return str(pair[1])
+    if isinstance(value, (list, tuple)):
+        return " ".join(sorted(str(v) for v in value))
     if field.kind == "boolean":
         truth = _truth(value)
         return "Yes" if truth else "No" if truth is False else str(value)
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
+    if field.kind == "ref" and getattr(field, "untitled", None):
+        return f"{field.untitled} {str(value).replace('-', '')[:6].upper()}"
     return str(value)
 
 
 def _input(field, value):
     """The value to put into a field's control; None when a boolean is not yes/no."""
+    pair = _pair(value)
+    if pair is not None:
+        return str(pair[0])
     if field.kind == "boolean":
         return _truth(value)
+    if isinstance(value, (list, tuple)):
+        return [str(v) for v in value]
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
     return str(value)
+
+
+_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+
+
+def _bound(kind: str, text):
+    """A cell's text, or a bound, as something to compare: a number for number kinds, the text for dates."""
+    if kind in ("number", "integer"):
+        found = _NUMBER.search(str(text).replace(",", ""))
+        return float(found.group()) if found else None
+    return str(text).strip() or None
+
+
+def _in_range(kind: str, cell: str, bounds: dict) -> bool:
+    """Whether a cell is within a range filter's inclusive bounds; a cell that is not comparable cannot be checked, and passes."""
+    shown = _bound(kind, cell)
+    if shown is None or (kind not in ("number", "integer") and not re.match(r"\d{4}-\d{2}-\d{2}", shown)):
+        return True
+    for key, below in (("min", True), ("max", False)):
+        if bounds.get(key) is None:
+            continue
+        end = _bound(kind, bounds[key])
+        if end is None:
+            continue
+        # Dates are text in ISO order: a cell with a time is compared by as much of it as the bound has.
+        here = shown if kind in ("number", "integer") else shown[:len(end)]
+        if (here < end) if below else (here > end):
+            return False
+    return True
+
+
+def _filter_value(action: str, f, value):
+    """(value, None) in the shape the filter takes, or (None, error): a list for `any`, {min, max} for a range."""
+    if f.match == "range":
+        if not isinstance(value, dict) or not (set(value) <= {"min", "max"}) or (value.get("min") is None and value.get("max") is None):
+            return None, f"{action}: the {f.label} filter is a range: give {{\"min\": ..., \"max\": ...}} with at least one"
+        return value, None
+    if f.match == "any":
+        values = value if isinstance(value, list) else [value]
+        if not values:
+            return None, f"{action}: the {f.label} filter takes one or more values"
+        return [str(v) for v in values], None
+    if isinstance(value, (list, dict)):
+        return None, f"{action}: the {f.label} filter takes one value, got {value!r}"
+    return value, None
+
+
+def _filter_ok(f, value, cells: dict) -> bool:
+    """Whether a row's cells agree with a filter; a table without the filter's column cannot be checked, and passes."""
+    cell = cells.get(f.label)
+    if cell is None:
+        return True
+    if f.match == "range":
+        return _in_range(f.range or "number", cell, value)
+    if f.match == "contains":
+        return str(value).lower() in cell.lower()
+    wanted = value if f.match == "any" else [value]
+    if f.kind == "links":
+        return any(str(v) in cell for v in wanted)
+    return any(cell == _shown(f, v) for v in wanted)
+
+
+async def _show_list(action: str, resource, pom, number: int = 1) -> str | None:
+    """Opens a resource's list as a person would (the navigation behind the menu on a phone); an error, or None."""
+    if await pom.menu_button_visible():
+        if not await pom.open_menu():
+            return f"{action}: open_menu() did not open the navigation drawer"
+        if not await pom.click_nav_link():
+            return f"{action}: click_nav_link() did not open the {resource.path} list from the menu"
+    if not await pom.open_page(number):
+        alert = await pom.alert_text()
+        return f"{action}: open_page() did not show the {resource.path} list" + (f"; the page shows: {alert}" if alert else "")
+    return None
 
 
 def _row_id(action: str, step: StepConfig):
@@ -151,7 +254,9 @@ class __App__ResourcePages(PageModule):
         """
         Open a resource's list page, with optional filters and page.
 
-        extra: resource, filters? ({label or name: value}), page? (1-based).
+        extra: resource, filters? ({label or name: value}), sort? ("Title ascending"), page? (1-based).
+        A filter takes a value (the option's text for a select, a parent or a linked row), a list of
+        them for an `any` filter, {"min": .., "max": ..} for a range, text for a `contains` filter.
         Passes when the table, or its empty state, is shown with those filters and on that page.
         """
 
@@ -159,6 +264,7 @@ class __App__ResourcePages(PageModule):
         params = (
             Param("resource", "text", required=True, doc="The resource's URL path"),
             Param("filters", "object", doc="Field label or name to value, one per filter of the list"),
+            Param("sort", "text", doc="An option of the Sort by select, as shown: 'Title ascending'"),
             Param("page", "int", default=1, doc="The 1-based page to show"),
         )
 
@@ -192,35 +298,41 @@ class __App__ResourcePages(PageModule):
                 settings = load_settings()
                 driver = self._driver(page)
                 pom = self._build_pom(resource.list_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
+                sort = step.extra.get("sort")
+                if sort is not None and (not isinstance(sort, str) or not getattr(pom, "SORTABLE", False)):
+                    return _failed(step, f"{action}: {resource.path} cannot be sorted" if not getattr(pom, "SORTABLE", False)
+                                         else f"{action}: extra.sort must be text such as 'Title ascending', got {sort!r}")
                 # On a phone the navigation is behind the menu button: open it first and follow the link, as a person would.
-                if await pom.menu_button_visible():
-                    if not await pom.open_menu():
-                        return _failed(step, f"{action}: open_menu() did not open the navigation drawer")
-                    if not await pom.click_nav_link():
-                        return _failed(step, f"{action}: click_nav_link() did not open the {resource.path} list from the menu")
-                if not await pom.open_page(1 if pairs else number):
-                    alert = await pom.alert_text()
-                    return _failed(step, f"{action}: open_page() did not show the {resource.path} list"
-                                         + (f"; the page shows: {alert}" if alert else ""))
+                error = await _show_list(action, resource, pom, 1 if pairs or sort else number)
+                if error:
+                    return _failed(step, error)
+                checks = []
                 for f, value in pairs:
                     control = next(x for x in pom.FILTERS if x.name == f.name)
-                    given = value
-                    if f.kind == "boolean":
+                    given, error = _filter_value(action, control, value)
+                    if error:
+                        return _failed(step, error)
+                    if control.kind == "boolean":
                         truth = _truth(value)
                         given = "Any" if str(value).strip().lower() == "any" else "Yes" if truth else "No" if truth is False else None
                         if given is None:
                             return _failed(step, f"{action}: the {f.label} filter takes yes, no or any; got {value!r}")
                     if not await pom.set_filter(control, given):
                         return _failed(step, f"{action}: set_filter() did not set the {f.label} filter to {value!r}")
-                if pairs:
+                    if control.kind != "boolean":
+                        checks.append((control, given))
+                if sort is not None and not await pom.set_sort(sort):
+                    return _failed(step, f"{action}: set_sort() did not choose {sort!r} in the Sort by select")
+                if pairs or sort:
                     if not await pom.apply_filters():
                         return _failed(step, f"{action}: apply_filters() did not show the filtered {resource.path} list")
-                    expected = {f.label: _shown(f, v) for f, v in pairs}
-                    rows = await pom.settled_rows(expected=expected, every=True) or []
-                    wrong = [r["cells"] for r in rows if not _row_matches(
-                        r["cells"], {k: v for k, v in expected.items() if k in r["cells"]})]
+                    expected = {f.label: _shown(f, v) for f, v in pairs if f.kind == "boolean"}
+                    rows = await pom.settled_rows(expected=expected or None, every=True, check=lambda cells: all(
+                        _filter_ok(c, v, cells) for c, v in checks)) or []
+                    wrong = [r["cells"] for r in rows if not (_row_matches(r["cells"], {k: v for k, v in expected.items() if k in r["cells"]})
+                                                               and all(_filter_ok(c, v, r["cells"]) for c, v in checks))]
                     if wrong:
-                        return _failed(step, f"{action}: the filtered list still shows rows that do not match {expected}: {wrong}")
+                        return _failed(step, f"{action}: the filtered list still shows rows that do not match the filters: {wrong}")
                     for _ in range(number - 1):
                         if not await pom.next_page():
                             return _failed(step, f"{action}: next_page() did not move the {resource.path} list on")
@@ -291,7 +403,7 @@ class __App__ResourcePages(PageModule):
                     detail_page = self._build_pom(resource.detail_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
                     if not await detail_page.wait_until_shown():
                         return _failed(step, f"{action}: the new {resource.singular.lower()}'s page did not show the row")
-                    expected = {"Id": row_id, **{f.label: _shown(f, v) for f, v in pairs}}
+                    expected = {"Id": row_id, **{f.label: _shown(f, v) for f, v in pairs if f.kind not in _FILE_KINDS}}
                     if not await detail_page.wait_for_values(expected):
                         return _failed(step, f"{action}: the new {resource.singular.lower()}'s page does not show "
                                              f"{expected}; it shows {await detail_page.values()}")
@@ -299,7 +411,7 @@ class __App__ResourcePages(PageModule):
                     listing = self._build_pom(resource.list_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
                     if not await listing.wait_until_shown():
                         return _failed(step, f"{action}: the {resource.path} list did not show after Create")
-                    expected = {f.label: _shown(f, v) for f, v in pairs}
+                    expected = {f.label: _shown(f, v) for f, v in pairs if f.kind not in _FILE_KINDS}
                     rows = await listing.settled_rows(expected=expected) or []
                     found = [r for r in rows if _row_matches(r["cells"], {k: v for k, v in expected.items() if k in r["cells"]})]
                     if not found:
@@ -375,7 +487,7 @@ class __App__ResourcePages(PageModule):
                 if outcome != "saved" or detail != row_id:
                     return _failed(step, f"{action}: the form did not save, and the row's page did not open")
                 detail_page = self._build_pom(resource.detail_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
-                expected = {f.label: _shown(f, v) for f, v in pairs}
+                expected = {f.label: _shown(f, v) for f, v in pairs if f.kind not in _FILE_KINDS}
                 if not await detail_page.wait_for_values(expected):
                     return _failed(step, f"{action}: the row's page does not show {expected}; it shows "
                                          f"{await detail_page.values()}")
@@ -387,13 +499,15 @@ class __App__ResourcePages(PageModule):
         """
         Open the detail page of one row of a resource.
 
-        extra: resource, id. Passes when the page shows that row.
+        extra: resource, id, sheet? (open it in the side sheet over the list, `?open=<id>`, instead of its page).
+        Passes when the page shows that row.
         """
 
         action_name = "__app___open_detail"
         params = (
             Param("resource", "text", required=True, doc="The resource's URL path"),
             Param("id", "text", required=True, doc="The row's id, or {{name}} of a stored one"),
+            Param("sheet", "bool", default=False, doc="Open the row in the side sheet over the list; only for a resource whose ui.detail is sheet"),
         )
 
         async def _execute(self, page, step, resolver, context, behaviour=None):
@@ -412,10 +526,15 @@ class __App__ResourcePages(PageModule):
 
                 settings = load_settings()
                 driver = self._driver(page)
+                sheet = step.extra.get("sheet", False)
+                if not isinstance(sheet, bool):
+                    return _failed(step, f"{action}: extra.sheet must be true or false, got {sheet!r}")
+                if sheet and not resource.sheet:
+                    return _failed(step, f"{action}: {resource.path} does not open rows in a sheet (set ui.detail to \"sheet\" on it)")
                 pom = self._build_pom(resource.detail_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
-                if not await pom.open_row(row_id):
+                if not await (pom.open_sheet(row_id) if sheet else pom.open_row(row_id)):
                     alert = await pom.alert_text()
-                    return _failed(step, f"{action}: open_row() did not show {resource.singular.lower()} {row_id}"
+                    return _failed(step, f"{action}: {'open_sheet' if sheet else 'open_row'}() did not show {resource.singular.lower()} {row_id}"
                                          + (f"; the page shows: {alert}" if alert else ""))
                 if not await pom.wait_for_values({"Id": row_id}):
                     return _failed(step, f"{action}: the page shows {await pom.values()}, not row {row_id}")
@@ -457,7 +576,7 @@ class __App__ResourcePages(PageModule):
                 shown = await pom.values()
                 if shown is None:
                     return _failed(step, f"{action}: no {resource.singular.lower()} detail page is shown")
-                expected = {f.label: _shown(f, v) for f, v in pairs}
+                expected = {f.label: _shown(f, v) for f, v in pairs if f.kind not in _FILE_KINDS}
                 if not await pom.wait_for_values(expected):
                     shown = await pom.values() or {}
                     wrong = {k: shown.get(k) for k, v in expected.items() if shown.get(k) != v}
@@ -653,7 +772,7 @@ class __App__ResourcePages(PageModule):
                 settings = load_settings()
                 driver = self._driver(page)
                 pom = self._build_pom(resource.form_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
-                expected = {f.label: _shown(f, v) for f, v in pairs}
+                expected = {f.label: _shown(f, v) for f, v in pairs if f.kind not in _FILE_KINDS}
 
                 rows = await pom.settled_rows(resource.path, expected if present else None)
                 if rows is None:
@@ -668,6 +787,120 @@ class __App__ResourcePages(PageModule):
                     return _failed(step, f"{action}: no {resource.path} row has {expected}; rows: {[r['cells'] for r in rows]}")
                 if not present and matching:
                     return _failed(step, f"{action}: a {resource.path} row still has {expected}: {matching[0]['cells']}")
+                return StepResult(step=step, status="passed")
+            except Exception as e:
+                return _failed(step, f"{action}: {e}")
+
+    class SearchAction(GlueAction):
+        """
+        Search a resource's list: type a query into its search box and apply it.
+
+        extra: resource, query (empty clears the search), empty? (true: the list must show no rows).
+        Passes when the list is shown again with the query applied (and, with `empty`, has no rows).
+        """
+
+        action_name = "__app___search"
+        read_only = True
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("query", "text", required=True, doc="What to type into the search box; empty clears the search"),
+            Param("empty", "bool", default=False, doc="true: the searched list must show no rows"),
+        )
+
+        async def _execute(self, page, step, resolver, context, behaviour=None):
+            action = self.action_name
+            try:
+                from poms.__app__.config import load_settings
+
+                resource, error = _resource(action, step)
+                if error:
+                    return _failed(step, error)
+                if resource.list_page is None or not getattr(resource.list_page, "SEARCHABLE", False):
+                    return _failed(step, f"{action}: {resource.path} has no search box")
+                query = step.extra.get("query")
+                if not isinstance(query, str):
+                    return _failed(step, f"{action}: extra.query must be text (an empty one clears the search), got {query!r}")
+                empty = step.extra.get("empty", False)
+                if not isinstance(empty, bool):
+                    return _failed(step, f"{action}: extra.empty must be true or false, got {empty!r}")
+
+                settings = load_settings()
+                driver = self._driver(page)
+                pom = self._build_pom(resource.list_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
+                error = await _show_list(action, resource, pom)
+                if error:
+                    return _failed(step, error)
+                if not await pom.search(query):
+                    return _failed(step, f"{action}: search() did not type {query!r} into the {resource.path} search box")
+                if not await pom.apply_filters():
+                    return _failed(step, f"{action}: apply_filters() did not show the searched {resource.path} list")
+                rows = await pom.settled_rows(check=(lambda cells: False) if empty else None)
+                if rows is None:
+                    return _failed(step, f"{action}: no {resource.path} table or empty state is shown")
+                if empty and rows:
+                    return _failed(step, f"{action}: searching {query!r} should show no {resource.path}, but shows {len(rows)}")
+                return StepResult(step=step, status="passed")
+            except Exception as e:
+                return _failed(step, f"{action}: {e}")
+
+    class FilterRangeAction(GlueAction):
+        """
+        Filter a resource's list by a range of one field.
+
+        extra: resource, field (label or name), min?, max?, empty? (true: the list must show no rows).
+        Both ends are inclusive, and either may be left out.
+        Passes when the list is shown again and every row it shows is within the bounds.
+        """
+
+        action_name = "__app___filter_range"
+        read_only = True
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("field", "text", required=True, doc="The label or name of a field with a range filter"),
+            Param("min", "json", doc="The lower end, inclusive"),
+            Param("max", "json", doc="The upper end, inclusive"),
+            Param("empty", "bool", default=False, doc="true: the filtered list must show no rows"),
+        )
+
+        async def _execute(self, page, step, resolver, context, behaviour=None):
+            action = self.action_name
+            try:
+                from poms.__app__.config import load_settings
+
+                resource, error = _resource(action, step)
+                if error:
+                    return _failed(step, error)
+                if resource.list_page is None:
+                    return _failed(step, f"{action}: {resource.path} has no list page")
+                ranges = [x for x in resource.list_page.FILTERS if x.match == "range"]
+                wanted = str(step.extra.get("field", "")).strip().lower()
+                control = next((x for x in ranges if wanted in (x.name.lower(), x.label.lower())), None)
+                if control is None:
+                    return _failed(step, f"{action}: {resource.path} has no range filter {step.extra.get('field')!r}; "
+                                         f"range filters: {_known(ranges) or 'none'}")
+                bounds = {k: v for k, v in (("min", step.extra.get("min")), ("max", step.extra.get("max"))) if v is not None}
+                if not bounds:
+                    return _failed(step, f"{action}: give extra.min, extra.max or both")
+                empty = step.extra.get("empty", False)
+                if not isinstance(empty, bool):
+                    return _failed(step, f"{action}: extra.empty must be true or false, got {empty!r}")
+
+                settings = load_settings()
+                driver = self._driver(page)
+                pom = self._build_pom(resource.list_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
+                error = await _show_list(action, resource, pom)
+                if error:
+                    return _failed(step, error)
+                if not await pom.set_range(control, bounds.get("min"), bounds.get("max")):
+                    return _failed(step, f"{action}: set_range() did not set the {control.label} range to {bounds}")
+                if not await pom.apply_filters():
+                    return _failed(step, f"{action}: apply_filters() did not show the filtered {resource.path} list")
+                rows = await pom.settled_rows(check=lambda cells: _filter_ok(control, bounds, cells)) or []
+                wrong = [r["cells"] for r in rows if not _filter_ok(control, bounds, r["cells"])]
+                if wrong:
+                    return _failed(step, f"{action}: rows outside {bounds} are still shown: {wrong}")
+                if empty and rows:
+                    return _failed(step, f"{action}: {control.label} {bounds} should show no {resource.path}, but shows {len(rows)}")
                 return StepResult(step=step, status="passed")
             except Exception as e:
                 return _failed(step, f"{action}: {e}")
@@ -742,10 +975,273 @@ class __App__ResourcePages(PageModule):
                                          f"{expected_error!r}; DetailPage.alert_text() shows {alert or 'no error'}")
                 if alert:
                     return _failed(step, f"{action}: {custom.name} was refused: {alert}")
-                expected = {f.label: _shown(f, v) for f, v in pairs}
+                expected = {f.label: _shown(f, v) for f, v in pairs if f.kind not in _FILE_KINDS}
                 if not await pom.wait_for_values(expected):
                     return _failed(step, f"{action}: DetailPage.wait_for_values() did not see {expected} after "
                                          f"{custom.name}; the page shows {await pom.values()}")
+                return StepResult(step=step, status="passed")
+            except Exception as e:
+                return _failed(step, f"{action}: {e}")
+
+    class OpenHomeAction(GlueAction):
+        """
+        Open /ui/ as the dashboard and check what it counts.
+
+        extra: counts? ({resource path: rows}), states? ({resource path: {state: rows}}),
+        totals? ({"<resource path>.<aggregate>": number}), latest? ({resource path: [titles that must be in
+        its Latest table]}). Passes when the dashboard shows every given number; fails when this app's home is the
+        first list (ui.home) or a number differs.
+        """
+
+        action_name = "__app___open_home"
+        read_only = False
+        params = (
+            Param("counts", "object", doc="Resource path to the row count its card shows"),
+            Param("states", "object", doc="Resource path to {state: count} of the state badges on its card"),
+            Param("totals", "object", doc="`<resource path>.<aggregate name>` to the total its card shows"),
+            Param("latest", "object", doc="Resource path to the row titles its Latest table must list"),
+        )
+
+        async def _execute(self, page, step, resolver, context, behaviour=None):
+            action = self.action_name
+            try:
+                from poms.__app__.config import load_settings
+                from poms.__app__.pages.base_page import HomePage
+
+                if HOME != "dashboard":
+                    return _failed(step, f"{action}: this app's home is the first list (ui.home is {HOME!r}), not a dashboard; "
+                                         f"set ui.home to \"dashboard\"")
+                counts = step.extra.get("counts") or {}
+                states = step.extra.get("states") or {}
+                totals = step.extra.get("totals") or {}
+                latest = step.extra.get("latest") or {}
+                for name, value in (("counts", counts), ("states", states), ("totals", totals), ("latest", latest)):
+                    if not isinstance(value, dict):
+                        return _failed(step, f"{action}: extra.{name} must be a mapping")
+                for path in (*counts, *states, *latest):
+                    if path not in RESOURCE_MODULES:
+                        return _failed(step, f"{action}: unknown resource {path!r}; known resources: {', '.join(RESOURCE_MODULES)}")
+
+                settings = load_settings()
+                driver = self._driver(page)
+                pom = self._build_pom(HomePage, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
+                if not await pom.open():
+                    alert = await pom.alert_text()
+                    return _failed(step, f"{action}: open() did not show the dashboard" + (f"; the page shows: {alert}" if alert else ""))
+                wrong = []
+                for path, want in counts.items():
+                    got = await pom.count(path)
+                    if got != want:
+                        wrong.append(f"{path} count: expected {want!r}, the card shows {got!r}")
+                for path, per_state in states.items():
+                    if not isinstance(per_state, dict):
+                        return _failed(step, f"{action}: extra.states[{path!r}] must be a mapping of state to count")
+                    for state, want in per_state.items():
+                        got = await pom.state_count(path, str(state))
+                        if got != want:
+                            wrong.append(f"{path} {state}: expected {want!r}, the badge shows {got!r}")
+                for key, want in totals.items():
+                    path, _, name = str(key).partition(".")
+                    got = await pom.total(path, name)
+                    if got is None or abs(got - float(want)) > 0.01:
+                        wrong.append(f"{key} total: expected {want!r}, the card shows {got!r}")
+                for path, titles in latest.items():
+                    shown = await pom.latest_titles(path)
+                    missing = [t for t in (titles if isinstance(titles, list) else [titles]) if shown is None or t not in shown]
+                    if missing:
+                        wrong.append(f"{path} latest: {missing} not among {shown!r}")
+                if wrong:
+                    return _failed(step, f"{action}: the dashboard differs: " + "; ".join(wrong))
+                return StepResult(step=step, status="passed")
+            except Exception as e:
+                return _failed(step, f"{action}: {e}")
+
+    class OpenBoardAction(GlueAction):
+        """
+        Open a resource's list as a status board, with a column per state.
+
+        extra: resource, columns? ({state: [row titles that must be in that column]}), counts? ({state: cards}).
+        Passes when the board is shown with those cards.
+        """
+
+        action_name = "__app___open_board"
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("columns", "object", doc="State to the card titles that column must hold"),
+            Param("counts", "object", doc="State to the number of cards in that column"),
+        )
+
+        async def _execute(self, page, step, resolver, context, behaviour=None):
+            action = self.action_name
+            try:
+                from poms.__app__.config import load_settings
+
+                resource, error = _resource(action, step)
+                if error:
+                    return _failed(step, error)
+                if resource.board_page is None:
+                    return _failed(step, f"{action}: {resource.path} has no status board: it needs a stateMachine and a list "
+                                         f"(3 to 7 states, or ui.view \"board\")")
+                expected = step.extra.get("columns") or {}
+                counts = step.extra.get("counts") or {}
+                if not isinstance(expected, dict) or not isinstance(counts, dict):
+                    return _failed(step, f"{action}: extra.columns and extra.counts must be mappings of state to titles or a number")
+                unknown = [s for s in (*expected, *counts) if s not in resource.states]
+                if unknown:
+                    return _failed(step, f"{action}: {resource.path} has no state {', '.join(map(repr, unknown))}; its states: {', '.join(resource.states)}")
+
+                settings = load_settings()
+                driver = self._driver(page)
+                pom = self._build_pom(resource.board_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
+                if not await pom.open():
+                    alert = await pom.alert_text()
+                    return _failed(step, f"{action}: open() did not show the {resource.path} board" + (f"; the page shows: {alert}" if alert else ""))
+                shown = await pom.columns() or {}
+                if list(shown) != list(resource.states):
+                    return _failed(step, f"{action}: the board's columns are {list(shown)}, expected {list(resource.states)}")
+                wrong = []
+                for state, titles in expected.items():
+                    have = [c["title"] for c in shown.get(state, [])]
+                    missing = [t for t in (titles if isinstance(titles, list) else [titles]) if t not in have]
+                    if missing:
+                        wrong.append(f"{state}: {missing} missing from {have}")
+                for state, want in counts.items():
+                    if len(shown.get(state, [])) != want:
+                        wrong.append(f"{state}: {len(shown.get(state, []))} cards, expected {want}")
+                if wrong:
+                    return _failed(step, f"{action}: the {resource.path} board differs: " + "; ".join(wrong))
+                return StepResult(step=step, status="passed")
+            except Exception as e:
+                return _failed(step, f"{action}: {e}")
+
+    class MoveCardAction(GlueAction):
+        """
+        Move one card of a status board to another column with its "Move to <state>" button.
+
+        extra: resource, id, to (the state), transition? (needed when several transitions lead there),
+        expect_error? (true or text). Works on the board when it is shown, else opens it. Passes when the card
+        is in the new column; with expect_error, when the board shows that error and the card stayed.
+        """
+
+        action_name = "__app___move_card"
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("id", "text", required=True, doc="The row's id, or {{name}} of a stored one"),
+            Param("to", "text", required=True, doc="The state to move the card to"),
+            Param("transition", "text", doc="The transition's name, when several lead to that state"),
+            Param("expect_error", "json", doc="true for any error, or text the error must contain"),
+        )
+
+        async def _execute(self, page, step, resolver, context, behaviour=None):
+            action = self.action_name
+            try:
+                from poms.__app__.config import load_settings
+
+                resource, error = _resource(action, step)
+                if error:
+                    return _failed(step, error)
+                if resource.board_page is None:
+                    return _failed(step, f"{action}: {resource.path} has no status board")
+                row_id, error = _row_id(action, step)
+                if error:
+                    return _failed(step, error)
+                to = step.extra.get("to")
+                if to not in resource.states:
+                    return _failed(step, f"{action}: extra.to must be one of {', '.join(resource.states)}, got {to!r}")
+                expected_error = _expect_error(step)
+
+                settings = load_settings()
+                driver = self._driver(page)
+                pom = self._build_pom(resource.board_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
+                if not await pom.is_shown() and not await pom.open():
+                    alert = await pom.alert_text()
+                    return _failed(step, f"{action}: open() did not show the {resource.path} board" + (f"; the page shows: {alert}" if alert else ""))
+                before = await pom.card_state(row_id)
+                if before is None:
+                    return _failed(step, f"{action}: the {resource.path} board has no card for {row_id}")
+                named = step.extra.get("transition")
+                candidates = [a for a in resource.actions if a.to_state == to and before in a.from_states
+                              and (named is None or a.name == named)]
+                if not candidates:
+                    leaving = [f"{a.label} -> {a.to_state}" for a in resource.actions if a.to_state and before in a.from_states]
+                    return _failed(step, f"{action}: no transition moves a card from {before!r} to {to!r}"
+                                         f"{f' named {named!r}' if named else ''}; from {before!r} a card can: "
+                                         f"{', '.join(leaving) or 'not move'}")
+                if len(candidates) > 1:
+                    return _failed(step, f"{action}: several transitions move a card to {to!r} "
+                                         f"({', '.join(a.name for a in candidates)}); set extra.transition")
+                if not await pom.click_move(row_id, candidates[0]):
+                    return _failed(step, f"{action}: click_move() did not act — the card's {candidates[0].label} button is missing, "
+                                         f"disabled or could not be clicked")
+                if expected_error is not None:
+                    alert = await pom.wait_for_alert()
+                    if alert and _error_matches(expected_error, alert):
+                        if await pom.card_state(row_id) != before:
+                            return _failed(step, f"{action}: the error is shown but the card left {before!r}")
+                        return StepResult(step=step, status="passed", output={"error": alert})
+                    return _failed(step, f"{action}: expected an error containing {expected_error!r}; the board shows {alert or 'no error'}")
+                if not await pom.wait_for_card_in(row_id, to):
+                    alert = await pom.alert_text()
+                    return _failed(step, f"{action}: the card did not reach {to!r}; it is in {await pom.card_state(row_id)!r}"
+                                         + (f"; the page shows: {alert}" if alert else ""))
+                return StepResult(step=step, status="passed", output={"from": before, "to": to})
+            except Exception as e:
+                return _failed(step, f"{action}: {e}")
+
+    class OpenTabAction(GlueAction):
+        """
+        Open a tab of a row's page: its nested lists are tabs when the resource's ui.childTabs is true.
+
+        extra: resource, tab (a nested list's resource path, or "details"), id? (open the row's page first),
+        count? (the number the tab shows). Passes when the tab is selected and its panel shown.
+        """
+
+        action_name = "__app___open_tab"
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("tab", "text", required=True, doc="The nested list's resource path, or details"),
+            Param("id", "text", doc="The row's id, or {{name}} of a stored one: opens its page first"),
+            Param("count", "int", doc="The number the tab must show beside its label"),
+        )
+
+        async def _execute(self, page, step, resolver, context, behaviour=None):
+            action = self.action_name
+            try:
+                from poms.__app__.config import load_settings
+
+                resource, error = _resource(action, step)
+                if error:
+                    return _failed(step, error)
+                if resource.detail_page is None or not resource.tabs:
+                    return _failed(step, f"{action}: {resource.path} has no tabs (ui.childTabs needs a nestedList child)")
+                tab = step.extra.get("tab")
+                known = ("details", *resource.tabs)
+                if tab not in known:
+                    return _failed(step, f"{action}: {resource.path} has no tab {tab!r}; its tabs: {', '.join(known)}")
+                count = step.extra.get("count")
+                if count is not None and (isinstance(count, bool) or not isinstance(count, int)):
+                    return _failed(step, f"{action}: extra.count must be a whole number, got {count!r}")
+
+                settings = load_settings()
+                driver = self._driver(page)
+                pom = self._build_pom(resource.detail_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
+                if step.extra.get("id") is not None:
+                    row_id, error = _row_id(action, step)
+                    if error:
+                        return _failed(step, error)
+                    if not await pom.open_row(row_id):
+                        alert = await pom.alert_text()
+                        return _failed(step, f"{action}: open_row() did not show {resource.singular.lower()} {row_id}"
+                                             + (f"; the page shows: {alert}" if alert else ""))
+                shown = await pom.tab_ids()
+                if tab not in shown:
+                    return _failed(step, f"{action}: the page shows the tabs {shown}, not {tab!r}")
+                if not await pom.open_tab(tab):
+                    return _failed(step, f"{action}: open_tab() did not select the {tab} tab and show its panel")
+                if count is not None:
+                    got = await pom.tab_count(tab)
+                    if got != count:
+                        return _failed(step, f"{action}: the {tab} tab shows {got!r}, expected {count}")
                 return StepResult(step=step, status="passed")
             except Exception as e:
                 return _failed(step, f"{action}: {e}")
@@ -754,6 +1250,10 @@ class __App__ResourcePages(PageModule):
     def register(cls, registry) -> None:
         cls.register_actions(
             registry,
+            cls.OpenHomeAction(),
+            cls.OpenBoardAction(),
+            cls.MoveCardAction(),
+            cls.OpenTabAction(),
             cls.OpenListAction(),
             cls.CreateAction(),
             cls.EditAction(),
@@ -762,5 +1262,7 @@ class __App__ResourcePages(PageModule):
             cls.DeleteAction(),
             cls.CounterAction(),
             cls.AssertRowAction(),
+            cls.SearchAction(),
+            cls.FilterRangeAction(),
             cls.CustomAction(),
         )

@@ -27,7 +27,11 @@ export function renderZod(r: ModelResource, _model: ApiModel): string {
   const T = r.name;
   const out: string[] = [];
   out.push(TS_BACKEND_HEADER);
-  out.push(`import { z } from "zod";`, ``);
+  out.push(`import { z } from "zod";`);
+  // The kinds beyond text, number and date bring their rules from src/shared/kinds.ts (the browser's forms run them too).
+  const imports = [...new Set([...r.allFields, ...r.serverFields].flatMap((f) => [...(kindOf(f).zodImports ?? [])]))].sort();
+  if (imports.length) out.push(`import { ${imports.join(", ")} } from "./kinds.ts";`);
+  out.push(``);
   // Server-set fields (a state machine's field, readOnly fields) are checked when a client sends them, then dropped:
   // a value that is not valid is a 400, a valid one is ignored. An editable state field (stateMachine.editable) is kept
   // in replace and update, where the router checks the move. Owner and computed fields are in no schema at all, so a

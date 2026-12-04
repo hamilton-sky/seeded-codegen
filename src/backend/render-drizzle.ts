@@ -5,10 +5,12 @@ import { KINDS, kindOf, msg } from "../model/field-kinds";
 import { formulaSql } from "../http/business";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
 import { JS_RESERVED_WORDS } from "../shared/naming";
+import { uniqueRules, numberRule } from "../model/rules";
 import { kebab, snake, tableConst, tableSqlName } from "./names";
+import { drizzleIndexes } from "./render-constraints";
 
 /** Names a table const must not take: every name a schema file declares or imports, and JavaScript's reserved words. */
-const TAKEN = new Set(["pgTable", "check", "sql", "id", "createdAt", ...Object.values(KINDS).map((k) => k.types.drizzle), ...JS_RESERVED_WORDS]);
+const TAKEN = new Set(["pgTable", "check", "index", "sql", "id", "createdAt", ...Object.values(KINDS).map((k) => k.types.drizzle), ...JS_RESERVED_WORDS]);
 
 /** Fails, naming the resource, when the generated names would clash or not compile. */
 function checkNames(model: ApiModel): void {
@@ -22,21 +24,30 @@ function checkNames(model: ApiModel): void {
     consts.set(c, r.name);
     for (const f of [...r.allFields, ...r.serverFields])
       if (f.name === "id" || f.name === "createdAt") throw new Error(`${r.name}.${f.name} is generated; rename the field or ref that uses it.`);
+    for (const j of r.joins) {
+      const clash = consts.get(j.table);
+      if (clash || TAKEN.has(j.table)) throw new Error(`${r.name}.${j.field}: the join table "${j.table}" would take the name of ${clash ?? "a name the generated schema uses"}; rename a resource's path.`);
+      consts.set(j.table, `${r.name}.${j.field}`);
+    }
   }
 }
 
 function column(f: ModelField, model: ApiModel): string {
-  let s = `${kindOf(f).types.drizzle}(${JSON.stringify(snake(f.name))})`;
+  const own = kindOf(f).drizzleColumn;
+  let s = own ? own.builder(f, snake(f.name)) : `${kindOf(f).types.drizzle}(${JSON.stringify(snake(f.name))})`;
   // A computed field: Postgres works it out from the row's other columns and stores it (GENERATED ALWAYS AS ... STORED).
   if (f.formula) return `${s}.generatedAlwaysAs(sql\`${formulaSql(f.formula, (name) => `"${snake(name)}"`)}\`)`;
   if (f.server === "owner") return `${s}.notNull()`;
+  // A record number: the server writes it on create, and no two rows share one.
+  if (f.server === "number") return `${s}.notNull().unique()`;
   if (f.isRef) {
     const parent = model.resources.find((p) => p.name === f.isRef!.resource)!;
     return `${s}.notNull().references(() => ${tableConst(parent.path)}.id, { onDelete: ${JSON.stringify(f.isRef.onDelete)} })`;
   }
   if (!f.optional) s += ".notNull()";
-  if (f.default !== undefined) s += `.default(${JSON.stringify(f.default)})`;
-  if (f.unique) s += ".unique()";
+  if (f.default !== undefined) s += `.default(${own?.default ? own.default(f) : JSON.stringify(f.default)})`;
+  // A unique value compared without case is a unique index on lower(column), not a column constraint (see drizzleIndexes).
+  if (f.unique && !f.ignoreCase) s += ".unique()";
   return s;
 }
 
@@ -48,20 +59,33 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
   const columns = [...r.allFields, ...r.serverFields];
   for (const f of columns) {
     const col = snake(f.name);
-    for (const l of kindOf(f).limits(f)) checks.push(`check(${JSON.stringify(`${sqlName}_${col}_${l.rule}`)}, sql\`${l.of === "length" ? `length(\${t.${f.name}})` : `\${t.${f.name}}`} ${l.op} ${l.value}\`)`);
+    for (const l of kindOf(f).limits(f)) {
+      if (l.expr) continue; // a CHECK of one dialect only (SQLite's format check): Postgres types hold the rule themselves
+      checks.push(`check(${JSON.stringify(`${sqlName}_${col}_${l.rule}`)}, sql\`${l.of === "length" ? `length(\${t.${f.name}})` : `\${t.${f.name}}`} ${l.op} ${l.value}\`)`);
+    }
+    // A list of tags is searched with array operators: a GIN index serves them.
+    if (kindOf(f).id === "tags") checks.push(`index(${JSON.stringify(`${sqlName}_${col}_gin`)}).using("gin", t.${f.name})`);
   }
   // Rules between two columns: a CHECK is null (and passes) while either is null, as the rule skips an empty side.
   for (const rule of compareRules(r))
     checks.push(`check(${JSON.stringify(compareCheckName(sqlName, rule))}, sql\`\${t.${rule.left.name}} ${SQL_OP[rule.op]} \${t.${rule.right.name}}\`)`);
-  const types = [...new Set(columns.map((f) => kindOf(f).types.drizzle))].sort();
-  const needsSql = checks.length > 0 || columns.some((f) => f.formula);
+  const fromCore = (f: ModelField): boolean => (kindOf(f).drizzleColumn?.from ?? "pg-core") === "pg-core";
+  const joins = r.joins.map((j) => ({ j, target: model.resources.find((x) => x.name === j.target)! }));
+  const usesIndex = columns.some((f) => kindOf(f).id === "tags") || joins.length > 0;
+  const indexes = drizzleIndexes(r, sqlName);
+  const types = [...new Set([...columns.filter(fromCore).map((f) => kindOf(f).types.drizzle), ...(joins.length ? ["text"] : []), ...(usesIndex ? ["index"] : []), ...(r.archive ? ["timestamp"] : [])])].sort();
+  const ownTypes = [...new Set(columns.filter((f) => !fromCore(f)).map((f) => kindOf(f).types.drizzle))].sort();
+  const needsSql = checks.length > 0 || indexes.length > 0 || columns.some((f) => f.formula || (f.default !== undefined && kindOf(f).drizzleColumn?.default));
   const parents = [...new Set(r.allFields.filter((f) => f.isRef).map((f) => f.isRef!.resource))].map((name) => model.resources.find((p) => p.name === name)!);
 
   const out: string[] = [HEADER];
-  out.push(`import { ${["pgTable", ...types, ...(checks.length ? ["check"] : [])].join(", ")} } from "drizzle-orm/pg-core";`);
+  out.push(`import { ${["pgTable", ...types.filter((t) => t !== "index"), ...(usesIndex ? ["index"] : []), ...(checks.some((c) => c.startsWith("check(")) ? ["check"] : []), ...(joins.length ? ["primaryKey"] : []), ...(indexes.length ? ["uniqueIndex"] : [])].join(", ")} } from "drizzle-orm/pg-core";`);
   if (needsSql) out.push(`import { sql } from "drizzle-orm";`);
+  if (ownTypes.length) out.push(`import { ${ownTypes.join(", ")} } from "./column-types.ts";`);
   out.push(`import { id, createdAt } from "./columns.ts";`);
   for (const p of parents) out.push(`import { ${tableConst(p.path)} } from "./${kebab(p.name)}-schema.ts";`);
+  // The linked resources' tables: a cycle (two resources linking each other) is fine, the references are lazy.
+  for (const { target } of joins) if (!parents.includes(target) && target !== r) out.push(`import { ${tableConst(target.path)} } from "./${kebab(target.name)}-schema.ts";`);
   out.push(
     ``,
     `export const ${table} = pgTable(`,
@@ -70,10 +94,26 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
     `    id: id(),`,
     `    createdAt: createdAt(),`,
     ...columns.map((f) => `    ${f.name}: ${column(f, model)},`),
+    // The archive's own column: when the row was archived, null while it is not.
+    ...(r.archive ? [`    archivedAt: timestamp("archived_at", { withTimezone: true }),`] : []),
     `  },`,
   );
-  if (checks.length) out.push(`  (t) => [`, ...checks.map((c) => `    ${c},`), `  ],`);
+  if (checks.length || indexes.length) out.push(`  (t) => [`, ...[...checks, ...indexes].map((c) => `    ${c},`), `  ],`);
   out.push(`);`, ``, `export type ${r.name} = typeof ${table}.$inferSelect;`);
+  // A many-to-many link: a join table holding one row per pair, deleted with either side.
+  for (const { j, target } of joins)
+    out.push(
+      ``,
+      `/** The ${j.label} of a ${r.name}: one row per ${r.name} and ${target.name} linked. */`,
+      `export const ${j.table} = pgTable(`,
+      `  ${JSON.stringify(j.table)},`,
+      `  {`,
+      `    ${j.ownProp}: text(${JSON.stringify(j.ownColumn)}).notNull().references(() => ${table}.id, { onDelete: "cascade" }),`,
+      `    ${j.otherProp}: text(${JSON.stringify(j.otherColumn)}).notNull().references(() => ${tableConst(target.path)}.id, { onDelete: "cascade" }),`,
+      `  },`,
+      `  (t) => [primaryKey({ columns: [t.${j.ownProp}, t.${j.otherProp}] }), index(${JSON.stringify(`${j.table}_${j.otherColumn}_index`)}).on(t.${j.otherProp})],`,
+      `);`,
+    );
   return `${out.join("\n")}\n`;
 }
 
@@ -81,7 +121,8 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
 export function renderSchemaIndex(model: ApiModel): string {
   checkNames(model);
   const outbox = model.webhooks.length ? [`export * from "./webhook-outbox-schema.ts";`] : [];
-  return `${[HEADER, ...model.resources.map((r) => `export * from "./${kebab(r.name)}-schema.ts";`), ...outbox].join("\n")}\n`;
+  const sequences = model.resources.some((r) => numberRule(r)) ? [`export * from "./number-sequences-schema.ts";`] : [];
+  return `${[HEADER, ...model.resources.map((r) => `export * from "./${kebab(r.name)}-schema.ts";`), ...outbox, ...sequences].join("\n")}\n`;
 }
 
 /**
@@ -97,10 +138,12 @@ export function renderDbMessages(model: ApiModel): string {
     for (const f of [...r.allFields, ...r.serverFields]) {
       const col = snake(f.name);
       for (const l of kindOf(f).limits(f)) entry(`check:${sqlName}_${col}_${l.rule}`, l.message, f.name);
-      if (f.unique) entry(`unique:${sqlName}.${col}`, msg.unique(r, f), f.name);
+      if ((f.unique && !f.ignoreCase) || f.server === "number") entry(`unique:${sqlName}.${col}`, msg.unique(r, f), f.name);
       if (f.isRef) entry(`fk:${sqlName}.${col}`, msg.noParent(model.resources.find((p) => p.name === f.isRef!.resource)!), f.name);
     }
     for (const rule of compareRules(r)) entry(`check:${compareCheckName(sqlName, rule)}`, rule.message, rule.left.name);
+    // A unique index is named by Postgres in the error (`constraint`), so its message is found by that name.
+    for (const u of uniqueRules(r, sqlName)) entry(`unique:${u.name}`, u.message, u.fields[0]!.name);
   }
   return `${[HEADER, `import type { DbMessage } from "../server/http.ts";`, ``, `/** The app's messages for the constraints it declares (see registerDbMessages in src/server/http.ts). */`, `export const DB_MESSAGES: Record<string, DbMessage> = {`, ...entries, `};`].join("\n")}\n`;
 }

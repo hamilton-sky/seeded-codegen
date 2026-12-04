@@ -137,8 +137,10 @@ function runLogged(cmd, args, { cwd, env, logFile, timeoutMs }) {
   });
 }
 
+// The browser runs in UTC and en-US: the UI shows a date and time in the person's zone and an amount in their
+// locale, and a flow states what it expects to read (generated flows say `2031-04-10 09:30 UTC` and `€25.00`).
 const pythonEnv = (extra = {}) => {
-  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: "1", BROWSER_EXECUTABLE_PATH: BROWSER, ...extra };
+  const env = { ...process.env, PYTHONDONTWRITEBYTECODE: "1", BROWSER_EXECUTABLE_PATH: BROWSER, TZ: "UTC", LANG: "en_US.UTF-8", LANGUAGE: "en_US", ...extra };
   // Under an outer `node --test`, keep that runner's context out of the children.
   delete env.NODE_TEST_CONTEXT;
   return env;

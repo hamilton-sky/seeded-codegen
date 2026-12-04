@@ -54,7 +54,12 @@ export const ISSUES: readonly IssueDef[] = [
   { code: "ui_kit_unknown", re: /^ui\.kit must be one of/, see: "style", fix: "pick a kit from the style chapter" },
   { code: "ui_theme_unknown", re: /^ui\.theme must be one of/, see: "style", fix: "pick a theme from the style chapter" },
   { code: "ui_motion_unknown", re: /^ui\.motion must be one of/, see: "style", fix: "none, subtle or full" },
-  { code: "ui_layout_unknown", re: /^ui\.layout must be one of/, see: "style", fix: "auto or sidebar" },
+  { code: "ui_layout_unknown", re: /^ui\.layout must be one of/, see: "style", fix: "auto, sidebar or topbar" },
+  { code: "ui_home_unknown", re: /^ui\.home must be one of/, see: "layout", fix: "auto, list or dashboard" },
+  { code: "resource_ui_shape", re: /^\w+\.ui must be an object/, see: "layout", fix: "a resource's ui is { view?, detail?, childTabs? }" },
+  { code: "resource_ui_key_unknown", re: /^\w+\.ui\.\w+ is not a resource ui option/, see: "layout", fix: "use view, detail or childTabs" },
+  { code: "resource_ui_value", re: /^\w+\.ui\.(view|detail|childTabs) must be/, see: "layout", fix: "view is table or board, detail is page or sheet, childTabs is true or false" },
+  { code: "resource_ui_needs", re: /^\w+\.ui\.(view|detail|childTabs) is /, see: "layout", fix: "a board needs a stateMachine and a list, a sheet a get and a list, childTabs a nestedList child and a get" },
 
   // ---- checks (checks)
   { code: "checks_need_ui", re: /^checks: the spec has checks, which are written into the app's stepper site/, see: "checks", fix: "build with --ui <name>, or leave checks out" },
@@ -75,6 +80,18 @@ export const ISSUES: readonly IssueDef[] = [
   { code: "path_duplicate", re: /^Path ".*" is used twice\./, see: "resources", fix: "give each resource its own path" },
   { code: "create_missing", re: /: operations must include "create"\./, see: "resources", fix: `add "create" to operations` },
   { code: "list_options_without_list", re: /: filters, sort and paginate need the "list" operation\./, see: "resources", fix: `add "list" to operations, or drop filters, sort and paginate` },
+  // ---- the field kinds beyond text and numbers (field-types)
+  { code: "kind_option_misplaced", re: /: (currency only applies to a money field|\w+ only applies to a tags field|values apply to a string field, or to tags)/, see: "field-types", fix: "remove the key, or give the field the type it belongs to" },
+  { code: "kind_unique", re: /: a \w+ field cannot be unique;/, see: "limits", fix: "drop unique" },
+  { code: "kind_limit_not_applicable", re: /: (a phone number is 7 to 20 characters; \w+ does not apply|\w+ does not apply to a datetime|a web address is at most 2048 characters)/, see: "field-types", fix: "drop the limit; the kind fixes it" },
+  { code: "money_currency", re: /: a money field needs a currency, an ISO 4217 code/, see: "field-types", fix: "give the money field a currency such as EUR, USD or JPY" },
+  { code: "money_amount", re: /: (\w+ must be an amount with at most|default must be an amount with at most|default .* is (below|above) (min|max))/, see: "field-types", fix: "write amounts as text or numbers with at most the currency's decimals (EUR 2, JPY 0, KWD 3)" },
+  { code: "bounds_both", re: /: use either (min or exclusiveMin|max or exclusiveMax), not both\./, see: "limits", fix: "use one of the two" },
+  { code: "percent_value", re: /: (\w+ must be a number with at most 2 decimals|no percentage is between|default must be a number with at most 2 decimals|default .* is outside the limits)/, see: "field-types", fix: "a percent is 0 to 100 with at most 2 decimals unless min and max say otherwise" },
+  { code: "kind_default", re: /: (default must be text|default must be a web address|default must be a phone number|a datetime has no default|tags have no default)/, see: "field-types", fix: "give a valid default, or make the field optional" },
+  { code: "tags_limits", re: /: (\w+ must be a whole number from|\w+ \w+ is more than|values (must be 1 to|must be non-blank|lists a tag twice|must be an array of strings))/, see: "field-types", fix: "tags take 1 to 20 distinct values, minItems 0 or more, maxItems 1 to 20" },
+  { code: "filter_kind", re: /: filter ".*" is \w+; .* Leave it out of filters\./, see: "field-types", fix: "filter on a string, number, integer, boolean, date, email or percent field" },
+  { code: "sort_kind", re: /: sort field ".*" is \w+, which has no order to sort by\./, see: "field-types", fix: "sort on a field that has an order" },
   { code: "filter_unknown_field", re: /: filter ".*" is not a field\./, see: "resources", fix: "filter on a field the resource has (a ref field counts)" },
   { code: "sort_unknown_field", re: /: sort field ".*" is not a field\./, see: "resources", fix: "sort on a field the resource has" },
   { code: "paginate_limits", re: /: paginate\.defaultLimit is greater than maxLimit\./, see: "resources", fix: "defaultLimit may not exceed maxLimit" },
@@ -82,6 +99,16 @@ export const ISSUES: readonly IssueDef[] = [
   { code: "counter_not_integer", re: /: counter ".*" needs an integer field;/, see: "limits", fix: "make the counter's field an integer" },
   { code: "counter_duplicate", re: /: counter action ".*" is declared twice\./, see: "limits", fix: "rename one counter action" },
 
+  // ---- attachments and CSV (attachments, csv)
+  { code: "file_option_not_file", re: /: \w+ only applies to file and image fields\./, see: "attachments", fix: "make the field a file or image, or drop the key" },
+  { code: "file_key_not_allowed", re: /does not apply to a \w+ field; it holds the id of an upload\./, see: "attachments", fix: "drop the key: a file field has accept and maxBytes only" },
+  { code: "file_accept_shape", re: /: accept (must be a list|lists )|: accept\[\d+\]|: an image field takes only image types/, see: "attachments", fix: 'a list of content types like ["application/pdf", "image/*"]; an image takes image types only' },
+  { code: "file_max_bytes", re: /: maxBytes must be a whole number of bytes/, see: "attachments", fix: "a whole number from 1 to 104857600" },
+  { code: "file_not_filterable", re: /is a \w+ field; a file is not found by its id\.|cannot be sorted by the .* file field\.|a compare rule cannot use a file field\./, see: "attachments", fix: "leave file fields out of filters, sort and compare" },
+  { code: "files_path_reserved", re: /the path "files" is the app's upload route/, see: "attachments", fix: "choose another path for the resource" },
+  { code: "csv_shape", re: /: csv (has the key|turns nothing on|must be an object like)|: csv\.\w+ must be true or false/, see: "csv", fix: "csv is { export?, import?, exportRule?, importRule? } with export or import true" },
+  { code: "csv_needs_operation", re: /: csv\.(export needs the "list"|import needs the "create") operation/, see: "csv", fix: "add list (for export) or create (for import) to operations" },
+  { code: "csv_rule", re: /: csv\.(exportRule|importRule|\w+ (is for|needs))/, see: "csv", fix: "a rule is a list of roles, \"user\" or \"owner\"; it needs auth and export or import on" },
   // ---- fields (fields, limits)
   { code: "field_id_declared", re: /\.id is generated; remove it from fields\./, see: "fields", fix: "remove id from fields; every row has one" },
   { code: "field_duplicate", re: /^[A-Z]\w*\.\w+ is declared twice\./, see: "fields", fix: "declare each field once" },
@@ -131,7 +158,7 @@ export const ISSUES: readonly IssueDef[] = [
   { code: "where_condition_shape", re: /: where\.\S+ must be a value or an object with exactly one of/, see: "state-machines", fix: `a condition is a value or one of { not | in | lt | lte | gt | gte }` },
   { code: "where_condition_key", re: /: where\.\S+ has ".*"; a condition is one of/, see: "state-machines", fix: "use not, in, lt, lte, gt or gte" },
   { code: "where_in_size", re: /: where\.\S+\.in must be an array of 1 to 50 values\./, see: "state-machines", fix: "1 to 50 values" },
-  { code: "where_compare_type", re: /: where\.\S+\.\w+ compares, so .* must be a number, an integer or a date field\./, see: "state-machines", fix: "compare numbers or dates only" },
+  { code: "where_compare_type", re: /: where\.\S+\.\w+ compares, so .* must be a number, an integer, a percent, a money, a date or a datetime field\./, see: "state-machines", fix: "compare numbers or dates only" },
   { code: "where_value_type", re: /: where\.\S+ must be .*; got|: where\.\S+\.\w+(\[\d+\])? must be .*; got/, see: "state-machines", fix: "give a value of the field's type (one of its values for a fixed list)" },
 
   // ---- state machines (state-machines)
@@ -164,7 +191,9 @@ export const ISSUES: readonly IssueDef[] = [
 
   // ---- computed and aggregates (computed)
   { code: "computed_shape", re: /\.computed( must be an array of|\[\d+\] must be an object)/, see: "computed", fix: "computed is an array of { name, type, formula }" },
-  { code: "computed_type", re: /\.computed\[\d+\]\.type must be "number" or "integer"\./, see: "computed", fix: "number or integer" },
+  { code: "computed_type", re: /\.computed\[\d+\]\.type must be "number", "integer" or "money"\./, see: "computed", fix: "number, integer or money" },
+  { code: "computed_currency", re: /\.computed\[\d+\]\.currency (only applies to|".*" is not a currency)/, see: "computed", fix: "currency belongs to a money computed field and is an ISO 4217 code" },
+  { code: "formula_money", re: /\.computed\[\d+\]: (a money formula|the formula uses ".*", (an amount in |a \w+ field; a money formula))/, see: "computed", fix: "add and subtract amounts, multiply an amount by a whole number, never divide" },
   { code: "formula_not_string", re: /\.computed\[\d+\]\.formula must be a string such as/, see: "computed", fix: `formula is text such as "quantity * unitPrice"` },
   { code: "formula_unknown_field", re: /\.computed\[\d+\]: the formula uses ".*", which is not a field of /, see: "computed", fix: "use the resource's own number fields" },
   { code: "formula_non_numeric_field", re: /\.computed\[\d+\]: the formula uses ".*", a \w+ field; only number and integer/, see: "computed", fix: "use number or integer fields only" },
@@ -175,7 +204,7 @@ export const ISSUES: readonly IssueDef[] = [
   { code: "aggregate_op", re: /\.aggregates\[\d+\]\.op must be one of/, see: "computed", fix: "count, sum, min, max or avg" },
   { code: "aggregate_count_field", re: /\.aggregates\[\d+\]: count takes no field\./, see: "computed", fix: "drop field" },
   { code: "aggregate_field_unknown", re: /\.aggregates\[\d+\]\.field must name a number field of/, see: "computed", fix: "name a number field of the child" },
-  { code: "aggregate_field_not_numeric", re: /\.aggregates\[\d+\]\.field: .* is a \w+; \w+ needs a number or integer field\./, see: "computed", fix: "use a number or integer field" },
+  { code: "aggregate_field_not_numeric", re: /\.aggregates\[\d+\]\.field: .* is a \w+; \w+ needs a number, integer or money field\./, see: "computed", fix: "use a number, integer or money field" },
 
   // ---- auth and permissions (permissions)
   { code: "auth_shape", re: /^auth must be an object \{ roles, custom\? \}\./, see: "permissions", fix: "auth is { roles: [...] }" },
@@ -251,6 +280,17 @@ export const ISSUES: readonly IssueDef[] = [
   { code: "layout_edited", re: /is a generated file and was edited by hand\./, see: "patches", fix: "change the spec, move the code to a custom file, or list the path in .codegen-keep", exit: 5 },
   { code: "layout_missing", re: /is a generated file and is missing\./, see: "patches", fix: "generate again", exit: 5 },
   { code: "layout_stray", re: /is not generated, not a .* file and not in /, see: "patches", fix: "remove it, rename it to the custom pattern, or list it", exit: 5 },
+
+  // ---- rules between rows (business-rules)
+  { code: "rule_field_unknown", re: /(?:: "[^"]*" is not a field of \w+\. Fields:|must name a (?:number |text )?field of \w+(?: \(.*\))?; got |is set by the server, so .* cannot be about it|: "[^"]*" is listed twice\.)/, see: "business-rules", fix: "name fields of the resource that a client sends (not computed, read-only, state or owner fields), each once" },
+  { code: "unique_rule_invalid", re: /(?:\.unique has \d+ rules|must be an array of field lists or|must be an array of field names or an object \{ fields|one field is unique with "unique": true|ignoreCase: none of .* is a text field|ignoreCase must be true or false|where cannot use "today"|\.name must match|\.name: ".*" is used twice)/, see: "business-rules", fix: "unique is a list of rules: [\"a\", \"b\"] or { fields, where?, ignoreCase?, name?, message? }; one field alone is unique: true on the field; where cannot use today" },
+  { code: "no_overlap_invalid", re: /(?:\.noOverlap has \d+ rules|must be an object \{ start, end|so a client cannot choose the interval|so a row may have no interval|an interval is between two of them|start and end are both|must be the same kind of value|is the interval itself|a scope is a ref, a text or a value from a list)/, see: "business-rules", fix: "noOverlap is { start, end, per?, where?, message? }: start and end are two required fields of one kind (dates or numbers), per names the scope" },
+  { code: "number_rule_invalid", re: /(?:must be text like "CT-|\.pattern: |pattern is \d+ characters|the pattern has no year|resetYearly must be|must be a plain text field \(no format, no values\)|the server sets the number and keeps it unique)/, see: "business-rules", fix: "number is { field, pattern, resetYearly? }: a plain text field, a pattern like CT-{YYYY}-{NNNN} with one counter, a year when resetYearly" },
+  { code: "capacity_rule_invalid", re: /(?:\.capacity has \d+ rules|\.capacity must be an array|must be an object \{ per, max|use sum or each, not both|group by a ref, a text or a value from a list|needs a number or integer field|\.max must be 0 or more|\.max counts rows|\.max\.parent: |\.max must be a number, or|\.each: .* is set by the server)/, see: "business-rules", fix: "capacity is { per, max, sum? or each?, where?, message? }: max is a number or { parent: <number field of the parent> }, and then per is the ref to the parent" },
+  { code: "monotonic_rule_invalid", re: /(?:\.monotonic has \d+ rules|\.monotonic must be an array|must be an object \{ field, per|so a client cannot break the rule|must be a number, an integer, a date or a datetime field|which these rules do not read|leave by out for the order|\.by is the field itself|\.strict must be true or false)/, see: "business-rules", fix: "monotonic is { field, per?, by?, strict?, message? }: field and by are numbers, dates or datetimes a client sends" },
+  { code: "archive_invalid", re: /^[A-Z]\w*(\.archive must|: "archivedAt" is the archive's|: archive: true gives)/, see: "business-rules", fix: "archive is true or false; do not name a field archivedAt or a transition, action or counter archive or restore" },
+  { code: "ignore_case_invalid", re: /^[A-Z]\w*\.\w+: ignoreCase /, see: "business-rules", fix: "ignoreCase goes with unique: true on a text field" },
+  { code: "user_field_invalid", re: /^[A-Z]\w*\.\w+: (user |user: true|add ".*" to the resource's filters)/, see: "business-rules", fix: "user: true needs auth, a plain text field, and the field in the resource's filters" },
 ];
 
 /** The gate's steps, by the name `GATE FAILED (<step>)` carries, with the code each gets and its usual cause. */

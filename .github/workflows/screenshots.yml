@@ -1,11 +1,12 @@
 name: Screenshots
 
-# The long-text layout matrix: every UI kit x theme x light/dark x desktop/phone, built from
+# The long-text layout matrix: every UI kit x theme x layout x light/dark x desktop/phone, built from
 # src/fixtures/longtext.spec.json with deliberately long sample data, screenshotted and checked by the layout
 # probes (assets/layout-probes.js). See trial/matrix.mjs.
 #
-#   pull request   the CI subset: 3 kits x {default, one extreme theme} x light/dark x desktop/phone = 24 cells
-#   nightly        the full matrix, 60 cells
+#   pull request   the CI subset: 3 kits x {default, one extreme theme} x light/dark x desktop/phone = 24 cells; the
+#                  layout (sidebar, top bar) rotates over the cells so each kit is drawn in both
+#   nightly        the full matrix with both layouts, 120 cells
 #   dispatch       the full matrix (or the CI subset: pick it in the form)
 #   label          a pull request labelled `full-screenshots` runs the full matrix too
 #
@@ -62,7 +63,7 @@ jobs:
     name: Matrix (${{ (github.event_name == 'schedule' || github.event.inputs.subset == 'full' || contains(github.event.pull_request.labels.*.name, 'full-screenshots')) && 'full' || 'ci' }})
     needs: probe-fixtures
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 240
     env:
       SUBSET: ${{ (github.event_name == 'schedule' || github.event.inputs.subset == 'full' || contains(github.event.pull_request.labels.*.name, 'full-screenshots')) && 'full' || 'ci' }}
       STEPPER_PYTHON: ${{ github.workspace }}/.venv/bin/python
@@ -94,7 +95,8 @@ jobs:
         run: |
           if [ -f out/matrix/summary.md ]; then
             cat out/matrix/summary.md >> "$GITHUB_STEP_SUMMARY"
-            if [ -f out/matrix/feedback.md ]; then cat out/matrix/feedback.md >> "$GITHUB_STEP_SUMMARY"; fi
+            # Also into the log, which can be read without downloading the artifact.
+            if [ -f out/matrix/feedback.md ]; then cat out/matrix/feedback.md >> "$GITHUB_STEP_SUMMARY"; head -c 30000 out/matrix/feedback.md; fi
           fi
       - name: Upload screenshots and probes
         if: always()

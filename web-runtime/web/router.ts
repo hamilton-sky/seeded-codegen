@@ -60,3 +60,42 @@ export function pageParam(search: string): number {
   if (raw === null || !/^[1-9]\d{0,8}$/.test(raw)) return 1;
   return Number(raw);
 }
+
+// ── Query parameters of the layout views ─────────────────────────────────────
+
+/** The row a sheet shows over the list: `?open=<id>`, else null. */
+export function openParam(search: string): string | null {
+  const id = new URLSearchParams(search).get("open");
+  return id === null || id === "" ? null : id;
+}
+
+/** What the sheet shows: `?mode=edit` is the edit form, anything else the row. */
+export function modeParam(search: string): "view" | "edit" {
+  return new URLSearchParams(search).get("mode") === "edit" ? "edit" : "view";
+}
+
+/** The tab a detail page shows: `?tab=<id>` (a nested list's path, or `details`), else null. */
+export function tabParam(search: string): string | null {
+  const id = new URLSearchParams(search).get("tab");
+  return id === null || id === "" ? null : id;
+}
+
+/** `?view=board` or `?view=table`: how a resource with a state machine shows its list, else null (its default). */
+export function viewParam(search: string): "table" | "board" | null {
+  const view = new URLSearchParams(search).get("view");
+  return view === "board" || view === "table" ? view : null;
+}
+
+/**
+ * `pathname` with `search` changed: each key of `changes` is set, or removed when its value is null. The other
+ * parameters (the list's page, its view) stay. The URL of "the same page, with the sheet open".
+ */
+export function withParams(pathname: string, search: string, changes: Record<string, string | null>): string {
+  const params = new URLSearchParams(search);
+  for (const [key, value] of Object.entries(changes)) {
+    if (value === null) params.delete(key);
+    else params.set(key, value);
+  }
+  const text = params.toString();
+  return text === "" ? pathname : `${pathname}?${text}`;
+}

@@ -88,3 +88,19 @@ test("ui-pages.json carries both profiles, parents first, with the same resource
   assert.deepEqual(pages.longSamples.map((s) => s.resource), pages.samples.map((s) => s.resource));
   assert.deepEqual(pages.longSamples.map((s) => s.resource), ["projects", "tasks"]);
 });
+
+test("ui-pages.json lists the pages of the layouts only where the spec asks for them", () => {
+  const plain = uiPages(model).pages;
+  assert.ok(!plain.some((p) => ["home", "board", "sheet", "tab"].includes(p.page)), "a spec with no ui layout keys has the six ordinary pages");
+  const withLayouts = buildApiModel({
+    ...spec,
+    resources: spec.resources.map((r) => (r.name === "Project" ? { ...r, ui: { view: "board", detail: "sheet", childTabs: true } } : r)),
+  } as ApiSpec);
+  const pages = uiPages(withLayouts, "dashboard").pages;
+  assert.deepEqual(pages[0], { resource: "home", page: "home", url: "/ui/" });
+  assert.ok(pages.some((p) => p.resource === "projects" && p.page === "board" && p.url === "/ui/projects?view=board"));
+  assert.ok(pages.some((p) => p.resource === "projects" && p.page === "sheet" && p.url === "/ui/projects?open=:id"));
+  assert.ok(pages.some((p) => p.resource === "projects" && p.page === "tab" && p.url === "/ui/projects/:id?tab=tasks"));
+  assert.ok(!pages.some((p) => p.resource === "tasks" && ["board", "sheet", "tab"].includes(p.page)));
+  assert.equal(uiPages(withLayouts, "list").pages.some((p) => p.page === "home"), false);
+});

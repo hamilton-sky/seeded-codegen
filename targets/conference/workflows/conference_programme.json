@@ -1,0 +1,390 @@
+{
+  "name": "conference \u2014 a keynote and a talk in one hall, never at once, with speakers linked one at a time",
+  "description": "Written from targets/conference/requests.md only. The UI adds a hall and two speakers, and refuses a room for 5 and a duplicate email. Over HTTP Grace's keynote is planned with a +01:00 time that comes back in UTC; a clashing talk in the hall is refused and one right after it is not. Grace is added to that talk one at a time. The UI refuses Publish with no abstract, then publishes once one is written, and Grace's page counts two sessions. Over HTTP she is taken off again, the last speaker can't be, the UI lists the published keynote only, and the hall can't be removed.",
+  "steps": [
+    {
+      "action": "conference_create",
+      "description": "UI: add the main hall",
+      "extra": {
+        "resource": "rooms",
+        "values": {
+          "Name": "Main hall",
+          "Capacity": 800
+        },
+        "store_id_as": "hall_id"
+      }
+    },
+    {
+      "action": "conference_create",
+      "description": "UI: a room for 5 is refused",
+      "extra": {
+        "resource": "rooms",
+        "values": {
+          "Name": "Phone booth",
+          "Capacity": 5
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "conference_create",
+      "description": "UI: add Grace as a speaker",
+      "extra": {
+        "resource": "speakers",
+        "values": {
+          "Full name": "Grace Okafor",
+          "Email": "grace@talks.example",
+          "Website": "https://grace.example"
+        },
+        "store_id_as": "grace_id"
+      }
+    },
+    {
+      "action": "conference_create",
+      "description": "UI: add Linus as a speaker",
+      "extra": {
+        "resource": "speakers",
+        "values": {
+          "Full name": "Linus Berg",
+          "Email": "linus@talks.example"
+        },
+        "store_id_as": "linus_id"
+      }
+    },
+    {
+      "action": "conference_create",
+      "description": "UI: a second speaker with Grace's email is refused",
+      "extra": {
+        "resource": "speakers",
+        "values": {
+          "Full name": "G. Okafor",
+          "Email": "grace@talks.example"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: plan Grace's keynote in the main hall",
+      "extra": {
+        "method": "POST",
+        "path": "/sessions",
+        "json": {
+          "title": "Keynote: boring technology",
+          "roomId": "{{hall_id}}",
+          "speakerIds": [
+            "{{grace_id}}"
+          ],
+          "startsAt": "2031-10-14T09:00:00+01:00",
+          "endsAt": "2031-10-14T10:00:00+01:00",
+          "level": "intro",
+          "tracks": [
+            "web",
+            "design"
+          ]
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: planned",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: a draft",
+      "extra": {
+        "path": "status",
+        "equals": "draft"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: in UTC",
+      "extra": {
+        "path": "startsAt",
+        "contains": "T08:00:00"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: two tracks",
+      "extra": {
+        "path": "tracks",
+        "length": 2
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "keynote_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: another talk in the hall at 08:30 UTC clashes",
+      "extra": {
+        "method": "POST",
+        "path": "/sessions",
+        "json": {
+          "title": "Rust in anger",
+          "roomId": "{{hall_id}}",
+          "speakerIds": [
+            "{{linus_id}}"
+          ],
+          "startsAt": "2031-10-14T08:30:00Z",
+          "endsAt": "2031-10-14T09:15:00Z",
+          "level": "advanced",
+          "tracks": [
+            "web"
+          ]
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the hall is taken",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Linus speaks right after the keynote instead",
+      "extra": {
+        "method": "POST",
+        "path": "/sessions",
+        "json": {
+          "title": "Rust in anger",
+          "roomId": "{{hall_id}}",
+          "speakerIds": [
+            "{{linus_id}}"
+          ],
+          "startsAt": "2031-10-14T09:00:00Z",
+          "endsAt": "2031-10-14T09:45:00Z",
+          "level": "advanced",
+          "tracks": [
+            "web",
+            "security"
+          ]
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: planned",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "rust_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: add Grace to Linus's talk; it starts as her keynote ends",
+      "extra": {
+        "method": "PUT",
+        "path": "/sessions/{{rust_id}}/speakers/{{grace_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: added, back to back is fine",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: two speakers now",
+      "extra": {
+        "path": "speakerIds",
+        "length": 2
+      }
+    },
+    {
+      "action": "conference_open_detail",
+      "description": "UI: open the keynote",
+      "extra": {
+        "resource": "sessions",
+        "id": "{{keynote_id}}"
+      }
+    },
+    {
+      "action": "conference_assert_detail",
+      "description": "UI: a draft in the main hall",
+      "extra": {
+        "resource": "sessions",
+        "values": {
+          "Title": "Keynote: boring technology",
+          "Room": "Main hall",
+          "Level": "intro",
+          "Status": "draft"
+        }
+      }
+    },
+    {
+      "action": "conference_action",
+      "description": "UI: Publish is refused, there is no abstract yet",
+      "extra": {
+        "resource": "sessions",
+        "id": "{{keynote_id}}",
+        "action": "publish",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "conference_edit",
+      "description": "UI: write the abstract",
+      "extra": {
+        "resource": "sessions",
+        "id": "{{keynote_id}}",
+        "values": {
+          "Abstract": "Why the **boring** choice keeps winning.\n\nTen years of picking Postgres."
+        }
+      }
+    },
+    {
+      "action": "conference_action",
+      "description": "UI: now it publishes",
+      "extra": {
+        "resource": "sessions",
+        "id": "{{keynote_id}}",
+        "action": "publish",
+        "values": {
+          "Status": "published"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: read it back",
+      "extra": {
+        "method": "GET",
+        "path": "/sessions/{{keynote_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: published",
+      "extra": {
+        "path": "status",
+        "equals": "published"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the abstract is kept as written",
+      "extra": {
+        "path": "abstract",
+        "contains": "**boring**"
+      }
+    },
+    {
+      "action": "conference_open_detail",
+      "description": "UI: open Grace's page",
+      "extra": {
+        "resource": "speakers",
+        "id": "{{grace_id}}"
+      }
+    },
+    {
+      "action": "conference_assert_detail",
+      "description": "UI: she is in two sessions",
+      "extra": {
+        "resource": "speakers",
+        "values": {
+          "Full name": "Grace Okafor",
+          "Session count": 2
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: take Grace off Linus's talk",
+      "extra": {
+        "method": "DELETE",
+        "path": "/sessions/{{rust_id}}/speakers/{{grace_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: taken off",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Linus cannot be taken off, he would leave it with nobody",
+      "extra": {
+        "method": "DELETE",
+        "path": "/sessions/{{rust_id}}/speakers/{{linus_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "conference_open_list",
+      "description": "UI: list the published sessions",
+      "extra": {
+        "resource": "sessions",
+        "filters": {
+          "Status": "published"
+        }
+      }
+    },
+    {
+      "action": "conference_assert_row",
+      "description": "UI: the keynote is there",
+      "extra": {
+        "resource": "sessions",
+        "values": {
+          "Title": "Keynote: boring technology",
+          "Status": "published"
+        }
+      }
+    },
+    {
+      "action": "conference_assert_row",
+      "description": "UI: Linus's draft is not",
+      "extra": {
+        "resource": "sessions",
+        "values": {
+          "Title": "Rust in anger"
+        },
+        "present": false
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the hall cannot be removed, it has sessions",
+      "extra": {
+        "method": "DELETE",
+        "path": "/rooms/{{hall_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    }
+  ]
+}

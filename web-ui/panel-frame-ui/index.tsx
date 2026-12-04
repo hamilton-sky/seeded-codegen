@@ -29,6 +29,7 @@ import "./theme.css";
 import "./text.css";
 import "./kit.css";
 import type { UiKit } from "./contract.ts";
+import { Board, BoardCard, Breadcrumbs, Sheet, StatCard, StatGrid, Tabs, Toaster } from "./layout-parts.tsx";
 import { NavShell } from "./nav-shell.tsx";
 import { MOTION, THEME } from "./theme.ts";
 
@@ -75,7 +76,15 @@ const Badge: UiKit["Badge"] = ({ children, tone, ...props }) => (
 const Skeleton: UiKit["Skeleton"] = (props) => <PfSkeleton {...props} />;
 const EmptyState: UiKit["EmptyState"] = (props) => <PfEmptyState {...props} />;
 const Alert: UiKit["Alert"] = (props) => <PfAlert {...props} />;
-const FilterBar: UiKit["FilterBar"] = (props) => <PfFilterBar {...props} />;
+/** A search bar is wrapped in a search landmark: the kit's own bar is a labelled form. */
+const FilterBar: UiKit["FilterBar"] = ({ search, ...props }) =>
+  search ? (
+    <div role="search">
+      <PfFilterBar {...props} />
+    </div>
+  ) : (
+    <PfFilterBar {...props} />
+  );
 const Pagination: UiKit["Pagination"] = (props) => <PfPagination {...props} />;
 const Form: UiKit["Form"] = (props) => <PfForm {...props} />;
 
@@ -90,6 +99,11 @@ const TextField: UiKit["TextField"] = (props) => <PfTextField {...props} />;
 const TextArea: UiKit["TextArea"] = (props) => <PfTextArea {...props} />;
 const Checkbox: UiKit["Checkbox"] = (props) => <PfCheckbox {...props} />;
 const SelectField: UiKit["SelectField"] = (props) => <PfSelectField {...props} />;
+const MultiSelect: UiKit["MultiSelect"] = ({ value, onChange, size = 4, children, ...props }) => (
+  <PfSelectField {...props} multiple onChange={(e) => onChange(Array.from(e.target.selectedOptions, (o) => o.value))} size={size} value={value}>
+    {children}
+  </PfSelectField>
+);
 const DescriptionList: UiKit["DescriptionList"] = (props) => <PfDescriptionList {...props} />;
 
 /** The title in a span with a title: a record's name can be long, the heading is cut at three lines, and the full text is on hover. */
@@ -118,13 +132,25 @@ export const kit = {
   TextArea,
   Checkbox,
   SelectField,
+  MultiSelect,
   DescriptionList,
   ConfirmDialog,
+  Breadcrumbs,
+  Sheet,
+  Tabs,
+  Board,
+  BoardCard,
+  StatGrid,
+  StatCard,
+  Toaster,
 } satisfies UiKit;
 
 export {
   Alert,
   Badge,
+  Board,
+  BoardCard,
+  Breadcrumbs,
   Button,
   Checkbox,
   ConfirmDialog,
@@ -134,14 +160,20 @@ export {
   Form,
   InlineForm,
   ModeControl,
+  MultiSelect,
   PageHeader,
   PageTransition,
   Pagination,
   SelectField,
+  Sheet,
   Shell,
   Skeleton,
+  StatCard,
+  StatGrid,
   Table,
+  Tabs,
   TextArea,
   TextField,
+  Toaster,
   UiProvider,
 };

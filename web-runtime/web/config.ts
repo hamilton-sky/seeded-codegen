@@ -8,9 +8,9 @@ import type { PageStore } from "./store.ts";
 
 /**
  * How a field is edited: text (email: an email input; date: a date input), a TextArea, a number, a Checkbox, a select
- * of parents (ref), or a select of the field's own options (select).
- */
-export type FieldKind = "text" | "email" | "date" | "textarea" | "number" | "integer" | "boolean" | "ref" | "select";
+  * of parents (ref), a select of the field's own options (select), a file input that uploads at once (file, image), or a multiple select of another resource's rows (links).
+  */
+export type FieldKind = "text" | "email" | "date" | "textarea" | "number" | "integer" | "boolean" | "ref" | "select" | "datetime" | "money" | "url" | "tel" | "percent" | "tags" | "file" | "image" | "links";
 
 /** How a status value is badged; the same five in every kit. */
 export type Tone = "success" | "neutral" | "warning" | "danger" | "info";
@@ -21,13 +21,20 @@ export type FieldConfig = {
   kind: FieldKind;
   /** Must be given on create (no default, not optional). */
   required: boolean;
-  default?: string | number | boolean;
+  default?: string | number | boolean | string[];
   /** Shown read-only on the edit page and never sent there. */
   immutable?: boolean;
-  /** For a ref: the parent resource's path. */
+  /** For money: the ISO 4217 code and the number of decimals it has (JPY 0, EUR 2, KWD 3). */
+  currency?: string;
+  scale?: number;
+  /** A long text field (type `text`): unlike other textareas it is a column of the list, clamped to one line. */
+  long?: boolean;
+  /** For a ref: the parent resource's path; for links: the linked resource's path. */
   ref?: string;
   /** For a select: the values the field takes, each shown as itself. */
   options?: string[];
+  /** For a file or image: the types its input offers (a type like `image/png` or a family like `image/*`). */
+  accept?: string[];
   /** For a select: each value's badge tone in a table and on the detail page. */
   tones?: Record<string, Tone>;
   /**
@@ -35,6 +42,8 @@ export type FieldConfig = {
    * is not in the new form but may be changed on edit (an editable state, whose moves the server checks).
    */
   server?: "readOnly" | "editOnly";
+  /** Holds a signed-in user's id: its filter also offers "Mine" (`?<field>=me`). */
+  user?: true;
 };
 
 /**
@@ -50,13 +59,27 @@ export type Consequence = {
   count: { nested: true } | { field: string } | null;
 };
 
+/** How one filter matches, and for a range what its ends are. */
+export type FilterMode = { match: "exact" | "any" | "range" | "contains"; range?: "number" | "integer" | "date" | "datetime" | "instant" | "money" };
+
 export type CounterConfig = { action: string; label: string; input: string; inputLabel: string };
 
 /**
  * A custom action (src/server/<n>.custom.ts) or a state machine's transition: `POST /<path>/<id>/<name>`, a button on
  * the detail page. A transition names its state `field` and the states it moves `from`: its button is enabled only then.
  */
-export type ActionConfig = { name: string; label: string; field?: string; from?: string[] };
+export type ActionConfig = {
+  name: string;
+  label: string;
+  field?: string;
+  from?: string[];
+  to?: string;
+  /** The archive's own buttons: `false` (Archive) is enabled on a live row, `true` (Restore) on an archived one. */
+  archived?: boolean;
+};
+
+/** What a number aggregate of the row is, for the dashboard's totals. */
+export type AggregateConfig = { name: string; label: string; op: "count" | "sum" | "min" | "max" | "avg" };
 
 export type Row = { id: string } & Record<string, unknown>;
 export type Body = Record<string, unknown>;
@@ -74,16 +97,38 @@ export type ResourceConfig = {
   /** The method of the edit page, or null when there is none. */
   edit: "PUT" | "PATCH" | null;
   delete: boolean;
-  /** Field names usable as exact-match filters on the list. */
+  /** The CSV buttons of the list: export the rows shown, import a file; absent without `csv` in the spec. */
+  csv?: { export: boolean; import: boolean };
+  /** Field names usable as filters on the list; how each matches is in `filterModes` (exact when not there). */
   filters: string[];
+  /** How a filter matches: exact (`?f=v`), any (`?f=a&f=b`), range (`?fMin`, `?fMax`) or contains (`?fContains`). */
+  filterModes?: Record<string, FilterMode>;
+  /** The list has a search box (`?q=`). */
+  search?: boolean;
+  /** The fields the list can be sorted by (`?sort=f`, `?sort=-f`), in the order the Sort by select offers them. */
+  sortable?: string[];
   paginate: { defaultLimit: number; maxLimit: number } | null;
   counters: CounterConfig[];
+  /** Archive and restore: archived rows are left out of the list unless the Archived filter asks for them. */
+  archive?: true;
   /** The resource's custom actions; absent when it has none. */
   actions?: ActionConfig[];
   /** Child resources listed on this resource's detail page, and the child's field that refers here. */
   nested: { child: string; field: string }[];
   /** The child resources that refer to this one, for the delete dialog; absent when none does. */
   consequences?: Consequence[];
+  /** How the list is shown by default: a table, or a board with a column per state (needs `stateField`). */
+  view: "table" | "board";
+  /** How a row opens from the list: its own page, or a side sheet over the list (`?open=<id>`). */
+  detail: "page" | "sheet";
+  /** Nested lists as tabs on the detail page, not one long page. */
+  childTabs: boolean;
+  /** The state machine's field (its `options` are the states, in order), when the resource has one. */
+  stateField?: string;
+  /** The number aggregates the rows carry, for the dashboard. */
+  aggregates?: AggregateConfig[];
+  /** Whether the list's own order is creation order (no spec `sort`): the dashboard's "Latest" then means the last rows. */
+  newestLast: boolean;
   createSchema: ZodType;
   editSchema: ZodType | null;
   api: ResourceApi<Row, Body, Body>;
@@ -98,6 +143,22 @@ export type ResourceConfig = {
 export function displayOf(resource: ResourceConfig, row: Row): string {
   const parts = resource.display.map((name) => row[name]).filter((v): v is string => typeof v === "string" && v.trim() !== "");
   return parts.length ? parts.join(" · ") : `${resource.singular} ${row.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+}
+
+/** How many states a board has columns for, at the fewest and the most that `auto` offers a board for. */
+export const BOARD_STATES = { min: 3, max: 7 } as const;
+
+/** Whether the list can be shown as a board: a state machine and a list; by default only for 3 to 7 states, always when the spec asks for a board. */
+export function boardable(resource: ResourceConfig): boolean {
+  if (!resource.list || resource.stateField === undefined) return false;
+  if (resource.view === "board") return true;
+  const n = resource.fields.find((f) => f.name === resource.stateField)?.options?.length ?? 0;
+  return n >= BOARD_STATES.min && n <= BOARD_STATES.max;
+}
+
+/** The transitions of the state machine that leave `state` (each moves a row to another), for a card's move buttons. */
+export function movesFrom(resource: ResourceConfig, state: string): ActionConfig[] {
+  return (resource.actions ?? []).filter((a) => a.to !== undefined && a.field === resource.stateField && a.from?.includes(state) === true);
 }
 
 /** Where the navigation and "back to the list" go: the list page, or the new page for a resource without one. */

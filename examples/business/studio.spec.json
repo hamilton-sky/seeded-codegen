@@ -1,0 +1,86 @@
+{
+  "resources": [
+    {
+      "name": "Room", "path": "rooms",
+      "fields": [
+        { "name": "name", "type": "string", "unique": true, "ignoreCase": true },
+        { "name": "seats", "type": "integer", "min": 1, "default": 4 }
+      ],
+      "refs": [],
+      "operations": ["create", "list", "get", "update"],
+      "filters": [],
+      "counters": [],
+      "archive": true
+    },
+    {
+      "name": "Booking", "path": "bookings",
+      "fields": [
+        { "name": "guest", "type": "string" },
+        { "name": "startsOn", "type": "string", "format": "date" },
+        { "name": "endsOn", "type": "string", "format": "date" },
+        { "name": "status", "type": "string", "values": ["booked", "cancelled"], "default": "booked" },
+        { "name": "code", "type": "string" }
+      ],
+      "refs": [ { "resource": "Room", "field": "roomId", "onDelete": "restrict" } ],
+      "operations": ["create", "list", "get", "update", "delete"],
+      "filters": ["roomId", "status"],
+      "counters": [],
+      "compare": [ { "left": "endsOn", "op": "gt", "right": "startsOn" } ],
+      "number": { "field": "code", "pattern": "BK-{YYYY}-{NNNN}", "resetYearly": true },
+      "noOverlap": { "start": "startsOn", "end": "endsOn", "per": ["roomId"], "where": { "status": "booked" } },
+      "unique": [ { "fields": ["guest", "startsOn"], "where": { "status": "booked" }, "ignoreCase": true } ]
+    },
+    {
+      "name": "Shift", "path": "shifts",
+      "fields": [
+        { "name": "title", "type": "string" },
+        { "name": "slots", "type": "integer", "min": 1, "default": 5 },
+        { "name": "maxHours", "type": "integer", "min": 1, "default": 40 }
+      ],
+      "refs": [],
+      "operations": ["create", "list", "get", "update"],
+      "filters": [],
+      "counters": []
+    },
+    {
+      "name": "Signup", "path": "signups",
+      "fields": [
+        { "name": "volunteer", "type": "string" },
+        { "name": "hours", "type": "integer", "min": 1, "default": 1 }
+      ],
+      "refs": [ { "resource": "Shift", "field": "shiftId", "onDelete": "cascade", "nestedList": true } ],
+      "operations": ["create", "list", "get", "update", "delete"],
+      "filters": ["shiftId"],
+      "counters": [],
+      "capacity": [
+        { "per": "shiftId", "max": { "parent": "slots" }, "message": "This shift is full ({max} places)" },
+        { "per": "shiftId", "sum": "hours", "max": { "parent": "maxHours" }, "message": "This shift is limited to {max} hours in total" }
+      ]
+    },
+    {
+      "name": "Vehicle", "path": "vehicles",
+      "fields": [
+        { "name": "plate", "type": "string", "unique": true, "ignoreCase": true },
+        { "name": "tank", "type": "number", "min": 1, "default": 50 }
+      ],
+      "refs": [],
+      "operations": ["create", "list", "get", "update"],
+      "filters": [],
+      "counters": []
+    },
+    {
+      "name": "Reading", "path": "readings",
+      "fields": [
+        { "name": "readOn", "type": "string", "format": "date" },
+        { "name": "odometer", "type": "integer", "min": 0, "default": 0 },
+        { "name": "litres", "type": "number", "min": 0, "default": 10 }
+      ],
+      "refs": [ { "resource": "Vehicle", "field": "vehicleId", "onDelete": "cascade", "nestedList": true } ],
+      "operations": ["create", "list", "get", "update", "delete"],
+      "filters": ["vehicleId"],
+      "counters": [],
+      "monotonic": [ { "field": "odometer", "per": ["vehicleId"], "by": "readOn", "message": "The odometer cannot go below {previous}" } ],
+      "capacity": [ { "per": "vehicleId", "each": "litres", "max": { "parent": "tank" }, "message": "More than the tank holds ({max})" } ]
+    }
+  ]
+}

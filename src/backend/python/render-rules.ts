@@ -1,6 +1,7 @@
 // What the Python router and the generated pytest tests share about a resource's business rules (spec.ts:
 // stateMachine, whileParent, aggregates): Python literals, f-strings, a Where as SQLAlchemy conditions. The
 // TypeScript counterpart is src/backend/render-rules.ts. Code strings only; nothing here runs in the app.
+import { storedLiteral } from "../../model/formats";
 import type { ModelResource } from "../../model/api-model";
 import { conditionParts, whereEntries } from "../../http/business";
 import type { Where } from "../../http/spec";
@@ -32,6 +33,8 @@ export function fstr(parts: (string | { expr: string })[]): string {
 
 /** The Python expression of today's date as the TypeScript app reads it: UTC, YYYY-MM-DD. */
 export const TODAY = "datetime.datetime.now(datetime.UTC).date().isoformat()";
+/** The Python expression of the current instant as the TypeScript app reads it: UTC, to the millisecond, with a Z. */
+export const NOW = `datetime.datetime.now(datetime.UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")`;
 
 /**
  * A Where on resource `r` as SQLAlchemy conditions over `col(name)` (each its own argument to `.where(...)`), in
@@ -42,12 +45,18 @@ export function pyWhere(where: Where | undefined, r: ModelResource, col: (name: 
   for (const [name, cond] of whereEntries(where)) {
     const c = col(name);
     const { key, value } = conditionParts(cond);
+    const f = columnOf(r, name);
+    const lit = (x: unknown): unknown => (f ? storedLiteral(f.type, f.currency, x) : x);
     const v = (x: unknown): string => {
-      if (x === "today" && columnOf(r, name)?.format === "date") {
+      if (x === "today" && f?.format === "date") {
         uses.today = true;
         return TODAY;
       }
-      return pyValue(x);
+      if (x === "now" && f?.type === "datetime") {
+        uses.today = true;
+        return NOW;
+      }
+      return pyValue(lit(x));
     };
     switch (key) {
       case "eq":
@@ -57,7 +66,7 @@ export function pyWhere(where: Where | undefined, r: ModelResource, col: (name: 
         out.push(`${c} != ${v(value)}`);
         break;
       case "in":
-        out.push(`${c}.in_([${(value as unknown[]).map(pyValue).join(", ")}])`);
+        out.push(`${c}.in_([${(value as unknown[]).map((x) => pyValue(lit(x))).join(", ")}])`);
         break;
       default:
         out.push(`${c} ${{ lt: "<", lte: "<=", gt: ">", gte: ">=" }[key]} ${v(value)}`);

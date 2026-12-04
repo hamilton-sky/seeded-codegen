@@ -1,0 +1,205 @@
+{
+  "resources": [
+    {
+      "name": "Event",
+      "path": "events",
+      "title": "title",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "maxLength": 80
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "optional": true
+        },
+        {
+          "name": "startsAt",
+          "type": "datetime"
+        },
+        {
+          "name": "endsAt",
+          "type": "datetime"
+        },
+        {
+          "name": "ticketPrice",
+          "type": "money",
+          "currency": "EUR",
+          "min": 0
+        },
+        {
+          "name": "discount",
+          "type": "percent",
+          "default": 0
+        },
+        {
+          "name": "website",
+          "type": "url",
+          "optional": true
+        },
+        {
+          "name": "contactPhone",
+          "type": "phone",
+          "optional": true
+        },
+        {
+          "name": "labels",
+          "type": "tags",
+          "optional": true
+        },
+        {
+          "name": "audience",
+          "type": "tags",
+          "values": [
+            "members",
+            "guests",
+            "press"
+          ],
+          "minItems": 1,
+          "maxItems": 3
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "replace",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "discount",
+        "contactPhone",
+        {
+          "field": "startsAt",
+          "match": "range"
+        },
+        {
+          "field": "ticketPrice",
+          "match": "range"
+        }
+      ],
+      "sort": {
+        "field": "startsAt"
+      },
+      "paginate": {
+        "defaultLimit": 20,
+        "maxLimit": 100
+      },
+      "counters": [],
+      "compare": [
+        {
+          "left": "endsAt",
+          "op": "gt",
+          "right": "startsAt"
+        }
+      ],
+      "aggregates": [
+        {
+          "name": "reservationCount",
+          "op": "count",
+          "children": "Reservation"
+        },
+        {
+          "name": "takings",
+          "op": "sum",
+          "children": "Reservation",
+          "field": "amount"
+        },
+        {
+          "name": "smallest",
+          "op": "min",
+          "children": "Reservation",
+          "field": "amount"
+        },
+        {
+          "name": "largest",
+          "op": "max",
+          "children": "Reservation",
+          "field": "amount"
+        },
+        {
+          "name": "average",
+          "op": "avg",
+          "children": "Reservation",
+          "field": "amount"
+        },
+        {
+          "name": "paidCount",
+          "op": "count",
+          "children": "Reservation",
+          "where": {
+            "paidAt": {
+              "lte": "now"
+            }
+          }
+        }
+      ],
+      "computed": [
+        {
+          "name": "couplePrice",
+          "type": "money",
+          "currency": "EUR",
+          "formula": "ticketPrice * 2"
+        }
+      ]
+    },
+    {
+      "name": "Reservation",
+      "path": "reservations",
+      "title": "guest",
+      "fields": [
+        {
+          "name": "guest",
+          "type": "string",
+          "maxLength": 60
+        },
+        {
+          "name": "amount",
+          "type": "money",
+          "currency": "EUR",
+          "min": 0
+        },
+        {
+          "name": "seats",
+          "type": "integer",
+          "min": 1,
+          "max": 10,
+          "default": 1
+        },
+        {
+          "name": "paidAt",
+          "type": "datetime",
+          "optional": true
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Event",
+          "field": "eventId",
+          "onDelete": "cascade",
+          "nestedList": true
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "delete"
+      ],
+      "filters": [],
+      "counters": [],
+      "computed": [
+        {
+          "name": "total",
+          "type": "money",
+          "currency": "EUR",
+          "formula": "amount * seats"
+        }
+      ]
+    }
+  ]
+}

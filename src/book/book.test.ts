@@ -26,7 +26,7 @@ const repo = join(__dirname, "..", "..");
 /** The chapters the book must have (the contents table covers each). */
 const REQUIRED = [
   "start-here", "resources", "fields", "field-types", "limits", "relations", "state-machines", "computed", "permissions", "jobs-webhooks",
-  "hooks", "style", "layout", "copy", "checks", "recipes", "mistakes", "errors", "backends", "patches", "glossary",
+  "hooks", "style", "layout", "copy", "checks", "recipes", "mistakes", "errors", "backends", "patches", "glossary", "business-rules",
 ];
 
 /** Every ```spec, ```spec-bad expect=<code> and ```patch fence of a markdown text, in order. */

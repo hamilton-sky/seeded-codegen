@@ -4,7 +4,8 @@
 // rule to a spec that fires it and a spec that does not. Rules marked "request" read the request text when it is given
 // and say nothing without it.
 import type { ApiSpec, Field, Resource, Transition } from "../http/spec";
-import { HOUSE_SPEC_JSON_SCHEMA } from "../http/spec";
+import { filterMatch, filterName, HOUSE_SPEC_JSON_SCHEMA } from "../http/spec";
+import { BOARD_MAX_STATES, BOARD_MIN_STATES, TOPBAR_MAX_LINKS, resolveUi, uiOptions } from "../http/ui-options";
 import type { ApiModel } from "../model/api-model";
 import { TITLE_NAMES } from "../model/api-model";
 import { displayField, LONG_TEXT_NAMES } from "../web/render-pages";
@@ -324,6 +325,48 @@ export const LINTS: readonly LintDef[] = [
     },
   },
   {
+    code: "money_as_number",
+    severity: "info",
+    see: "field-types",
+    about: "A number named like an amount of money (price, cost, fee, salary, balance): a float loses cents and has no currency.",
+    fixes: 'type: "money" with a currency; amounts are sent and answered as text ("12.50").',
+    check(c) {
+      const def = LINT_BY_CODE.money_as_number!;
+      return eachField(c.spec).flatMap(({ r, f, path }) => {
+        if (f.type !== "number" || f.readOnly || !/^(price|cost|amount|fee|salary|balance|budget|fare|wage)$/.test(lastWord(f.name))) return [];
+        return [issue(def, path, `${r.name}.${f.name} reads as money but is a number: a float loses cents.`, `type: "money", currency: "EUR" on ${f.name}`)];
+      });
+    },
+  },
+  {
+    code: "datetime_as_string",
+    severity: "info",
+    see: "field-types",
+    about: "A string named like a moment (startsAt, createdAt, scheduledFor, ...At): it takes any text and has no zone.",
+    fixes: 'type: "datetime": a moment kept in UTC, typed in the person\'s own zone.',
+    check(c) {
+      const def = LINT_BY_CODE.datetime_as_string!;
+      return eachField(c.spec).flatMap(({ r, f, path }) => {
+        if (f.type !== "string" || f.format || f.values || !/[a-z]At$|^at$/.test(f.name)) return [];
+        return [issue(def, path, `${r.name}.${f.name} looks like a moment but takes any text.`, `type: "datetime" on ${f.name}`)];
+      });
+    },
+  },
+  {
+    code: "url_as_string",
+    severity: "info",
+    see: "field-types",
+    about: "A string named url, website or link (or ...Url): it takes any text and is not a link in the UI.",
+    fixes: 'type: "url" (http or https, a link in lists and on the page).',
+    check(c) {
+      const def = LINT_BY_CODE.url_as_string!;
+      return eachField(c.spec).flatMap(({ r, f, path }) => {
+        if (f.type !== "string" || f.format || f.values || !/^(url|website|link|homepage)$|Url$|Link$|Website$/.test(f.name)) return [];
+        return [issue(def, path, `${r.name}.${f.name} looks like a web address but takes any text.`, `type: "url" on ${f.name}`)];
+      });
+    },
+  },
+  {
     code: "status_field_without_machine",
     severity: "warning",
     see: "state-machines",
@@ -423,11 +466,43 @@ export const LINTS: readonly LintDef[] = [
       const def = LINT_BY_CODE.filter_free_text!;
       const IDENT = /(code|sku|reference|ref|number|slug|isbn|key|tag|category|kind|type|status|state|country|currency|region|department|team|genre|language)$/i;
       return c.spec.resources.flatMap((r, ri) =>
-        r.filters.flatMap((q, qi) => {
+        r.filters.flatMap((entry, qi) => {
+          const q = filterName(entry);
           const f = r.fields.find((x) => x.name === q);
-          if (!f || f.type !== "string" || f.values || f.format || IDENT.test(f.name)) return [];
-          return [issue(def, `resources[${ri}].filters[${qi}]`, `${r.name}: filter "${q}" matches the whole value exactly.`, `filter on a field with values, a ref, a boolean or a date; drop "${q}" from filters`)];
+          if (filterMatch(entry) !== "exact" || !f || f.type !== "string" || f.values || f.format || IDENT.test(f.name)) return [];
+          return [issue(def, `resources[${ri}].filters[${qi}]`, `${r.name}: filter "${q}" matches the whole value exactly.`, `filter on a field with values, a ref, a boolean or a date; for free text use { "field": "${q}", "match": "contains" } or search, and drop "${q}" from the exact filters`)];
         }),
+      );
+    },
+  },
+  {
+    code: "filter_exact_ordered",
+    severity: "warning",
+    see: "filters",
+    about: "An exact filter on a number or a date: nobody types the one price or day that matches, they want between two.",
+    fixes: 'Use { "field": "...", "match": "range" } for ?fMin and ?fMax.',
+    check(c) {
+      const def = LINT_BY_CODE.filter_exact_ordered!;
+      return c.spec.resources.flatMap((r, ri) =>
+        r.filters.flatMap((entry, qi) => {
+          const q = filterName(entry);
+          const f = r.fields.find((x) => x.name === q);
+          if (filterMatch(entry) !== "exact" || !f || !(f.type === "number" || f.type === "integer" || f.format === "date")) return [];
+          return [issue(def, `resources[${ri}].filters[${qi}]`, `${r.name}: filter "${q}" matches one exact ${f.format === "date" ? "date" : "number"}.`, `use { "field": "${q}", "match": "range" } so a caller can ask for from and to`)];
+        }),
+      );
+    },
+  },
+  {
+    code: "link_not_filtered",
+    severity: "warning",
+    see: "relations",
+    about: "A many-to-many link whose ids cannot be filtered by: the list has no way to ask for the rows of one tag.",
+    fixes: "List the link's field in filters.",
+    check(c) {
+      const def = LINT_BY_CODE.link_not_filtered!;
+      return c.spec.resources.flatMap((r, ri) =>
+        r.operations.includes("list") ? (r.links ?? []).flatMap((l, li) => (r.filters.some((e) => filterName(e) === l.field) ? [] : [issue(def, `resources[${ri}].links[${li}]`, `${r.name}: the ${l.field} of its links cannot be filtered by.`, `add "${l.field}" to ${r.name}.filters, so the list can show the rows of one ${l.resource}`)])) : [],
       );
     },
   },
@@ -548,6 +623,84 @@ export const LINTS: readonly LintDef[] = [
         const ri = c.spec.resources.findIndex((r) => r.name === m.name);
         const n = [...m.allFields, ...m.serverFields].filter((f) => !(f.type === "string" && LONG_TEXT_NAMES.includes(f.name))).length + m.aggs.length;
         return n > 10 ? [issue(def, `resources[${ri}]`, `${m.name}: ${n} columns will scroll sideways on a phone.`, `move prose fields to notes or description (no column), or split ${m.name}`)] : [];
+      });
+    },
+  },
+  {
+    code: "board_state_count",
+    severity: "info",
+    see: "layout",
+    about: "A resource asked to be a board has fewer than 3 or more than 7 states: two columns are a toggle, and more than seven scroll sideways.",
+    fixes: "Keep ui.view \"table\" (the default) for such a machine, or make the machine 3 to 7 states.",
+    check(c) {
+      const def = LINT_BY_CODE.board_state_count!;
+      return c.spec.resources.flatMap((r, ri) => {
+        const n = r.stateMachine ? (c.model.resources.find((m) => m.name === r.name)?.sm?.states.length ?? 0) : 0;
+        if (r.ui?.view !== "board" || (n >= BOARD_MIN_STATES && n <= BOARD_MAX_STATES)) return [];
+        return [issue(def, `resources[${ri}].ui.view`, `${r.name} has ${n} states: a board of ${n} columns ${n < BOARD_MIN_STATES ? "is a toggle, not a board" : "scrolls sideways even on a desktop"}.`, `leave ${r.name}.ui.view out (a table), or change its states to ${BOARD_MIN_STATES} to ${BOARD_MAX_STATES}`)];
+      });
+    },
+  },
+  {
+    code: "topbar_many_links",
+    severity: "info",
+    see: "layout",
+    about: "The top bar layout with more than four resources that have a list: the links wrap onto a second row.",
+    fixes: "Use ui.layout \"sidebar\", or leave it \"auto\".",
+    check(c) {
+      const def = LINT_BY_CODE.topbar_many_links!;
+      const listed = c.spec.resources.filter((r) => r.operations.includes("list")).length;
+      return c.spec.ui?.layout === "topbar" && listed > TOPBAR_MAX_LINKS ? [issue(def, "ui.layout", `The top bar has ${listed} links (${TOPBAR_MAX_LINKS} fit on one row).`, `"ui": { "layout": "auto" }`)] : [];
+    },
+  },
+  {
+    code: "request_layout_ignored",
+    severity: "warning",
+    see: "layout",
+    request: true,
+    about: "The request asks for a board, an overview or a top menu and the spec's ui does not give it.",
+    fixes: "Set resource.ui.view \"board\", ui.home \"dashboard\" or ui.layout \"topbar\" as the layout chapter says.",
+    check(c) {
+      const def = LINT_BY_CODE.request_layout_ignored!;
+      if (!c.request) return [];
+      const resolved = resolveUi(uiOptions(c.spec.ui), c.model);
+      const out: Issue[] = [];
+      if (/\b(kanban|board|columns? (for|per|by) (each )?(status|state))\b/i.test(c.request) && !c.spec.resources.some((r) => r.ui?.view === "board")) {
+        out.push(issue(def, "resources", `The request asks for a board; no resource has ui.view "board".`, `on the resource with the state machine: "ui": { "view": "board" }`));
+      }
+      if (/\b(dashboard|overview|at a glance|home page with (counts|totals))\b/i.test(c.request) && resolved.home !== "dashboard") {
+        out.push(issue(def, "ui.home", `The request asks for an overview; the home page is the first list.`, `"ui": { "home": "dashboard" }`));
+      }
+      if (/\b(top bar|topbar|menu (across|along|at) the top|navigation (across|along|at) the top)\b/i.test(c.request) && resolved.layout !== "topbar") {
+        out.push(issue(def, "ui.layout", `The request asks for a menu across the top; the layout is the side panel.`, `"ui": { "layout": "topbar" }`));
+      }
+      return out;
+    },
+  },
+  {
+    code: "rule_in_words_not_in_spec",
+    severity: "info",
+    see: "business-rules",
+    request: true,
+    about: "The request describes a rule between rows (a double booking, a name that is taken, a reference number, archive and restore, \"my\" rows, a limit from the parent, a reading that may not go down) and the spec has no key for it.",
+    fixes: "Use unique, noOverlap, number, archive, user, capacity or monotonic (book business-rules).",
+    check(c) {
+      const def = LINT_BY_CODE.rule_in_words_not_in_spec!;
+      if (!c.request) return [];
+      const rs = c.spec.resources as unknown as Record<string, unknown>[];
+      const any = (key: string): boolean => rs.some((r) => r[key] !== undefined);
+      const phrases: { re: RegExp; key: string; has: boolean }[] = [
+        { re: /\b(double[- ]?book\w*|overlap\w*|clash\w*|at the same time|same (room|slot|time) twice)\b/i, key: "noOverlap", has: any("noOverlap") },
+        { re: /\b(already exists|no duplicates?|not twice|only one \w+ per|one \w+ per|same name twice|different (spelling|case)|regardless of case|ignoring case)\b/i, key: "unique", has: any("unique") || rs.some((r) => (r.fields as Record<string, unknown>[]).some((f) => f.unique === true)) },
+        { re: /\b(reference number|record number|ticket number|case number|numbered like|looks like [A-Z]{2,4}-)\b/i, key: "number", has: any("number") },
+        { re: /\b(archive[ds]?|restore[ds]?|soft[- ]delete|don'?t (really )?delete|never delete)\b/i, key: "archive", has: any("archive") },
+        { re: /\b(assigned to me|my (tickets|tasks|items|cases|bookings|requests)|mine|assignee)\b/i, key: "user", has: rs.some((r) => (r.fields as Record<string, unknown>[]).some((f) => f.user === true)) },
+        { re: /\b(fully booked|is full|seats left|places left|at most \d+ per|no more than the (capacity|seats|places)|hours in total|budget of)\b/i, key: "capacity", has: any("capacity") },
+        { re: /\b(odometer|meter reading|may not go (down|below)|never (go )?(down|decrease)|cumulative|can'?t be lower than the (last|previous))\b/i, key: "monotonic", has: any("monotonic") },
+      ];
+      return phrases.flatMap((p) => {
+        const m = p.re.exec(c.request!);
+        return m && !p.has ? [issue(def, "", `"${m[0]}" is a rule between rows; the spec has no ${p.key} for it.`, `use ${p.key} (book business-rules)`)] : [];
       });
     },
   },

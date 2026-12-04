@@ -35,7 +35,10 @@ function fieldLimitErrors(r: Resource, f: Field): string[] {
   const at = `${r.name}.${f.name}`;
   const raw = f as unknown as Record<string, unknown>;
   const errors: string[] = [];
-  const numeric = f.type === "number" || f.type === "integer";
+  const numeric = f.type === "number" || f.type === "integer" || f.type === "percent" || f.type === "money";
+  // Phase 2's kinds check their own bounds (validate-kinds.ts).
+  const ownBounds = f.type === "percent" || f.type === "money";
+  const text = f.type === "string" || f.type === "text" || f.type === "url";
 
   if (raw.label !== undefined) {
     if (typeof raw.label !== "string" || !raw.label.trim() || raw.label.length > 60 || raw.label.includes("\n"))
@@ -47,9 +50,9 @@ function fieldLimitErrors(r: Resource, f: Field): string[] {
     if (!numeric) errors.push(`${at}: ${key} only applies to number or integer fields.`);
     else if (!isNumber(raw[key])) errors.push(`${at}: ${key} must be a number; got ${JSON.stringify(raw[key])}.`);
   }
-  if (numeric && raw.min !== undefined && raw.exclusiveMin !== undefined) errors.push(`${at}: use either min or exclusiveMin, not both.`);
-  if (numeric && raw.max !== undefined && raw.exclusiveMax !== undefined) errors.push(`${at}: use either max or exclusiveMax, not both.`);
-  if (numeric && !errors.length) {
+  if (numeric && !ownBounds && raw.min !== undefined && raw.exclusiveMin !== undefined) errors.push(`${at}: use either min or exclusiveMin, not both.`);
+  if (numeric && !ownBounds && raw.max !== undefined && raw.exclusiveMax !== undefined) errors.push(`${at}: use either max or exclusiveMax, not both.`);
+  if (numeric && !ownBounds && !errors.length) {
     // The lowest and highest value that is allowed: is there one?
     const lo = isNumber(f.min) ? { v: f.min, inc: true } : isNumber(f.exclusiveMin) ? { v: f.exclusiveMin, inc: false } : undefined;
     const hi = isNumber(f.max) ? { v: f.max, inc: true } : isNumber(f.exclusiveMax) ? { v: f.exclusiveMax, inc: false } : undefined;
@@ -65,8 +68,8 @@ function fieldLimitErrors(r: Resource, f: Field): string[] {
   for (const key of ["minLength", "maxLength"]) {
     const value = raw[key];
     if (value === undefined) continue;
-    if (f.type !== "string") {
-      errors.push(`${at}: ${key} only applies to string fields.`);
+    if (!text) {
+      if (f.type !== "phone" && f.type !== "datetime") errors.push(`${at}: ${key} only applies to string fields (and to text and url fields).`);
       continue;
     }
     if (raw.values !== undefined) errors.push(`${at}: ${key} does not apply to a field with values; the values fix the length.`);
@@ -79,14 +82,15 @@ function fieldLimitErrors(r: Resource, f: Field): string[] {
   if (f.unique && Number.isInteger(f.maxLength) && f.maxLength! > UNIQUE_MAX)
     errors.push(`${at}: a unique field is indexed, so maxLength can be at most ${UNIQUE_MAX}; got ${f.maxLength}.`);
   if (f.unique && Number.isInteger(f.minLength) && f.minLength! > UNIQUE_MAX) errors.push(`${at}: a unique field holds at most ${UNIQUE_MAX} characters; minLength ${f.minLength} cannot be met.`);
-  if (!errors.length && f.type === "string") errors.push(...defaultErrors(at, f));
+  if (!errors.length && text) errors.push(...defaultErrors(at, f));
   return errors;
 }
 
 /** The kind of value a compare side holds: `number`, `date` or `text`; undefined when it cannot be compared. */
-function sideKind(f: Field | undefined): "number" | "date" | "text" | undefined {
+function sideKind(f: Field | undefined): "number" | "date" | "datetime" | "text" | undefined {
   if (!f || (f as unknown as { values?: unknown }).values !== undefined) return undefined;
-  if (f.type === "number" || f.type === "integer") return "number";
+  if (f.type === "number" || f.type === "integer" || f.type === "percent") return "number";
+  if (f.type === "datetime") return "datetime";
   if (f.type === "string") return f.format === "date" ? "date" : f.format === "email" || f.format === undefined ? "text" : undefined;
   return undefined;
 }
@@ -125,7 +129,7 @@ function compareErrors(r: Resource, serverSet: Set<string>): string[] {
       const lk = sideKind(l);
       const rk = sideKind(rt);
       if (lk === undefined || rk === undefined || lk !== rk) {
-        errors.push(`${at}: ${l.name} (${lk ?? "not comparable"}) and ${rt.name} (${rk ?? "not comparable"}) must both be numbers or both be dates.`);
+        errors.push(`${at}: ${l.name} (${lk ?? "not comparable"}) and ${rt.name} (${rk ?? "not comparable"}) must both be numbers or both be dates, or both be datetimes.`);
       } else if (lk === "text" && rule.op !== "ne") {
         errors.push(`${at}: texts can only be compared with op "ne"; use numbers or dates for ${String(rule.op)}.`);
       }

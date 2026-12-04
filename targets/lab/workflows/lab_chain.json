@@ -1,0 +1,388 @@
+{
+  "name": "lab \u2014 a water sample numbered, kept cold, logged, analysed, reported and archived",
+  "description": "Written from targets/lab/requests.md only. Over HTTP a sample is registered with our number and a +01:00 time answered in UTC; one at 8 degrees is refused. The UI shows it received, refuses 8 degrees on an edit and moves it to a colder fridge. Over HTTP two log entries are written and one from before collection is refused. The UI refuses Report before analysis and Dispose during it, starts and reports it, and counts two log entries, which the API lists oldest first. Once archived it takes no log entry, drops out of the UI's list, and is still found by its id.",
+  "steps": [
+    {
+      "action": "http_request",
+      "description": "API: a council water sample comes in",
+      "extra": {
+        "method": "POST",
+        "path": "/samples",
+        "json": {
+          "kind": "water",
+          "collectedAt": "2026-11-30T15:05:00+01:00",
+          "location": "Fridge 3, shelf B",
+          "temperature": 4,
+          "notes": "River Tagus, site 7."
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: registered",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it is received",
+      "extra": {
+        "path": "status",
+        "equals": "received"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it has our number",
+      "extra": {
+        "path": "number",
+        "contains": "S-"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: collected at 14:05 UTC",
+      "extra": {
+        "path": "collectedAt",
+        "contains": "T14:05:00"
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "sample_id"
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its number",
+      "extra": {
+        "path": "number",
+        "store_as": "sample_no"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a sample stored at 8 degrees is refused",
+      "extra": {
+        "method": "POST",
+        "path": "/samples",
+        "json": {
+          "kind": "blood",
+          "collectedAt": "2026-11-30T09:00:00Z",
+          "location": "Bench",
+          "temperature": 8
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: too warm",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "lab_open_detail",
+      "description": "UI: open the sample",
+      "extra": {
+        "resource": "samples",
+        "id": "{{sample_id}}"
+      }
+    },
+    {
+      "action": "lab_assert_detail",
+      "description": "UI: received, in fridge 3, not handled yet",
+      "extra": {
+        "resource": "samples",
+        "values": {
+          "Number": "{{sample_no}}",
+          "Kind": "water",
+          "Location": "Fridge 3, shelf B",
+          "Status": "received",
+          "Handling count": 0
+        }
+      }
+    },
+    {
+      "action": "lab_edit",
+      "description": "UI: a storage temperature of 8 is refused",
+      "extra": {
+        "resource": "samples",
+        "id": "{{sample_id}}",
+        "values": {
+          "Temperature": 8
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "lab_edit",
+      "description": "UI: move it to the 2-degree fridge",
+      "extra": {
+        "resource": "samples",
+        "id": "{{sample_id}}",
+        "values": {
+          "Location": "Fridge 1, shelf A",
+          "Temperature": 2
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: log the receipt",
+      "extra": {
+        "method": "POST",
+        "path": "/handlings",
+        "json": {
+          "sampleId": "{{sample_id}}",
+          "handledBy": "Dr Ines Okafor",
+          "handledAt": "2026-11-30T16:00:00Z",
+          "step": "received"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: logged",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: log the move",
+      "extra": {
+        "method": "POST",
+        "path": "/handlings",
+        "json": {
+          "sampleId": "{{sample_id}}",
+          "handledBy": "Dr Ines Okafor",
+          "handledAt": "2026-12-01T08:15:00Z",
+          "step": "moved",
+          "note": "Fridge 3 to fridge 1"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: logged",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: answered in UTC",
+      "extra": {
+        "path": "handledAt",
+        "contains": "T08:15:00"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a log entry from before collection is refused",
+      "extra": {
+        "method": "POST",
+        "path": "/handlings",
+        "json": {
+          "sampleId": "{{sample_id}}",
+          "handledBy": "Dr Ines Okafor",
+          "handledAt": "2026-11-30T13:00:00Z",
+          "step": "received"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "lab_action",
+      "description": "UI: Report is refused before analysis",
+      "extra": {
+        "resource": "samples",
+        "id": "{{sample_id}}",
+        "action": "report",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "lab_action",
+      "description": "UI: start the analysis",
+      "extra": {
+        "resource": "samples",
+        "id": "{{sample_id}}",
+        "action": "start",
+        "values": {
+          "Status": "in-analysis"
+        }
+      }
+    },
+    {
+      "action": "lab_action",
+      "description": "UI: Dispose is refused while it is in analysis",
+      "extra": {
+        "resource": "samples",
+        "id": "{{sample_id}}",
+        "action": "dispose",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "lab_action",
+      "description": "UI: report it",
+      "extra": {
+        "resource": "samples",
+        "id": "{{sample_id}}",
+        "action": "report",
+        "values": {
+          "Status": "reported"
+        }
+      }
+    },
+    {
+      "action": "lab_assert_detail",
+      "description": "UI: two log entries",
+      "extra": {
+        "resource": "samples",
+        "values": {
+          "Handling count": 2,
+          "Location": "Fridge 1, shelf A"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: its log, oldest first",
+      "extra": {
+        "method": "GET",
+        "path": "/samples/{{sample_id}}/handlings"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: found",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: two entries",
+      "extra": {
+        "path": "",
+        "length": 2
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the receipt first",
+      "extra": {
+        "path": "0.step",
+        "equals": "received"
+      }
+    },
+    {
+      "action": "lab_open_list",
+      "description": "UI: list the reported samples",
+      "extra": {
+        "resource": "samples",
+        "filters": {
+          "Status": "reported"
+        }
+      }
+    },
+    {
+      "action": "lab_assert_row",
+      "description": "UI: the river sample is there",
+      "extra": {
+        "resource": "samples",
+        "values": {
+          "Number": "{{sample_no}}",
+          "Status": "reported"
+        }
+      }
+    },
+    {
+      "action": "lab_action",
+      "description": "UI: archive it",
+      "extra": {
+        "resource": "samples",
+        "id": "{{sample_id}}",
+        "action": "archive"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: an archived sample takes no log entries",
+      "extra": {
+        "method": "POST",
+        "path": "/handlings",
+        "json": {
+          "sampleId": "{{sample_id}}",
+          "handledBy": "Dr Ines Okafor",
+          "handledAt": "2026-12-01T09:00:00Z",
+          "step": "moved"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "lab_open_list",
+      "description": "UI: list the reported samples again",
+      "extra": {
+        "resource": "samples",
+        "filters": {
+          "Status": "reported"
+        }
+      }
+    },
+    {
+      "action": "lab_assert_row",
+      "description": "UI: the archived sample is gone from the list",
+      "extra": {
+        "resource": "samples",
+        "values": {
+          "Number": "{{sample_no}}"
+        },
+        "present": false
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: it is still there by its id",
+      "extra": {
+        "method": "GET",
+        "path": "/samples/{{sample_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: found",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: archived",
+      "extra": {
+        "path": "archivedAt",
+        "exists": true
+      }
+    }
+  ]
+}

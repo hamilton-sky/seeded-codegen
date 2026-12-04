@@ -21,6 +21,27 @@ export const CELL_CAP = Object.freeze({
   seeded: Object.freeze({ haiku: SEEDED_MAX_CALLS * CALL_CAP.seeded.haiku, opus: SEEDED_MAX_CALLS * CALL_CAP.seeded.opus }),
 });
 
+/**
+ * The most a seeded run may spend in all (the run ledger, spec.md WP2.2): RUN_CAP_USD, else 3 x the model's call cap.
+ * A call is not started when what is spent plus its own cap would pass this. Throws a TypeError for a bad RUN_CAP_USD.
+ */
+export function runCapUsd(model, env = process.env) {
+  const raw = env.RUN_CAP_USD;
+  if (raw === undefined || raw === "") return 3 * CALL_CAP.seeded[model];
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) throw new TypeError(`RUN_CAP_USD must be a positive number of US dollars, got ${JSON.stringify(raw)}`);
+  return n;
+}
+
+/**
+ * One user turn for `--input-format stream-json`: the text, then each PNG as a base64 image block, as one JSON line.
+ * Checked against claude 2.1.336 (the finish-gate spike): the CLI forwards the image block to the API as it is.
+ */
+export function streamUserMessage(text, pngBase64List = []) {
+  const content = [{ type: "text", text }, ...pngBase64List.map((data) => ({ type: "image", source: { type: "base64", media_type: "image/png", data } }))];
+  return `${JSON.stringify({ type: "user", message: { role: "user", content } })}\n`;
+}
+
 /** The CLI to run: PHASE4_CLAUDE, else `claude` on PATH. */
 export const claudeCommand = (env = process.env) => env.PHASE4_CLAUDE || "claude";
 
@@ -36,12 +57,13 @@ export function lastLines(text, n = 20) {
 }
 
 /**
- * Runs `cmd args` in its own process group with `cwd` and exactly `env`, stdin closed. After `timeoutMs` the
+ * Runs `cmd args` in its own process group with `cwd` and exactly `env`, stdin closed (or, with `input`, that text and then
+ * closed: the CLI's `--input-format stream-json`). After `timeoutMs` the
  * whole group gets SIGTERM, then SIGKILL 2 s later. Never throws: a command that cannot start comes back with
  * `spawnError`. Resolves with { exitCode, signal, stdout, stdoutCut, stderr, seconds, timedOut, spawnError }:
  * stdout is its tail when it passed its limit, and then stdoutCut is true.
  */
-export function spawnGroup(cmd, args, { cwd, env, timeoutMs }) {
+export function spawnGroup(cmd, args, { cwd, env, timeoutMs, input }) {
   return new Promise((resolve) => {
     const t0 = Date.now();
     let stdout = "";
@@ -58,10 +80,14 @@ export function spawnGroup(cmd, args, { cwd, env, timeoutMs }) {
       resolve({ exitCode, signal, stdout, stdoutCut, stderr, seconds: (Date.now() - t0) / 1000, timedOut, spawnError });
     };
     try {
-      child = spawn(cmd, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
+      child = spawn(cmd, args, { cwd, env, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"], detached: true });
     } catch (e) {
       finish(null, null, e instanceof Error ? e.message : String(e));
       return;
+    }
+    if (input !== undefined) {
+      child.stdin.on("error", () => {}); // a CLI that exits before reading its input is judged by its exit, not by EPIPE
+      child.stdin.end(input);
     }
     const killGroup = (sig) => {
       try { process.kill(-child.pid, sig); } catch (e) { if (e.code !== "ESRCH") stderr += `\nphase4: kill ${sig} failed: ${e.message}\n`; }
@@ -123,10 +149,10 @@ export function tokensOf(json) {
  * sessionId, structuredOutput, result (all from the JSON, null when there is none), json (the parsed object or
  * null), seconds, timedOut, exitCode, signal, spawnError, stdout, stdoutCut, stderr and stderrTail (its last 20 lines).
  */
-export async function runClaude({ args, cwd, env, timeoutMs, cap, wrapper = [], claude = claudeCommand() }) {
+export async function runClaude({ args, cwd, env, timeoutMs, cap, wrapper = [], claude = claudeCommand(), input }) {
   if (typeof cap !== "number" || !(cap >= 0)) throw new TypeError(`runClaude: cap must be a number, got ${cap}`);
   const argv = [...wrapper, claude, ...args];
-  const r = await spawnGroup(argv[0], argv.slice(1), { cwd, env, timeoutMs });
+  const r = await spawnGroup(argv[0], argv.slice(1), { cwd, env, timeoutMs, input });
   const json = parseCliJson(r.stdout);
   const cost = json && !r.stdoutCut ? num(json.total_cost_usd) : null;
   return {

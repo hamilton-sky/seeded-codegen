@@ -17,7 +17,7 @@ const EXAMPLES: [string, string][] = [
   ["blog", "blog"],
 ];
 
-const ACTIONS = ["open_list", "create", "edit", "open_detail", "assert_detail", "delete", "counter", "assert_row", "action"];
+const ACTIONS = ["open_list", "create", "edit", "open_detail", "assert_detail", "delete", "counter", "assert_row", "action", "open_home", "open_board", "move_card", "open_tab", "search", "filter_range"];
 
 function load(name: string): ApiModel {
   const spec = JSON.parse(readFileSync(join(examples, `${name}.spec.json`), "utf8")) as ApiSpec;
@@ -100,8 +100,8 @@ for (const [example, name] of EXAMPLES) {
     assert.ok(all.length > 0, "the POMs declare Locators");
     for (const call of all) {
       assert.match(call, /\b(label|role)=/, `label or role first: ${call}`);
-      assert.match(call, /css="[^"]*\[data-testid='[^']+'\][^"]*"/, `a data-testid css: ${call}`);
-      assert.match(call, /description="[^"]{12,}"/, `a specific description: ${call}`);
+      assert.match(call, /css=f?"[^"]*\[data-testid='[^']+'\][^"]*"/, `a data-testid css: ${call}`);
+      assert.match(call, /description=f?"[^"]{12,}"/, `a specific description: ${call}`);
     }
     const text = pomFiles.map(([, t]) => t).join("\n");
     for (const r of model.resources) {
@@ -410,7 +410,8 @@ test("resource_actions.py: every action declares params, exactly the extra keys 
   // The reads are found through the helpers too: _resource, _values, _row_id and _expect_error read extra.
   const create = actions.find((a) => a.name === "CreateAction")!;
   assert.deepEqual([...create.reads].sort(), ["expect_error", "resource", "store_id_as", "values"]);
-  for (const a of actions) {
+  // The dashboard belongs to the app, not to one resource: its extra maps resource paths to numbers.
+  for (const a of actions.filter((x) => x.name !== "OpenHomeAction")) {
     const resource = a.params!.find((p) => p.name === "resource");
     assert.equal(resource?.type, "text", `${a.name} declares resource as text`);
   }
@@ -524,4 +525,42 @@ test("field options: the smoke workflow creates the row with ordered dates and t
   const counted = renderWeb(optionsModel([...EVENT_FIELDS.filter((f) => f.name !== "name"), { name: "seats", type: "integer" }]), "fieldopts");
   const steps = (JSON.parse(file(counted, "stepper-site/stepper/sites/fieldopts/workflows/fieldopts_smoke.json")) as { steps: Record<string, unknown>[] }).steps;
   assert.deepEqual(steps.filter((s) => s.action === "fieldopts_edit").map((s) => (s.extra as Record<string, unknown>).values), [{ seats: 2 }]);
+});
+
+test("whileParent: the smoke workflow moves the parent into an allowed state on its page before it creates the child", () => {
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "src", "fixtures", "longtext.spec.json"), "utf8")) as ApiSpec;
+  const files = renderWeb(buildApiModel(spec), "longtext");
+  const workflow = JSON.parse(file(files, "stepper-site/stepper/sites/longtext/workflows/longtext_smoke.json")) as { steps: { action: string; extra: Record<string, unknown> }[] };
+  const move = workflow.steps.findIndex((s) => s.action === "longtext_action");
+  const child = workflow.steps.findIndex((s) => s.action === "longtext_create" && s.extra.resource === "tasks");
+  assert.ok(move >= 0, "a move step exists");
+  assert.ok(move < child, "the move comes before the child's create");
+  assert.equal(workflow.steps[move]!.extra.resource, "projects");
+  assert.deepEqual(Object.values(workflow.steps[move]!.extra.values as object), ["awaiting-external-review-by-underwriting"]);
+});
+
+// ---------- The layouts (board, sheet, tabs, overview): what the stepper site gets only where the spec has them ----------
+
+test("a spec with a board, a sheet, tabs and a dashboard gets their POMs and smoke steps; one without gets none", () => {
+  const spec = JSON.parse(readFileSync(join(__dirname, "..", "..", "targets", "board-demo", "spec.json"), "utf8")) as ApiSpec;
+  assert.deepEqual(validateHouseSpec(spec), []);
+  const files = renderWeb(buildApiModel(spec), "boarddemo", [], spec.ui);
+  const ticket = file(files, "stepper-site/poms/boarddemo/pages/ticket_page.py");
+  assert.match(ticket, /class TicketBoardPage\(BoardPage\):/);
+  assert.match(ticket, /board_page=TicketBoardPage,/);
+  assert.match(ticket, /states=\("new", "triaged", "in-progress", "resolved", \),/);
+  assert.match(ticket, /sheet=True,/);
+  assert.match(file(files, "stepper-site/poms/boarddemo/pages/team_page.py"), /tabs=\("tickets", \),/);
+  const smoke = JSON.parse(file(files, "stepper-site/stepper/sites/boarddemo/workflows/boarddemo_smoke.json")) as { steps: Record<string, unknown>[] };
+  const names = smoke.steps.map((s) => String(s.action));
+  for (const action of ["boarddemo_open_board", "boarddemo_open_tab", "boarddemo_open_home"]) assert.ok(names.includes(action), `the smoke workflow has ${action}`);
+  const board = smoke.steps.find((s) => s.action === "boarddemo_open_board")!;
+  assert.equal((board.extra as Record<string, unknown>).resource, "tickets");
+  const home = file(files, "stepper-site/stepper/sites/boarddemo/pages/resource_actions.py");
+  assert.match(home, /^HOME = "dashboard"$/m);
+  // A spec with none of it has the actions registered (one file for every app) but no step that uses them.
+  const plain = renderWeb(load("todos"), "todo");
+  const plainSmoke = JSON.parse(file(plain, "stepper-site/stepper/sites/todo/workflows/todo_smoke.json")) as { steps: Record<string, unknown>[] };
+  for (const s of plainSmoke.steps) assert.ok(!/_(open_board|open_tab|move_card|open_home)$/.test(String(s.action)), String(s.action));
+  assert.doesNotMatch(file(plain, "stepper-site/poms/todo/pages/todo_page.py"), /BoardPage/);
 });

@@ -34,7 +34,8 @@ type Named = Pick<ModelField, "name" | "label" | "isRef">;
 export function required(f: Named & Pick<ModelField, "values" | "type">): string {
   const noun = lower(fieldLabel(f));
   if (f.type === "boolean") return `Choose yes or no for ${noun}`;
-  const verb = f.isRef || f.values ? "Choose" : "Enter";
+  if (f.type === "tags") return `Add at least one tag to ${noun}`;
+  const verb = f.isRef || f.values || f.type === "file" || f.type === "image" ? "Choose" : "Enter";
   return `${verb} ${article(noun)} ${noun}`;
 }
 
@@ -48,6 +49,12 @@ export function wrongType(f: Named & Pick<ModelField, "type">): string {
       return `${L} must be a whole number`;
     case "boolean":
       return `${L} must be true or false`;
+    case "percent":
+      return `${L} must be a number`;
+    case "money":
+      return `${L} must be an amount written as text, like "12.50"`;
+    case "tags":
+      return `${L} must be a list of tags`;
     default:
       return `${L} must be text`;
   }
@@ -56,6 +63,20 @@ export function wrongType(f: Named & Pick<ModelField, "type">): string {
 export const nul = (f: Named): string => `${fieldLabel(f)} can't contain a null character`;
 export const email = (f: Named): string => `${fieldLabel(f)} must be an email address, like name@example.com`;
 export const date = (f: Named): string => `${fieldLabel(f)} must be a real date, written like 2030-01-31`;
+export const datetime = (f: Named): string => `${fieldLabel(f)} must be a real date and time, written like 2031-04-10T09:30:00Z`;
+export const datetimeZone = (f: Named): string => `${fieldLabel(f)} needs a time zone, like 2031-04-10T09:30:00Z`;
+export const url = (f: Named): string => `${fieldLabel(f)} must be a web address starting with http:// or https://`;
+export const phone = (f: Named): string => `${fieldLabel(f)} must be a phone number, like +44 20 7946 0000`;
+/** An amount with more decimals than its currency has, or not an amount at all. */
+export const moneyDecimals = (f: Named, scale: number): string => (scale === 0 ? `${fieldLabel(f)} must be a whole amount` : `${fieldLabel(f)} can have at most ${count(scale, "decimal")}`);
+export const money = (f: Named, scale: number): string => `${fieldLabel(f)} must be an amount like ${scale === 0 ? "12" : `12.${"5".padEnd(scale, "0")}`}`;
+export const moneyTooBig = (f: Named): string => `${fieldLabel(f)} is too large`;
+export const percentDecimals = (f: Named): string => `${fieldLabel(f)} can have at most 2 decimals`;
+/** Tags: the message with `{tag}` where the offending tag goes (the apps fill it in). */
+export const tagNotOne = (f: Named, values: string[]): string => `${fieldLabel(f)}: "{tag}" is not one of ${values.join(", ")}`;
+export const tagLength = (f: Named): string => `${fieldLabel(f)}: each tag must be 1 to 40 characters`;
+export const minItems = (f: Named, n: number): string => `${fieldLabel(f)} needs at least ${count(n, "tag")}`;
+export const maxItems = (f: Named, n: number): string => `${fieldLabel(f)} can have at most ${count(n, "tag")}`;
 export const oneOf = (f: Named, values: string[]): string => `${fieldLabel(f)} must be one of: ${values.join(", ")}`;
 export const minLength = (f: Named, n: number): string => `${fieldLabel(f)} needs at least ${count(n, "character")}`;
 export const maxLength = (f: Named, n: number): string => `${fieldLabel(f)} can be at most ${count(n, "character")}`;
@@ -90,7 +111,7 @@ const PHRASES: Record<string, { date: string; number: string }> = {
 /** The message of a field-vs-field rule: the spec's own `message`, else `<Left> must be <phrase> <right>`. */
 export function compareMessage(left: Named & Pick<ModelField, "format" | "type">, op: string, right: Named, message?: string): string {
   if (message) return message;
-  const phrase = PHRASES[op]![left.format === "date" ? "date" : "number"];
+  const phrase = PHRASES[op]![left.format === "date" || left.type === "datetime" ? "date" : "number"];
   return `${fieldLabel(left)} must be ${phrase} ${lower(fieldLabel(right))}`;
 }
 

@@ -47,7 +47,7 @@ export function genNow(): string {
     ["Themes", THEME_IDS.map((t, i) => (i === 0 ? `${t} (the default)` : t)).join(", ")],
     ["Motion", MOTION_LEVELS.map((m) => (m === "subtle" ? "subtle (default)" : m)).join(", ")],
     ...(layouts ? [["Layouts", layouts.join(", ")]] : []),
-    ["Field types", "string, number, integer, boolean (+ format email/date, values)"],
+    ["Field types", "string, text, number, integer, boolean, datetime, money, url, phone, percent, tags (+ format email/date, values)"],
     ["Spec keys", `${schemaKeyRows().length} · lint rules ${activeLints().length} · error codes ${ISSUE_CODES.length} · recipes ${recipes().size}`],
   ];
   return table(["What", "Now"], rows);
@@ -119,6 +119,12 @@ const CONTROL_WORDS: Record<string, string> = {
   number: "number input",
   integer: "number input (whole numbers)",
   boolean: "checkbox",
+  datetime: "date and time picker (datetime-local, in the person's zone, the zone shown)",
+  money: "amount input (the currency's decimals), shown with Intl currency formatting",
+  url: "URL input (a link in lists and on the page)",
+  tel: "phone input (a tel: link)",
+  percent: "number input (shown as 12.5%)",
+  tags: "comma-separated input (chips in lists and on the page)",
 };
 
 /** The `field-types` chapter. */
@@ -138,13 +144,22 @@ export function genFieldTypes(): string {
     [code(`{ "type": "number" }`), "money, measures, rates", code(messages.wrongType(L_NUMBER)), control({ name: "price", type: "number", required: true })],
     [code(`{ "type": "integer" }`), "counts, seats, whole units (32-bit)", `${code(messages.wrongType(L_INTEGER))}; always inside -2,147,483,648 to 2,147,483,647`, control({ name: "seats", type: "integer", required: true })],
     [code(`{ "type": "boolean" }`), "yes or no", code(messages.wrongType(L_BOOLEAN)), control({ name: "done", type: "boolean", required: true })],
+    [code(`{ "type": "datetime" }`), "a moment: always UTC in the API and the database (RFC 3339 with a zone, stored as UTC to the millisecond)", `${code(messages.datetime(L))}; ${code(messages.datetimeZone(L))}`, control({ name: "startsAt", type: "datetime", required: true })],
+    [code(`{ "type": "text" }`), "long text: notes, a description (up to 10,000 characters, a 1-line clamp in lists)", `${code(messages.wrongType({ ...L, type: "text" as const }))}; ${code(messages.maxLength(L, 10000))}`, control({ name: "notes", type: "text", required: true })],
+    [code(`{ "type": "money", "currency": "EUR" }`), "an exact amount: a decimal text at the currency's decimals (EUR 2, JPY 0, KWD 3), kept as whole minor units; never a float", `${code(messages.wrongType({ ...L, type: "money" as const }))}; ${code(messages.moneyDecimals(L, 2))}`, control({ name: "price", type: "money", required: true })],
+    [code(`{ "type": "url" }`), "a web address (http or https)", code(messages.url(L)), control({ name: "website", type: "url", required: true })],
+    [code(`{ "type": "phone" }`), "a phone number (7 to 20 characters)", code(messages.phone(L)), control({ name: "phone", type: "phone", required: true })],
+    [code(`{ "type": "percent" }`), "a number from 0 to 100 with at most 2 decimals", `${code(messages.wrongType({ ...L, type: "percent" as const }))}; ${code(messages.percentDecimals(L))}`, control({ name: "discount", type: "percent", required: true })],
+    [code(`{ "type": "tags" }`), "a list of short words (1 to 40 characters each, at most 20, lower case, once each); with \`values\` a list of choices", `${code(messages.wrongType({ ...L, type: "tags" as const }))}; ${code(messages.maxItems(L, 20))}`, control({ name: "labels", type: "tags", required: true })],
+    [code(`{ "type": "file", "accept": ["application/pdf"] }`), "a receipt, a scan, a contract (book attachments)", `${code("Choose a <label>")} when blank; ${code("<Label> must be a file that was uploaded first")}; the type and size checks`, "file input; a download link"],
+    [code(`{ "type": "image" }`), "a photo or a picture (book attachments)", `as a file, pictures only`, "file input; a thumbnail"],
   ];
   const long = LONG_TEXT_NAMES.map(code).join(", ");
   return `# Field types
 
 ## What it is
 
-A field has one of four types, and a string may carry a \`format\` or a list of \`values\`. The type decides the API check, the form control and the column. There are no other types: a time of day, a money type or a file upload is not in the spec; keep it as a \`number\`, a \`string\` or a hook (\`book hooks\`).
+A field has one type, and a string may carry a \`format\` or a list of \`values\`. The type decides the API check, the form control and the column. The types are \`string\`, \`number\`, \`integer\`, \`boolean\`, \`datetime\`, \`text\`, \`money\`, \`url\`, \`phone\`, \`percent\`, \`tags\`, and the \`file\` and \`image\` of \`attachments\` (the table below). A time of day without a date is not in the spec; keep it as a \`string\` or a hook (\`book hooks\`).
 
 ## When to use
 
@@ -154,10 +169,16 @@ A field has one of four types, and a string may carry a \`format\` or a list of 
 | an email address | \`string\` with \`format: "email"\` |
 | a day, a due date, a birthday | \`string\` with \`format: "date"\` |
 | "one of", "either", a status, a kind, a category with a fixed set | \`string\` with \`values\` |
-| an amount, a price, a weight, a rate | \`number\` (bound it: \`book limits\`) |
+| an amount, a weight, a rate | \`number\` (bound it: \`book limits\`) |
+| a price, a fee, a balance: money in a currency | \`money\` with a \`currency\` (never \`number\`: a float loses cents) |
+| when it starts, a deadline, a time stamp | \`datetime\` (a day alone is \`string\` with \`format: "date"\`) |
+| a website, a web link | \`url\` |
+| a phone number | \`phone\` |
+| a discount, a share, a rate out of 100 | \`percent\` |
+| labels, keywords, who it is for | \`tags\` (with \`values\` for a fixed set) |
 | how many, seats, units | \`integer\` |
 | yes or no, active, done | \`boolean\` |
-| a paragraph, notes, a description | \`string\` named exactly one of ${long} |
+| a paragraph, notes, a description | \`text\` (or a \`string\` named exactly one of ${long}) |
 
 ## The types (generated from the generator)
 
@@ -177,7 +198,11 @@ Long text is decided by **name**, exactly: a string named one of ${long} gets a 
     { "name": "weightKg", "type": "number", "min": 1 },
     { "name": "pieces", "type": "integer", "min": 1 },
     { "name": "fragile", "type": "boolean", "default": false },
-    { "name": "notes", "type": "string", "optional": true } ],
+    { "name": "pickupAt", "type": "datetime", "optional": true },
+    { "name": "declaredValue", "type": "money", "currency": "EUR", "min": 0 },
+    { "name": "trackingUrl", "type": "url", "optional": true },
+    { "name": "labels", "type": "tags", "optional": true },
+    { "name": "notes", "type": "text", "optional": true } ],
   "refs": [], "operations": ["create", "list", "get", "update", "delete"],
   "filters": ["kind"], "counters": [] } ] }
 \`\`\`
@@ -187,6 +212,9 @@ Long text is decided by **name**, exactly: a string named one of ${long} gets a 
 - A date or an email left as plain \`string\` accepts any text. (lint ${code("date_without_format")}, ${code("email_without_format")})
 - \`format\` and \`values\` do not go together, and \`values\` is for strings only. (errors ${code("values_with_format")}, ${code("values_not_string_field")})
 - A number with no bound accepts negatives. (lint ${code("unbounded_number")})
+- Money is sent and answered as **text** (\`"12.50"\`), never a JSON number, and it has the currency's decimals (a third decimal in EUR is refused). Amounts are whole minor units underneath, so sums and the average (half to even) are exact. (errors ${code("money_currency")})
+- A \`datetime\` must carry a zone (\`Z\` or \`+02:00\`); the app answers it in UTC, \`2031-04-10T09:30:00.000Z\`, and the form shows it in the person's zone with the zone named.
+- Text, datetime, money and tags have no exact-match filter, and tags do not sort. (errors ${code("filter_kind")}, ${code("sort_kind")})
 - A prose field named \`comment\` or \`details\` renders as a one-line input. (lint ${code("long_text_by_meaning")})
 
 ## Related
@@ -263,13 +291,17 @@ const FAMILY: { see: string; title: string }[] = [
   { see: "limits", title: "Limits, defaults and counters" },
   { see: "relations", title: "Relations" },
   { see: "state-machines", title: "State machines and where conditions" },
+  { see: "business-rules", title: "Rules between rows" },
   { see: "computed", title: "Computed fields and aggregates" },
   { see: "permissions", title: "Auth and permissions" },
   { see: "jobs-webhooks", title: "Jobs and webhooks" },
+  { see: "attachments", title: "Attachments" },
+  { see: "csv", title: "CSV export and import" },
   { see: "hooks", title: "Hooks and actions" },
   { see: "copy", title: "Copy" },
   { see: "checks", title: "Checks" },
   { see: "style", title: "UI options" },
+  { see: "layout", title: "Layout and views" },
   { see: "backends", title: "Build" },
   { see: "patches", title: "Regeneration and layout" },
   { see: "errors", title: "Environment" },

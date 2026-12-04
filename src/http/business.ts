@@ -3,7 +3,9 @@
 // read and fix) and holds what the renderers share: the formula parser and the names of a resource's rule-bearing parts.
 // Tolerates any shape (a message, never a crash): build.ts runs it on whatever JSON the model wrote.
 import { exportName } from "../shared/naming";
+import { CURRENCIES, minorOf, normalizeDateTime, scaleOf } from "../model/formats";
 import type { ApiSpec, Condition, Resource, Where } from "./spec";
+import { ruleFeatures } from "./rule-features";
 
 const NAME = /^[a-z][a-z0-9-]*$/;
 const FIELD_NAME = /^[a-z][A-Za-z0-9]*$/;
@@ -156,7 +158,7 @@ export function formulaType(f: Formula, fieldType: (name: string) => string): Sq
     case "num":
       return literalType(f.value);
     case "field":
-      return fieldType(f.name) === "integer" ? "int4" : "float8";
+      return fieldType(f.name) === "integer" ? "int4" : fieldType(f.name) === "money" ? "int8" : "float8";
     case "neg": {
       const constant = literal(f);
       return constant === undefined ? formulaType(f.arg, fieldType) : literalType(constant);
@@ -215,9 +217,63 @@ export function formulaFails(f: Formula, values: Record<string, number | null>, 
   }
 }
 
+/**
+ * What a money formula may be: amounts added and subtracted, an amount times a whole number (a field or a literal),
+ * nothing divided. The sum is exact in minor units (a bigint), so it is money and not a float. `currency` is the
+ * computed field's, default EUR; every amount in the formula must be in it.
+ */
+function moneyFormulaErrors(at: string, f: Formula, currency: unknown, r: Resource): string[] {
+  const errors: string[] = [];
+  const own = typeof currency === "string" ? currency : "EUR";
+  if (!CURRENCIES.includes(own)) errors.push(`${at}.currency "${own}" is not a currency; use an ISO 4217 code such as EUR, USD or JPY.`);
+  const types = new Map<string, { type: string; currency?: string }>();
+  for (const x of list(r.fields) ?? []) if (isObject(x) && typeof x.name === "string" && typeof x.type === "string") types.set(x.name, { type: x.type, currency: typeof x.currency === "string" ? x.currency : "EUR" });
+  const kind = (g: Formula): "money" | "whole" | undefined => {
+    switch (g.kind) {
+      case "num":
+        if (!Number.isInteger(g.value)) errors.push(`${at}: a money formula takes whole numbers only; ${g.value} is not one.`);
+        return "whole";
+      case "field": {
+        const t = types.get(g.name);
+        if (t === undefined) {
+          errors.push(`${at}: the formula uses "${g.name}", which is not a field of ${r.name}.`);
+          return undefined;
+        }
+        if (t.type === "money") {
+          if (t.currency !== own) errors.push(`${at}: the formula uses "${g.name}", an amount in ${t.currency}, in a ${own} computed field.`);
+          return "money";
+        }
+        if (t.type === "integer") return "whole";
+        errors.push(`${at}: the formula uses "${g.name}", a ${t.type} field; a money formula can use money and integer fields only.`);
+        return undefined;
+      }
+      case "neg":
+        return kind(g.arg);
+      case "op": {
+        const l = kind(g.left);
+        const rt = kind(g.right);
+        if (l === undefined || rt === undefined) return undefined;
+        if (g.op === "/") {
+          errors.push(`${at}: a money formula cannot divide; an amount cannot be split without losing cents.`);
+          return undefined;
+        }
+        if (g.op === "*") {
+          if (l === "money" && rt === "money") errors.push(`${at}: a money formula cannot multiply two amounts; multiply an amount by a whole number.`);
+          return l === "money" || rt === "money" ? "money" : "whole";
+        }
+        if (l !== rt) errors.push(`${at}: a money formula cannot add or subtract an amount and a whole number.`);
+        return l;
+      }
+    }
+  };
+  const result = kind(f);
+  if (result === "whole" && errors.length === 0) errors.push(`${at}: a money formula must work out an amount; this one is a whole number.`);
+  return errors;
+}
+
 // ---------- what a resource's rules can name ----------
 
-type FieldInfo = { type: string; format?: string; values?: unknown };
+type FieldInfo = { type: string; format?: string; values?: unknown; currency?: string };
 
 /** Every column a Where on this resource may name: its fields, ref fields, owner and computed fields. */
 function columnsOf(r: Resource): Map<string, FieldInfo> {
@@ -225,7 +281,8 @@ function columnsOf(r: Resource): Map<string, FieldInfo> {
   for (const f of list(r.fields) ?? []) if (isObject(f) && typeof f.name === "string") out.set(f.name, f as unknown as FieldInfo);
   for (const ref of list(r.refs) ?? []) if (isObject(ref) && typeof ref.field === "string") out.set(ref.field, { type: "string" });
   if (typeof r.owner === "string") out.set(r.owner, { type: "string" });
-  for (const c of list(r.computed) ?? []) if (isObject(c) && typeof c.name === "string" && typeof c.type === "string") out.set(c.name, { type: c.type });
+  for (const c of list(r.computed) ?? [])
+    if (isObject(c) && typeof c.name === "string" && typeof c.type === "string") out.set(c.name, { type: c.type, ...(c.type === "money" ? { currency: typeof c.currency === "string" ? c.currency : "EUR" } : {}) });
   return out;
 }
 
@@ -240,7 +297,7 @@ function childRef(resources: Resource[], parent: string, child: string): { ok: t
 }
 
 /** Messages for a Where on resource `r`, prefixed with `at`. */
-function whereErrors(at: string, where: unknown, r: Resource): string[] {
+export function whereErrors(at: string, where: unknown, r: Resource): string[] {
   if (where === undefined) return [];
   if (!isObject(where)) return [`${at}: where must be an object of field name -> condition.`];
   const errors: string[] = [];
@@ -251,15 +308,20 @@ function whereErrors(at: string, where: unknown, r: Resource): string[] {
       errors.push(`${at}: where names "${name}", which is not a field of ${r.name}. Fields: ${[...columns.keys()].join(", ")}.`);
       continue;
     }
-    const numeric = f.type === "number" || f.type === "integer";
+    const numeric = f.type === "number" || f.type === "integer" || f.type === "percent" || f.type === "money";
     const date = f.type === "string" && f.format === "date";
+    const instant = f.type === "datetime";
     const fits = (v: unknown, comparison: boolean): boolean => {
       if (comparison && date && v === "today") return true;
-      if (f.type === "string") return typeof v === "string" && (!Array.isArray(f.values) || (f.values as unknown[]).includes(v));
+      if (comparison && instant && v === "now") return true;
+      if (instant) return typeof v === "string" && normalizeDateTime(v) !== undefined;
+      if (f.type === "tags") return false;
+      if (f.type === "money") return (typeof v === "number" || typeof v === "string") && minorOf(v, scaleOf(f.currency ?? "EUR")) !== undefined;
+      if (f.type === "string" || f.type === "text" || f.type === "url" || f.type === "phone") return typeof v === "string" && (!Array.isArray(f.values) || (f.values as unknown[]).includes(v));
       if (f.type === "boolean") return typeof v === "boolean";
       return typeof v === "number" && Number.isFinite(v) && (f.type !== "integer" || Number.isInteger(v));
     };
-    const expect = `a ${f.type}${Array.isArray(f.values) ? ` (one of ${(f.values as unknown[]).join(", ")})` : ""}`;
+    const expect = `${f.type === "datetime" ? "a date and time with a zone, like 2031-04-10T09:30:00Z" : f.type === "money" ? "an amount, like 12.50" : `a ${f.type}`}${Array.isArray(f.values) ? ` (one of ${(f.values as unknown[]).join(", ")})` : ""}`;
     if (isScalar(cond)) {
       if (!fits(cond, false)) errors.push(`${at}: where.${name} must be ${expect}; got ${JSON.stringify(cond)}.`);
       continue;
@@ -278,8 +340,8 @@ function whereErrors(at: string, where: unknown, r: Resource): string[] {
     } else if (key === "not") {
       if (!fits(value, false)) errors.push(`${at}: where.${name}.not must be ${expect}; got ${JSON.stringify(value)}.`);
     } else {
-      if (!numeric && !date) errors.push(`${at}: where.${name}.${key} compares, so ${name} must be a number, an integer or a date field.`);
-      else if (!fits(value, true)) errors.push(`${at}: where.${name}.${key} must be ${date ? 'a date written YYYY-MM-DD or "today"' : `a ${f.type}`}; got ${JSON.stringify(value)}.`);
+      if (!numeric && !date && !instant) errors.push(`${at}: where.${name}.${key} compares, so ${name} must be a number, an integer, a percent, a money, a date or a datetime field.`);
+      else if (!fits(value, true)) errors.push(`${at}: where.${name}.${key} must be ${date ? 'a date written YYYY-MM-DD or "today"' : instant ? 'a date and time with a zone, like 2031-04-10T09:30:00Z, or "now"' : f.type === "money" ? "an amount, like 12.50" : `a ${f.type}`}; got ${JSON.stringify(value)}.`);
     }
   }
   return errors;
@@ -299,6 +361,7 @@ function actionNames(r: Resource): string[] {
   for (const t of list(sm?.transitions) ?? []) if (isObject(t) && typeof t.name === "string") names.push(t.name);
   for (const a of list(r.actions) ?? []) if (isObject(a) && typeof a.name === "string") names.push(a.name);
   for (const c of list(r.counters) ?? []) if (isObject(c) && typeof c.action === "string") names.push(c.action);
+  if (r.archive === true) names.push("archive", "restore");
   return names;
 }
 
@@ -314,12 +377,13 @@ export function businessFeatures(spec: ApiSpec): string[] {
     for (const f of list(r.fields) ?? []) if (isObject(f) && f.readOnly !== undefined) used.add("readOnly");
     for (const ref of list(r.refs) ?? []) if (isObject(ref) && ref.whileParent !== undefined) used.add("whileParent");
   }
+  for (const feature of ruleFeatures(spec)) used.add(feature);
   return [...used].sort();
 }
 
 // ---------- the checks ----------
 
-function ruleErrors(at: string, rule: unknown, roles: string[], hasOwner: boolean, ownerAllowed: boolean): string[] {
+export function ruleErrors(at: string, rule: unknown, roles: string[], hasOwner: boolean, ownerAllowed: boolean): string[] {
   const words = list(rule);
   if (!words || words.length === 0) return [`${at} must be a non-empty array of "anyone", "user", "owner" or role names.`];
   const errors: string[] = [];
@@ -467,10 +531,15 @@ function resourceErrors(r: Resource, spec: ApiSpec, roles: string[] | null, used
     const at = `${r.name}.computed[${i}]`;
     if (!isObject(c)) return errors.push(`${at} must be an object { name, type, formula }.`);
     takeName(`${at}.name`, c.name);
-    if (c.type !== "number" && c.type !== "integer") errors.push(`${at}.type must be "number" or "integer".`);
+    if (c.type !== "number" && c.type !== "integer" && c.type !== "money") errors.push(`${at}.type must be "number", "integer" or "money".`);
     if (typeof c.formula !== "string") return errors.push(`${at}.formula must be a string such as "quantity * unitPrice".`);
     const f = parseFormula(c.formula);
     if (typeof f === "string") return errors.push(`${at}: ${f}.`);
+    if (c.type === "money") {
+      errors.push(...moneyFormulaErrors(at, f, c.currency, r));
+      return undefined;
+    }
+    if (c.currency !== undefined) errors.push(`${at}.currency only applies to a money computed field.`);
     for (const name of formulaFields(f)) {
       const t = fieldTypes.get(name);
       if (t === undefined) errors.push(`${at}: the formula uses "${name}", which is not a field of ${r.name}.`);
@@ -496,7 +565,7 @@ function resourceErrors(r: Resource, spec: ApiSpec, roles: string[] | null, used
     } else {
       const f = columnsOf(child).get(String(a.field));
       if (typeof a.field !== "string" || !f) errors.push(`${at}.field must name a number field of ${child.name}.`);
-      else if (f.type !== "number" && f.type !== "integer") errors.push(`${at}.field: ${a.field} is a ${f.type}; ${String(a.op)} needs a number or integer field.`);
+      else if (f.type !== "number" && f.type !== "integer" && f.type !== "money") errors.push(`${at}.field: ${a.field} is a ${f.type}; ${String(a.op)} needs a number, integer or money field.`);
     }
     errors.push(...whereErrors(at, a.where, child));
     return undefined;
@@ -696,7 +765,7 @@ export const BUSINESS_JSON_SCHEMA = {
         type: "object",
         additionalProperties: false,
         required: ["name", "type", "formula"],
-        properties: { name: { type: "string", pattern: FIELD_NAME.source }, type: { enum: ["number", "integer"] }, formula: { type: "string" } },
+        properties: { name: { type: "string", pattern: FIELD_NAME.source }, type: { enum: ["number", "integer", "money"] }, formula: { type: "string" }, currency: { enum: [...CURRENCIES] } },
       },
     },
     aggregates: {

@@ -30,8 +30,9 @@ const field = (name: string) => box.allFields.find((f) => f.name === name)!;
 
 test("kindOf: a field's type, format and values choose its kind", () => {
   const ids: Record<string, KindId> = { label: "string", mail: "email", day: "date", size: "enum", weight: "number", count: "integer", sealed: "boolean" };
+  // Phase 2 kinds are covered in kinds-phase2.test.ts; here only the Phase 1 field set is dispatched.
   for (const [name, id] of Object.entries(ids)) assert.equal(kindOf(field(name)).id, id, name);
-  assert.deepEqual(Object.keys(KINDS).sort(), Object.values(ids).sort());
+  assert.deepEqual(Object.keys(KINDS).sort(), [...Object.values(ids), "datetime", "file", "image", "money", "percent", "phone", "tags", "text", "url"].sort());
 });
 
 test("string kind: NUL, blank and the control", () => {
@@ -113,4 +114,88 @@ test("boolean kind: true or false", () => {
 
 test("the rejection families are listed in the order the test files use", () => {
   assert.deepEqual([...REJECTION_FAMILIES].slice(0, 3), ["blank", "date", "values"]);
+});
+
+// ---------- the kinds Phase 2 adds ----------
+
+const wide: ApiSpec = {
+  resources: [
+    {
+      name: "Event",
+      path: "events",
+      fields: [
+        { name: "notes", type: "text", optional: true },
+        { name: "startsAt", type: "datetime" },
+        { name: "endsAt", type: "datetime" },
+        { name: "price", type: "money", currency: "EUR", min: 0 },
+        { name: "yen", type: "money", currency: "JPY", optional: true },
+        { name: "off", type: "percent", default: 0 },
+        { name: "site", type: "url", optional: true },
+        { name: "phone", type: "phone", optional: true },
+        { name: "labels", type: "tags", optional: true },
+        { name: "audience", type: "tags", values: ["a", "b", "c"], minItems: 1, maxItems: 2 },
+      ],
+      refs: [],
+      operations: ["create", "list", "get"],
+      filters: [],
+      counters: [],
+      compare: [{ left: "endsAt", op: "gt", right: "startsAt" }],
+    },
+  ],
+} as unknown as ApiSpec;
+const event = buildApiModel(wide).resources[0]!;
+const ef = (name: string) => event.allFields.find((f) => f.name === name)!;
+
+test("kindOf: the Phase 2 types are a kind each, with their own control", () => {
+  const ids: Record<string, [KindId, string]> = { notes: ["text", "textarea"], startsAt: ["datetime", "datetime"], price: ["money", "money"], off: ["percent", "percent"], site: ["url", "url"], phone: ["phone", "tel"], labels: ["tags", "tags"] };
+  for (const [name, [id, control]] of Object.entries(ids)) {
+    assert.equal(kindOf(ef(name)).id, id, name);
+    assert.equal(uiControl(ef(name)), control, name);
+  }
+});
+
+test("datetime kind: a zone is required, the answer is UTC, a normalization sends a zone and expects UTC", () => {
+  const f = ef("startsAt");
+  const k = kindOf(f);
+  assert.deepEqual(k.python(f).steps.map((s) => s.message).slice(-2), ["Starts at needs a time zone, like 2031-04-10T09:30:00Z", "Starts at must be a real date and time, written like 2031-04-10T09:30:00Z"]);
+  assert.match(k.sampleValue(f, 1, event) as string, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\.000Z$/);
+  assert.ok(k.rejections(f).some((r) => r.family === "date"));
+  const norms = k.normalizations?.(f, event) ?? [];
+  assert.ok(norms.length > 0, "a datetime is normalized to UTC");
+  assert.ok(norms.every((n) => String(n.expect).endsWith("Z")));
+});
+
+test("datetime samples keep end after start", () => {
+  const start = kindOf(ef("startsAt")).sampleValue(ef("startsAt"), 1, event) as string;
+  const end = kindOf(ef("endsAt")).sampleValue(ef("endsAt"), 1, event) as string;
+  assert.ok(Date.parse(end) > Date.parse(start), `${end} after ${start}`);
+});
+
+test("money kind: text at the currency's decimals, never a number; the sample is an amount at that scale", () => {
+  const eur = ef("price");
+  const jpy = ef("yen");
+  assert.match(kindOf(eur).sampleValue(eur, 1, event) as string, /^\d+\.\d{2}$/);
+  assert.match(kindOf(jpy).sampleValue(jpy, 1, event) as string, /^\d+$/);
+  assert.ok(kindOf(eur).python(eur).steps.some((s) => s.message === "Price can have at most 2 decimals"));
+  assert.ok(kindOf(jpy).python(jpy).steps.some((s) => s.message === "Yen must be a whole amount"));
+  assert.ok(kindOf(eur).rejections(eur).some((r) => r.family === "format"));
+  assert.ok(kindOf(eur).zod(eur).includes("12.50"), "zod names the amount shape");
+});
+
+test("tags kind: a list with its limits, the values it may hold, normalized once each", () => {
+  const f = ef("audience");
+  const k = kindOf(f);
+  assert.match(k.zod(f), /z\.array/);
+  assert.deepEqual(k.sampleValue(f, 1, event), ["a", "b"]);
+  assert.ok(k.rejections(f).some((r) => r.family === "format"));
+  assert.ok(k.rejections(f).some((r) => r.family === "values" || r.family === "limits"));
+  const free = kindOf(ef("labels")).sampleValue(ef("labels"), 2, event) as string[];
+  assert.equal(new Set(free).size, free.length, "the sample tags are distinct");
+});
+
+test("text, url, phone and percent kinds: their limits and formats", () => {
+  assert.ok(kindOf(ef("notes")).python(ef("notes")).steps.some((s) => s.message === "Notes can be at most 10000 characters"));
+  assert.ok(kindOf(ef("site")).python(ef("site")).steps.some((s) => s.message === "Site must be a web address starting with http:// or https://"));
+  assert.ok(kindOf(ef("phone")).python(ef("phone")).steps.some((s) => s.message === "Phone must be a phone number, like +44 20 7946 0000"));
+  assert.ok(kindOf(ef("off")).python(ef("off")).steps.some((s) => s.message === "Off can have at most 2 decimals"));
 });

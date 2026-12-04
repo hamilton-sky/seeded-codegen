@@ -4,9 +4,11 @@
 // an effect may need data the test cannot know), rows the test's own user created.
 import type { ApiModel, ModelResource, ModelField, ModelTransition } from "../model/api-model";
 import { hookMaySet, presenceType } from "../model/hook-sets";
+import { decimalOf, scaleOf } from "../model/formats";
 import { formulaFails, formulaFields, type Formula } from "../http/business";
 import { tableConst } from "./names";
 import { actionRule, ruleFor } from "./render-rules";
+import { scenariosSetDb } from "./render-tests-constraints";
 
 const q = (s: string): string => JSON.stringify(s);
 
@@ -90,6 +92,10 @@ export function bodyWith(model: ApiModel, child: ModelResource, ref: string, val
   return givenRef(model, f) ? [`const b = await input${child.name}({ ${ref}: ${value} });`] : [`const b = await input${child.name}();`, `b.${ref} = ${value};`];
 }
 
+/** What an aggregate answers with no children: a count and a sum are 0 (money: 0 at its scale, as text), the rest null. */
+const emptyAggregate = (a: ModelResource["aggs"][number]): string =>
+  a.op === "count" || a.op === "sum" ? (a.currency !== undefined ? JSON.stringify(decimalOf(0, scaleOf(a.currency))) : "0") : "null";
+
 /** The JS expression of a formula over `row`: null when a field it uses is null. */
 function formulaJs(f: Formula, row: string): string {
   switch (f.kind) {
@@ -101,6 +107,23 @@ function formulaJs(f: Formula, row: string): string {
       return `(-${formulaJs(f.arg, row)})`;
     case "op":
       return `(${formulaJs(f.left, row)} ${f.op} ${formulaJs(f.right, row)})`;
+  }
+}
+
+/**
+ * The same over amounts, in minor units: an amount field is read as its decimal text times 10^scale, a whole-number
+ * field as it is. Used for a money computed field, whose answer is the result as text at the scale.
+ */
+function formulaMoneyJs(f: Formula, row: string, moneyFields: Map<string, number>): string {
+  switch (f.kind) {
+    case "num":
+      return String(f.value);
+    case "field":
+      return moneyFields.has(f.name) ? `Math.round(Number(${row}.${f.name} as string) * ${10 ** moneyFields.get(f.name)!})` : `(${row}.${f.name} as number)`;
+    case "neg":
+      return `(-${formulaMoneyJs(f.arg, row, moneyFields)})`;
+    case "op":
+      return `(${formulaMoneyJs(f.left, row, moneyFields)} ${f.op} ${formulaMoneyJs(f.right, row, moneyFields)})`;
   }
 }
 
@@ -203,11 +226,11 @@ export function rulesImports(model: ApiModel): string[] {
   if (model.webhooks.length) out.push(`import { createHmac } from "node:crypto";`, `import { createServer } from "node:http";`, `import { deliverWebhooks } from "../src/server/events.ts";`);
   const routers = model.jobs.filter((j) => j.transition).length ? [`import { JOBS } from "../src/server/jobs.ts";`] : [];
   const setsState = model.resources.some((r) => r.allFields.some((f) => f.isRef?.whileParent && ((f.isRef.whileParent.operations ?? ["create"]).includes("create") || heldState(model, f)?.path === null)));
-  return [...out, ...routers, ...(setsState ? [`import { eq } from "drizzle-orm";`] : [])];
+  return [...out, ...routers, ...(setsState || scenariosSetDb(model) ? [`import { eq } from "drizzle-orm";`] : [])];
 }
 
 /** Tables the rule tests write besides the resources' (truncated before each test). */
-export const extraTables = (model: ApiModel): string[] => (model.webhooks.length ? ["codegen_webhook_outbox"] : []);
+export const extraTables = (model: ApiModel): string[] => [...model.resources.flatMap((r) => r.joins.map((j) => j.table)), ...(model.webhooks.length ? ["codegen_webhook_outbox"] : []), ...(model.resources.some((r) => r.number !== undefined) ? ["codegen_number_sequences"] : [])];
 
 /** The tests of one resource's rules. */
 export function rulesTests(r: ModelResource, model: ApiModel): string[] {
@@ -339,6 +362,19 @@ export function rulesTests(r: ModelResource, model: ApiModel): string[] {
 
   // Computed fields: the stored value is the formula over the row.
   for (const c of r.serverFields.filter((x) => x.formula)) {
+    if (c.type === "money") {
+      // A money formula is whole minor units: the stored answer is its result as text at the currency's scale.
+      const scale = scaleOf(c.currency ?? "EUR");
+      const amounts = new Map(r.allFields.filter((x) => x.type === "money").map((x) => [x.name, scaleOf(x.currency ?? "EUR")]));
+      out.push(
+        ...block(`${T}: ${c.name} is worked out from the row`, [
+          `const row = await make${T}();`,
+          `const want = ${formulaMoneyJs(c.formula!, "row", amounts)};`,
+          `assert.equal(row.${c.name}, (want / ${10 ** scale}).toFixed(${scale}), \`${c.name} is \${String(row.${c.name})}, the formula gives \${want} minor units\`);`,
+        ]),
+      );
+      continue;
+    }
     out.push(
       ...block(`${T}: ${c.name} is worked out from the row`, [
         `const row = await make${T}();`,
@@ -365,9 +401,9 @@ export function rulesTests(r: ModelResource, model: ApiModel): string[] {
     out.push(
       ...block(`${T}: with no children, ${r.aggs.map((a) => a.name).join(", ")} ${r.aggs.length > 1 ? "are" : "is"} empty`, [
         `const row = await make${T}();`,
-        ...r.aggs.map((a) => `assert.equal(row.${a.name}, ${a.op === "count" || a.op === "sum" ? "0" : "null"});`),
+        ...r.aggs.map((a) => `assert.equal(row.${a.name}, ${emptyAggregate(a)});`),
         `const r = await call("GET", \`${path}/\${row.id}\`);`,
-        ...r.aggs.map((a) => `assert.equal((r.body as Row).${a.name}, ${a.op === "count" || a.op === "sum" ? "0" : "null"});`),
+        ...r.aggs.map((a) => `assert.equal((r.body as Row).${a.name}, ${emptyAggregate(a)});`),
       ]),
     );
   // Aggregates over every child: one child with the sample values counts.

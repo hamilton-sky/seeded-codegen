@@ -1,0 +1,550 @@
+/* The look of layout-parts.tsx (Breadcrumbs, Sheet, Tabs, Board, StatGrid, Toaster) for the panel-frame-ui and shadcn
+   kits, from the theme's --ui-* tokens and --cg-density. Copied as is beside those kits' adapters (src/web/ui/layout-parts.css). */
+.cg-crumbs,
+.cg-tabs,
+.cg-board,
+.cg-stats,
+.cg-sheet,
+.cg-toaster {
+  box-sizing: border-box;
+  font-family: var(--ui-font);
+}
+
+.cg-crumbs *,
+.cg-tabs *,
+.cg-board *,
+.cg-stats *,
+.cg-sheet *,
+.cg-toaster * {
+  box-sizing: border-box;
+}
+
+/* ── Breadcrumbs ─────────────────────────────────────────────────────────────── */
+.cg-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+  color: var(--ui-muted);
+}
+
+.cg-crumbs li {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cg-crumbs li + li::before {
+  content: "/";
+  color: var(--ui-muted);
+}
+
+.cg-crumbs a,
+.cg-crumbs .cg-crumb-current {
+  display: inline-block;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-block: 0.4rem;
+}
+
+.cg-crumbs a {
+  color: var(--ui-accent);
+}
+
+.cg-crumbs .cg-crumb-current {
+  color: var(--ui-text);
+  font-weight: 600;
+}
+
+/* ── Sheet ───────────────────────────────────────────────────────────────────── */
+.cg-sheet {
+  position: fixed;
+  inset-block: 0;
+  inset-inline: auto 0;
+  width: min(32rem, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--ui-border);
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow);
+  overflow: hidden;
+}
+
+.cg-sheet::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.cg-sheet-panel {
+  display: flex;
+  height: 100%;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.cg-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: calc(1rem * var(--cg-density, 1)) calc(1.25rem * var(--cg-density, 1));
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.cg-sheet-head h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.cg-sheet-close,
+.cg-toast-close {
+  display: inline-flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-muted);
+  background: transparent;
+  font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cg-sheet-close:hover,
+.cg-toast-close:hover {
+  color: var(--ui-text);
+  border-color: var(--ui-border);
+}
+
+.cg-sheet-close:focus-visible,
+.cg-toast-close:focus-visible,
+.cg-tab:focus-visible,
+.cg-tabpanel:focus-visible,
+.cg-board:focus-visible,
+.cg-stat-link:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+.cg-sheet-description {
+  margin: 0;
+  padding: calc(0.75rem * var(--cg-density, 1)) calc(1.25rem * var(--cg-density, 1)) 0;
+  color: var(--ui-muted);
+  font-size: 0.875rem;
+}
+
+.cg-sheet-body {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: calc(1rem * var(--cg-density, 1));
+  padding: calc(1rem * var(--cg-density, 1)) calc(1.25rem * var(--cg-density, 1));
+  overflow: auto;
+}
+
+/* The sheet is narrow: a row's terms sit above their values (as on a phone), so a long value has the whole width. */
+.cg-sheet .ui-dl,
+.cg-sheet .pf-description-item {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cg-sheet-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(0.5rem * var(--cg-density, 1));
+  padding: calc(0.75rem * var(--cg-density, 1)) calc(1.25rem * var(--cg-density, 1));
+  border-top: 1px solid var(--ui-border);
+  background: var(--ui-surface);
+}
+
+.cg-sheet-foot [role="group"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(0.5rem * var(--cg-density, 1));
+}
+
+/* ── Tabs ────────────────────────────────────────────────────────────────────── */
+.cg-tabs {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: calc(1rem * var(--cg-density, 1));
+}
+
+.cg-tablist {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.cg-tab {
+  display: inline-flex;
+  min-height: 2.5rem;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: calc(0.5rem * var(--cg-density, 1)) calc(1rem * var(--cg-density, 1));
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--ui-muted);
+  background: transparent;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cg-tab:hover {
+  color: var(--ui-text);
+}
+
+.cg-tab[aria-selected="true"] {
+  color: var(--ui-text);
+  border-bottom-color: var(--ui-accent);
+}
+
+.cg-tab-count {
+  min-width: 1.5rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  color: var(--ui-text);
+  background: color-mix(in srgb, var(--ui-border) 60%, var(--ui-surface));
+  font-size: 0.75rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.cg-tabpanel {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: calc(1rem * var(--cg-density, 1));
+}
+
+.cg-tabpanel[hidden] {
+  display: none;
+}
+
+/* ── Board ───────────────────────────────────────────────────────────────────── */
+.cg-board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(16rem, 1fr);
+  gap: calc(1rem * var(--cg-density, 1));
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  align-items: start;
+}
+
+.cg-board-col {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: calc(0.75rem * var(--cg-density, 1));
+  padding: calc(0.75rem * var(--cg-density, 1));
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: color-mix(in srgb, var(--ui-border) 25%, var(--ui-surface));
+}
+
+.cg-board-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cg-board-head h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+}
+
+.cg-dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: var(--ui-muted);
+}
+
+.cg-dot[data-tone="success"] {
+  background: var(--ui-success);
+}
+
+.cg-dot[data-tone="warning"] {
+  background: var(--ui-warning);
+}
+
+.cg-dot[data-tone="danger"] {
+  background: var(--ui-danger);
+}
+
+.cg-dot[data-tone="info"] {
+  background: var(--ui-accent);
+}
+
+.cg-board-count {
+  flex: 0 0 auto;
+  color: var(--ui-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cg-board-cards {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: calc(0.5rem * var(--cg-density, 1));
+}
+
+.cg-board-empty {
+  margin: 0;
+  padding: 0.5rem 0;
+  color: var(--ui-muted);
+  font-size: 0.875rem;
+}
+
+.cg-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: calc(0.5rem * var(--cg-density, 1));
+  padding: calc(0.75rem * var(--cg-density, 1));
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-surface);
+}
+
+.cg-card-title {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+.cg-card-title a {
+  color: var(--ui-accent);
+  text-decoration: none;
+}
+
+.cg-card-title a:hover {
+  text-decoration: underline;
+}
+
+.cg-card-meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ui-muted);
+  font-size: 0.8125rem;
+}
+
+.cg-card-actions {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: calc(0.5rem * var(--cg-density, 1));
+}
+
+/* A move button names its state ("Move to approved-pending-final-signature…"): it wraps inside the card, never past it. */
+.cg-card-actions :is(button, a, [role="button"]) {
+  flex: 0 1 auto;
+  max-width: 100%;
+  height: auto;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+/* ── Stats ───────────────────────────────────────────────────────────────────── */
+.cg-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: calc(1rem * var(--cg-density, 1));
+}
+
+.cg-stat {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: calc(0.5rem * var(--cg-density, 1));
+  padding: calc(1rem * var(--cg-density, 1));
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-surface);
+}
+
+.cg-stat-link {
+  display: flex;
+  min-width: 0;
+  min-height: 2.75rem;
+  flex-direction: column;
+  gap: 0.25rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.cg-stat-link:hover .cg-stat-label {
+  color: var(--ui-accent);
+}
+
+.cg-stat-label {
+  overflow: hidden;
+  color: var(--ui-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cg-stat-value {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.cg-stat-more {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: calc(0.5rem * var(--cg-density, 1));
+}
+
+/* ── Toaster ─────────────────────────────────────────────────────────────────── */
+.cg-toaster {
+  position: fixed;
+  inset-block-end: 1rem;
+  inset-inline-start: 1rem;
+  z-index: 80;
+  display: flex;
+  max-width: min(26rem, calc(100vw - 2rem));
+  flex-direction: column;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.cg-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border: 1px solid var(--ui-border);
+  border-inline-start: 4px solid var(--ui-accent);
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-text);
+  background: var(--ui-raised);
+  box-shadow: var(--ui-shadow);
+  pointer-events: auto;
+}
+
+.cg-toast[data-tone="success"] {
+  border-inline-start-color: var(--ui-success);
+}
+
+.cg-toast[data-tone="warning"] {
+  border-inline-start-color: var(--ui-warning);
+}
+
+.cg-toast-message {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding-block: 0.5rem;
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
+}
+
+/* ── Phone ───────────────────────────────────────────────────────────────────── */
+@media (max-width: 767.98px) {
+  .cg-sheet {
+    width: 100vw;
+    border-inline-start: 0;
+  }
+
+  .cg-board {
+    grid-auto-columns: 85vw;
+    scroll-snap-type: x mandatory;
+  }
+
+  .cg-board-col {
+    scroll-snap-align: start;
+  }
+
+  .cg-sheet-close,
+  .cg-toast-close {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .cg-tab {
+    min-height: 2.75rem;
+  }
+
+  .cg-toaster {
+    inset-inline: 1rem;
+    max-width: none;
+  }
+
+  .cg-crumbs a,
+  .cg-crumbs .cg-crumb-current {
+    max-width: 11rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cg-sheet[open] {
+    animation: cg-sheet-in 0.18s ease;
+  }
+}
+
+@keyframes cg-sheet-in {
+  from {
+    transform: translateX(2rem);
+    opacity: 0;
+  }
+}

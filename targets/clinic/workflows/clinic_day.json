@@ -1,0 +1,428 @@
+{
+  "name": "clinic \u2014 a day at the desk: patients register, reception books without double-booking, the visit goes from booked to done",
+  "description": "Written from targets/clinic/requests.md only. Over HTTP the manager adds a physio. In the UI two patients register themselves and a bad phone is refused. Over HTTP reception books Tiago with a Lisbon time that comes back in UTC, a clash is refused, a back-to-back visit is not, and a 20-minute slot is. The UI shows the booking and refuses Arrive with nobody signed in. Over HTTP only reception marks arrival, an arrived visit can't be cancelled, the physio marks it done and Sara's is cancelled. The UI lists the physio's done visits, and the physio can't be removed.",
+  "steps": [
+    {
+      "action": "http_request",
+      "description": "API: the manager adds a physio",
+      "extra": {
+        "method": "POST",
+        "path": "/practitioners",
+        "json": {
+          "fullName": "Joana Reis",
+          "specialty": "physio",
+          "phone": "+351 21 555 0199"
+        },
+        "headers": {
+          "x-user-id": "marta",
+          "x-user-role": "manager"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep her id",
+      "extra": {
+        "path": "id",
+        "store_as": "doc_id"
+      }
+    },
+    {
+      "action": "clinic_create",
+      "description": "UI: a patient registers at the desk tablet",
+      "extra": {
+        "resource": "patients",
+        "values": {
+          "Full name": "Tiago Neves",
+          "Phone": "+351 91 777 1234",
+          "Notes": "Left shoulder, since March.\nPrefers afternoons."
+        },
+        "store_id_as": "tiago_id"
+      }
+    },
+    {
+      "action": "clinic_assert_detail",
+      "description": "UI: his record shows what he typed",
+      "extra": {
+        "resource": "patients",
+        "values": {
+          "Full name": "Tiago Neves",
+          "Phone": "+351 91 777 1234"
+        }
+      }
+    },
+    {
+      "action": "clinic_create",
+      "description": "UI: a patient with a phone that is not a number is refused",
+      "extra": {
+        "resource": "patients",
+        "values": {
+          "Full name": "Nobody Here",
+          "Phone": "call me"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "clinic_create",
+      "description": "UI: a second patient registers",
+      "extra": {
+        "resource": "patients",
+        "values": {
+          "Full name": "Sara Pinto",
+          "Phone": "+351 91 777 9876"
+        },
+        "store_id_as": "sara_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: reception books Tiago for 45 minutes, given in Lisbon summer time",
+      "extra": {
+        "method": "POST",
+        "path": "/appointments",
+        "json": {
+          "practitionerId": "{{doc_id}}",
+          "patientId": "{{tiago_id}}",
+          "startsAt": "2031-06-10T10:00:00+01:00",
+          "minutes": 45,
+          "reason": "Shoulder review"
+        },
+        "headers": {
+          "x-user-id": "rita",
+          "x-user-role": "reception"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: booked",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it is booked",
+      "extra": {
+        "path": "status",
+        "equals": "booked"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: reception booked it",
+      "extra": {
+        "path": "bookedBy",
+        "equals": "rita"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the start is answered in UTC",
+      "extra": {
+        "path": "startsAt",
+        "contains": "T09:00:00"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it ends 45 minutes later",
+      "extra": {
+        "path": "endsAt",
+        "contains": "T09:45:00"
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "appt_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Sara cannot be squeezed in at 09:30 UTC with the same physio",
+      "extra": {
+        "method": "POST",
+        "path": "/appointments",
+        "json": {
+          "practitionerId": "{{doc_id}}",
+          "patientId": "{{sara_id}}",
+          "startsAt": "2031-06-10T09:30:00Z",
+          "minutes": 30
+        },
+        "headers": {
+          "x-user-id": "rita",
+          "x-user-role": "reception"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: double booking refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: she can start the minute Tiago's visit ends",
+      "extra": {
+        "method": "POST",
+        "path": "/appointments",
+        "json": {
+          "practitionerId": "{{doc_id}}",
+          "patientId": "{{sara_id}}",
+          "startsAt": "2031-06-10T09:45:00Z",
+          "minutes": 30
+        },
+        "headers": {
+          "x-user-id": "rita",
+          "x-user-role": "reception"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: booked",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "sara_appt"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a 20-minute slot is refused",
+      "extra": {
+        "method": "POST",
+        "path": "/appointments",
+        "json": {
+          "practitionerId": "{{doc_id}}",
+          "patientId": "{{sara_id}}",
+          "startsAt": "2031-06-11T09:00:00Z",
+          "minutes": 20
+        },
+        "headers": {
+          "x-user-id": "rita",
+          "x-user-role": "reception"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: bad length",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "clinic_open_detail",
+      "description": "UI: open Tiago's appointment",
+      "extra": {
+        "resource": "appointments",
+        "id": "{{appt_id}}"
+      }
+    },
+    {
+      "action": "clinic_assert_detail",
+      "description": "UI: it shows the physio, the patient, the length and booked",
+      "extra": {
+        "resource": "appointments",
+        "values": {
+          "Practitioner": "Joana Reis",
+          "Patient": "Tiago Neves",
+          "Minutes": 45,
+          "Status": "booked"
+        }
+      }
+    },
+    {
+      "action": "clinic_action",
+      "description": "UI: Arrive with nobody signed in is refused",
+      "extra": {
+        "resource": "appointments",
+        "id": "{{appt_id}}",
+        "action": "arrive",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the physio cannot mark him arrived",
+      "extra": {
+        "method": "POST",
+        "path": "/appointments/{{appt_id}}/arrive",
+        "headers": {
+          "x-user-id": "pedro",
+          "x-user-role": "practitioner"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: forbidden",
+      "extra": {
+        "expected": 403
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: reception marks him arrived",
+      "extra": {
+        "method": "POST",
+        "path": "/appointments/{{appt_id}}/arrive",
+        "headers": {
+          "x-user-id": "rita",
+          "x-user-role": "reception"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: arrived",
+      "extra": {
+        "path": "status",
+        "equals": "arrived"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: reception cannot cancel an arrived visit",
+      "extra": {
+        "method": "POST",
+        "path": "/appointments/{{appt_id}}/cancel",
+        "headers": {
+          "x-user-id": "rita",
+          "x-user-role": "reception"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the physio marks it done",
+      "extra": {
+        "method": "POST",
+        "path": "/appointments/{{appt_id}}/finish",
+        "headers": {
+          "x-user-id": "pedro",
+          "x-user-role": "practitioner"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: done",
+      "extra": {
+        "path": "status",
+        "equals": "done"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Sara's visit is cancelled",
+      "extra": {
+        "method": "POST",
+        "path": "/appointments/{{sara_appt}}/cancel",
+        "headers": {
+          "x-user-id": "rita",
+          "x-user-role": "reception"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "clinic_open_list",
+      "description": "UI: list the done appointments",
+      "extra": {
+        "resource": "appointments",
+        "filters": {
+          "Status": "done"
+        }
+      }
+    },
+    {
+      "action": "clinic_assert_row",
+      "description": "UI: Tiago's visit is there, done",
+      "extra": {
+        "resource": "appointments",
+        "values": {
+          "Patient": "Tiago Neves",
+          "Status": "done"
+        }
+      }
+    },
+    {
+      "action": "clinic_assert_row",
+      "description": "UI: Sara's cancelled visit is not",
+      "extra": {
+        "resource": "appointments",
+        "values": {
+          "Patient": "Sara Pinto"
+        },
+        "present": false
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the manager cannot remove the physio, she has appointments",
+      "extra": {
+        "method": "DELETE",
+        "path": "/practitioners/{{doc_id}}",
+        "headers": {
+          "x-user-id": "marta",
+          "x-user-role": "manager"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    }
+  ]
+}

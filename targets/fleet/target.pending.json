@@ -1,0 +1,1 @@
+{"spec": "targets/fleet/spec.json", "acceptance": "trial/acceptance/22-fleet.test.mjs", "backend": "python"}

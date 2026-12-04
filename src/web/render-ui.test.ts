@@ -115,10 +115,11 @@ test("every kit's Shell draws the Main <nav>, the collapse toggle with its state
 });
 
 test("ShellProps takes the navigation as data and the main.tsx passes it, the layout resolved at generate time", () => {
-  for (const layout of ["auto", "sidebar"] as const) {
+  // blog has at most four resources and no sign-in: auto is the top bar. An explicit layout wins.
+  for (const [layout, resolved] of [["auto", "topbar"], ["sidebar", "sidebar"], ["topbar", "topbar"]] as const) {
     const files = renderUi(blog(), "blog", [], { layout });
-    assert.match(files.get("src/web/ui/theme.ts")!, /export const LAYOUT: ShellLayout = "sidebar";/, layout);
-    assert.match(files.get("src/web/main.tsx")!, /nav=\{\{ items: RESOURCES/);
+    assert.match(files.get("src/web/ui/theme.ts")!, new RegExp(`export const LAYOUT: ShellLayout = "${resolved}";`), layout);
+    assert.match(files.get("src/web/main.tsx")!, /nav=\{\{\s+items: \[/, layout);
   }
   assert.match(readFileSync(join(repo, "web-ui", "contract.ts"), "utf8"), /nav: \{ items: NavItem\[\] \};/);
 });

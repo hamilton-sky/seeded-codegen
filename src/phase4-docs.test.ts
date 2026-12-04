@@ -25,7 +25,7 @@ const lines = (text: string): string[] => text.split("\n");
  * The contract's placeholder for an interpolation, by the word in front of it: `<path>-filter-${f.name}` is a
  * field, `<path>-counter-${c.action}-input` an action. The first interpolation of a testid is always the path.
  */
-const PLACEHOLDER_AFTER: Record<string, string> = { filter: "<field>", field: "<field>", counter: "<action>", action: "<action>", row: "<id>", nav: "<path>" };
+const PLACEHOLDER_AFTER: Record<string, string> = { filter: "<field>", field: "<field>", counter: "<action>", action: "<action>", row: "<id>", nav: "<path>", count: "<path>", "state-<path>": "<state>", "total-<path>": "<aggregate>", latest: "<path>", state: "<path>", total: "<path>", "move-<id>": "<transition>", move: "<id>", card: "<id>", column: "<state>", tab: "<tab>" };
 
 /** A testid template (`literal` and interpolated parts, in order) written with the contract's placeholders. */
 function placeholders(parts: { literal: string; expr?: string }[], where: string): string {
@@ -37,7 +37,9 @@ function placeholders(parts: { literal: string; expr?: string }[], where: string
     if (first && out === "") out += "<path>";
     else {
       const word = /([A-Za-z]+)-$/.exec(out)?.[1];
-      const placeholder = word === undefined ? undefined : PLACEHOLDER_AFTER[word];
+      // A second interpolation is named by the word and the placeholder before it: `home-total-<path>-` is an aggregate.
+      const tail = /([A-Za-z]+-<[a-z]+>)-$/.exec(out)?.[1];
+      const placeholder = (tail === undefined ? undefined : PLACEHOLDER_AFTER[tail]) ?? (word === undefined ? undefined : PLACEHOLDER_AFTER[word]);
       assert.ok(placeholder, `${where}: no contract placeholder for the interpolation {${expr}} after ${JSON.stringify(out)}; add one to UI-CONTRACT.md and to PLACEHOLDER_AFTER`);
       out += placeholder;
     }
@@ -90,7 +92,7 @@ test("the extraction finds the testids of both sources and writes them with the 
   assert.ok(fromTs.length > 0, "render-stepper.ts should have testid(`...`) calls");
   assert.ok(fromPy.length > 0, "src/web/stepper-site/*.py should have data-testid='...' selectors");
   // The main navigation's ids (the menu button, a resource's link) belong to the app, not to a resource: `nav-<path>`.
-  for (const id of [...fromTs, ...fromPy]) assert.match(id, /^(<path>-|nav-)/, `${id} should start with <path>- or nav-`);
+  for (const id of [...fromTs, ...fromPy]) assert.match(id, /^(<path>-|nav-|home-)/, `${id} should start with <path>-, nav- or home-`);
   assert.ok(fromTs.some((id) => id.includes("<field>")) && fromTs.some((id) => id.includes("<action>")), `placeholders: ${fromTs.join(", ")}`);
 });
 

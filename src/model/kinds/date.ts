@@ -19,6 +19,7 @@ const notADate = (f: { name: string }): Rejection => ({
 export const dateKind: FieldKind = {
   ...stringKind,
   id: "date",
+  range: "date",
   zod: (f) => `${stringZod(f)}.refine(${DATE_CHECK}, ${zodError(msg.date(f))})`,
   python: (f) => ({ returns: "str", doc: stringDoc(f), steps: [...stringSteps(f), { when: "not rules.is_date(value)", message: msg.date(f) }], ret: "value" }),
   control: () => "date",

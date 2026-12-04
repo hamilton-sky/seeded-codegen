@@ -279,12 +279,93 @@
   }
 }
 
+/* ── Top bar layout: one bar across the top, from 768px up ───────────────────── */
+@media (min-width: 768px) {
+  .cg-shell[data-layout="topbar"] {
+    display: block;
+  }
+
+  .cg-shell[data-layout="topbar"] .cg-topbar {
+    z-index: 30;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: calc(1.5rem * var(--cg-density, 1));
+    padding-block: calc(0.5rem * var(--cg-density, 1));
+  }
+
+  /* The side panel's element becomes the bar's left half: brand, then the links in a row (wrapping, never cut). */
+  .cg-shell[data-layout="topbar"] .cg-sidebar {
+    position: static;
+    z-index: auto;
+    height: auto;
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: calc(1.5rem * var(--cg-density, 1));
+    border-inline-end: 0;
+    background: transparent;
+    overflow: visible;
+  }
+
+  .cg-shell[data-layout="topbar"] .cg-sidebar-head {
+    min-height: 0;
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .cg-shell[data-layout="topbar"] .cg-brand {
+    max-width: 14rem;
+  }
+
+  .cg-shell[data-layout="topbar"] .cg-nav {
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-flow: row wrap;
+    align-items: center;
+    padding: 0;
+  }
+
+  .cg-shell[data-layout="topbar"] .cg-link {
+    min-height: 2.5rem;
+    padding-inline: calc(0.75rem * var(--cg-density, 1));
+  }
+
+  .cg-shell[data-layout="topbar"] .cg-link-icon {
+    display: none;
+  }
+
+  .cg-shell[data-layout="topbar"] .cg-link-label {
+    max-width: 12rem;
+  }
+
+  .cg-shell[data-layout="topbar"] .cg-link[aria-current="page"] {
+    color: var(--ui-text);
+    box-shadow: inset 0 -2px 0 var(--ui-accent);
+    border-radius: var(--ui-radius-sm) var(--ui-radius-sm) 0 0;
+  }
+
+  .cg-shell[data-layout="topbar"] .cg-toolbar {
+    flex: 0 0 auto;
+  }
+
+  .cg-shell[data-layout="topbar"] .cg-main {
+    max-width: 75rem;
+  }
+}
+
 /* ── Phone: a top bar, and the panel as a drawer ─────────────────────────────── */
 @media (max-width: 767.98px) {
   .cg-shell,
   .cg-shell[data-collapsed="true"] {
     --cg-sidebar-width: 0px;
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* A short page must not stretch the bar: the leftover height goes to the page under it. */
+  .cg-shell[data-layout="topbar"] {
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .cg-sidebar {

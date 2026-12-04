@@ -1,0 +1,1 @@
+{"spec": "targets/attachments-auth/spec.json", "acceptance": "trial/acceptance/26-attachments-auth.test.mjs", "backend": "typescript"}

@@ -1,0 +1,1 @@
+{"spec": "targets/conference/spec.json", "acceptance": "trial/acceptance/17-conference.test.mjs", "backend": "typescript"}

@@ -10,6 +10,7 @@ import { repoAsset } from "../../shared/assets";
 import type { WebHost } from "../../web/host";
 import { kebab } from "../names";
 import { PACKAGE as TS_PACKAGE } from "../render";
+import { usesRuntimeKinds } from "../../model/field-kinds";
 import { renderDrizzle } from "../render-drizzle";
 import { renderZod } from "../render-zod";
 import { renderPytestWeb } from "./render-pytest";
@@ -79,6 +80,11 @@ export function pythonWebHost(app: PythonApp): WebHost {
         add(`src/db/${kebab(r.name)}-schema.ts`, renderDrizzle(r, model), "renderDrizzle");
       }
       add("src/db/columns.ts", readFileSync(join(BACKEND_RUNTIME_DIR, "columns.ts"), "utf8"), "backend-runtime/columns.ts");
+      // The zod schemas and the drizzle row types of the kinds beyond text, number and date import these two.
+      if (usesRuntimeKinds(model)) {
+        add("src/shared/kinds.ts", readFileSync(join(BACKEND_RUNTIME_DIR, "optional", "kinds.ts"), "utf8"), "backend-runtime/optional/kinds.ts");
+        add("src/db/column-types.ts", readFileSync(join(BACKEND_RUNTIME_DIR, "optional", "column-types.ts"), "utf8"), "backend-runtime/optional/column-types.ts");
+      }
       return files;
     },
   };

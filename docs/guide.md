@@ -246,7 +246,8 @@ mixes the app's actions with the stepper's `http` domain:
 
 | Action | Does |
 | --- | --- |
-| `<name>_open_list` | Opens a list, optionally with filters and a page |
+| `<name>_open_list` | Opens a list, optionally with filters (a range is `{"min": .., "max": ..}`, an `any` filter a list), a sort and a page |
+| `<name>_search`, `<name>_filter_range` | Types a query into the list's search box; sets one range filter. Both check the rows that come back |
 | `<name>_create`, `<name>_edit` | Fills the form by field label; `expect_error` checks a refusal |
 | `<name>_open_detail`, `<name>_assert_detail` | Opens a row; checks the values it shows |
 | `<name>_assert_row` | A list row with these values is there (or, with `present: false`, is not) |

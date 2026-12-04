@@ -9,6 +9,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import type { ApiModel } from "../../model/api-model";
 import { type SpecFeature, specFeatures } from "../../model/features";
+import { usesRuntimeKinds } from "../../model/field-kinds";
 import type { Check } from "../../http/spec";
 import { repoAsset } from "../../shared/assets";
 import { PY_BACKEND_HASH_HEADER } from "../../shared/headers";
@@ -18,6 +19,7 @@ import { renderUi } from "../../web/render";
 import { declaresCustom } from "../render-custom";
 import { capabilityErrors } from "../target";
 import { TYPESCRIPT_TARGET } from "../typescript-target";
+import { usesFiles } from "../../model/files";
 import { moduleName, tableVar } from "./names";
 import { renderApp, renderRouter } from "./render-fastapi";
 import { HEADER, renderPydantic } from "./render-pydantic";
@@ -30,7 +32,7 @@ import { PYTHON_HOST_REPLACES, pythonWebHost } from "./web-host";
  * refused before anything is rendered (the pipeline's validate, through capabilityErrors; renderPythonBackend throws
  * the same message for a caller that skips it), never rendered with that part silently left out.
  */
-export const PYTHON_FEATURES: ReadonlySet<string> = new Set(["aggregates", "computed", "readOnly", "stateMachine", "whileParent"]);
+export const PYTHON_FEATURES: ReadonlySet<string> = new Set(["aggregates", "computed", "readOnly", "stateMachine", "whileParent", "uniqueRules", "noOverlap", "number", "archive", "capacity", "monotonic"]);
 
 /**
  * What the Python backend declares to the capability check: its --backend id, its name, and every spec feature it
@@ -40,7 +42,7 @@ export const PYTHON_FEATURES: ReadonlySet<string> = new Set(["aggregates", "comp
 export const PYTHON_CAPABILITIES: { id: string; label: string; supports: ReadonlySet<SpecFeature> } = {
   id: "python",
   label: "Python",
-  supports: new Set<SpecFeature>([...(PYTHON_FEATURES as ReadonlySet<SpecFeature>), "hooks", "actions", "ui"]),
+  supports: new Set<SpecFeature>([...(PYTHON_FEATURES as ReadonlySet<SpecFeature>), "hooks", "actions", "files", "csv", "ui"]),
 };
 
 /** The spec features a model uses that the Python backend does not render, sorted. */
@@ -187,12 +189,16 @@ function renderEnv(model: ApiModel): string {
     ``,
     `from server import schema`,
     `from server.db import database_url, make_engine, migration_connection`,
-    ...[...modules.map((r) => [moduleName(r), `from server.tables import ${moduleName(r)} as ${moduleName(r)}_table`]), ["metadata", "from server.tables import metadata"]]
+    ...[
+      ...modules.map((r) => [moduleName(r), `from server.tables import ${moduleName(r)} as ${moduleName(r)}_table`]),
+      // Names imported without `as` share one statement, sorted (ruff's isort).
+      ["metadata", `from server.tables import metadata${model.resources.some((r) => r.number !== undefined) ? ", number_sequences" : ""}`],
+    ]
       .sort(([a], [b]) => (a! < b! ? -1 : 1))
       .map(([, line]) => line!),
     ``,
     `#: Every table, so the MetaData holds them all when Alembic compares it with the database.`,
-    `TABLES = [${modules.map((r) => `${moduleName(r)}_table.${tableVar(r)}`).join(", ")}]`,
+    `TABLES = [${[...modules.map((r) => `${moduleName(r)}_table.${tableVar(r)}`), ...(model.resources.some((r) => r.number !== undefined) ? ["number_sequences.number_sequences"] : [])].join(", ")}]`,
     ``,
     ``,
     `def run(connection: Connection) -> None:`,
@@ -299,6 +305,17 @@ export function renderPythonBackend(model: ApiModel, options: PythonRenderOption
     if (files.has("server/hooks.py")) throw new Error("python-runtime/optional/hooks.py would overwrite the generated server/hooks.py");
     files.set("server/hooks.py", readFileSync(join(RUNTIME_DIR, "optional", "hooks.py"), "utf8"));
   }
+  // The value rules of the kinds beyond text, number and date, only for an app that has one.
+  if (usesRuntimeKinds(model)) {
+    if (files.has("server/kinds.py")) throw new Error("python-runtime/optional/kinds.py would overwrite the generated server/kinds.py");
+    files.set("server/kinds.py", readFileSync(join(RUNTIME_DIR, "optional", "kinds.py"), "utf8"));
+  }
+  // Attachments and CSV, each runtime file only when a field or a resource uses it.
+  if (usesFiles(model)) files.set("server/files.py", readFileSync(join(RUNTIME_DIR, "optional", "files.py"), "utf8"));
+  if (model.resources.some((r) => r.csv !== undefined)) files.set("server/csvio.py", readFileSync(join(RUNTIME_DIR, "optional", "csvio.py"), "utf8"));
+  // The rules runtime when a router imports it, and the record numbers' table when a resource has a `number`.
+  if (routers.some((t) => t.includes("from server import rules"))) files.set("server/rules.py", readFileSync(join(RUNTIME_DIR, "optional", "rules.py"), "utf8"));
+  if (model.resources.some((r) => r.number !== undefined)) files.set("server/tables/number_sequences.py", readFileSync(join(RUNTIME_DIR, "optional", "number_sequences.py"), "utf8"));
   if (web !== undefined) {
     // The host's files replace package.json and pyproject.toml; neither they nor renderUi's write over any other.
     for (const [path, text] of PYTHON_WEB_HOST.compose(model, { name: ui!, files: web, packages: uiPackages(options.uiOptions) })) {

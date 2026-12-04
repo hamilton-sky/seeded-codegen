@@ -80,7 +80,10 @@ export type Paging = { defaultLimit: number; maxLimit: number };
 
 /** The calls the pages make for one resource. Methods, so a typed resource's API fits the untyped page config. */
 export type ResourceApi<Row, Create = Record<string, unknown>, Edit = Record<string, unknown>> = {
-  /** One page of rows (page 1 unless the resource paginates), with the filters that have a value. */
+  /**
+   * One page of rows (page 1 unless the resource paginates), with the filters that have a value. A value of several
+   * lines is several values of one parameter (`?status=a&status=b`).
+   */
   list(filters: Record<string, string>, page: number): Promise<Row[]>;
   /** Every row: for a paginated resource, page by page with `maxLimit` rows each. */
   listAll(): Promise<Row[]>;
@@ -107,7 +110,7 @@ export function resourceApi<Row, Create = Record<string, unknown>, Edit = Record
     request("GET", `${base}${query([...params, ["limit", String(limit)], ["offset", String(offset)]])}`);
   return {
     async list(filters, page) {
-      const params = Object.entries(filters).filter(([, v]) => v !== "");
+      const params = Object.entries(filters).flatMap(([k, v]) => v.split("\n").filter((x) => x !== "").map((x): [string, string] => [k, x]));
       if (!paginate) return request<Row[]>("GET", `${base}${query(params)}`);
       return (await listPage(params, paginate.defaultLimit, (page - 1) * paginate.defaultLimit)).items;
     },
