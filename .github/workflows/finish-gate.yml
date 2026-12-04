@@ -5,12 +5,14 @@ name: Finish gate
 # Two cases from src/fixtures/longtext.spec.json:
 #
 #   as-is          built as it is: the gate must exit 0.
-#   spec-fixable   the same spec with the Project's name-like fields removed, so its pages have no human heading:
-#                  the gate must exit 6 with a spec-owned failure that carries a hint and a book chapter.
+#   spec-fixable   the same spec plus a check that states a wrong rule (a project created with no fields is
+#                  refused, the check expects 201): the gate must exit 6 with a spec-owned failure that carries
+#                  a hint and a book chapter. (It used to remove the name-like fields for a heading-uuid failure,
+#                  but a record with no title is now shown as "Project 3F2A1C", never by its raw id.)
 #
 # Both blockers measured when the gate landed are fixed (the generated smoke workflow now moves a parent into the
 # state a child's `whileParent` allows, and p1/fix is merged), so the as-is case is a required check.
-# The spec-fixable case must exit 6, and its failure list must hold the spec-owned heading-uuid one.
+# The spec-fixable case must exit 6, and its failure list must hold the spec-owned failure of that check.
 
 on:
   pull_request:
@@ -57,7 +59,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: hamilton-sky/playwright-stepper-framework
-          ref: 44b0d51ef7767fe6a895d37802a374c22ef2058c
+          ref: ab0470fe804c60c5fb06021201e0379aa8a4bbb4
           path: .stepper
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -95,9 +97,11 @@ jobs:
             node -e '
               const fs = require("fs");
               const spec = JSON.parse(fs.readFileSync("out/finish/spec.json", "utf8"));
-              const project = spec.resources.find((r) => r.name === "Project");
-              // No name, title or reference-like text field is left: the heading of a project is its id.
-              project.fields = project.fields.filter((f) => !["name", "sponsorEmail", "summary", "reference"].includes(f.name));
+              // A check that states a rule the app does not have: a project with no fields is refused (400), not created.
+              spec.checks = [...(spec.checks ?? []), { name: "empty_project_created", description: "A project can be created with no fields at all.",
+                steps: [
+                  { action: "http_request", description: "Create a project with an empty body", extra: { method: "POST", path: "/projects", json: {} } },
+                  { action: "http_assert_status", description: "The API says created", extra: { expected: 201 } } ] }];
               fs.writeFileSync("out/finish/spec.json", JSON.stringify(spec, null, 2));
             '
           fi
@@ -120,7 +124,7 @@ jobs:
               const r = JSON.parse(require("fs").readFileSync("out/finish/report.json", "utf8"));
               const mine = r.failures.filter((f) => f.owner === "spec" && f.hint && f.chapter);
               if (!mine.length) { console.error("no spec-owned failure with a hint and a chapter"); process.exit(1); }
-              if (!mine.some((f) => /heading-uuid/.test(f.message))) { console.error("no heading-uuid failure among the spec-owned ones"); process.exit(1); }
+              if (!mine.some((f) => f.chapter === "checks" && /empty_project_created/.test(f.message))) { console.error("no failure of the check empty_project_created among the spec-owned ones"); process.exit(1); }
               console.log(`${mine.length} spec-owned failure(s) with a hint, as expected`);
             '
           fi

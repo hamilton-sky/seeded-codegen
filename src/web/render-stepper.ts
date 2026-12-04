@@ -72,6 +72,8 @@ function fieldTuple(f: ModelField, model: ApiModel, locatorName: string, filter 
   if (!filter && f.isRef) {
     const parent = parentOf(f, model);
     args.push(`ref=${py(parent.path)}`, `choose=${has(parent, "list") ? "True" : "False"}`);
+    // A parent with no title is shown by a made-up label (runtime displayOf): the stepper works it out from the id.
+    if (has(parent, "list") && parent.titleFields.length === 0) args.push(`untitled=${py(label(parent.name))}`);
   }
   return `Field(${args.join(", ")})`;
 }

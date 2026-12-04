@@ -120,6 +120,8 @@ def _shown(field, value) -> str:
         return "Yes" if truth else "No" if truth is False else str(value)
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
+    if field.kind == "ref" and getattr(field, "untitled", None):
+        return f"{field.untitled} {str(value).replace('-', '')[:6].upper()}"
     return str(value)
 
 

@@ -56,6 +56,9 @@ class Field:
     #: For a ref: the parent's path, and whether the parent has a list to choose from.
     ref: str | None = None
     choose: bool = False
+    #: For a ref to a parent with no title: the parent's singular. The page shows such a parent as
+    #: "<singular> <first 6 hex digits of its id, upper case>" (displayOf in the web runtime).
+    untitled: str | None = None
     #: For a filter: exact | any | range | contains. A range's upper end is `upper`; `range` types its ends.
     match: str = "exact"
     upper: Locator | None = None
@@ -170,15 +173,18 @@ class BasePage(SharedBasePage):
 
     async def _choose(self, locator: Locator, option_text: str, wait: bool = False) -> bool:
         """
-        Selects the option shown as `option_text` in a native select (its Locator's css), and reads it
-        back. With `wait`, waits for the option to appear: a ref's options load after the form.
+        Selects the option shown as `option_text` in a native select (its Locator's css), or else the
+        option whose value it is (a ref to a parent with no title is named by its id), and reads it back.
+        With `wait`, waits for the option to appear: a ref's options load after the form.
         """
         css = locator.css
 
         async def option_value():
             return await self._eval(
                 f"(() => {{ const s = document.querySelector({_js_str(css)}); if (s === null || !s.options) return null; "
-                f"const o = [...s.options].find((x) => x.text.trim() === {_js_str(option_text)}); "
+                f"const o = [...s.options].find((x) => x.text.trim() === {_js_str(option_text)}) "
+                # A parent with no title shows a made-up label ("Project 3F2A1C"), so a flow names it by its id.
+                f"?? [...s.options].find((x) => x.value !== '' && x.value === {_js_str(option_text)}); "
                 f"return o === undefined ? null : o.value; }})()")
         value = await (self._until(option_value) if wait else option_value())
         if value is None:

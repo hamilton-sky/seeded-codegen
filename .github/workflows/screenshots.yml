@@ -95,7 +95,8 @@ jobs:
         run: |
           if [ -f out/matrix/summary.md ]; then
             cat out/matrix/summary.md >> "$GITHUB_STEP_SUMMARY"
-            if [ -f out/matrix/feedback.md ]; then cat out/matrix/feedback.md >> "$GITHUB_STEP_SUMMARY"; fi
+            # Also into the log, which can be read without downloading the artifact.
+            if [ -f out/matrix/feedback.md ]; then cat out/matrix/feedback.md >> "$GITHUB_STEP_SUMMARY"; head -c 30000 out/matrix/feedback.md; fi
           fi
       - name: Upload screenshots and probes
         if: always()
