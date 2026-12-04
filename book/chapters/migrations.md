@@ -3,7 +3,7 @@ id: migrations
 order: 90
 title: Changing an app that has data
 read_when: the app is already running with real rows and the request changes a field, renames something, removes something, or makes a rule stricter
-keys: [renamedFrom, deprecated, backfillFrom, allow-destructive]
+keys: [renamedFrom, deprecated, backfillFrom]
 related: [fields, limits, mistakes]
 ---
 # Changing an app that has data

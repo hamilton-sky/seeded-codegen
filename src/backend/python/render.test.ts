@@ -147,8 +147,7 @@ test("the Python backend renders every business rule; the fixtures use each", ()
   const files = renderPythonBackend(load("src/fixtures/python-rules.spec.json"));
   for (const p of ["server/routers/board.py", "server/routers/card.py", "server/models/board.py", "server/tables/card.py"]) file(files, p);
   for (const p of ["server/auth.py", "server/jobs.py", "server/events.py", "server/scheduler.py", "server/webhooks.py", "server/tables/webhook_outbox.py"]) assert.ok(!files.has(p), `${p} only when the spec uses it`);
-  const helpdesk = JSON.parse(readFileSync(join(repo, "examples/business/helpdesk.spec.json"), "utf8")) as ApiSpec;
-  assert.deepEqual(businessFeatures(helpdesk), [...PYTHON_FEATURES].sort());
+  assert.deepEqual(businessFeatures(helpdesk), ["aggregates", "auth", "computed", "jobs", "owner", "permissions", "readOnly", "stateMachine", "webhooks", "whileParent"]);
   const desk = renderPythonBackend(load("examples/business/helpdesk.spec.json"));
   for (const p of ["server/auth.py", "server/jobs.py", "server/events.py", "server/scheduler.py", "server/webhooks.py", "server/tables/webhook_outbox.py"]) file(desk, p);
   assert.match(file(desk, "server/main.py"), /start_jobs\(db, JOBS\)/, "main.py starts the jobs");

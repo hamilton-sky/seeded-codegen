@@ -25,7 +25,7 @@ const CHECKS = join(repo, "src", "fixtures", "checks.spec.json");
 const HELPDESK = join(repo, "examples", "business", "helpdesk.spec.json");
 /** What a backend that renders only state machines, computed fields, aggregates, readOnly and whileParent says of the helpdesk. */
 const HELPDESK_REFUSAL_LINE =
-  "- The COBOL backend does not render auth, jobs, owner, permissions and webhooks yet (it renders aggregates, archive, capacity, computed, monotonic, noOverlap, number, readOnly, stateMachine, uniqueRules and whileParent): build this spec with --backend typescript, or take those out of the spec.";
+  "- The COBOL backend does not render auth, jobs, owner, permissions and webhooks yet (it renders aggregates, computed, readOnly, stateMachine and whileParent): build this spec with --backend typescript, or take those out of the spec.";
 const NOTE = (path: string) => `note: ${path} is left as it is: no resource declares hooks or actions for it any more, so nothing imports it`;
 
 const root = mkdtempSync(join(tmpdir(), "pipeline-test-"));
