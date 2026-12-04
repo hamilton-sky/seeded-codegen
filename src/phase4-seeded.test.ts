@@ -747,3 +747,26 @@ test("the generator gets the allowlisted environment, without the host's secrets
   const [call] = x.claude.calls();
   for (const k of ["GH_TOKEN", "AWS_SECRET_ACCESS_KEY", "PATH"]) assert.ok(call!.env.includes(k), `the claude CLI still sees ${k}`);
 });
+
+test("SEEDED_PROMPT=book: the first prompt is the book's pack, not HOUSE-STACK.md; a spec with lint warnings gets one review round; the default is unchanged", LONG, async () => {
+  const warned = await seeded({
+    target: "inventory",
+    env: { SEEDED_PROMPT: "book" },
+    responses: [{ json: cliJson({ structured: inventorySpec(), session: "s1" }) }, { json: cliJson({ structured: inventorySpec(), session: "s1" }) }],
+    steps: [{ exit: 0, stdout: "ok: resources" }],
+  });
+  const calls = warned.claude.calls();
+  const first = calls[0]!.prompt ?? "";
+  assert.ok(first.includes("codegen: the book of this generator"), "the root page of the book is in the prompt");
+  for (const doc of ["HOUSE-STACK.md", "UI-CONTRACT.md"]) {
+    const line = readFileSync(join(repo, "trial", "phase4", doc), "utf8").trim().split("\n")[0]!;
+    assert.ok(!first.includes(line), `the book prompt leaves out ${doc}`);
+  }
+  assert.equal(calls.length, 2, "one call and exactly one review round");
+  assert.ok((calls[1]!.prompt ?? "").includes("display_field_weak"), "the review carries the lint warning");
+  assert.equal(warned.run.status, "ok");
+
+  const plain = await seeded({ target: "inventory", responses: [{ json: cliJson({ structured: inventorySpec(), session: "s1" }) }], steps: [{ exit: 0, stdout: "ok: resources" }] });
+  assert.equal(plain.claude.calls().length, 1, "the default arm has no review round");
+  assert.ok(!(plain.claude.calls()[0]!.prompt ?? "").includes("codegen: the book of this generator"));
+});

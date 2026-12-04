@@ -13,6 +13,13 @@
 // book's chapters for spec `checks` (BOOK_CHAPTERS, a site rendered from src/fixtures/hooks.spec.json under the
 // target's name); a book it cannot read is a usage refusal. The checks are the app's own and never judge it.
 //
+// SEEDED_PROMPT=book (default: unchanged) swaps HOUSE-STACK.md and UI-CONTRACT.md in the first prompt for the codegen
+// book's prompt pack (src/book/index.ts promptPack: the root page, start-here, fields, limits, up to four chapters the
+// request routes to and one recipe, 15k tokens at most). The stepper chapters for `checks` are shown only when the
+// pack routed the `checks` chapter. After the first spec the generator accepts, the spec checker's warnings (never
+// more than 8) go back once as an optional review turn; a revised spec the generator refuses or fails is dropped and
+// the spec before the review is generated again, so the review can only help.
+//
 // usage: node trial/phase4/run-seeded.mjs <target> <model>   (model: haiku | opus)
 // env:   PHASE4_BUILD_MINUTES (default 20): the generator, gate included, is killed with its process group after this.
 //        STEPPER_DIR, STEPPER_PYTHON: the stepper the book is read from (and the generator validates checks with).
@@ -157,9 +164,9 @@ const BACKEND_TEXT = {
   python: { server: "the FastAPI + Pydantic + SQLAlchemy server on SQLite with its Alembic migrations and pytest tests", custom: "`server/<name>_custom.py` (Python)" },
 };
 
-function specPrompt(target, book, stack = targetStack(target)) {
+function specPrompt(target, book, stack = targetStack(target), pack = null) {
   const read = (...p) => readFileSync(join(REPO, ...p), "utf8").trim();
-  const chapters = book.map((c) => `### book ${c.chapter}\n\n${c.text.trim()}`).join("\n\n");
+  const chapters = (book ?? []).map((c) => `### book ${c.chapter}\n\n${c.text.trim()}`).join("\n\n");
   const b = BACKEND_TEXT[stack.backend];
   return `You configure a code generator. You fill in one house-stack ApiSpec, and the generator writes the whole app from it: ${b.server}, and the React UI with its pages. You never write the app's code. The one exception: a resource that declares \`hooks\` or \`actions\` gets a file ${b.custom}. The generator writes a stub of it, and you are then asked for its full contents. You write nothing else.
 
@@ -170,7 +177,7 @@ The ApiSpec format (TypeScript, from the generator's source):
 ${specTypes()}
 \`\`\`
 
-The two documents below describe the app the generator writes from your spec and how it is checked. You do not build any of it yourself: the resource paths, field names and actions you choose become the routes, labels and page elements they describe.
+${pack ? bookIntro(stack, pack) : `The two documents below describe the app the generator writes from your spec and how it is checked. You do not build any of it yourself: the resource paths, field names and actions you choose become the routes, labels and page elements they describe.
 
 ${stack.house.trim()}${stack.kitNote ? `\n\n${stack.kitNote.trim()}` : ""}
 
@@ -178,9 +185,9 @@ The request may ask for a look (a UI kit, a theme, an amount of motion): the spe
 
 ---
 
-${read("trial", "phase4", "UI-CONTRACT.md")}
+${read("trial", "phase4", "UI-CONTRACT.md")}`}
 
----
+${pack && !chapters ? "" : `---
 
 Self-checks (optional)
 
@@ -188,7 +195,7 @@ The spec may also carry \`checks\` (the \`Check\` type above): self-tests the ap
 
 ${chapters}
 
----
+`}---
 
 Fill in the ApiSpec for this request:
 
@@ -196,6 +203,58 @@ ${read("targets", target, "requests.md")}
 
 Answer with the ApiSpec as your structured output.`;
 }
+
+// ---------- The codegen book (SEEDED_PROMPT=book) ----------
+
+/** SEEDED_PROMPT: "book" or, by default, the prompt the runner has always built. Anything else is a usage refusal. */
+function promptMode(env = process.env) {
+  const v = env.SEEDED_PROMPT ?? "";
+  if (v === "" || v === "default") return "default";
+  if (v === "book") return "book";
+  usage(`SEEDED_PROMPT must be "book" or "default"; got ${JSON.stringify(v)}`);
+}
+
+/** The compiled book (dist/book/index.js): book(), checkSpec(), promptPack(), issueLine(). Needs `npm run build`. */
+function bookApi() {
+  try {
+    return createRequire(import.meta.url)(join(REPO, "dist", "book", "index.js"));
+  } catch (e) {
+    usage(`SEEDED_PROMPT=book needs the compiled book (npm run build): ${e instanceof Error ? e.message : e}`);
+  }
+}
+
+/** The book's pack for a request: its text, the chapters in it, and the request. A Python target also gets `backends`. */
+function bookPack(target, stack) {
+  const request = readFileSync(join(REPO, "targets", target, "requests.md"), "utf8");
+  const api = bookApi();
+  const pack = api.promptPack(request);
+  const extra = stack.backend === "python" ? `\n\n---\n\n${api.book("backends")}` : "";
+  return { text: pack.text + extra, chapters: stack.backend === "python" ? [...pack.chapters, "backends"] : pack.chapters, request };
+}
+
+/** What replaces HOUSE-STACK.md and UI-CONTRACT.md in the first prompt: a line on what follows, the kit note and the pack. */
+function bookIntro(stack, pack) {
+  return `The book below describes this generator: what each key of the spec says, what the app gets from it and the mistakes to avoid. You do not build any of the app yourself: the resource paths, field names and actions you choose become the routes, labels and page elements it generates. A rule no key says is a hook or an action.${stack.kitNote ? `\n\n${stack.kitNote.trim()}` : ""}
+
+${pack.text}`;
+}
+
+/** The spec checker's warnings for a spec, as `- ` lines (at most 8, warnings first) and the chapters they point at. */
+async function bookWarnings(spec, request) {
+  const api = bookApi();
+  const result = await api.checkSpec(spec, { request });
+  const found = [...result.warnings, ...result.info.filter((i) => i.severity === "warning")].slice(0, 8);
+  const see = [...new Set(found.map((i) => i.see).filter((x) => x && !x.startsWith("stepper:")))].slice(0, 2);
+  const chapters = see.map((id) => `### book ${id}\n\n${api.book(id)}`).join("\n\n").slice(0, 12_000);
+  return { lines: found.map((i) => api.issueLine(i)), chapters };
+}
+
+const reviewPrompt = ({ lines, chapters }) => `The generator accepted that spec. The spec checker has warnings: each one builds, but usually as a wrong screen or a missing rule. Fix the ones that are real for the request and leave the ones that are right.
+${lines.join("\n")}
+
+${chapters}
+
+Return the ApiSpec, whole, as your structured output, changed or not.`;
 
 const retryPrompt = (problems) => `The generator rejected that spec:
 ${problems}
@@ -335,7 +394,9 @@ async function runCell(target, model) {
   const files = JSON.stringify(FILES_SCHEMA);
   const stack = targetStack(target);
   const python = stack.backend === "python";
-  const firstPrompt = specPrompt(target, await readBookChapters(target), stack);
+  const book = promptMode() === "book";
+  const pack = book ? bookPack(target, stack) : null;
+  const firstPrompt = specPrompt(target, pack && !pack.chapters.includes("checks") ? null : await readBookChapters(target), stack, pack);
   const modelId = MODELS[model];
   const cap = CALL_CAP.seeded[model];
 
@@ -408,6 +469,25 @@ async function runCell(target, model) {
   }
   const failed = (b) => `the generator failed (${b.how}):\n${lastLines(b.output.trim() || "(no output)", 20)}`;
 
+  /**
+   * SEEDED_PROMPT=book: the spec checker's warnings go back once. A revised spec the generator accepts replaces the
+   * first; one it refuses or fails is dropped and the first is generated again. Null (the run goes on) unless that last
+   * generation fails; a review call that fails is a note, never the run's end.
+   */
+  async function reviewRound(answer, request) {
+    const found = await bookWarnings(answer, request);
+    if (!found.lines.length) return null;
+    const keep = run.spec;
+    const c = await call(reviewPrompt(found), schema);
+    if (c.done) { notes.push(`the review turn ended (${c.done.status}): ${c.done.reason}`); return null; }
+    const b = await specAnswer(c.answer);
+    if (b.code === 0) { collectStubs(b); notes.push(`review: the spec was revised after ${found.lines.length} warning(s)`); return null; }
+    notes.push(`review: the revised spec was dropped (${b.how}); the spec before it was generated again`);
+    run.spec = keep;
+    const again = await generate(keep);
+    return again.code === 0 ? null : end("gate_failed", failed(again));
+  }
+
   let outcome = null;
   let stubs = [];
   let specCount = 0;
@@ -451,6 +531,7 @@ async function runCell(target, model) {
     }
     if (b.code !== 0) { outcome = end("gate_failed", failed(b)); break; }
     collectStubs(b);
+    if (book) outcome = await reviewRound(c.answer, pack.request);
     break;
   }
 
