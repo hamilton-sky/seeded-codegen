@@ -1,4 +1,5 @@
-"""The app's HTTP edge: every error leaves as JSON ``{"error": "<message>"}``.
+"""The app's HTTP edge: every error leaves as JSON ``{"error": "<message>"}``, plus ``"field": "<name>"`` when the message
+is about one field of the body (so a form can show it beside its control).
 
 Copied as is into every generated Python app (server/http.py), the counterpart of the TypeScript app's
 src/server/http.ts. This is the first code a hostile request meets: the body is read here, before routing, the way
@@ -58,20 +59,25 @@ DATE = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
 class HttpError(Exception):
     """An error whose message is safe to show the caller, with the HTTP status (400 to 599) to answer with."""
 
-    def __init__(self, status: int, message: str) -> None:
+    def __init__(self, status: int, message: str, field: str | None = None) -> None:
         if isinstance(status, bool) or not isinstance(status, int) or status < 400 or status > 599:
             raise ValueError(f"HttpError status must be 400 to 599; got {status!r}")
         super().__init__(message)
         self.status = status
         self.message = message
+        self.field = field
+
+    def body(self) -> dict[str, str]:
+        """The JSON answer: the message, and the field it is about when there is one."""
+        return {"error": self.message} if self.field is None else {"error": self.message, "field": self.field}
 
 
 # ---------- Rules: the zod checks of the TypeScript app, as functions the generated models call ----------
 
 
-def rule(message: str) -> PydanticCustomError:
-    """A failed rule, raised from a model's validator; ``validate`` answers 400 with ``message`` as it is."""
-    return PydanticCustomError("rule", "{message}", {"message": message})
+def rule(message: str, field: str | None = None) -> PydanticCustomError:
+    """A failed rule, raised from a model's validator; ``validate`` answers 400 with ``message`` as it is and the ``field``."""
+    return PydanticCustomError("rule", "{message}", {"message": message, "field": field})
 
 
 def is_number(value: object) -> TypeIs[int | float]:
@@ -159,14 +165,23 @@ def validate[M: BaseModel](model: type[M], request: Request) -> M:
         return model.model_validate(body)
     except ValidationError as e:
         errors = e.errors()
-        raise HttpError(400, str(errors[0]["msg"]) if errors else "the body is not valid") from None
+        if not errors:
+            raise HttpError(400, "the body is not valid") from None
+        field = (errors[0].get("ctx") or {}).get("field")
+        raise HttpError(400, str(errors[0]["msg"]), field if isinstance(field, str) else None) from None
+
+
+def sentence(name: str) -> str:
+    """``bump-up`` or ``bumpUp`` as a label: ``Bump up``."""
+    words = re.sub(r"(?<=.)([A-Z])", r" \1", name.replace("-", " ")).lower()
+    return words[:1].upper() + words[1:]
 
 
 def integer_input(request: Request, key: str) -> int | float:
     """A counter's input: ``body[key]`` must be a whole number (Number.isInteger), else a 400."""
     value = request_body(request).get(key)
     if isinstance(value, bool) or not isinstance(value, (int, float)) or (isinstance(value, float) and not value.is_integer()):
-        raise HttpError(400, f"{key} must be an integer")
+        raise HttpError(400, f"{sentence(key)} must be a whole number", key)
     return whole(value)
 
 
@@ -261,7 +276,7 @@ def parse_json(raw: bytes, charset: str) -> object:
     except (ValueError, RecursionError):
         raise HttpError(400, _NOT_JSON) from None
     if _unencodable(value):
-        raise HttpError(400, "a text value holds a character the database cannot store")
+        raise HttpError(400, "A text value holds a character the database cannot store")
     return value
 
 
@@ -373,7 +388,7 @@ class BodyReader:
                 encoding = (_header(scope, b"content-encoding") or "").strip().lower()
                 value = parse_json(_decompress(raw, encoding), media[1])
             except HttpError as e:
-                response = JSONResponse({"error": e.message}, status_code=e.status)
+                response = JSONResponse(e.body(), status_code=e.status)
                 await response(scope, receive, send)
                 return
             scope.setdefault("state", {})[BODY_KEY] = value
@@ -388,40 +403,42 @@ def _field(column: str) -> str:
     return re.sub(r"_([a-z0-9])", lambda m: m.group(1).upper(), column)
 
 
-def _path(table: str) -> str:
-    """``head_coaches`` -> ``head-coaches``: the generator's table names are the resource paths with ``_`` for ``-``."""
-    return table.replace("_", "-")
-
-
 _IDENT = re.compile(r"[a-z][a-z0-9_]*")
 
 
-def _integrity(exc: IntegrityError, metadata: MetaData) -> tuple[int, str] | None:
-    """The status and message for a constraint the caller's request broke, by SQLite's extended error code."""
+def _integrity(exc: IntegrityError, metadata: MetaData) -> tuple[int, str, str | None] | None:
+    """The status, message and field for a constraint the caller's request broke, by SQLite's extended error code."""
     code = getattr(exc.orig, "sqlite_errorcode", None)
     text = str(exc.orig)
+    # The app's own messages for its constraints (server/tables/__init__.py): `check:<name>`, `unique:<table>.<column>`.
+    known: dict[str, dict[str, str]] = metadata.info.get("db_messages", {})
+
+    def say(key: str, fallback: str, field: str | None = None) -> tuple[str, str | None]:
+        entry = known.get(key)
+        return (entry["message"], entry.get("field")) if entry else (fallback, field)
+
     if code in (2067, 1555):  # SQLITE_CONSTRAINT_UNIQUE, _PRIMARYKEY: "UNIQUE constraint failed: teams.name"
         m = re.fullmatch(r"UNIQUE constraint failed: ([a-z0-9_]+)\.([a-z0-9_]+)", text)
         if m and _IDENT.fullmatch(m.group(2)):
-            return 409, f"{_field(m.group(2))} must be unique"
-        return 409, "a value that must be unique is already taken"
+            field = _field(m.group(2))
+            message, named = say(f"unique:{m.group(1)}.{m.group(2)}", f"{sentence(field)} is already taken", field)
+            return 409, message, named
+        return 409, "A value that must be unique is already taken", None
     if code == 787:  # SQLITE_CONSTRAINT_FOREIGNKEY: names no column; the routers check refs first
-        return 400, "a reference does not match an existing row"
+        return 400, "A reference does not match an existing row", None
     if code == 1811:  # SQLITE_CONSTRAINT_TRIGGER: a RESTRICT foreign key refused a delete
-        return 409, "the row is still referenced by other rows"
+        return 409, "This can't be deleted while other records depend on it", None
     if code == 275:  # SQLITE_CONSTRAINT_CHECK: "CHECK constraint failed: players_age_min"
         m = re.fullmatch(r"CHECK constraint failed: ([a-z0-9_]+)", text)
+        if m and m.group(1).endswith("_computed"):
+            # A computed column Postgres could not work out: its data exception, as the TypeScript app says.
+            return 400, "A value is not valid for the database", None
         if m:
-            for table in metadata.tables.values():
-                for column in table.columns:
-                    if m.group(1) in (f"{table.name}_{column.name}_min", f"{table.name}_{column.name}_max"):
-                        return 400, f"{_field(column.name)} is out of range"
-                    if m.group(1) == f"{table.name}_{column.name}_computed":
-                        # A computed column Postgres could not work out: its data exception, as the TypeScript app says.
-                        return 400, "a value is not valid for the database"
-        return 400, "a value is out of range"
+            message, named = say(f"check:{m.group(1)}", "A value is out of range")
+            return 400, message, named
+        return 400, "A value is out of range", None
     if code == 1299:  # SQLITE_CONSTRAINT_NOTNULL
-        return 400, "a value is not valid for the database"
+        return 400, "A value is not valid for the database", None
     return None
 
 
@@ -437,7 +454,7 @@ def install(app: FastAPI, metadata: MetaData) -> None:
             return await internal(request, exc)
         if exc.status >= 500:
             log.error("%s %s answered %d: %s", request.method, request.url.path, exc.status, exc.message)
-        return JSONResponse({"error": exc.message}, status_code=exc.status)
+        return JSONResponse(exc.body(), status_code=exc.status)
 
     async def not_found(request: Request, exc: Exception) -> Response:
         status = exc.status_code if isinstance(exc, StarletteHTTPException) else 404
@@ -453,7 +470,8 @@ def install(app: FastAPI, metadata: MetaData) -> None:
         answer = _integrity(exc, metadata) if isinstance(exc, IntegrityError) else None
         if answer is None:
             return await internal(request, exc)
-        return JSONResponse({"error": answer[1]}, status_code=answer[0])
+        body = {"error": answer[1]} if answer[2] is None else {"error": answer[1], "field": answer[2]}
+        return JSONResponse(body, status_code=answer[0])
 
     async def internal(request: Request, exc: Exception) -> Response:
         log.error("%s %s failed", request.method, request.url.path, exc_info=exc)

@@ -6,7 +6,7 @@
 import { useState, type FormEvent } from "react";
 import { Button, ConfirmDialog, EmptyState, FilterBar, PageHeader, Pagination, SelectField, TextField } from "../ui/index.tsx";
 import { errorText } from "./api.ts";
-import type { ResourceConfig } from "./config.ts";
+import { deleteManyCopy, type ResourceConfig } from "./config.ts";
 import { DataTable } from "./data-table.tsx";
 import { navigate, useLocation } from "./navigation.tsx";
 import { usePageState, useList, useRemove } from "./queries.tsx";
@@ -31,6 +31,7 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
 
   const rows = state.status === "ok" ? state.data : [];
   const selected = selectedAmong(ticked, rows);
+  const copy = deleteManyCopy(resource, rows.filter((r) => selected.includes(r.id)));
   const newButton = (
     <Button data-testid={`${p}-new`} onClick={() => navigate(routeUrl({ page: "new", path: p }))}>
       New
@@ -137,13 +138,13 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
       {resource.delete ? (
         <ConfirmDialog
           confirmDisabled={busy}
-          confirmLabel="Delete"
+          confirmLabel={copy.confirmLabel}
           confirmTestId={`${p}-confirm-delete-selected`}
-          description="This cannot be undone."
+          description={copy.description}
           onConfirm={() => void removeSelected()}
           onOpenChange={setConfirming}
           open={confirming}
-          title={`Delete ${selected.length} ${selected.length === 1 ? resource.singular.toLowerCase() : resource.title.toLowerCase()}?`}
+          title={copy.title}
         />
       ) : null}
     </>

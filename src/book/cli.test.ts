@@ -43,8 +43,10 @@ test("check: exit 0 for a clean spec, 2 for errors, 6 for warnings under --stric
     assert.equal(JSON.parse(r.out).errors.length, 0);
     assert.equal(r.code, 0);
   });
-  const inv = readFileSync(join(__dirname, "..", "..", "targets", "inventory", "spec.json"), "utf8");
-  await withFile("warned.json", inv, async (p) => {
+  // A prose field called `note` renders as a one-line input: a warning, never an error.
+  const warned = JSON.parse(todos) as { resources: { fields: object[] }[] };
+  warned.resources[0]!.fields.push({ name: "note", type: "string", optional: true });
+  await withFile("warned.json", JSON.stringify(warned), async (p) => {
     assert.equal((await run(["check", p])).code, 0, "warnings never block");
     assert.equal((await run(["check", p, "--strict"])).code, 6);
   });

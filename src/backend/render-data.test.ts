@@ -81,9 +81,9 @@ test("books: isbn is unique, price has a >= 0 check and a zod minimum", () => {
   assert.ok(db.includes("check(\"books_price_min\", sql`${t.price} >= 0`)"), db);
   assert.ok(!db.includes("books_price_max"));
   const zod = file(files, "src/shared/book.ts");
-  assert.ok(zod.includes(`.min(0, { error: "price must be at least 0" })`), zod);
-  assert.ok(zod.includes(`"title is required"`) && zod.includes(`"title must not be blank"`), zod);
-  assert.ok(zod.includes(`.refine((v) => v.trim() !== "", { error: "title must not be blank" })`), zod);
+  assert.ok(zod.includes(`.min(0, { error: "Price must be 0 or more" })`), zod);
+  assert.ok(zod.includes(`"Enter a title"`) && zod.includes(`"Title must be text"`), zod);
+  assert.ok(zod.includes(`.refine((v) => v.trim() !== "", { error: "Enter a title" })`), zod);
 });
 
 test("inventory: quantity is an integer column with default 0, sku is refused on update and replace", () => {
@@ -93,8 +93,8 @@ test("inventory: quantity is an integer column with default 0, sku is refused on
   assert.ok(db.includes("check(\"items_quantity_min\", sql`${t.quantity} >= 0`)"), db);
   assert.ok(db.includes(`    sku: text("sku").notNull().unique(),`), db);
   const zod = file(files, "src/shared/item.ts");
-  assert.ok(zod.includes(`.int({ error: "quantity must be an integer" })`), zod);
-  const refused = `  sku: z.never({ error: "sku cannot be changed" }).optional(),`;
+  assert.ok(zod.includes(`.int({ error: "Quantity must be a whole number" })`), zod);
+  const refused = `  sku: z.never({ error: "Sku can't be changed" }).optional(),`;
   assert.ok(block(zod, "updateItemSchema").includes(refused), zod);
   assert.ok(block(zod, "replaceItemSchema").includes(refused), zod);
   assert.ok(block(zod, "createItemSchema").includes(`  sku: fields.sku,`), zod);
@@ -111,7 +111,7 @@ test("blog: posts.author_id references authors.id with restrict, and posts impor
   assert.ok(db.includes(`    authorId: text("author_id").notNull().references(() => authors.id, { onDelete: "restrict" }),`), db);
   assert.ok(db.includes(`    published: boolean("published").notNull().default(false),`), db);
   const zod = file(files, "src/shared/post.ts");
-  assert.ok(zod.includes(`"authorId must not be blank"`), zod);
+  assert.ok(zod.includes(`"Choose an author"`), zod);
   assert.ok(block(zod, "updatePostSchema").includes(`  authorId: fields.authorId.optional(),`), zod);
   assert.ok(block(zod, "createPostSchema").includes(`  authorId: fields.authorId,`), zod);
   assert.equal(file(files, "src/db/schema.ts").split("\n").filter((l) => l.startsWith("export ")).join("\n"), `export * from "./author-schema.ts";\nexport * from "./post-schema.ts";`);
@@ -121,10 +121,10 @@ test("contacts: phone is optional everywhere, email uses v2's regex", () => {
   const files = renderAll(load("contacts"));
   const zod = file(files, "src/shared/contact.ts");
   for (const s of ["createContactSchema", "replaceContactSchema", "updateContactSchema"]) assert.ok(block(zod, s).includes(`  phone: fields.phone.optional(),`), `${s}\n${zod}`);
-  assert.ok(zod.includes(String.raw`.regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, { error: "email must be an email" })`), zod);
+  assert.ok(zod.includes(String.raw`.regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, { error: "Email must be an email address, like name@example.com" })`), zod);
   assert.ok(!zod.includes("z.email("));
   // An optional string may be blank, as in v2.
-  assert.ok(!zod.includes(`"phone must not be blank"`), zod);
+  assert.ok(!fieldLine(zod, "phone").includes(`v.trim() !== ""`), zod);
   const db = file(files, "src/db/contact-schema.ts");
   assert.ok(db.includes(`    phone: text("phone"),`), db);
   assert.ok(db.includes(`    email: text("email").notNull(),`), db);
@@ -164,12 +164,12 @@ test("a path that does not give a valid table name is refused", () => {
 
 test("integer fields are held to Postgres integer's range unless the spec is tighter", () => {
   const zod = renderZod(load("inventory").resources.find((r) => r.name === "Item")!, load("inventory"));
-  assert.ok(zod.includes(`.max(2147483647, { error: "quantity must be at most 2147483647" })`), zod);
+  assert.ok(zod.includes(`.max(2147483647, { error: "Quantity must be 2147483647 or less" })`), zod);
   assert.ok(!zod.includes("-2147483648"), "quantity's own min 0 is kept, not widened");
   const spec: ApiSpec = { resources: [{ name: "Note", path: "notes", fields: [{ name: "rank", type: "integer", max: 10 }, { name: "score", type: "number" }], refs: [], operations: ["create"], filters: [], counters: [] }] };
   const model = buildApiModel(spec);
   const text = renderZod(model.resources[0]!, model);
-  assert.ok(text.includes(`.min(-2147483648, { error: "rank must be at least -2147483648" }).max(10, { error: "rank must be at most 10" })`), text);
+  assert.ok(text.includes(`.min(-2147483648, { error: "Rank must be -2147483648 or more" }).max(10, { error: "Rank must be 10 or less" })`), text);
   assert.ok(!/score: .*2147483647/.test(text), "number fields are doublePrecision and get no integer bound");
 });
 
@@ -221,7 +221,7 @@ test("format date: a pattern and calendar check answering <field> must be a date
   const model = eventModel();
   const zod = renderZod(model.resources[0]!, model);
   for (const name of ["start", "end"]) {
-    const isDate = refine(fieldLine(zod, name), `${name} must be a date written YYYY-MM-DD`);
+    const isDate = refine(fieldLine(zod, name), `${name === "start" ? "Start" : "End"} must be a real date, written like 2030-01-31`);
     for (const v of ["2031-02-28", "2032-02-29", "2030-01-01", "1970-01-01", "9999-12-31"]) assert.equal(isDate(v), true, v);
     for (const v of ["2031-02-30", "2031-02-29", "2031-04-31", "2031-13-01", "2031-00-10", "2031-3-1", "01/03/2031", "2031-03-01T10:00", "tomorrow", "", "start-1"]) {
       assert.equal(isDate(v), false, v);
@@ -238,14 +238,14 @@ test("values: a check answering <field> must be one of <a>, <b>, ...; the field 
   const zod = renderZod(model.resources[0]!, model);
   const kind = fieldLine(zod, "kind");
   assert.match(kind, /^  kind: z\.string\(/, "a values field is a z.string(), so its type stays string");
-  const oneOf = refine(kind, "kind must be one of talk, workshop, panel");
+  const oneOf = refine(kind, "Kind must be one of: talk, workshop, panel");
   for (const v of ["talk", "workshop", "panel"]) assert.equal(oneOf(v), true, v);
   for (const v of ["Talk", "talk ", "party", "", "talk, workshop"]) assert.equal(oneOf(v), false, v);
-  const level = refine(fieldLine(zod, "level"), "level must be one of easy, hard");
+  const level = refine(fieldLine(zod, "level"), "Level must be one of: easy, hard");
   assert.equal(level("hard"), true);
   assert.equal(level("medium"), false);
   assert.ok(block(zod, "createEventSchema").includes(`  level: fields.level.optional(),`), "a default may be left out on create");
-  assert.ok(!fieldLine(zod, "name").includes("must be one of") && !fieldLine(zod, "name").includes("must be a date"), "a plain string gets neither check");
+  assert.ok(!fieldLine(zod, "name").includes("must be one of") && !fieldLine(zod, "name").includes("must be a real date"), "a plain string gets neither check");
 });
 
 test("field options leave the five example specs' zod modules as they were", () => {
@@ -253,7 +253,7 @@ test("field options leave the five example specs' zod modules as they were", () 
     const files = renderAll(load(name));
     for (const [path, text] of files) {
       if (!path.startsWith("src/shared/")) continue;
-      assert.ok(!text.includes("must be a date") && !text.includes("must be one of"), `${name}: ${path}`);
+      assert.ok(!text.includes("must be a real date") && !text.includes("must be one of"), `${name}: ${path}`);
     }
   }
 });

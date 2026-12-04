@@ -82,6 +82,10 @@ To add a backend: a folder `src/backend/<lang>/` with its renderers and a `targe
 | `src/http/spec.ts` | `ApiSpec` types, `API_SPEC_JSON_SCHEMA` (the model's structured-output schema), `HOUSE_SPEC_JSON_SCHEMA` (the house stack's spec, `ui` included), `validateApiSpec`, `HOUSE_VALIDATORS` (the list `validateHouseSpec` runs), `validateHouseSpec` |
 | `src/http/validate-fields.ts`, `validate-hooks.ts`, `validate-checks.ts` | The house validators for field options, hooks and actions, and `checks` |
 | `src/http/ui-options.ts` | The spec's `ui` options (kit, theme, motion): `KIT_IDS`, `THEME_IDS`, `MOTION_LEVELS`, `DEFAULT_UI`, `uiOptions`, `uiOptionErrors` |
+| `src/http/validate-limits.ts`, `validate-presentation.ts` | Limits and compare rules (`min`, `max`, lengths, `compare`); `title`, `label` and `tones` |
+| `src/model/messages.ts`, `src/model/hook-sets.ts` | The one wording of every refusal and field label, shared by both backends and the UI; what a hook may set or refuse (`hookSets`) |
+| `src/backend/hook-tests.ts`, `src/backend/python/hook-pytest.ts` | The post-pass that makes generated tests tolerate hooks |
+| `src/web/tones.ts` | `toneOf`, `tonesFor`: badge tones from the spec, the state machine or the value's name |
 | `src/http/house-schema.ts` | `houseSpecJsonSchema`, which `spec.ts` calls to build `HOUSE_SPEC_JSON_SCHEMA` from the v2 schema |
 | `src/http/business.ts` | Business rules: state machines, computed and aggregate fields, permissions, jobs and webhooks; their validation, rendering helpers and `businessFeatures(spec)` |
 | `src/http/generate.ts` | The v2 zero-dependency server renderer (`renderApi`); re-exports `buildApiModel` for older callers |

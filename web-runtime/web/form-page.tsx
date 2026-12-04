@@ -5,7 +5,7 @@
 // Copied as is into every --ui app (src/web/runtime/form-page.tsx).
 import { useState, type FormEvent } from "react";
 import { Button, Checkbox, DescriptionList, Form, PageHeader, SelectField, TextArea, TextField } from "../ui/index.tsx";
-import { errorText } from "./api.ts";
+import { ApiError, errorText } from "./api.ts";
 import { homeUrl, type FieldConfig, type ResourceConfig } from "./config.ts";
 import { fieldErrors, formBody, initialValues, readOnlyText, type FormValues } from "./form.ts";
 import { navigate } from "./navigation.tsx";
@@ -168,6 +168,8 @@ function FormView({
       navigate(resource.get ? routeUrl({ page: "detail", path: p, id: row.id }) : homeUrl(resource));
     } catch (e) {
       setFormError(errorText(e));
+      // A refusal that names a field also shows beside it, so the person sees where to look.
+      if (e instanceof ApiError && e.field !== undefined && resource.fields.some((f) => f.name === e.field)) setErrors({ [e.field]: e.message });
       setBusy(false);
     }
   };

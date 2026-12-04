@@ -144,6 +144,7 @@ const badgeTones = {
   neutral: "bg-muted text-muted-foreground border-border",
   warning: "bg-warning-surface text-warning border-warning/30",
   danger: "bg-destructive-surface text-destructive border-destructive/30",
+  info: "bg-primary/10 text-primary border-primary/30",
 } as const;
 
 const Badge: UiKit["Badge"] = ({ tone, children, ...props }) => (

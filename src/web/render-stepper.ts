@@ -10,7 +10,7 @@ import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
 import type { Check } from "../http/spec";
 import { repoAsset } from "../shared/assets";
 import { kebab } from "../shared/naming";
-import { displayField, editMethod, fieldLabel, kind, label, titleOf } from "./render-pages";
+import { editMethod, fieldLabel, kind, label, titleOf } from "./render-pages";
 import { sampleBody, sampleValue } from "./samples";
 
 type Value = string | number | boolean;
@@ -156,7 +156,7 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
     if (hasDelete(r)) {
       lines.push(
         `        DELETE = ${locator({ role: "button", name: "Delete", css: testid(`${p}-delete`), description: `the Delete button on a ${one}'s page` })}`,
-        `        CONFIRM_DELETE = ${locator({ role: "button", name: "Delete", css: testid(`${p}-confirm-delete`), description: `the Delete button in the delete ${one} dialog` })}`,
+        `        CONFIRM_DELETE = ${locator({ role: "button", name: `Delete ${one.toLowerCase()}`, css: testid(`${p}-confirm-delete`), description: `the Delete button in the delete ${one} dialog` })}`,
       );
     }
     for (const c of r.counters) {
@@ -252,9 +252,10 @@ export function renderSmokeWorkflow(model: ApiModel, name: string): string {
   const rows = new Map<string, Record<string, Value>>();
   /** What a ref to the resource takes: its shown value, or its stored id. */
   const refValue = (parent: ModelResource): Value => {
-    const display = displayField(parent);
     const row = rows.get(parent.path)!;
-    return has(parent, "list") && display !== null ? row[display]! : idRef(parent);
+    // The select's option is the parent's title: its title fields' values joined as the UI joins them.
+    const title = parent.titleFields.map((f) => row[f]).filter((v) => typeof v === "string" && v.trim() !== "");
+    return has(parent, "list") && title.length ? title.join(" \u00b7 ") : idRef(parent);
   };
   const pick = (values: Record<string, Value>, fields: ModelField[]): Record<string, Value> =>
     Object.fromEntries(fields.filter((f) => f.name in values).map((f) => [f.name, values[f.name]!]));

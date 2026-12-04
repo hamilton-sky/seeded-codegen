@@ -5,6 +5,8 @@
 // as zod does not): a bool is not a number, 1.0 is the integer 1, null is a wrong type.
 import type { ApiModel, ModelResource, ModelField } from "../../model/api-model";
 import { INT_MAX, INT_MIN } from "../../shared/constants";
+import { compareRules, PY_BREAKS } from "../../model/compare";
+import { kindOf, msg } from "../../model/field-kinds";
 import { PY_BACKEND_DOCSTRING } from "../../shared/headers";
 import { attrName, columnName, pyNum, pyStr } from "./names";
 
@@ -14,60 +16,42 @@ export const HEADER = PY_BACKEND_DOCSTRING;
 /** zod's integers are bounded to 32 bits by the TypeScript app (Postgres integer); the Python app keeps the bound. */
 export { INT_MAX, INT_MIN };
 
-/** The longest unique string a caller may send, as in the TypeScript app. */
-const UNIQUE_MAX = 800;
-
-const PY_TYPE = { string: "str", number: "float", integer: "int", boolean: "bool" } as const;
-
 type Mode = "create" | "replace" | "update";
 
 /** The check function of one field: `_check_<attr>`. */
 const checkName = (f: ModelField): string => `_check_${attrName(f.name)}`;
 
-/** The bounds zod checks for a number field: an integer's are clamped to 32 bits. */
-export function bounds(f: ModelField): { min?: number; max?: number } {
-  if (f.type !== "integer") return { min: f.min, max: f.max };
-  return { min: Math.max(f.min ?? INT_MIN, INT_MIN), max: Math.min(f.max ?? INT_MAX, INT_MAX) };
+/** `_check_<attr>(value)`: the field's rules in zod's order (its kind's, src/model/kinds/); returns the value to keep. */
+function checkFunction(f: ModelField): string[] {
+  const k = kindOf(f).python(f);
+  return [
+    ``,
+    ``,
+    `def ${checkName(f)}(value: object) -> ${k.returns}:`,
+    `    """${k.doc}"""`,
+    ...k.steps.flatMap((step) => [`    if ${step.when}:`, `        raise rules.rule(${pyStr(step.message)}, ${pyStr(f.name)})`]),
+    `    return ${k.ret}`,
+  ];
 }
 
-/** `_check_<attr>(value)`: the field's rules in zod's order; returns the value to keep (an integer as an int). */
-function checkFunction(f: ModelField): string[] {
-  const n = f.name;
-  const fail = (message: string): string => `        raise rules.rule(${pyStr(message)})`;
-  const lines: string[] = [];
-  const when = (condition: string, message: string): void => {
-    lines.push(`    if ${condition}:`, fail(message));
-  };
-  switch (f.type) {
-    case "string": {
-      lines.push(``, ``, `def ${checkName(f)}(value: object) -> str:`, `    """${n}: the TypeScript app's rules, first failing first."""`);
-      when("not isinstance(value, str)", `${n} must be a string`);
-      when(`"\\0" in value`, `${n} must not contain a NUL character`);
-      if (f.unique) when(`rules.js_length(value) > ${UNIQUE_MAX}`, `${n} must be at most ${UNIQUE_MAX} characters`);
-      if (f.required) when("rules.js_blank(value)", `${n} must not be blank`);
-      if (f.format === "email") when("not rules.is_email(value)", `${n} must be an email`);
-      if (f.format === "date") when("not rules.is_date(value)", `${n} must be a date written YYYY-MM-DD`);
-      if (f.values) when(`value not in (${f.values.map(pyStr).join(", ")}${f.values.length === 1 ? "," : ""})`, `${n} must be one of ${f.values.join(", ")}`);
-      lines.push(`    return value`);
-      return lines;
-    }
-    case "number":
-    case "integer": {
-      const { min, max } = bounds(f);
-      lines.push(``, ``, `def ${checkName(f)}(value: object) -> int | float:`, `    """${n}: the TypeScript app's rules, first failing first."""`);
-      when("not rules.is_number(value)", `${n} must be a number`);
-      if (f.type === "integer") when("not rules.is_safe_integer(value)", `${n} must be an integer`);
-      if (min !== undefined) when(`value < ${pyNum(min)}`, `${n} must be at least ${min}`);
-      if (max !== undefined) when(`value > ${pyNum(max)}`, `${n} must be at most ${max}`);
-      lines.push(f.type === "integer" ? `    return rules.whole(value)` : `    return value`);
-      return lines;
-    }
-    case "boolean":
-      lines.push(``, ``, `def ${checkName(f)}(value: object) -> bool:`, `    """${n}: true or false."""`);
-      when("not isinstance(value, bool)", `${n} must be true or false`);
-      lines.push(`    return value`);
-      return lines;
-  }
+/**
+ * `crossed(row)`: the first rule between two fields that a row (JSON names) breaks, as `(message, field)`, else None; a
+ * rule with an empty side holds. The input models call it on the body, and the PATCH route on the merged row.
+ */
+function crossedFunction(r: ModelResource): string[] {
+  const rules = compareRules(r);
+  if (!rules.length) return [];
+  return [
+    ``,
+    ``,
+    `def crossed(row: dict[str, typing.Any]) -> tuple[str, str] | None:`,
+    `    """The first rule between two fields that a row breaks, as (message, field); a rule with an empty side holds."""`,
+    ...rules.flatMap((x) => [
+      `    if row.get(${pyStr(x.left.name)}) is not None and row.get(${pyStr(x.right.name)}) is not None and row[${pyStr(x.left.name)}] ${PY_BREAKS[x.op]} row[${pyStr(x.right.name)}]:`,
+      `        return ${pyStr(x.message)}, ${pyStr(x.left.name)}`,
+    ]),
+    `    return None`,
+  ];
 }
 
 /** The server-set fields a body may hold (a state machine's field, readOnly fields): checked when sent, then dropped. */
@@ -118,11 +102,11 @@ function inputModel(r: ModelResource, mode: Mode): string[] {
   for (const f of fields) {
     const attr = attrName(f.name);
     const send = mustSend(f, mode);
-    out.push(`    ${attr}: ${PY_TYPE[f.type]}${send ? "" : " | None"}${fieldArgs(attr, f.name, columnName(f.name), !send)}`);
+    out.push(`    ${attr}: ${kindOf(f).types.python}${send ? "" : " | None"}${fieldArgs(attr, f.name, columnName(f.name), !send)}`);
   }
   for (const f of kept) {
     const attr = attrName(f.name);
-    out.push(`    ${attr}: ${PY_TYPE[f.type]} | None${fieldArgs(attr, f.name, columnName(f.name), true)}`);
+    out.push(`    ${attr}: ${kindOf(f).types.python} | None${fieldArgs(attr, f.name, columnName(f.name), true)}`);
   }
   if (fields.length || kept.length) out.push(``);
   out.push(
@@ -137,11 +121,11 @@ function inputModel(r: ModelResource, mode: Mode): string[] {
   for (const f of r.allFields) {
     const key = pyStr(f.name);
     if (!inMode(f, mode)) {
-      out.push(`        if ${key} in data:`, `            raise rules.rule(${pyStr(`${f.name} cannot be changed`)})`);
+      out.push(`        if ${key} in data:`, `            raise rules.rule(${pyStr(msg.immutable(f))}, ${key})`);
       continue;
     }
     out.push(`        if ${key} in data:`, `            checked[${key}] = ${checkName(f)}(data[${key}])`);
-    if (mustSend(f, mode)) out.push(`        else:`, `            raise rules.rule(${pyStr(`${f.name} is required`)})`);
+    if (mustSend(f, mode)) out.push(`        else:`, `            raise rules.rule(${pyStr(msg.required(f))}, ${key})`);
   }
   // A server-set field sent anyway is checked (a value that is not valid is a 400), then dropped unless it is kept.
   for (const f of checkedServerFields(r)) {
@@ -149,6 +133,7 @@ function inputModel(r: ModelResource, mode: Mode): string[] {
     const check = `${checkName(f)}(data[${key}])`;
     out.push(`        if ${key} in data:`, keptServerField(r, f, mode) ? `            checked[${key}] = ${check}` : `            ${check}`);
   }
+  if (compareRules(r).length) out.push(`        broken = crossed(checked)`, `        if broken is not None:`, `            raise rules.rule(*broken)`);
   out.push(`        return checked`);
   return out;
 }
@@ -171,7 +156,7 @@ function rowModel(r: ModelResource): string[] {
   ];
   for (const f of columns) {
     const attr = attrName(f.name);
-    out.push(`    ${attr}: ${PY_TYPE[f.type]}${f.optional ? " | None" : ""}${fieldArgs(attr, columnName(f.name), f.name, false)}`);
+    out.push(`    ${attr}: ${kindOf(f).types.python}${f.optional ? " | None" : ""}${fieldArgs(attr, columnName(f.name), f.name, false)}`);
   }
   out.push(
     ``,
@@ -209,6 +194,7 @@ export function renderPydantic(r: ModelResource, _model: ApiModel): string {
     `_CONFIG = pydantic.ConfigDict(validate_by_name=True, validate_by_alias=True, protected_namespaces=())`,
   ];
   for (const f of [...r.allFields, ...checkedServerFields(r)]) out.push(...checkFunction(f));
+  out.push(...crossedFunction(r));
   out.push(...rowModel(r));
   for (const mode of ["create", "replace", "update"] as const) out.push(...inputModel(r, mode));
   return `${out.join("\n")}\n`;

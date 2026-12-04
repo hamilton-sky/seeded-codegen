@@ -24,7 +24,33 @@ export type ModelResource = Resource & {
   sm?: ModelStateMachine;
   /** Each aggregate with its child resource (`child`) and the child's ref field to this resource (`ref`). */
   aggs: ModelAggregate[];
+  /** The fields that name a record: the spec's `title`, else inferred (see titleFieldsOf); empty when the resource has no text field. */
+  titleFields: string[];
+  /** Whether `titleFields` came from the spec (false: the generator guessed, which the lint warns about). */
+  titleDeclared: boolean;
 };
+
+/** The names a record is most often called by, in the order they are preferred as its title. */
+export const TITLE_NAMES: readonly string[] = ["name", "title", "label", "subject", "summary", "reference", "code", "email"];
+
+/**
+ * The fields that name a record: the spec's `title` (a name or up to 3), else the first required text field called
+ * name, title, label, subject, summary, reference, code or email, else the first text field. Text means a plain
+ * string: not a ref, a date or a field with `values`.
+ */
+export function titleFieldsOf(r: Resource): { fields: string[]; declared: boolean } {
+  const declared = r.title === undefined ? undefined : typeof r.title === "string" ? [r.title] : r.title;
+  if (declared !== undefined) return { fields: declared, declared: true };
+  const text = r.fields.filter((f) => f.type === "string" && f.values === undefined && f.format !== "date" && !f.readOnly && f.name !== r.stateMachine?.field);
+  const required = text.filter((f) => !f.optional && f.default === undefined);
+  const named = TITLE_NAMES.map((n) => required.find((f) => f.name === n)).find((f) => f !== undefined);
+  const first = named ?? text[0];
+  return { fields: first ? [first.name] : [], declared: false };
+}
+/** Whether the resource declares any hook, action or transition effect (and so has a custom file its router imports). */
+export const declaresCustom = (r: ModelResource): boolean =>
+  (r.hooks?.length ?? 0) > 0 || (r.actions?.length ?? 0) > 0 || (r.sm?.transitions.some((t) => t.effect) ?? false);
+
 export type ApiModel = { resources: ModelResource[]; auth?: Auth; jobs: Job[]; webhooks: Webhook[] };
 
 /** The one ref field of resource `child` that points at `parent` (validateHouseSpec makes sure there is exactly one). */
@@ -73,6 +99,8 @@ export function buildApiModel(spec: ApiSpec): ApiModel {
             }
           : undefined,
       aggs: (r.aggregates ?? []).map((a) => ({ ...a, child: a.children, ref: refField(byName, a.children, r.name) })),
+      titleFields: titleFieldsOf(r).fields,
+      titleDeclared: titleFieldsOf(r).declared,
     };
   });
   for (const r of resources)

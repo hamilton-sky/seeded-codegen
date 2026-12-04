@@ -1,8 +1,6 @@
 // The book's chapters as data: the hand-written files under book/chapters/*.md (front matter: id, order, title,
 // read_when, keys, related, and optionally triggers and tokens), the chapters generated from the code (their meta is
-// here, their text in generated.ts), the recipes under book/recipes/, and the chapters other packages own and may not
-// have merged yet (limits, hooks, copy, layout): until their file exists the book serves a short stand-in built from
-// the generated key table, and the moment the file lands its own front matter wins.
+// here, their text in generated.ts) and the recipes under book/recipes/.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { repoAsset } from "../shared/assets";
@@ -10,7 +8,7 @@ import { repoAsset } from "../shared/assets";
 export const CHAPTER_DIR = repoAsset("book", "chapters");
 export const RECIPE_DIR = repoAsset("book", "recipes");
 
-export type ChapterKind = "hand" | "generated" | "pending";
+export type ChapterKind = "hand" | "generated";
 
 export type ChapterMeta = {
   id: string;
@@ -50,42 +48,6 @@ export function parseFrontMatter(text: string): { meta: Record<string, string>; 
 
 /** A token estimate that is stable across machines: four characters to the token, as the design budgets by. */
 export const tokenCount = (text: string): number => Math.ceil(text.length / 4);
-
-/** What the book says about the chapters other packages write, until their files exist. */
-const PENDING: Record<string, Omit<ChapterMeta, "id" | "kind">> = {
-  limits: {
-    order: 40,
-    title: "Limits & validation",
-    read_when: 'the request says "at least", "more than", "no more than", "between", "never shared", "can\'t change"',
-    keys: ["min", "max", "unique", "optional", "default", "immutable", "counters.floor", "counters.ceiling"],
-    triggers: ["at least", "at most", "more than", "less than", "between", "up to", "no more than", "never shared", "unique", "can't change", "positive", "negative", "limit", "minimum", "maximum"],
-    related: ["fields", "field-types", "copy", "mistakes"],
-  },
-  hooks: {
-    order: 100,
-    title: "Hooks & custom code",
-    read_when: "a rule the spec cannot say; you are asked for a *.custom.ts file",
-    keys: ["hooks", "actions", "effect", "auth.custom", "jobs.custom"],
-    triggers: ["custom", "hook", "code", "integration", "calculate", "external", "third party", "email", "send"],
-    related: ["state-machines", "jobs-webhooks", "mistakes"],
-  },
-  copy: {
-    order: 130,
-    title: "Copy & messages",
-    read_when: "you write labels, button texts, guard messages, delete warnings or empty states",
-    keys: ["label", "message", "tones"],
-    triggers: ["label", "button", "message", "wording", "text", "warning", "empty", "say"],
-    related: ["state-machines", "fields", "layout"],
-  },
-  layout: {
-    order: 120,
-    title: "Layout",
-    read_when: "you decide what the list shows, what names a row, the navigation or a phone menu",
-    keys: ["title", "ui.layout"],
-    triggers: ["menu", "navigation", "sidebar", "layout", "list shows", "phone", "mobile", "columns", "heading", "dashboard", "home"],
-    related: ["style", "fields", "copy"],
-  },
-};
 
 /** Generated chapters and the ones that splice generated tables into prose are served from generated.ts. */
 const GENERATED: Record<string, Omit<ChapterMeta, "id" | "kind">> = {
@@ -143,10 +105,10 @@ export const ROOT_ID = "contents";
 
 let cache: Map<string, Chapter> | undefined;
 
-/** A chapter from its file's text: its front matter over the stand-in's (or generated chapter's) defaults. */
+/** A chapter from its file's text: its front matter over the generated chapter's defaults. */
 export function parseChapter(id: string, text: string): Chapter {
   const { meta, body } = parseFrontMatter(text);
-  const fallback = PENDING[id] ?? GENERATED[id];
+  const fallback = GENERATED[id];
   return {
     id,
     order: meta.order !== undefined ? Number(meta.order) : fallback?.order ?? 500,
@@ -161,7 +123,7 @@ export function parseChapter(id: string, text: string): Chapter {
   };
 }
 
-/** Every chapter by id: the files, then the generated ones, then a stand-in for each pending chapter with no file. */
+/** Every chapter by id: the files, then the generated ones. */
 export function chapters(): Map<string, Chapter> {
   if (cache) return cache;
   const out = new Map<string, Chapter>();
@@ -172,7 +134,6 @@ export function chapters(): Map<string, Chapter> {
     }
   }
   for (const [id, meta] of Object.entries(GENERATED)) if (!out.has(id)) out.set(id, { id, ...meta, kind: "generated", body: "" });
-  for (const [id, meta] of Object.entries(PENDING)) if (!out.has(id)) out.set(id, { id, ...meta, kind: "pending", body: "" });
   cache = out;
   return out;
 }

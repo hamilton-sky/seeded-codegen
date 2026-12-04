@@ -40,7 +40,7 @@ const uiPages = (files: Map<string, string>): UiPages => JSON.parse(file(files, 
 test("blog: the author detail page gets a nested posts table and the post form an Author select", () => {
   const files = renderWeb(load("blog"), "blog");
   const author = file(files, "src/web/author.tsx");
-  has(author, `nested: [{ child: "posts", field: "authorId" }],`, `display: "name",`, `edit: null,`, `delete: true,`);
+  has(author, `nested: [{ child: "posts", field: "authorId" }],`, `display: ["name"],`, `edit: null,`, `delete: true,`);
   const post = file(files, "src/web/post.tsx");
   has(
     post,
@@ -169,7 +169,7 @@ test("labels: camelCase split and capitalised; a ref takes its parent's name", (
     `counters: [{ action: "bump-up", label: "Bump up", input: "byAmount", inputLabel: "Bump up by amount" }],`,
     // with both replace and update, the edit page sends PATCH
     `edit: "PATCH",`,
-    `display: null,`,
+    `display: ["dueDateText"],`, // no required text field called name, title...: the first text field names the record
   );
 });
 
@@ -373,9 +373,9 @@ test("field options: a date field is kind date, a values field kind select with 
     file(renderWeb(eventModel(), "events"), "src/web/event.tsx"),
     `    { name: "name", label: "Name", kind: "text", required: true },`,
     `    { name: "start", label: "Start", kind: "date", required: true },`,
-    `    { name: "kind", label: "Kind", kind: "select", required: true, options: ["talk", "workshop", "panel"] },`,
+    `    { name: "kind", label: "Kind", kind: "select", required: true, options: ["talk", "workshop", "panel"], tones: { "talk": "neutral", "workshop": "neutral", "panel": "neutral" } },`,
     `    { name: "end", label: "End", kind: "date", required: true },`,
-    `    { name: "level", label: "Level", kind: "select", required: false, default: "hard", options: ["easy", "hard"] },`,
+    `    { name: "level", label: "Level", kind: "select", required: false, default: "hard", options: ["easy", "hard"], tones: { "easy": "neutral", "hard": "neutral" } },`,
   );
   for (const name of EXAMPLES) {
     for (const [path, text] of renderWeb(load(name), "app")) if (/^src\/web\/[^/]+\.tsx$/.test(path)) hasNot(text, "options:", `kind: "date"`, `kind: "select"`);
@@ -417,4 +417,60 @@ test("ui-pages.json: a child whose whileParent leaves out the parent's initial s
       ["verdicts", [{ resource: "claims", transition: "close" }]],
     ],
   );
+});
+
+// ---------- record titles, badges and what a delete means (WP1.3) ----------
+
+test("blog: a record is named by its title field, and what refers to it is told to the delete dialog", () => {
+  const files = renderWeb(load("blog"), "blog");
+  const author = file(files, "src/web/author.tsx");
+  has(author, `display: ["name"],`, `consequences: [{ child: "posts", plural: "posts", singular: "post", onDelete: "restrict", count: { nested: true } }],`);
+  const post = file(files, "src/web/post.tsx");
+  has(post, `display: ["title"],`);
+  hasNot(post, "consequences:");
+});
+
+function presentation(): ApiModel {
+  const spec = {
+    resources: [
+      {
+        name: "Claim", path: "claims",
+        title: ["number", "kind"],
+        fields: [
+          { name: "number", type: "string", label: "Claim number" },
+          { name: "kind", type: "string" },
+          { name: "status", type: "string", values: ["new", "paid", "stuck", "withdrawn"], default: "new", tones: { stuck: "danger" } },
+          { name: "mood", type: "string", values: ["calm", "tense"], default: "calm" },
+        ],
+        refs: [], operations: ["create", "list", "get", "delete"], filters: [], counters: [],
+        aggregates: [{ name: "itemCount", op: "count", children: "Item" }],
+      },
+      {
+        name: "Item", path: "items",
+        fields: [{ name: "what", type: "string" }],
+        refs: [{ resource: "Claim", field: "claimId", onDelete: "cascade" }],
+        operations: ["create", "list", "get"], filters: [], counters: [],
+      },
+    ],
+  } as unknown as ApiSpec;
+  return buildApiModel(spec);
+}
+
+test("a values field carries each value's tone: the spec's, else by the value's name", () => {
+  const claim = file(renderWeb(presentation(), "p"), "src/web/claim.tsx");
+  has(
+    claim,
+    `{ name: "status", label: "Status", kind: "select", required: false, default: "new", options: ["new", "paid", "stuck", "withdrawn"], tones: { "new": "info", "paid": "success", "stuck": "danger", "withdrawn": "danger" }`,
+    `options: ["calm", "tense"], tones: { "calm": "neutral", "tense": "neutral" }`,
+  );
+});
+
+test("a label is the spec's own, in the config and so in every column, field and message", () => {
+  const claim = file(renderWeb(presentation(), "p"), "src/web/claim.tsx");
+  has(claim, `{ name: "number", label: "Claim number", kind: "text", required: true },`);
+});
+
+test("a title of two fields is listed in order; a count aggregate answers the dialog's child count", () => {
+  const claim = file(renderWeb(presentation(), "p"), "src/web/claim.tsx");
+  has(claim, `display: ["number", "kind"],`, `consequences: [{ child: "items", plural: "items", singular: "item", onDelete: "cascade", count: { field: "itemCount" } }],`);
 });

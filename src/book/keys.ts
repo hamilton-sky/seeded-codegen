@@ -1,7 +1,5 @@
 // Every key of HOUSE_SPEC_JSON_SCHEMA: which chapter explains it, and one line on what it does. The key list itself comes
 // from the schema (so a key added there shows up here and the drift test names it); only the sentences live here.
-// Keys that another package adds (spec.title, the limits, hookSets, ...) are documented in PENDING_KEY_DOCS and apply
-// the moment the schema has them.
 import { HOUSE_SPEC_JSON_SCHEMA } from "../http/spec";
 
 export type KeyDoc = { chapter: string; doc: string };
@@ -107,18 +105,14 @@ const LIVE: Record<string, KeyDoc> = {
   "ui.kit": { chapter: "style", doc: "the component library" },
   "ui.theme": { chapter: "style", doc: "colours, radii, density, font" },
   "ui.motion": { chapter: "style", doc: "none, subtle or full" },
-};
-
-/** Keys other packages add to the schema; documented here so the book is complete the moment they land. */
-export const PENDING_KEY_DOCS: Record<string, KeyDoc> = {
+  "ui.layout": { chapter: "layout", doc: "`auto` or `sidebar`" },
   "resources.title": { chapter: "layout", doc: "the field names (up to 3) that name a row" },
-  "resources.label": { chapter: "copy", doc: "the resource's singular name as the UI says it" },
   "resources.compare": { chapter: "limits", doc: "rules across two fields of one row: start before end" },
   "resources.compare.left": { chapter: "limits", doc: "the first field" },
   "resources.compare.op": { chapter: "limits", doc: "lt, lte, gt, gte or ne" },
   "resources.compare.right": { chapter: "limits", doc: "the second field" },
   "resources.compare.message": { chapter: "copy", doc: "the sentence shown when the rule fails" },
-  "resources.hookSets": { chapter: "hooks", doc: "named groups of hooks" },
+  "resources.hookSets": { chapter: "hooks", doc: "the fields a hook sets or changes, so the generated tests do not expect their defaults" },
   "resources.fields.label": { chapter: "copy", doc: "the words the UI and messages call the field" },
   "resources.fields.tones": { chapter: "copy", doc: "badge tone per value: success, neutral, warning, danger, info" },
   "resources.fields.exclusiveMin": { chapter: "limits", doc: "numbers: strict lower bound" },
@@ -126,10 +120,9 @@ export const PENDING_KEY_DOCS: Record<string, KeyDoc> = {
   "resources.fields.minLength": { chapter: "limits", doc: "strings: shortest allowed" },
   "resources.fields.maxLength": { chapter: "limits", doc: "strings: longest allowed" },
   "resources.stateMachine.tones": { chapter: "copy", doc: "badge tone per state" },
-  "ui.layout": { chapter: "layout", doc: "`auto` or `sidebar`" },
 };
 
-export const KEY_DOCS: Record<string, KeyDoc> = { ...PENDING_KEY_DOCS, ...LIVE };
+export const KEY_DOCS: Record<string, KeyDoc> = LIVE;
 
 type Node = Record<string, unknown>;
 const isNode = (v: unknown): v is Node => typeof v === "object" && v !== null;

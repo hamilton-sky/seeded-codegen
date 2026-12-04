@@ -12,12 +12,13 @@ import { type ApiSpec, HOUSE_SPEC_JSON_SCHEMA, specShapeErrors, validateHouseSpe
 import { buildApiModel } from "../model/api-model";
 import { KIT_IDS, THEME_IDS } from "../http/ui-options";
 import { SPEC_FEATURES } from "../model/features";
+import * as messages from "../model/messages";
 import { KITS } from "../web/kits";
 import { THEMES } from "../web/themes";
 import { CHAPTER_DIR, chapterList, chapters, parseChapter, RECIPE_DIR, recipes, tokenCount } from "./chapters";
 import { book, chapterIds, checkSpec, classify, findTopic, promptPack, resolve } from "./index";
 import { GATE_STEPS, ISSUES } from "./issues";
-import { KEY_DOCS, PENDING_KEY_DOCS, pathsForKey, schemaKeyRows } from "./keys";
+import { KEY_DOCS, pathsForKey, schemaKeyRows } from "./keys";
 import { activeLints, LINTS } from "./lint";
 
 const repo = join(__dirname, "..", "..");
@@ -102,8 +103,8 @@ test("every key of the house schema has a doc and a chapter that exists; every d
     assert.ok(chapters().has(r.chapter), `${r.path} -> ${r.chapter} is not a chapter`);
   }
   const paths = new Set(rows.map((r) => r.path));
-  for (const p of Object.keys(KEY_DOCS)) assert.ok(paths.has(p) || p in PENDING_KEY_DOCS, `KEY_DOCS names ${p}, which is not in the schema`);
-  for (const [p, d] of Object.entries(PENDING_KEY_DOCS)) assert.ok(chapters().has(d.chapter), `${p} -> ${d.chapter}`);
+  for (const p of Object.keys(KEY_DOCS)) assert.ok(paths.has(p), `KEY_DOCS names ${p}, which is not in the schema`);
+  for (const [p, d] of Object.entries(KEY_DOCS)) assert.ok(chapters().has(d.chapter), `${p} -> ${d.chapter}`);
   assert.equal(new Set(rows.map((r) => r.path)).size, rows.length, "a key path appears once");
 });
 
@@ -181,7 +182,7 @@ test("book() is deterministic and never throws", () => {
   assert.doesNotThrow(() => book("  "));
 });
 
-test("a chapter file's front matter overrides the stand-in, and its text is served (how limits, hooks, copy and layout arrive)", () => {
+test("a chapter file's front matter and its text are what is served", () => {
   const ch = parseChapter("limits", "---\nid: limits\norder: 41\ntitle: Limits, in full\nread_when: you bound a number\nkeys: [min, max]\ntriggers: [at least]\nrelated: [fields]\n---\n# Limits, in full\n\nBody.\n");
   assert.equal(ch.title, "Limits, in full");
   assert.equal(ch.order, 41);
@@ -189,7 +190,7 @@ test("a chapter file's front matter overrides the stand-in, and its text is serv
   assert.equal(ch.kind, "hand");
   assert.match(ch.body, /^# Limits, in full/);
   const bare = parseChapter("copy", "# Copy\n\nNo front matter.");
-  assert.equal(bare.title, "Copy & messages", "missing front matter falls back to the stand-in's");
+  assert.equal(bare.title, "copy", "missing front matter falls back to the id");
   assert.ok(CHAPTER_DIR.endsWith("book/chapters"));
 });
 
@@ -203,11 +204,23 @@ test("the field-types chapter's message texts are the ones the generated server 
   } as unknown as ApiSpec;
   const zod = [...renderBackend(buildApiModel(spec))].filter(([p]) => /shared\/t\.ts$/.test(p)).map(([, t]) => t).join("\n");
   const chapter = book("field-types");
-  for (const phrase of ["<name> must be an email", "<name> must be a date written YYYY-MM-DD", "<name> must be one of a, b", "<name> must be a number", "<name> must be an integer", "<name> must be true or false", "<name> must be a string", "<name> is required"]) {
+  // The chapter prints each message with `<Label>` for the field's label; the server says the same with the real one.
+  const at = (label: string, type: "string" | "number" | "integer" | "boolean") => ({ name: label, label, type });
+  const said: [string, string][] = [
+    [messages.email(at("<Label>", "string")), messages.email(at("A", "string"))],
+    [messages.date(at("<Label>", "string")), messages.date(at("B", "string"))],
+    [messages.oneOf(at("<Label>", "string"), ["a", "b"]), messages.oneOf(at("C", "string"), ["x", "y"])],
+    [messages.wrongType(at("<Label>", "number")), messages.wrongType(at("D", "number"))],
+    [messages.wrongType(at("<Label>", "integer")), messages.wrongType(at("E", "integer"))],
+    [messages.wrongType(at("<Label>", "boolean")), messages.wrongType(at("F", "boolean"))],
+    [messages.wrongType(at("<Label>", "string")), messages.wrongType(at("G", "string"))],
+  ];
+  for (const [phrase, sent] of said) {
     assert.ok(chapter.includes(phrase), `the chapter lacks "${phrase}"`);
-    const sample = phrase.replace("<name>", "").replace(/ a, b$/, "").trim();
-    assert.ok(zod.includes(sample.replace(/^is required$/, "is required")) || zod.includes(sample), `the generated server never says "${sample}"`);
+    assert.ok(zod.includes(sent.replace(/^[A-G] /, "")), `the generated server never says "${sent}"`);
   }
+  assert.ok(chapter.includes("Enter a <label>"), "the chapter lacks the required message");
+  assert.ok(zod.includes("Enter a"), "the generated server never says \"Enter a …\"");
   assert.ok(/-2,147,483,648/.test(chapter));
 });
 

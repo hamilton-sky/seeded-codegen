@@ -128,7 +128,8 @@ export type TableProps<Row> = TestId & {
   empty?: ReactNode;
 };
 
-export type BadgeProps = TestId & { tone: "success" | "neutral" | "warning" | "danger"; children: ReactNode };
+/** `info` is for a state that is neither good nor bad news (new, draft, planned). */
+export type BadgeProps = TestId & { tone: "success" | "neutral" | "warning" | "danger" | "info"; children: ReactNode };
 export type SkeletonProps = { style?: CSSProperties };
 export type EmptyStateProps = { title: string; description?: ReactNode; action?: ReactNode };
 export type AlertProps = TestId & { tone: "error" | "info" | "success" | "warning"; children: ReactNode };

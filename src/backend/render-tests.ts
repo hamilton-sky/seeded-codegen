@@ -2,9 +2,12 @@
 // runtime checks, every resource gets v2's HTTP contract (spec.md § Story 4 and 5) for the operations it declares,
 // so the CLI's gate proves each generated app matches its spec, as v2's renderTests does for v2.
 import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
-import { INT_MAX, INT_MIN } from "../shared/constants";
+import { kindOf, REJECTION_FAMILIES, rejectionTs } from "../model/field-kinds";
+import { compareRules } from "../model/compare";
+import { counterBounds, holdsTwo, type Literal, stepRange, violation } from "../model/sampling";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
 import { tableConst, tableSqlName } from "./names";
+import { hookAwareTs, hookHelpersTs } from "./hook-tests";
 import { declaresCustom } from "./render-custom";
 import { bodyWith, extraTables, givenRef, heldState, heldStates, jobTests, moveLines, rulesHelpers, rulesImports, rulesTests } from "./render-tests-rules";
 
@@ -13,92 +16,13 @@ type Counter = ModelResource["counters"][number];
 const q = (s: string): string => JSON.stringify(s);
 const num = (n: number): string => (Object.is(n, -0) ? "0" : String(n));
 
-/** The bounds the router's counter uses, as render-express computes them. */
-function counterBounds(c: Counter, f: ModelField): { floor: number; ceiling: number } {
-  return { floor: Math.max(c.floor ?? f.min ?? INT_MIN, INT_MIN), ceiling: Math.min(c.ceiling ?? f.max ?? INT_MAX, INT_MAX) };
-}
-
-/** The values a number field accepts: its min/max, for integers whole numbers within int32. */
-function fieldRange(f: ModelField): { lo: number; hi: number } {
-  if (f.type === "integer") return { lo: Math.ceil(Math.max(f.min ?? INT_MIN, INT_MIN)), hi: Math.floor(Math.min(f.max ?? INT_MAX, INT_MAX)) };
-  return { lo: f.min ?? -Infinity, hi: f.max ?? Infinity };
-}
-
-/** The values a counter step may land on: inside the counter's bounds and the field's own. */
-function stepRange(c: Counter, f: ModelField): { lo: number; hi: number } {
-  const { floor, ceiling } = counterBounds(c, f);
-  const { lo, hi } = fieldRange(f);
-  return { lo: Math.max(Math.ceil(floor), lo), hi: Math.min(Math.floor(ceiling), hi) };
-}
-
-/** The sample value range of a number field: the field's range, narrowed to its counters' ranges when they overlap. */
-function sampleRange(f: ModelField, r: ModelResource): { lo: number; hi: number } {
-  let { lo, hi } = fieldRange(f);
-  for (const c of r.counters.filter((x) => x.field === f.name)) {
-    const s = stepRange(c, f);
-    const next = { lo: Math.max(lo, s.lo), hi: Math.min(hi, s.hi) };
-    if (next.lo <= next.hi) ({ lo, hi } = next);
-  }
-  return { lo, hi };
-}
-
-/** Whether a unique field can hold two distinct values, so a test may create two rows of its resource. */
-function holdsTwo(f: ModelField, r: ModelResource): boolean {
-  if (f.values) return f.values.length >= 2;
-  if (f.type !== "integer" && f.type !== "number") return true;
-  const { lo, hi } = sampleRange(f, r);
-  return f.type === "integer" ? hi - lo >= 1 : lo < hi;
-}
-
-/** The resource's `format: "date"` fields, in declaration order. */
-const dateFields = (r: ModelResource): ModelField[] => r.allFields.filter((f) => f.type === "string" && f.format === "date");
-
 /**
  * The expression of a field's sample value in `input<Name>()`, where `n` counts the calls for this resource since
- * the test began (every test starts on empty tables): strings and unique
- * values differ per call; numbers stay within min/max (and the counters' bounds); emails look like emails.
- * Date field `i` of row `n` is 2030-01-01 plus `n × K + i` days (`K` date fields on the resource, in UTC), so a row's
- * dates are in declaration order and two rows' dates never meet: hooks such as "end after start" and "no overlap"
- * accept the sample rows. A `values` field takes its default, else its first value; a unique one cycles through them.
- * On a resource with hand-written hooks or actions, a non-unique boolean with a default is sampled at its default:
- * a flag such as `archived` is what the person's rules key on, and the sample rows must be the ordinary case.
+ * the test began (every test starts on empty tables): strings and unique values differ per call; numbers stay within
+ * min/max (and the counters' bounds); emails look like emails; date field `i` of row `n` is 2030-01-01 plus
+ * `n × K + i` days. Each kind says its own (src/model/kinds/).
  */
-function sampleValue(f: ModelField, r: ModelResource): string {
-  switch (f.type) {
-    case "string":
-      if (f.format === "date") {
-        const dates = dateFields(r);
-        return `new Date(Date.UTC(2030, 0, 1 + n * ${dates.length} + ${dates.indexOf(f)})).toISOString().slice(0, 10)`;
-      }
-      if (f.values) {
-        if (f.unique) return `[${f.values.map(q).join(", ")}][n % ${f.values.length}]`;
-        return q(typeof f.default === "string" ? f.default : f.values[0]!);
-      }
-      return f.format === "email" ? "`user${n}@example.com`" : `\`${f.name}-\${n}\``;
-    case "boolean":
-      if (f.unique) return "n % 2 === 0";
-      return declaresCustom(r) && typeof f.default === "boolean" ? String(f.default) : "true";
-    default: {
-      const { lo, hi } = sampleRange(f, r);
-      const start = Math.min(Math.max(f.min ?? 1, lo), hi);
-      if (!f.unique) return num(start);
-      if (f.type === "integer") return `${num(lo)} + ((${num(start - lo)} + n) % ${num(hi - lo + 1)})`;
-      if (Number.isFinite(lo) && Number.isFinite(hi)) return `${num(lo)} + ${num(hi - lo)} * (n / (n + 1))`;
-      if (Number.isFinite(hi)) return `${num(hi)} - n`;
-      return `${num(start)} + n`;
-    }
-  }
-}
-
-/** "a" or "an" before a field name. */
-const article = (name: string): string => (/^[aeiou]/i.test(name) ? "an" : "a");
-
-/** A string that is not one of `values`. */
-function outside(values: string[]): string {
-  let v = "not-one-of-them";
-  while (values.includes(v)) v += "-x";
-  return v;
-}
+const sampleValue = (f: ModelField, r: ModelResource): string => kindOf(f).sampleTs(f, r);
 
 function block(title: string, body: string[]): string[] {
   return [``, `test(${q(title)}, async () => {`, ...body.map((l) => `  ${l}`), `});`];
@@ -238,28 +162,44 @@ function resourceTests(r: ModelResource): string[] {
         status(`call("POST", ${q(path)}, b)`, 400),
       ]),
     );
-  for (const f of r.allFields.filter((x) => x.required && x.type === "string"))
+  // The values each field's kind says are refused (a blank string, a date that is not one, a value outside `values`).
+  for (const family of REJECTION_FAMILIES)
+    for (const f of r.allFields)
+      for (const rej of kindOf(f).rejections(f).filter((x) => x.family === family))
+        out.push(
+          ...block(`${T}: ${rej.title}`, [
+            `const b = await input${T}();`,
+            ...rej.values.flatMap((v) => [`b.${f.name} = ${rejectionTs(v)};`, status(`call("POST", ${q(path)}, b)`, 400)]),
+          ]),
+        );
+  // Rules between two fields: a body that breaks each is 400 with the rule's message, and so is a PATCH that crosses it
+  // against the stored row (the schema alone cannot see that one).
+  for (const rule of compareRules(r)) {
+    const v = violation(rule, r);
+    if (!v) continue;
+    const literal = (l: Literal): string => (typeof l === "string" ? q(l) : typeof l === "number" ? num(l) : `row.${l.copy}`);
+    const expected = `{ error: ${q(rule.message)}, field: ${q(rule.left.name)} }`;
+    const rulePhrase = `${rule.left.name} ${rule.op} ${rule.right.name}`;
     out.push(
-      ...block(`${T}: a blank ${f.name} is 400`, [`const b = await input${T}();`, `b.${f.name} = "   ";`, status(`call("POST", ${q(path)}, b)`, 400)]),
-    );
-  for (const f of dateFields(r))
-    out.push(
-      ...block(`${T}: ${article(f.name)} ${f.name} that is not a date is 400`, [
+      ...block(`${T}: a body that breaks "${rulePhrase}" is 400`, [
         `const b = await input${T}();`,
-        `b.${f.name} = "not-a-date";`,
-        status(`call("POST", ${q(path)}, b)`, 400),
-        `b.${f.name} = "2031-02-30";`,
-        status(`call("POST", ${q(path)}, b)`, 400),
+        `b.${rule.left.name} = ${literal(v.create[0])};`,
+        `b.${rule.right.name} = ${literal(v.create[1])};`,
+        `const r = await call("POST", ${q(path)}, b);`,
+        `assert.equal(r.status, 400, JSON.stringify(r.body));`,
+        `assert.deepEqual(r.body, ${expected});`,
       ]),
     );
-  for (const f of r.allFields.filter((x) => x.type === "string" && x.values))
-    out.push(
-      ...block(`${T}: ${article(f.name)} ${f.name} outside its values is 400`, [
-        `const b = await input${T}();`,
-        `b.${f.name} = ${q(outside(f.values!))};`,
-        status(`call("POST", ${q(path)}, b)`, 400),
-      ]),
-    );
+    if (ops.has("update") && v.patch)
+      out.push(
+        ...block(`${T}: a PATCH that crosses "${rulePhrase}" is 400`, [
+          `const row = await make${T}();`,
+          `const r = await call("PATCH", ${at("row.id")}, { ${v.patch.field}: ${literal(v.patch.value)} });`,
+          `assert.equal(r.status, 400, JSON.stringify(r.body));`,
+          `assert.deepEqual(r.body, ${expected});`,
+        ]),
+      );
+  }
   for (const f of r.allFields.filter((x) => x.unique))
     out.push(
       ...block(`${T}: a duplicate ${f.name} is 409`, [
@@ -461,9 +401,11 @@ function rootTests(ui: boolean): string[] {
 
 /** With `ui` (the CLI's `--ui`), the `GET /` block checks the redirect to `/ui/`; every other block is the same. */
 export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): string {
+  const resourceLines = hookAwareTs(model.resources.flatMap((r) => [...resourceTests(r), ...refTests(r, model), ...counterTests(r), ...rulesTests(r, model)]), model);
+  const hooked = resourceLines.tolerant.length > 0;
   const out: string[] = [
     HEADER,
-    `import { after, before, beforeEach, test } from "node:test";`,
+    `import { after, before, beforeEach, test${hooked ? ", type TestContext" : ""} } from "node:test";`,
     `import assert from "node:assert/strict";`,
     `import { once } from "node:events";`,
     `import type { Server } from "node:http";`,
@@ -534,11 +476,12 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `/** POSTs a body that must be created: 201 with a string id. */`,
     `async function post(path: string, body: Record<string, unknown>): Promise<Row> {`,
     `  const r = await call("POST", path, body);`,
-    `  assert.equal(r.status, 201, JSON.stringify(r.body));`,
+    hooked ? `  accepted(r, 201);` : `  assert.equal(r.status, 201, JSON.stringify(r.body));`,
     `  const row = r.body as Row;`,
     `  assert.equal(typeof row.id, "string");`,
     `  return row;`,
     `}`,
+    ...(hooked ? hookHelpersTs(resourceLines.tolerant) : []),
     ...model.resources.flatMap((r) => helpers(r, model)),
     ...rulesHelpers(model),
     ``,
@@ -561,7 +504,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `test("every table exists and starts empty", async () => {`,
     ...model.resources.map((r) => `  assert.deepEqual(await db.select().from(schema.${tableConst(r.path)}), []);`),
     `});`,
-    ...model.resources.flatMap((r) => [...resourceTests(r), ...refTests(r, model), ...counterTests(r), ...rulesTests(r, model)]),
+    ...resourceLines.lines,
     ...jobTests(model),
   ];
   return `${out.join("\n")}\n`;

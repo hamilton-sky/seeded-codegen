@@ -66,8 +66,9 @@ const Table: UiKit["Table"] = ({ caption, ...props }) => (
     <PfTable caption={caption} {...props} />
   </div>
 );
-const Badge: UiKit["Badge"] = ({ children, ...props }) => (
-  <PfBadge title={typeof children === "string" ? children : undefined} {...props}>
+/** The text in a title, so a badge cut short still shows its full text on hover; the kit has no "info" tone, its accent is the nearest. */
+const Badge: UiKit["Badge"] = ({ children, tone, ...props }) => (
+  <PfBadge title={typeof children === "string" ? children : undefined} tone={tone === "info" ? "accent" : tone} {...props}>
     {children}
   </PfBadge>
 );

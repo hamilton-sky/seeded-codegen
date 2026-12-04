@@ -8,6 +8,8 @@ import { declaresCustom } from "../render-custom";
 import { columnOf, whereWords, whileParentRefs, type WriteOp } from "../render-rules";
 import { attrName, columnName, importNames, moduleName, pyNum, pyStr, tableVar } from "./names";
 import { actionFunctionName, customModule } from "./render-custom";
+import { compareRules } from "../../model/compare";
+import { msg } from "../../model/field-kinds";
 import { HEADER, INT_MAX, INT_MIN } from "./render-pydantic";
 import { article, fstr, pyTuple, pyWhere } from "./render-rules";
 
@@ -150,7 +152,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       `        """Each ref about to be written must name a parent row: else a 400 naming the field and the parent's path."""`,
       ...parents.flatMap(({ field, parent }) => [
         `        if ${pyStr(columnName(field.name))} in values and conn.execute(sa.select(${col(parent, "id")}).where(${col(parent, "id")} == values[${pyStr(columnName(field.name))}])).first() is None:`,
-        `            raise HttpError(400, ${pyStr(`${field.name} does not match an existing row in ${parent.path}`)})`,
+        `            raise HttpError(400, ${pyStr(msg.noParent(parent))}, ${pyStr(field.name)})`,
       ]),
     );
   }
@@ -385,7 +387,18 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   }
 
   if (ops.has("update")) {
-    const checks = updateChecks("values");
+    // A rule between two fields is checked against the row as it will be stored: the fields sent over the current ones.
+    const compared = compareRules(r);
+    if (compared.length) http.add("HttpError");
+    const compareCheck = compared.length
+      ? [
+          `merged = {${[...new Set(compared.flatMap((x) => [x.left.name, x.right.name]))].map((n) => `${pyStr(n)}: values.get(${pyStr(columnName(n))}, current._mapping[${pyStr(columnName(n))}])`).join(", ")}}`,
+          `broken = ${modelMod(r)}.crossed(merged)`,
+          `if broken is not None:`,
+          `    raise HttpError(400, broken[0], broken[1])`,
+        ]
+      : [];
+    const checks = [...updateChecks("values"), ...compareCheck];
     const dump = `body.model_dump(by_alias=True, exclude_unset=True)`;
     body.push(
       ...handler(`@routes.patch(${pyStr(`/${r.path}/{id}`)})`, "update_row", "JSONResponse", `PATCH /${r.path}/:id: only the fields sent change.`, [
@@ -419,7 +432,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         ...indent(parentChecks("delete", (c) => `current._mapping[${pyStr(c)}]`)),
         ...restrict.flatMap(({ child, ref }) => [
           `    if conn.execute(sa.select(${col(child, "id")}).where(${col(child, ref.field)} == row_id).limit(1)).first() is not None:`,
-          `        raise HttpError(409, ${pyStr(`the row still has ${child.path}; delete them first`)})`,
+          `        raise HttpError(409, ${pyStr(msg.hasChildren(r, child))})`,
         ]),
         ...(hook("beforeDelete") ? [`    ${C}.before_delete(${rowModel("current")}, HookContext(db=conn))`] : []),
         `    found(conn.execute(sa.delete(${tableRef(r)}).where(${byId}).returning(${col(r, "id")})).first(), ${pyStr(T)})`,

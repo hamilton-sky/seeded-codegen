@@ -6,6 +6,7 @@ import { TARGETS } from "../backend/targets";
 import { HOUSE_SPEC_JSON_SCHEMA } from "../http/spec";
 import { KIT_IDS, MOTION_LEVELS, THEME_IDS } from "../http/ui-options";
 import { SPEC_FEATURES } from "../model/features";
+import * as messages from "../model/messages";
 import { KITS } from "../web/kits";
 import { kind as controlKind, LONG_TEXT_NAMES } from "../web/render-pages";
 import { THEMES } from "../web/themes";
@@ -123,14 +124,20 @@ const CONTROL_WORDS: Record<string, string> = {
 /** The `field-types` chapter. */
 export function genFieldTypes(): string {
   const control = (f: Parameters<typeof controlKind>[0]): string => CONTROL_WORDS[controlKind(f)] ?? controlKind(f);
+  // The messages name the field by its label; the table shows `<Label>` where the app puts the field's own.
+  const L = { name: "<Label>", label: "<Label>" };
+  const L_STRING = { ...L, type: "string" as const };
+  const L_NUMBER = { ...L, type: "number" as const };
+  const L_INTEGER = { ...L, type: "integer" as const };
+  const L_BOOLEAN = { ...L, type: "boolean" as const };
   const rows: string[][] = [
-    [code(`{ "type": "string" }`), "names, words, codes", `${code("<name> must be a string")}; ${code("<name> is required")} when blank; no NUL character`, control({ name: "title", type: "string", required: true })],
-    [code(`{ "type": "string", "format": "email" }`), "an email address", code("<name> must be an email"), control({ name: "email", type: "string", format: "email", required: true })],
-    [code(`{ "type": "string", "format": "date" }`), "a calendar day, YYYY-MM-DD", code("<name> must be a date written YYYY-MM-DD"), control({ name: "due", type: "string", format: "date", required: true })],
-    [code(`{ "type": "string", "values": ["a", "b"] }`), "one of a fixed list (1 to 50)", code("<name> must be one of a, b"), control({ name: "kind", type: "string", values: ["a"], required: true })],
-    [code(`{ "type": "number" }`), "money, measures, rates", code("<name> must be a number"), control({ name: "price", type: "number", required: true })],
-    [code(`{ "type": "integer" }`), "counts, seats, whole units (32-bit)", `${code("<name> must be an integer")}; always inside -2,147,483,648 to 2,147,483,647`, control({ name: "seats", type: "integer", required: true })],
-    [code(`{ "type": "boolean" }`), "yes or no", code("<name> must be true or false"), control({ name: "done", type: "boolean", required: true })],
+    [code(`{ "type": "string" }`), "names, words, codes", `${code(messages.wrongType(L_STRING))}; ${code("Enter a <label>")} when blank; ${code(messages.nul(L))}`, control({ name: "title", type: "string", required: true })],
+    [code(`{ "type": "string", "format": "email" }`), "an email address", code(messages.email(L)), control({ name: "email", type: "string", format: "email", required: true })],
+    [code(`{ "type": "string", "format": "date" }`), "a calendar day, YYYY-MM-DD", code(messages.date(L)), control({ name: "due", type: "string", format: "date", required: true })],
+    [code(`{ "type": "string", "values": ["a", "b"] }`), "one of a fixed list (1 to 50)", code(messages.oneOf(L, ["a", "b"])), control({ name: "kind", type: "string", values: ["a"], required: true })],
+    [code(`{ "type": "number" }`), "money, measures, rates", code(messages.wrongType(L_NUMBER)), control({ name: "price", type: "number", required: true })],
+    [code(`{ "type": "integer" }`), "counts, seats, whole units (32-bit)", `${code(messages.wrongType(L_INTEGER))}; always inside -2,147,483,648 to 2,147,483,647`, control({ name: "seats", type: "integer", required: true })],
+    [code(`{ "type": "boolean" }`), "yes or no", code(messages.wrongType(L_BOOLEAN)), control({ name: "done", type: "boolean", required: true })],
   ];
   const long = LONG_TEXT_NAMES.map(code).join(", ");
   return `# Field types

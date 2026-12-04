@@ -101,3 +101,10 @@ test("resourceApi: listAll of an unpaginated list is one request", async () => {
   assert.deepEqual(await api.listAll(), [{ id: "1" }]);
   assert.equal(calls.length, 1);
 });
+
+test("request: a refusal that names a field carries it on the ApiError, and one that does not has none", async () => {
+  stub([400, { error: "Enter a name", field: "name" }]);
+  await assert.rejects(request("POST", "/teams", {}), (e: unknown) => e instanceof ApiError && e.status === 400 && e.message === "Enter a name" && e.field === "name");
+  stub([409, { error: "A team with this name already exists" }]);
+  await assert.rejects(request("POST", "/teams", {}), (e: unknown) => e instanceof ApiError && e.field === undefined);
+});

@@ -166,3 +166,11 @@ dialog {
     width: 100%;
   }
 }
+
+/* The detail page's two button groups (moves, then edit and delete) sit apart from each other and wrap on a narrow screen. */
+[data-group="moves"],
+[data-group="changes"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

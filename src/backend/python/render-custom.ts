@@ -11,6 +11,9 @@ import { importNames, moduleName, pyStr, safe } from "./names";
 /** The custom file's path in the Python app: `server/<module>_custom.py`. */
 export const pythonCustomPath = (r: Pick<ModelResource, "name">): string => `server/${moduleName(r)}_custom.py`;
 
+/** The test stub's path in the Python app: `tests/test_<module>_custom.py`. */
+export const pythonCustomTestPath = (r: Pick<ModelResource, "name">): string => `tests/test_${moduleName(r)}_custom.py`;
+
 /** The custom module the router imports: `server.<module>_custom`. */
 export const customModule = (r: Pick<ModelResource, "name">): string => `${moduleName(r)}_custom`;
 
@@ -131,6 +134,14 @@ function renderStub(r: ModelResource): string {
     `seeded-codegen wrote this stub once and never touches this file again; it is yours to edit. A raised`,
     `HttpError(status, message) answers that status with {"error": message}; any other error answers 500. Either way`,
     `every write of the request is undone.`,
+    ...((r.hooks?.length ?? 0) > 0
+      ? [
+          ``,
+          r.hookSets === undefined
+            ? `hookSets is not declared: the generated tests treat every server-set and defaulted field as one a hook may change.`
+            : `hookSets: ${r.hookSets.length ? r.hookSets.join(", ") : "(none)"}. The generated tests assert these fields for presence and type only.`,
+        ]
+      : []),
     `"""`,
     ``,
   ];
@@ -177,9 +188,53 @@ function renderStub(r: ModelResource): string {
   return `${out.join("\n")}\n`;
 }
 
-/** One stub per resource with hooks, actions or transition effects, keyed by its app-relative path. */
+/** The stub of tests/test_<module>_custom.py: a TestClient fixture and one smoke test; pin what your hooks do here. */
+function renderTestStub(r: ModelResource): string {
+  const T = r.name;
+  const sets = r.hookSets === undefined ? "every server-set and defaulted field is treated as hook-settable, because hookSets is absent" : `hookSets: ${r.hookSets.join(", ") || "none"}`;
+  return `${[
+    `"""Hand-written tests for ${T}'s hooks (${(r.hooks ?? []).join(", ")}).`,
+    ``,
+    `seeded-codegen wrote this file once and never touches it again; the gate runs it (pytest). The generated tests in`,
+    `tests/test_app.py only assert what no hook can change (${sets}): pin here what your hooks do.`,
+    `"""`,
+    ``,
+    `from collections.abc import Iterator`,
+    ``,
+    `import pytest`,
+    `from fastapi.testclient import TestClient`,
+    ``,
+    `from server.app import create_app`,
+    `from server.db import open_db`,
+    ``,
+    ``,
+    `@pytest.fixture(scope="module")`,
+    `def client() -> Iterator[TestClient]:`,
+    `    """The app on its own in-memory database."""`,
+    `    database = open_db(None)`,
+    `    with TestClient(create_app(database), raise_server_exceptions=False) as test_client:`,
+    `        yield test_client`,
+    `    database.close()`,
+    ``,
+    ``,
+    `def test_hooks_loaded(client: TestClient) -> None:`,
+    `    ${pyStr(`${T}: the app starts with its hooks loaded`)}`,
+    `    assert client.get(${pyStr(`/${r.path}`)}).status_code == 200`,
+    ``,
+    ``,
+    `# Example: a request your before-hook refuses answers its status and {"error": ...}, and writes nothing.`,
+    `# def test_hook_refuses(client: TestClient) -> None:`,
+    `#     r = client.post(${pyStr(`/${r.path}`)}, json={})  # a body the hook refuses`,
+    `#     assert r.status_code == 409`,
+  ].join("\n")}\n`;
+}
+
+/** One stub per resource with hooks, actions or transition effects, keyed by its app-relative path; a test stub for each with hooks. */
 export function renderPythonCustomStubs(model: ApiModel): Map<string, string> {
   const stubs = new Map<string, string>();
-  for (const r of model.resources) if (declaresCustom(r)) stubs.set(pythonCustomPath(r), renderStub(r));
+  for (const r of model.resources) {
+    if (declaresCustom(r)) stubs.set(pythonCustomPath(r), renderStub(r));
+    if ((r.hooks?.length ?? 0) > 0) stubs.set(pythonCustomTestPath(r), renderTestStub(r));
+  }
   return stubs;
 }

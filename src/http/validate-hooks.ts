@@ -16,7 +16,7 @@ export const actionExportName = (name: string): string => exportName(name, "Acti
 export function hookAndActionValidator(hookNames: readonly HookName[]): (r: Resource, spec: ApiSpec) => string[] {
   return function hookAndActionErrors(r: Resource, spec: ApiSpec): string[] {
     const errors: string[] = [];
-    const raw = r as unknown as { hooks?: unknown; actions?: unknown };
+    const raw = r as unknown as { hooks?: unknown; actions?: unknown; hookSets?: unknown };
     const hooks: unknown[] = raw.hooks === undefined ? [] : Array.isArray(raw.hooks) ? raw.hooks : (errors.push(`${r.name}: hooks must be an array of hook names.`), []);
     const actions: unknown[] = raw.actions === undefined ? [] : Array.isArray(raw.actions) ? raw.actions : (errors.push(`${r.name}: actions must be an array of { name, label? }.`), []);
 
@@ -36,6 +36,8 @@ export function hookAndActionValidator(hookNames: readonly HookName[]): (r: Reso
         errors.push(`${r.name}: hook "${h}" would never run: the resource has no "update" or "replace" operation and no counter.`);
       if (h === "beforeDelete" && !r.operations.includes("delete")) errors.push(`${r.name}: hook "${h}" would never run: the resource has no "delete" operation.`);
     }
+
+    if (raw.hookSets !== undefined) errors.push(...hookSetsErrors(r, raw.hookSets, seenHooks));
 
     // The routes an action's POST /<path>/:id/<name> must not shadow.
     const routes = new Map<string, string>();
@@ -73,4 +75,28 @@ export function hookAndActionValidator(hookNames: readonly HookName[]): (r: Reso
     });
     return errors;
   };
+}
+
+/** The field names a hook may name in `hookSets`: the spec's fields, the ref fields, the owner and the computed values. */
+function settableNames(r: Resource): string[] {
+  return [...(Array.isArray(r.fields) ? r.fields.map((f) => f.name) : []), ...(Array.isArray(r.refs) ? r.refs.map((x) => x.field) : []), ...(r.owner ? [r.owner] : []), ...(Array.isArray(r.computed) ? r.computed.map((c) => c.name) : [])];
+}
+
+/** `hookSets`: the fields a hook may set or change; it needs a hook that writes, and each name must be a field. */
+function hookSetsErrors(r: Resource, raw: unknown, hooks: Set<string>): string[] {
+  if (!Array.isArray(raw)) return [`${r.name}: hookSets must be an array of field names.`];
+  const errors: string[] = [];
+  if (![...hooks].some((h) => h !== "beforeDelete"))
+    errors.push(`${r.name}: hookSets names the fields a hook sets, but the resource has no beforeCreate, afterCreate, beforeUpdate or afterUpdate hook; add one or remove hookSets.`);
+  const known = settableNames(r);
+  const seen = new Set<string>();
+  for (const name of raw) {
+    if (typeof name !== "string" || !known.includes(name)) {
+      errors.push(`${r.name}: hookSets names ${JSON.stringify(name)}, which is not a field. Fields: ${known.join(", ")}.`);
+      continue;
+    }
+    if (seen.has(name)) errors.push(`${r.name}: hookSets lists "${name}" twice.`);
+    seen.add(name);
+  }
+  return errors;
 }

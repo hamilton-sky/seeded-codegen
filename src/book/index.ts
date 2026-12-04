@@ -56,27 +56,6 @@ function splice(ch: Chapter, text: string): string {
   });
 }
 
-/** What the book serves for a chapter that another package writes and has not merged yet. */
-function standIn(ch: Chapter): string {
-  return `# ${ch.title}
-
-## What it is
-
-_The full chapter ships with the package that adds these keys; until then this page lists the keys that exist today._ Read it when ${ch.read_when}.
-
-## Keys
-
-<!-- gen:keys ${ch.id} -->
-
-## Pitfalls
-
-<!-- gen:pitfalls ${ch.id} -->
-
-## Related
-
-${ch.related.map((r) => `\`${r}\``).join(" · ")}`;
-}
-
 const GENERATED_TEXT: Record<string, () => string> = {
   "field-types": genFieldTypes,
   backends: genBackends,
@@ -89,8 +68,7 @@ const GENERATED_TEXT: Record<string, () => string> = {
 /** A chapter's served text. */
 export function chapterText(ch: Chapter): string {
   if (ch.kind === "generated") return GENERATED_TEXT[ch.id]!();
-  const text = ch.kind === "pending" ? standIn(ch) : ch.body;
-  return splice(ch, text);
+  return splice(ch, ch.body);
 }
 
 /** The ids `book()` opens: the root, every chapter, and `recipe/<id>` for each recipe. */

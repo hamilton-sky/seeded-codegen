@@ -5,7 +5,8 @@
 // short row and a long one and the detail, edit and delete pages open the long one.
 // The screenshots read it; ticket 04's smoke workflow reuses sampleBody.
 import type { ApiModel, ModelResource, ModelField, ModelTransition } from "../model/api-model";
-import { editMethod, label } from "./render-pages";
+import { kindOf } from "../model/field-kinds";
+import { editMethod } from "./render-pages";
 
 export type UiPage = { resource: string; page: "list" | "new" | "new-invalid" | "detail" | "edit" | "delete"; url: string };
 export type Sample = { resource: string; body: Record<string, string | number | boolean>; refs: Record<string, string>; moves?: Move[] };
@@ -31,12 +32,12 @@ export function resourcePages(r: ModelResource): UiPage[] {
 }
 
 /**
- * A value the field accepts: `<Label> <n>` for text (so unique fields differ by `n`), `user<n>@example.com` for
- * an email, `true` for a boolean, and for a number its min (1 when the min is 0 or unset) kept within max, whole for
- * an integer. As in the
- * generated tests (src/backend/render-tests.ts), date field `i` of row `n` is 2030-01-01 plus `n × K + i` days (`K`
- * date fields on `r`, in UTC), so the row's dates are in order, and a `values` field takes its default, else its first
- * value. Any other text field that is not unique takes its default when it has one.
+ * A value the field accepts, from its kind (src/model/kinds/): `<Label> <n>` for text (so unique fields differ by
+ * `n`), `user<n>@example.com` for an email, `true` for a boolean, and for a number its min (1 when the min is 0 or
+ * unset) kept within max, whole for an integer. As in the generated tests (src/backend/render-tests.ts), date field
+ * `i` of row `n` is 2030-01-01 plus `n × K + i` days (`K` date fields on `r`, in UTC), so the row's dates are in
+ * order, and a `values` field takes its default, else its first value. Any other text field that is not unique takes
+ * its default when it has one.
  *
  * With `profile` "long" the text, email, number and `values` fields take longValue's stress values instead; dates,
  * booleans and a field's default stay as above (a date must stay a date, and a default is what the spec accepts).
@@ -46,29 +47,7 @@ export function sampleValue(f: ModelField, n: number, r: ModelResource, profile:
     const v = longValue(f, n, r);
     if (v !== undefined) return v;
   }
-  switch (f.type) {
-    case "string": {
-      if (f.format === "email") return `user${n}@example.com`;
-      if (f.format === "date") {
-        const dates = r.allFields.filter((x) => x.type === "string" && x.format === "date");
-        return new Date(Date.UTC(2030, 0, 1 + n * dates.length + dates.indexOf(f))).toISOString().slice(0, 10);
-      }
-      if (f.values) return typeof f.default === "string" ? f.default : f.values[0]!;
-      // A default is a value the spec itself accepts; an app stricter than the reference may refuse `<Label> <n>`.
-      if (typeof f.default === "string" && !f.unique) return f.default;
-      return `${label(f.name)} ${n}`;
-    }
-    case "boolean":
-      return true;
-    case "number":
-    case "integer": {
-      const whole = f.type === "integer";
-      // A min of 0 often stands for "more than nothing", which an app may enforce as > 0: take 1 instead.
-      let v = f.min === undefined || f.min === 0 ? 1 : whole ? Math.ceil(f.min) : f.min;
-      if (f.max !== undefined && v > f.max) v = whole ? Math.floor(f.max) : f.max;
-      return v;
-    }
-  }
+  return kindOf(f).sampleValue(f, n, r);
 }
 
 /** What the long profile writes into a string field with no maxLength: long enough to wrap three times on a phone. */
@@ -123,12 +102,14 @@ function longValue(f: ModelField, n: number, r: ModelResource): string | number 
     let v = whole ? Math.floor(LONG_NUMBER) : LONG_NUMBER;
     if (f.max !== undefined) v = whole ? Math.floor(f.max) : f.max;
     if (f.min !== undefined && v < f.min) v = f.min;
+    // An exclusive bound is never itself a valid value: keep the ordinary one, which the kind keeps inside.
+    if ((f.exclusiveMax !== undefined && v >= f.exclusiveMax) || (f.exclusiveMin !== undefined && v <= f.exclusiveMin)) return undefined;
     return v;
   }
   if (f.type !== "string" || f.format === "date") return undefined;
   if (f.format === "email") return `${"abcdefghij".repeat(7).slice(0, 63)}${n % 10}@${MAIL_DOMAIN}`;
   if (f.values) return [...f.values].sort((a, b) => b.length - a.length)[0];
-  const max = (f as { maxLength?: number }).maxLength ?? LONG_TEXT_LENGTH;
+  const max = f.maxLength ?? LONG_TEXT_LENGTH;
   const free = r.allFields.filter((x) => x.type === "string" && !x.format && !x.values && !x.isRef);
   return longText(Math.max(0, free.indexOf(f)), n, max, !!f.unique);
 }

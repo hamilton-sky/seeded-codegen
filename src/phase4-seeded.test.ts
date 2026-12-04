@@ -269,8 +269,8 @@ test("the spec schema is API_SPEC_JSON_SCHEMA whose resources also allow hooks a
   const rules = require(join(repo, "dist", "http", "business.js")).BUSINESS_JSON_SCHEMA;
   assert.deepEqual(item.properties.stateMachine, rules.resource.stateMachine, "the copy allows the business rules");
   assert.deepEqual(schema.properties.webhooks, rules.top.webhooks);
-  const { values: _v, readOnly: _ro, ...fieldRest } = field.properties;
-  const { hooks: _h, actions: _a, stateMachine: _sm, computed: _c, aggregates: _ag, owner: _o, permissions: _p, ...rest } = item.properties;
+  const { values: _v, readOnly: _ro, label: _lb, tones: _tn, exclusiveMin: _xn, exclusiveMax: _xx, minLength: _ml, maxLength: _xl, ...fieldRest } = field.properties;
+  const { title: _tt, hooks: _h, hookSets: _hs, actions: _a, compare: _cmp, stateMachine: _sm, computed: _c, aggregates: _ag, owner: _o, permissions: _p, ...rest } = item.properties;
   const { whileParent: _wp, ...refRest } = rest.refs.items.properties;
   const fields = { ...rest.fields, items: { ...field, properties: { ...fieldRest, format: moduleField.properties.format } } };
   const refs = { ...rest.refs, items: { ...rest.refs.items, properties: refRest } };
@@ -749,10 +749,16 @@ test("the generator gets the allowlisted environment, without the host's secrets
 });
 
 test("SEEDED_PROMPT=book: the first prompt is the book's pack, not HOUSE-STACK.md; a spec with lint warnings gets one review round; the default is unchanged", LONG, async () => {
+  // The inventory target is lint-clean now; a prose field called `note` is the warning that earns the review round.
+  const noted = (): any => {
+    const spec = inventorySpec();
+    spec.resources[0].fields.push({ name: "note", type: "string", optional: true });
+    return spec;
+  };
   const warned = await seeded({
     target: "inventory",
     env: { SEEDED_PROMPT: "book" },
-    responses: [{ json: cliJson({ structured: inventorySpec(), session: "s1" }) }, { json: cliJson({ structured: inventorySpec(), session: "s1" }) }],
+    responses: [{ json: cliJson({ structured: noted(), session: "s1" }) }, { json: cliJson({ structured: noted(), session: "s1" }) }],
     steps: [{ exit: 0, stdout: "ok: resources" }],
   });
   const calls = warned.claude.calls();
@@ -763,7 +769,7 @@ test("SEEDED_PROMPT=book: the first prompt is the book's pack, not HOUSE-STACK.m
     assert.ok(!first.includes(line), `the book prompt leaves out ${doc}`);
   }
   assert.equal(calls.length, 2, "one call and exactly one review round");
-  assert.ok((calls[1]!.prompt ?? "").includes("display_field_weak"), "the review carries the lint warning");
+  assert.ok((calls[1]!.prompt ?? "").includes("long_text_by_meaning"), "the review carries the lint warning");
   assert.equal(warned.run.status, "ok");
 
   const plain = await seeded({ target: "inventory", responses: [{ json: cliJson({ structured: inventorySpec(), session: "s1" }) }], steps: [{ exit: 0, stdout: "ok: resources" }] });

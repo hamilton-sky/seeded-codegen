@@ -8,6 +8,11 @@ import { BUSINESS_JSON_SCHEMA } from "./business";
 import { KIT_IDS, LAYOUT_IDS, MOTION_LEVELS, THEME_IDS } from "./ui-options";
 import { CHECK_NAME, MAX_CHECK_STEPS, STEP_KEYS } from "./validate-checks";
 import { ACTION_NAME } from "./validate-hooks";
+import { MAX_LENGTH_LIMIT } from "./validate-limits";
+import { TONES } from "./validate-presentation";
+
+// COMPARE_OPS is spec.ts's, handed in as a literal so this file never imports spec.ts at run time.
+const COMPARE_OPS = ["lt", "lte", "gt", "gte", "ne"] as const;
 
 type SchemaObject = Record<string, unknown>;
 const properties = (schema: unknown): SchemaObject => (schema as { properties: SchemaObject }).properties;
@@ -27,7 +32,25 @@ export function houseSpecJsonSchema(apiSchema: object, hookNames: readonly strin
 
   field.format = { enum: ["email", "date"] };
   field.values = { type: "array", minItems: 1, maxItems: 50, items: { type: "string" } };
+  field.exclusiveMin = { type: "number" };
+  field.exclusiveMax = { type: "number" };
+  field.minLength = { type: "integer", minimum: 0, maximum: MAX_LENGTH_LIMIT };
+  field.maxLength = { type: "integer", minimum: 1, maximum: MAX_LENGTH_LIMIT };
+  field.label = { type: "string", minLength: 1, maxLength: 60 };
+  field.tones = { type: "object", additionalProperties: { enum: [...TONES] } };
+  resource.title = { oneOf: [{ type: "string" }, { type: "array", minItems: 1, maxItems: 3, items: { type: "string" } }] };
+  resource.compare = {
+    type: "array",
+    maxItems: 10,
+    items: {
+      type: "object",
+      additionalProperties: false,
+      required: ["left", "op", "right"],
+      properties: { left: { type: "string" }, op: { enum: [...COMPARE_OPS] }, right: { type: "string" }, message: { type: "string", minLength: 1 } },
+    },
+  };
   resource.hooks = { type: "array", items: { enum: [...hookNames] } };
+  resource.hookSets = { type: "array", maxItems: 50, items: { type: "string" } };
   resource.actions = {
     type: "array",
     items: {

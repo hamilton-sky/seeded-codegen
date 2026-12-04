@@ -1,0 +1,48 @@
+{
+  "resources": [
+    {
+      "name": "Seat",
+      "path": "seats",
+      "fields": [
+        { "name": "guest", "type": "string" },
+        { "name": "status", "type": "string", "values": ["requested", "seated", "waitlisted"], "default": "requested" }
+      ],
+      "refs": [],
+      "operations": ["create", "list", "get", "delete"],
+      "filters": [],
+      "counters": [],
+      "hooks": ["beforeCreate"],
+      "hookSets": ["status"],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          { "name": "seat", "from": ["requested", "waitlisted"], "to": "seated" },
+          { "name": "waitlist", "from": ["requested"], "to": "waitlisted" }
+        ]
+      }
+    },
+    {
+      "name": "Note",
+      "path": "notes",
+      "fields": [
+        { "name": "text", "type": "string" },
+        { "name": "priority", "type": "integer", "min": 1, "max": 5, "default": 3 },
+        { "name": "pinned", "type": "boolean", "default": false, "readOnly": true }
+      ],
+      "refs": [],
+      "operations": ["create", "list", "get", "update", "delete"],
+      "filters": [],
+      "counters": [],
+      "hooks": ["beforeUpdate"]
+    },
+    {
+      "name": "Tag",
+      "path": "tags",
+      "fields": [{ "name": "label", "type": "string" }],
+      "refs": [{ "resource": "Seat", "field": "seatId", "onDelete": "cascade" }],
+      "operations": ["create", "list", "get", "delete"],
+      "filters": [],
+      "counters": []
+    }
+  ]
+}

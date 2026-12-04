@@ -6,6 +6,7 @@
 import type { ApiSpec, Field, Resource, Transition } from "../http/spec";
 import { HOUSE_SPEC_JSON_SCHEMA } from "../http/spec";
 import type { ApiModel } from "../model/api-model";
+import { TITLE_NAMES } from "../model/api-model";
 import { displayField, LONG_TEXT_NAMES } from "../web/render-pages";
 import type { Issue, Severity } from "./issues";
 import { schemaKeyPaths } from "./keys";
@@ -141,7 +142,7 @@ function inclusiveZero(c: LintContext): Issue[] {
     const byName = words(f.name).some((w) => POSITIVE_NAMES.has(w));
     const byRequest = req.some((s) => POSITIVE_PHRASES.test(s) && words(f.name).some((w) => w.length > 2 && s.includes(w)));
     if (!byName && !byRequest) return [];
-    const fix = f.type === "integer" ? "min: 1" : "exclusiveMin: 0 when the limits chapter has it, else a small positive min such as 0.01";
+    const fix = f.type === "integer" ? "min: 1" : "exclusiveMin: 0";
     return [issue(def, `${path}.min`, `${r.name}.${f.name}: min 0 allows 0; ${byRequest ? 'the request reads as "more than 0"' : `a ${words(f.name).join(" ")} of 0 is rarely meant`}.`, fix)];
   });
 }
@@ -215,21 +216,22 @@ export const LINTS: readonly LintDef[] = [
     code: "display_field_weak",
     severity: "warning",
     see: "layout",
-    about: "The field that names a row (the first required string) is long text or a fixed list, or a better name sits later in the list.",
-    fixes: "Put the field that names a record first, or rename a long-text field that is really a title.",
+    about: "The generator guessed the field that names a row (no `title` in the spec) and it is long text or not named like a title, or a better name sits later in the list.",
+    fixes: "Say which field names a record with `title`, or rename a long-text field that is really a title.",
     check(c) {
       const def = LINT_BY_CODE.display_field_weak!;
       return c.model.resources.flatMap((m) => {
         const ri = c.spec.resources.findIndex((r) => r.name === m.name);
         const name = displayField(m);
-        if (name === null || rawField(c.spec.resources[ri] as unknown as Field).title !== undefined) return [];
+        if (name === null || m.titleDeclared) return [];
         const f = m.allFields.find((x) => x.name === name)!;
         const better = m.allFields.find((x) => x.name !== name && x.type === "string" && x.required && !x.isRef && !x.values && !LONG_TEXT_NAMES.includes(x.name) && NAMING_WORDS.has(lastWord(x.name)));
         const weak = f.values !== undefined || LONG_TEXT_NAMES.includes(f.name);
+        const guessed = !TITLE_NAMES.includes(name) && !NAMING_WORDS.has(lastWord(name));
         const fi = c.spec.resources[ri]!.fields.findIndex((x) => x.name === name);
-        if (weak) return [issue(def, `resources[${ri}].fields[${fi}]`, `${m.name} rows will be named by "${name}" (${WEAK_REASON(f)}).`, `put a short required string such as "name" or "title" first${better ? `; "${better.name}" would do` : ""}`)];
-        if (better && c.spec.resources[ri]!.fields.findIndex((x) => x.name === better.name) > fi && !NAMING_WORDS.has(lastWord(name)))
-          return [issue(def, `resources[${ri}].fields[${fi}]`, `${m.name} rows will be named by "${name}", but "${better.name}" looks like the name.`, `move "${better.name}" before "${name}"`)];
+        const hint = better ? `"title": "${better.name}"` : `"title": "<the field that names it>"`;
+        if (weak) return [issue(def, `resources[${ri}]`, `${m.name} rows will be named by "${name}" (${WEAK_REASON(f)}).`, `set ${hint} on ${m.name}`)];
+        if (better && guessed) return [issue(def, `resources[${ri}]`, `${m.name} rows will be named by "${name}", but "${better.name}" looks like the name.`, `set ${hint} on ${m.name}`)];
         return [];
       });
     },
@@ -239,7 +241,7 @@ export const LINTS: readonly LintDef[] = [
     severity: "warning",
     see: "limits",
     about: "min: 0 on a measure that cannot be 0 (weight, length, seats), or where the request says \"more than nothing\". min is inclusive: 0 is accepted.",
-    fixes: "integer: min: 1; number: exclusiveMin: 0 where the limits chapter has it.",
+    fixes: "integer: min: 1; number: exclusiveMin: 0.",
     request: true,
     check: inclusiveZero,
   },
@@ -387,7 +389,7 @@ export const LINTS: readonly LintDef[] = [
     see: "copy",
     retiredByKey: "resources.title",
     about: "onDelete: cascade, and the delete dialog does not say that the children go too.",
-    fixes: "Use restrict, or accept it. The delete dialog names the consequence once the layout package ships.",
+    fixes: "Use restrict, or accept it. The delete dialog names the consequence.",
     check(c) {
       const def = LINT_BY_CODE.cascade_unannounced!;
       return c.spec.resources.flatMap((r, ri) =>

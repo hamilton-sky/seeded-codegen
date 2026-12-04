@@ -36,7 +36,7 @@ function body(text: string, name: string): string {
 
 test("one stub per resource that declares hooks, actions or transition effects, at server/<module>_custom.py", () => {
   const stubs = renderPythonCustomStubs(load("src/fixtures/hooks.spec.json"));
-  assert.deepEqual([...stubs.keys()], ["server/item_custom.py"]);
+  assert.deepEqual([...stubs.keys()], ["server/item_custom.py", "tests/test_item_custom.py"], "a resource with hooks also gets a test stub");
   const orders = renderPythonCustomStubs(load("targets/orders/spec.json"));
   assert.deepEqual([...orders.keys()].sort(), ["server/order_custom.py"], "Order's transitions have effects; Product and OrderLine declare none: no stub");
   assert.equal(renderPythonCustomStubs(load("targets/projects/spec.json")).size, 0, "a state machine without effects needs no custom file");

@@ -661,6 +661,7 @@ export const BUSINESS_JSON_SCHEMA = {
       properties: {
         field: { type: "string" },
         editable: { type: "boolean" },
+        tones: { type: "object", additionalProperties: { enum: ["success", "neutral", "warning", "danger", "info"] } },
         transitions: {
           type: "array",
           minItems: 1,
