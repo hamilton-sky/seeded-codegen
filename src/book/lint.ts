@@ -5,6 +5,7 @@
 // and say nothing without it.
 import type { ApiSpec, Field, Resource, Transition } from "../http/spec";
 import { HOUSE_SPEC_JSON_SCHEMA } from "../http/spec";
+import { BOARD_MAX_STATES, BOARD_MIN_STATES, TOPBAR_MAX_LINKS, resolveUi, uiOptions } from "../http/ui-options";
 import type { ApiModel } from "../model/api-model";
 import { TITLE_NAMES } from "../model/api-model";
 import { displayField, LONG_TEXT_NAMES } from "../web/render-pages";
@@ -591,6 +592,57 @@ export const LINTS: readonly LintDef[] = [
         const n = [...m.allFields, ...m.serverFields].filter((f) => !(f.type === "string" && LONG_TEXT_NAMES.includes(f.name))).length + m.aggs.length;
         return n > 10 ? [issue(def, `resources[${ri}]`, `${m.name}: ${n} columns will scroll sideways on a phone.`, `move prose fields to notes or description (no column), or split ${m.name}`)] : [];
       });
+    },
+  },
+  {
+    code: "board_state_count",
+    severity: "info",
+    see: "layout",
+    about: "A resource asked to be a board has fewer than 3 or more than 7 states: two columns are a toggle, and more than seven scroll sideways.",
+    fixes: "Keep ui.view \"table\" (the default) for such a machine, or make the machine 3 to 7 states.",
+    check(c) {
+      const def = LINT_BY_CODE.board_state_count!;
+      return c.spec.resources.flatMap((r, ri) => {
+        const n = r.stateMachine ? (c.model.resources.find((m) => m.name === r.name)?.sm?.states.length ?? 0) : 0;
+        if (r.ui?.view !== "board" || (n >= BOARD_MIN_STATES && n <= BOARD_MAX_STATES)) return [];
+        return [issue(def, `resources[${ri}].ui.view`, `${r.name} has ${n} states: a board of ${n} columns ${n < BOARD_MIN_STATES ? "is a toggle, not a board" : "scrolls sideways even on a desktop"}.`, `leave ${r.name}.ui.view out (a table), or change its states to ${BOARD_MIN_STATES} to ${BOARD_MAX_STATES}`)];
+      });
+    },
+  },
+  {
+    code: "topbar_many_links",
+    severity: "info",
+    see: "layout",
+    about: "The top bar layout with more than four resources that have a list: the links wrap onto a second row.",
+    fixes: "Use ui.layout \"sidebar\", or leave it \"auto\".",
+    check(c) {
+      const def = LINT_BY_CODE.topbar_many_links!;
+      const listed = c.spec.resources.filter((r) => r.operations.includes("list")).length;
+      return c.spec.ui?.layout === "topbar" && listed > TOPBAR_MAX_LINKS ? [issue(def, "ui.layout", `The top bar has ${listed} links (${TOPBAR_MAX_LINKS} fit on one row).`, `"ui": { "layout": "auto" }`)] : [];
+    },
+  },
+  {
+    code: "request_layout_ignored",
+    severity: "warning",
+    see: "layout",
+    request: true,
+    about: "The request asks for a board, an overview or a top menu and the spec's ui does not give it.",
+    fixes: "Set resource.ui.view \"board\", ui.home \"dashboard\" or ui.layout \"topbar\" as the layout chapter says.",
+    check(c) {
+      const def = LINT_BY_CODE.request_layout_ignored!;
+      if (!c.request) return [];
+      const resolved = resolveUi(uiOptions(c.spec.ui), c.model);
+      const out: Issue[] = [];
+      if (/\b(kanban|board|columns? (for|per|by) (each )?(status|state))\b/i.test(c.request) && !c.spec.resources.some((r) => r.ui?.view === "board")) {
+        out.push(issue(def, "resources", `The request asks for a board; no resource has ui.view "board".`, `on the resource with the state machine: "ui": { "view": "board" }`));
+      }
+      if (/\b(dashboard|overview|at a glance|home page with (counts|totals))\b/i.test(c.request) && resolved.home !== "dashboard") {
+        out.push(issue(def, "ui.home", `The request asks for an overview; the home page is the first list.`, `"ui": { "home": "dashboard" }`));
+      }
+      if (/\b(top bar|topbar|menu (across|along|at) the top|navigation (across|along|at) the top)\b/i.test(c.request) && resolved.layout !== "topbar") {
+        out.push(issue(def, "ui.layout", `The request asks for a menu across the top; the layout is the side panel.`, `"ui": { "layout": "topbar" }`));
+      }
+      return out;
     },
   },
   {

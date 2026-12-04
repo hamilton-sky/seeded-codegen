@@ -159,6 +159,23 @@ const CASES: Record<string, Case> = {
     fire: one({ fields: Array.from({ length: 11 }, (_, i) => ({ name: i ? `field${"abcdefghij"[i - 1]}` : "name", type: "string" })) }),
     quiet: one({ fields: Array.from({ length: 5 }, (_, i) => ({ name: i ? `field${"abcdefghij"[i - 1]}` : "name", type: "string" })) }),
   },
+  board_state_count: {
+    fire: one({ ...sm(), ui: { view: "board" } }),
+    quiet: one({
+      fields: [{ name: "name", type: "string" }, status(["new", "doing", "done"])],
+      stateMachine: { field: "status", transitions: [{ name: "start", from: ["new"], to: "doing", label: "Start" }, { name: "finish", from: ["doing"], to: "done", label: "Finish" }] },
+      ui: { view: "board" },
+    }),
+  },
+  topbar_many_links: {
+    fire: { resources: ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"].map((n) => res(n)), ui: { layout: "topbar" } } as unknown as ApiSpec,
+    quiet: one({}, { ui: { layout: "topbar" } }),
+  },
+  request_layout_ignored: {
+    fire: one(sm()),
+    quiet: one({ ...sm(), ui: { view: "board" } }),
+    request: "Show the things as a board.",
+  },
   no_checks_for_rules: {
     fire: one({ hooks: ["beforeCreate"] }),
     quiet: one({}),

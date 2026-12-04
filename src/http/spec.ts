@@ -1,7 +1,8 @@
 // v2 spec: an HTTP CRUD API. As in v1, the AI model only fills in this object; it never writes code.
 import { businessErrors } from "./business";
 import { houseSpecJsonSchema } from "./house-schema";
-import { uiOptionErrors } from "./ui-options";
+import { uiOptionErrors, type ResourceUi } from "./ui-options";
+import { layoutErrors } from "./validate-layout";
 import { checkErrors } from "./validate-checks";
 import { fieldOptionErrors } from "./validate-fields";
 import { limitErrors } from "./validate-limits";
@@ -142,6 +143,12 @@ export type Resource = {
    * and `importRule` (default: the create rule).
    */
   csv?: Csv;
+  /**
+   * House stack only, with --ui. How the UI shows this resource: `view: "board"` draws its list as a status board, a
+   * column per state of its stateMachine (needs one); `detail: "sheet"` opens a row in a side sheet over the list, kept in
+   * `?open=<id>`; `childTabs: true` shows its nested lists as tabs on the detail page. Each part is optional.
+   */
+  ui?: ResourceUi;
 };
 
 export type Csv = { export?: boolean; import?: boolean; exportRule?: Rule; importRule?: Rule };
@@ -264,9 +271,9 @@ export type ApiSpec = { resources: Resource[]; checks?: Check[]; ui?: UiSpec; au
 /**
  * House stack only, with --ui: how the generated UI looks. `kit` is the component library (panel-frame-ui, shadcn,
  * mui), `theme` one of src/web/themes.ts (default, dark-compact, ocean, paper, terminal), `motion` how much it
- * animates (none, subtle, full), `layout` where the navigation sits (auto, sidebar). Every part is optional: panel-frame-ui, default, subtle.
+ * animates (none, subtle, full), `layout` where the navigation sits (auto, sidebar, topbar), `home` what /ui/ shows (auto, list, dashboard). Every part is optional: panel-frame-ui, default, subtle.
  */
-export type UiSpec = { kit?: "panel-frame-ui" | "shadcn" | "mui"; theme?: string; motion?: "none" | "subtle" | "full"; layout?: "auto" | "sidebar" };
+export type UiSpec = { kit?: "panel-frame-ui" | "shadcn" | "mui"; theme?: string; motion?: "none" | "subtle" | "full"; layout?: "auto" | "sidebar" | "topbar"; home?: "auto" | "list" | "dashboard" };
 
 export type HookName = "beforeCreate" | "afterCreate" | "beforeUpdate" | "afterUpdate" | "beforeDelete";
 /** A custom action: `name` matches ^[a-z][a-z0-9-]*$; `label` is the button text. */
@@ -434,7 +441,7 @@ const specUiOptionErrors = Object.defineProperty(
 );
 
 /** The house stack's validators, in the order validateHouseSpec reports their messages. A spec feature adds one. */
-export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors, kindErrors, fileErrors];
+export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors, kindErrors, fileErrors, layoutErrors];
 
 /**
  * validateApiSpec plus the house stack's checks of `hooks`, `actions`, `checks` and the field options (`format: "date"`,

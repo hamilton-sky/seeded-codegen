@@ -7,7 +7,7 @@
 import { BUSINESS_JSON_SCHEMA } from "./business";
 import { CURRENCIES } from "../model/formats";
 import { PHASE2_TYPES } from "./validate-kinds";
-import { KIT_IDS, LAYOUT_IDS, MOTION_LEVELS, THEME_IDS } from "./ui-options";
+import { DETAIL_IDS, HOME_IDS, KIT_IDS, LAYOUT_IDS, MOTION_LEVELS, THEME_IDS, VIEW_IDS } from "./ui-options";
 import { CHECK_NAME, MAX_CHECK_STEPS, STEP_KEYS } from "./validate-checks";
 import { ACTION_NAME } from "./validate-hooks";
 import { MAX_LENGTH_LIMIT } from "./validate-limits";
@@ -57,6 +57,11 @@ export function houseSpecJsonSchema(apiSchema: object, hookNames: readonly strin
       properties: { left: { type: "string" }, op: { enum: [...COMPARE_OPS] }, right: { type: "string" }, message: { type: "string", minLength: 1 } },
     },
   };
+  resource.ui = {
+    type: "object",
+    additionalProperties: false,
+    properties: { view: { enum: [...VIEW_IDS] }, detail: { enum: [...DETAIL_IDS] }, childTabs: { type: "boolean" } },
+  };
   resource.hooks = { type: "array", items: { enum: [...hookNames] } };
   resource.hookSets = { type: "array", maxItems: 50, items: { type: "string" } };
   resource.actions = {
@@ -102,7 +107,7 @@ export function houseSpecJsonSchema(apiSchema: object, hookNames: readonly strin
   top.ui = {
     type: "object",
     additionalProperties: false,
-    properties: { kit: { enum: [...KIT_IDS] }, theme: { enum: [...THEME_IDS] }, motion: { enum: [...MOTION_LEVELS] }, layout: { enum: [...LAYOUT_IDS] } },
+    properties: { kit: { enum: [...KIT_IDS] }, theme: { enum: [...THEME_IDS] }, motion: { enum: [...MOTION_LEVELS] }, layout: { enum: [...LAYOUT_IDS] }, home: { enum: [...HOME_IDS] } },
   };
   return schema;
 }

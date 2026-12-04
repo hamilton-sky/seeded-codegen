@@ -300,6 +300,7 @@ const FAMILY: { see: string; title: string }[] = [
   { see: "copy", title: "Copy" },
   { see: "checks", title: "Checks" },
   { see: "style", title: "UI options" },
+  { see: "layout", title: "Layout and views" },
   { see: "backends", title: "Build" },
   { see: "patches", title: "Regeneration and layout" },
   { see: "errors", title: "Environment" },
