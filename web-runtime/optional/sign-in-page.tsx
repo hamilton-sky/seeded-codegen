@@ -18,6 +18,9 @@ import {
   type SessionUser,
 } from "./session.ts";
 
+/** Space between the page's blocks, whatever the kit. */
+const SECTION = { marginBlockEnd: "1.5rem" } as const;
+
 const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /** Leaves the page for `to` with a fresh load, so nothing cached for the last person is shown to the next. */
@@ -114,7 +117,7 @@ function GoogleButton() {
     googleSignInUrl().then(goTo, (e: unknown) => setError(errorText(e)));
   };
   return (
-    <section aria-label="Google">
+    <section aria-label="Google" style={SECTION}>
       <Button data-testid="sign-in-google" onClick={go} variant="secondary">
         Continue with Google
       </Button>
@@ -147,7 +150,7 @@ function PasswordForm() {
     );
   };
   return (
-    <section aria-label={creating ? "Create an account" : "Email and password"}>
+    <section aria-label={creating ? "Create an account" : "Email and password"} style={SECTION}>
       <Form
         actions={
           <>
@@ -193,7 +196,7 @@ function TestSignIn({ roles }: Props) {
     );
   };
   return (
-    <section aria-label="Sign in as (testing)" data-testid="sign-in-as">
+    <section aria-label="Sign in as (testing)" data-testid="sign-in-as" style={SECTION}>
       <h2>Sign in as (testing only)</h2>
       <Form
         actions={

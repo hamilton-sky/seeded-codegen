@@ -124,7 +124,9 @@ To add a backend: a folder `src/backend/<lang>/` with its renderers and a `targe
 | `src/web/kits.ts`, `themes.ts`, `vendor.ts` | Kit registry (npm versions, vite plugins), the five themes, the panel-frame-ui tarball; `kits.ts` and `themes.ts` re-export the UI options from `src/http/ui-options.ts` |
 | `src/web/samples.ts` | Sample rows and the page list for screenshots |
 | `src/web/stepper-tools.ts` | Runs the stepper's `validate` on a spec's `checks` |
-| `backend-runtime/` | Hand-written server runtime copied into every app (db client, columns, HttpError, list paging, main) |
+| `backend-runtime/` | Hand-written server runtime copied into every app (db client, columns, HttpError, list paging, main); `optional/` holds what only some apps get (auth, hooks, jobs, and for `auth.providers` `login.ts`, `auth-schema.ts` and the test-only `fake-oidc.ts`) |
+| `src/backend/render-login-tests.ts` | `test/login.test.ts` and `test/support/env.ts` of an app with real sign-in |
+| `web-runtime/optional/` | The sign-in page and session client, copied into a `--ui` app only when the spec says `auth.providers` |
 | `web-runtime/web/`, `web-runtime/server/`, `web-runtime/test/` | Hand-written React runtime (pages, router, TanStack Query cache, Zustand store helper), the static file server, and their tests, copied into every `--ui` app |
 | `web-ui/contract.ts`, `web-ui/<kit>/`, `web-ui/shared/` | The UI component contract and one adapter per kit |
 | `src/gate.ts`, `src/generate.ts`, `src/spec.ts`, `src/rng.ts` | v1, the seed-driven proof of concept (`node dist/gate.js 1000`) |

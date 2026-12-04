@@ -10,6 +10,7 @@ method that acts returns whether it did.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from poms.__app__.pages.base_page import BasePage
@@ -45,6 +46,20 @@ class SignInPage(BasePage):
         SIGN_IN_LINK = Locator(role="link", name="Sign in", css="[data-testid='sign-in-link']", description="the Sign in link in the top bar")
 
     SESSION_USER = "[data-testid='session-user']"
+
+    async def _eval(self, script: str):
+        """
+        A read. Signing in or out reloads the page (so nothing cached for the last person is shown to the next), and a
+        read that lands in that reload fails with "Execution context was destroyed": wait for the new page and read again.
+        """
+        for _ in range(10):
+            try:
+                return await super()._eval(script)
+            except Exception as exc:
+                if "context was destroyed" not in str(exc) and "navigat" not in str(exc).lower():
+                    raise
+                await asyncio.sleep(0.2)
+        return await super()._eval(script)
 
     async def open(self) -> bool:
         """Opens the sign-in page and waits until its form (or the notice that someone is signed in) shows."""
