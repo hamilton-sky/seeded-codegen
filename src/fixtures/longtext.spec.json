@@ -1,0 +1,151 @@
+{
+  "resources": [
+    {
+      "name": "Project",
+      "path": "projects",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "unique": true
+        },
+        {
+          "name": "sponsorEmail",
+          "type": "string",
+          "format": "email"
+        },
+        {
+          "name": "summary",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "reference",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "budget",
+          "type": "number",
+          "min": 0
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "draft",
+            "awaiting-external-review-by-underwriting",
+            "approved-pending-final-signature-from-regional-office",
+            "closed"
+          ],
+          "default": "draft"
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "status"
+      ],
+      "counters": [],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          {
+            "name": "submit-for-review",
+            "from": [
+              "draft"
+            ],
+            "to": "awaiting-external-review-by-underwriting"
+          },
+          {
+            "name": "approve",
+            "from": [
+              "awaiting-external-review-by-underwriting"
+            ],
+            "to": "approved-pending-final-signature-from-regional-office"
+          },
+          {
+            "name": "close",
+            "from": [
+              "approved-pending-final-signature-from-regional-office"
+            ],
+            "to": "closed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Task",
+      "path": "tasks",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "notes",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "link",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "priority",
+          "type": "string",
+          "values": [
+            "low",
+            "high",
+            "urgent-escalated-to-regional-director"
+          ],
+          "default": "low"
+        },
+        {
+          "name": "hours",
+          "type": "integer",
+          "min": 0
+        },
+        {
+          "name": "rate",
+          "type": "number",
+          "min": 0
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Project",
+          "field": "projectId",
+          "onDelete": "cascade",
+          "nestedList": true,
+          "whileParent": {
+            "states": [
+              "awaiting-external-review-by-underwriting"
+            ]
+          }
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [],
+      "counters": []
+    }
+  ],
+  "ui": {
+    "kit": "panel-frame-ui",
+    "theme": "default",
+    "motion": "none"
+  }
+}

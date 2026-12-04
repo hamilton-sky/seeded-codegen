@@ -1,0 +1,8 @@
+{ "resources": [ { "name": "Contact", "path": "contacts",
+  "fields": [ { "name": "name", "type": "string" },
+              { "name": "email", "type": "string", "format": "email", "unique": true },
+              { "name": "company", "type": "string", "optional": true },
+              { "name": "favourite", "type": "boolean", "default": false },
+              { "name": "notes", "type": "string", "optional": true } ],
+  "refs": [], "operations": ["create", "list", "get", "update", "delete"],
+  "filters": ["favourite"], "counters": [], "sort": { "field": "name", "caseInsensitive": true } } ] }

@@ -4,6 +4,8 @@ import { houseSpecJsonSchema } from "./house-schema";
 import { uiOptionErrors } from "./ui-options";
 import { checkErrors } from "./validate-checks";
 import { fieldOptionErrors } from "./validate-fields";
+import { limitErrors } from "./validate-limits";
+import { presentationErrors, TONES } from "./validate-presentation";
 import { hookAndActionValidator } from "./validate-hooks";
 
 export type FieldType = "string" | "number" | "integer" | "boolean";
@@ -21,6 +23,19 @@ export type Field = {
   /** Numbers only: inclusive bounds. */
   min?: number;
   max?: number;
+  /**
+   * House stack only. Numbers only: strict bounds, `"exclusiveMin": 0` means "more than 0" (a length, a price). Not with
+   * `min` (or `max`) on the same side.
+   */
+  exclusiveMin?: number;
+  exclusiveMax?: number;
+  /** House stack only. Strings only (not a date or a field with `values`): the length of the text, in characters. */
+  minLength?: number;
+  maxLength?: number;
+  /** House stack only. What people call the field: the form's label, the column header, the name in every message. Default: the name, split into words. */
+  label?: string;
+  /** House stack only. On a field with `values`: how each value is badged, `{ "overdue": "danger" }`. Values left out get a tone from their name (done, paid, active are success; cancelled, failed danger; blocked, overdue warning), else neutral. */
+  tones?: Record<string, Tone>;
   /** Strings only. date: a calendar date written YYYY-MM-DD. */
   format?: "email" | "date";
   /** Strings only: the field takes only one of these. */
@@ -53,6 +68,10 @@ export type Ref = {
   whileParent?: WhileParent;
 };
 
+/** How a status shows as a badge: the colors every kit has. `info` is for a state that is neither good nor bad news (new, draft). */
+export type Tone = (typeof TONES)[number];
+export { TONES };
+
 export type WhileParent = { states: string[]; operations?: ("create" | "update" | "delete")[] };
 
 /** POST /<path>/:id/<action> with {"<input>": integer} adds input to an integer field. */
@@ -64,6 +83,8 @@ export type Resource = {
   fields: Field[];
   refs: Ref[];
   operations: Operation[];
+  /** House stack only. The field or fields (at most 3, joined with " · ") that name a record: its heading, its first column, its label in a select and in the delete dialog. Default: the first required text field called name, title, label, subject, summary, reference, code or email, else the first text field. */
+  title?: string | string[];
   /** Fields usable as exact-match query parameters on list. */
   filters: string[];
   sort?: { field: string; caseInsensitive?: boolean };
@@ -72,6 +93,8 @@ export type Resource = {
   counters: Counter[];
   /** House stack only: the hooks src/server/<kebab>.custom.ts exports and the router calls. */
   hooks?: HookName[];
+  /** House stack only: the fields a hook may set or change; generated tests assert them for presence and type only. */
+  hookSets?: string[];
   /** House stack only: POST /<path>/:id/<name>, handled by src/server/<kebab>.custom.ts. */
   actions?: CustomAction[];
   /** House stack only: the allowed moves of a status field, each its own route and button. See StateMachine. */
@@ -88,7 +111,17 @@ export type Resource = {
   owner?: string;
   /** House stack only, needs `auth`. Who may do what; an operation left out is open to anyone. See Permissions. */
   permissions?: Permissions;
+  /**
+   * House stack only. Rules between two fields of the row, e.g. `{ "left": "endDate", "op": "gte", "right": "startDate" }`:
+   * checked on create, replace and update (a PATCH against the row as it will be stored) and by a database CHECK. A rule is
+   * skipped while either field is empty. The fields are both numbers, or both `format: "date"` (`ne` also takes two texts).
+   */
+  compare?: Compare[];
 };
+
+/** `left <op> right` must hold: lt, lte, gt, gte or ne. `message` replaces the generated "End date must be after start date". */
+export type Compare = { left: string; op: "lt" | "lte" | "gt" | "gte" | "ne"; right: string; message?: string };
+export const COMPARE_OPS: readonly Compare["op"][] = ["lt", "lte", "gt", "gte", "ne"];
 
 /**
  * House stack only. A string field with `values` (the states) and a `default` (the state every new row starts in) whose
@@ -101,6 +134,8 @@ export type StateMachine = {
   /** The status field, declared in `fields` with `values` and a `default`. */
   field: string;
   transitions: Transition[];
+  /** House stack only. How each state shows as a badge (see Field.tones); an alternative to putting `tones` on the field. */
+  tones?: Record<string, Tone>;
   /** PATCH (and PUT) may also set the field, but only to its current value or along a transition from it (else 409). */
   editable?: boolean;
 };
@@ -202,9 +237,9 @@ export type ApiSpec = { resources: Resource[]; checks?: Check[]; ui?: UiSpec; au
 /**
  * House stack only, with --ui: how the generated UI looks. `kit` is the component library (panel-frame-ui, shadcn,
  * mui), `theme` one of src/web/themes.ts (default, dark-compact, ocean, paper, terminal), `motion` how much it
- * animates (none, subtle, full). Every part is optional: panel-frame-ui, default, subtle.
+ * animates (none, subtle, full), `layout` where the navigation sits (auto, sidebar). Every part is optional: panel-frame-ui, default, subtle.
  */
-export type UiSpec = { kit?: "panel-frame-ui" | "shadcn" | "mui"; theme?: string; motion?: "none" | "subtle" | "full" };
+export type UiSpec = { kit?: "panel-frame-ui" | "shadcn" | "mui"; theme?: string; motion?: "none" | "subtle" | "full"; layout?: "auto" | "sidebar" };
 
 export type HookName = "beforeCreate" | "afterCreate" | "beforeUpdate" | "afterUpdate" | "beforeDelete";
 /** A custom action: `name` matches ^[a-z][a-z0-9-]*$; `label` is the button text. */
@@ -370,7 +405,7 @@ const specUiOptionErrors = Object.defineProperty(
 );
 
 /** The house stack's validators, in the order validateHouseSpec reports their messages. A spec feature adds one. */
-export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors];
+export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors];
 
 /**
  * validateApiSpec plus the house stack's checks of `hooks`, `actions`, `checks` and the field options (`format: "date"`,
@@ -391,7 +426,7 @@ export function specShapeErrors(value: unknown): string[] {
     if (!isObject(r)) return errors.push(`resources[${i}] must be an object.`);
     for (const key of ["name", "path"]) if (typeof r[key] !== "string") errors.push(`resources[${i}].${key} must be a string.`);
     for (const key of ["fields", "refs", "operations", "filters", "counters"]) if (!Array.isArray(r[key])) errors.push(`resources[${i}].${key} must be an array.`);
-    for (const key of ["hooks", "actions"]) if (r[key] !== undefined && !Array.isArray(r[key])) errors.push(`resources[${i}].${key} must be an array when present.`);
+    for (const key of ["hooks", "actions", "hookSets"]) if (r[key] !== undefined && !Array.isArray(r[key])) errors.push(`resources[${i}].${key} must be an array when present.`);
     return undefined;
   });
   return errors;

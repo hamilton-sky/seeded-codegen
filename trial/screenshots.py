@@ -1,10 +1,24 @@
 """Full-page screenshots of every page a --ui app lists in its ui-pages.json, in light and dark.
 
 usage: STEPPER_PYTHON trial/screenshots.py <appDir> <baseUrl> <outDir>
+           [--profile default|long] [--viewport desktop|phone] [--probes <out.json>] [--feedback <out.json|out.md>]
+           [--cell <label>]
 
 <appDir>   a generated --ui app (reads <appDir>/ui-pages.json)
 <baseUrl>  where that app is running, e.g. http://127.0.0.1:3000
 <outDir>   where the PNGs go (removed first), e.g. out/screenshots/todo
+
+--profile  default: the ordinary sample rows. long: those rows, then ui-pages.json's longSamples (text at maxLength or
+           160, a 90-character unbroken token, mixed Unicode, big numbers, 64-character email local parts); the
+           detail, edit and delete pages open the long row, and the list shows both.
+--viewport desktop (1280x800, the default) or phone (390x844, touch, device scale 1). On a phone it also opens the
+           menu on the first list page and shoots that as <resource>-menu-open-<theme>.png.
+--probes   runs assets/layout-probes.js on every page once it is ready (the delete dialog open, the menu open) and writes
+           {cell, profile, viewport, pages, violations} to the file; each violation is {rule, selector, text, rect,
+           detail, page, resource, cell, mode, viewport, png}. Exit 3 when there is a violation and every page was
+           captured. Probes are never skipped to make a run pass.
+--feedback the violations grouped "spec can fix" / "kit bug" (trial/probe_feedback.py); *.md is markdown, else JSON.
+--cell     a label ("<kit>/<theme>") copied into every violation, for trial/matrix.mjs's merged report.
 
 env: BROWSER_EXECUTABLE_PATH  the browser (default /opt/pw-browsers/chromium)
      SCREENSHOT_ROLES         for an app with sign-in: its roles, comma separated, the broadest last (optional)
@@ -19,12 +33,23 @@ and the pages are loaded signed in as that user with the last role (localStorage
 "codegen-user-role", which the generated UI reads). Exit 0 when every page was captured, 1 naming each page that was not, 2 on bad input.
 """
 
+import argparse
 import json
 import os
 import shutil
 import sys
 import urllib.error
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import probe_feedback  # noqa: E402
+from playwright.sync_api import TimeoutError as PlaywrightTimeout  # noqa: E402
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROBES_JS = os.path.join(REPO, "assets", "layout-probes.js")
+VIEWPORTS = {"desktop": {"width": 1280, "height": 800}, "phone": {"width": 390, "height": 844}}
+# Entrance animations move boxes while a probe measures them; none of this changes layout.
+SETTLE_CSS = "*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important}"
 
 THEMES = ("light", "dark")
 PAGES = ("list", "new", "new-invalid", "detail", "edit", "delete")
@@ -36,7 +61,7 @@ def fail_input(message):
     sys.exit(2)
 
 
-def read_pages(app_dir):
+def read_pages(app_dir, profile="default"):
     path = os.path.join(app_dir, "ui-pages.json")
     try:
         with open(path, encoding="utf-8") as f:
@@ -55,6 +80,15 @@ def read_pages(app_dir):
         if not (isinstance(s, dict) and isinstance(s.get("resource"), str) and isinstance(s.get("body"), dict)
                 and isinstance(s.get("refs", {}), dict) and isinstance(s.get("moves", []), list)):
             fail_input(f"{path}: not a sample entry: {json.dumps(s)}")
+    long_samples = data.get("longSamples")
+    if profile == "long":
+        if not isinstance(long_samples, list) or not long_samples:
+            fail_input(f"{path}: --profile long needs a longSamples list; regenerate the app with a generator that writes one")
+        for s in long_samples:
+            if not (isinstance(s, dict) and isinstance(s.get("resource"), str) and isinstance(s.get("body"), dict)
+                    and isinstance(s.get("refs", {}), dict) and isinstance(s.get("moves", []), list)):
+                fail_input(f"{path}: not a longSamples entry: {json.dumps(s)}")
+        samples = samples + long_samples
     return pages, samples
 
 
@@ -86,7 +120,7 @@ def post_as(url, body, users):
 
 
 def create_samples(base_url, samples, roles=()):
-    """POSTs each sample in order; returns {resource path: new id}. Raises RuntimeError saying which failed.
+    """POSTs each sample in order; returns {resource path: the id of its last row}. Raises RuntimeError saying which failed.
 
     With roles, a 401 or 403 (on a sample or a move) is retried as SHOT_USER with no role, then with each role in turn."""
     users = [{}] + ([{"x-user-id": SHOT_USER}] + [{"x-user-id": SHOT_USER, "x-user-role": r} for r in roles] if roles else [])
@@ -116,12 +150,35 @@ def create_samples(base_url, samples, roles=()):
             raise RuntimeError(f"POST /{s['resource']} failed: {e}") from e
         if not isinstance(row, dict) or "id" not in row:
             raise RuntimeError(f"POST /{s['resource']} answered without an id: {json.dumps(row)[:300]}")
-        ids.setdefault(s["resource"], row["id"])
+        # A later row of the same resource wins: with --profile long that is the long row, which the detail, edit
+        # and delete pages open (the ordinary row still shows in the list).
+        ids[s["resource"]] = row["id"]
     return ids
 
 
-def capture(page, base_url, entry, theme, ids, png):
-    """Loads one page in one theme, brings it to the state its name says, and saves a full-page PNG."""
+def run_probes(page):
+    """The layout probes on the page as it is now: [violation]; raises if they cannot run."""
+    with open(PROBES_JS, encoding="utf-8") as f:
+        source = f.read()
+    return page.evaluate(f"() => {{ const probes = {source}; return probes.run({{}}); }}")["violations"]
+
+
+def click_or_note(page, locator, what, notes, testid):
+    """Clicks like a person would. When that cannot be done (covered, off-screen, never stable) it clicks with force so the
+    page can still be probed and shot, and records a target-unreachable violation: a button nobody can press is the
+    kit's bug, not something to hide by skipping the page."""
+    try:
+        locator.click(timeout=5_000)
+    except PlaywrightTimeout as e:
+        reason = " ".join(str(e).split("Call log:")[-1].split()[-30:])
+        locator.click(timeout=TIMEOUT_MS, force=True)
+        notes.append({"rule": "target-unreachable", "selector": f'[data-testid="{testid}"]', "text": what,
+                      "rect": {"x": 0, "y": 0, "width": 0, "height": 0},
+                      "detail": f"{what} cannot be clicked like a person would (covered, off-screen or never stable): {reason}"})
+
+
+def ready(page, base_url, entry, ids, notes):
+    """Loads one page and brings it to the state its name says. Appends to `notes` what a person could not do."""
     p = entry["resource"]
     url = entry["url"]
     if ":id" in url:
@@ -129,33 +186,86 @@ def capture(page, base_url, entry, theme, ids, png):
             raise RuntimeError(f"no sample row of {p} to fill :id with")
         url = url.replace(":id", str(ids[p]))
     page.goto(base_url + url, wait_until="load")
-    page.wait_for_function(
-        "t => document.documentElement.dataset.theme === t", arg=theme, timeout=TIMEOUT_MS,
-    )
+    page.add_style_tag(content=SETTLE_CSS)
     kind = entry["page"]
     if kind == "list":
         page.locator(f'[data-testid="{p}-table"], [data-testid="{p}-empty"]').first.wait_for(state="visible", timeout=TIMEOUT_MS)
     elif kind in ("new", "edit"):
         page.get_by_test_id(f"{p}-submit").wait_for(state="visible", timeout=TIMEOUT_MS)
     elif kind == "new-invalid":
-        page.get_by_test_id(f"{p}-submit").click(timeout=TIMEOUT_MS)
+        click_or_note(page, page.get_by_test_id(f"{p}-submit"), f"the {p} form's submit button", notes, f"{p}-submit")
         page.locator(f'[aria-invalid="true"], [data-testid="{p}-form-error"]').first.wait_for(state="visible", timeout=TIMEOUT_MS)
     elif kind == "detail":
         page.get_by_test_id(f"{p}-detail").wait_for(state="visible", timeout=TIMEOUT_MS)
     elif kind == "delete":
-        page.get_by_test_id(f"{p}-delete").click(timeout=TIMEOUT_MS)
+        click_or_note(page, page.get_by_test_id(f"{p}-delete"), f"the {p} Delete button", notes, f"{p}-delete")
         page.get_by_test_id(f"{p}-confirm-delete").wait_for(state="visible", timeout=TIMEOUT_MS)
+
+
+def open_menu(page):
+    """Opens the phone menu: the first visible button with aria-expanded="false". False when the page has none."""
+    toggle = page.locator('button[aria-expanded="false"], [role="button"][aria-expanded="false"]').locator("visible=true").first
+    if toggle.count() == 0:
+        return False
+    handle = toggle.element_handle(timeout=TIMEOUT_MS)
+    toggle.click(timeout=TIMEOUT_MS)
+    # The button just clicked must report expanded: another aria-expanded="true" element earlier in the document (the
+    # shell's collapse toggle, hidden on a phone) is not the menu, and wait_for_selector would wait on that one.
+    page.wait_for_function("el => el.getAttribute('aria-expanded') === 'true'", arg=handle, timeout=TIMEOUT_MS)
+    page.wait_for_timeout(100)
+    return True
+
+
+def capture(page, base_url, entry, theme, ids, png, probes=None):
+    """Loads one page in one theme, brings it to the state its name says, probes it and saves a full-page PNG.
+
+    Returns the probes' violations ([] when probes is None)."""
+    notes = []
+    ready(page, base_url, entry, ids, notes)
+    page.wait_for_function("t => document.documentElement.dataset.theme === t", arg=theme, timeout=TIMEOUT_MS)
+    found = (run_probes(page) + notes) if probes else []
     page.screenshot(path=png, full_page=True, animations="disabled")
+    return found
+
+
+def capture_menu(page, base_url, entry, theme, ids, png, probes=None):
+    """The first list page with the phone menu open: probed (nav-landmark, link names, tap targets in the drawer) and shot."""
+    ready(page, base_url, entry, ids, [])
+    page.wait_for_function("t => document.documentElement.dataset.theme === t", arg=theme, timeout=TIMEOUT_MS)
+    if not open_menu(page):
+        found = [{"rule": "phone-nav", "selector": "body", "text": "", "rect": {"x": 0, "y": 0, "width": 0, "height": 0},
+                  "detail": "no visible button with aria-expanded opens a menu on a phone"}] if probes else []
+    else:
+        found = run_probes(page) if probes else []
+    page.screenshot(path=png, full_page=True, animations="disabled")
+    return found
+
+
+def parse_args(argv):
+    ap = argparse.ArgumentParser(prog="trial/screenshots.py", add_help=True)
+    ap.add_argument("app_dir")
+    ap.add_argument("base_url")
+    ap.add_argument("out_dir")
+    ap.add_argument("--profile", choices=("default", "long"), default="default")
+    ap.add_argument("--viewport", choices=tuple(VIEWPORTS), default="desktop")
+    ap.add_argument("--probes", metavar="OUT.json")
+    ap.add_argument("--feedback", metavar="OUT.json|OUT.md")
+    ap.add_argument("--cell", default="")
+    try:
+        return ap.parse_args(argv)
+    except SystemExit as e:
+        sys.exit(2 if e.code not in (0, None) else 0)
 
 
 def main(argv):
-    if len(argv) != 3:
-        fail_input("usage: trial/screenshots.py <appDir> <baseUrl> <outDir>")
-    app_dir, base_url, out_dir = argv
-    base_url = base_url.rstrip("/")
+    args = parse_args(argv)
+    app_dir, out_dir = args.app_dir, args.out_dir
+    base_url = args.base_url.rstrip("/")
     if not base_url.startswith(("http://", "https://")):
         fail_input(f"{base_url}: the base URL must start with http:// or https://")
-    pages, samples = read_pages(app_dir)
+    if args.feedback and not args.probes:
+        fail_input("--feedback groups the probes' violations, so it needs --probes")
+    pages, samples = read_pages(app_dir, args.profile)
     if not pages:
         fail_input(f"{app_dir}/ui-pages.json lists no page")
 
@@ -176,18 +286,27 @@ def main(argv):
     from playwright.sync_api import Error as PlaywrightError
     from playwright.sync_api import sync_playwright
 
+    phone = args.viewport == "phone"
     browser_path = os.environ.get("BROWSER_EXECUTABLE_PATH") or "/opt/pw-browsers/chromium"
     missed = []
+    violations = []
+    page_log = []
     taken = 0
+    first_list = next((p for p in pages if p["page"] == "list"), None)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=browser_path)
         try:
             for theme in THEMES:
-                for entry in pages:
-                    name = f"{entry['resource']}-{entry['page']}-{theme}"
+                todo = [(p, p["page"], capture) for p in pages]
+                if phone and first_list:
+                    todo.append((first_list, "menu-open", capture_menu))
+                for entry, kind, fn in todo:
+                    name = f"{entry['resource']}-{kind}-{theme}"
                     png = os.path.join(out_dir, f"{name}.png")
                     # A fresh context per shot: the theme is in localStorage before the page's own script runs.
-                    context = browser.new_context(viewport={"width": 1280, "height": 800})
+                    context = browser.new_context(
+                        viewport=VIEWPORTS[args.viewport], is_mobile=phone, has_touch=phone, device_scale_factor=1,
+                    )
                     context.add_init_script(f"localStorage.setItem('panel-frame-theme', {json.dumps(theme)})")
                     if roles:
                         context.add_init_script(
@@ -195,9 +314,13 @@ def main(argv):
                             f"localStorage.setItem('codegen-user-role', {json.dumps(roles[-1])})"
                         )
                     try:
-                        capture(context.new_page(), base_url, entry, theme, ids, png)
+                        found = fn(context.new_page(), base_url, entry, theme, ids, png, probes=bool(args.probes))
                         taken += 1
-                        print(f"{name}.png")
+                        print(f"{name}.png" + (f"  ({len(found)} probe violation(s))" if found else ""))
+                        for v in found:
+                            violations.append({**v, "page": f"{entry['resource']}-{kind}", "resource": entry["resource"],
+                                               "cell": args.cell, "mode": theme, "viewport": args.viewport, "png": f"{name}.png"})
+                        page_log.append({"page": f"{entry['resource']}-{kind}", "mode": theme, "violations": len(found)})
                     except (PlaywrightError, RuntimeError) as e:
                         missed.append(f"{name}: {str(e).splitlines()[0] if str(e) else type(e).__name__}")
                     finally:
@@ -206,12 +329,23 @@ def main(argv):
             browser.close()
 
     print(f"{taken} screenshots")
+    if args.probes:
+        with open(args.probes, "w", encoding="utf-8") as f:
+            json.dump({"cell": args.cell, "profile": args.profile, "viewport": args.viewport, "pages": page_log,
+                       "violations": violations}, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+        by_rule = {}
+        for v in violations:
+            by_rule[v["rule"]] = by_rule.get(v["rule"], 0) + 1
+        print(f"{len(violations)} probe violation(s)" + (": " + ", ".join(f"{r} x{n}" for r, n in sorted(by_rule.items())) if by_rule else ""))
+        if args.feedback:
+            probe_feedback.write(violations, args.feedback)
     if missed:
         print(f"not captured ({len(missed)}):", file=sys.stderr)
         for m in missed:
             print(f"  {m}", file=sys.stderr)
         return 1
-    return 0
+    return 3 if violations else 0
 
 
 if __name__ == "__main__":

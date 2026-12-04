@@ -59,6 +59,8 @@ These are the only `data-testid` values the page objects look for. Put each one 
 | `<path>-counter-<action>-input` | detail | The number input of a counter action. |
 | `<path>-counter-<action>-button` | detail | The button that sends that counter action. |
 | `<path>-action-<action>` | detail | The button of an action that takes no input. |
+| `nav-<path>` | every page | The link to a resource's list in the main navigation. |
+| `nav-menu-button` | every page | The button that opens the main navigation on a narrow screen (under 768px), where the navigation is hidden behind it. Visible only there; an app that never hides its navigation needs none. |
 
 Two more names are read by plain selectors, not by `data-testid`:
 

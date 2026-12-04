@@ -1,5 +1,5 @@
-// A resource's rows in the UI kit's Table: the columns come from the page config, booleans are Badges, refs
-// show the parent's display value, and the first column links to the row's detail page. With `selection`, a first
+// A resource's rows in the UI kit's Table: the first column is the record's title and links to its detail page; the
+// others come from the page config: booleans and values fields are Badges, refs show the parent's title. With `selection`, a first
 // column of Checkboxes ticks rows (its header ticks every row shown).
 // Copied as is into every --ui app (src/web/runtime/data-table.tsx).
 import { useLayoutEffect, useRef, type ReactNode } from "react";
@@ -18,6 +18,7 @@ export function FieldValue({
   resources,
   plain = false,
   badgeTestId,
+  clamp = false,
 }: {
   field: FieldConfig;
   row: Row;
@@ -27,9 +28,17 @@ export function FieldValue({
   plain?: boolean;
   /** The data-testid of a boolean's Badge. */
   badgeTestId?: string;
+  /** A table cell: text takes two lines at most, with the full text in a title (the `ui-*` classes of the kit's text.css). */
+  clamp?: boolean;
 }): ReactNode {
   const value = row[field.name];
   if (value === null || value === undefined) return "";
+  if (field.kind === "select" && field.tones && typeof value === "string")
+    return (
+      <Badge data-testid={badgeTestId} tone={field.tones[value] ?? "neutral"}>
+        {value}
+      </Badge>
+    );
   if (field.kind === "boolean")
     return (
       <Badge data-testid={badgeTestId} tone={value === true ? "success" : "neutral"}>
@@ -41,9 +50,22 @@ export function FieldValue({
     const id = String(value);
     const label = refs[field.name]?.find((o) => o.id === id)?.label ?? id;
     const parent = resources.find((r) => r.path === field.ref);
-    return parent?.get && !plain ? <Link to={routeUrl({ page: "detail", path: parent.path, id })}>{label}</Link> : label;
+    const shown = clamp ? <Clamped text={label} /> : label;
+    return parent?.get && !plain ? <Link to={routeUrl({ page: "detail", path: parent.path, id })}>{shown}</Link> : shown;
   }
-  return String(value);
+  const text = String(value);
+  if (clamp) return field.kind === "number" || field.kind === "integer" ? <span className="ui-num">{text}</span> : <Clamped text={text} />;
+  // On the detail page long text keeps its line breaks and wraps anywhere.
+  return field.kind === "textarea" ? <div className="ui-prose">{text}</div> : text;
+}
+
+/** Text of two lines at most, the whole of it in the title. */
+function Clamped({ text }: { text: string }) {
+  return (
+    <span className="ui-clamp-2" title={text}>
+      {text}
+    </span>
+  );
 }
 
 /** The rows a table's Checkboxes tick: which are ticked, and what ticking one, or the header's, does. */
@@ -81,21 +103,31 @@ export function DataTable({
   const refs = useRefOptions(resource, resources);
   const wrap = useRef<HTMLDivElement>(null);
   const p = resource.path;
+  // The title column comes first and links to the record. When one field is the title, its own column is that one.
+  const titleField = resource.display.length === 1 ? resource.fields.find((f) => f.name === resource.display[0]) : undefined;
   // Long text stays on the detail page, unless it is all the resource has.
-  const shown = resource.fields.filter((f) => f.name !== omit);
+  const shown = resource.fields.filter((f) => f.name !== omit && f !== titleField);
   const short = shown.filter((f) => f.kind !== "textarea");
   const fields = short.length ? short : shown;
-  const columns: TableColumn<Row>[] = fields.map((f, i) => ({
-    key: f.name,
-    header: f.label,
-    align: f.kind === "number" || f.kind === "integer" ? "end" : "start",
-    cell: (row: Row) => {
-      const linked = i === 0 && resource.get;
-      const blank = row[f.name] === null || row[f.name] === undefined || row[f.name] === "";
-      const value = linked && blank ? row.id : <FieldValue badgeTestId={`${p}-badge-${f.name}`} field={f} plain={linked} refs={refs} resources={resources} row={row} />;
-      return linked ? <Link to={routeUrl({ page: "detail", path: p, id: row.id })}>{value}</Link> : value;
+  const columns: TableColumn<Row>[] = [
+    {
+      key: "__title",
+      header: titleField?.label ?? resource.singular,
+      align: "start",
+      cell: (row: Row) => {
+        const title = <Clamped text={displayOf(resource, row)} />;
+        return resource.get ? <Link to={routeUrl({ page: "detail", path: p, id: row.id })}>{title}</Link> : title;
+      },
     },
-  }));
+    ...fields.map(
+      (f): TableColumn<Row> => ({
+        key: f.name,
+        header: f.label,
+        align: f.kind === "number" || f.kind === "integer" ? "end" : "start",
+        cell: (row: Row) => <FieldValue badgeTestId={`${p}-badge-${f.name}`} clamp field={f} refs={refs} resources={resources} row={row} />,
+      }),
+    ),
+  ];
   if (selection) {
     const all = rows.length > 0 && rows.every((r) => selection.selected.includes(r.id));
     columns.unshift({

@@ -30,7 +30,7 @@ function block(text: string, header: string): string {
 }
 
 /** The messages a block raises, in order. */
-const messages = (text: string): string[] => [...text.matchAll(/rules\.rule\(("(?:[^"\\]|\\.)*")\)/g)].map((m) => JSON.parse(m[1]!) as string);
+const messages = (text: string): string[] => [...text.matchAll(/rules\.rule\(("(?:[^"\\]|\\.)*")(?:, "[^"]*")?\)/g)].map((m) => JSON.parse(m[1]!) as string);
 
 test("the row model and the three inputs are rendered, with the generated header", () => {
   const text = models("Player");
@@ -56,15 +56,15 @@ test("a string field's rules come in zod's order: type, NUL, length (unique), bl
   });
   const text = renderPydantic(m.resources[0]!, m);
   assert.deepEqual(messages(block(text, "def _check_title(")), [
-    "title must be a string",
-    "title must not contain a NUL character",
-    "title must be at most 800 characters",
-    "title must not be blank",
+    "Title must be text",
+    "Title can't contain a null character",
+    "Title can be at most 800 characters",
+    "Enter a title",
   ]);
-  assert.deepEqual(messages(block(text, "def _check_mail(")), ["mail must be a string", "mail must not contain a NUL character", "mail must not be blank", "mail must be an email"]);
+  assert.deepEqual(messages(block(text, "def _check_mail(")), ["Mail must be text", "Mail can't contain a null character", "Enter a mail", "Mail must be an email address, like name@example.com"]);
   // An optional string is never checked for blank, as zod's schema only refines required ones.
-  assert.deepEqual(messages(block(text, "def _check_day(")), ["day must be a string", "day must not contain a NUL character", "day must be a date written YYYY-MM-DD"]);
-  assert.deepEqual(messages(block(text, "def _check_kind(")), ["kind must be a string", "kind must not contain a NUL character", "kind must not be blank", "kind must be one of a, b, c"]);
+  assert.deepEqual(messages(block(text, "def _check_day(")), ["Day must be text", "Day can't contain a null character", "Day must be a real date, written like 2030-01-31"]);
+  assert.deepEqual(messages(block(text, "def _check_kind(")), ["Kind must be text", "Kind can't contain a null character", "Choose a kind", "Kind must be one of: a, b, c"]);
   assert.ok(block(text, "def _check_kind(").includes(`value not in ("a", "b", "c")`));
   assert.ok(block(text, "def _check_mail(").includes("rules.is_email(value)"));
   assert.ok(block(text, "def _check_day(").includes("rules.is_date(value)"));
@@ -72,25 +72,25 @@ test("a string field's rules come in zod's order: type, NUL, length (unique), bl
 
 test("a number's rules: a number (never a bool), then an integer, then the bounds; integers are bounded to 32 bits", () => {
   const text = models("Player");
-  assert.deepEqual(messages(block(text, "def _check_age(")), ["age must be a number", "age must be an integer", "age must be at least 10", "age must be at most 99"]);
-  assert.deepEqual(messages(block(text, "def _check_rating(")), ["rating must be a number", "rating must be at least 0", "rating must be at most 10"]);
+  assert.deepEqual(messages(block(text, "def _check_age(")), ["Age must be a whole number", "Age must be a whole number", "Age must be between 10 and 99", "Age must be between 10 and 99"]);
+  assert.deepEqual(messages(block(text, "def _check_rating(")), ["Rating must be a number", "Rating must be between 0 and 10", "Rating must be between 0 and 10"]);
   assert.deepEqual(messages(block(text, "def _check_goals(")), [
-    "goals must be a number",
-    "goals must be an integer",
-    "goals must be at least -2147483648",
-    "goals must be at most 2147483647",
+    "Goals must be a whole number",
+    "Goals must be a whole number",
+    "Goals must be -2147483648 or more",
+    "Goals must be 2147483647 or less",
   ]);
   assert.ok(block(text, "def _check_age(").includes("rules.is_number(value)"));
   assert.ok(block(text, "def _check_age(").includes("rules.is_safe_integer(value)"));
   assert.ok(block(text, "def _check_age(").includes("return rules.whole(value)"), "an integer sent as 1.0 is kept as the int 1");
-  assert.deepEqual(messages(block(text, "def _check_active(")), ["active must be true or false"]);
+  assert.deepEqual(messages(block(text, "def _check_active(")), ["Active must be true or false"]);
 });
 
 test("create: required fields must be sent, optional and default fields may be left out", () => {
   const create = block(models("Player"), "class CreatePlayer(");
   assert.deepEqual(
     messages(create),
-    ["name is required", "email is required", "age is required", "teamId is required"],
+    ["Enter a name", "Enter an email", "Enter an age", "Choose a team"],
     "only required fields (refs included, after the fields) are required, in declaration order",
   );
   assert.match(create, /^ {4}nickname: str \| None = None$/m);
@@ -100,13 +100,13 @@ test("create: required fields must be sent, optional and default fields may be l
 
 test("replace: required and default fields must be sent; an immutable field cannot be changed; update: nothing is required", () => {
   const replace = block(models("Team"), "class ReplaceTeam(");
-  assert.deepEqual(messages(replace), ["name is required", "code cannot be changed"]);
+  assert.deepEqual(messages(replace), ["Enter a name", "Code can't be changed"]);
   assert.doesNotMatch(replace, /^ {4}code:/m, "an immutable field is not an input of replace");
   const update = block(models("Team"), "class UpdateTeam(");
-  assert.deepEqual(messages(update), ["code cannot be changed"]);
+  assert.deepEqual(messages(update), ["Code can't be changed"]);
   const replacePlayer = block(models("Player"), "class ReplacePlayer(");
-  assert.ok(messages(replacePlayer).includes("rating is required"), "a default field must be sent to replace");
-  assert.ok(!messages(replacePlayer).includes("nickname is required"), "an optional field may be left out of replace");
+  assert.ok(messages(replacePlayer).includes("Enter a rating"), "a default field must be sent to replace");
+  assert.ok(!messages(replacePlayer).includes("Enter a nickname"), "an optional field may be left out of replace");
 });
 
 test("the rules run in declaration order, each field's own rules first-failing-first", () => {
@@ -134,7 +134,7 @@ test("names that are Python keywords or Pydantic attributes keep their JSON name
   assert.match(block(text, "class Class("), /^ {4}from_: str = pydantic\.Field\(validation_alias="from", serialization_alias="from"\)$/m);
   assert.match(block(text, "class Class("), /^ {4}json_: str \| None = pydantic\.Field\(validation_alias="json", serialization_alias="json"\)$/m);
   assert.match(block(text, "class CreateClass("), /^ {4}from_: str = pydantic\.Field\(validation_alias="from", serialization_alias="from"\)$/m);
-  assert.deepEqual(messages(block(text, "def _check_from_(")).slice(0, 1), ["from must be a string"]);
+  assert.deepEqual(messages(block(text, "def _check_from_(")).slice(0, 1), ["From must be text"]);
   assert.ok(text.includes("protected_namespaces=()"), "a field named model... is allowed");
 });
 
@@ -159,8 +159,8 @@ test("the row model holds the server-set columns after the client ones: the stat
 
 test("a state or readOnly field sent in a body is checked (a 400 when it is not valid), then dropped", () => {
   const text = rulesText("Board");
-  assert.deepEqual(messages(block(text, "def _check_status(")), ["status must be a string", "status must not contain a NUL character", "status must be one of draft, live, archived"]);
-  assert.deepEqual(messages(block(text, "def _check_score(")), ["score must be a number", "score must be an integer", "score must be at least 0", "score must be at most 2147483647"]);
+  assert.deepEqual(messages(block(text, "def _check_status(")), ["Status must be text", "Status can't contain a null character", "Status must be one of: draft, live, archived"]);
+  assert.deepEqual(messages(block(text, "def _check_score(")), ["Score must be a whole number", "Score must be a whole number", "Score must be 0 or more", "Score must be 2147483647 or less"]);
   for (const cls of ["CreateBoard", "UpdateBoard"]) {
     const b = block(text, `class ${cls}(pydantic.BaseModel):`);
     assert.doesNotMatch(b, /^ {4}(status|score|weight):/m, `${cls} has no attribute for a server-set field`);

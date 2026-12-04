@@ -1,0 +1,19 @@
+{ "auth": { "roles": ["manager"] },
+  "resources": [
+  { "name": "Expense", "path": "expenses",
+    "fields": [ { "name": "title", "type": "string" },
+                { "name": "amount", "type": "number", "min": 0 },
+                { "name": "status", "type": "string", "values": ["submitted", "approved", "rejected"], "default": "submitted" } ],
+    "refs": [], "operations": ["create", "list", "get", "update", "delete"], "filters": ["status"], "counters": [],
+    "owner": "ownerId",
+    "stateMachine": { "field": "status", "transitions": [
+      { "name": "approve", "from": ["submitted"], "to": "approved", "label": "Approve",
+        "guards": [ { "children": "Receipt", "min": 1, "message": "Attach at least one receipt before approving." } ] },
+      { "name": "reject", "from": ["submitted"], "to": "rejected", "label": "Reject" } ] },
+    "permissions": { "create": ["user"], "read": ["owner", "manager"], "update": ["owner", "manager"], "delete": ["manager"],
+                     "actions": { "approve": ["manager"], "reject": ["manager"] } } },
+  { "name": "Receipt", "path": "receipts",
+    "fields": [ { "name": "vendor", "type": "string" }, { "name": "total", "type": "number", "min": 0 } ],
+    "refs": [ { "resource": "Expense", "field": "expenseId", "onDelete": "cascade", "nestedList": true } ],
+    "operations": ["create", "list", "get", "delete"], "filters": [], "counters": [],
+    "owner": "ownerId", "permissions": { "create": ["user"], "read": ["owner", "manager"], "delete": ["owner", "manager"] } } ] }

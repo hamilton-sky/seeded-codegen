@@ -68,7 +68,7 @@ export const TYPESCRIPT_TARGET: BackendTarget = {
     return files;
   },
   stubs: (model) => renderCustomStubs(model),
-  isCustomFile: (path) => path.endsWith(".custom.ts"),
+  isCustomFile: (path) => path.endsWith(".custom.ts") || path.endsWith(".custom.test.ts"),
   customPattern: "*.custom.ts",
   sourceExtensions: [".ts"],
   customDirs: ["src/server"],

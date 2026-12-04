@@ -1,14 +1,20 @@
 // ui-pages.json (spec.md § Interfaces): every page URL pattern of a --ui app, and one valid sample body per
 // resource (parents first, ref fields named in `refs` and filled with the parent's id by whoever creates the row).
+// `samples` are ordinary rows; `longSamples` are the same rows with deliberately long text and big numbers
+// (the "long" profile), which trial/screenshots.py --profile long creates after the ordinary ones, so a list shows a
+// short row and a long one and the detail, edit and delete pages open the long one.
 // The screenshots read it; ticket 04's smoke workflow reuses sampleBody.
 import type { ApiModel, ModelResource, ModelField, ModelTransition } from "../model/api-model";
-import { editMethod, label } from "./render-pages";
+import { kindOf } from "../model/field-kinds";
+import { editMethod } from "./render-pages";
 
 export type UiPage = { resource: string; page: "list" | "new" | "new-invalid" | "detail" | "edit" | "delete"; url: string };
 export type Sample = { resource: string; body: Record<string, string | number | boolean>; refs: Record<string, string>; moves?: Move[] };
 /** Before a sample is created: POST /<resource>/<the parent sample's id>/<transition>, in order. */
 export type Move = { resource: string; transition: string };
-export type UiPages = { pages: UiPage[]; samples: Sample[] };
+export type UiPages = { pages: UiPage[]; samples: Sample[]; longSamples: Sample[] };
+/** "default": realistic short values. "long": values that stress a layout (see longValue). */
+export type SampleProfile = "default" | "long";
 
 /** The pages a resource's operations allow, in the order a person meets them. */
 export function resourcePages(r: ModelResource): UiPage[] {
@@ -26,46 +32,95 @@ export function resourcePages(r: ModelResource): UiPage[] {
 }
 
 /**
- * A value the field accepts: `<Label> <n>` for text (so unique fields differ by `n`), `user<n>@example.com` for
- * an email, `true` for a boolean, and for a number its min (1 when the min is 0 or unset) kept within max, whole for
- * an integer. As in the
- * generated tests (src/backend/render-tests.ts), date field `i` of row `n` is 2030-01-01 plus `n × K + i` days (`K`
- * date fields on `r`, in UTC), so the row's dates are in order, and a `values` field takes its default, else its first
- * value. Any other text field that is not unique takes its default when it has one.
+ * A value the field accepts, from its kind (src/model/kinds/): `<Label> <n>` for text (so unique fields differ by
+ * `n`), `user<n>@example.com` for an email, `true` for a boolean, and for a number its min (1 when the min is 0 or
+ * unset) kept within max, whole for an integer. As in the generated tests (src/backend/render-tests.ts), date field
+ * `i` of row `n` is 2030-01-01 plus `n × K + i` days (`K` date fields on `r`, in UTC), so the row's dates are in
+ * order, and a `values` field takes its default, else its first value. Any other text field that is not unique takes
+ * its default when it has one.
+ *
+ * With `profile` "long" the text, email, number and `values` fields take longValue's stress values instead; dates,
+ * booleans and a field's default stay as above (a date must stay a date, and a default is what the spec accepts).
  */
-export function sampleValue(f: ModelField, n: number, r: ModelResource): string | number | boolean {
-  switch (f.type) {
-    case "string": {
-      if (f.format === "email") return `user${n}@example.com`;
-      if (f.format === "date") {
-        const dates = r.allFields.filter((x) => x.type === "string" && x.format === "date");
-        return new Date(Date.UTC(2030, 0, 1 + n * dates.length + dates.indexOf(f))).toISOString().slice(0, 10);
-      }
-      if (f.values) return typeof f.default === "string" ? f.default : f.values[0]!;
-      // A default is a value the spec itself accepts; an app stricter than the reference may refuse `<Label> <n>`.
-      if (typeof f.default === "string" && !f.unique) return f.default;
-      return `${label(f.name)} ${n}`;
+export function sampleValue(f: ModelField, n: number, r: ModelResource, profile: SampleProfile = "default"): string | number | boolean {
+  if (profile === "long") {
+    const v = longValue(f, n, r);
+    if (v !== undefined) return v;
+  }
+  return kindOf(f).sampleValue(f, n, r);
+}
+
+/** What the long profile writes into a string field with no maxLength: long enough to wrap three times on a phone. */
+export const LONG_TEXT_LENGTH = 160;
+/** The longest run of characters with no space or hyphen to break at, as in a URL or a UUID run. */
+export const LONG_TOKEN_LENGTH = 90;
+/** The number the long profile writes into a number field with no max. */
+export const LONG_NUMBER = 9_999_999.99;
+export const UNICODE_SAMPLE = "Ünïcødé 東京 שלום 👩‍💻";
+const PROSE = "Long sample text that keeps going well past one line so wrapping, clamping and tooltips all get exercised ";
+const MAIL_DOMAIN = "long-subdomain-for-layout-testing.example.com";
+
+/** A string cut to at most `max` UTF-16 units and `max` code points, ending on a letter or digit, never inside a pair. */
+function fit(s: string, max: number): string {
+  let out = "";
+  for (const ch of s) {
+    if (out.length + ch.length > max || [...out].length + 1 > max) break;
+    out += ch;
+  }
+  return out.replace(/[\s.,/:_-]+$/u, "") || out;
+}
+
+/** The `i`th free-text stress value: prose at length `max`, an unbroken token, then mixed Unicode; round again after that. */
+function longText(i: number, n: number, max: number, unique: boolean): string {
+  switch (i % 3) {
+    case 0: {
+      let s = "";
+      while (s.length < max + PROSE.length) s += PROSE;
+      return fit(unique ? `${n} ${s}` : s, max);
     }
-    case "boolean":
-      return true;
-    case "number":
-    case "integer": {
-      const whole = f.type === "integer";
-      // A min of 0 often stands for "more than nothing", which an app may enforce as > 0: take 1 instead.
-      let v = f.min === undefined || f.min === 0 ? 1 : whole ? Math.ceil(f.min) : f.min;
-      if (f.max !== undefined && v > f.max) v = whole ? Math.floor(f.max) : f.max;
-      return v;
+    case 1: {
+      const token = `https://example.com/a/very/long/unbroken/path/segment/${"0123456789abcdef".repeat(8)}`;
+      return fit(token, Math.min(LONG_TOKEN_LENGTH, max));
+    }
+    default: {
+      let s = "";
+      // Whole units only: cutting a ZWJ sequence in half would be a different bug than the one under test.
+      while (s.length + UNICODE_SAMPLE.length + 1 <= Math.min(max, 90)) s += `${UNICODE_SAMPLE} `;
+      return (s.trim() || fit(UNICODE_SAMPLE, max)) + (unique && n > 1 ? ` ${n}` : "");
     }
   }
 }
 
+/**
+ * The long profile's value for a field, or undefined to keep the ordinary one. A text field takes prose, an
+ * unbroken token or mixed Unicode in turn (each at `maxLength`, else LONG_TEXT_LENGTH, token 90), an email a
+ * 64-character local part, a number its max or LONG_NUMBER, a `values` field its longest value.
+ */
+function longValue(f: ModelField, n: number, r: ModelResource): string | number | undefined {
+  if (f.type === "number" || f.type === "integer") {
+    const whole = f.type === "integer";
+    let v = whole ? Math.floor(LONG_NUMBER) : LONG_NUMBER;
+    if (f.max !== undefined) v = whole ? Math.floor(f.max) : f.max;
+    if (f.min !== undefined && v < f.min) v = f.min;
+    // An exclusive bound is never itself a valid value: keep the ordinary one, which the kind keeps inside.
+    if ((f.exclusiveMax !== undefined && v >= f.exclusiveMax) || (f.exclusiveMin !== undefined && v <= f.exclusiveMin)) return undefined;
+    return v;
+  }
+  if (f.type !== "string" || f.format === "date") return undefined;
+  if (f.format === "email") return `${"abcdefghij".repeat(7).slice(0, 63)}${n % 10}@${MAIL_DOMAIN}`;
+  if (f.values) return [...f.values].sort((a, b) => b.length - a.length)[0];
+  const max = f.maxLength ?? LONG_TEXT_LENGTH;
+  const free = r.allFields.filter((x) => x.type === "string" && !x.format && !x.values && !x.isRef);
+  return longText(Math.max(0, free.indexOf(f)), n, max, !!f.unique);
+}
+
 /** The `n`th sample body of a resource: every field but its refs, which `refs` names with the parent's path. */
-export function sampleBody(r: ModelResource, model: ApiModel, n = 1): Sample {
+export function sampleBody(r: ModelResource, model: ApiModel, n = 1, profile: SampleProfile = "default"): Sample {
   const body: Sample["body"] = {};
   const refs: Sample["refs"] = {};
   for (const f of r.allFields) {
     if (f.isRef) refs[f.name] = model.resources.find((p) => p.name === f.isRef!.resource)!.path;
-    else body[f.name] = sampleValue(f, n, r);
+    else body[f.name] = sampleValue(f, n, r, profile);
   }
   return { resource: r.path, body, refs };
 }
@@ -86,12 +141,12 @@ function pathFrom(r: ModelResource, from: string, to: string[]): ModelTransition
 }
 
 /**
- * The contents of ui-pages.json: parents first. A child whose whileParent leaves out its parent's initial state gets
+ * The sample bodies in `profile`: parents first. A child whose whileParent leaves out its parent's initial state gets
  * `moves`, the transitions that take the parent sample into an allowed state before the child is created; a child a
  * move's guard asks for (one with `min`) is created before that move. With no such child, the samples are in model
  * order and carry no moves.
  */
-export function uiPages(model: ApiModel): UiPages {
+export function samplesFor(model: ApiModel, profile: SampleProfile): Sample[] {
   const byName = new Map(model.resources.map((r) => [r.name, r]));
   const state = new Map<string, string>();
   const done = new Set<string>();
@@ -115,8 +170,13 @@ export function uiPages(model: ApiModel): UiPages {
       }
       state.set(p.name, path.at(-1)!.to);
     }
-    samples.push({ ...sampleBody(r, model), ...(moves.length ? { moves } : {}) });
+    samples.push({ ...sampleBody(r, model, 1, profile), ...(moves.length ? { moves } : {}) });
   };
   for (const r of model.resources) emit(r);
-  return { pages: model.resources.flatMap(resourcePages), samples };
+  return samples;
+}
+
+/** The contents of ui-pages.json: every page, the ordinary samples and the long profile's samples. */
+export function uiPages(model: ApiModel): UiPages {
+  return { pages: model.resources.flatMap(resourcePages), samples: samplesFor(model, "default"), longSamples: samplesFor(model, "long") };
 }

@@ -21,9 +21,17 @@
 // - DescriptionList: a <dl> of <dt>/<dd> pairs in order, `data-testid` on the <dl>.
 // - PageHeader: the title in an <h1>. EmptyState: the title in an <h2>. Alert: role="alert" for `error`, with its
 //   `data-testid` on the element holding the text. Skeleton: aria-hidden.
+// - Shell: the navigation is data (`nav.items`) and the kit draws it. Exactly one <nav aria-label="Main"> holds one link
+//   per item (href, `data-testid` from `testId`, aria-current="page" on the current one, the item's label as its
+//   accessible name in every state), inside a side panel that has a collapse toggle (data-testid="nav-collapse-toggle",
+//   aria-expanded, aria-controls). Collapsed, the panel is a rail of icons or initials: the labels stay in the DOM
+//   (visually hidden, never display:none), a tooltip shows on hover and focus, and the choice is kept in localStorage
+//   "codegen-nav-collapsed". Below 768px (one breakpoint, every kit) the panel is a modal drawer opened by a menu
+//   button (data-testid="nav-menu-button", aria-expanded, aria-controls) in a top bar: Escape closes it, Tab stays
+//   inside, focus returns to the button. The page is in a <main>. See web-ui/shared/shell-state.ts.
 // - ModeControl: a control labelled "Theme" inside data-testid="theme", offering System, Light and Dark. The choice
 //   is kept in localStorage "panel-frame-theme" and applied as <html data-theme="light|dark|system"> before paint.
-import type { ChangeEvent, CSSProperties, FormEvent, Key, ReactNode } from "react";
+import type { AnchorHTMLAttributes, ChangeEvent, ComponentType, CSSProperties, FormEvent, Key, ReactNode } from "react";
 
 /** A data-testid, as a prop. */
 export type TestId = { "data-testid"?: string };
@@ -67,10 +75,30 @@ export type Theme = {
 
 export type UiProviderProps = { children: ReactNode };
 
+/** One navigation link. */
+export type NavItem = {
+  href: string;
+  label: string;
+  /** Shown in the collapsed rail instead of the label's initials. */
+  icon?: ReactNode;
+  current: boolean;
+  /** The link's data-testid. */
+  testId?: string;
+};
+
+/** The props of the router's link: where it goes, and the anchor attributes the kit sets. */
+export type NavLinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & { to: string };
+
+/** Where the navigation sits. Phase 1 has the side panel only. */
+export type ShellLayout = "sidebar";
+
 export type ShellProps = {
   brand: string;
-  /** The navigation links (the runtime's <Link>s, with `navLinkClass`). */
-  navigation: ReactNode;
+  /** The navigation, as data: the kit draws the landmark, the links, the rail and the phone drawer. */
+  nav: { items: NavItem[] };
+  layout: ShellLayout;
+  /** The link a nav item renders as (the runtime's, which navigates without reloading); a plain <a href> when left out. */
+  LinkComponent?: ComponentType<NavLinkProps>;
   toolbar: ReactNode;
   children: ReactNode;
 };
@@ -100,7 +128,8 @@ export type TableProps<Row> = TestId & {
   empty?: ReactNode;
 };
 
-export type BadgeProps = TestId & { tone: "success" | "neutral" | "warning" | "danger"; children: ReactNode };
+/** `info` is for a state that is neither good nor bad news (new, draft, planned). */
+export type BadgeProps = TestId & { tone: "success" | "neutral" | "warning" | "danger" | "info"; children: ReactNode };
 export type SkeletonProps = { style?: CSSProperties };
 export type EmptyStateProps = { title: string; description?: ReactNode; action?: ReactNode };
 export type AlertProps = TestId & { tone: "error" | "info" | "success" | "warning"; children: ReactNode };
@@ -166,8 +195,6 @@ export type UiKit = {
   name: string;
   UiProvider: (props: UiProviderProps) => ReactNode;
   Shell: (props: ShellProps) => ReactNode;
-  /** The className the shell's navigation links take. */
-  navLinkClass: string;
   ModeControl: () => ReactNode;
   PageTransition: (props: PageTransitionProps) => ReactNode;
   PageHeader: (props: PageHeaderProps) => ReactNode;

@@ -1,0 +1,6 @@
+{ "resources": [ { "name": "Pickup", "path": "pickups",
+    "fields": [ { "name": "reference", "type": "string", "unique": true },
+                { "name": "pickupDate", "type": "string", "format": "date" },
+                { "name": "notes", "type": "string", "optional": true } ],
+    "refs": [], "operations": ["create", "list", "get", "update", "delete"], "filters": [], "counters": [],
+    "hooks": ["beforeCreate"] } ] }

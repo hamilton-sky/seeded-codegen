@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { HOOK_NAMES, validateApiSpec, validateHouseSpec, type ApiSpec } from "../http/spec";
 import { buildApiModel, type ApiModel } from "../http/generate";
 import { kebab, tableConst } from "./names";
+import { label } from "../shared/naming";
+import { fieldLabel } from "../model/messages";
 import { renderApp, renderRouter } from "./render-express";
 import { renderBackend } from "./render";
 import { renderZod } from "./render-zod";
@@ -249,7 +251,7 @@ test("every string field's schema refuses a NUL character with a 400 naming the 
   for (const r of model.resources) {
     const text = renderZod(r, model);
     for (const f of r.allFields.filter((x) => x.type === "string")) {
-      assert.ok(text.includes(`.refine((v) => !v.includes("\\u0000"), { error: ${JSON.stringify(`${f.name} must not contain a NUL character`)} })`), `${r.name}.${f.name}:\n${text}`);
+      assert.ok(text.includes(`.refine((v) => !v.includes("\\u0000"), { error: ${JSON.stringify(`${fieldLabel(f)} can't contain a null character`)} })`), `${r.name}.${f.name}:\n${text}`);
     }
   }
 });
@@ -295,11 +297,11 @@ const drizzleError = (cause: Record<string, unknown>): Error =>
 
 test("the error handler answers 400 '<field> is too long', not 500, for a unique value too long to index (Postgres 54000)", () => {
   const { sent, logged } = handle(drizzleError({ code: "54000", table: "items", constraint: "items_sku_unique", detail: 'Index row references tuple (0,1) in relation "items".' }));
-  assert.deepEqual(sent, { status: 400, body: { error: "sku is too long" } });
+  assert.deepEqual(sent, { status: 400, body: { error: "Sku is too long", field: "sku" } });
   assert.deepEqual(logged, [], "nothing is logged, so the caller's params never reach the log");
   // The larger variant (index_form_tuple) names no constraint: a fixed message.
   const bare = handle(drizzleError({ code: "54000" }));
-  assert.deepEqual(bare.sent, { status: 400, body: { error: "a value is too long" } });
+  assert.deepEqual(bare.sent, { status: 400, body: { error: "A value is too long" } });
   assert.deepEqual(bare.logged, []);
 });
 
@@ -310,8 +312,8 @@ test("the error handler answers 400 with a fixed message for any Postgres data e
     assert.ok(!JSON.stringify(sent.body).includes("SECRET"), `${code}: no value in the body`);
     assert.deepEqual(logged, [], `${code}: nothing logged`);
   }
-  assert.deepEqual(handle(drizzleError({ code: "22003" })).sent.body, { error: "a value is not valid for the database" });
-  assert.deepEqual(handle(drizzleError({ code: "54001" })).sent.body, { error: "a value is too large for the database" });
+  assert.deepEqual(handle(drizzleError({ code: "22003" })).sent.body, { error: "A value is not valid for the database" });
+  assert.deepEqual(handle(drizzleError({ code: "54001" })).sent.body, { error: "A value is too large for the database" });
   // A server-side fault (syntax error, undefined table) is not the caller's: 500 and logged.
   for (const code of ["42601", "42P01", "XX000"]) {
     const { sent, logged } = handle(drizzleError({ code }));
@@ -325,7 +327,7 @@ test("every unique string field's schema caps its length so the value fits the u
   const item = resource(model, "Item");
   const text = renderZod(item, model);
   for (const f of item.allFields.filter((x) => x.type === "string")) {
-    const cap = `.max(800, { error: ${JSON.stringify(`${f.name} must be at most 800 characters`)} })`;
+    const cap = `.max(800, { error: ${JSON.stringify(`${label(f.name)} can be at most 800 characters`)} })`;
     assert.equal(text.includes(cap), f.unique === true, `${f.name} (unique: ${String(f.unique)}):\n${text}`);
   }
   assert.ok(item.allFields.some((f) => f.type === "string" && f.unique), "inventory has a unique string field");
@@ -350,7 +352,7 @@ test("DELETE checks restrict children before it deletes, so a cascade through an
   const guard = handler.indexOf("eq(schema.transfers.toId, req.params.id)");
   assert.ok(guard > 0, `the restrict ref toId is checked:\n${handler}`);
   assert.ok(guard < handler.indexOf("db.delete("), "the check runs before the delete");
-  assert.ok(handler.includes('throw new HttpError(409, "the row still has transfers; delete them first")'), handler);
+  assert.ok(handler.includes(`throw new HttpError(409, "This account can't be deleted while it still has transfers")`), handler);
   assert.ok(!handler.includes("schema.transfers.fromId"), "the cascade ref is not checked");
   assert.ok(/import \{[^}]*\bHttpError\b[^}]*\} from "\.\/http\.ts"/.test(text), "HttpError is imported");
   const blog = load("blog");
@@ -359,13 +361,13 @@ test("DELETE checks restrict children before it deletes, so a cascade through an
   assert.ok(!transfer.includes("HttpError(409"), "a resource without restrict children gets no check");
 });
 
-/** sha256 of renderApp(model) for each example spec, taken before the `ui` option existed (commit 1ed3c0d). */
+/** sha256 of renderApp(model) for each example spec, taken before the `ui` option existed (commit 1ed3c0d), then repinned when the generated message text and registerDbMessages arrived. */
 const APP_BEFORE_UI: Record<string, string> = {
-  todos: "135f4b70e0b4da8caa18cc27e813a80af49bfb57f68ab29cc7d436e7cab7dd49",
-  books: "54ad072d061ad4fa0d6770d021604b21f14ad01c45854e5873047048f860e1fb",
-  contacts: "822348c964d3387beeb36895178dc963c65eae9e3e78cc4bfbd3430b495b7e9b",
-  inventory: "6e86a96a55f79659fd4f442393eb8cce93f84fe1b70315545c5d2c23dfd0da0e",
-  blog: "b60b99d66ab1e7fce09b8589ff2993019444f8d729425c6686fe0b3e4cba66b8",
+  todos: "1c7eb0f580471a924dcb94adbbd386e8925e1f1e11ea3e87609fa201da94a22b",
+  books: "6a3ed34289ab9d1010c066d7222a59b730f238aaac6109c3f08a42d0c8464fec",
+  contacts: "ba7d55d4002dd885494e95e989ef7c534d5efff4c53d04d9e5166729455bac74",
+  inventory: "2f901a173ecb51f6a7f5e90c0efcf256389f10dde6d03f6d73ffae1f87de4841",
+  blog: "4b930bf2f7790d770d577b3db250abc4d453987d2d43cbcf16ff9b2707316577",
 };
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");

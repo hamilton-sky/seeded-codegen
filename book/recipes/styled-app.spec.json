@@ -1,0 +1,6 @@
+{ "ui": { "kit": "mui", "theme": "dark-compact", "motion": "none" },
+  "resources": [ { "name": "Task", "path": "tasks",
+    "fields": [ { "name": "title", "type": "string" },
+                { "name": "done", "type": "boolean", "default": false } ],
+    "refs": [], "operations": ["create", "list", "get", "update", "delete"], "filters": ["done"], "counters": [],
+    "sort": { "field": "title", "caseInsensitive": true } } ] }

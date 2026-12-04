@@ -8,9 +8,11 @@ import { Children, useEffect, useRef, type ReactNode } from "react";
 import { twMerge } from "tailwind-merge";
 import "./theme.css";
 import "./styles.css";
+import "./text.css";
 import type { ColorMode, TableProps, UiKit } from "./contract.ts";
 import { useColorMode } from "./mode.ts";
 import { enterMotion, motion, MotionLevelProvider, MotionPage, useMotionLevel } from "./motion.tsx";
+import { NavShell } from "./nav-shell.tsx";
 import { MOTION, THEME } from "./theme.ts";
 import { createContext, useContext } from "react";
 
@@ -31,23 +33,8 @@ const UiProvider: UiKit["UiProvider"] = ({ children }) => {
   );
 };
 
-const navLinkClass =
-  "flex items-center rounded-md px-3 py-2 text-sm font-medium text-muted-foreground no-underline transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground";
-
-const Shell: UiKit["Shell"] = ({ brand, navigation, toolbar, children }) => (
-  <div className="min-h-screen bg-background text-foreground font-sans md:grid md:grid-cols-[15rem_1fr]">
-    <aside className="border-b bg-card md:min-h-screen md:border-b-0 md:border-r">
-      <div className="px-5 py-4 text-base font-semibold tracking-tight">{brand}</div>
-      <nav aria-label="Main" className="flex flex-col gap-1 px-3 pb-4">
-        {navigation}
-      </nav>
-    </aside>
-    <div className="min-w-0">
-      <header className="flex items-center justify-end gap-3 border-b bg-card px-6 py-3">{toolbar}</header>
-      <main className="mx-auto flex max-w-6xl flex-col gap-5 px-6 py-6">{children}</main>
-    </div>
-  </div>
-);
+/** The shared shell (nav-shell.tsx): the Main <nav>, the rail, the phone drawer. Its look is shell.css, on the theme's tokens. */
+const Shell: UiKit["Shell"] = (props) => <NavShell {...props} motion={MOTION} />;
 
 const fieldClass =
   "flex h-9 w-full min-w-0 rounded-sm border border-input bg-card px-3 py-1 text-sm text-foreground shadow-xs outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:border-ring aria-invalid:border-destructive disabled:opacity-50";
@@ -75,9 +62,11 @@ const PageTransition: UiKit["PageTransition"] = ({ transitionKey, children }) =>
 );
 
 const PageHeader: UiKit["PageHeader"] = ({ title, actions }) => (
-  <div className="flex flex-wrap items-center justify-between gap-3">
-    <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-    {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+  <div className="flex flex-wrap items-start justify-between gap-3">
+    <h1 className="min-w-0 flex-[1_1_18rem] text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]" title={title}>
+      {title}
+    </h1>
+    {actions ? <div className="flex min-w-0 flex-wrap justify-end gap-2">{actions}</div> : null}
   </div>
 );
 
@@ -105,7 +94,7 @@ function Table<Row>({ columns, rows, rowKey, caption, hideCaption = false, empty
   const level = useMotionLevel();
   const align = (a?: "start" | "end") => (a === "end" ? "text-right" : "text-left");
   return (
-    <div className="relative w-full overflow-x-auto rounded-md border bg-card" {...props}>
+    <div aria-label={caption} className="ui-table-region relative w-full rounded-md border bg-card" role="region" tabIndex={0} {...props}>
       <table className="w-full caption-top text-sm">
         <caption className={hideCaption ? "sr-only" : "px-4 pt-3 pb-1 text-left font-semibold"}>{caption}</caption>
         <thead className="border-b">
@@ -127,7 +116,7 @@ function Table<Row>({ columns, rows, rowKey, caption, hideCaption = false, empty
           ) : (
             rows.map((row, i) => {
               const cells = columns.map((c) => (
-                <td className={cn("px-4 py-2.5 align-middle [&_a]:text-primary [&_a]:underline-offset-4 hover:[&_a]:underline", align(c.align))} key={c.key}>
+                <td className={cn("px-4 py-2.5 align-middle [&_a]:text-primary [&_a]:underline-offset-4 hover:[&_a]:underline", align(c.align), c.align === "end" && "tabular-nums whitespace-nowrap")} key={c.key}>
                   {c.cell(row)}
                 </td>
               ));
@@ -155,10 +144,11 @@ const badgeTones = {
   neutral: "bg-muted text-muted-foreground border-border",
   warning: "bg-warning-surface text-warning border-warning/30",
   danger: "bg-destructive-surface text-destructive border-destructive/30",
+  info: "bg-primary/10 text-primary border-primary/30",
 } as const;
 
 const Badge: UiKit["Badge"] = ({ tone, children, ...props }) => (
-  <span className={cn("inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold", badgeTones[tone])} {...props}>
+  <span className={cn("inline-block max-w-64 truncate rounded-full border px-2.5 py-0.5 align-middle text-xs font-semibold", badgeTones[tone])} title={typeof children === "string" ? children : undefined} {...props}>
     {children}
   </span>
 );
@@ -205,8 +195,8 @@ const Alert: UiKit["Alert"] = ({ tone, children, ...props }) => (
 const FilterBar: UiKit["FilterBar"] = ({ label, actions, onSubmit, children }) => (
   <section aria-label={label}>
     <form className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4" onSubmit={onSubmit}>
-      <div className="flex flex-1 flex-wrap items-end gap-3 [&>*]:min-w-48">{children}</div>
-      <div className="flex gap-2">{actions}</div>
+      <div className="ui-filter-fields min-w-0 flex-1 items-end gap-3">{children}</div>
+      <div className="ml-auto flex gap-2">{actions}</div>
     </form>
   </section>
 );
@@ -240,7 +230,7 @@ const Form: UiKit["Form"] = ({ onSubmit, noValidate, busy, error, actions, child
 const InlineForm: UiKit["InlineForm"] = ({ children, actions }) => (
   <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4">
     {Children.map(children, (field) => (
-      <div className="min-w-48">{field}</div>
+      <div className="min-w-0 flex-[1_1_12rem]">{field}</div>
     ))}
     <div className="flex gap-2">{actions}</div>
   </div>
@@ -302,12 +292,12 @@ const SelectField: UiKit["SelectField"] = ({ id, label, error, children, ...prop
 );
 
 const DescriptionList: UiKit["DescriptionList"] = ({ items, ...props }) => (
-  <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 rounded-lg border bg-card p-6 text-sm [&_a]:text-primary" {...props}>
+  <dl className="ui-dl gap-x-6 gap-y-2 rounded-lg border bg-card p-6 text-sm [&_a]:text-primary" {...props}>
     {items.flatMap((item, i) => [
-      <dt className="font-medium text-muted-foreground" key={`t${i}`}>
+      <dt className="min-w-0 font-medium text-muted-foreground [overflow-wrap:anywhere]" key={`t${i}`}>
         {item.label}
       </dt>,
-      <dd className="m-0 break-words" key={`d${i}`}>
+      <dd className="m-0" key={`d${i}`}>
         {item.value}
       </dd>,
     ])}
@@ -335,13 +325,13 @@ const ConfirmDialog: UiKit["ConfirmDialog"] = ({ open, onOpenChange, onConfirm, 
       role="alertdialog"
     >
       <motion.div className="flex flex-col gap-4 p-6" key={open ? "open" : "closed"} {...(enter && open ? enter : {})}>
-        <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <h2 className="text-lg font-semibold" id="confirm-title">
             {title}
           </h2>
           {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
         </div>
-        <div className="flex justify-end gap-2">
+        <div className="ui-dialog-actions flex justify-end gap-2">
           <Button onClick={() => onOpenChange(false)} variant="secondary">
             Cancel
           </Button>
@@ -358,7 +348,6 @@ export const kit = {
   name: "shadcn",
   UiProvider,
   Shell,
-  navLinkClass,
   ModeControl,
   PageTransition,
   PageHeader,
@@ -392,7 +381,6 @@ export {
   Form,
   InlineForm,
   ModeControl,
-  navLinkClass,
   PageHeader,
   PageTransition,
   Pagination,

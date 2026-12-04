@@ -1,0 +1,10 @@
+{ "resources": [ { "name": "Registration", "path": "registrations",
+    "fields": [ { "name": "reference", "type": "string", "unique": true, "immutable": true },
+                { "name": "attendee", "type": "string" },
+                { "name": "email", "type": "string", "format": "email" },
+                { "name": "eventDate", "type": "string", "format": "date" },
+                { "name": "seats", "type": "integer", "min": 1, "max": 10, "default": 1 },
+                { "name": "ticketKind", "type": "string", "values": ["standard", "student", "vip"], "default": "standard" },
+                { "name": "notes", "type": "string", "optional": true } ],
+    "refs": [], "operations": ["create", "list", "get", "update", "delete"], "filters": ["ticketKind"], "counters": [],
+    "sort": { "field": "attendee", "caseInsensitive": true } } ] }

@@ -192,6 +192,12 @@ class __App__ResourcePages(PageModule):
                 settings = load_settings()
                 driver = self._driver(page)
                 pom = self._build_pom(resource.list_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
+                # On a phone the navigation is behind the menu button: open it first and follow the link, as a person would.
+                if await pom.menu_button_visible():
+                    if not await pom.open_menu():
+                        return _failed(step, f"{action}: open_menu() did not open the navigation drawer")
+                    if not await pom.click_nav_link():
+                        return _failed(step, f"{action}: click_nav_link() did not open the {resource.path} list from the menu")
                 if not await pom.open_page(1 if pairs else number):
                     alert = await pom.alert_text()
                     return _failed(step, f"{action}: open_page() did not show the {resource.path} list"

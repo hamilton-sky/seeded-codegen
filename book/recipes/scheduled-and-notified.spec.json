@@ -1,0 +1,11 @@
+{ "jobs": [ { "name": "lapse-overdue", "every": "1d",
+              "transition": { "resource": "Claim", "name": "lapse", "where": { "fileBy": { "lt": "today" } } } } ],
+  "webhooks": [ { "name": "payments", "urlEnv": "PAYMENTS_WEBHOOK_URL", "events": ["Claim.approve", "Claim.lapse"] } ],
+  "resources": [ { "name": "Claim", "path": "claims",
+    "fields": [ { "name": "reference", "type": "string", "unique": true },
+                { "name": "fileBy", "type": "string", "format": "date" },
+                { "name": "status", "type": "string", "values": ["open", "approved", "lapsed"], "default": "open" } ],
+    "refs": [], "operations": ["create", "list", "get"], "filters": ["status"], "counters": [],
+    "stateMachine": { "field": "status", "transitions": [
+      { "name": "approve", "from": ["open"], "to": "approved", "label": "Approve" },
+      { "name": "lapse", "from": ["open"], "to": "lapsed", "label": "Mark as lapsed" } ] } } ] }

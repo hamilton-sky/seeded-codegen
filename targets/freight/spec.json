@@ -4,7 +4,7 @@
       "name": "Truck", "path": "trucks",
       "fields": [
         { "name": "plate", "type": "string", "unique": true },
-        { "name": "capacityKg", "type": "number", "min": 1 },
+        { "name": "capacityKg", "type": "number", "exclusiveMin": 0 },
         { "name": "status", "type": "string", "values": ["available", "on-route", "maintenance"], "default": "available" }
       ],
       "refs": [],

@@ -33,6 +33,37 @@ export function useChildren(parent: ResourceConfig, id: string, child: ResourceC
   );
 }
 
+/**
+ * How many rows of each child resource refer to row `id` of `parent`, for the delete dialog: from the child's nested
+ * list (the cache the detail page's own table reads) or the row's count aggregate. A child counted by neither is
+ * absent: the dialog then names it without a number.
+ */
+export function useChildCounts(parent: ResourceConfig, id: string, row: Row | undefined, resources: ResourceConfig[]): Record<string, number> {
+  const nested = (parent.consequences ?? []).filter((c) => c.count !== null && "nested" in c.count);
+  const results = useQueries({
+    queries: nested.map((c) => {
+      const child = resources.find((r) => r.path === c.child);
+      return {
+        queryKey: keys.children(parent.path, id, c.child),
+        queryFn: async () => (await parent.api.children(id, c.child)) as Row[],
+        enabled: child !== undefined,
+      };
+    }),
+  });
+  const counts: Record<string, number> = {};
+  nested.forEach((c, i) => {
+    const n = results[i]?.data?.length;
+    if (n !== undefined) counts[c.child] = n;
+  });
+  for (const c of parent.consequences ?? []) {
+    if (c.count !== null && "field" in c.count) {
+      const n = row?.[c.count.field];
+      if (typeof n === "number") counts[c.child] = n;
+    }
+  }
+  return counts;
+}
+
 /** Per ref field, the parent rows as options: `{ id, label }`, in the parent list's order. */
 export type RefOptions = Record<string, { id: string; label: string }[]>;
 

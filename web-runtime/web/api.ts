@@ -5,21 +5,27 @@
 /** A refused or failed request: the HTTP status (0 when the server was not reached) and the message to show. */
 export class ApiError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  /** The field the server says the message is about (its `{ error, field }`), when it names one. */
+  readonly field?: string;
+  constructor(status: number, message: string, field?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    if (field !== undefined) this.field = field;
   }
 }
 
 /** The text of a caught value, for an Alert. */
 export const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-/** The server's `{"error": "<message>"}`, if the text is that. */
-function serverMessage(text: string): string | undefined {
+/** The server's `{"error": "<message>", "field"?: "<name>"}`, if the text is that. */
+function serverMessage(text: string): { message: string; field?: string } | undefined {
   try {
     const body: unknown = JSON.parse(text);
-    if (typeof body === "object" && body !== null && typeof (body as { error?: unknown }).error === "string") return (body as { error: string }).error;
+    if (typeof body === "object" && body !== null && typeof (body as { error?: unknown }).error === "string") {
+      const { error, field } = body as { error: string; field?: unknown };
+      return typeof field === "string" ? { message: error, field } : { message: error };
+    }
     return undefined;
   } catch (e) {
     if (e instanceof SyntaxError) return undefined;
@@ -58,7 +64,10 @@ export async function request<T>(method: string, url: string, body?: unknown): P
     throw new ApiError(0, `${method} ${url} did not reach the server: ${errorText(e)}`);
   }
   const text = await res.text();
-  if (!res.ok) throw new ApiError(res.status, serverMessage(text) ?? `${method} ${url} answered ${res.status}`);
+  if (!res.ok) {
+    const said = serverMessage(text);
+    throw new ApiError(res.status, said?.message ?? `${method} ${url} answered ${res.status}`, said?.field);
+  }
   if (text === "") return undefined as T;
   try {
     return JSON.parse(text) as T;

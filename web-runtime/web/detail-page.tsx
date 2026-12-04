@@ -6,11 +6,11 @@
 import { useState } from "react";
 import { Button, ConfirmDialog, DescriptionList, InlineForm, PageHeader, TextField } from "../ui/index.tsx";
 import { errorText } from "./api.ts";
-import { displayOf, homeUrl, type ActionConfig, type CounterConfig, type ResourceConfig, type Row } from "./config.ts";
+import { deleteCopy, displayOf, homeUrl, type ActionConfig, type CounterConfig, type ResourceConfig, type Row } from "./config.ts";
 import { DataTable, FieldValue } from "./data-table.tsx";
 import { coerce } from "./form.ts";
 import { navigate } from "./navigation.tsx";
-import { useChildren, useRefOptions, useRemove, useRow, useRowAction } from "./queries.tsx";
+import { useChildCounts, useChildren, useRefOptions, useRemove, useRow, useRowAction } from "./queries.tsx";
 import { routeUrl } from "./router.ts";
 import { ErrorAlert, Loading } from "./states.tsx";
 
@@ -50,6 +50,7 @@ export function DetailPage({ resource, resources, id }: { resource: ResourceConf
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const refs = useRefOptions(resource, resources);
+  const counts = useChildCounts(resource, id, load.status === "ok" ? load.data : undefined, resources);
 
   if (load.status !== "ok")
     return (
@@ -85,35 +86,48 @@ export function DetailPage({ resource, resources, id }: { resource: ResourceConf
       navigate(resource.list ? homeUrl(resource) : routeUrl({ page: "home" }));
     });
 
+  const copy = deleteCopy(resource, row, counts);
+
+  // The moves of the record (transitions and custom actions) are one group, Edit and Delete another, so a click meant
+  // to move a record never lands on Delete. Each group is a labelled `role="group"`.
+  const moves = (resource.actions ?? []).map((a) => (
+    <Button
+      data-testid={`${p}-action-${a.name}`}
+      disabled={busy || (a.field !== undefined && a.from !== undefined && !a.from.includes(String(row[a.field])))}
+      key={a.name}
+      onClick={() => void runAction(a)}
+      variant="secondary"
+    >
+      {a.label}
+    </Button>
+  ));
   const actions = (
     <>
-      {(resource.actions ?? []).map((a) => (
-        <Button
-          data-testid={`${p}-action-${a.name}`}
-          disabled={busy || (a.field !== undefined && a.from !== undefined && !a.from.includes(String(row[a.field])))}
-          key={a.name}
-          onClick={() => void runAction(a)}
-          variant="secondary"
-        >
-          {a.label}
-        </Button>
-      ))}
-      {resource.edit ? (
-        <Button data-testid={`${p}-edit`} onClick={() => navigate(routeUrl({ page: "edit", path: p, id }))} variant="secondary">
-          Edit
-        </Button>
+      {moves.length ? (
+        <div aria-label="Move this record" data-group="moves" role="group">
+          {moves}
+        </div>
       ) : null}
-      {resource.delete ? (
-        <Button data-testid={`${p}-delete`} disabled={busy} onClick={() => setConfirming(true)} variant="danger">
-          Delete
-        </Button>
+      {resource.edit || resource.delete ? (
+        <div aria-label="Change this record" data-group="changes" role="group">
+          {resource.edit ? (
+            <Button data-testid={`${p}-edit`} onClick={() => navigate(routeUrl({ page: "edit", path: p, id }))} variant="secondary">
+              Edit
+            </Button>
+          ) : null}
+          {resource.delete ? (
+            <Button data-testid={`${p}-delete`} disabled={busy} onClick={() => setConfirming(true)} variant="danger">
+              Delete
+            </Button>
+          ) : null}
+        </div>
       ) : null}
     </>
   );
 
   return (
     <>
-      <PageHeader actions={actions} title={`${resource.singular}: ${displayOf(resource, row)}`} />
+      <PageHeader actions={actions} title={displayOf(resource, row)} />
       {error !== null ? <ErrorAlert message={error} path={p} /> : null}
       <DescriptionList
         data-testid={`${p}-detail`}
@@ -132,13 +146,13 @@ export function DetailPage({ resource, resources, id }: { resource: ResourceConf
       {resource.delete ? (
         <ConfirmDialog
           confirmDisabled={busy}
-          confirmLabel="Delete"
+          confirmLabel={copy.confirmLabel}
           confirmTestId={`${p}-confirm-delete`}
-          description="This cannot be undone."
+          description={copy.description}
           onConfirm={() => void remove()}
           onOpenChange={setConfirming}
           open={confirming}
-          title={`Delete this ${resource.singular.toLowerCase()}?`}
+          title={copy.title}
         />
       ) : null}
     </>

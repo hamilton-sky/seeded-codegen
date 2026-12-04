@@ -1,0 +1,15 @@
+{ "resources": [
+  { "name": "Order", "path": "orders",
+    "fields": [ { "name": "reference", "type": "string", "unique": true },
+                { "name": "customer", "type": "string" } ],
+    "refs": [], "operations": ["create", "list", "get", "update", "delete"], "filters": [], "counters": [],
+    "sort": { "field": "reference" },
+    "aggregates": [ { "name": "lineCount", "op": "count", "children": "OrderLine" },
+                    { "name": "total", "op": "sum", "children": "OrderLine", "field": "lineTotal" } ] },
+  { "name": "OrderLine", "path": "order-lines",
+    "fields": [ { "name": "product", "type": "string" },
+                { "name": "quantity", "type": "integer", "min": 1 },
+                { "name": "unitPrice", "type": "number", "min": 0 } ],
+    "refs": [ { "resource": "Order", "field": "orderId", "onDelete": "restrict", "nestedList": true } ],
+    "operations": ["create", "list", "get", "update", "delete"], "filters": [], "counters": [],
+    "computed": [ { "name": "lineTotal", "type": "number", "formula": "quantity * unitPrice" } ] } ] }

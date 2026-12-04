@@ -1,0 +1,17 @@
+{ "resources": [
+  { "name": "Claim", "path": "claims",
+    "fields": [ { "name": "reference", "type": "string", "unique": true },
+                { "name": "customer", "type": "string" },
+                { "name": "status", "type": "string", "values": ["draft", "submitted", "approved", "rejected"], "default": "draft" },
+                { "name": "summary", "type": "string", "optional": true } ],
+    "refs": [], "operations": ["create", "list", "get", "update"], "filters": ["status"], "counters": [],
+    "stateMachine": { "field": "status", "transitions": [
+      { "name": "submit", "from": ["draft"], "to": "submitted", "label": "Send in",
+        "guards": [ { "children": "ClaimItem", "min": 1, "message": "Add at least one item before sending the claim in." } ] },
+      { "name": "approve", "from": ["submitted"], "to": "approved", "label": "Approve" },
+      { "name": "reject", "from": ["submitted"], "to": "rejected", "label": "Reject" } ] } },
+  { "name": "ClaimItem", "path": "claim-items",
+    "fields": [ { "name": "item", "type": "string" },
+                { "name": "amount", "type": "number", "min": 0 } ],
+    "refs": [ { "resource": "Claim", "field": "claimId", "onDelete": "restrict", "nestedList": true, "whileParent": { "states": ["draft"] } } ],
+    "operations": ["create", "list", "get", "update", "delete"], "filters": [], "counters": [] } ] }

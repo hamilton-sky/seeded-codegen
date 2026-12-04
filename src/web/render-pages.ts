@@ -3,22 +3,18 @@
 // API calls, and the resource's UI store (a small Zustand store, so the spec never names one). Everything the pages
 // do with that lives in the hand-written runtime (web-runtime/web/).
 import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
+import { uiControl } from "../model/field-kinds";
+import { LONG_TEXT_NAMES } from "../model/kinds/string";
 import { TS_WEB_HEADER as HEADER } from "../shared/headers";
-import { kebab } from "../shared/naming";
+import { kebab, label } from "../shared/naming";
+import { fieldLabel as messageLabel, lower } from "../model/messages";
+import { tonesFor } from "./tones";
 
-/** String fields with one of these names get a TextArea (spec.md § Decisions, "Long text"). */
-export const LONG_TEXT_NAMES: readonly string[] = ["body", "content", "description", "notes", "summary", "text"];
+export { LONG_TEXT_NAMES };
 
 const q = (s: string): string => JSON.stringify(s);
 
-/** `fullName` -> `Full name`, `BlogPost` -> `Blog post`, `bump-up` -> `Bump up`. */
-export function label(name: string): string {
-  const words = name
-    .replace(/-/g, " ")
-    .replace(/(?!^)([A-Z])/g, " $1")
-    .toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
+export { label };
 
 /** The plural heading and navigation label: the path with dashes as spaces, capitalised (`blog-posts` -> `Blog posts`). */
 export const titleOf = (r: ModelResource): string => label(r.path);
@@ -36,28 +32,30 @@ export function editMethod(r: ModelResource): "PUT" | "PATCH" | null {
   return null;
 }
 
-export function kind(f: ModelField): string {
-  if (f.isRef) return "ref";
-  switch (f.type) {
-    case "string":
-      if (f.values) return "select";
-      if (f.format === "date") return "date";
-      return f.format === "email" ? "email" : LONG_TEXT_NAMES.includes(f.name) ? "textarea" : "text";
-    case "boolean":
-      return "boolean";
-    default:
-      return f.type;
-  }
-}
+/** How the UI edits a field: its kind's control (src/model/field-kinds.ts), `ref` for a ref field. */
+export const kind = uiControl;
 
-/** The label a field's control gets: its name split and capitalised; a ref takes its parent's name. */
+/** The label a field's control gets: the spec's `label`, else its name split and capitalised; a ref takes its parent's name. The words of every message say the same (src/model/messages.ts). */
 export function fieldLabel(f: ModelField): string {
-  return f.isRef ? label(f.isRef.resource) : label(f.name);
+  return messageLabel(f);
 }
 
-/** The field a row is shown by elsewhere: its first required string field that is not a ref, else none (its id). */
+/** The fields that name a record, as a list for the page config; empty when the resource has no text field (a record is then "<Resource> 3F2A1C"). */
+export const displayFields = (r: ModelResource): string[] => r.titleFields;
+
+/** The field a row is shown by when one field names it, else none. Kept for callers that pick a row by one value. */
 export function displayField(r: ModelResource): string | null {
-  return r.allFields.find((f) => f.type === "string" && f.required && !f.isRef)?.name ?? null;
+  return r.titleFields.length === 1 ? r.titleFields[0]! : null;
+}
+
+/** What deleting a record means for the rows that refer to it, one entry per child resource, for the delete dialog. */
+function consequences(r: ModelResource, model: ApiModel): string[] {
+  return r.children.map(({ child, ref }) => {
+      const c = model.resources.find((x) => x.name === child)!;
+      const agg = r.aggs.find((a) => a.op === "count" && a.child === child && a.where === undefined);
+      const count = ref.nestedList ? `{ nested: true }` : agg ? `{ field: ${q(agg.name)} }` : "null";
+      return `{ child: ${q(c.path)}, plural: ${q(lower(label(c.path)))}, singular: ${q(lower(label(c.name)))}, onDelete: ${q(ref.onDelete)}, count: ${count} }`;
+    });
 }
 
 function fieldLiteral(f: ModelField, model: ApiModel, r?: ModelResource): string {
@@ -66,6 +64,8 @@ function fieldLiteral(f: ModelField, model: ApiModel, r?: ModelResource): string
   if (f.immutable) parts.push(`immutable: true`);
   if (f.isRef) parts.push(`ref: ${q(model.resources.find((p) => p.name === f.isRef!.resource)!.path)}`);
   if (f.values) parts.push(`options: [${f.values.map(q).join(", ")}]`);
+  const tones = r ? tonesFor(r, f) : undefined;
+  if (tones) parts.push(`tones: { ${Object.entries(tones).map(([v, t]) => `${q(v)}: ${q(t)}`).join(", ")} }`);
   if (f.server) parts.push(`server: ${q(f.server === "state" && r?.sm?.editable ? "editOnly" : "readOnly")}`);
   return `{ ${parts.join(", ")} }`;
 }
@@ -94,7 +94,8 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
   ];
   // Aggregates are read-only numbers the server adds to every row.
   const aggregates = r.aggs.map((a) => `{ name: ${q(a.name)}, label: ${q(label(a.name))}, kind: "number", required: false, server: "readOnly" }`);
-  const display = displayField(r);
+  const display = displayFields(r);
+  const impact = consequences(r, model);
   return `${[
     HEADER,
     `import type { ${r.name} as Row } from "../db/${n}-schema.ts";`,
@@ -114,9 +115,9 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     `  path: ${q(r.path)},`,
     `  title: ${q(titleOf(r))},`,
     `  singular: ${q(label(r.name))},`,
-    `  display: ${display === null ? "null" : q(display)},`,
+    `  display: ${list(display.map(q))},`,
     `  fields: [`,
-    ...r.allFields.map((f) => `    ${fieldLiteral(f, model)},`),
+    ...r.allFields.map((f) => `    ${fieldLiteral(f, model, r)},`),
     ...r.serverFields.map((f) => `    ${fieldLiteral(f, model, r)},`),
     ...aggregates.map((a) => `    ${a},`),
     `  ],`,
@@ -129,6 +130,7 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     `  counters: ${list(counters)},`,
     ...(actions.length ? [`  actions: ${list(actions)},`] : []),
     `  nested: ${list(nested)},`,
+    ...(impact.length ? [`  consequences: ${list(impact)},`] : []),
     `  createSchema,`,
     `  editSchema: ${editSchema ? "editSchema" : "null"},`,
     `  api,`,

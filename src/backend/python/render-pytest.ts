@@ -4,10 +4,14 @@
 // With --ui it also renders tests/test_web.py, the counterpart of web-runtime/test/web-serve.test.ts (renderPytestWeb).
 import type { ApiModel, ModelResource, ModelField, ModelTransition } from "../../model/api-model";
 import type { Formula } from "../../http/business";
-import { declaresCustom } from "../render-custom";
+import { hookMaySet, presenceType } from "../../model/hook-sets";
+import { hookAwarePy, hookHelpersPy } from "./hook-pytest";
 import { DATA_EXCEPTION, givenRef, heldState, heldStates, pathTo, unworkable } from "../render-tests-rules";
 import { columnName, moduleName, pyNum, pyStr, tableVar, testName } from "./names";
-import { HEADER, INT_MAX, INT_MIN } from "./render-pydantic";
+import { kindOf, REJECTION_FAMILIES, rejectionPy } from "../../model/field-kinds";
+import { compareRules } from "../../model/compare";
+import { counterBounds, dateFields, holdsTwo, type Literal, stepRange, violation } from "../../model/sampling";
+import { HEADER } from "./render-pydantic";
 import { pyValue } from "./render-rules";
 
 type Counter = ModelResource["counters"][number];
@@ -21,89 +25,8 @@ const col = (r: ModelResource, field: string): string => `${tableRef(r)}.c[${pyS
 /** A key of a body or row: the field's name, as the JSON carries it. */
 const key = (field: string): string => `[${pyStr(field)}]`;
 
-// The sampling rules of render-tests.ts, ported as they are: the same values, so both apps meet the same rows.
-
-/** The bounds the router's counter uses, as render-fastapi computes them. */
-function counterBounds(c: Counter, f: ModelField): { floor: number; ceiling: number } {
-  return { floor: Math.max(c.floor ?? f.min ?? INT_MIN, INT_MIN), ceiling: Math.min(c.ceiling ?? f.max ?? INT_MAX, INT_MAX) };
-}
-
-/** The values a number field accepts: its min/max, for integers whole numbers within int32. */
-function fieldRange(f: ModelField): { lo: number; hi: number } {
-  if (f.type === "integer") return { lo: Math.ceil(Math.max(f.min ?? INT_MIN, INT_MIN)), hi: Math.floor(Math.min(f.max ?? INT_MAX, INT_MAX)) };
-  return { lo: f.min ?? -Infinity, hi: f.max ?? Infinity };
-}
-
-/** The values a counter step may land on: inside the counter's bounds and the field's own. */
-function stepRange(c: Counter, f: ModelField): { lo: number; hi: number } {
-  const { floor, ceiling } = counterBounds(c, f);
-  const { lo, hi } = fieldRange(f);
-  return { lo: Math.max(Math.ceil(floor), lo), hi: Math.min(Math.floor(ceiling), hi) };
-}
-
-/** The sample value range of a number field: the field's range, narrowed to its counters' ranges when they overlap. */
-function sampleRange(f: ModelField, r: ModelResource): { lo: number; hi: number } {
-  let { lo, hi } = fieldRange(f);
-  for (const c of r.counters.filter((x) => x.field === f.name)) {
-    const s = stepRange(c, f);
-    const next = { lo: Math.max(lo, s.lo), hi: Math.min(hi, s.hi) };
-    if (next.lo <= next.hi) ({ lo, hi } = next);
-  }
-  return { lo, hi };
-}
-
-/** Whether a unique field can hold two distinct values, so a test may create two rows of its resource. */
-function holdsTwo(f: ModelField, r: ModelResource): boolean {
-  if (f.values) return f.values.length >= 2;
-  if (f.type !== "integer" && f.type !== "number") return true;
-  const { lo, hi } = sampleRange(f, r);
-  return f.type === "integer" ? hi - lo >= 1 : lo < hi;
-}
-
-/** The resource's `format: "date"` fields, in declaration order. */
-const dateFields = (r: ModelResource): ModelField[] => r.allFields.filter((f) => f.type === "string" && f.format === "date");
-
-/**
- * The Python expression of a field's sample value in `input_<module>()`, where `n` counts the calls for this resource
- * since the test began: render-tests.ts's sampleValue. Date field `i` of row `n` is 2030-01-01 plus `n × K + i` days.
- * On a resource with hand-written hooks or actions, a non-unique boolean with a default is sampled at its default.
- */
-function sampleValue(f: ModelField, r: ModelResource): string {
-  switch (f.type) {
-    case "string":
-      if (f.format === "date") {
-        const dates = dateFields(r);
-        return `(datetime.date(2030, 1, 1) + datetime.timedelta(days=n * ${dates.length} + ${dates.indexOf(f)})).isoformat()`;
-      }
-      if (f.values) {
-        if (f.unique) return `[${f.values.map(pyStr).join(", ")}][n % ${f.values.length}]`;
-        return pyStr(typeof f.default === "string" ? f.default : f.values[0]!);
-      }
-      return f.format === "email" ? `"user" + str(n) + "@example.com"` : `${pyStr(`${f.name}-`)} + str(n)`;
-    case "boolean":
-      if (f.unique) return "n % 2 == 0";
-      return declaresCustom(r) && typeof f.default === "boolean" ? (f.default ? "True" : "False") : "True";
-    default: {
-      const { lo, hi } = sampleRange(f, r);
-      const start = Math.min(Math.max(f.min ?? 1, lo), hi);
-      if (!f.unique) return pyNum(start);
-      if (f.type === "integer") return `${pyNum(lo)} + ((${pyNum(start - lo)} + n) % ${pyNum(hi - lo + 1)})`;
-      if (Number.isFinite(lo) && Number.isFinite(hi)) return `${pyNum(lo)} + ${pyNum(hi - lo)} * (n / (n + 1))`;
-      if (Number.isFinite(hi)) return `${pyNum(hi)} - n`;
-      return `${pyNum(start)} + n`;
-    }
-  }
-}
-
-/** "a" or "an" before a field name. */
-const article = (name: string): string => (/^[aeiou]/i.test(name) ? "an" : "a");
-
-/** A string that is not one of `values`. */
-function outside(values: string[]): string {
-  let v = "not-one-of-them";
-  while (values.includes(v)) v += "-x";
-  return v;
-}
+/** The Python expression of a field's sample value in `input_<module>()`: render-tests.ts's, from the field's kind. */
+const sampleValue = (f: ModelField, r: ModelResource): string => kindOf(f).samplePy(f, r);
 
 const status = (call: string, code: number): string => `assert ${call}.status == ${code}`;
 
@@ -294,22 +217,37 @@ function resourceTests(r: ModelResource, used: Set<string>): string[] {
   }
   for (const f of r.allFields.filter((x) => x.required))
     t(`${T}: leaving out ${f.name} is 400`, [`b = input_${m}(client)`, `del b${key(f.name)}`, status(`call(client, "POST", ${P}, b)`, 400)]);
-  for (const f of r.allFields.filter((x) => x.required && x.type === "string"))
-    t(`${T}: a blank ${f.name} is 400`, [`b = input_${m}(client)`, `b${key(f.name)} = "   "`, status(`call(client, "POST", ${P}, b)`, 400)]);
-  for (const f of dateFields(r))
-    t(`${T}: ${article(f.name)} ${f.name} that is not a date is 400`, [
+  // The values each field's kind says are refused, as render-tests.ts has them.
+  for (const family of REJECTION_FAMILIES)
+    for (const f of r.allFields)
+      for (const rej of kindOf(f).rejections(f).filter((x) => x.family === family))
+        t(`${T}: ${rej.title}`, [
+          `b = input_${m}(client)`,
+          ...rej.values.flatMap((v) => [`b${key(f.name)} = ${rejectionPy(v)}`, status(`call(client, "POST", ${P}, b)`, 400)]),
+        ]);
+  // Rules between two fields, as render-tests.ts has them.
+  for (const rule of compareRules(r)) {
+    const v = violation(rule, r);
+    if (!v) continue;
+    const literal = (l: Literal): string => (typeof l === "string" ? pyStr(l) : typeof l === "number" ? pyNum(l) : `row${key(l.copy)}`);
+    const expected = `{"error": ${pyStr(rule.message)}, "field": ${pyStr(rule.left.name)}}`;
+    const rulePhrase = `${rule.left.name} ${rule.op} ${rule.right.name}`;
+    t(`${T}: a body that breaks "${rulePhrase}" is 400`, [
       `b = input_${m}(client)`,
-      `b${key(f.name)} = "not-a-date"`,
-      status(`call(client, "POST", ${P}, b)`, 400),
-      `b${key(f.name)} = "2031-02-30"`,
-      status(`call(client, "POST", ${P}, b)`, 400),
+      `b${key(rule.left.name)} = ${literal(v.create[0])}`,
+      `b${key(rule.right.name)} = ${literal(v.create[1])}`,
+      `r = call(client, "POST", ${P}, b)`,
+      `assert r.status == 400, r.body`,
+      `assert r.body == ${expected}`,
     ]);
-  for (const f of r.allFields.filter((x) => x.type === "string" && x.values))
-    t(`${T}: ${article(f.name)} ${f.name} outside its values is 400`, [
-      `b = input_${m}(client)`,
-      `b${key(f.name)} = ${pyStr(outside(f.values!))}`,
-      status(`call(client, "POST", ${P}, b)`, 400),
-    ]);
+    if (ops.has("update") && v.patch)
+      t(`${T}: a PATCH that crosses "${rulePhrase}" is 400`, [
+        `row = make_${m}(client)`,
+        `r = call(client, "PATCH", ${at("row")}, {${pyStr(v.patch.field)}: ${literal(v.patch.value)}})`,
+        `assert r.status == 400, r.body`,
+        `assert r.body == ${expected}`,
+      ]);
+  }
   for (const f of r.allFields.filter((x) => x.unique))
     t(`${T}: a duplicate ${f.name} is 409`, [
       `row = make_${m}(client)`,
@@ -528,7 +466,13 @@ function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): strin
       `b = input_${m}(client)`,
       `b${key(f.name)} = ${pyValue(other)}`,
       `row = post(client, ${P}, b)`,
-      start === undefined ? `assert row${key(f.name)} is None` : `assert row${key(f.name)} == ${pyValue(start)}`,
+      ...(hookMaySet(r, f)
+        ? [
+            `# A hook of ${r.name} may set ${f.name}, so only that it is there and its type are asserted.`,
+            `assert ${pyStr(f.name)} in row`,
+            `assert ${start === undefined || start === null ? `row${key(f.name)} is None or ` : ""}isinstance(row${key(f.name)}, ${presenceType(f) === "number" ? "int | float" : presenceType(f) === "boolean" ? "bool" : "str"})`,
+          ]
+        : [start === undefined ? `assert row${key(f.name)} is None` : `assert row${key(f.name)} == ${pyValue(start)}`]),
     ]);
   }
 
@@ -683,6 +627,9 @@ function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): strin
 /** With `ui` (the CLI's `--ui`), the root test checks the redirect to `/ui/`, as renderTests(model, { ui: true }); every other test is the same. */
 export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): string {
   const used = new Set<string>();
+  const fileHead = fileTests(model, used, options.ui === true);
+  const resourceLines = hookAwarePy(model.resources.flatMap((r) => [...resourceTests(r, used), ...refTests(r, model, used), ...counterTests(r, used), ...rulesTests(r, model, used)]), model);
+  const hooked = resourceLines.tolerant.length > 0;
   const byModule = [...model.resources].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1));
   const dates = model.resources.some((r) => dateFields(r).length > 0);
   const setsInDb = model.resources.some((r) => [...heldStates(model, r).values()].some((p) => p === null));
@@ -694,6 +641,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `"""`,
     ``,
     ...(dates ? [`import datetime`] : []),
+    ...(hooked ? [`import os`] : []),
     `import typing`,
     `from collections.abc import Iterator`,
     ``,
@@ -767,13 +715,14 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `def post(client: TestClient, path: str, body: Row) -> Row:`,
     `    """POSTs a body that must be created: 201 with a string id."""`,
     `    r = call(client, "POST", path, body)`,
-    `    assert r.status == 201, r.body`,
+    hooked ? `    accepted(r, 201)` : `    assert r.status == 201, r.body`,
     `    row: Row = r.body`,
     `    assert isinstance(row["id"], str)`,
     `    return row`,
+    ...(hooked ? hookHelpersPy(resourceLines.tolerant) : []),
     ...model.resources.flatMap((r) => helpers(r, model)),
-    ...fileTests(model, used, options.ui === true),
-    ...model.resources.flatMap((r) => [...resourceTests(r, used), ...refTests(r, model, used), ...counterTests(r, used), ...rulesTests(r, model, used)]),
+    ...fileHead,
+    ...resourceLines.lines,
   ];
   return `${out.join("\n")}\n`;
 }

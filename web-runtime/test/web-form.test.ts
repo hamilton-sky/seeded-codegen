@@ -82,7 +82,7 @@ const team: ResourceConfig = {
   path: "teams",
   title: "Teams",
   singular: "Team",
-  display: "name",
+  display: ["name"],
   fields: FIELDS.slice(0, 2),
   list: true,
   get: true,
@@ -98,10 +98,13 @@ const team: ResourceConfig = {
   store: undefined as unknown as ResourceConfig["store"],
 };
 
-test("displayOf: the display field, else the id", () => {
+test("displayOf: the title fields joined, else the resource and the start of the id, never the whole id", () => {
   assert.equal(displayOf(team, { id: "1", name: "Rovers" }), "Rovers");
-  assert.equal(displayOf(team, { id: "1", name: "" }), "1");
-  assert.equal(displayOf({ ...team, display: null }, { id: "1", name: "Rovers" }), "1");
+  const id = "3f2a1c8e-0b7d-4c1e-9a55-0d6f2b9e7a10";
+  assert.equal(displayOf(team, { id, name: "" }), "Team 3F2A1C");
+  assert.equal(displayOf({ ...team, display: [] }, { id, name: "Rovers" }), "Team 3F2A1C");
+  assert.equal(displayOf({ ...team, display: ["name", "city"] }, { id, name: "Rovers", city: "Leeds" }), "Rovers \u00b7 Leeds");
+  assert.equal(displayOf({ ...team, display: ["name", "city"] }, { id, name: "Rovers", city: "" }), "Rovers", "a blank part is left out");
 });
 
 test("homeUrl: the list when there is one, else the new page", () => {

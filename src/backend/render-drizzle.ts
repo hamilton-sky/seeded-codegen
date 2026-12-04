@@ -1,14 +1,14 @@
 // Renders src/db/<kebab>-schema.ts (one drizzle pgTable per resource) and src/db/schema.ts (re-exports them all).
 import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
+import { compareCheckName, compareRules, SQL_OP } from "../model/compare";
+import { KINDS, kindOf, msg } from "../model/field-kinds";
 import { formulaSql } from "../http/business";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
 import { JS_RESERVED_WORDS } from "../shared/naming";
 import { kebab, snake, tableConst, tableSqlName } from "./names";
 
-const COLUMN_TYPE = { string: "text", number: "doublePrecision", integer: "integer", boolean: "boolean" } as const;
-
 /** Names a table const must not take: every name a schema file declares or imports, and JavaScript's reserved words. */
-const TAKEN = new Set(["pgTable", "check", "sql", "id", "createdAt", ...Object.values(COLUMN_TYPE), ...JS_RESERVED_WORDS]);
+const TAKEN = new Set(["pgTable", "check", "sql", "id", "createdAt", ...Object.values(KINDS).map((k) => k.types.drizzle), ...JS_RESERVED_WORDS]);
 
 /** Fails, naming the resource, when the generated names would clash or not compile. */
 function checkNames(model: ApiModel): void {
@@ -26,7 +26,7 @@ function checkNames(model: ApiModel): void {
 }
 
 function column(f: ModelField, model: ApiModel): string {
-  let s = `${COLUMN_TYPE[f.type]}(${JSON.stringify(snake(f.name))})`;
+  let s = `${kindOf(f).types.drizzle}(${JSON.stringify(snake(f.name))})`;
   // A computed field: Postgres works it out from the row's other columns and stores it (GENERATED ALWAYS AS ... STORED).
   if (f.formula) return `${s}.generatedAlwaysAs(sql\`${formulaSql(f.formula, (name) => `"${snake(name)}"`)}\`)`;
   if (f.server === "owner") return `${s}.notNull()`;
@@ -48,10 +48,12 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
   const columns = [...r.allFields, ...r.serverFields];
   for (const f of columns) {
     const col = snake(f.name);
-    if (f.min !== undefined) checks.push(`check(${JSON.stringify(`${sqlName}_${col}_min`)}, sql\`\${t.${f.name}} >= ${f.min}\`)`);
-    if (f.max !== undefined) checks.push(`check(${JSON.stringify(`${sqlName}_${col}_max`)}, sql\`\${t.${f.name}} <= ${f.max}\`)`);
+    for (const l of kindOf(f).limits(f)) checks.push(`check(${JSON.stringify(`${sqlName}_${col}_${l.rule}`)}, sql\`${l.of === "length" ? `length(\${t.${f.name}})` : `\${t.${f.name}}`} ${l.op} ${l.value}\`)`);
   }
-  const types = [...new Set(columns.map((f) => COLUMN_TYPE[f.type]))].sort();
+  // Rules between two columns: a CHECK is null (and passes) while either is null, as the rule skips an empty side.
+  for (const rule of compareRules(r))
+    checks.push(`check(${JSON.stringify(compareCheckName(sqlName, rule))}, sql\`\${t.${rule.left.name}} ${SQL_OP[rule.op]} \${t.${rule.right.name}}\`)`);
+  const types = [...new Set(columns.map((f) => kindOf(f).types.drizzle))].sort();
   const needsSql = checks.length > 0 || columns.some((f) => f.formula);
   const parents = [...new Set(r.allFields.filter((f) => f.isRef).map((f) => f.isRef!.resource))].map((name) => model.resources.find((p) => p.name === name)!);
 
@@ -80,4 +82,25 @@ export function renderSchemaIndex(model: ApiModel): string {
   checkNames(model);
   const outbox = model.webhooks.length ? [`export * from "./webhook-outbox-schema.ts";`] : [];
   return `${[HEADER, ...model.resources.map((r) => `export * from "./${kebab(r.name)}-schema.ts";`), ...outbox].join("\n")}\n`;
+}
+
+/**
+ * src/db/messages.ts: what the error handler says when the database refuses a write the zod schemas did not catch (a
+ * hook, a job, a PATCH that crosses a rule): the constraint's name, `<table>.<column>` for a unique value or a
+ * reference, mapped to the message and the field it is about.
+ */
+export function renderDbMessages(model: ApiModel): string {
+  const entries: string[] = [];
+  const entry = (key: string, message: string, field: string): void => void entries.push(`  ${JSON.stringify(key)}: { message: ${JSON.stringify(message)}, field: ${JSON.stringify(field)} },`);
+  for (const r of model.resources) {
+    const sqlName = tableSqlName(r.path);
+    for (const f of [...r.allFields, ...r.serverFields]) {
+      const col = snake(f.name);
+      for (const l of kindOf(f).limits(f)) entry(`check:${sqlName}_${col}_${l.rule}`, l.message, f.name);
+      if (f.unique) entry(`unique:${sqlName}.${col}`, msg.unique(r, f), f.name);
+      if (f.isRef) entry(`fk:${sqlName}.${col}`, msg.noParent(model.resources.find((p) => p.name === f.isRef!.resource)!), f.name);
+    }
+    for (const rule of compareRules(r)) entry(`check:${compareCheckName(sqlName, rule)}`, rule.message, rule.left.name);
+  }
+  return `${[HEADER, `import type { DbMessage } from "../server/http.ts";`, ``, `/** The app's messages for the constraints it declares (see registerDbMessages in src/server/http.ts). */`, `export const DB_MESSAGES: Record<string, DbMessage> = {`, ...entries, `};`].join("\n")}\n`;
 }

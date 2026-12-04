@@ -1,0 +1,40 @@
+{
+  "resources": [
+    {
+      "name": "Shipment",
+      "path": "shipments",
+      "fields": [
+        { "name": "reference", "type": "string", "unique": true, "minLength": 3, "maxLength": 20, "label": "Shipment reference" },
+        { "name": "origin", "type": "string", "maxLength": 60 },
+        { "name": "destination", "type": "string", "maxLength": 60 },
+        { "name": "notes", "type": "string", "optional": true, "minLength": 5, "maxLength": 120 },
+        { "name": "departs", "type": "string", "format": "date" },
+        { "name": "arrives", "type": "string", "format": "date", "label": "Arrival date" }
+      ],
+      "refs": [],
+      "operations": ["create", "list", "get", "replace", "update", "delete"],
+      "filters": [],
+      "counters": [],
+      "compare": [
+        { "left": "arrives", "op": "gte", "right": "departs" },
+        { "left": "destination", "op": "ne", "right": "origin", "message": "Choose a destination other than the origin" }
+      ]
+    },
+    {
+      "name": "Package",
+      "path": "packages",
+      "fields": [
+        { "name": "lengthCm", "type": "number", "exclusiveMin": 0, "max": 2000, "label": "Length" },
+        { "name": "widthCm", "type": "number", "exclusiveMin": 0, "exclusiveMax": 1000 },
+        { "name": "quantity", "type": "integer", "min": 1, "max": 99 },
+        { "name": "minItems", "type": "integer", "exclusiveMin": 0, "optional": true },
+        { "name": "maxItems", "type": "integer", "exclusiveMax": 500, "optional": true }
+      ],
+      "refs": [{ "resource": "Shipment", "field": "shipmentId", "onDelete": "cascade", "nestedList": true }],
+      "operations": ["create", "list", "get", "replace", "update", "delete"],
+      "filters": [],
+      "counters": [],
+      "compare": [{ "left": "maxItems", "op": "gt", "right": "minItems" }]
+    }
+  ]
+}

@@ -38,6 +38,12 @@ A ref can make a child depend on its parent's state:
 `"whileParent": {"states": ["draft"], "operations": ["create", "update", "delete"]}`. A write to the child while the parent
 is in another state is a `409`.
 
+## Presentation of states
+
+A state machine may carry `tones`, a map from each state to `success`, `neutral`, `warning`, `danger` or `info`; the
+state shows as a badge of that tone (unmapped states are coloured by name). Set tones on the machine or on the state
+field, not both. Transitions and custom actions are shown as their own group on the detail page, apart from Edit and Delete.
+
 ## Server-set, computed and aggregate fields
 
 - `"readOnly": true` on a field: the client can't set it. Hooks and effects can.

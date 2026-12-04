@@ -42,7 +42,7 @@ test("one stub per resource with hooks or actions, at src/server/<kebab>.custom.
   const tag = res({ name: "Tag", path: "tags", fields: [{ name: "label", type: "string" }], operations: ["create", "list"] });
   const note = res({ name: "Note", path: "notes", fields: [{ name: "text", type: "string" }], operations: ["create"], actions: [{ name: "pin" }] });
   const stubs = renderCustomStubs(model(item({ hooks: ["beforeCreate"] }), tag, note));
-  assert.deepEqual([...stubs.keys()].sort(), ["src/server/note.custom.ts", "src/server/stock-item.custom.ts"]);
+  assert.deepEqual([...stubs.keys()].sort(), ["src/server/note.custom.ts", "src/server/stock-item.custom.ts", "test/stock-item.custom.test.ts"], "a resource with hooks also gets a test stub; one with only actions does not");
 });
 
 test("empty hooks and actions arrays declare nothing: no stub", () => {

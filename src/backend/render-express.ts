@@ -1,6 +1,8 @@
 // Renders src/server/<kebab>-router.ts (one Express router per resource, v2's HTTP contract on drizzle) and
 // src/server/app.ts: createApp(db) with JSON bodies, every router, and the runtime's 404 and error handlers.
 import type { ApiModel, ModelResource } from "../model/api-model";
+import { compareRules } from "../model/compare";
+import { msg } from "../model/field-kinds";
 import { exportName } from "../http/business";
 import { actionExportName, type HookName, type Rule } from "../http/spec";
 import { INT_MAX, INT_MIN } from "../shared/constants";
@@ -330,11 +332,17 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   }
 
   // ---- PATCH ----
+  // A rule between two fields is checked against the row as it will be stored: a PATCH that sends only one side is
+  // compared with the other as it is now (the schema alone cannot see the stored row).
+  const compareLines = ops.has("update") && compareRules(r).length
+    ? (http.add("HttpError"), [`const crossed = crossed${T}Rules({ ...row, ...body });`, `if (crossed) throw new HttpError(400, crossed.error, crossed.field);`])
+    : [];
   if (ops.has("update")) {
     const lines = [
       `const row = await ${load}(req.params.id${updateTx ? ", tx" : ""});`,
       ...updatePerms,
       `const body = validate(update${T}Schema, req.body);`,
+      ...compareLines,
       ...(updateTx ? updateParents("tx") : []),
       ...moveCheck,
       ...beforeUpdate(`{ op: "update", input: body }`, "typeof body"),
@@ -364,7 +372,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       .map(({ child, ref }) => {
         const c = model.resources.find((x) => x.name === child)!;
         const t = `schema.${tableConst(c.path)}`;
-        return `if ((await ${d}.select({ id: ${t}.id }).from(${t}).where(eq(${t}.${ref.field}, req.params.id)).limit(1)).length > 0) throw new HttpError(409, ${q(`the row still has ${c.path}; delete them first`)});`;
+        return `if ((await ${d}.select({ id: ${t}.id }).from(${t}).where(eq(${t}.${ref.field}, req.params.id)).limit(1)).length > 0) throw new HttpError(409, ${q(msg.hasChildren(r, c))});`;
       });
     if (guards.length) http.add("HttpError");
     const loadRow = inTx ? [`const row = await ${load}(req.params.id, tx);`] : perms.length ? [`const row = await ${load}(req.params.id);`] : [];
@@ -628,7 +636,12 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   if (txRuntime || aggs.length) hooks.add("type Tx");
   if (user) auth.add("userOf");
 
-  const schemas = [`create${T}Schema`, ...(ops.has("replace") ? [`replace${T}Schema`] : []), ...(ops.has("update") ? [`update${T}Schema`] : [])];
+  const schemas = [
+    `create${T}Schema`,
+    ...(ops.has("replace") ? [`replace${T}Schema`] : []),
+    ...(ops.has("update") ? [`update${T}Schema`] : []),
+    ...(ops.has("update") && compareRules(r).length ? [`crossed${T}Rules`] : []),
+  ];
   const sorted = (names: Set<string>): string => [...names].sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1)).join(", ");
   const out: string[] = [HEADER, `import express from "express";`];
   if (drizzle.size) out.push(`import { ${sorted(drizzle)} } from "drizzle-orm";`);
@@ -670,13 +683,15 @@ export function renderApp(model: ApiModel, options: { ui?: boolean } = {}): stri
     HEADER,
     `import express from "express";`,
     `import type { Db } from "../db/client.ts";`,
-    `import { errorHandler, notFound } from "./http.ts";`,
+    `import { DB_MESSAGES } from "../db/messages.ts";`,
+    `import { errorHandler, notFound, registerDbMessages } from "./http.ts";`,
     ...model.resources.map((r) => `import { ${routerName(r)} } from "./${kebab(r.name)}-router.ts";`),
     ...(ui ? [`import { web } from "./web.ts";`] : []),
     ...(model.auth ? [`import { authenticate${model.auth.custom ? "" : ", headerUser"} } from "./auth.ts";`] : []),
     ...(model.auth?.custom ? [`import { identify } from "./auth.custom.ts";`] : []),
     ``,
     `export function createApp(db: Db): express.Express {`,
+    `  registerDbMessages(DB_MESSAGES);`,
     `  const app = express();`,
     `  app.use(express.json({ strict: false }));`,
     ...(model.auth
