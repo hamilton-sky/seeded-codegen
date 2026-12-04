@@ -1,11 +1,13 @@
 // v2 spec: an HTTP CRUD API. As in v1, the AI model only fills in this object; it never writes code.
 import { businessErrors } from "./business";
+import type { Filter } from "./filters";
 import { houseSpecJsonSchema } from "./house-schema";
 import { uiOptionErrors, type ResourceUi } from "./ui-options";
 import { layoutErrors } from "./validate-layout";
 import { checkErrors } from "./validate-checks";
 import { fieldOptionErrors } from "./validate-fields";
 import { limitErrors } from "./validate-limits";
+import { listErrors } from "./validate-lists";
 import { presentationErrors, TONES } from "./validate-presentation";
 import { kindErrors } from "./validate-kinds";
 import { hookAndActionValidator } from "./validate-hooks";
@@ -105,9 +107,25 @@ export type Resource = {
   operations: Operation[];
   /** House stack only. The field or fields (at most 3, joined with " · ") that name a record: its heading, its first column, its label in a select and in the delete dialog. Default: the first required text field called name, title, label, subject, summary, reference, code or email, else the first text field. */
   title?: string | string[];
-  /** Fields usable as exact-match query parameters on list. */
-  filters: string[];
+  /**
+   * Fields usable as query parameters on list. A name is an exact match (`?status=open`); an object picks how it
+   * matches (see Filter). The v2 JSON schema takes names only; the house schema takes both.
+   */
+  filters: (string | Filter)[];
+  /** The default order of list; in the house stack `?sort=` (see `sortable`) overrides it. */
   sort?: { field: string; caseInsensitive?: boolean };
+  /** House stack only. The fields `?sort=<field>` and `?sort=-<field>` (descending) may order list by; any other is a 400. */
+  sortable?: string[];
+  /**
+   * House stack only. `?q=<words>` on list: every word must be a case-insensitive substring of at least one of `fields`
+   * (text fields). Left out, the title fields (see `title`) are searched, so every list with a text title has a search box.
+   */
+  search?: { fields: string[] };
+  /**
+   * House stack only. Many-to-many: each entry gives the resource an array field (`tagIds`) of the ids of rows of another
+   * resource, kept in a join table. See Link.
+   */
+  links?: Link[];
   /** When set, list takes limit/offset and returns {items, total}; otherwise list returns an array. */
   paginate?: { defaultLimit: number; maxLimit: number };
   counters: Counter[];
@@ -152,6 +170,15 @@ export type Resource = {
 };
 
 export type Csv = { export?: boolean; import?: boolean; exportRule?: Rule; importRule?: Rule };
+
+export type { Filter, FilterMatch } from "./filters";
+
+/**
+ * House stack only. A many-to-many link to rows of `resource` that carries no data of its own (a post's tags, a
+ * session's speakers). `field` (e.g. "tagIds") is the array of ids the API takes and answers on create, replace and
+ * update; sending it replaces the whole set. A link with data of its own (a role, a quantity) is a resource with two refs.
+ */
+export type Link = { resource: string; field: string; label?: string };
 
 /** `left <op> right` must hold: lt, lte, gt, gte or ne. `message` replaces the generated "End date must be after start date". */
 export type Compare = { left: string; op: "lt" | "lte" | "gt" | "gte" | "ne"; right: string; message?: string };
@@ -401,10 +428,15 @@ export function validateApiSpec(spec: ApiSpec): string[] {
       if (fields.has(ref.field)) errors.push(`${r.name}.${ref.field} is the ref field for ${ref.resource}; remove it from fields.`);
       fields.set(ref.field, { name: ref.field, type: "string", immutable: false });
     }
+    // A many-to-many link's field (`tagIds`) can be filtered on: `?tagIds=<id>` keeps the rows linked to that row.
+    for (const l of r.links ?? []) if (typeof l?.field === "string" && !fields.has(l.field)) fields.set(l.field, { name: l.field, type: "string" });
     if (!r.operations.includes("create")) errors.push(`${r.name}: operations must include "create".`);
     if (r.paginate && r.paginate.defaultLimit > r.paginate.maxLimit) errors.push(`${r.name}: paginate.defaultLimit is greater than maxLimit.`);
     if ((r.paginate || r.sort || r.filters.length) && !r.operations.includes("list")) errors.push(`${r.name}: filters, sort and paginate need the "list" operation.`);
-    for (const q of r.filters) if (!fields.has(q)) errors.push(`${r.name}: filter "${q}" is not a field. Fields: ${[...fields.keys()].join(", ")}.`);
+    for (const entry of r.filters) {
+      const q = typeof entry === "object" && entry !== null ? entry.field : entry;
+      if (typeof q !== "string" || !fields.has(q)) errors.push(`${r.name}: filter "${String(q)}" is not a field. Fields: ${[...fields.keys()].join(", ")}.`);
+    }
     if (r.sort && !fields.has(r.sort.field)) errors.push(`${r.name}: sort field "${r.sort.field}" is not a field.`);
     const actions = new Set<string>();
     for (const c of r.counters) {
@@ -423,10 +455,11 @@ export const HOUSE_SPEC_JSON_SCHEMA = houseSpecJsonSchema(API_SPEC_JSON_SCHEMA, 
 
 // Moved beside the validators that use them; callers keep importing them from here.
 export { actionExportName } from "./validate-hooks";
+export { FILTER_MATCHES, filterMatch, filterName } from "./filters";
 export { isDateString } from "./validate-fields";
 
 /** The checks each resource gets, in turn: its field options, then its hooks and actions. */
-export const RESOURCE_VALIDATORS: readonly ((resource: Resource, spec: ApiSpec) => string[])[] = [fieldOptionErrors, hookAndActionValidator(HOOK_NAMES)];
+export const RESOURCE_VALIDATORS: readonly ((resource: Resource, spec: ApiSpec) => string[])[] = [fieldOptionErrors, hookAndActionValidator(HOOK_NAMES), listErrors];
 
 /** RESOURCE_VALIDATORS for each resource in turn, so each resource's messages stay together. */
 function resourceOptionErrors(spec: ApiSpec): string[] {

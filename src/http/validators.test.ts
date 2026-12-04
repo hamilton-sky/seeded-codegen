@@ -73,7 +73,7 @@ test("HOUSE_VALIDATORS and RESOURCE_VALIDATORS are the named validators, in orde
   );
   assert.deepEqual(
     RESOURCE_VALIDATORS.map((v) => v.name),
-    ["fieldOptionErrors", "hookAndActionErrors"],
+    ["fieldOptionErrors", "hookAndActionErrors", "listErrors"],
   );
 });
 

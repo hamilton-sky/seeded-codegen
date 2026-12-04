@@ -1,5 +1,6 @@
 // What `file` and `image` fields and an app's uploads share, in one place for both backends: the defaults, the types a
 // field takes in words, the messages that refuse a file, and what the app's /files route takes (the union of its fields).
+import { filterName } from "../http/filters";
 import type { ApiModel, ModelField, ModelResource } from "./api-model";
 import { fieldLabel } from "./messages";
 
@@ -176,7 +177,7 @@ export function overLimitFor(f: ModelField, model: ApiModel): { type: string; si
 
 /** The first filter of the resource a test can give a value no row has: its name and the value (text or a number). */
 export function csvFilterOf(r: ModelResource): { name: string; value: string | number } | undefined {
-  for (const name of r.filters) {
+  for (const name of r.filters.map(filterName)) {
     const f = r.allFields.find((x) => x.name === name) ?? r.serverFields.find((x) => x.name === name);
     if (!f || f.type === "boolean") continue;
     return { name, value: f.type === "number" || f.type === "integer" ? -987654 : "no-such-value" };

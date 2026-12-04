@@ -6,14 +6,15 @@ import type { ApiModel, ModelResource } from "../../model/api-model";
 import type { HookName } from "../../http/spec";
 import { declaresCustom } from "../render-custom";
 import { columnOf, whereWords, whileParentRefs, type WriteOp } from "../render-rules";
-import { attrName, columnName, importNames, moduleName, pyNum, pyStr, tableVar } from "./names";
+import { attrName, columnName, fromImport, moduleName, pyNum, pyStr, tableVar } from "./names";
 import { actionFunctionName, customModule } from "./render-custom";
 import { compareRules } from "../../model/compare";
 import { decimalOf, scaleOf } from "../../model/formats";
-import { filterType, msg } from "../../model/field-kinds";
+import { msg } from "../../model/field-kinds";
 import { appAccept, appMaxBytes, csvColumnsOf, usesFiles } from "../../model/files";
 import { HEADER, INT_MAX, INT_MIN } from "./render-pydantic";
 import { article, fstr, pyTuple, pyWhere } from "./render-rules";
+import { decorates, joinRef, linkHelpers, listQuery, setLinkFn } from "./render-lists";
 
 const modelMod = (r: ModelResource): string => `${moduleName(r)}_model`;
 const tableMod = (r: ModelResource): string => `${moduleName(r)}_table`;
@@ -56,13 +57,16 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const sm = r.sm;
   const transitions = sm?.transitions ?? [];
   const aggs = r.aggs;
+  const joins = r.joins;
+  // Aggregates and link ids are added to every row the routes answer (present, below).
+  const decorated = decorates(r);
   const editable = sm?.editable === true;
   const wpUpdate = whileParentRefs(r, "update");
   // check_move reads the children only when some transition has a guard.
   const moveGuards = transitions.some((t) => t.guards.length > 0);
   const wpDelete = whileParentRefs(r, "delete");
   // An action with a rule on its way (whileParent, aggregates) is written out here, not through action_route.
-  const richActions = wpUpdate.length > 0 || aggs.length > 0;
+  const richActions = wpUpdate.length > 0 || decorated;
   // What a where in this router needs imported: datetime, when a where compares with "today".
   const needs: { today?: boolean } = {};
 
@@ -79,6 +83,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     ops.has("update") ||
     r.counters.length > 0 ||
     nested.length > 0 ||
+    joins.length > 0 ||
     hook("beforeDelete") ||
     actions.length > 0 ||
     transitions.length > 0 ||
@@ -87,11 +92,11 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   if (needsLoad || ops.has("delete")) http.add("path_id");
 
   /** A query row as answered: the API's JSON, with the aggregates when the resource has any (inside a transaction). */
-  const show = (row: string): string => (aggs.length ? `present(conn, answer(${row}))` : `answer(${row})`);
+  const show = (row: string): string => (decorated ? `present(conn, answer(${row}))` : `answer(${row})`);
   /** A row model as answered. */
   const showModel = (m: string): string => {
     const dump = `${m}.model_dump(mode="json", by_alias=True)`;
-    return aggs.length ? `present(conn, ${dump})` : dump;
+    return decorated ? `present(conn, ${dump})` : dump;
   };
 
   /**
@@ -161,10 +166,26 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     );
   }
 
-  // ---- aggregates: worked out from the children, added to every row the routes answer ----
-  if (aggs.length) {
+  // ---- links: the helper that replaces one row's linked ids ----
+  if (joins.length) {
+    http.add("HttpError");
+    for (const j of joins) others.set(j.target, model.resources.find((x) => x.name === j.target)!);
+    body.push(...linkHelpers(r, model));
+  }
+
+  // ---- aggregates and link ids: worked out when a row is answered ----
+  if (decorated) {
     const lines: string[] = [];
     const fields: string[] = [];
+    for (const j of joins) {
+      const jt = joinRef(r, j.table);
+      lines.push(
+        `        values[${pyStr(j.field)}] = {}`,
+        `        for key, value in conn.execute(sa.select(${jt}.c[${pyStr(j.ownColumn)}], ${jt}.c[${pyStr(j.otherColumn)}]).where(${jt}.c[${pyStr(j.ownColumn)}].in_(ids)).order_by(${jt}.c[${pyStr(j.otherColumn)}])):`,
+        `            values[${pyStr(j.field)}].setdefault(key, []).append(value)`,
+      );
+      fields.push(`${pyStr(j.field)}: values[${pyStr(j.field)}].get(item["id"], [])`);
+    }
     for (const a of aggs) {
       const child = model.resources.find((x) => x.name === a.child)!;
       if (child !== r) others.set(child.name, child);
@@ -203,7 +224,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     body.push(
       ``,
       `    def present_all(conn: sa.Connection, items: list[dict[str, typing.Any]]) -> list[dict[str, typing.Any]]:`,
-      `        """${T} rows as answered: each with ${aggs.map((a) => a.name).join(", ")}, worked out from its children."""`,
+      `        """${T} rows as answered: each with ${[...aggs.map((a) => a.name), ...joins.map((j) => `${j.field} (the ids of its ${j.label})`)].join(", ")}."""`,
       `        if not items:`,
       `            return items`,
       `        ids = [item["id"] for item in items]`,
@@ -291,6 +312,16 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   // POST /<path>
   http.add("validate");
   const createHooks = hook("beforeCreate") || hook("afterCreate");
+  /** Each link field's ids from the body (a 400 for a bad array), read right after the body is checked; and their writes. */
+  const readLinks = joins.map((j) => `${attrName(j.field)} = link_ids(request_body(request), ${pyStr(j.field)})`);
+  const writeLinks = (rowId: string, orEmpty = false): string[] =>
+    joins.flatMap((j) =>
+      orEmpty ? [`${setLinkFn(j.field)}(conn, ${rowId}, ${attrName(j.field)} or [])`] : [`if ${attrName(j.field)} is not None:`, `    ${setLinkFn(j.field)}(conn, ${rowId}, ${attrName(j.field)})`],
+    );
+  if (joins.length) {
+    http.add("request_body");
+    listing.add("link_ids");
+  }
   body.push(
     ...handler(
       `@routes.post(${pyStr(`/${r.path}`)})`,
@@ -300,6 +331,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       createHooks
         ? [
             `body = validate(${modelMod(r)}.Create${T}, request)`,
+            ...readLinks,
             `with db.transaction() as conn:`,
             ...indent(parentChecks("create", (c) => `body.${attrName(refs.find((f) => columnName(f.name) === c)!.name)}`)),
             `    ctx = HookContext(db=conn)`,
@@ -307,6 +339,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
             `    values = body.model_dump(by_alias=True, exclude_unset=True)`,
             ...(refs.length ? [`    check_refs(conn, values)`] : []),
             `    row = conn.execute(sa.insert(${tableRef(r)}).values(values).returning(*${tableRef(r)}.c)).one()`,
+            ...indent(writeLinks("row.id")),
             ...(hook("afterCreate")
               ? [
                   `    ${C}.after_create(${rowModel("row")}, ctx)`,
@@ -318,10 +351,12 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
           ]
         : [
             `values = validate(${modelMod(r)}.Create${T}, request).model_dump(by_alias=True, exclude_unset=True)`,
+            ...readLinks,
             `with db.transaction() as conn:`,
             ...indent(parentChecks("create", (c) => `values[${pyStr(c)}]`)),
             ...(refs.length ? [`    check_refs(conn, values)`] : []),
             `    row = conn.execute(sa.insert(${tableRef(r)}).values(values).returning(*${tableRef(r)}.c)).one()`,
+            ...indent(writeLinks("row.id")),
             `    return JSONResponse(${show("row")}, status_code=201)`,
           ],
     ),
@@ -329,26 +364,23 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
 
   if (ops.has("list")) {
     const lines: string[] = [];
-    if (r.filters.length) {
-      listing.add("filter_where");
-      const entries = r.filters.map((name) => {
-        const f = columnOf(r, name)!;
-        return `${pyStr(name)}: (${col(r, name)}, ${pyStr(filterType(f))})`;
-      });
-      lines.push(`found_where = filter_where(request.query_params, {${entries.join(", ")}})`, `where = sa.true() if found_where is None else found_where`);
-    }
+    const query = listQuery(r);
+    for (const name of query.listing) listing.add(name);
+    lines.push(...query.lines);
+    const filtered = query.hasWhere;
     const keys = [`${col(r, "createdAt")}.asc()`, `${col(r, "id")}.asc()`];
     if (r.sort) {
       const c = col(r, r.sort.field);
       keys.unshift(`${r.sort.caseInsensitive ? `sa.func.lower(${c})` : c}.asc().nulls_last()`);
     }
-    lines.push(`query = sa.select(${tableRef(r)})${r.filters.length ? ".where(where)" : ""}.order_by(${keys.join(", ")})`);
-    const all = (rows: string): string => (aggs.length ? `present_all(conn, [answer(row) for row in ${rows}])` : `[answer(row) for row in ${rows}]`);
+    if (query.sorted) keys.unshift("*sorted_by");
+    lines.push(`query = sa.select(${tableRef(r)})${filtered ? ".where(where)" : ""}.order_by(${keys.join(", ")})`);
+    const all = (rows: string): string => (decorated ? `present_all(conn, [answer(row) for row in ${rows}])` : `[answer(row) for row in ${rows}]`);
     if (r.paginate) {
       listing.add("page_params");
       lines.push(
         `limit, offset = page_params(request.query_params, ${r.paginate.defaultLimit}, ${r.paginate.maxLimit})`,
-        `count = sa.select(sa.func.count()).select_from(${tableRef(r)})${r.filters.length ? ".where(where)" : ""}`,
+        `count = sa.select(sa.func.count()).select_from(${tableRef(r)})${filtered ? ".where(where)" : ""}`,
         `with db.transaction() as conn:`,
         `    items = ${all("conn.execute(query.limit(limit).offset(offset)).all()")}`,
         `    return JSONResponse({"items": items, "total": conn.execute(count).scalar_one()})`,
@@ -366,22 +398,21 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   let csvResponse = false;
   if (csv?.export) {
     const lines: string[] = [];
-    if (r.filters.length) {
-      listing.add("filter_where");
-      const entries = r.filters.map((name) => `${pyStr(name)}: (${col(r, name)}, ${pyStr(columnOf(r, name)!.type)})`);
-      lines.push(`found_where = filter_where(request.query_params, {${entries.join(", ")}})`, `where = sa.true() if found_where is None else found_where`);
-    }
+    const exportQuery = listQuery(r);
+    for (const name of exportQuery.listing) listing.add(name);
+    lines.push(...exportQuery.lines);
     const keys = [`${col(r, "createdAt")}.asc()`, `${col(r, "id")}.asc()`];
     if (r.sort) {
       const c = col(r, r.sort.field);
       keys.unshift(`${r.sort.caseInsensitive ? `sa.func.lower(${c})` : c}.asc().nulls_last()`);
     }
+    if (exportQuery.sorted) keys.unshift("*sorted_by");
     const columns = csvColumnsOf(r, model);
     csvConsts.push(`CSV_EXPORT: list[tuple[str, CsvType]] = [${columns.map((c) => `(${pyStr(c.name)}, ${pyStr(c.type)})`).join(", ")}]`);
     csvUsed.add("format_csv").add("csv_cell").add("CsvType");
     csvResponse = true;
     lines.push(
-      `query = sa.select(${tableRef(r)})${r.filters.length ? ".where(where)" : ""}.order_by(${keys.join(", ")})`,
+      `query = sa.select(${tableRef(r)})${exportQuery.hasWhere ? ".where(where)" : ""}.order_by(${keys.join(", ")})`,
       `with db.transaction() as conn:`,
       `    rows = [answer(row) for row in conn.execute(query).all()]`,
       `text = format_csv([[name for name, _ in CSV_EXPORT], *[[csv_cell(row.get(name), kind) for name, kind in CSV_EXPORT] for row in rows]])`,
@@ -454,7 +485,9 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   /** after_update, when declared, with the stored row `row` and the row before, `current`. */
   const afterUpdate = (): string[] => (hook("afterUpdate") ? [`    ${C}.after_update(${rowModel("row")}, ${rowModel("current")}, ctx)`] : []);
   /** The write of PUT and PATCH: an empty change answers the row as it is; after_update, when declared, after it. */
-  const write = (values: string): string[] => [
+  const write = (values: string, replace = false): string[] => [
+    // The links are written before an empty change is answered: a body that holds only link ids is a change.
+    ...indent(writeLinks("row_id", replace)),
     `    if not values:`,
     `        return JSONResponse(${show("current")})`,
     ...(refs.length ? [`    check_refs(conn, values)`] : []),
@@ -487,8 +520,10 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
               `    sent = ${dump}`,
             ]
           : [`    sent = validate(${modelMod(r)}.Replace${T}, request).model_dump(by_alias=True, exclude_unset=True)`, ...indent(checks)]),
+        ...indent(readLinks),
         `    values: dict[str, typing.Any] = {${[...cleared, "**sent"].join(", ")}}`,
-        ...write("values"),
+        // PUT replaces the whole row: a link field left out is emptied, as an optional field left out is cleared.
+        ...write("values", true),
       ]),
     );
   }
@@ -520,6 +555,8 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
               `    values = ${dump}`,
             ]
           : [`    values = validate(${modelMod(r)}.Update${T}, request).model_dump(by_alias=True, exclude_unset=True)`, ...indent(checks)]),
+        // PATCH changes only what is sent: a link field sent replaces its whole set.
+        ...indent(readLinks),
         ...write("values"),
       ]),
     );
@@ -557,6 +594,21 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         `    load(conn, row_id)`,
         `    rows = conn.execute(sa.select(${tableRef(child)}).where(${col(child, ref.field)} == row_id).order_by(${col(child, "createdAt")}.asc(), ${col(child, "id")}.asc())).all()`,
         `    return JSONResponse([${modelMod(child)}.${child.name}.model_validate(row._mapping).model_dump(mode="json", by_alias=True) for row in rows])`,
+      ]),
+    );
+  }
+
+  // GET /<path>/:id/<other path>: the rows linked to this one.
+  for (const j of joins) {
+    const target = model.resources.find((x) => x.name === j.target)!;
+    const jt = joinRef(r, j.table);
+    body.push(
+      ...handler(get(`/${r.path}/{id}/${target.path}`), `linked_${moduleName(target)}`, "JSONResponse", `GET /${r.path}/:id/${target.path}: the ${j.label} of the ${T}, in order.`, [
+        `row_id = path_id(request, ${pyStr(T)})`,
+        `with db.transaction() as conn:`,
+        `    load(conn, row_id)`,
+        `    rows = conn.execute(sa.select(${tableRef(target)}).join(${jt}, ${jt}.c[${pyStr(j.otherColumn)}] == ${col(target, "id")}).where(${jt}.c[${pyStr(j.ownColumn)}] == row_id).order_by(${col(target, "createdAt")}.asc(), ${col(target, "id")}.asc())).all()`,
+        `    return JSONResponse([${modelMod(target)}.${target.name}.model_validate(row._mapping).model_dump(mode="json", by_alias=True) for row in rows])`,
       ]),
     );
   }
@@ -630,7 +682,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
 
   // The resources whose model and table modules the router imports, in module order.
   const modules = [r, ...others.values()].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : moduleName(a) > moduleName(b) ? 1 : 0));
-  const modelUses = new Set<ModelResource>([r, ...nested.map((n) => n.child)]);
+  const modelUses = new Set<ModelResource>([r, ...nested.map((n) => n.child), ...joins.map((j) => model.resources.find((x) => x.name === j.target)!)]);
   const out: string[] = [
     HEADER,
     ``,
@@ -645,12 +697,12 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     `from fastapi.responses import JSONResponse${ops.has("delete") || csvResponse ? ", Response" : ""}`,
     ``,
     ...(custom || needsKinds ? [`from server import ${[...(custom ? [C] : []), ...(needsKinds ? ["kinds"] : [])].join(", ")}`] : []),
-    ...(csvUsed.size ? [`from server.csvio import ${importNames(csvUsed)}`] : []),
+    ...(csvUsed.size ? fromImport("server.csvio", csvUsed) : []),
     `from server.db import Database`,
-    ...(hooks.size ? [`from server.hooks import ${importNames(hooks)}`] : []),
-    `from server.http import ${importNames(http)}`,
+    ...(hooks.size ? fromImport("server.hooks", hooks) : []),
+    ...fromImport("server.http", http),
   ];
-  if (listing.size) out.push(`from server.listing import ${importNames(listing)}`);
+  if (listing.size) out.push(...fromImport("server.listing", listing));
   for (const u of modules) if (modelUses.has(u)) out.push(`from server.models import ${moduleName(u)} as ${modelMod(u)}`);
   // ruff sorts these by the name imported, so `metadata` (a CSV import's) falls among the tables.
   const tableImports = modules.map((u) => ({ name: moduleName(u), line: `from server.tables import ${moduleName(u)} as ${tableMod(u)}` }));

@@ -4,7 +4,7 @@
 // rule to a spec that fires it and a spec that does not. Rules marked "request" read the request text when it is given
 // and say nothing without it.
 import type { ApiSpec, Field, Resource, Transition } from "../http/spec";
-import { HOUSE_SPEC_JSON_SCHEMA } from "../http/spec";
+import { filterMatch, filterName, HOUSE_SPEC_JSON_SCHEMA } from "../http/spec";
 import { BOARD_MAX_STATES, BOARD_MIN_STATES, TOPBAR_MAX_LINKS, resolveUi, uiOptions } from "../http/ui-options";
 import type { ApiModel } from "../model/api-model";
 import { TITLE_NAMES } from "../model/api-model";
@@ -466,10 +466,11 @@ export const LINTS: readonly LintDef[] = [
       const def = LINT_BY_CODE.filter_free_text!;
       const IDENT = /(code|sku|reference|ref|number|slug|isbn|key|tag|category|kind|type|status|state|country|currency|region|department|team|genre|language)$/i;
       return c.spec.resources.flatMap((r, ri) =>
-        r.filters.flatMap((q, qi) => {
+        r.filters.flatMap((entry, qi) => {
+          const q = filterName(entry);
           const f = r.fields.find((x) => x.name === q);
-          if (!f || f.type !== "string" || f.values || f.format || IDENT.test(f.name)) return [];
-          return [issue(def, `resources[${ri}].filters[${qi}]`, `${r.name}: filter "${q}" matches the whole value exactly.`, `filter on a field with values, a ref, a boolean or a date; drop "${q}" from filters`)];
+          if (filterMatch(entry) !== "exact" || !f || f.type !== "string" || f.values || f.format || IDENT.test(f.name)) return [];
+          return [issue(def, `resources[${ri}].filters[${qi}]`, `${r.name}: filter "${q}" matches the whole value exactly.`, `filter on a field with values, a ref, a boolean or a date; for free text use { "field": "${q}", "match": "contains" } or search, and drop "${q}" from the exact filters`)];
         }),
       );
     },

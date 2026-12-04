@@ -8,10 +8,10 @@
         "drizzle.config.ts": "2b5b086bfcf4a914c32efc4bd4126095b90f210e2654d1f97eaefee777571412",
         "src/shared/author.ts": "767cf785e46292b9a5425df3bb64a2cd766428a452f8426258e8acbe6a21583d",
         "src/db/author-schema.ts": "e5a9364328d3b550acaaac055a894ef0544d8c0b69db846c83afe2e439e1cc1d",
-        "src/server/author-router.ts": "db2b502db3c45bb9553539b9e57e16078eda61381d9ba618d3159809b48c1a9b",
+        "src/server/author-router.ts": "813a5ebdb0f07eda9d19b9ea83a3897eca4f1fc686a7e7ea9a36412b60a63274",
         "src/shared/post.ts": "197c5d8e90bb1186c57196c845a2951f57daa578b5cf8ebcccab19d34d66c5a9",
         "src/db/post-schema.ts": "60e8bf0f0e0e0ef32654776e555b6d9513f19d2ef097a16bd710abb46f6253b9",
-        "src/server/post-router.ts": "2213c6c56aacf819a3a18d45038373083ecaeaf16092505fe554a5bb8057e9a8",
+        "src/server/post-router.ts": "f98f08e880f0d9b5440ca04ed86566a207ea7d33638033d05ef6bc15e5064f22",
         "src/db/schema.ts": "e92f5b82a8f5f9059a494e50945198091796a73a5429d469df4b79bc647250a5",
         "src/db/messages.ts": "af060488279d745fb489b7414bb32717f478b57d08565423d5b0110f772e7934",
         "src/server/app.ts": "4b930bf2f7790d770d577b3db250abc4d453987d2d43cbcf16ff9b2707316577",
@@ -19,7 +19,8 @@
         "src/db/client.ts": "611eb9042941173612d8dbf9279035293e4eee10f6786ce4156002a78f6c9207",
         "src/db/columns.ts": "dbff423cae3cd9d310b5d0a46f17bac02816f6ac8ab24710cacc2f0218ed20f3",
         "src/server/http.ts": "d72a59540eb6855283efa9cd39beedb84134d9e92dbb1b3f840525ebb70c0126",
-        "src/server/list.ts": "4608dece711eaf8a4a8f00da9f8f27461ecb382b72dfd5f5a1efaaf8ff82e46e",
+        "src/server/list-parse.ts": "09c9236cb9e6bf7be9e9cef3c2d1bd2bf38444850e769fac4c071afc5161db2c",
+        "src/server/list.ts": "c83f17ff200d65d56108ad48aa8a1c4bf41eac8d21e5cde1a262cac4f1d38c56",
         "src/server/main.ts": "7a3b502b25b533608eaaf4ce4f6a2943eacf98e438f55eeb59d61f88b10e565f"
       },
       "web": {
@@ -99,7 +100,7 @@
         "drizzle.config.ts": "2b5b086bfcf4a914c32efc4bd4126095b90f210e2654d1f97eaefee777571412",
         "src/shared/book.ts": "03b0098dcea076059ad0a3f9267ff285d1916f3ad4f92fa89ba869988455fe93",
         "src/db/book-schema.ts": "b8acbf81ee9d7aa126e8a6b4b26a792d1665d0d7b405efd016216de1ec5b0ee4",
-        "src/server/book-router.ts": "91481da448d0899382c9a5cb2e7bcead9b0816f26acd4d9320751113be701dae",
+        "src/server/book-router.ts": "8b1bd30c775c33e90248f317bce92054fcfeefb1c52735a04d340426a97639ff",
         "src/db/schema.ts": "72511acd6fb721b8b0dfb4b8317f7f9d06ceb530162458fc9e1f69e25133aadd",
         "src/db/messages.ts": "c603356b6ff05cf906da548ed9acbc35301b9ee8d35e63e80df9b12805655143",
         "src/server/app.ts": "6a3ed34289ab9d1010c066d7222a59b730f238aaac6109c3f08a42d0c8464fec",
@@ -107,7 +108,8 @@
         "src/db/client.ts": "611eb9042941173612d8dbf9279035293e4eee10f6786ce4156002a78f6c9207",
         "src/db/columns.ts": "dbff423cae3cd9d310b5d0a46f17bac02816f6ac8ab24710cacc2f0218ed20f3",
         "src/server/http.ts": "d72a59540eb6855283efa9cd39beedb84134d9e92dbb1b3f840525ebb70c0126",
-        "src/server/list.ts": "4608dece711eaf8a4a8f00da9f8f27461ecb382b72dfd5f5a1efaaf8ff82e46e",
+        "src/server/list-parse.ts": "09c9236cb9e6bf7be9e9cef3c2d1bd2bf38444850e769fac4c071afc5161db2c",
+        "src/server/list.ts": "c83f17ff200d65d56108ad48aa8a1c4bf41eac8d21e5cde1a262cac4f1d38c56",
         "src/server/main.ts": "7a3b502b25b533608eaaf4ce4f6a2943eacf98e438f55eeb59d61f88b10e565f"
       },
       "web": {
@@ -185,7 +187,7 @@
         "drizzle.config.ts": "2b5b086bfcf4a914c32efc4bd4126095b90f210e2654d1f97eaefee777571412",
         "src/shared/contact.ts": "e4c11919f61d283a934715abcc0793ccbe24ee6b8e0d8577c8efd9b2149eba36",
         "src/db/contact-schema.ts": "4c662ebee5146d946612753c2285946fe0c14ceacb81d26426c7d3dca2ccc29d",
-        "src/server/contact-router.ts": "7880908d84f8946de8c0477d8b2706edcb98e657e4b7c341c74cbbaf0622872b",
+        "src/server/contact-router.ts": "bbc3a19e04056814c33c3ea387b06f45d4559758a8f80e2bd43c49c641c45515",
         "src/db/schema.ts": "96a3f841b8765b6078b7feca2069beb2a5968bd1e3e8ac135a979ffc6586dfc4",
         "src/db/messages.ts": "922857741b95934f4b60273cfafb986c81ecde2ab5f4eb83a1d750e82a62b6eb",
         "src/server/app.ts": "ba7d55d4002dd885494e95e989ef7c534d5efff4c53d04d9e5166729455bac74",
@@ -193,7 +195,8 @@
         "src/db/client.ts": "611eb9042941173612d8dbf9279035293e4eee10f6786ce4156002a78f6c9207",
         "src/db/columns.ts": "dbff423cae3cd9d310b5d0a46f17bac02816f6ac8ab24710cacc2f0218ed20f3",
         "src/server/http.ts": "d72a59540eb6855283efa9cd39beedb84134d9e92dbb1b3f840525ebb70c0126",
-        "src/server/list.ts": "4608dece711eaf8a4a8f00da9f8f27461ecb382b72dfd5f5a1efaaf8ff82e46e",
+        "src/server/list-parse.ts": "09c9236cb9e6bf7be9e9cef3c2d1bd2bf38444850e769fac4c071afc5161db2c",
+        "src/server/list.ts": "c83f17ff200d65d56108ad48aa8a1c4bf41eac8d21e5cde1a262cac4f1d38c56",
         "src/server/main.ts": "7a3b502b25b533608eaaf4ce4f6a2943eacf98e438f55eeb59d61f88b10e565f"
       },
       "web": {
@@ -271,7 +274,7 @@
         "drizzle.config.ts": "2b5b086bfcf4a914c32efc4bd4126095b90f210e2654d1f97eaefee777571412",
         "src/shared/item.ts": "0410937bae16839f30027edfa8e976c6c38ba978f4147904dc2f13d2d7c1b3d8",
         "src/db/item-schema.ts": "cffee84784d585ebc7416398f35aa83f3df00a9300971805be3f1dd3f9bff2bd",
-        "src/server/item-router.ts": "991bddfa4ebeddbfa73cf81024862ed3e18e8bf26249f9d5f7eb5bc116d7226a",
+        "src/server/item-router.ts": "975b1939f8daac77af994942a359f3a517464ad15c21b7354c5637577e967510",
         "src/db/schema.ts": "7cfcc0039e44d5fe69f92a7c56a00dd3758d822e0b47241f437b76a00c81b5ad",
         "src/db/messages.ts": "54372193d2a126f2616f161f30cc798684157b5844940e65319e40ad136175fb",
         "src/server/app.ts": "2f901a173ecb51f6a7f5e90c0efcf256389f10dde6d03f6d73ffae1f87de4841",
@@ -279,7 +282,8 @@
         "src/db/client.ts": "611eb9042941173612d8dbf9279035293e4eee10f6786ce4156002a78f6c9207",
         "src/db/columns.ts": "dbff423cae3cd9d310b5d0a46f17bac02816f6ac8ab24710cacc2f0218ed20f3",
         "src/server/http.ts": "d72a59540eb6855283efa9cd39beedb84134d9e92dbb1b3f840525ebb70c0126",
-        "src/server/list.ts": "4608dece711eaf8a4a8f00da9f8f27461ecb382b72dfd5f5a1efaaf8ff82e46e",
+        "src/server/list-parse.ts": "09c9236cb9e6bf7be9e9cef3c2d1bd2bf38444850e769fac4c071afc5161db2c",
+        "src/server/list.ts": "c83f17ff200d65d56108ad48aa8a1c4bf41eac8d21e5cde1a262cac4f1d38c56",
         "src/server/main.ts": "7a3b502b25b533608eaaf4ce4f6a2943eacf98e438f55eeb59d61f88b10e565f"
       },
       "web": {
@@ -357,7 +361,7 @@
         "drizzle.config.ts": "2b5b086bfcf4a914c32efc4bd4126095b90f210e2654d1f97eaefee777571412",
         "src/shared/todo.ts": "340fafbaaa195e94b7897548fd69871f9e651a9612481059d905cf8ed4048e19",
         "src/db/todo-schema.ts": "dd71bf1befb2033b94e269fc4d4f103c06a12595ba23dd20ddd7e5bde251f326",
-        "src/server/todo-router.ts": "53c5475e591809a8cbb92eff8dbbe668dfb57f2d9f059630b1ed0fc85acf8e10",
+        "src/server/todo-router.ts": "0ed7d4ce9fe5baba5c6a7a0b9268e3c530bc7faf8c4aaeb16e97248d637e7396",
         "src/db/schema.ts": "de32570a17921efc3e5576ba24e9e9b493ae3630f53bf0a3c9cda75655a40afc",
         "src/db/messages.ts": "922857741b95934f4b60273cfafb986c81ecde2ab5f4eb83a1d750e82a62b6eb",
         "src/server/app.ts": "1c7eb0f580471a924dcb94adbbd386e8925e1f1e11ea3e87609fa201da94a22b",
@@ -365,7 +369,8 @@
         "src/db/client.ts": "611eb9042941173612d8dbf9279035293e4eee10f6786ce4156002a78f6c9207",
         "src/db/columns.ts": "dbff423cae3cd9d310b5d0a46f17bac02816f6ac8ab24710cacc2f0218ed20f3",
         "src/server/http.ts": "d72a59540eb6855283efa9cd39beedb84134d9e92dbb1b3f840525ebb70c0126",
-        "src/server/list.ts": "4608dece711eaf8a4a8f00da9f8f27461ecb382b72dfd5f5a1efaaf8ff82e46e",
+        "src/server/list-parse.ts": "09c9236cb9e6bf7be9e9cef3c2d1bd2bf38444850e769fac4c071afc5161db2c",
+        "src/server/list.ts": "c83f17ff200d65d56108ad48aa8a1c4bf41eac8d21e5cde1a262cac4f1d38c56",
         "src/server/main.ts": "7a3b502b25b533608eaaf4ce4f6a2943eacf98e438f55eeb59d61f88b10e565f"
       },
       "web": {

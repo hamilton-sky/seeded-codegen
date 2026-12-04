@@ -22,6 +22,11 @@ function checkNames(model: ApiModel): void {
     consts.set(c, r.name);
     for (const f of [...r.allFields, ...r.serverFields])
       if (f.name === "id" || f.name === "createdAt") throw new Error(`${r.name}.${f.name} is generated; rename the field or ref that uses it.`);
+    for (const j of r.joins) {
+      const clash = consts.get(j.table);
+      if (clash || TAKEN.has(j.table)) throw new Error(`${r.name}.${j.field}: the join table "${j.table}" would take the name of ${clash ?? "a name the generated schema uses"}; rename a resource's path.`);
+      consts.set(j.table, `${r.name}.${j.field}`);
+    }
   }
 }
 
@@ -60,17 +65,21 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
   for (const rule of compareRules(r))
     checks.push(`check(${JSON.stringify(compareCheckName(sqlName, rule))}, sql\`\${t.${rule.left.name}} ${SQL_OP[rule.op]} \${t.${rule.right.name}}\`)`);
   const fromCore = (f: ModelField): boolean => (kindOf(f).drizzleColumn?.from ?? "pg-core") === "pg-core";
-  const types = [...new Set(columns.filter(fromCore).map((f) => kindOf(f).types.drizzle)), ...(columns.some((f) => kindOf(f).id === "tags") ? ["index"] : [])].sort();
+  const joins = r.joins.map((j) => ({ j, target: model.resources.find((x) => x.name === j.target)! }));
+  const usesIndex = columns.some((f) => kindOf(f).id === "tags") || joins.length > 0;
+  const types = [...new Set([...columns.filter(fromCore).map((f) => kindOf(f).types.drizzle), ...(joins.length ? ["text"] : []), ...(usesIndex ? ["index"] : [])])].sort();
   const ownTypes = [...new Set(columns.filter((f) => !fromCore(f)).map((f) => kindOf(f).types.drizzle))].sort();
   const needsSql = checks.length > 0 || columns.some((f) => f.formula || (f.default !== undefined && kindOf(f).drizzleColumn?.default));
   const parents = [...new Set(r.allFields.filter((f) => f.isRef).map((f) => f.isRef!.resource))].map((name) => model.resources.find((p) => p.name === name)!);
 
   const out: string[] = [HEADER];
-  out.push(`import { ${["pgTable", ...types, ...(checks.some((c) => c.startsWith("check(")) ? ["check"] : [])].join(", ")} } from "drizzle-orm/pg-core";`);
+  out.push(`import { ${["pgTable", ...types.filter((t) => t !== "index"), ...(usesIndex ? ["index"] : []), ...(checks.some((c) => c.startsWith("check(")) ? ["check"] : []), ...(joins.length ? ["primaryKey"] : [])].join(", ")} } from "drizzle-orm/pg-core";`);
   if (needsSql) out.push(`import { sql } from "drizzle-orm";`);
   if (ownTypes.length) out.push(`import { ${ownTypes.join(", ")} } from "./column-types.ts";`);
   out.push(`import { id, createdAt } from "./columns.ts";`);
   for (const p of parents) out.push(`import { ${tableConst(p.path)} } from "./${kebab(p.name)}-schema.ts";`);
+  // The linked resources' tables: a cycle (two resources linking each other) is fine, the references are lazy.
+  for (const { target } of joins) if (!parents.includes(target) && target !== r) out.push(`import { ${tableConst(target.path)} } from "./${kebab(target.name)}-schema.ts";`);
   out.push(
     ``,
     `export const ${table} = pgTable(`,
@@ -83,6 +92,20 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
   );
   if (checks.length) out.push(`  (t) => [`, ...checks.map((c) => `    ${c},`), `  ],`);
   out.push(`);`, ``, `export type ${r.name} = typeof ${table}.$inferSelect;`);
+  // A many-to-many link: a join table holding one row per pair, deleted with either side.
+  for (const { j, target } of joins)
+    out.push(
+      ``,
+      `/** The ${j.label} of a ${r.name}: one row per ${r.name} and ${target.name} linked. */`,
+      `export const ${j.table} = pgTable(`,
+      `  ${JSON.stringify(j.table)},`,
+      `  {`,
+      `    ${j.ownProp}: text(${JSON.stringify(j.ownColumn)}).notNull().references(() => ${table}.id, { onDelete: "cascade" }),`,
+      `    ${j.otherProp}: text(${JSON.stringify(j.otherColumn)}).notNull().references(() => ${tableConst(target.path)}.id, { onDelete: "cascade" }),`,
+      `  },`,
+      `  (t) => [primaryKey({ columns: [t.${j.ownProp}, t.${j.otherProp}] }), index(${JSON.stringify(`${j.table}_${j.otherColumn}_index`)}).on(t.${j.otherProp})],`,
+      `);`,
+    );
   return `${out.join("\n")}\n`;
 }
 

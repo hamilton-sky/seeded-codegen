@@ -4,6 +4,7 @@
 // check, <name>_check_<check name>.json, written as the spec gives it). The parts that are the
 // same for every app are real Python files in src/web/stepper-site/, with the app's name filled in; the per-resource
 // POM modules and the smoke workflow are generated here.
+import { filterName } from "../http/filters";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
@@ -215,7 +216,7 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
     `    detail_page=${has(r, "get") ? `${r.name}DetailPage` : "None"},`,
     `    edit=${hasEdit(r) ? "True" : "False"},`,
     `    delete=${hasDelete(r) ? "True" : "False"},`,
-    `    filters=(${r.filters.map((f) => `${py(f)}, `).join("")}),`,
+    `    filters=(${[...new Set(r.filters.map(filterName))].map((f) => `${py(f)}, `).join("")}),`,
     `    paginated=${r.paginate ? "True" : "False"},`,
     `    counters=${has(r, "get") ? `${r.name}DetailPage.COUNTERS` : "()"},`,
     ...(actions.length ? [`    actions=${r.name}DetailPage.ACTIONS,`] : []),

@@ -2,6 +2,7 @@
 // linked, server-set columns are split out) and parents ordered before children. The v1 and v2 generators aside,
 // every renderer imports it from here.
 import { type Formula, parseFormula } from "../http/business";
+import { type Join, joinOf, type ListFilter, listFilters, searchFieldsOf, sortableOf } from "./lists";
 import type { Aggregate, ApiSpec, Auth, Field, Guard, Job, Ref, Resource, Transition, Webhook } from "../http/spec";
 
 /**
@@ -33,6 +34,14 @@ export type ModelResource = Resource & {
   titleFields: string[];
   /** Whether `titleFields` came from the spec (false: the generator guessed, which the lint warns about). */
   titleDeclared: boolean;
+  /** Every list filter with its match and the query parameters it reads (`filters` holds the spec's entries as written). */
+  filterSpecs: ListFilter[];
+  /** The fields `?q=` searches: the spec's `search.fields`, else the title fields that are text; empty: no search. */
+  searchFields: string[];
+  /** The fields `?sort=` accepts. */
+  sortFields: string[];
+  /** The many-to-many links, each with its join table (the spec's `links`, worked out). */
+  joins: Join[];
 };
 
 /** The names a record is most often called by, in the order they are preferred as its title. */
@@ -55,9 +64,9 @@ export function titleFieldsOf(r: Resource): { fields: string[]; declared: boolea
   const first = named ?? text[0];
   return { fields: first ? [first.name] : [], declared: false };
 }
-/** Whether the resource declares any hook, action or transition effect (and so has a custom file its router imports). */
-export const declaresCustom = (r: ModelResource): boolean =>
-  (r.hooks?.length ?? 0) > 0 || (r.actions?.length ?? 0) > 0 || (r.sm?.transitions.some((t) => t.effect) ?? false);
+// Kept in its own module so a field kind can import it without a cycle through this one (this module imports lists.ts,
+// which reads the kinds).
+export { declaresCustom } from "./declares";
 
 export type ApiModel = { resources: ModelResource[]; auth?: Auth; jobs: Job[]; webhooks: Webhook[] };
 
@@ -112,8 +121,17 @@ export function buildApiModel(spec: ApiSpec): ApiModel {
       }),
       titleFields: titleFieldsOf(r).fields,
       titleDeclared: titleFieldsOf(r).declared,
+      filterSpecs: [],
+      searchFields: [],
+      sortFields: sortableOf(r),
+      joins: (r.links ?? []).map((l) => joinOf(r, byName.get(l.resource)!, l.field, l.label)),
     };
   });
+  for (const r of resources) {
+    const columns = [...r.allFields, ...r.serverFields];
+    r.filterSpecs = listFilters(r, [...columns, ...r.refs.map((x) => ({ name: x.field, type: "string" as const })), ...r.joins.map((j) => ({ name: j.field, type: "string" as const }))]);
+    r.searchFields = r.operations.includes("list") ? searchFieldsOf(r, r.titleFields) : [];
+  }
   for (const r of resources)
     for (const ref of r.refs) resources.find((p) => p.name === ref.resource)!.children.push({ child: r.name, ref });
   return { resources, auth: spec.auth, jobs: spec.jobs ?? [], webhooks: spec.webhooks ?? [] };

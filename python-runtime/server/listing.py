@@ -4,23 +4,34 @@ Query-string helpers for list routes: paging and exact-match filters. Copied as 
 caller's URL.
 """
 
+import datetime
 import math
 import re
 from decimal import Decimal
 from typing import Any, Literal
 
-from sqlalchemy import ColumnElement, and_, false
+from sqlalchemy import ColumnElement, Table, and_, false, func, literal, or_, select
 from starlette.datastructures import QueryParams
 
 from server.http import MAX_SAFE_INTEGER, HttpError
 
 FilterType = Literal["string", "number", "integer", "boolean"]
+#: How a range filter's bounds are read (the kind of the field says, src/model/kind-support.ts RangeType).
+RangeKind = Literal["number", "integer", "date", "datetime"]
+
+#: The most words ``?q=`` reads; the rest are ignored.
+MAX_SEARCH_WORDS = 8
+#: The most ids a link field takes in one request.
+MAX_LINK_IDS = 200
 
 INT_MIN = -2147483648
 INT_MAX = 2147483647
 
 _DIGITS = re.compile(r"[0-9]+")
 _NUMBER = re.compile(r"-?[0-9]+(\.[0-9]+)?(e[+-][0-9]+)?")
+_BOUND = re.compile(r"-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?")
+_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_DATETIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})?")
 
 
 def page_params(query: QueryParams, default_limit: int, max_limit: int) -> tuple[int, int]:
@@ -106,3 +117,161 @@ def filter_where(query: QueryParams, filters: dict[str, tuple[ColumnElement[Any]
             return false()
         conditions.append(column == value)
     return and_(*conditions) if conditions else None
+
+
+def _is_date(text: str) -> bool:
+    """A calendar date written YYYY-MM-DD (2031-02-30 is not one)."""
+    if _DATE.fullmatch(text) is None:
+        return False
+    try:
+        datetime.date.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
+
+
+def parse_bound(query: QueryParams, param: str, kind: RangeKind) -> str | int | float | None:
+    """
+    The bound ``?<param>=<text>`` names: None when the parameter is absent or empty, else a number (for number and
+    integer) or the text itself (date and datetime, which compare as text), as the field's type reads it; any other
+    value is a 400 that names the parameter, as is a repeated key.
+    """
+    values = query.getlist(param)
+    if not values or values[0] == "":
+        return None
+    if len(values) > 1:
+        raise HttpError(400, f"{param} must be given once", param)
+    raw = values[0]
+    if kind in ("number", "integer"):
+        if _BOUND.fullmatch(raw) is None or len(raw) > 400:
+            raise HttpError(400, f"{param} must be a number", param)
+        value = float(raw)
+        if not math.isfinite(value):
+            raise HttpError(400, f"{param} must be a number", param)
+        if kind == "integer":
+            if not value.is_integer() or value < INT_MIN or value > INT_MAX:
+                raise HttpError(400, f"{param} must be a whole number", param)
+            return int(value)
+        return value
+    if kind == "date":
+        if not _is_date(raw):
+            raise HttpError(400, f"{param} must be a date written YYYY-MM-DD", param)
+        return raw
+    if _DATETIME.fullmatch(raw) is None or not _is_date(raw[:10]):
+        raise HttpError(400, f"{param} must be a date and time written like 2031-01-31T09:30:00Z", param)
+    return raw
+
+
+def like_pattern(word: str) -> str:
+    """``%word%`` for LIKE, with ``\\``, ``%`` and ``_`` escaped, so a word is always a plain substring."""
+    return "%" + re.sub(r"([\\%_])", r"\\\1", word) + "%"
+
+
+def range_where(query: QueryParams, ranges: dict[str, tuple[ColumnElement[Any], RangeKind]]) -> ColumnElement[bool] | None:
+    """
+    The WHERE condition of a list's range filters: for each ``<field>Min=`` present, the column is at least it, and for
+    each ``<field>Max=`` at most it (both inclusive). A bound that is not a value of the field's type is a 400.
+    """
+    conditions: list[ColumnElement[bool]] = []
+    for name, (column, kind) in ranges.items():
+        low = parse_bound(query, f"{name}Min", kind)
+        high = parse_bound(query, f"{name}Max", kind)
+        if low is not None:
+            conditions.append(column >= low)
+        if high is not None:
+            conditions.append(column <= high)
+    return and_(*conditions) if conditions else None
+
+
+def any_where(query: QueryParams, filters: dict[str, tuple[ColumnElement[Any], FilterType]]) -> ColumnElement[bool] | None:
+    """
+    The WHERE condition of a list's any-of filters: ``?<field>=a&<field>=b`` matches a row whose value is one of them. A
+    value that does not parse as the field's type is left out; when none is left, no row matches.
+    """
+    conditions: list[ColumnElement[bool]] = []
+    for name, (column, kind) in filters.items():
+        given = query.getlist(name)
+        if not given:
+            continue
+        values = [v for v in (parse_filter(g, kind) for g in given) if v is not None]
+        conditions.append(column.in_(values) if values else false())
+    return and_(*conditions) if conditions else None
+
+
+def contains_where(query: QueryParams, filters: dict[str, ColumnElement[Any]]) -> ColumnElement[bool] | None:
+    """The WHERE condition of a list's contains filters: ``?<field>Contains=text`` is a case-insensitive substring."""
+    conditions: list[ColumnElement[bool]] = []
+    for name, column in filters.items():
+        given = query.getlist(f"{name}Contains")
+        if not given or given[0] == "":
+            continue
+        conditions.append(false() if "\0" in given[0] else column.ilike(like_pattern(given[0]), escape="\\"))
+    return and_(*conditions) if conditions else None
+
+
+def search_where(query: QueryParams, columns: list[ColumnElement[Any]]) -> ColumnElement[bool] | None:
+    """
+    The WHERE condition of ``?q=``: every word is a case-insensitive substring of at least one of ``columns`` (LIKE ...
+    ESCAPE, with %, _ and \\ in the word escaped; SQLite folds the case of ASCII letters only). No ``q``, or a blank
+    one, adds nothing.
+    """
+    given = query.getlist("q")
+    if not given or not columns:
+        return None
+    if "\0" in given[0]:
+        return false()
+    words = given[0].split()[:MAX_SEARCH_WORDS]
+    if not words:
+        return None
+    return and_(*(or_(*(c.ilike(like_pattern(w), escape="\\") for c in columns)) for w in words))
+
+
+def sort_order(query: QueryParams, sortable: dict[str, tuple[ColumnElement[Any], bool]]) -> list[ColumnElement[Any]]:
+    """
+    The order ``?sort=<field>`` or ``?sort=-<field>`` asks for, as ORDER BY terms to put before the default ones (empty
+    when none is asked for): nulls last either way; text sorts case-insensitively. A field not in ``sortable`` is a 400.
+    """
+    given = query.getlist("sort")
+    if not given or given[0] == "":
+        return []
+    text = given[0]
+    desc = text.startswith("-")
+    field = text[1:] if desc else text
+    if field not in sortable:
+        raise HttpError(400, f"sort must be one of {', '.join(sortable)}, with a - in front for the other way round", "sort")
+    column, is_text = sortable[field]
+    key = func.lower(column) if is_text else column
+    return [key.desc().nulls_last() if desc else key.asc().nulls_last()]
+
+
+def link_where(
+    query: QueryParams, links: dict[str, tuple[Table, ColumnElement[Any], ColumnElement[Any], ColumnElement[Any]]]
+) -> ColumnElement[bool] | None:
+    """
+    The WHERE condition of a list's link filters: ``?tagIds=<id>`` (repeat it for any of several) keeps the rows linked
+    to that row, by an EXISTS over the join table (its table, its own column, its other column, the listed table's id).
+    """
+    conditions: list[ColumnElement[bool]] = []
+    for name, (table, own, other, row_id) in links.items():
+        given = query.getlist(name)
+        if not given:
+            continue
+        if any("\0" in g for g in given):
+            return false()
+        conditions.append(select(literal(1)).select_from(table).where(own == row_id, other.in_(given)).exists())
+    return and_(*conditions) if conditions else None
+
+
+def link_ids(body: dict[str, Any], field: str) -> list[str] | None:
+    """
+    The ids a link field of a body holds, deduplicated in order: None when the field is left out, else a list of strings
+    (at most MAX_LINK_IDS). Anything else is a 400 naming the field.
+    """
+    if field not in body:
+        return None
+    value = body[field]
+    if not isinstance(value, list) or any(not isinstance(v, str) for v in value):
+        raise HttpError(400, f"{field} must be an array of ids", field)
+    if len(value) > MAX_LINK_IDS:
+        raise HttpError(400, f"{field} can hold at most {MAX_LINK_IDS} ids", field)
+    return list(dict.fromkeys(value))

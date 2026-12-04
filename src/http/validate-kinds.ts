@@ -2,6 +2,7 @@
 // `money`, `url`, `phone`, `percent` and `tags`, and where a resource may use them (filters, sort, compare, unique). One of
 // HOUSE_VALIDATORS (src/http/spec.ts). Tolerates any shape (a message, never a crash); messages are written for the model
 // to read and fix.
+import { filterName } from "./filters";
 import { CURRENCIES, isPhone, MONEY_MAX_MINOR, minorOf, scaleOf, TAGS_DEFAULT_MAX, URL_PATTERN } from "../model/formats";
 import type { ApiSpec, Field, Resource } from "./spec";
 
@@ -117,7 +118,7 @@ export function kindErrors(spec: ApiSpec): string[] {
     const fields = Array.isArray(r.fields) ? r.fields : [];
     for (const f of fields) if (isObject(f)) errors.push(...fieldErrors(r, f));
     const byName = new Map(fields.map((f) => [f.name, f]));
-    for (const name of Array.isArray(r.filters) ? r.filters : []) {
+    for (const name of (Array.isArray(r.filters) ? r.filters : []).map(filterName)) {
       const why = NOT_FILTERABLE[(byName.get(name)?.type as string) ?? ""];
       if (why) errors.push(`${r.name}: filter "${name}" is ${byName.get(name)!.type}; ${why}. Leave it out of filters.`);
     }

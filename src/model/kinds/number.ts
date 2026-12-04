@@ -95,6 +95,7 @@ export function numberRejections(f: ModelField): Rejection[] {
 
 export const numberKind: FieldKind = {
   id: "number",
+  range: "number",
   zod: numberZod,
   types: { drizzle: "doublePrecision", sqlalchemy: "Float", python: "float" },
   limits: numberLimits,

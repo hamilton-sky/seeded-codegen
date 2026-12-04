@@ -2,6 +2,7 @@
 // between resources: its fields, labels, operations, filters, pagination, counters and nested lists, and its typed
 // API calls, and the resource's UI store (a small Zustand store, so the spec never names one). Everything the pages
 // do with that lives in the hand-written runtime (web-runtime/web/).
+import { filterName } from "../http/filters";
 import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
 import { uiControl } from "../model/field-kinds";
 import { LONG_TEXT_NAMES } from "../model/kinds/string";
@@ -147,7 +148,7 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     `  edit: ${edit ? q(edit) : "null"},`,
     `  delete: ${r.operations.includes("delete")},`,
     ...(r.csv ? [`  csv: { export: ${r.csv.export === true}, import: ${r.csv.import === true} },`] : []),
-    `  filters: ${list(r.filters.map(q))},`,
+    `  filters: ${list([...new Set(r.filters.map(filterName))].map(q))},`,
     `  paginate: ${paginate},`,
     `  counters: ${list(counters)},`,
     ...(actions.length ? [`  actions: ${list(actions)},`] : []),

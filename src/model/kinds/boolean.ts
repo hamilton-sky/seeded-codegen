@@ -1,5 +1,5 @@
 // The boolean kind: true or false.
-import { declaresCustom } from "../api-model";
+import { declaresCustom } from "../declares";
 import { type FieldKind, msg, typedZod } from "../kind-support";
 
 export const booleanKind: FieldKind = {

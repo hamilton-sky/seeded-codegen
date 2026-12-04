@@ -229,7 +229,7 @@ export function rulesImports(model: ApiModel): string[] {
 }
 
 /** Tables the rule tests write besides the resources' (truncated before each test). */
-export const extraTables = (model: ApiModel): string[] => (model.webhooks.length ? ["codegen_webhook_outbox"] : []);
+export const extraTables = (model: ApiModel): string[] => [...model.resources.flatMap((r) => r.joins.map((j) => j.table)), ...(model.webhooks.length ? ["codegen_webhook_outbox"] : [])];
 
 /** The tests of one resource's rules. */
 export function rulesTests(r: ModelResource, model: ApiModel): string[] {

@@ -7,7 +7,7 @@ import type { ApiModel, ModelResource, ModelField } from "../../model/api-model"
 import { compareCheckName, compareRules, SQL_OP } from "../../model/compare";
 import { kindOf, msg } from "../../model/field-kinds";
 import { formulaSql, formulaType, literal, type Formula, type SqlNumberType } from "../../http/business";
-import { columnName, moduleName, pyNum, pyStr, tableSqlName, tableVar } from "./names";
+import { columnName, moduleName, pyNum, pyStr, safe, tableSqlName, tableVar } from "./names";
 import { HEADER } from "./render-pydantic";
 
 /** Fails, naming the resource, when a field would take one of the two generated columns. */
@@ -138,6 +138,22 @@ export function renderSqlAlchemy(r: ModelResource, model: ApiModel): string {
     ...checks.map((c) => `    ${c},`),
     `)`,
   ];
+  // A many-to-many link: a join table holding one row per pair, deleted with either side, as the TypeScript app's.
+  for (const j of r.joins) {
+    const target = model.resources.find((x) => x.name === j.target)!;
+    out.push(
+      ``,
+      `# The ${j.label} of a ${r.name}: one row per ${r.name} and ${target.name} linked.`,
+      `${safe(j.table)} = _sa.Table(`,
+      `    ${pyStr(j.table)},`,
+      `    _metadata,`,
+      `    _sa.Column(${pyStr(j.ownColumn)}, _sa.Text(), _sa.ForeignKey(${pyStr(`${sqlName}.id`)}, ondelete="CASCADE"), nullable=False),`,
+      `    _sa.Column(${pyStr(j.otherColumn)}, _sa.Text(), _sa.ForeignKey(${pyStr(`${tableSqlName(target.path)}.id`)}, ondelete="CASCADE"), nullable=False),`,
+      `    _sa.PrimaryKeyConstraint(${pyStr(j.ownColumn)}, ${pyStr(j.otherColumn)}),`,
+      `    _sa.Index(${pyStr(`${j.table}_${j.otherColumn}_index`)}, ${pyStr(j.otherColumn)}),`,
+      `)`,
+    );
+  }
   return `${out.join("\n")}\n`;
 }
 

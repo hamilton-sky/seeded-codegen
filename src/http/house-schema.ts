@@ -9,6 +9,7 @@ import { CURRENCIES } from "../model/formats";
 import { PHASE2_TYPES } from "./validate-kinds";
 import { DETAIL_IDS, HOME_IDS, KIT_IDS, LAYOUT_IDS, MOTION_LEVELS, THEME_IDS, VIEW_IDS } from "./ui-options";
 import { CHECK_NAME, MAX_CHECK_STEPS, STEP_KEYS } from "./validate-checks";
+import { FILTER_MATCHES } from "./filters";
 import { ACTION_NAME } from "./validate-hooks";
 import { MAX_LENGTH_LIMIT } from "./validate-limits";
 import { FILES_SCHEMA } from "./validate-files";
@@ -61,6 +62,28 @@ export function houseSpecJsonSchema(apiSchema: object, hookNames: readonly strin
     type: "object",
     additionalProperties: false,
     properties: { view: { enum: [...VIEW_IDS] }, detail: { enum: [...DETAIL_IDS] }, childTabs: { type: "boolean" } },
+  };
+  // Lists: a filter is a name (exact) or { field, match }; ?sort=, ?q= and many-to-many links.
+  resource.filters = {
+    type: "array",
+    items: {
+      oneOf: [
+        { type: "string" },
+        { type: "object", additionalProperties: false, required: ["field"], properties: { field: { type: "string" }, match: { enum: [...FILTER_MATCHES] } } },
+      ],
+    },
+  };
+  resource.sortable = { type: "array", minItems: 1, maxItems: 10, items: { type: "string" } };
+  resource.search = { type: "object", additionalProperties: false, required: ["fields"], properties: { fields: { type: "array", minItems: 1, maxItems: 6, items: { type: "string" } } } };
+  resource.links = {
+    type: "array",
+    maxItems: 5,
+    items: {
+      type: "object",
+      additionalProperties: false,
+      required: ["resource", "field"],
+      properties: { resource: { type: "string" }, field: { type: "string", pattern: "^[a-z][A-Za-z0-9]*$" }, label: { type: "string", minLength: 1, maxLength: 60 } },
+    },
   };
   resource.hooks = { type: "array", items: { enum: [...hookNames] } };
   resource.hookSets = { type: "array", maxItems: 50, items: { type: "string" } };

@@ -1,6 +1,7 @@
 // The house stack's attachments and CSV: `accept` and `maxBytes` on a `file` or `image` field, and `csv` on a resource.
 // One of HOUSE_VALIDATORS (src/http/spec.ts). Tolerates any shape (a message, never a crash); messages are written for the
 // model to read and fix.
+import { filterName } from "./filters";
 import { ruleErrors } from "./business";
 import type { ApiSpec, Field, Resource } from "./spec";
 import { MAX_BYTES_LIMIT } from "../model/files";
@@ -95,7 +96,7 @@ export function fileErrors(spec: ApiSpec): string[] {
       if (isFile(f)) holdsFiles = true;
     }
     const files = new Set(fields.filter((f) => isObject(f) && isFile(f)).map((f) => f.name));
-    for (const name of Array.isArray(r.filters) ? r.filters : []) if (files.has(name)) errors.push(`${r.name}: filter "${name}" is a ${fields.find((f) => f.name === name)!.type} field; a file is not found by its id.`);
+    for (const name of (Array.isArray(r.filters) ? r.filters : []).map(filterName)) if (files.has(name)) errors.push(`${r.name}: filter "${name}" is a ${fields.find((f) => f.name === name)!.type} field; a file is not found by its id.`);
     if (isObject(r.sort) && files.has(r.sort.field)) errors.push(`${r.name}: a list cannot be sorted by the ${r.sort.field} file field.`);
     for (const c of Array.isArray((r as { compare?: unknown }).compare) ? ((r as { compare: { left?: unknown; right?: unknown }[] }).compare) : [])
       if (isObject(c) && (files.has(c.left as string) || files.has(c.right as string))) errors.push(`${r.name}: a compare rule cannot use a file field.`);

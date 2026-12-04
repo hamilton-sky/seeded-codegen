@@ -72,3 +72,14 @@ export function importNames(names: Iterable<string>): string {
   const key = (n: string): string => `${rank(n)}${n.toLowerCase()}`;
   return [...new Set(names)].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0)).join(", ");
 }
+
+/**
+ * `from <module> import <names>` as the lines ruff's formatter keeps: one line, or, past 120 characters, the names in
+ * parentheses one to a line with a trailing comma.
+ */
+export function fromImport(module: string, names: Iterable<string>): string[] {
+  const list = importNames(names);
+  const line = `from ${module} import ${list}`;
+  if (line.length <= 120) return [line];
+  return [`from ${module} import (`, ...list.split(", ").map((n) => `    ${n},`), `)`];
+}

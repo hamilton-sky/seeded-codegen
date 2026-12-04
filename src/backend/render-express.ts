@@ -2,7 +2,7 @@
 // src/server/app.ts: createApp(db) with JSON bodies, every router, and the runtime's 404 and error handlers.
 import type { ApiModel, ModelResource } from "../model/api-model";
 import { compareRules } from "../model/compare";
-import { filterType, msg } from "../model/field-kinds";
+import { msg } from "../model/field-kinds";
 import { appAccept, appMaxBytes, csvColumnsOf, fileChecks, uploadRule, usesFiles } from "../model/files";
 import { singular } from "../model/messages";
 import { exportName } from "../http/business";
@@ -12,6 +12,7 @@ import { INT_MAX, INT_MIN } from "../shared/constants";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
 import { kebab, tableConst } from "./names";
 import { declaresCustom } from "./render-custom";
+import { decorates, joinTable, linkHelpers, listQuery, setLinkName, tableOfResource } from "./render-lists";
 import { actionRule, columnOf, emits, needsUser, ruleFor, strings, tableOf, usesTx, whereCode, whereWords, whileParentRefs, type WriteOp } from "./render-rules";
 
 const q = (s: string): string => JSON.stringify(s);
@@ -51,11 +52,14 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const custom = declaresCustom(r);
   // The business rules (spec.ts: stateMachine, whileParent, permissions, owner, aggregates, webhooks): a resource
   // without them renders exactly as before too.
-  const txRuntime = usesTx(model, r);
+  const txRuntime = usesTx(model, r) || r.joins.length > 0;
   const sm = r.sm;
   const owner = r.owner;
   const user = needsUser(r);
   const aggs = r.aggs;
+  const joins = r.joins;
+  // Aggregates and link ids are added to every row the routes answer (present, below).
+  const decorated = decorates(r);
   const hook = (h: HookName): boolean => r.hooks?.includes(h) ?? false;
   // A hook is called through a local bound to its full § Interfaces type: a hand-written hook with fewer parameters
   // is assignable to that type (so it is still checked), but a direct call with every argument would not compile.
@@ -68,6 +72,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     ops.has("update") ||
     r.counters.length > 0 ||
     nested.length > 0 ||
+    joins.length > 0 ||
     hook("beforeDelete") ||
     actions.length > 0 ||
     transitions.length > 0 ||
@@ -131,8 +136,8 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     return [`await enqueue(${d}, ${q(`${T}.${event}`)}, ${q(T)}, ${row});`];
   };
   /** The row as answered: with its aggregates when it has any. */
-  const show = (row: string): string => (aggs.length ? `await present(db, ${row})` : row);
-  const showAll = (rows: string): string => (aggs.length ? `await presentAll(db, ${rows})` : rows);
+  const show = (row: string): string => (decorated ? `await present(db, ${row})` : row);
+  const showAll = (rows: string): string => (decorated ? `await presentAll(db, ${rows})` : rows);
 
   const hasId = needsLoad || ops.has("delete");
   if (hasId) {
@@ -155,7 +160,16 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
 
   // ---- create ----
   const createParents = parentChecks("create", (f) => `body.${f}`, "tx");
-  const createTx = hook("beforeCreate") || hook("afterCreate") || createParents.length > 0 || emits(model, r, "created");
+  const createTx = hook("beforeCreate") || hook("afterCreate") || createParents.length > 0 || emits(model, r, "created") || joins.length > 0;
+  /** Each link field's ids from the body (a 400 for a bad array), read right after the body is checked; and their writes after the row is stored. */
+  const readLinks = joins.map((j) => `const ${j.field} = linkIds(req.body, ${q(j.field)});`);
+  const writeLinks = (row: string, d: string, orEmpty = false): string[] =>
+    joins.map((j) => `${orEmpty ? "" : `if (${j.field} !== undefined) `}await ${setLinkName(r, j.field)}(${d}, ${row}, ${orEmpty ? `${j.field} ?? []` : j.field});`);
+  if (joins.length) {
+    list.add("linkIds");
+    drizzle.add("eq").add("inArray");
+    http.add("HttpError");
+  }
   // An owned row needs a user to own it, whatever the create rule says.
   const createRule = ruleFor(r, "create") ?? (owner ? ["user"] : undefined);
   const insertValues = (v: string): string => (owner ? `{ ...${v}, ${owner}: user!.id }` : v);
@@ -164,13 +178,15 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
    * states, beforeCreate, the insert, afterCreate, the event; the lines end by returning the stored row. POST / runs
    * it once, a CSV import once per line.
    */
-  const createCore = (src: string): string[] => [
+  const createCore = (src: string, links = src === "req.body"): string[] => [
     `const body = validate(create${T}Schema, ${src});`,
+    ...(links ? readLinks : []),
     ...createParents,
     ...(hook("beforeCreate")
       ? [bind("beforeCreate", "(input: typeof body, ctx: HookContext) => Promise<typeof body>"), `const input = await beforeCreate(body, ctx);`]
       : []),
     `const [row] = await tx.insert(${table}).values(${insertValues(hook("beforeCreate") ? "input" : "body")}).returning();`,
+    ...(links && joins.length ? (http.add("found"), writeLinks(`found(row, ${q(T)}).id`, "tx")) : []),
     ...(hook("afterCreate")
       ? (drizzle.add("eq"),
         [
@@ -189,18 +205,18 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       ...handler("post", "/", [
         ...userLine,
         ...allow(createRule, null),
-        ...transaction(createCore("req.body"), aggs.length ? `res.status(201).json(${show(`found(result, ${q(T)})`)});` : `res.status(201).json(result);`),
+        ...transaction(createCore("req.body"), decorated ? `res.status(201).json(${show(`found(result, ${q(T)})`)});` : `res.status(201).json(result);`),
       ]),
     );
-    if (aggs.length) http.add("found");
+    if (decorated) http.add("found");
   } else {
-    if (aggs.length) http.add("found");
+    if (decorated) http.add("found");
     body.push(
       ...handler("post", "/", [
         ...userLine,
         ...allow(createRule, null),
         `const [row] = await db.insert(${table}).values(${insertValues(`validate(create${T}Schema, req.body)`)}).returning();`,
-        `res.status(201).json(${aggs.length ? show(`found(row, ${q(T)})`) : "row"});`,
+        `res.status(201).json(${decorated ? show(`found(row, ${q(T)})`) : "row"});`,
       ]),
     );
   }
@@ -211,20 +227,15 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
    * of the condition they leave (empty: every row). The CSV export is the same list, so it reads them the same way;
    * `scoped: false` leaves out the read rule's scope (an export with a rule of its own).
    */
-  const listWhere = (scoped: boolean): { lines: string[]; where: string } => {
+  const listWhere = (scoped: boolean): { lines: string[]; where: string; sorted: boolean } => {
     drizzle.add("asc");
     const lines: string[] = [...userLine];
     const readRule = scoped ? ruleFor(r, "read") : undefined;
-    let where = "";
-    if (r.filters.length) {
-      list.add("filterWhere");
-      const entries = r.filters.map((name) => {
-        const f = columnOf(r, name)!;
-        return `${name}: [${col(name)}, ${q(filterType(f))}]`;
-      });
-      lines.push(`const where = filterWhere(req.query, { ${entries.join(", ")} });`);
-      where = "where";
-    }
+    const query = listQuery(r, model);
+    for (const name of query.drizzle) drizzle.add(name);
+    for (const name of query.list) list.add(name);
+    lines.push(...query.lines);
+    let where = query.where;
     if (readRule) {
       // A user who may read only their own rows lists only those (scope: their id); otherwise every row (null).
       auth.add("readScope");
@@ -235,25 +246,27 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         where = "visible";
       }
     }
-    return { lines, where };
+    return { lines, where, sorted: query.sorted };
   };
   if (ops.has("list")) {
-    const { lines, where } = listWhere(true);
+    const { lines, where, sorted } = listWhere(true);
     const keys = [order(table)];
     if (r.sort) {
       if (r.sort.caseInsensitive) drizzle.add("sql");
       keys.unshift(r.sort.caseInsensitive ? `sql\`lower(\${${col(r.sort.field)}})\`` : `asc(${col(r.sort.field)})`);
     }
+    // `?sort=` goes first: the default order breaks its ties.
+    if (sorted) keys.unshift("...sorted");
     const select = `db.select().from(${table})${where ? `.where(${where})` : ""}.orderBy(${keys.join(", ")})`;
     if (r.paginate) {
       list.add("pageParams");
       lines.push(
         `const { limit, offset } = pageParams(req.query, ${r.paginate.defaultLimit}, ${r.paginate.maxLimit});`,
         `const items = await ${select}.limit(limit).offset(offset);`,
-        `res.json({ ${aggs.length ? `items: ${showAll("items")}` : "items"}, total: await db.$count(${table}${where ? `, ${where}` : ""}) });`,
+        `res.json({ ${decorated ? `items: ${showAll("items")}` : "items"}, total: await db.$count(${table}${where ? `, ${where}` : ""}) });`,
       );
     } else {
-      lines.push(aggs.length ? `res.json(${showAll(`await ${select}`)});` : `res.json(await ${select});`);
+      lines.push(decorated ? `res.json(${showAll(`await ${select}`)});` : `res.json(await ${select});`);
     }
     body.push(...handler("get", "/", lines));
   }
@@ -265,7 +278,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const csvTop: string[] = [];
   if (csv?.export) {
     const exportScoped = csv.exportRule === undefined;
-    const { lines, where } = listWhere(exportScoped);
+    const { lines, where, sorted } = listWhere(exportScoped);
     if (csv.exportRule) {
       // Its own rule: checked first, before the query is read.
       auth.add("allow").add("userOf");
@@ -277,6 +290,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       if (r.sort.caseInsensitive) drizzle.add("sql");
       keys.unshift(r.sort.caseInsensitive ? `sql\`lower(\${${col(r.sort.field)}})\`` : `asc(${col(r.sort.field)})`);
     }
+    if (sorted) keys.unshift("...sorted");
     const columns = csvColumnsOf(r, model);
     csvTop.push(``, `/** The CSV columns of ${T}: the export's header and what each cell is written as. */`, `const CSV_EXPORT = [${columns.map((c) => `[${q(c.name)}, ${q(c.type)}]`).join(", ")}] as const;`);
     lines.push(
@@ -351,7 +365,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const afterUpdate = (stored: string): string[] =>
     hook("afterUpdate") ? [bind("afterUpdate", "(current: typeof row, before: typeof row, ctx: HookContext) => Promise<void>"), `await afterUpdate(${stored}, row, ctx);`] : [];
   const updateHooks = hook("beforeUpdate") || hook("afterUpdate");
-  const updateTx = updateHooks || whileParentRefs(r, "update").length > 0 || whileParentRefs(r, "create").length > 0 || editableState || emits(model, r, "updated");
+  const updateTx = updateHooks || whileParentRefs(r, "update").length > 0 || whileParentRefs(r, "create").length > 0 || editableState || emits(model, r, "updated") || joins.length > 0;
   /** The update rule's checks on the loaded `row`: read (404), then update (401/403). */
   const updatePerms = [...readCheck("row"), ...allow(ruleFor(r, "update"), "row")];
   const updatedEvent = (stored: string): string[] => emit("updated", stored, "tx");
@@ -386,9 +400,12 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
               `const row = await ${load}(req.params.id, tx);`,
               ...rules,
               `const body = validate(replace${T}Schema, req.body);`,
+              ...readLinks,
               ...updateParents("tx"),
               ...moveCheck,
               ...beforeUpdate(`{ op: "replace", input: body }`, "typeof body"),
+              // PUT replaces the whole row: a link field left out is emptied, as an optional field left out is cleared.
+              ...writeLinks("row.id", "tx", true),
               ...(cleared.length ? [] : [`if (Object.keys(body).length === 0) {`, `  return row;`, `}`]),
               `const [replaced] = await tx.update(${table}).set(${cleared.length ? `{ ${cleared.join(", ")}, ...body }` : "body"}).where(${byId("row.id")}).returning();`,
               ...answerUpdate("replaced"),
@@ -437,10 +454,13 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       `const row = await ${load}(req.params.id${updateTx ? ", tx" : ""});`,
       ...updatePerms,
       `const body = validate(update${T}Schema, req.body);`,
+      ...readLinks,
       ...compareLines,
       ...(updateTx ? updateParents("tx") : []),
       ...moveCheck,
       ...beforeUpdate(`{ op: "update", input: body }`, "typeof body"),
+      // PATCH changes only what is sent: a link field sent replaces its whole set.
+      ...writeLinks("row.id", "tx"),
       `if (Object.keys(body).length === 0) {`,
       ...(updateTx ? [`  return row;`] : [`  res.json(${show("row")});`, `  return;`]),
       `}`,
@@ -507,6 +527,28 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     body.push(...handler("get", `/:id/${child.path}`, lines));
   }
 
+  // ---- linked rows: GET /<path>/:id/<other path> ----
+  for (const j of joins) {
+    const target = model.resources.find((x) => x.name === j.target)!;
+    const t = tableOfResource(target);
+    const jt = joinTable(j.table);
+    drizzle.add("asc").add("eq").add("getTableColumns");
+    const lines = [...userLine];
+    if (ruleFor(r, "read")) lines.push(`const row = await ${load}(req.params.id);`, ...readCheck("row"));
+    else lines.push(`await ${load}(req.params.id);`);
+    lines.push(
+      `res.json(`,
+      `  await db`,
+      `    .select(getTableColumns(${t}))`,
+      `    .from(${t})`,
+      `    .innerJoin(${jt}, eq(${jt}.${j.otherProp}, ${t}.id))`,
+      `    .where(eq(${jt}.${j.ownProp}, req.params.id))`,
+      `    .orderBy(${order(t)}),`,
+      `);`,
+    );
+    body.push(...handler("get", `/:id/${target.path}`, lines));
+  }
+
   // ---- counters ----
   for (const counter of r.counters) {
     const f = r.allFields.find((x) => x.name === counter.field)!;
@@ -552,7 +594,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   // ---- custom actions ----
   // A resource with only hooks and actions keeps the hooks runtime's actionRoute; with any business rule on the
   // action's way (permissions, whileParent, an event, aggregates) the route is written out here.
-  const richActions = user || whileParentRefs(r, "update").length > 0 || aggs.length > 0 || actions.some((a) => emits(model, r, a.name));
+  const richActions = user || whileParentRefs(r, "update").length > 0 || decorated || actions.some((a) => emits(model, r, a.name));
   if (actions.length && !richActions) hooks.add("actionRoute");
   for (const a of actions) {
     if (!richActions) {
@@ -689,13 +731,27 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     }
   }
 
-  // ---- aggregates ----
-  if (aggs.length) {
+  // ---- link helpers ----
+  top.push(...linkHelpers(r, model));
+
+  // ---- aggregates and link ids: worked out when a row is answered ----
+  if (decorated) {
     drizzle.add("inArray").add("and").add("sql");
     hooks.add("type Tx");
     const lines: string[] = [];
     const fields: string[] = [];
     let usesMoney = false;
+    for (const j of joins) {
+      const jt = joinTable(j.table);
+      drizzle.add("asc");
+      lines.push(
+        `const ${j.field} = new Map<string, string[]>();`,
+        `for (const x of await q.select({ key: ${jt}.${j.ownProp}, value: ${jt}.${j.otherProp} }).from(${jt}).where(inArray(${jt}.${j.ownProp}, ids)).orderBy(asc(${jt}.${j.otherProp}))) {`,
+        `  ${j.field}.set(x.key, [...(${j.field}.get(x.key) ?? []), x.value]);`,
+        `}`,
+      );
+      fields.push(`${j.field}: ${j.field}.get(row.id) ?? []`);
+    }
     for (const a of aggs) {
       const child = model.resources.find((x) => x.name === a.child)!;
       const ct = tableOf(model, child.name);
@@ -729,7 +785,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     if (usesMoney) moneyKinds = true;
     top.push(
       ``,
-      `/** ${T} rows as answered: each with ${aggs.map((a) => a.name).join(", ")}, worked out from its children. */`,
+      `/** ${T} rows as answered: each with ${[...aggs.map((a) => a.name), ...joins.map((j) => `${j.field} (the ids of its ${j.label})`)].join(", ")}. */`,
       `async function presentAll(q: Db | Tx, rows: schema.${T}[]) {`,
       `  if (rows.length === 0) return [];`,
       `  const ids = rows.map((row) => row.id);`,
@@ -743,7 +799,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   }
 
   if (body.some((l) => l.includes("const ctx: HookContext"))) hooks.add("type HookContext");
-  if (txRuntime || aggs.length) hooks.add("type Tx");
+  if (txRuntime || decorated) hooks.add("type Tx");
   if (user) auth.add("userOf");
 
   const schemas = [

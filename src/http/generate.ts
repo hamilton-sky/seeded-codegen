@@ -2,6 +2,7 @@
 // rendered from the same model. The runtime (router, body parsing, errors) is a hand-written stamp;
 // everything per resource is generated as plain straight-line code.
 import type { ApiModel, ModelField, ModelResource } from "../model/api-model";
+import { filterName } from "./filters";
 
 // ---------- 1. The model (src/model/api-model.ts; re-exported for the callers of this module) ----------
 export { type ApiModel, buildApiModel, type ModelStateMachine, type ModelTransition } from "../model/api-model";
@@ -189,7 +190,7 @@ function renderResource(r: ModelResource, model: ApiModel): string {
     const page = r.paginate
       ? [`  const { limit, offset } = pageParams(query, ${r.paginate.defaultLimit}, ${r.paginate.maxLimit});`, `  return [200, { items: ${json("rows.slice(offset, offset + limit)")}, total: rows.length }];`]
       : [`  return [200, ${json("rows")}];`];
-    out.push(`route("GET", ${JSON.stringify(base)}, ({ query }) => {`, `  const rows = [...${store(r)}.values()].filter((row) => matches(row, query, ${JSON.stringify(r.filters)}));`, sort ? `  ${sort}` : "", ...page, `});`);
+    out.push(`route("GET", ${JSON.stringify(base)}, ({ query }) => {`, `  const rows = [...${store(r)}.values()].filter((row) => matches(row, query, ${JSON.stringify(r.filters.map(filterName))}));`, sort ? `  ${sort}` : "", ...page, `});`);
   }
   if (ops.has("get")) out.push(`route("GET", ${JSON.stringify(`${base}/:id`)}, ({ params }) => [200, ${json(`get${T}(params.id!)`)}]);`);
   if (ops.has("replace"))

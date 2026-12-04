@@ -45,8 +45,18 @@ export type RejectionFamily = (typeof REJECTION_FAMILIES)[number];
 /** A sample value as data: a tags field's is a list of strings. */
 export type SampleValue = string | number | boolean | string[];
 
+/**
+ * How a list's range filter (`?<f>Min=` and `?<f>Max=`, inclusive) reads and compares a kind's values: the runtime's
+ * parser of that name (backend-runtime/list-parse.ts, python-runtime/server/listing.py). A kind without `range` cannot be
+ * a range filter. A new kind (money, date-time) names the parser that fits its stored form; "datetime" compares ISO 8601
+ * text, so it needs the kind to store UTC text.
+ */
+export type RangeType = "number" | "integer" | "date" | "datetime";
+
 export interface FieldKind {
   readonly id: KindId;
+  /** The parser of this kind's range bounds; absent for a kind with no order a person would filter by. */
+  readonly range?: RangeType;
   /** The field's base zod schema: its type and every check on one value, in the order they run. */
   zod(f: ModelField): string;
   /** The column types: drizzle's builder, SQLAlchemy's type, Pydantic's annotation. */
