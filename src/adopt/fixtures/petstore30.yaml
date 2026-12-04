@@ -1,0 +1,181 @@
+openapi: 3.0.3
+info:
+  title: Pet adoption service
+  version: 1.2.0
+servers:
+  - url: https://pets.example.com/api/v3
+security:
+  - bearerAuth: []
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      parameters:
+        - { name: species, in: query, schema: { type: string } }
+        - { name: ownerId, in: query, schema: { type: integer } }
+        - { name: status, in: query, schema: { type: string } }
+        - { name: ageMin, in: query, schema: { type: integer } }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, default: -name } }
+        - { name: limit, in: query, schema: { type: integer, default: 25, maximum: 200 } }
+        - { name: offset, in: query, schema: { type: integer } }
+        - { name: color, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Pets
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Pet" } }
+    post:
+      operationId: addPet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Pet" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Pet" }
+  /pets/{petId}:
+    parameters:
+      - { name: petId, in: path, required: true, schema: { type: integer } }
+    get:
+      operationId: getPet
+      responses:
+        "200":
+          description: A pet
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Pet" }
+    put:
+      operationId: replacePet
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Pet" }
+      responses:
+        "200": { description: ok }
+    patch:
+      operationId: updatePet
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Pet" }
+      responses:
+        "200": { description: ok }
+    delete:
+      operationId: deletePet
+      responses:
+        "204": { description: gone }
+  /pets/{petId}/adopt:
+    parameters:
+      - { name: petId, in: path, required: true, schema: { type: integer } }
+    post:
+      operationId: adoptPet
+      responses:
+        "200":
+          description: Adopted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Pet" }
+  /pets/{petId}/vaccinate:
+    parameters:
+      - { name: petId, in: path, required: true, schema: { type: integer } }
+    post:
+      operationId: vaccinatePet
+      responses:
+        "200": { description: ok }
+  /pets/{petId}/photo:
+    parameters:
+      - { name: petId, in: path, required: true, schema: { type: integer } }
+    post:
+      operationId: uploadPhoto
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "200": { description: ok }
+  /owners:
+    get:
+      operationId: listOwners
+      responses:
+        "200":
+          description: Owners
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Owner" } }
+    post:
+      operationId: addOwner
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Owner" }
+      responses:
+        "201": { description: Created }
+  /owners/{ownerId}:
+    parameters:
+      - { name: ownerId, in: path, required: true, schema: { type: integer } }
+    get:
+      operationId: getOwner
+      responses:
+        "200":
+          description: An owner
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Owner" }
+  /owners/{ownerId}/pets:
+    parameters:
+      - { name: ownerId, in: path, required: true, schema: { type: integer } }
+    get:
+      operationId: listOwnerPets
+      responses:
+        "200":
+          description: The owner's pets
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Pet" } }
+  /store/inventory:
+    get:
+      operationId: inventory
+      responses:
+        "200": { description: counts }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+    oauth: { type: oauth2, flows: { implicit: { authorizationUrl: "https://x.example/auth", scopes: {} } } }
+  schemas:
+    Pet:
+      type: object
+      required: [name, species, ownerId]
+      properties:
+        id: { type: integer, readOnly: true }
+        name: { type: string, minLength: 1, maxLength: 40 }
+        species: { type: string, enum: [dog, cat, bird] }
+        age: { type: integer, minimum: 0, maximum: 40 }
+        weight: { type: number, minimum: 0, exclusiveMinimum: true }
+        status: { type: string, enum: [available, pending, adopted], default: available }
+        ownerId: { type: integer }
+        contact: { type: string, format: email }
+        born: { type: string, format: date }
+        registeredAt: { type: string, format: date-time, readOnly: true }
+        nickname: { type: string, nullable: true }
+        tags: { type: array, items: { type: string } }
+        details: { type: object, properties: { chip: { type: string } } }
+        kind: { oneOf: [{ type: string }, { type: integer }] }
+        microchip: { type: string, pattern: "^[0-9]{15}$" }
+        createdAt: { type: string, format: date-time, readOnly: true }
+        updatedAt: { type: string, format: date-time, readOnly: true }
+    Owner:
+      type: object
+      required: [fullName]
+      properties:
+        id: { type: integer, readOnly: true }
+        fullName: { type: string }
+        phone: { type: string }
