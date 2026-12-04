@@ -310,3 +310,19 @@ test("field options: one message per problem across fields", () => {
   } as unknown as Resource);
   assert.equal(validateHouseSpec(s).length, 3, JSON.stringify(validateHouseSpec(s)));
 });
+
+test("hookSets names fields of the resource, needs a hook that writes, and may be empty", () => {
+  assert.deepEqual(validateHouseSpec(spec(item({ hooks: ["beforeCreate"], hookSets: ["quantity"] }))), []);
+  assert.deepEqual(validateHouseSpec(spec(item({ hooks: ["afterUpdate"], hookSets: [] }))), [], "an empty list says no hook sets a field");
+  only(spec(item({ hooks: ["beforeCreate"], hookSets: ["colour"] })), "Item", "hookSets", "colour", "not a field", "name, quantity");
+  only(spec(item({ hooks: ["beforeCreate"], hookSets: ["name", "name"] })), "hookSets", "twice");
+  only(spec(item({ hookSets: ["name"] })), "Item", "hookSets", "no beforeCreate");
+  only(spec(item({ hooks: ["beforeDelete"], hookSets: ["name"] })), "hookSets", "no beforeCreate");
+  only(spec(item({ hooks: ["beforeCreate"], hookSets: "name" })), "hookSets must be an array");
+});
+
+test("hookSets may name a ref field", () => {
+  const parent = { name: "Box", path: "boxes", fields: [{ name: "label", type: "string" }], refs: [], operations: ["create", "list", "get"], filters: [], counters: [] } as unknown as Resource;
+  const child = item({ refs: [{ resource: "Box", field: "boxId", onDelete: "cascade" }], hooks: ["beforeCreate"], hookSets: ["boxId"] });
+  assert.deepEqual(validateHouseSpec(spec(parent, child)), []);
+});

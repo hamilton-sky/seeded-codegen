@@ -4,6 +4,8 @@
 // With --ui it also renders tests/test_web.py, the counterpart of web-runtime/test/web-serve.test.ts (renderPytestWeb).
 import type { ApiModel, ModelResource, ModelField, ModelTransition } from "../../model/api-model";
 import type { Formula } from "../../http/business";
+import { hookMaySet, presenceType } from "../../model/hook-sets";
+import { hookAwarePy, hookHelpersPy } from "./hook-pytest";
 import { DATA_EXCEPTION, givenRef, heldState, heldStates, pathTo, unworkable } from "../render-tests-rules";
 import { columnName, moduleName, pyNum, pyStr, tableVar, testName } from "./names";
 import { kindOf, REJECTION_FAMILIES, rejectionPy } from "../../model/field-kinds";
@@ -464,7 +466,13 @@ function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): strin
       `b = input_${m}(client)`,
       `b${key(f.name)} = ${pyValue(other)}`,
       `row = post(client, ${P}, b)`,
-      start === undefined ? `assert row${key(f.name)} is None` : `assert row${key(f.name)} == ${pyValue(start)}`,
+      ...(hookMaySet(r, f)
+        ? [
+            `# A hook of ${r.name} may set ${f.name}, so only that it is there and its type are asserted.`,
+            `assert ${pyStr(f.name)} in row`,
+            `assert ${start === undefined || start === null ? `row${key(f.name)} is None or ` : ""}isinstance(row${key(f.name)}, ${presenceType(f) === "number" ? "int | float" : presenceType(f) === "boolean" ? "bool" : "str"})`,
+          ]
+        : [start === undefined ? `assert row${key(f.name)} is None` : `assert row${key(f.name)} == ${pyValue(start)}`]),
     ]);
   }
 
@@ -619,6 +627,9 @@ function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): strin
 /** With `ui` (the CLI's `--ui`), the root test checks the redirect to `/ui/`, as renderTests(model, { ui: true }); every other test is the same. */
 export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): string {
   const used = new Set<string>();
+  const fileHead = fileTests(model, used, options.ui === true);
+  const resourceLines = hookAwarePy(model.resources.flatMap((r) => [...resourceTests(r, used), ...refTests(r, model, used), ...counterTests(r, used), ...rulesTests(r, model, used)]), model);
+  const hooked = resourceLines.tolerant.length > 0;
   const byModule = [...model.resources].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1));
   const dates = model.resources.some((r) => dateFields(r).length > 0);
   const setsInDb = model.resources.some((r) => [...heldStates(model, r).values()].some((p) => p === null));
@@ -630,6 +641,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `"""`,
     ``,
     ...(dates ? [`import datetime`] : []),
+    ...(hooked ? [`import os`] : []),
     `import typing`,
     `from collections.abc import Iterator`,
     ``,
@@ -703,13 +715,14 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `def post(client: TestClient, path: str, body: Row) -> Row:`,
     `    """POSTs a body that must be created: 201 with a string id."""`,
     `    r = call(client, "POST", path, body)`,
-    `    assert r.status == 201, r.body`,
+    hooked ? `    accepted(r, 201)` : `    assert r.status == 201, r.body`,
     `    row: Row = r.body`,
     `    assert isinstance(row["id"], str)`,
     `    return row`,
+    ...(hooked ? hookHelpersPy(resourceLines.tolerant) : []),
     ...model.resources.flatMap((r) => helpers(r, model)),
-    ...fileTests(model, used, options.ui === true),
-    ...model.resources.flatMap((r) => [...resourceTests(r, used), ...refTests(r, model, used), ...counterTests(r, used), ...rulesTests(r, model, used)]),
+    ...fileHead,
+    ...resourceLines.lines,
   ];
   return `${out.join("\n")}\n`;
 }

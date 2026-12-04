@@ -47,6 +47,7 @@ export function houseSpecJsonSchema(apiSchema: object, hookNames: readonly strin
     },
   };
   resource.hooks = { type: "array", items: { enum: [...hookNames] } };
+  resource.hookSets = { type: "array", maxItems: 50, items: { type: "string" } };
   resource.actions = {
     type: "array",
     items: {

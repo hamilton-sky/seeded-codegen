@@ -7,6 +7,7 @@ import { compareRules } from "../model/compare";
 import { counterBounds, holdsTwo, type Literal, stepRange, violation } from "../model/sampling";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
 import { tableConst, tableSqlName } from "./names";
+import { hookAwareTs, hookHelpersTs } from "./hook-tests";
 import { declaresCustom } from "./render-custom";
 import { bodyWith, extraTables, givenRef, heldState, heldStates, jobTests, moveLines, rulesHelpers, rulesImports, rulesTests } from "./render-tests-rules";
 
@@ -400,9 +401,11 @@ function rootTests(ui: boolean): string[] {
 
 /** With `ui` (the CLI's `--ui`), the `GET /` block checks the redirect to `/ui/`; every other block is the same. */
 export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): string {
+  const resourceLines = hookAwareTs(model.resources.flatMap((r) => [...resourceTests(r), ...refTests(r, model), ...counterTests(r), ...rulesTests(r, model)]), model);
+  const hooked = resourceLines.tolerant.length > 0;
   const out: string[] = [
     HEADER,
-    `import { after, before, beforeEach, test } from "node:test";`,
+    `import { after, before, beforeEach, test${hooked ? ", type TestContext" : ""} } from "node:test";`,
     `import assert from "node:assert/strict";`,
     `import { once } from "node:events";`,
     `import type { Server } from "node:http";`,
@@ -473,11 +476,12 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `/** POSTs a body that must be created: 201 with a string id. */`,
     `async function post(path: string, body: Record<string, unknown>): Promise<Row> {`,
     `  const r = await call("POST", path, body);`,
-    `  assert.equal(r.status, 201, JSON.stringify(r.body));`,
+    hooked ? `  accepted(r, 201);` : `  assert.equal(r.status, 201, JSON.stringify(r.body));`,
     `  const row = r.body as Row;`,
     `  assert.equal(typeof row.id, "string");`,
     `  return row;`,
     `}`,
+    ...(hooked ? hookHelpersTs(resourceLines.tolerant) : []),
     ...model.resources.flatMap((r) => helpers(r, model)),
     ...rulesHelpers(model),
     ``,
@@ -500,7 +504,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `test("every table exists and starts empty", async () => {`,
     ...model.resources.map((r) => `  assert.deepEqual(await db.select().from(schema.${tableConst(r.path)}), []);`),
     `});`,
-    ...model.resources.flatMap((r) => [...resourceTests(r), ...refTests(r, model), ...counterTests(r), ...rulesTests(r, model)]),
+    ...resourceLines.lines,
     ...jobTests(model),
   ];
   return `${out.join("\n")}\n`;

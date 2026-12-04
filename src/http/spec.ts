@@ -84,6 +84,8 @@ export type Resource = {
   counters: Counter[];
   /** House stack only: the hooks src/server/<kebab>.custom.ts exports and the router calls. */
   hooks?: HookName[];
+  /** House stack only: the fields a hook may set or change; generated tests assert them for presence and type only. */
+  hookSets?: string[];
   /** House stack only: POST /<path>/:id/<name>, handled by src/server/<kebab>.custom.ts. */
   actions?: CustomAction[];
   /** House stack only: the allowed moves of a status field, each its own route and button. See StateMachine. */
@@ -413,7 +415,7 @@ export function specShapeErrors(value: unknown): string[] {
     if (!isObject(r)) return errors.push(`resources[${i}] must be an object.`);
     for (const key of ["name", "path"]) if (typeof r[key] !== "string") errors.push(`resources[${i}].${key} must be a string.`);
     for (const key of ["fields", "refs", "operations", "filters", "counters"]) if (!Array.isArray(r[key])) errors.push(`resources[${i}].${key} must be an array.`);
-    for (const key of ["hooks", "actions"]) if (r[key] !== undefined && !Array.isArray(r[key])) errors.push(`resources[${i}].${key} must be an array when present.`);
+    for (const key of ["hooks", "actions", "hookSets"]) if (r[key] !== undefined && !Array.isArray(r[key])) errors.push(`resources[${i}].${key} must be an array when present.`);
     return undefined;
   });
   return errors;

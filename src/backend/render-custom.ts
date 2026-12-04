@@ -4,13 +4,22 @@
 import { declaresCustom, type ApiModel, type ModelResource } from "../model/api-model";
 import { exportName } from "../http/business";
 import { actionExportName, HOOK_NAMES, type HookName } from "../http/spec";
-import { kebab } from "./names";
+import { kebab, tableSqlName } from "./names";
 import { JOBS_CUSTOM, renderJobsStub } from "./render-jobs";
 
 export { declaresCustom };
 
 /** The custom file's path in the app. */
 export const customPath = (r: ModelResource): string => `src/server/${kebab(r.name)}.custom.ts`;
+
+/** The test stub's path in the app: `test/<kebab>.custom.test.ts`. */
+export const customTestPath = (r: ModelResource): string => `test/${kebab(r.name)}.custom.test.ts`;
+
+/** The line of a custom file's header that says what the hooks may set (nothing when `hookSets` is absent). */
+const hookSetsNote = (r: ModelResource): string[] =>
+  r.hookSets === undefined
+    ? [`// hookSets is not declared: the generated tests treat every server-set and defaulted field as one a hook may change.`]
+    : [`// hookSets: ${r.hookSets.length ? r.hookSets.join(", ") : "(none)"}. The generated tests assert these fields for presence and type only.`];
 
 /** The routes the resource has that write the row: what beforeUpdate and afterUpdate run on. */
 function updateRoutes(r: ModelResource): string {
@@ -98,6 +107,7 @@ function renderStub(r: ModelResource): string {
     `// Hand-written rules for ${T}: the hooks the generated router calls and the handlers of its custom actions.`,
     `// seeded-codegen wrote this stub once and never touches this file again; it is yours to edit. A thrown`,
     `// HttpError(status, message) answers that status with {"error": message}; any other error answers 500.`,
+    ...(hooks.length ? hookSetsNote(r) : []),
   ];
   if (usesRow) out.push(`import type { ${T} } from "../db/${kebab(T)}-schema.ts";`);
   if (shared.length) out.push(`import type { ${shared.join(", ")} } from "../shared/${kebab(T)}.ts";`);
@@ -135,6 +145,60 @@ function renderStub(r: ModelResource): string {
   return `${out.join("\n")}\n`;
 }
 
+/** The stub of test/<kebab>.custom.test.ts: the harness and one smoke test; pin what your hooks do here. */
+function renderTestStub(r: ModelResource): string {
+  const T = r.name;
+  return `${[
+    `// Hand-written tests for ${T}'s hooks (${(r.hooks ?? []).join(", ")}). seeded-codegen wrote this file once and never touches it`,
+    `// again; the gate runs it (npm test). The generated tests in test/app.test.ts only assert what no hook can change`,
+    `// (${r.hookSets === undefined ? "every server-set and defaulted field is treated as hook-settable, because hookSets is absent" : `hookSets: ${r.hookSets.join(", ") || "none"}`}): pin here what your hooks do.`,
+    `import { after, before, beforeEach, test } from "node:test";`,
+    `import assert from "node:assert/strict";`,
+    `import { once } from "node:events";`,
+    `import type { Server } from "node:http";`,
+    `import type { AddressInfo } from "node:net";`,
+    `import { openDb, type Db } from "../src/db/client.ts";`,
+    `import { createApp } from "../src/server/app.ts";`,
+    ``,
+    `let db: Db;`,
+    `let server: Server;`,
+    `let base: string;`,
+    ``,
+    `before(async () => {`,
+    `  db = await openDb();`,
+    `  server = createApp(db).listen(0, "127.0.0.1");`,
+    `  await once(server, "listening");`,
+    `  base = \`http://127.0.0.1:\${(server.address() as AddressInfo).port}\`;`,
+    `});`,
+    ``,
+    `after(async () => {`,
+    `  server.close();`,
+    `  await db.$client.close();`,
+    `});`,
+    ``,
+    `beforeEach(async () => {`,
+    `  await db.$client.exec(${JSON.stringify(`TRUNCATE "${tableSqlName(r.path)}" CASCADE`)});`,
+    `});`,
+    ``,
+    `/** Calls the app and reads the JSON answer. */`,
+    `export async function call(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {`,
+    `  const r = await fetch(base + path, { method, headers: body === undefined ? {} : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });`,
+    `  const text = await r.text();`,
+    `  return { status: r.status, body: text ? JSON.parse(text) : undefined };`,
+    `}`,
+    ``,
+    `test(${JSON.stringify(`${T}: the app starts with its hooks loaded`)}, async () => {`,
+    `  assert.equal((await call("GET", ${JSON.stringify(`/${r.path}`)})).status, 200);`,
+    `});`,
+    ``,
+    `// Example: a request your before-hook refuses answers its status and { error }, and writes nothing.`,
+    `// test(${JSON.stringify(`${T}: <what the hook does>`)}, async () => {`,
+    `//   const r = await call("POST", ${JSON.stringify(`/${r.path}`)}, { /* a body the hook refuses */ });`,
+    `//   assert.equal(r.status, 409);`,
+    `// });`,
+  ].join("\n")}\n`;
+}
+
 /** The stub of src/server/auth.custom.ts: identify(req), starting from the header default. */
 function renderAuthStub(roles: string[]): string {
   return `${[
@@ -157,7 +221,10 @@ function renderAuthStub(roles: string[]): string {
 /** One stub per resource with hooks, actions or effects, keyed by its app-relative path; and the auth and jobs stubs. */
 export function renderCustomStubs(model: ApiModel): Map<string, string> {
   const stubs = new Map<string, string>();
-  for (const r of model.resources) if (declaresCustom(r)) stubs.set(customPath(r), renderStub(r));
+  for (const r of model.resources) {
+    if (declaresCustom(r)) stubs.set(customPath(r), renderStub(r));
+    if ((r.hooks?.length ?? 0) > 0) stubs.set(customTestPath(r), renderTestStub(r));
+  }
   if (model.auth?.custom) stubs.set("src/server/auth.custom.ts", renderAuthStub(model.auth.roles));
   const jobs = renderJobsStub(model);
   if (jobs !== null) stubs.set(JOBS_CUSTOM, jobs);

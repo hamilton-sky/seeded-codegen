@@ -18,6 +18,7 @@
       "paginate": { "defaultLimit": 10, "maxLimit": 50 },
       "counters": [],
       "hooks": ["afterUpdate"],
+      "hookSets": [],
       "aggregates": [
         { "name": "enrolledCount", "op": "count", "children": "Enrolment", "where": { "status": "enrolled" } },
         { "name": "waitlistCount", "op": "count", "children": "Enrolment", "where": { "status": "waitlisted" } }
@@ -60,6 +61,7 @@
       "filters": ["status", "courseId", "studentId"],
       "counters": [],
       "hooks": ["beforeCreate", "afterCreate"],
+      "hookSets": ["status"],
       "stateMachine": {
         "field": "status",
         "transitions": [

@@ -3,6 +3,7 @@
 // what the spec alone guarantees: a state reached through transitions with no guard and no effect (the custom code of
 // an effect may need data the test cannot know), rows the test's own user created.
 import type { ApiModel, ModelResource, ModelField, ModelTransition } from "../model/api-model";
+import { hookMaySet, presenceType } from "../model/hook-sets";
 import { formulaFails, formulaFields, type Formula } from "../http/business";
 import { tableConst } from "./names";
 import { actionRule, ruleFor } from "./render-rules";
@@ -230,7 +231,13 @@ export function rulesTests(r: ModelResource, model: ApiModel): string[] {
         `const b = await input${T}();`,
         `b.${f.name} = ${JSON.stringify(other)};`,
         `const row = await post(${q(path)}, b);`,
-        `assert.equal(row.${f.name}, ${JSON.stringify(start ?? null)});`,
+        ...(hookMaySet(r, f)
+          ? [
+              `// A hook of ${r.name} may set ${f.name}, so only that it is there and its type are asserted.`,
+              `assert.ok(${JSON.stringify(f.name)} in row);`,
+              start === undefined || start === null ? `assert.ok(row.${f.name} === null || typeof row.${f.name} === ${q(presenceType(f))});` : `assert.equal(typeof row.${f.name}, ${q(presenceType(f))});`,
+            ]
+          : [`assert.equal(row.${f.name}, ${JSON.stringify(start ?? null)});`]),
       ]),
     );
   }

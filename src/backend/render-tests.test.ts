@@ -17,8 +17,9 @@ function load(name: string): ApiModel {
 
 /** The body of the generated `test("<title>", ...)` block, or a failed assertion listing the titles there are. */
 function block(text: string, title: string): string {
-  const start = text.indexOf(`test(${JSON.stringify(title)}, async () => {\n`);
-  const titles = [...text.matchAll(/^test\(("(?:[^"\\]|\\.)*")/gm)].map((m) => m[1]).join("\n");
+  const found = [`test(${JSON.stringify(title)}, async () => {\n`, `hooked(${JSON.stringify(title)}, async () => {\n`, `hooked(${JSON.stringify(title)}, async (t) => {\n`, `test(${JSON.stringify(title)}, async (t) => {\n`].map((h) => text.indexOf(h)).filter((i) => i >= 0);
+  const start = found.length ? Math.min(...found) : -1;
+  const titles = [...text.matchAll(/^(?:test|hooked)\(("(?:[^"\\]|\\.)*")/gm)].map((m) => m[1]).join("\n");
   assert.ok(start >= 0, `no generated test titled ${JSON.stringify(title)}; titles:\n${titles}`);
   const end = text.indexOf("\n});\n", start);
   assert.ok(end > start, `the test ${JSON.stringify(title)} is not closed`);

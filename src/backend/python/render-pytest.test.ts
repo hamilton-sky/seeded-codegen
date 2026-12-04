@@ -20,7 +20,7 @@ function docstrings(text: string): string[] {
   return [...text.matchAll(/^def (test_[a-z0-9_]+)\([^)]*\) -> None:\n {4}("(?:[^"\\]|\\.)*")$/gm)].map((m) => JSON.parse(m[2]!) as string);
 }
 
-const titles = (text: string): string[] => [...text.matchAll(/^test\(("(?:[^"\\]|\\.)*"),/gm)].map((m) => JSON.parse(m[1]!) as string);
+const titles = (text: string): string[] => [...text.matchAll(/^(?:test|hooked)\(("(?:[^"\\]|\\.)*"),/gm)].map((m) => JSON.parse(m[1]!) as string);
 
 const FILE_LEVEL = [
   "GET / is 404 with a JSON error",
