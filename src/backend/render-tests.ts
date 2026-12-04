@@ -494,6 +494,18 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
           `  const text = await r.text();`,
           `  return { status: r.status, body: text ? JSON.parse(text) : undefined };`,
           `}`,
+          ``,
+          `/** fetch, with the x-user-* headers of a call turned into the signed-in session (test sign-in): a login app does not read them. */`,
+          `async function fetch(input: string | URL, init: RequestInit = {}): Promise<Response> {`,
+          `  const headers = new Headers(init.headers);`,
+          `  const id = headers.get("x-user-id");`,
+          `  if (id === null) return globalThis.fetch(input, init);`,
+          `  const signedIn = await globalThis.fetch(base + "/api/auth/test/sign-in", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, role: headers.get("x-user-role") ?? ""${hasWorkspaces(model) ? ', workspace: headers.get("x-workspace") ?? undefined' : ""} }) });`,
+          `  assert.equal(signedIn.status, 200, await signedIn.text());`,
+          `  for (const name of ["x-user-id", "x-user-role", "x-workspace"]) headers.delete(name);`,
+          `  headers.set("cookie", signedIn.headers.getSetCookie().map((c) => c.split(";")[0]).join("; "));`,
+          `  return globalThis.fetch(input, { ...init, headers });`,
+          `}`,
         ]
       : model.auth
       ? [

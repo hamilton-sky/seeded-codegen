@@ -111,6 +111,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const W = hasWorkspaces(model);
   const audited = isAudited(model, r);
   const wsUse = new Set<string>();
+  const fileUse = new Set<string>();
   const auditUse = new Set<string>();
   const wsLine = W ? (wsUse.add("workspaceOf"), [`const ws = workspaceOf(res);`]) : [];
   const userPart = (writes: boolean): string[] => (user || (audited && writes) ? [`const user = userOf(res);`] : []);
@@ -135,13 +136,23 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   /** The references a body sets must be rows of the open workspace: a row of another is "no such row" (400). */
   const refCheck = (d: string, bodyVar: string): string[] => {
     const refs = r.allFields.filter((f) => f.isRef);
-    if (!W || refs.length === 0) return [];
-    wsUse.add("assertRefs");
-    return [
-      `await assertRefs(${d}, ws, [`,
-      ...refs.map((f) => `  { table: ${tableOf(model, f.isRef!.resource)}, id: ${bodyVar}.${f.name}, field: ${q(f.name)}, message: ${q(msg.noParent(model.resources.find((p) => p.name === f.isRef!.resource)!))} },`),
-      `]);`,
-    ];
+    const files = fileChecks(r);
+    if (!W || (refs.length === 0 && files.length === 0)) return [];
+    const out: string[] = [];
+    if (refs.length) {
+      wsUse.add("assertRefs");
+      out.push(
+        `await assertRefs(${d}, ws, [`,
+        ...refs.map((f) => `  { table: ${tableOf(model, f.isRef!.resource)}, id: ${bodyVar}.${f.name}, field: ${q(f.name)}, message: ${q(msg.noParent(model.resources.find((p) => p.name === f.isRef!.resource)!))} },`),
+        `]);`,
+      );
+    }
+    // A file named by a row is an upload of this workspace (see checkFilesIn).
+    if (files.length) {
+      fileUse.add("checkFilesIn");
+      out.push(`checkFilesIn(ws, FILE_FIELDS, ${bodyVar});`);
+    }
+    return out;
   };
   const ownerOf = (row: string): string => (owner ? `${row}.${owner}` : "null");
   /** A row the caller may not read is the resource's 404. */
@@ -193,7 +204,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       drizzle.add("eq");
       http.add("HttpError");
       const lines = [
-        `const [holder] = await ${d}.select({ archivedAt: ${pt}.archivedAt }).from(${pt}).where(eq(${pt}.id, ${parentId(ref.field)}));`,
+        `const [holder] = await ${d}.select({ archivedAt: ${pt}.archivedAt }).from(${pt}).where(${cond(pt, "ws", [`eq(${pt}.id, ${parentId(ref.field)})`])});`,
         `if (holder?.archivedAt) throw new HttpError(409, ${q(archivedParentMessage(parent, r))}, ${q(ref.field)});`,
       ];
       out.push(onlyChanged ? `if (${onlyChanged(ref.field)}) {` : `{`, ...lines.map((l) => `  ${l}`), `}`);
@@ -241,7 +252,18 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   /** Each link field's ids from the body (a 400 for a bad array), read right after the body is checked; and their writes after the row is stored. */
   const readLinks = joins.map((j) => `const ${j.field} = linkIds(req.body, ${q(j.field)});`);
   const writeLinks = (row: string, d: string, orEmpty = false): string[] =>
-    joins.map((j) => `${orEmpty ? "" : `if (${j.field} !== undefined) `}await ${setLinkName(r, j.field)}(${d}, ${W ? "ws, " : ""}${row}, ${orEmpty ? `${j.field} ?? []` : j.field});`);
+    joins.flatMap((j) => {
+      const ids = orEmpty ? `${j.field} ?? []` : j.field;
+      const call = `${setLinkName(r, j.field)}(${d}, ${W ? "ws, " : ""}${row}, ${ids})`;
+      if (!audited) return [`${orEmpty ? "" : `if (${j.field} !== undefined) `}await ${call};`];
+      // A link change is an entry of its own: the ids before and after, sorted (the row's own entry does not carry them).
+      return [
+        orEmpty ? `{` : `if (${j.field} !== undefined) {`,
+        `  const was = await ${call};`,
+        `  await audit(${d}, actorOf(user), { resource: ${q(T)}, action: "update", before: { id: ${row}, ${j.field}: was }, after: { id: ${row}, ${j.field}: [...new Set(${ids})].sort() } });`,
+        `}`,
+      ];
+    });
   if (joins.length) {
     list.add("linkIds");
     drizzle.add("eq").add("inArray");
@@ -339,6 +361,13 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         where = "visible";
       }
     }
+    if (archive) {
+      // Archived rows are left out unless asked for: ?archived=true lists only them, ?archived=all both.
+      rules.add("archivedWhere");
+      drizzle.add("and");
+      lines.push(`const listed = and(${where ? `${where}, ` : ""}archivedWhere(req.query, ${col("archivedAt")}, ${q(archived.filter)}));`);
+      where = "listed";
+    }
     if (W) {
       // Every row the list holds is in the open workspace; the filters, the search, the archive and the read scope narrow it further.
       wsUse.add("scoped");
@@ -404,7 +433,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     const importRule = csv.importRule ?? createRule;
     const columns = csvColumnsOf(r, model).filter((c) => c.import);
     const refParents = r.allFields.filter((f) => f.isRef).map((f) => ({ f, parent: model.resources.find((p) => p.name === f.isRef!.resource)! }));
-    const needUser = user || csv.importRule !== undefined;
+    const needUser = user || csv.importRule !== undefined || audited;
     const withHooks = hook("beforeCreate") || hook("afterCreate");
     top.push(
       ``,
@@ -420,10 +449,12 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       const pt = tableOf(model, parent.name);
       const title = parent.titleFields.length === 1 ? `${pt}.${parent.titleFields[0]}` : "null";
       csvUsed.add("resolveRef");
-      return [`if (typeof cells.${f.name} === "string") cells.${f.name} = await resolveRef(tx, { table: ${pt}, id: ${pt}.id, title: ${title}, what: ${q(singular(parent))} }, cells.${f.name}, ${q(f.name)});`];
+      if (W) wsUse.add("scoped");
+      return [`if (typeof cells.${f.name} === "string") cells.${f.name} = await resolveRef(tx, { table: ${pt}, id: ${pt}.id, title: ${title}, what: ${q(singular(parent))}${W ? `, scope: scoped(${pt}, ws)` : ""} }, cells.${f.name}, ${q(f.name)});`];
     });
     const importLines = [
       ...(needUser ? (auth.add("userOf"), [`const user = userOf(res);`]) : []),
+      ...wsLine,
       ...allow(importRule, null),
       `const rows = csvRows(parseCsv(await readCsv(req, CSV_MAX_BYTES)), CSV_IMPORT, CSV_IGNORED);`,
       `const imported = await db.transaction(async (tx) => {`,
@@ -649,15 +680,15 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     const jt = joinTable(j.table);
     drizzle.add("asc").add("eq").add("getTableColumns");
     const lines = [...userLine];
-    if (ruleFor(r, "read")) lines.push(`const row = await ${load}(req.params.id);`, ...readCheck("row"));
-    else lines.push(`await ${load}(req.params.id);`);
+    if (ruleFor(r, "read")) lines.push(`const row = await ${loadCall("req.params.id")};`, ...readCheck("row"));
+    else lines.push(`await ${loadCall("req.params.id")};`);
     lines.push(
       `res.json(`,
       `  await db`,
       `    .select(getTableColumns(${t}))`,
       `    .from(${t})`,
       `    .innerJoin(${jt}, eq(${jt}.${j.otherProp}, ${t}.id))`,
-      `    .where(eq(${jt}.${j.ownProp}, req.params.id))`,
+      `    .where(${cond(t, "ws", [`eq(${jt}.${j.ownProp}, req.params.id)`])})`,
       `    .orderBy(${order(t)}),`,
       `);`,
     );
@@ -864,20 +895,22 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     http.add("HttpError").add("found");
     for (const name of ["archive", "restore"] as const) {
       const lines = [
-        `const row = await ${load}(req.params.id, tx);`,
+        `const row = await ${loadCall("req.params.id", "tx")};`,
         ...readCheck("row"),
         ...allow(actionRule(r, name), "row"),
         `if (${name === "archive" ? "row.archivedAt" : "!row.archivedAt"}) throw new HttpError(409, ${q(name === "archive" ? archived.already : archived.not)});`,
         `const done = found((await tx.update(${table}).set({ archivedAt: ${name === "archive" ? "new Date()" : "null"} }).where(${byId("row.id")}).returning())[0], ${q(T)});`,
+        ...auditLine(name, "row", "done"),
         ...emit(name, "done", "tx"),
         `return done;`,
       ];
-      body.push(...handler("post", `/:id/${name}`, [...userLine, ...transaction(lines, `res.json(${show("result")});`)]));
+      body.push(...handler("post", `/:id/${name}`, [...writeLine, ...transaction(lines, `res.json(${show("result")});`, true, W)]));
     }
   }
 
   // ---- link helpers ----
-  top.push(...linkHelpers(r, model));
+  if (W && joins.length) wsUse.add("scoped");
+  top.push(...linkHelpers(r, model, W));
 
   // ---- aggregates and link ids: worked out when a row is answered ----
   if (decorated) {
@@ -944,7 +977,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     );
   }
 
-  if (checked) top.push(``, ...checkFunction(r, model, needs));
+  if (checked) top.push(``, ...checkFunction(r, model, needs, W));
   if (body.some((l) => l.includes("const ctx: HookContext"))) hooks.add("type HookContext");
   if (txRuntime || decorated || audited) hooks.add("type Tx");
   if (user || audited) auth.add("userOf");
@@ -980,7 +1013,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     `import { ${sorted(http)} } from "./http.ts";`,
   );
   if (list.size) out.push(`import { ${sorted(list)} } from "./list.ts";`);
-  if (checks.length) out.push(`import { checkFiles, type FileField } from "./files.ts";`);
+  if (checks.length) out.push(`import { ${["checkFiles", ...fileUse, "type FileField"].sort((x, y) => (x.replace("type ", "").toLowerCase() < y.replace("type ", "").toLowerCase() ? -1 : 1)).join(", ")} } from "./files.ts";`);
   if (csvUsed.size) out.push(`import { ${[...csvUsed].sort((a, b) => (a.replace("type ", "").toLowerCase() < b.replace("type ", "").toLowerCase() ? -1 : 1)).join(", ")} } from "./csv.ts";`);
   if (numbers.size) out.push(`import { ${sorted(numbers)} } from "./numbers.ts";`);
   if (rules.size) out.push(`import { ${sorted(rules)} } from "./rules.ts";`);
@@ -1031,7 +1064,7 @@ export function renderApp(model: ApiModel, options: { ui?: boolean } = {}): stri
     ...(ui ? [`import { web } from "./web.ts";`] : []),
     ...(model.auth ? [`import { ${uploads ? "allow, " : ""}authenticate${model.auth.custom || login ? "" : ", headerUser"}${uploads ? ", userOf" : ""} } from "./auth.ts";`] : []),
     ...(login ? [`import { createLogin } from "./login.ts";`] : []),
-    ...(W ? [`import { createWorkspaces } from "./workspaces.ts";`] : []),
+    ...(W ? [`import { createWorkspaces, workspaceOf } from "./workspaces.ts";`] : []),
     ...(model.audit ? [`import { auditRouter } from "./audit.ts";`] : []),
     ...(model.auth?.custom ? [`import { identify } from "./auth.custom.ts";`] : []),
     ``,
@@ -1053,7 +1086,7 @@ export function renderApp(model: ApiModel, options: { ui?: boolean } = {}): stri
     ...(model.audit ? [`  app.use("/audit", auditRouter(db, { readers: ${JSON.stringify(model.audit.readers)}, workspaces: ${W} }));`] : []),
     ...(ui ? [`  app.get("/", (_req, res) => {`, `    res.redirect("/ui/");`, `  });`] : []),
     ...(usesFiles(model)
-      ? [`  app.use("/files", filesRouter({ accept: ${strings(appAccept(model))}, maxBytes: ${appMaxBytes(model)}${uploads ? `, check: (res) => allow(userOf(res), ${strings(rule)})` : ""} }));`]
+      ? [`  app.use("/files", filesRouter({ accept: ${strings(appAccept(model))}, maxBytes: ${appMaxBytes(model)}${uploads ? `, check: (res) => allow(userOf(res), ${strings(rule)})` : ""}${W ? ", workspace: workspaceOf" : ""} }));`]
       : []),
     ...model.resources.flatMap((r) => [
       ...(r.csv?.export ? [`  app.use(${q(`/${r.path}.csv`)}, ${csvRouterName(r)}(db));`] : []),

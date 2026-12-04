@@ -34,10 +34,10 @@ test("a hand-written shop schema adopts to the expected spec", async () => {
     r.spec.resources,
     [
       res({"name": "Category", "path": "categories", "fields": [{"name": "name", "type": "string"}, {"name": "parentId", "type": "integer", "optional": true}], "refs": []}),
-      res({"name": "Customer", "path": "customers", "fields": [{"name": "email", "type": "string", "unique": true}, {"name": "fullName", "type": "string", "unique": true}, {"name": "loyaltyPoints", "type": "integer", "min": 0, "default": 0}], "refs": []}),
+      res({"name": "Customer", "path": "customers", "fields": [{"name": "email", "type": "string", "unique": true, "maxLength": 255}, {"name": "fullName", "type": "string", "unique": true}, {"name": "loyaltyPoints", "type": "integer", "min": 0, "default": 0}], "refs": []}),
       res({"name": "LineTotal", "path": "line-totals", "computed": [{"name": "total", "type": "number", "formula": "qty * unit"}], "fields": [{"name": "qty", "type": "integer"}, {"name": "unit", "type": "number"}], "refs": []}),
-      res({"name": "Order", "path": "orders", "fields": [{"name": "status", "type": "string", "values": ["pending", "paid", "shipped", "cancelled"], "default": "pending"}, {"name": "priority", "type": "string", "values": ["low", "normal", "high"], "default": "normal"}, {"name": "placedAt", "type": "string", "optional": true}, {"name": "note", "type": "string", "optional": true}], "refs": [{"resource": "Customer", "field": "customerId", "onDelete": "cascade"}, {"resource": "Customer", "field": "approverId", "onDelete": "restrict"}]}),
-      res({"name": "Product", "path": "products", "fields": [{"name": "title", "type": "string"}, {"name": "price", "type": "number"}, {"name": "rating", "type": "number", "min": 0, "max": 5, "optional": true}, {"name": "active", "type": "boolean", "default": true}, {"name": "launched", "type": "string", "optional": true, "format": "date"}, {"name": "weightGrams", "type": "integer", "min": 1, "max": 50000, "optional": true}], "refs": []}),
+      res({"name": "Order", "path": "orders", "fields": [{"name": "status", "type": "string", "values": ["pending", "paid", "shipped", "cancelled"], "default": "pending"}, {"name": "priority", "type": "string", "values": ["low", "normal", "high"], "default": "normal"}, {"name": "placedAt", "type": "string", "optional": true}, {"name": "note", "type": "string", "optional": true, "maxLength": 500}], "refs": [{"resource": "Customer", "field": "customerId", "onDelete": "cascade"}, {"resource": "Customer", "field": "approverId", "onDelete": "restrict"}]}),
+      res({"name": "Product", "path": "products", "fields": [{"name": "title", "type": "string", "maxLength": 120}, {"name": "price", "type": "number", "exclusiveMin": 0}, {"name": "rating", "type": "number", "min": 0, "max": 5, "optional": true}, {"name": "active", "type": "boolean", "default": true}, {"name": "launched", "type": "string", "optional": true, "format": "date"}, {"name": "weightGrams", "type": "integer", "min": 1, "max": 50000, "optional": true}], "refs": []}),
       res({"name": "Shipment", "path": "shipments", "fields": [{"name": "carrier", "type": "string"}, {"name": "trackingCode", "type": "string", "optional": true}, {"name": "costAmount", "type": "number", "default": 0}, {"name": "shippedAt", "type": "string", "optional": true}], "refs": [{"resource": "Order", "field": "orderId", "onDelete": "restrict"}]}),
     ],
   );
@@ -63,7 +63,7 @@ test("the shop report refuses what it cannot make and says why", async () => {
   assert.equal(where(r, "info", "orders")[0]!.message.includes("orders_customer_idx"), true);
   // Held back until the generator reads them: listed, never dropped silently.
   const held = r.report.filter((e) => e.level === "pending").map((e) => `${e.where} ${e.message.split(":")[0]}`);
-  for (const w of ["Order Resource.id", "Product Resource.id", "Customer.email Field.maxLength", "Product.price Field.exclusiveMin", "Order.placedAt Field.format", "Order.note Field.maxLength"]) assert.ok(held.includes(w), `${w} in ${held.join("; ")}`);
+  for (const w of ["Order Resource.id", "Product Resource.id", "Order.placedAt Field.format"]) assert.ok(held.includes(w), `${w} in ${held.join("; ")}`);
   assert.match(r.reportMd, /## Refused \(3\)/);
   assert.match(r.reportMd, /## Held back until the generator supports them/);
 });
@@ -71,14 +71,14 @@ test("the shop report refuses what it cannot make and says why", async () => {
 test("spec.json is today's schema; the extended spec keeps the held-back keys", async () => {
   const r = await adoptDdl(readFileSync(join(FIXTURES, "shop.pg.sql"), "utf8"));
   const json = JSON.stringify(r.spec);
-  for (const key of ["exclusiveMin", "maxLength", '"column"', '"table"', "date-time"]) assert.ok(!json.includes(key), key);
+  for (const key of ['"column"', '"table"', "date-time"]) assert.ok(!json.includes(key), key);
   const ext = r.extended as { resources: Record<string, any>[] };
   const by = (n: string) => ext.resources.find((x) => x.name === n)!;
   assert.deepEqual(by("Order").id, { type: "uuid" });
   assert.deepEqual(by("Product").id, { type: "text", column: "sku" });
   assert.deepEqual(by("Customer").id, { type: "integer" });
-  assert.equal(by("Product").fields.find((f: any) => f.name === "price").exclusiveMin, 0);
-  assert.equal(by("Customer").fields.find((f: any) => f.name === "email").maxLength, 255);
+  assert.equal(by("Product").fields.find((f: any) => f.name === "price").exclusiveMin, 0, "a strict bound is in spec.json now");
+  assert.equal(by("Customer").fields.find((f: any) => f.name === "email").maxLength, 255, "so is a length");
   assert.equal(by("Order").fields.find((f: any) => f.name === "placedAt").format, "date-time");
 });
 

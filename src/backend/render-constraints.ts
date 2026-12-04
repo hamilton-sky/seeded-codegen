@@ -55,10 +55,19 @@ export type Needs = { drizzle: Set<string>; rules: Set<string>; http: Set<string
  * `check<T>Rules(tx, row)`: each no-overlap, capacity and monotonic rule against the stored row, in a transaction: a
  * rule that is broken throws the HttpError that answers the request, and the transaction undoes the write.
  */
-export function checkFunction(r: ModelResource, model: { resources: ModelResource[] }, needs: Needs): string[] {
+export function checkFunction(r: ModelResource, model: { resources: ModelResource[] }, needs: Needs, workspaces = false): string[] {
   const T = r.name;
   const t = `schema.${tableConst(r.path)}`;
+  // With workspaces a rule compares a row only with the rows of its own workspace.
+  const wsPer = workspaces ? [`[${t}.workspaceId, row.workspaceId]`] : [];
   const conds = (where: Where | undefined): string => {
+    if (workspaces) {
+      needs.drizzle.add("and").add("eq");
+      const use = new Set<string>();
+      const parts = where === undefined ? [] : whereCode(where, r, t, use);
+      for (const u of use) needs.drizzle.add(u);
+      return `and(eq(${t}.workspaceId, row.workspaceId), ${parts.join(", ")})`.replace(", )", ")");
+    }
     if (where === undefined) return "undefined";
     const use = new Set<string>();
     const parts = whereCode(where, r, t, use);
@@ -78,7 +87,7 @@ export function checkFunction(r: ModelResource, model: { resources: ModelResourc
       `  if (`,
       `    await overlapFound(`,
       `      tx,`,
-      `      { table: ${t}, id: ${t}.id, start: ${t}.${o.start.name}, end: ${t}.${o.end.name}, per: [${o.per.map((f) => `[${t}.${f.name}, row.${f.name}]`).join(", ")}], where: ${conds(o.where)}, key: ${q(`${r.path}:overlap:${o.n}`)} },`,
+      `      { table: ${t}, id: ${t}.id, start: ${t}.${o.start.name}, end: ${t}.${o.end.name}, per: [${[...wsPer, ...o.per.map((f) => `[${t}.${f.name}, row.${f.name}]`)].join(", ")}], where: ${conds(o.where)}, key: ${q(`${r.path}:overlap:${o.n}`)} },`,
       `      { id: row.id, start: row.${o.start.name}, end: row.${o.end.name} },`,
       `    )`,
       `  )`,
@@ -110,7 +119,7 @@ export function checkFunction(r: ModelResource, model: { resources: ModelResourc
       `  {`,
       `    const hit = await monotonicBreak(`,
       `      tx,`,
-      `      { table: ${t}, id: ${t}.id, value: ${t}.${m.field.name}, by: ${by}, per: [${m.per.map((f) => `[${t}.${f.name}, row.${f.name}]`).join(", ")}], strict: ${m.strict}, key: ${q(`${r.path}:monotonic:${m.n}`)} },`,
+      `      { table: ${t}, id: ${t}.id, value: ${t}.${m.field.name}, by: ${by}, per: [${[...wsPer, ...m.per.map((f) => `[${t}.${f.name}, row.${f.name}]`)].join(", ")}], strict: ${m.strict}, key: ${q(`${r.path}:monotonic:${m.n}`)} },`,
       `      { id: row.id, value: row.${m.field.name}, by: ${byValue} },`,
       `    );`,
       `    if (hit) throw new HttpError(400, fill(hit.side === "low" ? ${q(m.low)} : ${q(m.high)}, { previous: hit.other, next: hit.other }), ${q(m.field.name)});`,

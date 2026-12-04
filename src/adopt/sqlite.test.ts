@@ -90,8 +90,8 @@ test("a SQLite database built in the test adopts to the expected spec", () => {
       name: "User",
       path: "users",
       fields: [
-        { name: "email", type: "string", unique: true },
-        { name: "nickname", type: "string", optional: true },
+        { name: "email", type: "string", unique: true, maxLength: 120 },
+        { name: "nickname", type: "string", optional: true, maxLength: 30 },
         { name: "age", type: "integer", min: 13, max: 119, optional: true },
         { name: "role", type: "string", values: ["member", "admin"], default: "member" },
         { name: "score", type: "number", default: 0 },

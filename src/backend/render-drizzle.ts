@@ -46,7 +46,7 @@ function column(f: ModelField, model: ApiModel): string {
   if (f.formula) return `${s}.generatedAlwaysAs(sql\`${formulaSql(f.formula, (name) => `"${snake(name)}"`)}\`)`;
   if (f.server === "owner") return `${s}.notNull()`;
   // A record number: the server writes it on create, and no two rows share one.
-  if (f.server === "number") return `${s}.notNull().unique()`;
+  if (f.server === "number") return hasWorkspaces(model) ? `${s}.notNull()` : `${s}.notNull().unique()`;
   if (f.isRef) {
     const parent = model.resources.find((p) => p.name === f.isRef!.resource)!;
     return `${s}.notNull().references(() => ${tableConst(parent.path)}.id, { onDelete: ${JSON.stringify(f.isRef.onDelete)} })`;
@@ -82,7 +82,7 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
   const joins = r.joins.map((j) => ({ j, target: model.resources.find((x) => x.name === j.target)! }));
   const usesIndex = columns.some((f) => kindOf(f).id === "tags") || joins.length > 0 || ws;
   // Unique per workspace: (workspace_id, column), named so the error handler can say which field it was.
-  const wsExtras = ws ? [...columns.filter((x) => x.unique && !x.ignoreCase).map((f) => `unique(${JSON.stringify(`${sqlName}_workspace_id_${snake(f.name)}_unique`)}).on(t.workspaceId, t.${f.name})`), `index(${JSON.stringify(`${sqlName}_workspace_id_idx`)}).on(t.workspaceId)`] : [];
+  const wsExtras = ws ? [...columns.filter((x) => (x.unique && !x.ignoreCase) || x.server === "number").map((f) => `unique(${JSON.stringify(`${sqlName}_workspace_id_${snake(f.name)}_unique`)}).on(t.workspaceId, t.${f.name})`), `index(${JSON.stringify(`${sqlName}_workspace_id_idx`)}).on(t.workspaceId)`] : [];
   const indexes = [...wsExtras, ...drizzleIndexes(r, sqlName, ws)];
   const types = [...new Set([...columns.filter(fromCore).map((f) => kindOf(f).types.drizzle), ...(joins.length || ws ? ["text"] : []), ...(usesIndex ? ["index"] : []), ...(r.archive ? ["timestamp"] : [])])].sort();
   const ownTypes = [...new Set(columns.filter((f) => !fromCore(f)).map((f) => kindOf(f).types.drizzle))].sort();

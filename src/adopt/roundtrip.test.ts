@@ -43,6 +43,9 @@ export const LOSSY_OPENAPI: Record<string, string> = {
   "Resource.hooks, aggregates, permissions, owner": "handlers and rules; the owner field comes back as an optional field",
   "auth.roles, jobs, webhooks, checks, ui": "the document names the API-key header, not the roles",
   "Resource.sort.caseInsensitive when no x-default-sort": "only our own x- hint carries it",
+  "Field.type money, percent, tags, text, url, phone, datetime, file, image": "only our own x-kind hint (with x-currency, x-min-items, x-max-items, x-accept, x-max-bytes) names them; a third-party document reads as strings and numbers",
+  "Resource.filters other than exact, search, sortable, links, title, layout": "query parameters that are not a field's own name (ranges, any-of, contains, ?q=, ?sort=) are reported, not adopted",
+  "Resource.unique, noOverlap, capacity, monotonic, number, archive, csv, compare": "business rules and routes; a record number's field comes back optional",
 };
 
 // ---------- the specs ----------
@@ -61,6 +64,7 @@ function shipped(): { label: string; spec: ApiSpec }[] {
   return out;
 }
 const SPECS = shipped();
+const numbersOf = (spec: ApiSpec): Map<string, string> => new Map(spec.resources.flatMap((r) => (r.number ? [[r.path, r.number.field] as [string, string]] : [])));
 const ownersOf = (spec: ApiSpec): Map<string, string> => new Map(spec.resources.flatMap((r) => (r.owner ? [[r.path, r.owner] as [string, string]] : [])));
 
 // ---------- projections: only what the source can carry ----------
@@ -73,15 +77,25 @@ const norm = (s: string): string => {
 };
 const byName = <T extends { name: string }>(xs: T[]): T[] => [...xs].sort((a, b) => a.name.localeCompare(b.name));
 
-const fieldDb = (f: Field): P => compact({ name: f.name, type: f.type, optional: f.optional, default: f.default, unique: f.unique, min: f.min, max: f.max });
-const fieldApi = (f: Field): P => compact({ ...fieldDb(f), format: f.format, values: f.values, immutable: f.immutable, readOnly: f.readOnly });
+/** A whole number's strict bound is the next whole number's inclusive one: adopt reads it that way, so both sides do. */
+const bounds = (f: Field): P => {
+  const whole = f.type === "integer";
+  const min = whole && f.exclusiveMin !== undefined && Number.isInteger(f.exclusiveMin) ? Math.max(f.min ?? -Infinity, f.exclusiveMin + 1) : f.min;
+  const max = whole && f.exclusiveMax !== undefined && Number.isInteger(f.exclusiveMax) ? Math.min(f.max ?? Infinity, f.exclusiveMax - 1) : f.max;
+  const strict = (v: number | undefined, side: "exclusiveMin" | "exclusiveMax"): number | undefined => (whole && Number.isInteger(v) ? undefined : v);
+  return { min, max, exclusiveMin: strict(f.exclusiveMin, "exclusiveMin"), exclusiveMax: strict(f.exclusiveMax, "exclusiveMax") };
+};
+const fieldDb = (f: Field): P => compact({ name: f.name, type: f.type, optional: f.optional, default: f.default, unique: f.unique, ...bounds(f), minLength: f.minLength, maxLength: f.maxLength });
+const fieldApi = (f: Field): P => compact({ ...fieldDb(f), format: f.format, values: f.values, immutable: f.immutable, readOnly: f.readOnly, currency: f.currency, minItems: f.minItems, maxItems: f.maxItems, accept: f.accept, maxBytes: f.maxBytes, label: f.label });
 
 /** `owners`: path -> the original's owner field, which comes back as a plain field and is left out of both sides. */
-function project(spec: ApiSpec, kind: "db" | "openapi", dbKind?: "pg" | "sqlite", owners: Map<string, string> = new Map()): P[] {
+function project(spec: ApiSpec, kind: "db" | "openapi", dbKind?: "pg" | "sqlite", owners: Map<string, string> = new Map(), numbers: Map<string, string> = new Map()): P[] {
   return [...spec.resources]
     .sort((a, b) => a.path.localeCompare(b.path))
     .map((r: Resource) => {
-      const fields = r.fields.filter((f) => f.name !== owners.get(r.path)).map(kind === "db" ? fieldDb : fieldApi);
+      const numbered = numbers.get(r.path);
+      // A record number is worked out by the server, so the document names it read-only and it comes back optional.
+      const fields = r.fields.filter((f) => f.name !== owners.get(r.path)).map((f) => (kind === "db" ? fieldDb : fieldApi)(f.name === numbered ? { ...f, optional: undefined } : f));
       const base: P = {
         name: r.name,
         path: r.path,
@@ -89,11 +103,11 @@ function project(spec: ApiSpec, kind: "db" | "openapi", dbKind?: "pg" | "sqlite"
         refs: [...r.refs].map((x) => compact({ resource: x.resource, field: x.field, onDelete: x.onDelete, nestedList: kind === "openapi" ? x.nestedList === true : undefined })).sort((a, b) => String(a.field).localeCompare(String(b.field))),
       };
       if (kind === "db" && dbKind === "sqlite") return base;
-      base.computed = byName(r.computed ?? []).map((c) => ({ name: c.name, type: c.type, formula: norm(c.formula) }));
+      base.computed = byName(r.computed ?? []).map((c) => compact({ name: c.name, type: c.type, formula: norm(c.formula), currency: c.currency }));
       if (kind === "openapi") {
         Object.assign(base, {
           operations: [...r.operations].sort(),
-          filters: [...r.filters].sort(),
+          filters: r.filters.filter((f) => typeof f === "string" || (f.match ?? "exact") === "exact").map((f) => (typeof f === "string" ? f : f.field)).filter((n) => r.fields.some((x) => x.name === n) || r.refs.some((x) => x.field === n)).sort(),
           sort: r.sort ? { field: r.sort.field, caseInsensitive: r.sort.caseInsensitive === true } : null,
           paginate: r.paginate ?? null,
           counters: [...r.counters].map((c) => compact({ ...c })).sort((a, b) => a.action.localeCompare(b.action)),
@@ -189,7 +203,7 @@ for (const { label, spec } of SPECS) {
     const r = await adoptOpenApi(doc as Record<string, unknown>, `renderOpenApi(${label})`);
     assert.deepEqual(r.errors, []);
     assert.deepEqual(validateHouseSpec(r.spec), []);
-    assert.deepEqual(project(r.spec, "openapi", undefined, ownersOf(spec)), project(spec, "openapi", undefined, ownersOf(spec)));
+    assert.deepEqual(project(r.spec, "openapi", undefined, ownersOf(spec), numbersOf(spec)), project(spec, "openapi", undefined, ownersOf(spec), numbersOf(spec)));
     assert.equal(r.spec.auth !== undefined, spec.auth !== undefined);
     assert.deepEqual(r.report.filter((e) => e.level === "refused").map((e) => e.message), []);
   });

@@ -280,13 +280,9 @@ export function finish(draft: Draft, opts: { source: string }): AdoptResult {
     return {
       ...rest,
       fields: fields.map((f) => {
-        const { column, exclusiveMin, exclusiveMax, minLength, maxLength, format, ...keep } = f;
+        const { column, format, ...keep } = f;
         const at = `${r.name}.${f.name}`;
         if (column !== undefined) hold(at, "Field.column", column);
-        if (exclusiveMin !== undefined) hold(at, "Field.exclusiveMin", exclusiveMin);
-        if (exclusiveMax !== undefined) hold(at, "Field.exclusiveMax", exclusiveMax);
-        if (minLength !== undefined) hold(at, "Field.minLength", minLength);
-        if (maxLength !== undefined) hold(at, "Field.maxLength", maxLength);
         if (format !== undefined && FORMATS_HELD.has(format)) hold(at, "Field.format", format);
         return (format !== undefined && !FORMATS_HELD.has(format) ? { ...keep, format } : keep) as Field;
       }),

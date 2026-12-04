@@ -51,7 +51,7 @@ cannot be read or is not OpenAPI 3, nothing adoptable is left, the adopted spec 
 | Database | Spec |
 |---|---|
 | table `order_lines` | resource `OrderLine`, path `order-lines` (the last word singular, Pascal case; `Resource.table` only when the generator would name the table differently) |
-| text, varchar(n), char(n), citext | `string`; `maxLength: n` held back |
+| text, varchar(n), char(n), citext | `string`; `maxLength: n` |
 | int2, int4, int8, serial, INTEGER | `integer` |
 | numeric, real, double, money | `number`; `numeric(p,0)` is `integer`; `numeric` named price/amount/cost/total/fee/balance/salary/revenue: a "money?" guess |
 | boolean | `boolean` |
@@ -63,7 +63,7 @@ cannot be read or is not OpenAPI 3, nothing adoptable is left, the adopted spec 
 | `CHECK (x IN ('a','b'))`, `x = ANY (ARRAY[...])`, `x = 'a' OR x = 'b'` | `values` |
 | `CHECK (x >= n)`, `x <= n`, `BETWEEN` | `min`, `max` |
 | `CHECK (x > n)` | integer: `min: n+1` (exact); number: `exclusiveMin` held back |
-| `CHECK (length(x) <= n)`, `>= n` | `maxLength`, `minLength` held back |
+| `CHECK (length(x) <= n)`, `>= n` | `maxLength`, `minLength` |
 | foreign key | `refs`: `field` is the column in camel case; `ON DELETE CASCADE` is `cascade`, everything else `restrict` (SET NULL, SET DEFAULT are a guess); a nullable key is still a required ref (a guess) |
 | UNIQUE, unique index | `unique` on a single column; unique-together, partial and expression indexes are reported |
 | NOT NULL without a default | required |
@@ -91,7 +91,7 @@ CHECK clauses from the `CREATE TABLE` text in `sqlite_master`.
 | `/x` with `GET`, `POST` | resource: `list`, `create`; the name is the component schema's (found by identity after `$ref` resolution), else the path singular |
 | `/x/{id}` with `GET`, `PUT`, `PATCH`, `DELETE` | `get`, `replace`, `update`, `delete` (a resource with no `POST` gets `create` anyway, a guess: the spec requires it) |
 | `/api/v1/x`, or a `servers` base path | the prefix is stripped |
-| component schema properties | `fields`: `type`, `format` (`email`, `date`; `date-time` and `uuid` held back), `enum` (strings), `minimum`/`maximum`, `exclusiveMinimum`/`exclusiveMaximum` in both the 3.0 boolean and the 3.1 numeric form, `minLength`/`maxLength` (held back), `default`, `readOnly`, `nullable` and `type: [t, "null"]` (optional), `required`, `allOf` flattened |
+| component schema properties | `fields`: `type`, `format` (`email`, `date`; `date-time` and `uuid` held back), `enum` (strings), `minimum`/`maximum`, `exclusiveMinimum`/`exclusiveMaximum` in both the 3.0 boolean and the 3.1 numeric form, `minLength`/`maxLength`, `default`, `readOnly`, `nullable` and `type: [t, "null"]` (optional), `required`, `allOf` flattened |
 | `id`, `createdAt` | the generator's own; `updatedAt` is not adopted |
 | property `fooId` naming another resource | `refs` (a guess, or confirmed by a nested route); `onDelete` is not in OpenAPI, so `restrict` is assumed and said |
 | `GET /parents/{id}/children` | `nestedList: true` on the child's ref (a ref is added when the child has no such property) |
@@ -149,7 +149,9 @@ kept (`.codegen-keep`, see below).
 3. When the held-back keys exist (next section), build from `spec.extended.json` (it becomes `spec.json`), then
    `migrate baseline` against the existing database so nothing is created.
 
-## Follow-up renderer work (after Phase 1 merges)
+## Follow-up renderer work
+
+`Field.exclusiveMin`, `exclusiveMax`, `minLength` and `maxLength` are in the spec now (Phase 2 reads them), so adopt writes them into `spec.json` and no longer holds them back. The keys below are still held.
 
 This pass added only `src/adopt/` and tests, so nothing here touches the spec types, the house schema, the renderers or
 `src/model/`. The adopted resources and fields need these additions, each of which adopt already writes into
@@ -160,8 +162,6 @@ This pass added only `src/adopt/` and tests, so nothing here touches the spec ty
 | `Resource.table?: string` | `src/http/spec.ts` `Resource`, the house schema, `src/shared/naming.ts` (`tableSqlName`, `tableConst` callers), `render-drizzle.ts` (the `pgTable` name, the CHECK constraint names), `python/render-sqlalchemy.ts` (`__tablename__`, the `ForeignKey("<table>.id")`), `render-express.ts` / `render-jobs.ts` (the table const) | a table that is not `snake(path)` (`BlogPosts`, `order items`) |
 | `Field.column?: string` and `Ref.column?: string` | the same files: `snake(f.name)` in `render-drizzle.ts` `column()` and `checks`, `formulaSql`, `python/names.ts` `columnName`, `attrName` | a column that is not `snake(field)` (`postTitle`, `ISBN`) |
 | `Resource.id?: { type: "uuid" \| "text" \| "integer"; column?: string }` | `backend-runtime/columns.ts` (`id()` per type), `render-zod.ts` and pydantic (the id schema), `render-express.ts` / `render-fastapi.ts` (`:id` parsed as an integer, a non-integer is a 404), `render-drizzle.ts` and SQLAlchemy (ref columns inherit the parent's id type), `render-tests.ts` / pytest (the unknown-id test uses `"nope"`), the web layer's id handling | serial and uuid keys, `sku text PRIMARY KEY` |
-| `Field.exclusiveMin`, `exclusiveMax` | spec types, house schema, `validate-fields.ts` (with the `min <= max` check), zod and pydantic bounds, the drizzle and SQLAlchemy CHECKs, the UI hint | `CHECK (price > 0)` on a number |
-| `Field.minLength`, `maxLength` | the same, plus `varchar(n)` in the drizzle column type | `varchar(120)`, `CHECK (length(x) <= n)` |
 | `Field.format: "date-time" \| "uuid"` | `validate-fields.ts`, the field-kind registry, drizzle `timestamp`/`uuid` column, UI control | `timestamptz`, `uuid` columns |
 
 Wishes that adopt would use to report fewer guesses, not on the Phase 1 list: an optional ref (`Ref.optional`, for a

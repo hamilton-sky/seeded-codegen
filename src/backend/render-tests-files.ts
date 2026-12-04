@@ -1,7 +1,7 @@
 // The generated tests of attachments and CSV (the `file` and `image` field kinds, POST /files, `csv` on a resource),
 // appended to test/app.test.ts by render-tests.ts. The Python app's tests (python/render-pytest-files.ts) carry the same
 // titles, so the gate proves both backends keep one contract.
-import type { ApiModel, ModelResource } from "../model/api-model";
+import { hasWorkspaces, type ApiModel, type ModelResource } from "../model/api-model";
 import {
   appAccept,
   appMaxBytes,
@@ -27,6 +27,10 @@ function block(title: string, body: string[]): string[] {
   return [``, `test(${q(title)}, async () => {`, ...body.map((l) => `  ${l}`), `});`];
 }
 
+/** The first sample type no field of the app takes (the upload of it is refused). */
+const typeNobodyTakes = (model: ApiModel): string | undefined =>
+  ["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "text/plain", "text/csv"].find((t) => !appAccept(model).some((a) => a === t || (a.endsWith("/*") && t.startsWith(a.slice(0, -1)))));
+
 /** The sample files a model's tests upload, as the table the helpers read. */
 function sampleTable(model: ApiModel): string[] {
   const types = new Set<string>();
@@ -34,6 +38,8 @@ function sampleTable(model: ApiModel): string[] {
   for (const t of appAccept(model)) if (t in SAMPLE_FILES) types.add(t);
   types.add("image/png");
   types.add("text/plain");
+  const nobody = typeNobodyTakes(model);
+  if (nobody) types.add(nobody);
   return [...types].filter((t) => t in SAMPLE_FILES).sort().map((t) => `  ${q(t)}: { ext: ${q(SAMPLE_FILES[t]!.ext)}, base64: ${q(SAMPLE_FILES[t]!.base64)} },`);
 }
 
@@ -99,6 +105,8 @@ export function filesTests(model: ApiModel): string[] {
 
 function appFilesTests(model: ApiModel): string[] {
   if (!usesFiles(model)) return [];
+  /** With workspaces a download names who asks (the upload's workspace is the one that may read it). */
+  const DL = hasWorkspaces(model) ? ", { headers: FILE_USER }" : "";
   const rule = uploadRule(model);
   const max = appMaxBytes(model);
   const out: string[] = [
@@ -110,25 +118,25 @@ function appFilesTests(model: ApiModel): string[] {
       `assert.equal(r.body.name, "lunch.png");`,
       `assert.equal(r.body.size, bytes.length);`,
       `assert.equal(r.body.contentType, "image/png");`,
-      `const got = await fetch(\`\${base}/files/\${r.body.id}\`);`,
+      `const got = await fetch(\`\${base}/files/\${r.body.id}\`${DL});`,
       `assert.equal(got.status, 200);`,
       `assert.equal(got.headers.get("content-type"), "image/png");`,
       `assert.deepEqual(Buffer.from(await got.arrayBuffer()), bytes);`,
     ]),
     ...block("files: GET /files/:id names the file in Content-Disposition and is not sniffed", [
       `const r = await upload(Buffer.from(SAMPLE_FILES["image/png"]!.base64, "base64"), "my lunch ü.png", "image/png");`,
-      `const got = await fetch(\`\${base}/files/\${r.body.id}\`);`,
+      `const got = await fetch(\`\${base}/files/\${r.body.id}\`${DL});`,
       `const disposition = got.headers.get("content-disposition") ?? "";`,
       `assert.match(disposition, /^inline; filename="/);`,
       `assert.ok(disposition.includes(encodeURIComponent("my lunch ü.png")), disposition);`,
       `assert.equal(got.headers.get("x-content-type-options"), "nosniff");`,
-      `const info = await fetch(\`\${base}/files/\${r.body.id}/info\`);`,
+      `const info = await fetch(\`\${base}/files/\${r.body.id}/info\`${DL});`,
       `assert.deepEqual(await info.json(), { id: r.body.id, name: "my lunch ü.png", size: Buffer.from(SAMPLE_FILES["image/png"]!.base64, "base64").length, contentType: "image/png" });`,
     ]),
     ...block("files: an unknown file id is 404", [
-      `assert.equal((await fetch(\`\${base}/files/missing\`)).status, 404);`,
-      `assert.equal((await fetch(\`\${base}/files/00000000-0000-4000-8000-000000000000\`)).status, 404);`,
-      `assert.equal((await fetch(\`\${base}/files/..%2F..%2Fpackage.json\`)).status, 404);`,
+      `assert.equal((await fetch(\`\${base}/files/missing\`${DL})).status, 404);`,
+      `assert.equal((await fetch(\`\${base}/files/00000000-0000-4000-8000-000000000000\`${DL})).status, 404);`,
+      `assert.equal((await fetch(\`\${base}/files/..%2F..%2Fpackage.json\`${DL})).status, 404);`,
     ]),
     ...block("files: an upload with no file part is 400", [
       `const form = new FormData();`,
@@ -153,7 +161,7 @@ function appFilesTests(model: ApiModel): string[] {
     ]),
   ];
   // A type no field takes (the first of these none lists).
-  const nobody = ["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "text/plain", "text/csv"].find((t) => !appAccept(model).some((a) => a === t || (a.endsWith("/*") && t.startsWith(a.slice(0, -1)))));
+  const nobody = typeNobodyTakes(model);
   if (nobody)
     out.push(
       ...block(`files: a file of a type no field takes is 400`, [
@@ -177,6 +185,7 @@ function appFilesTests(model: ApiModel): string[] {
 /** The tests of one resource's file fields. */
 function fieldFileTests(r: ModelResource, model: ApiModel): string[] {
   const T = r.name;
+  const DL = hasWorkspaces(model) ? ", { headers: FILE_USER }" : "";
   const out: string[] = [];
   for (const f of fileFieldsOf(r)) {
     out.push(
@@ -185,7 +194,7 @@ function fieldFileTests(r: ModelResource, model: ApiModel): string[] {
         `b.${f.name} = await sampleFile(${q(sampleTypeOf(f))});`,
         `const row = await post(${q(`/${r.path}`)}, b);`,
         `assert.equal(row.${f.name}, b.${f.name});`,
-        `assert.equal((await fetch(\`\${base}/files/\${row.${f.name}}\`)).status, 200);`,
+        `assert.equal((await fetch(\`\${base}/files/\${row.${f.name}}\`${DL})).status, 200);`,
       ]),
     );
     const wrong = typeFieldRefuses(f, model);

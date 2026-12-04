@@ -1,5 +1,5 @@
 -- drizzle-kit 0.31.11 'generate' output for targets/courses/spec.json (generator renderBackend), unedited below this line.
--- spec-sha256: 3b61d1996ee8d700f9819ac9cb324326f9df197f230dd12cb8f99d3e81eeef86
+-- spec-sha256: 0a8ccb4b36cef450ab684ac9069538961c1c1b7af8ba8855b6e0660265545d23
 CREATE TABLE "courses" (
 	"id" text PRIMARY KEY NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,

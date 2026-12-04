@@ -5,6 +5,7 @@
 // They use the helpers of that file (make<Name>, input<Name>, call, callAs, userFor), and the two helpers below.
 import { hasWorkspaces, isAudited, type ApiModel, type ModelResource } from "../model/api-model";
 import { tableConst } from "./names";
+import { workspaceFeatureTests } from "./render-tests-workspace-rules";
 
 const q = (s: string): string => JSON.stringify(s);
 
@@ -80,9 +81,9 @@ function isolationTests(r: ModelResource, model: ApiModel): string[] {
   if (ops.has("list")) {
     out.push(
       ...block(`${T}: the list holds only the open workspace's rows, and each workspace sees its own`, [
-        `const mine = await make${T}();`,
         `const theirs = await make${T}();`,
         `await moveAway(${table}, theirs.id);`,
+        `const mine = await make${T}();`,
         `const here = idsOf((await call("GET", ${q(path)})).body);`,
         `assert.ok(here.includes(mine.id));`,
         `assert.ok(!here.includes(theirs.id));`,
@@ -91,12 +92,12 @@ function isolationTests(r: ModelResource, model: ApiModel): string[] {
         `assert.ok(!there.includes(mine.id));`,
       ]),
     );
-    for (const f of r.filters)
+    for (const f of r.filterSpecs.filter((x) => x.match === "exact" && x.link !== true).map((x) => x.field))
       out.push(
         ...block(`${T}: filtering by ${f} never finds a row of another workspace`, [
-          `const mine = await make${T}();`,
           `const theirs = await make${T}();`,
           `await moveAway(${table}, theirs.id);`,
+          `const mine = await make${T}();`,
           `for (const row of [mine, theirs]) {`,
           `  const r = await call("GET", \`${path}?${f}=\${encodeURIComponent(String(row.${f}))}\`);`,
           `  assert.equal(r.status, 200, JSON.stringify(r.body));`,
@@ -221,5 +222,5 @@ function auditTests(r: ModelResource, model: ApiModel): string[] {
 
 /** The per-resource tests of an app with workspaces or an audit log. */
 export function workspaceResourceTests(model: ApiModel): string[] {
-  return model.resources.flatMap((r) => [...(hasWorkspaces(model) ? isolationTests(r, model) : []), ...(isAudited(model, r) ? auditTests(r, model) : [])]);
+  return model.resources.flatMap((r) => [...(hasWorkspaces(model) ? [...isolationTests(r, model), ...workspaceFeatureTests(r, model)] : []), ...(isAudited(model, r) ? auditTests(r, model) : [])]);
 }

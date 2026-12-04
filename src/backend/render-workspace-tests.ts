@@ -7,6 +7,7 @@
 import { hasWorkspaces, type ApiModel } from "../model/api-model";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
 import { kebab } from "./names";
+import { joinTable } from "./render-lists";
 
 const q = (s: string): string => JSON.stringify(s);
 
@@ -198,6 +199,8 @@ export function renderWorkspaceTests(model: ApiModel): string {
 export function renderScopeGuardTest(model: ApiModel): string {
   if (!hasWorkspaces(model)) throw new Error("renderScopeGuardTest: the model has no workspaces");
   const routers = model.resources.map((r) => `${kebab(r.name)}-router.ts`);
+  // A join table has no workspace of its own: it is only reached with the id of a row the route has already loaded in the workspace.
+  const joins = model.resources.flatMap((r) => r.joins.map((j) => joinTable(j.table)));
   return `${[
     HEADER,
     `import { test } from "node:test";`,
@@ -206,13 +209,16 @@ export function renderScopeGuardTest(model: ApiModel): string {
     ``,
     `const server = (file: string): string => readFileSync(new URL(\`../src/server/\${file}\`, import.meta.url), "utf8");`,
     `const ROUTERS = ${JSON.stringify(routers)};`,
+    `/** The join tables of the many-to-many links: reached only through a row the route has loaded in the workspace. */`,
+    `const JOINS: string[] = ${JSON.stringify(joins)};`,
+    `const ownRows = (file: string): string => statements(server(file)).filter((s) => !JOINS.some((j) => s.includes(j))).join(";");`,
     ``,
     `/** The statements of a file: its text cut at each ";" that ends one (a message with ";" inside a string is cut too, harmlessly). */`,
     `const statements = (text: string): string[] => text.split(";");`,
     ``,
     `test("every query on a resource's rows goes through scoped(), in every router", () => {`,
     `  for (const file of ROUTERS) {`,
-    `    for (const s of statements(server(file))) {`,
+    `    for (const s of statements(ownRows(file))) {`,
     `      if (/\\b(?:db|tx|q)\\s*\\.(?:update|delete)\\(|\\.from\\(|\\.\\$count\\(/.test(s)) assert.ok(s.includes("scoped(") || (s.includes("inWorkspace") && /const inWorkspace = scoped\\(/.test(server(file))), \`\${file}: a query that is not scoped:\\n\${s.trim()}\`);`,
     `      if (/\\.insert\\(/.test(s)) assert.ok(s.includes("workspaceId: ws"), \`\${file}: an insert that does not set the workspace:\\n\${s.trim()}\`);`,
     `    }`,
@@ -221,7 +227,7 @@ export function renderScopeGuardTest(model: ApiModel): string {
     ``,
     `test("no router reads a row by id alone", () => {`,
     `  for (const file of ROUTERS) {`,
-    `    const text = server(file);`,
+    `    const text = ownRows(file);`,
     `    assert.ok(!/\\.where\\(eq\\(/.test(text), \`\${file}: a .where(eq(...)) outside scoped()\`);`,
     `    assert.ok(!/\\.where\\(and\\(/.test(text), \`\${file}: a .where(and(...)) outside scoped()\`);`,
     `  }`,

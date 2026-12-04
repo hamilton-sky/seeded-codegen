@@ -266,7 +266,8 @@ export function draftFromOpenApi(doc: Obj): Draft {
         continue;
       }
       if (isObj(raw) && typeof raw["x-computed"] === "string" && (raw.type === "number" || raw.type === "integer") && typeof parseFormula(raw["x-computed"]) !== "string" && FIELD_RE.test(prop)) {
-        (res.computed ??= []).push({ name: prop, type: raw.type, formula: raw["x-computed"] });
+        const money = raw["x-kind"] === "money";
+        (res.computed ??= []).push({ name: prop, type: money ? "money" : raw.type, formula: raw["x-computed"], ...(money && typeof raw["x-currency"] === "string" ? { currency: raw["x-currency"] } : {}) });
         taken.add(prop);
         add("mapped", at, `Computed field: ${raw["x-computed"]}.`);
         continue;
@@ -353,6 +354,9 @@ function fieldOf(prop: string, raw: unknown, required: boolean, at: string, add:
     types = types.filter((t) => t !== "null");
   }
   if (Array.isArray(merged.enum) && merged.enum.includes(null)) nullable = true;
+  // Our own renderOpenApi names the house kinds (money, tags, file...) in `x-kind`; a third-party document has none.
+  const kind = typeof merged["x-kind"] === "string" && HOUSE_KINDS.has(merged["x-kind"]) ? (merged["x-kind"] as DraftField["type"]) : undefined;
+  if (kind === "tags" && types[0] === "array") types = ["string"];
   const reason = ((): string | undefined => {
     if (merged.oneOf || merged.anyOf) return "oneOf/anyOf";
     if (types.length !== 1) return types.length ? `type ${types.join("|")}` : "no type";
@@ -431,10 +435,24 @@ function fieldOf(prop: string, raw: unknown, required: boolean, at: string, add:
     else f.unique = true;
   }
   if (merged["x-immutable"] === true) f.immutable = true;
+  if (kind) {
+    f.type = kind;
+    delete f.format;
+    if (kind !== "tags") delete f.values;
+    if (typeof merged["x-currency"] === "string") f.currency = merged["x-currency"];
+    if (typeof merged["x-min-items"] === "number") f.minItems = merged["x-min-items"];
+    if (typeof merged["x-max-items"] === "number") f.maxItems = merged["x-max-items"];
+    if (Array.isArray(merged["x-accept"])) f.accept = merged["x-accept"].map(String);
+    if (typeof merged["x-max-bytes"] === "number") f.maxBytes = merged["x-max-bytes"];
+  }
+  if (typeof merged["x-label"] === "string") f.label = merged["x-label"];
   add("mapped", at, `Field ${name}: ${f.type}${f.format ? ` (${f.format})` : ""}${f.values ? ` one of ${f.values.join(", ")}` : ""}${f.optional ? ", optional" : f.default !== undefined ? `, default ${JSON.stringify(f.default)}` : ", required"}.`);
   name = f.name;
   return f;
 }
+
+/** The field types a document of ours names with `x-kind`: not an OpenAPI type of their own. */
+const HOUSE_KINDS = new Set(["datetime", "text", "money", "url", "phone", "percent", "tags", "file", "image"]);
 
 // ---------- state machine and actions ----------
 

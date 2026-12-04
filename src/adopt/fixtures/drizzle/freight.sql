@@ -1,5 +1,5 @@
 -- drizzle-kit 0.31.11 'generate' output for targets/freight/spec.json (generator renderBackend), unedited below this line.
--- spec-sha256: 3348db6f534d542c77d2630e13c41db1c17cf75a088d63d07a55798df692cb80
+-- spec-sha256: 2e56c776e9b8995e7d24726820007026165b1d10302f5268882c609466f92cd2
 CREATE TABLE "trucks" (
 	"id" text PRIMARY KEY NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -7,7 +7,7 @@ CREATE TABLE "trucks" (
 	"capacity_kg" double precision NOT NULL,
 	"status" text DEFAULT 'available' NOT NULL,
 	CONSTRAINT "trucks_plate_unique" UNIQUE("plate"),
-	CONSTRAINT "trucks_capacity_kg_min" CHECK ("trucks"."capacity_kg" >= 1)
+	CONSTRAINT "trucks_capacity_kg_xmin" CHECK ("trucks"."capacity_kg" > 0)
 );
 --> statement-breakpoint
 CREATE TABLE "shipments" (
