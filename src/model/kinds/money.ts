@@ -63,6 +63,7 @@ export const moneyKind: FieldKind = {
       bounds(f).map((b) => b.zod).join("")
     );
   },
+  range: "money",
   types: { drizzle: "moneyMinorUnits", sqlalchemy: "BigInteger", python: "str" },
   drizzleColumn: {
     from: "column-types",

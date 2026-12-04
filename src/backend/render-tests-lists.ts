@@ -55,7 +55,7 @@ function caseLines(c: ListCase, r: ModelResource, model: ApiModel): string[] {
         `}`,
       ]);
     case "range": {
-      const key = c.range === "number" || c.range === "integer" ? "Number(x[" + q(f) + "])" : "String(x[" + q(f) + "])";
+      const key = c.range === "number" || c.range === "integer" || c.range === "money" ? "Number(x[" + q(f) + "])" : "String(x[" + q(f) + "])";
       return block(c.title, [
         `const a = await make${T}();`,
         `const b = await make${T}();`,
@@ -77,7 +77,7 @@ function caseLines(c: ListCase, r: ModelResource, model: ApiModel): string[] {
       ]);
     }
     case "range-bad": {
-      const bad = c.range === "number" || c.range === "integer" ? "abc" : "not-a-date";
+      const bad = c.range === "number" || c.range === "integer" || c.range === "money" ? "abc" : "not-a-date";
       return block(c.title, [
         `for (const name of [${q(`${f}Min`)}, ${q(`${f}Max`)}]) {`,
         `  const r = await call("GET", \`${path}?\${name}=${bad}\`);`,

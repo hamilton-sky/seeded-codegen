@@ -17,7 +17,7 @@ from server.http import MAX_SAFE_INTEGER, HttpError
 
 FilterType = Literal["string", "number", "integer", "boolean"]
 #: How a range filter's bounds are read (the kind of the field says, src/model/kind-support.ts RangeType).
-RangeKind = Literal["number", "integer", "date", "datetime"]
+RangeKind = Literal["number", "integer", "date", "datetime", "instant", "money"]
 
 #: The most words ``?q=`` reads; the rest are ignored.
 MAX_SEARCH_WORDS = 8
@@ -31,6 +31,8 @@ _DIGITS = re.compile(r"[0-9]+")
 _NUMBER = re.compile(r"-?[0-9]+(\.[0-9]+)?(e[+-][0-9]+)?")
 _BOUND = re.compile(r"-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?")
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_INSTANT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})")
+_AMOUNT = re.compile(r"-?([0-9]+)(\.([0-9]+))?")
 _DATETIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})?")
 
 
@@ -130,7 +132,7 @@ def _is_date(text: str) -> bool:
     return True
 
 
-def parse_bound(query: QueryParams, param: str, kind: RangeKind) -> str | int | float | None:
+def parse_bound(query: QueryParams, param: str, kind: RangeKind, scale: int = 2) -> str | int | float | None:
     """
     The bound ``?<param>=<text>`` names: None when the parameter is absent or empty, else a number (for number and
     integer) or the text itself (date and datetime, which compare as text), as the field's type reads it; any other
@@ -157,6 +159,24 @@ def parse_bound(query: QueryParams, param: str, kind: RangeKind) -> str | int | 
         if not _is_date(raw):
             raise HttpError(400, f"{param} must be a date written YYYY-MM-DD", param)
         return raw
+    if kind == "instant":
+        # An instant is stored in UTC to the millisecond: the bound is written the same way, so text and time order agree.
+        problem = f"{param} must be a date and time with a zone, written like 2031-01-31T09:30:00Z"
+        if _INSTANT.fullmatch(raw) is None or not _is_date(raw[:10]):
+            raise HttpError(400, problem, param)
+        try:
+            moment = datetime.datetime.fromisoformat(raw.replace(" ", "T").replace("Z", "+00:00"))
+        except ValueError:
+            raise HttpError(400, problem, param) from None
+        return moment.astimezone(datetime.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    if kind == "money":
+        # An amount is a decimal text at the currency's decimals, small enough to be whole minor units a bigint column holds.
+        found = _AMOUNT.fullmatch(raw)
+        if found is None or len(found.group(1)) > 15 - scale:
+            raise HttpError(400, f"{param} must be an amount", param)
+        if len(found.group(3) or "") > scale:
+            raise HttpError(400, f"{param} must have at most {scale} decimals", param)
+        return raw
     if _DATETIME.fullmatch(raw) is None or not _is_date(raw[:10]):
         raise HttpError(400, f"{param} must be a date and time written like 2031-01-31T09:30:00Z", param)
     return raw
@@ -167,15 +187,16 @@ def like_pattern(word: str) -> str:
     return "%" + re.sub(r"([\\%_])", r"\\\1", word) + "%"
 
 
-def range_where(query: QueryParams, ranges: dict[str, tuple[ColumnElement[Any], RangeKind]]) -> ColumnElement[bool] | None:
+def range_where(query: QueryParams, ranges: dict[str, tuple[Any, ...]]) -> ColumnElement[bool] | None:
     """
     The WHERE condition of a list's range filters: for each ``<field>Min=`` present, the column is at least it, and for
     each ``<field>Max=`` at most it (both inclusive). A bound that is not a value of the field's type is a 400.
     """
     conditions: list[ColumnElement[bool]] = []
-    for name, (column, kind) in ranges.items():
-        low = parse_bound(query, f"{name}Min", kind)
-        high = parse_bound(query, f"{name}Max", kind)
+    for name, (column, kind, *rest) in ranges.items():
+        scale = rest[0] if rest else 2
+        low = parse_bound(query, f"{name}Min", kind, scale)
+        high = parse_bound(query, f"{name}Max", kind, scale)
         if low is not None:
             conditions.append(column >= low)
         if high is not None:

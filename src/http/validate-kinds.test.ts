@@ -64,6 +64,9 @@ test("tags: limits, values and defaults", () => {
 test("text, datetime, money and tags have no exact-match filter, and tags and text do not sort", () => {
   const fields = [{ name: "n", type: "text" }, { name: "d", type: "datetime" }, { name: "m", type: "money", currency: "EUR" }, { name: "t", type: "tags" }];
   for (const name of ["n", "d", "m", "t"]) says(one(fields, { filters: [name] }), `filter "${name}"`);
+  // An instant and an amount are filtered by range (and a percent, a plain number, by anything a number takes).
+  for (const name of ["d", "m"]) quiet(one(fields, { filters: [{ field: name, match: "range" }] }));
+  says(one(fields, { filters: [{ field: "d", match: "any" }] }), 'filter "d"');
   says(one(fields, { sort: { field: "t" } }), "has no order to sort by");
   says(one(fields, { sort: { field: "n" } }), "has no order to sort by");
   quiet(one(fields, { sort: { field: "d" } }));

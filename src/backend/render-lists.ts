@@ -2,6 +2,7 @@
 // code of each as lines, and the imports it needs. Code strings only; nothing here runs in the app. The runtime half is
 // backend-runtime/list.ts and list-parse.ts; python/render-fastapi.ts writes the same behaviour for the Python app.
 import type { ApiModel, ModelResource } from "../model/api-model";
+import { scaleFor } from "../model/kinds/money";
 import { filterType, msg } from "../model/field-kinds";
 import { tableConst } from "./names";
 import { columnOf } from "./render-rules";
@@ -49,7 +50,7 @@ export function listQuery(r: ModelResource, model: ApiModel): ListQuery {
   const ranges = kinds("range");
   if (ranges.length) {
     list.add("rangeWhere");
-    conditions.push(`rangeWhere(req.query, { ${ranges.map((f) => `${f.field}: [${col(f.field)}, ${q(f.range!)}]`).join(", ")} })`);
+    conditions.push(`rangeWhere(req.query, { ${ranges.map((f) => `${f.field}: [${col(f.field)}, ${q(f.range!)}${f.range === "money" ? `, ${scaleFor(columnOf(r, f.field)! as never)}` : ""}]`).join(", ")} })`);
   }
   const contains = kinds("contains");
   if (contains.length) {

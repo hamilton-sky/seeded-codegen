@@ -72,7 +72,15 @@
       ],
       "filters": [
         "discount",
-        "contactPhone"
+        "contactPhone",
+        {
+          "field": "startsAt",
+          "match": "range"
+        },
+        {
+          "field": "ticketPrice",
+          "match": "range"
+        }
       ],
       "sort": {
         "field": "startsAt"

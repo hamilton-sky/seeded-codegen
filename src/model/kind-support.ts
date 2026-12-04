@@ -49,9 +49,10 @@ export type SampleValue = string | number | boolean | string[];
  * How a list's range filter (`?<f>Min=` and `?<f>Max=`, inclusive) reads and compares a kind's values: the runtime's
  * parser of that name (backend-runtime/list-parse.ts, python-runtime/server/listing.py). A kind without `range` cannot be
  * a range filter. A new kind (money, date-time) names the parser that fits its stored form; "datetime" compares ISO 8601
- * text, so it needs the kind to store UTC text.
+ * text, so it needs the kind to store UTC text; "instant" takes any RFC 3339 instant with a zone and writes it in UTC to the
+ * millisecond, as the datetime kind stores it; "money" is a decimal text at the currency's decimals (the column converts it).
  */
-export type RangeType = "number" | "integer" | "date" | "datetime";
+export type RangeType = "number" | "integer" | "date" | "datetime" | "instant" | "money";
 
 export interface FieldKind {
   readonly id: KindId;

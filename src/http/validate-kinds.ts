@@ -2,7 +2,7 @@
 // `money`, `url`, `phone`, `percent` and `tags`, and where a resource may use them (filters, sort, compare, unique). One of
 // HOUSE_VALIDATORS (src/http/spec.ts). Tolerates any shape (a message, never a crash); messages are written for the model
 // to read and fix.
-import { filterName } from "./filters";
+import { filterMatch, filterName } from "./filters";
 import { CURRENCIES, isPhone, MONEY_MAX_MINOR, minorOf, scaleOf, TAGS_DEFAULT_MAX, URL_PATTERN } from "../model/formats";
 import type { ApiSpec, Field, Resource } from "./spec";
 
@@ -18,10 +18,12 @@ const MAX_ITEMS = 50;
 /** The kinds an exact-match filter cannot take, and why. */
 const NOT_FILTERABLE: Record<string, string> = {
   text: "long text is not matched exactly",
-  datetime: "an instant is filtered by range (a later release adds it)",
-  money: "an amount is filtered by range (a later release adds it)",
+  datetime: 'an instant is filtered by range: write the filter as { "field": "<name>", "match": "range" }',
+  money: 'an amount is filtered by range: write the filter as { "field": "<name>", "match": "range" }',
   tags: "tags are filtered by the tags a row has (a later release adds it)",
 };
+/** The kinds that take a range filter and no other (a percent is a plain number, so it takes any). */
+const RANGE_ONLY = new Set(["datetime", "money"]);
 
 /** One field's checks. */
 function fieldErrors(r: Resource, f: Field): string[] {
@@ -118,8 +120,10 @@ export function kindErrors(spec: ApiSpec): string[] {
     const fields = Array.isArray(r.fields) ? r.fields : [];
     for (const f of fields) if (isObject(f)) errors.push(...fieldErrors(r, f));
     const byName = new Map(fields.map((f) => [f.name, f]));
-    for (const name of (Array.isArray(r.filters) ? r.filters : []).map(filterName)) {
-      const why = NOT_FILTERABLE[(byName.get(name)?.type as string) ?? ""];
+    for (const entry of Array.isArray(r.filters) ? r.filters : []) {
+      const name = filterName(entry);
+      const type = (byName.get(name)?.type as string) ?? "";
+      const why = RANGE_ONLY.has(type) && filterMatch(entry) === "range" ? undefined : NOT_FILTERABLE[type];
       if (why) errors.push(`${r.name}: filter "${name}" is ${byName.get(name)!.type}; ${why}. Leave it out of filters.`);
     }
     const sortField = isObject(r.sort) ? byName.get(String((r.sort as { field?: unknown }).field)) : undefined;

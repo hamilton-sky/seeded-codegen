@@ -72,11 +72,11 @@ export function filterWhere(query: Query, filters: Record<string, [AnyColumn, Fi
  * `<field>Max=` at most it (both inclusive; a field left alone adds nothing). A bound that is not a value of the field's
  * type is a 400 naming the parameter.
  */
-export function rangeWhere(query: Query, ranges: Record<string, [AnyColumn, RangeType]>): SQL | undefined {
+export function rangeWhere(query: Query, ranges: Record<string, [AnyColumn, RangeType, number?]>): SQL | undefined {
   const conditions: SQL[] = [];
-  for (const [name, [column, type]] of Object.entries(ranges)) {
-    const min = parseBound(query, `${name}Min`, type);
-    const max = parseBound(query, `${name}Max`, type);
+  for (const [name, [column, type, scale]] of Object.entries(ranges)) {
+    const min = parseBound(query, `${name}Min`, type, scale);
+    const max = parseBound(query, `${name}Max`, type, scale);
     if (min !== undefined) conditions.push(gte(column, min));
     if (max !== undefined) conditions.push(lte(column, max));
   }

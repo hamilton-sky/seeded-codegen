@@ -48,7 +48,7 @@ function filterErrors(r: Resource, columns: Map<string, Field>, links: Set<strin
     const f = columns.get(field);
     if (!f) return; // validateApiSpec says the field is unknown
     if (match === "any" && f.type === "boolean") errors.push(`${r.name}: filter "${field}" with match "any" cannot be a boolean; a boolean has two values, use the exact filter.`);
-    if (match === "range" && rangeTypeOf(f) === undefined) errors.push(`${r.name}: filter "${field}" with match "range" needs a number, integer or date field; ${field} is ${f.format ?? f.type}.`);
+    if (match === "range" && rangeTypeOf(f) === undefined) errors.push(`${r.name}: filter "${field}" with match "range" needs a number, integer, percent, money, date or date-and-time field; ${field} is ${f.format ?? f.type}.`);
     if (match === "contains" && !isFreeText(f)) errors.push(`${r.name}: filter "${field}" with match "contains" needs a text field (not a ref, a date or a field with values); use exact or any for ${field}.`);
     const params = match === "range" ? [`${field}Min`, `${field}Max`] : match === "contains" ? [`${field}Contains`] : [];
     for (const p of params) if (used.has(p) || RESERVED_PARAMS.includes(p)) errors.push(`${r.name}: filter "${field}" would read ?${p}=, which is also a field or a reserved parameter; rename the field ${p}.`);

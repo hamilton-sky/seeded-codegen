@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 type Parse = {
-  parseBound(q: Record<string, unknown>, param: string, type: string): string | number | undefined;
+  parseBound(q: Record<string, unknown>, param: string, type: string, scale?: number): string | number | undefined;
   likePattern(word: string): string;
   searchWords(q: Record<string, unknown>): string[] | null;
   parseSort(q: Record<string, unknown>, allowed: string[]): { field: string; desc: boolean } | undefined;
@@ -73,4 +73,21 @@ test("repeated and nested query values are read as text values or refused", () =
   assert.deepEqual(parse.textValues({ status: "a" }, "status"), ["a"]);
   assert.deepEqual(parse.textValues({}, "status"), []);
   assert.equal(parse.textValues({ status: { x: "1" } }, "status"), null);
+});
+
+test("an instant bound is written in UTC to the millisecond, as the datetime kind stores it, and needs a zone", () => {
+  assert.equal(parse.parseBound({ atMin: "2031-04-10T09:30:00+02:00" }, "atMin", "instant"), "2031-04-10T07:30:00.000Z");
+  assert.equal(parse.parseBound({ atMin: "2031-04-10 09:30Z" }, "atMin", "instant"), "2031-04-10T09:30:00.000Z");
+  for (const bad of ["2031-04-10T09:30:00", "2031-04-10", "2031-02-30T10:00:00Z", "soon"])
+    assert.throws(() => parse.parseBound({ atMin: bad }, "atMin", "instant"), badRequest("atMin must be a date and time with a zone, written like 2031-01-31T09:30:00Z", "atMin"), bad);
+});
+
+test("a money bound is a decimal text with at most the currency's decimals", () => {
+  assert.equal(parse.parseBound({ priceMin: "10.50" }, "priceMin", "money", 2), "10.50");
+  assert.equal(parse.parseBound({ priceMin: "-3" }, "priceMin", "money", 2), "-3");
+  assert.equal(parse.parseBound({ priceMin: "1000" }, "priceMin", "money", 0), "1000");
+  assert.throws(() => parse.parseBound({ priceMin: "10.505" }, "priceMin", "money", 2), badRequest("priceMin must have at most 2 decimals", "priceMin"));
+  assert.throws(() => parse.parseBound({ priceMin: "1.5" }, "priceMin", "money", 0), badRequest("priceMin must have at most 0 decimals", "priceMin"));
+  for (const bad of ["abc", "1e5", "9999999999999999", "1,5"])
+    assert.throws(() => parse.parseBound({ priceMin: bad }, "priceMin", "money", 2), badRequest("priceMin must be an amount", "priceMin"), bad);
 });

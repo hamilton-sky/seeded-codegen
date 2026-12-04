@@ -8,7 +8,7 @@ import { HttpError } from "./http.ts";
 export type Query = Record<string, unknown>;
 
 /** How a range filter's bounds are read: the kind of the field says (src/model/kind-support.ts RangeType). */
-export type RangeType = "number" | "integer" | "date" | "datetime";
+export type RangeType = "number" | "integer" | "date" | "datetime" | "instant" | "money";
 
 /** The most words `?q=` reads; the rest are ignored. */
 export const MAX_SEARCH_WORDS = 8;
@@ -19,6 +19,8 @@ const INT_MIN = -2147483648;
 const INT_MAX = 2147483647;
 const NUMBER = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const INSTANT = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+const AMOUNT = /^-?(\d+)(\.(\d+))?$/;
 const DATETIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/;
 
 /** The value of `key` the caller sent, or undefined: only the query's own keys count (never `constructor`). */
@@ -32,7 +34,7 @@ const isDate = (text: string): boolean => DATE.test(text) && new Date(Date.parse
  * integer) or the text itself (date and datetime, which compare as text), as the field's type reads it; any other value
  * is a 400 that names the parameter. A repeated key, or an object, is a 400 too.
  */
-export function parseBound(query: Query, param: string, type: RangeType): string | number | undefined {
+export function parseBound(query: Query, param: string, type: RangeType, scale = 2): string | number | undefined {
   const raw = own(query, param);
   if (raw === undefined || raw === "") return undefined;
   if (typeof raw !== "string") throw new HttpError(400, `${param} must be given once`, param);
@@ -47,6 +49,19 @@ export function parseBound(query: Query, param: string, type: RangeType): string
     case "date":
       if (!isDate(raw)) throw new HttpError(400, `${param} must be a date written YYYY-MM-DD`, param);
       return raw;
+    case "instant": {
+      // An instant is stored in UTC to the millisecond: the bound is written the same way, so text and time order agree.
+      const time = INSTANT.test(raw) && isDate(raw.slice(0, 10)) ? Date.parse(raw.replace(" ", "T")) : Number.NaN;
+      if (Number.isNaN(time)) throw new HttpError(400, `${param} must be a date and time with a zone, written like 2031-01-31T09:30:00Z`, param);
+      return new Date(time).toISOString();
+    }
+    case "money": {
+      // An amount is a decimal text at the currency's decimals, small enough to be whole minor units a bigint column holds.
+      const m = AMOUNT.exec(raw);
+      if (!m || m[1]!.length > 15 - scale) throw new HttpError(400, `${param} must be an amount`, param);
+      if ((m[3]?.length ?? 0) > scale) throw new HttpError(400, `${param} must have at most ${scale} decimals`, param);
+      return raw;
+    }
     case "datetime":
       if (!DATETIME.test(raw) || !isDate(raw.slice(0, 10))) throw new HttpError(400, `${param} must be a date and time written like 2031-01-31T09:30:00Z`, param);
       return raw;

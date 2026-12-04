@@ -129,3 +129,23 @@ def test_link_ids_are_deduplicated_and_must_be_an_array_of_strings() -> None:
         assert raised.value.field == "tagIds"
     with pytest.raises(HttpError):
         link_ids({"tagIds": [str(i) for i in range(MAX_LINK_IDS + 1)]}, "tagIds")
+
+
+def test_an_instant_bound_is_written_in_utc_to_the_millisecond() -> None:
+    assert parse_bound(q(atMin="2031-04-10T09:30:00+02:00"), "atMin", "instant") == "2031-04-10T07:30:00.000Z"  # type: ignore[arg-type]
+    assert parse_bound(q(atMin="2031-04-10 09:30Z"), "atMin", "instant") == "2031-04-10T09:30:00.000Z"  # type: ignore[arg-type]
+    for bad in ("2031-04-10T09:30:00", "2031-04-10", "2031-02-30T10:00:00Z", "soon"):
+        with pytest.raises(HttpError) as raised:
+            parse_bound(q(atMin=bad), "atMin", "instant")  # type: ignore[arg-type]
+        assert raised.value.status == 400
+        assert raised.value.field == "atMin"
+
+
+def test_a_money_bound_has_at_most_the_currencys_decimals() -> None:
+    assert parse_bound(q(priceMin="10.50"), "priceMin", "money", 2) == "10.50"  # type: ignore[arg-type]
+    assert parse_bound(q(priceMin="1000"), "priceMin", "money", 0) == "1000"  # type: ignore[arg-type]
+    for bad, scale in (("10.505", 2), ("1.5", 0), ("abc", 2), ("9999999999999999", 2)):
+        with pytest.raises(HttpError) as raised:
+            parse_bound(q(priceMin=bad), "priceMin", "money", scale)  # type: ignore[arg-type]
+        assert raised.value.status == 400
+        assert raised.value.field == "priceMin"

@@ -38,6 +38,7 @@ export const percentKind: FieldKind = {
     for (const c of boundChecks(withBounds(f))) s += c.zod;
     return s;
   },
+  range: "number",
   types: { drizzle: "numeric", sqlalchemy: "Numeric", python: "float" },
   drizzleColumn: { from: "pg-core", builder: (_f, column) => `numeric(${JSON.stringify(column)}, { precision: 7, scale: 2, mode: "number" })` },
   sqlalchemyType: () => "_sa.Numeric(7, 2, asdecimal=False)",

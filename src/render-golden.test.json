@@ -19,8 +19,8 @@
         "src/db/client.ts": "611eb9042941173612d8dbf9279035293e4eee10f6786ce4156002a78f6c9207",
         "src/db/columns.ts": "dbff423cae3cd9d310b5d0a46f17bac02816f6ac8ab24710cacc2f0218ed20f3",
         "src/server/http.ts": "d72a59540eb6855283efa9cd39beedb84134d9e92dbb1b3f840525ebb70c0126",
-        "src/server/list-parse.ts": "09c9236cb9e6bf7be9e9cef3c2d1bd2bf38444850e769fac4c071afc5161db2c",
-        "src/server/list.ts": "c83f17ff200d65d56108ad48aa8a1c4bf41eac8d21e5cde1a262cac4f1d38c56",
+        "src/server/list-parse.ts": "664fe159cc4caca857180930c6117f42cf21ff9d3dde4ec5c444ef15a512b200",
+        "src/server/list.ts": "5d38231d4247ebdbd7d9a0258fd756b33def8475027c0734e2eb345801624b67",
         "src/server/main.ts": "7a3b502b25b533608eaaf4ce4f6a2943eacf98e438f55eeb59d61f88b10e565f"
       },
       "web": {
@@ -66,7 +66,7 @@
         "src/web/runtime/api.ts": "b26b723be8c2b81be6fb499184f396a5e63007af0540cb53f4e90c40e6fe5817",
         "src/web/runtime/board-page.tsx": "c4a5105403a0c138522417f42b1a624d48931af5ab8703dae3011fd50879d348",
         "src/web/runtime/cache.ts": "e243e1858679f41a709d372189aff5d65b78ab71a29d75106514c745b0c39d07",
-        "src/web/runtime/config.ts": "72b192db022a42c4730b9f6de2f60a9aea4199c291e92a0fbc0d9e85dc01fc56",
+        "src/web/runtime/config.ts": "698ca8e6c92f13a0725011ebe5be2fcbc74911bcb5df5137afd371c07b25a356",
         "src/web/runtime/csv-actions.tsx": "ec7522dd94198c08a99f10009c348dc2bf0c31f73eeb2b1c9c508895434221c7",
         "src/web/runtime/dashboard-page.tsx": "85e9c2e5213da453666c983ae0f4e502474e4f6aaa74e46ed275be3731c250d3",
         "src/web/runtime/dashboard.ts": "d794665304ba9cd9586e1826f937287d1338d28f068f5d6fd20dc10155da7b04",
@@ -108,8 +108,8 @@
         "src/db/client.ts": "611eb9042941173612d8dbf9279035293e4eee10f6786ce4156002a78f6c9207",
         "src/db/columns.ts": "dbff423cae3cd9d310b5d0a46f17bac02816f6ac8ab24710cacc2f0218ed20f3",
         "src/server/http.ts": "d72a59540eb6855283efa9cd39beedb84134d9e92dbb1b3f840525ebb70c0126",
-        "src/server/list-parse.ts": "09c9236cb9e6bf7be9e9cef3c2d1bd2bf38444850e769fac4c071afc5161db2c",
-        "src/server/list.ts": "c83f17ff200d65d56108ad48aa8a1c4bf41eac8d21e5cde1a262cac4f1d38c56",
+        "src/server/list-parse.ts": "664fe159cc4caca857180930c6117f42cf21ff9d3dde4ec5c444ef15a512b200",
+        "src/server/list.ts": "5d38231d4247ebdbd7d9a0258fd756b33def8475027c0734e2eb345801624b67",
         "src/server/main.ts": "7a3b502b25b533608eaaf4ce4f6a2943eacf98e438f55eeb59d61f88b10e565f"
       },
       "web": {
@@ -153,7 +153,7 @@
         "src/web/runtime/api.ts": "b26b723be8c2b81be6fb499184f396a5e63007af0540cb53f4e90c40e6fe5817",
         "src/web/runtime/board-page.tsx": "c4a5105403a0c138522417f42b1a624d48931af5ab8703dae3011fd50879d348",
         "src/web/runtime/cache.ts": "e243e1858679f41a709d372189aff5d65b78ab71a29d75106514c745b0c39d07",
-        "src/web/runtime/config.ts": "72b192db022a42c4730b9f6de2f60a9aea4199c291e92a0fbc0d9e85dc01fc56",
+        "src/web/runtime/config.ts": "698ca8e6c92f13a0725011ebe5be2fcbc74911bcb5df5137afd371c07b25a356",
         "src/web/runtime/csv-actions.tsx": "ec7522dd94198c08a99f10009c348dc2bf0c31f73eeb2b1c9c508895434221c7",
         "src/web/runtime/dashboard-page.tsx": "85e9c2e5213da453666c983ae0f4e502474e4f6aaa74e46ed275be3731c250d3",
         "src/web/runtime/dashboard.ts": "d794665304ba9cd9586e1826f937287d1338d28f068f5d6fd20dc10155da7b04",
@@ -195,8 +195,8 @@
         "src/db/client.ts": "611eb9042941173612d8dbf9279035293e4eee10f6786ce4156002a78f6c9207",
         "src/db/columns.ts": "dbff423cae3cd9d310b5d0a46f17bac02816f6ac8ab24710cacc2f0218ed20f3",
         "src/server/http.ts": "d72a59540eb6855283efa9cd39beedb84134d9e92dbb1b3f840525ebb70c0126",
-        "src/server/list-parse.ts": "09c9236cb9e6bf7be9e9cef3c2d1bd2bf38444850e769fac4c071afc5161db2c",
-        "src/server/list.ts": "c83f17ff200d65d56108ad48aa8a1c4bf41eac8d21e5cde1a262cac4f1d38c56",
+        "src/server/list-parse.ts": "664fe159cc4caca857180930c6117f42cf21ff9d3dde4ec5c444ef15a512b200",
+        "src/server/list.ts": "5d38231d4247ebdbd7d9a0258fd756b33def8475027c0734e2eb345801624b67",
         "src/server/main.ts": "7a3b502b25b533608eaaf4ce4f6a2943eacf98e438f55eeb59d61f88b10e565f"
       },
       "web": {
@@ -240,7 +240,7 @@
         "src/web/runtime/api.ts": "b26b723be8c2b81be6fb499184f396a5e63007af0540cb53f4e90c40e6fe5817",
         "src/web/runtime/board-page.tsx": "c4a5105403a0c138522417f42b1a624d48931af5ab8703dae3011fd50879d348",
         "src/web/runtime/cache.ts": "e243e1858679f41a709d372189aff5d65b78ab71a29d75106514c745b0c39d07",
-        "src/web/runtime/config.ts": "72b192db022a42c4730b9f6de2f60a9aea4199c291e92a0fbc0d9e85dc01fc56",
+        "src/web/runtime/config.ts": "698ca8e6c92f13a0725011ebe5be2fcbc74911bcb5df5137afd371c07b25a356",
         "src/web/runtime/csv-actions.tsx": "ec7522dd94198c08a99f10009c348dc2bf0c31f73eeb2b1c9c508895434221c7",
         "src/web/runtime/dashboard-page.tsx": "85e9c2e5213da453666c983ae0f4e502474e4f6aaa74e46ed275be3731c250d3",
         "src/web/runtime/dashboard.ts": "d794665304ba9cd9586e1826f937287d1338d28f068f5d6fd20dc10155da7b04",
@@ -282,8 +282,8 @@
         "src/db/client.ts": "611eb9042941173612d8dbf9279035293e4eee10f6786ce4156002a78f6c9207",
         "src/db/columns.ts": "dbff423cae3cd9d310b5d0a46f17bac02816f6ac8ab24710cacc2f0218ed20f3",
         "src/server/http.ts": "d72a59540eb6855283efa9cd39beedb84134d9e92dbb1b3f840525ebb70c0126",
-        "src/server/list-parse.ts": "09c9236cb9e6bf7be9e9cef3c2d1bd2bf38444850e769fac4c071afc5161db2c",
-        "src/server/list.ts": "c83f17ff200d65d56108ad48aa8a1c4bf41eac8d21e5cde1a262cac4f1d38c56",
+        "src/server/list-parse.ts": "664fe159cc4caca857180930c6117f42cf21ff9d3dde4ec5c444ef15a512b200",
+        "src/server/list.ts": "5d38231d4247ebdbd7d9a0258fd756b33def8475027c0734e2eb345801624b67",
         "src/server/main.ts": "7a3b502b25b533608eaaf4ce4f6a2943eacf98e438f55eeb59d61f88b10e565f"
       },
       "web": {
@@ -327,7 +327,7 @@
         "src/web/runtime/api.ts": "b26b723be8c2b81be6fb499184f396a5e63007af0540cb53f4e90c40e6fe5817",
         "src/web/runtime/board-page.tsx": "c4a5105403a0c138522417f42b1a624d48931af5ab8703dae3011fd50879d348",
         "src/web/runtime/cache.ts": "e243e1858679f41a709d372189aff5d65b78ab71a29d75106514c745b0c39d07",
-        "src/web/runtime/config.ts": "72b192db022a42c4730b9f6de2f60a9aea4199c291e92a0fbc0d9e85dc01fc56",
+        "src/web/runtime/config.ts": "698ca8e6c92f13a0725011ebe5be2fcbc74911bcb5df5137afd371c07b25a356",
         "src/web/runtime/csv-actions.tsx": "ec7522dd94198c08a99f10009c348dc2bf0c31f73eeb2b1c9c508895434221c7",
         "src/web/runtime/dashboard-page.tsx": "85e9c2e5213da453666c983ae0f4e502474e4f6aaa74e46ed275be3731c250d3",
         "src/web/runtime/dashboard.ts": "d794665304ba9cd9586e1826f937287d1338d28f068f5d6fd20dc10155da7b04",
@@ -369,8 +369,8 @@
         "src/db/client.ts": "611eb9042941173612d8dbf9279035293e4eee10f6786ce4156002a78f6c9207",
         "src/db/columns.ts": "dbff423cae3cd9d310b5d0a46f17bac02816f6ac8ab24710cacc2f0218ed20f3",
         "src/server/http.ts": "d72a59540eb6855283efa9cd39beedb84134d9e92dbb1b3f840525ebb70c0126",
-        "src/server/list-parse.ts": "09c9236cb9e6bf7be9e9cef3c2d1bd2bf38444850e769fac4c071afc5161db2c",
-        "src/server/list.ts": "c83f17ff200d65d56108ad48aa8a1c4bf41eac8d21e5cde1a262cac4f1d38c56",
+        "src/server/list-parse.ts": "664fe159cc4caca857180930c6117f42cf21ff9d3dde4ec5c444ef15a512b200",
+        "src/server/list.ts": "5d38231d4247ebdbd7d9a0258fd756b33def8475027c0734e2eb345801624b67",
         "src/server/main.ts": "7a3b502b25b533608eaaf4ce4f6a2943eacf98e438f55eeb59d61f88b10e565f"
       },
       "web": {
@@ -414,7 +414,7 @@
         "src/web/runtime/api.ts": "b26b723be8c2b81be6fb499184f396a5e63007af0540cb53f4e90c40e6fe5817",
         "src/web/runtime/board-page.tsx": "c4a5105403a0c138522417f42b1a624d48931af5ab8703dae3011fd50879d348",
         "src/web/runtime/cache.ts": "e243e1858679f41a709d372189aff5d65b78ab71a29d75106514c745b0c39d07",
-        "src/web/runtime/config.ts": "72b192db022a42c4730b9f6de2f60a9aea4199c291e92a0fbc0d9e85dc01fc56",
+        "src/web/runtime/config.ts": "698ca8e6c92f13a0725011ebe5be2fcbc74911bcb5df5137afd371c07b25a356",
         "src/web/runtime/csv-actions.tsx": "ec7522dd94198c08a99f10009c348dc2bf0c31f73eeb2b1c9c508895434221c7",
         "src/web/runtime/dashboard-page.tsx": "85e9c2e5213da453666c983ae0f4e502474e4f6aaa74e46ed275be3731c250d3",
         "src/web/runtime/dashboard.ts": "d794665304ba9cd9586e1826f937287d1338d28f068f5d6fd20dc10155da7b04",

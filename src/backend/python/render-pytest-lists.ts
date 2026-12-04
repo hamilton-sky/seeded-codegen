@@ -59,7 +59,7 @@ function caseLines(c: ListCase, r: ModelResource, model: ApiModel): string[] {
         `        assert a["id"] not in ${ids}(client, ${q("q", "word[0] + ch + word[2:]")}), f"{ch} in a word is not a wildcard"`,
       ];
     case "range": {
-      const key = c.range === "number" || c.range === "integer" ? `float(x[${pyStr(f)}])` : `str(x[${pyStr(f)}])`;
+      const key = c.range === "number" || c.range === "integer" || c.range === "money" ? `float(x[${pyStr(f)}])` : `str(x[${pyStr(f)}])`;
       return [
         `a = make_${m}(client)`,
         `b = make_${m}(client)`,
@@ -83,7 +83,7 @@ function caseLines(c: ListCase, r: ModelResource, model: ApiModel): string[] {
       ];
     }
     case "range-bad": {
-      const bad = c.range === "number" || c.range === "integer" ? "abc" : "not-a-date";
+      const bad = c.range === "number" || c.range === "integer" || c.range === "money" ? "abc" : "not-a-date";
       return [
         `for name in (${pyStr(`${f}Min`)}, ${pyStr(`${f}Max`)}):`,
         `    r = call(client, "GET", ${P} + "?" + name + "=${bad}")`,

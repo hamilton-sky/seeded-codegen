@@ -14,6 +14,7 @@ const noZone = (f: { name: string }): Rejection => ({ family: "format", title: `
 
 export const datetimeKind: FieldKind = {
   id: "datetime",
+  range: "instant",
   runtime: true,
   zodImports: ["datetimeProblem", "normalizeDateTime"],
   zod: (f) =>

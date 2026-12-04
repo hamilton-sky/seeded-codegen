@@ -2,6 +2,7 @@
 // Python. Code strings only. src/backend/render-lists.ts writes the same behaviour for the TypeScript app; the runtime
 // half is python-runtime/server/listing.py.
 import type { ApiModel, ModelResource } from "../../model/api-model";
+import { scaleFor } from "../../model/kinds/money";
 import { filterType, msg } from "../../model/field-kinds";
 import { columnOf } from "../render-rules";
 import { attrName, columnName, moduleName, pyStr, safe, tableVar } from "./names";
@@ -43,7 +44,7 @@ export function listQuery(r: ModelResource): ListQuery {
   const ranges = of("range");
   if (ranges.length) {
     listing.add("range_where");
-    conditions.push(`range_where(request.query_params, {${ranges.map((f) => `${pyStr(f.field)}: (${col(r, f.field)}, ${pyStr(f.range!)})`).join(", ")}})`);
+    conditions.push(`range_where(request.query_params, {${ranges.map((f) => `${pyStr(f.field)}: (${col(r, f.field)}, ${pyStr(f.range!)}${f.range === "money" ? `, ${scaleFor(columnOf(r, f.field)! as never)}` : ""})`).join(", ")}})`);
   }
   const contains = of("contains");
   if (contains.length) {

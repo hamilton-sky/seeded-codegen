@@ -3,6 +3,7 @@
 // write them in their language, so the TypeScript and the Python app have the same titles.
 import type { ApiModel, ModelResource } from "./api-model";
 import type { Join } from "./lists";
+import type { RangeType } from "./kind-support";
 
 export type ListCase = {
   kind:
@@ -26,7 +27,7 @@ export type ListCase = {
   field?: string;
   /** For a search, every field it looks in. */
   fields?: string[];
-  range?: "number" | "integer" | "date" | "datetime";
+  range?: RangeType;
   values?: string[];
   /** For a sort: whether the field is text (compared without regard to case). */
   text?: boolean;
