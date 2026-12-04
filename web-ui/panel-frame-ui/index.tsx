@@ -92,8 +92,9 @@ const Checkbox: UiKit["Checkbox"] = (props) => <PfCheckbox {...props} />;
 const SelectField: UiKit["SelectField"] = (props) => <PfSelectField {...props} />;
 const DescriptionList: UiKit["DescriptionList"] = (props) => <PfDescriptionList {...props} />;
 
-const ConfirmDialog: UiKit["ConfirmDialog"] = ({ confirmTestId, ...props }) => (
-  <PfConfirmDialog {...props} confirmButtonProps={confirmTestId === undefined ? undefined : { "data-testid": confirmTestId }} />
+/** The title in a span with a title: a record's name can be long, the heading is cut at three lines, and the full text is on hover. */
+const ConfirmDialog: UiKit["ConfirmDialog"] = ({ confirmTestId, title, ...props }) => (
+  <PfConfirmDialog {...props} title={<span title={title}>{title}</span>} confirmButtonProps={confirmTestId === undefined ? undefined : { "data-testid": confirmTestId }} />
 );
 
 export const kit = {
