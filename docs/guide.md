@@ -73,8 +73,7 @@ list options. The smallest useful one (`examples/http/todos.spec.json`):
 | `tones` | On a select field: `{ "<value>": "success" \| "neutral" \| "warning" \| "danger" \| "info" }`, shown as a badge |
 
 A resource takes `"title": "<field>"` (or a list of up to three) to say which text identifies a record in lists,
-selects and the delete dialog; left out, it is inferred. See the book chapter `copy` (`python -m ... book copy` in the
-stepper, or `book/chapters/copy.md`). Limits (`min`/`max`, lengths, compare rules) are in `book/chapters/limits.md`, and
+selects and the delete dialog; left out, it is inferred. See the book chapter `book/chapters/copy.md`. Limits (`min`/`max`, lengths, compare rules) are in `book/chapters/limits.md`, and
 `hookSets` (what a hook may set or refuse, so generated tests tolerate it) in `book/chapters/hooks.md`.
 
 Business rules (state machines, computed fields, permissions, jobs, webhooks) add more keys; see
