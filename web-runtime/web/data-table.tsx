@@ -106,7 +106,8 @@ export function FieldValue({
     );
     return link;
   }
-  if (field.kind === "tel") return <a href={`tel:${String(value).replace(/[^+\d]/g, "")}`}>{String(value)}</a>;
+  // A phone number never breaks over lines in a table cell: its spaces would stack it one group per line.
+  if (field.kind === "tel") return <a className={clamp ? "ui-nowrap" : undefined} href={`tel:${String(value).replace(/[^+\d]/g, "")}`}>{String(value)}</a>;
   if (field.kind === "file" || field.kind === "image") return <FileValue field={field} id={String(value)} small={clamp} />;
   const text = String(value);
   if (clamp && field.long) return <span className="ui-clamp-1" title={text}>{text}</span>;
