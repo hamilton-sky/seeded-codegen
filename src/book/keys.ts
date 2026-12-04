@@ -90,6 +90,8 @@ const LIVE: Record<string, KeyDoc> = {
   auth: { chapter: "permissions", doc: "who is calling: the user's id and role come from headers (or your `identify`)" },
   "auth.roles": { chapter: "permissions", doc: "staff role names, up to 20; may be empty" },
   "auth.custom": { chapter: "hooks", doc: "you write `identify(req)` in auth.custom.ts" },
+  "auth.providers": { chapter: "login", doc: "real sign-in: `password` (email and password) and/or `google`; the session feeds identify" },
+  "auth.defaultRole": { chapter: "login", doc: "the role a person gets when they sign up (one of `auth.roles`); with providers" },
   jobs: { chapter: "jobs-webhooks", doc: "work the server runs on a timer" },
   "jobs.name": { chapter: "jobs-webhooks", doc: "kebab-case" },
   "jobs.every": { chapter: "jobs-webhooks", doc: "`30s`, `5m`, `1h` or `1d`; from 1s to 7d" },

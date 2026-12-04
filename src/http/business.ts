@@ -4,9 +4,11 @@
 // Tolerates any shape (a message, never a crash): build.ts runs it on whatever JSON the model wrote.
 import { exportName } from "../shared/naming";
 import { CURRENCIES, minorOf, normalizeDateTime, scaleOf } from "../model/formats";
-import type { ApiSpec, Condition, Resource, Where } from "./spec";
+import type { ApiSpec, AuthProvider, Condition, Resource, Where } from "./spec";
 import { ruleFeatures } from "./rule-features";
 
+/** The sign-in methods `auth.providers` takes. */
+export const AUTH_PROVIDERS: readonly AuthProvider[] = ["password", "google"];
 const NAME = /^[a-z][a-z0-9-]*$/;
 const FIELD_NAME = /^[a-z][A-Za-z0-9]*$/;
 const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
@@ -614,7 +616,7 @@ export function businessErrors(spec: ApiSpec): string[] {
   let roles: string[] | null = null;
   if (raw.auth !== undefined) {
     const auth = raw.auth;
-    if (!isObject(auth)) errors.push(`auth must be an object { roles, custom? }.`);
+    if (!isObject(auth)) errors.push(`auth must be an object { roles, custom?, providers?, defaultRole? }.`);
     else {
       const rs = list(auth.roles);
       if (!rs || rs.length > 20) errors.push(`auth.roles must be an array of up to 20 role names (it may be empty).`);
@@ -628,7 +630,24 @@ export function businessErrors(spec: ApiSpec): string[] {
         }
       }
       if (auth.custom !== undefined && typeof auth.custom !== "boolean") errors.push(`auth.custom must be true or false.`);
-      for (const key of Object.keys(auth)) if (key !== "roles" && key !== "custom") errors.push(`auth has the key "${key}"; it has roles and custom.`);
+      if (auth.providers !== undefined) {
+        const ps = list(auth.providers);
+        if (!ps || ps.length < 1 || ps.length > AUTH_PROVIDERS.length) errors.push(`auth.providers must be an array of ${AUTH_PROVIDERS.map((p) => `"${p}"`).join(" and/or ")}.`);
+        else {
+          const seen: unknown[] = [];
+          for (const p of ps) {
+            if (!(AUTH_PROVIDERS as readonly unknown[]).includes(p)) errors.push(`auth.providers: ${JSON.stringify(p)} is not a sign-in method; use ${AUTH_PROVIDERS.map((x) => `"${x}"`).join(" or ")}.`);
+            else if (seen.includes(p)) errors.push(`auth.providers: "${String(p)}" is listed twice.`);
+            seen.push(p);
+          }
+        }
+        if (auth.custom === true) errors.push(`auth.providers and auth.custom cannot both be set: providers sign people in for real, custom is your own identify.`);
+      }
+      if (auth.defaultRole !== undefined) {
+        if (auth.providers === undefined) errors.push(`auth.defaultRole needs auth.providers: it is the role a person gets when they sign up.`);
+        else if (typeof auth.defaultRole !== "string" || (roles !== null && !roles.includes(auth.defaultRole))) errors.push(`auth.defaultRole must be one of auth.roles (${(roles ?? []).join(", ") || "none"}).`);
+      }
+      for (const key of Object.keys(auth)) if (!["roles", "custom", "providers", "defaultRole"].includes(key)) errors.push(`auth has the key "${key}"; it has roles, custom, providers and defaultRole.`);
     }
   }
   for (const r of spec.resources) {
@@ -795,7 +814,12 @@ export const BUSINESS_JSON_SCHEMA = {
       type: "object",
       additionalProperties: false,
       required: ["roles"],
-      properties: { roles: { type: "array", maxItems: 20, items: { type: "string", pattern: NAME.source } }, custom: { type: "boolean" } },
+      properties: {
+        roles: { type: "array", maxItems: 20, items: { type: "string", pattern: NAME.source } },
+        custom: { type: "boolean" },
+        providers: { type: "array", minItems: 1, maxItems: 2, uniqueItems: true, items: { enum: ["password", "google"] } },
+        defaultRole: { type: "string", pattern: NAME.source },
+      },
     },
     jobs: {
       type: "array",

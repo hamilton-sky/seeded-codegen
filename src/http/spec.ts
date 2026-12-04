@@ -322,8 +322,14 @@ export type Rule = string[];
  * House stack only. Who is calling: by default the `x-user-id` header (the user's id) and `x-user-role` (one of
  * `roles`), as set by an auth proxy in front of the app. With `custom`, src/server/auth.custom.ts exports
  * `identify(req)` returning { id, role } or null, e.g. to check a token.
+ * With `providers`, people really sign in (a sign-in page, a session cookie): "password" (email and password) and/or
+ * "google". The session feeds the same identify, so rules are unchanged; the headers are no longer read. A new user
+ * gets `defaultRole` (one of `roles`) or no role. Not with `custom`.
  */
-export type Auth = { roles: string[]; custom?: boolean };
+export type Auth = { roles: string[]; custom?: boolean; providers?: AuthProvider[]; defaultRole?: string };
+
+/** How a person signs in once `auth.providers` is set: a password the app keeps, or Google (OpenID Connect). */
+export type AuthProvider = "password" | "google";
 
 /**
  * House stack only. A job the server runs every `every` ("30s", "5m", "1h", "1d"). Either `transition`: applies that

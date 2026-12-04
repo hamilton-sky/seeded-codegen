@@ -207,8 +207,14 @@ export const ISSUES: readonly IssueDef[] = [
   { code: "aggregate_field_not_numeric", re: /\.aggregates\[\d+\]\.field: .* is a \w+; \w+ needs a number, integer or money field\./, see: "computed", fix: "use a number, integer or money field" },
 
   // ---- auth and permissions (permissions)
-  { code: "auth_shape", re: /^auth must be an object \{ roles, custom\? \}\./, see: "permissions", fix: "auth is { roles: [...] }" },
-  { code: "auth_key_unknown", re: /^auth has the key ".*"; it has roles and custom\./, see: "permissions", fix: "roles and custom only" },
+  { code: "auth_shape", re: /^auth must be an object \{ roles, custom\?, providers\?, defaultRole\? \}\./, see: "permissions", fix: "auth is { roles: [...] }" },
+  { code: "auth_key_unknown", re: /^auth has the key ".*"; it has roles, custom, providers and defaultRole\./, see: "permissions", fix: "roles, custom, providers and defaultRole only" },
+  { code: "auth_providers_shape", re: /^auth\.providers must be an array of /, see: "login", fix: `"providers": ["password"], ["google"] or both` },
+  { code: "auth_provider_unknown", re: /^auth\.providers: .* is not a sign-in method/, see: "login", fix: `use "password" or "google"` },
+  { code: "auth_provider_duplicate", re: /^auth\.providers: ".*" is listed twice\./, see: "login", fix: "list each sign-in method once" },
+  { code: "auth_providers_and_custom", re: /^auth\.providers and auth\.custom cannot both be set/, see: "login", fix: "drop auth.custom (providers sign people in) or drop auth.providers (your own identify)" },
+  { code: "auth_default_role_needs_providers", re: /^auth\.defaultRole needs auth\.providers/, see: "login", fix: `add "providers": ["password"]` },
+  { code: "auth_default_role_unknown", re: /^auth\.defaultRole must be one of auth\.roles/, see: "login", fix: "name a role from auth.roles" },
   { code: "auth_roles_shape", re: /^auth\.roles must be an array of up to 20 role names/, see: "permissions", fix: "an array of up to 20 names; empty is fine" },
   { code: "role_reserved_word", re: /^auth\.roles: ".*" already means something in a rule/, see: "permissions", fix: "do not name a role anyone, user or owner" },
   { code: "role_duplicate", re: /^auth\.roles: ".*" is listed twice\./, see: "permissions", fix: "list each role once" },
