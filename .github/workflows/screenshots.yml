@@ -1,0 +1,112 @@
+name: Screenshots
+
+# The long-text layout matrix: every UI kit x theme x light/dark x desktop/phone, built from
+# src/fixtures/longtext.spec.json with deliberately long sample data, screenshotted and checked by the layout
+# probes (assets/layout-probes.js). See trial/matrix.mjs.
+#
+#   pull request   the CI subset: 3 kits x {default, one extreme theme} x light/dark x desktop/phone = 24 cells
+#   nightly        the full matrix, 60 cells
+#   dispatch       the full matrix (or the CI subset: pick it in the form)
+#   label          a pull request labelled `full-screenshots` runs the full matrix too
+#
+# A probe violation fails the job. The probes are not loosened to make it pass: a kit that breaks on a 90-character
+# unbroken token is the thing this job is for. Every run uploads the PNGs and probes.json, pass or fail.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      subset:
+        description: "Which cells"
+        type: choice
+        options: [full, ci]
+        default: full
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The probes against static pages that must pass and pages that must fail: if a probe goes quiet or noisy,
+  # this fails before the matrix is read.
+  probe-fixtures:
+    name: Layout probe fixtures
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # A label event only matters when it is the full-run label.
+    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'full-screenshots'
+    env:
+      STEPPER_PYTHON: ${{ github.workspace }}/.venv/bin/python
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install playwright and its chromium
+        run: |
+          python -m venv .venv
+          "$STEPPER_PYTHON" -m pip install playwright==1.56.0
+          "$STEPPER_PYTHON" -m playwright install --with-deps chromium
+          chromium_path="$("$STEPPER_PYTHON" -c "from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()")"
+          echo "BROWSER_EXECUTABLE_PATH=$chromium_path" >> "$GITHUB_ENV"
+      - run: '"$STEPPER_PYTHON" trial/layout_probes_test.py'
+      - run: '"$STEPPER_PYTHON" trial/probe_feedback_test.py'
+
+  matrix:
+    name: Matrix (${{ (github.event_name == 'schedule' || github.event.inputs.subset == 'full' || contains(github.event.pull_request.labels.*.name, 'full-screenshots')) && 'full' || 'ci' }})
+    needs: probe-fixtures
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      SUBSET: ${{ (github.event_name == 'schedule' || github.event.inputs.subset == 'full' || contains(github.event.pull_request.labels.*.name, 'full-screenshots')) && 'full' || 'ci' }}
+      STEPPER_PYTHON: ${{ github.workspace }}/.venv/bin/python
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install playwright and its chromium
+        run: |
+          python -m venv .venv
+          "$STEPPER_PYTHON" -m pip install playwright==1.56.0
+          "$STEPPER_PYTHON" -m playwright install --with-deps chromium
+          chromium_path="$("$STEPPER_PYTHON" -c "from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()")"
+          echo "BROWSER_EXECUTABLE_PATH=$chromium_path" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run build
+      - name: Print the plan
+        run: node trial/matrix.mjs --subset "$SUBSET" --dry-run
+      # Exit 1 on any probe violation or any page that was not judged; the files below are written either way.
+      - name: Run the matrix
+        run: node trial/matrix.mjs --subset "$SUBSET" --feedback
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f out/matrix/summary.md ]; then
+            cat out/matrix/summary.md >> "$GITHUB_STEP_SUMMARY"
+            if [ -f out/matrix/feedback.md ]; then cat out/matrix/feedback.md >> "$GITHUB_STEP_SUMMARY"; fi
+          fi
+      - name: Upload screenshots and probes
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots-${{ env.SUBSET }}
+          path: |
+            out/matrix/shots
+            out/matrix/probes.json
+            out/matrix/summary.md
+            out/matrix/feedback.json
+            out/matrix/feedback.md
+            out/matrix/runs
+          if-no-files-found: warn
+          retention-days: 14
