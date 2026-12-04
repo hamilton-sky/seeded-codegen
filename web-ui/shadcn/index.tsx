@@ -193,9 +193,9 @@ const Alert: UiKit["Alert"] = ({ tone, children, ...props }) => (
   </Enter>
 );
 
-const FilterBar: UiKit["FilterBar"] = ({ label, actions, onSubmit, children }) => (
+const FilterBar: UiKit["FilterBar"] = ({ label, search, actions, onSubmit, children }) => (
   <section aria-label={label}>
-    <form className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4" onSubmit={onSubmit}>
+    <form aria-label={search ? label : undefined} role={search ? "search" : undefined} className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4" onSubmit={onSubmit}>
       <div className="ui-filter-fields min-w-0 flex-1 items-end gap-3">{children}</div>
       <div className="ml-auto flex gap-2">{actions}</div>
     </form>
@@ -292,6 +292,14 @@ const SelectField: UiKit["SelectField"] = ({ id, label, error, children, ...prop
   </Field>
 );
 
+const MultiSelect: UiKit["MultiSelect"] = ({ id, label, error, value, onChange, size = 4, children, ...props }) => (
+  <Field error={error} id={id} label={label}>
+    <select className={cn(fieldClass, "h-auto py-1")} id={id} multiple onChange={(e) => onChange(Array.from(e.target.selectedOptions, (o) => o.value))} size={size} value={value} {...invalid(id, error)} {...props}>
+      {children}
+    </select>
+  </Field>
+);
+
 const DescriptionList: UiKit["DescriptionList"] = ({ items, ...props }) => (
   <dl className="ui-dl gap-x-6 gap-y-2 rounded-lg border bg-card p-6 text-sm [&_a]:text-primary" {...props}>
     {items.flatMap((item, i) => [
@@ -366,6 +374,7 @@ export const kit = {
   TextArea,
   Checkbox,
   SelectField,
+  MultiSelect,
   DescriptionList,
   ConfirmDialog,
   Breadcrumbs,
@@ -393,6 +402,7 @@ export {
   Form,
   InlineForm,
   ModeControl,
+  MultiSelect,
   PageHeader,
   PageTransition,
   Pagination,

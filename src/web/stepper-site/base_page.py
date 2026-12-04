@@ -48,7 +48,7 @@ class Field:
     """One field of a resource and the control the form gives it."""
     name: str
     label: str
-    #: text | email | date | textarea | number | integer | boolean | ref | select | datetime | money | url | tel | percent | tags | file | image
+    #: text | email | date | textarea | number | integer | boolean | ref | select | datetime | money | url | tel | percent | tags | file | image | links
     kind: str
     #: None for a field only shown (set by the server): it has no control.
     locator: Locator | None
@@ -56,6 +56,10 @@ class Field:
     #: For a ref: the parent's path, and whether the parent has a list to choose from.
     ref: str | None = None
     choose: bool = False
+    #: For a filter: exact | any | range | contains. A range's upper end is `upper`; `range` types its ends.
+    match: str = "exact"
+    upper: Locator | None = None
+    range: str | None = None
 
 
 @dataclass(frozen=True)
@@ -184,6 +188,33 @@ class BasePage(SharedBasePage):
             return False
         return await self._eval(f"document.querySelector({_js_str(css)}).value") == value
 
+    async def _choose_many(self, locator: Locator, option_texts, wait: bool = False) -> bool:
+        """
+        Selects exactly the options shown as `option_texts` in a native <select multiple> (an empty list
+        clears it), tells the page with a change event, and reads the selection back. With `wait`, waits
+        for the options to appear: the linked rows load after the form.
+        """
+        css = locator.css
+        wanted = [str(t) for t in option_texts]
+
+        async def present():
+            return await self._eval(
+                f"(() => {{ const s = document.querySelector({_js_str(css)}); if (s === null || !s.options || !s.multiple) return null; "
+                f"const have = [...s.options].map((o) => o.text.trim()); "
+                f"return {json.dumps(wanted)}.every((t) => have.includes(t)) ? true : null; }})()")
+        if not await (self._until(present) if wait else present()):
+            return False
+        await self._eval(
+            f"(() => {{ const s = document.querySelector({_js_str(css)}); const want = new Set({json.dumps(wanted)}); "
+            f"for (const o of s.options) o.selected = want.has(o.text.trim()); "
+            f"s.dispatchEvent(new Event('change', {{ bubbles: true }})); return true; }})()")
+
+        async def chosen():
+            got = await self._eval(
+                f"[...(document.querySelector({_js_str(css)})?.selectedOptions ?? [])].map((o) => o.text.trim()).sort()")
+            return True if got == sorted(set(wanted)) else None
+        return bool(await self._until(chosen))
+
     #: The phone's menu button (shown below 768px only); it opens the navigation drawer.
     MENU_BUTTON = Locator(
         role="button", name="Open menu",
@@ -242,11 +273,12 @@ class BasePage(SharedBasePage):
                 }});
         }})()""")
 
-    async def settled_rows(self, path: str | None = None, expected: dict | None = None, every: bool = False):
+    async def settled_rows(self, path: str | None = None, expected: dict | None = None, every: bool = False, check=None):
         """
         The rows of the `<path>-table` once nothing is loading: [] for the empty state, None when
         neither is shown. With `expected` (header -> text), waits up to WAIT_S for a row having all of
-        it; with `every`, for every row to have the expected texts of the columns it has.
+        it; with `every`, for every row to have the expected texts of the columns it has. With `check`
+        (cells -> bool), waits for every row to pass it.
         """
         def has(cells: dict, partial: bool) -> bool:
             return all(cells.get(k) == v for k, v in expected.items() if not partial or k in cells)
@@ -257,6 +289,8 @@ class BasePage(SharedBasePage):
             rows = await self.table_rows(path)
             if rows is None:
                 return [] if await self.shows_empty(path) else None
+            if check is not None and not all(check(r["cells"]) for r in rows):
+                return None
             if expected is not None:
                 ok = all(has(r["cells"], True) for r in rows) if every else any(has(r["cells"], False) for r in rows)
                 if not ok:
@@ -447,10 +481,38 @@ class ListPage(BasePage):
         return bool(await self._until(shown)) and (await self.alert_text()) is None
 
     async def set_filter(self, field: Field, value) -> bool:
-        """Puts `value` into one filter control: text for strings and numbers, Any/Yes/No for booleans."""
-        if field.kind == "boolean":
-            return await self._choose(field.locator, str(value))
+        """
+        Puts `value` into one filter control: text for strings and numbers, Any/Yes/No for booleans, an option's
+        text for a select, a parent or a linked row (a list of them for an `any` filter), {min, max} for a range.
+        """
+        if field.match == "range":
+            return await self.set_range(field, value.get("min"), value.get("max"))
+        if field.match == "any":
+            return await self._choose_many(field.locator, value, wait=True)
+        if field.kind in ("boolean", "select") or (field.kind in ("ref", "links") and field.choose):
+            return await self._choose(field.locator, str(value), wait=field.kind in ("ref", "links"))
         return await self._interact(field.locator, "fill", value=str(value))
+
+    async def set_range(self, field: Field, low, high) -> bool:
+        """Types the ends of a range filter; an end left out (None) is cleared."""
+        for locator, end in ((field.locator, low), (field.upper, high)):
+            if not await self._interact(locator, "fill", value="" if end is None else str(end)):
+                return False
+        return True
+
+    async def search(self, query: str) -> bool:
+        """Types `query` into the search box (an empty one clears it)."""
+        return await self._interact(self.Locators.SEARCH, "fill", value=query)
+
+    async def set_sort(self, option_text: str) -> bool:
+        """Chooses an option of the Sort by select, as shown: `Title ascending`."""
+        return await self._choose(self.Locators.SORT, option_text)
+
+    async def clear_filters(self) -> bool:
+        """Clicks Clear and waits until the list is shown again."""
+        if not await self._interact(self.Locators.CLEAR, "click"):
+            return False
+        return await self.wait_until_shown()
 
     async def apply_filters(self) -> bool:
         """Clicks Apply and waits until the list is shown again."""
@@ -540,6 +602,8 @@ class FormPage(BasePage):
             if checked != want and not await self._interact(field.locator, "click"):
                 return False
             return await self._eval(f"document.querySelector({_js_str(css)}).checked") == want
+        if field.kind == "links":
+            return await self._choose_many(field.locator, value if isinstance(value, (list, tuple)) else [value], wait=True)
         if field.kind == "ref" and field.choose:
             return await self._choose(field.locator, str(value), wait=True)
         if field.kind == "select":

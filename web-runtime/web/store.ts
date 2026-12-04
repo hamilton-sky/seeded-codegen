@@ -16,6 +16,8 @@ export type PageState = {
   /** The new-row form as it was left, or null when there is none. */
   formDraft: FormValues | null;
   setFilterDraft: (name: string, value: string) => void;
+  /** Shows no filters and empties the draft. */
+  clearFilters: () => void;
   /** Shows the draft's filters; the selection is cleared, since the rows it named may no longer be shown. */
   applyFilters: () => void;
   toggleSelected: (id: string) => void;
@@ -35,6 +37,7 @@ export function createPageStore(): PageStore {
     selected: [],
     formDraft: null,
     setFilterDraft: (name, value) => set((s) => ({ filterDraft: { ...s.filterDraft, [name]: value } })),
+    clearFilters: () => set({ filters: {}, filterDraft: {}, selected: [] }),
     applyFilters: () => set((s) => ({ filters: { ...s.filterDraft }, selected: [] })),
     toggleSelected: (id) => set((s) => ({ selected: s.selected.includes(id) ? s.selected.filter((x) => x !== id) : [...s.selected, id] })),
     setSelected: (ids) => set({ selected: [...new Set(ids)] }),

@@ -406,9 +406,9 @@ const Alert: UiKit["Alert"] = ({ tone, children, ...props }) => (
   </Enter>
 );
 
-const FilterBar: UiKit["FilterBar"] = ({ label, actions, onSubmit, children }) => (
+const FilterBar: UiKit["FilterBar"] = ({ label, search, actions, onSubmit, children }) => (
   <Paper aria-label={label} component="section" sx={{ p: 2 }}>
-    <Box component="form" onSubmit={onSubmit} sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 2 }}>
+    <Box aria-label={search ? label : undefined} component="form" onSubmit={onSubmit} role={search ? "search" : undefined} sx={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 2 }}>
       <Box className="ui-filter-fields" sx={{ alignItems: "flex-end", gap: 2, flex: 1 }}>
         {children}
       </Box>
@@ -514,6 +514,22 @@ const SelectField: UiKit["SelectField"] = ({ id, label, error, value, onChange, 
       {label}
     </InputLabel>
     <NativeSelect inputProps={{ id, "data-testid": testId, "aria-label": ariaLabel, ...errorProps(id, error) } as object} onChange={onChange} value={value}>
+      {children}
+    </NativeSelect>
+    {error ? <FormHelperText id={`${id}-error`}>{error}</FormHelperText> : null}
+  </FormControl>
+);
+
+const MultiSelect: UiKit["MultiSelect"] = ({ id, label, error, value, onChange, size = 4, children, "data-testid": testId, "aria-label": ariaLabel }) => (
+  <FormControl error={error !== undefined} fullWidth>
+    <InputLabel htmlFor={id} shrink variant="standard">
+      {label}
+    </InputLabel>
+    <NativeSelect
+      inputProps={{ id, multiple: true, size, "data-testid": testId, "aria-label": ariaLabel, ...errorProps(id, error) } as object}
+      onChange={(e) => onChange(Array.from((e.target as unknown as HTMLSelectElement).selectedOptions, (o) => o.value))}
+      value={value}
+    >
       {children}
     </NativeSelect>
     {error ? <FormHelperText id={`${id}-error`}>{error}</FormHelperText> : null}
@@ -788,6 +804,7 @@ export const kit = {
   TextArea,
   Checkbox,
   SelectField,
+  MultiSelect,
   DescriptionList,
   ConfirmDialog,
   Breadcrumbs,
@@ -815,6 +832,7 @@ export {
   Form,
   InlineForm,
   ModeControl,
+  MultiSelect,
   PageHeader,
   PageTransition,
   Pagination,

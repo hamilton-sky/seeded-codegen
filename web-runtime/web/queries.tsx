@@ -86,7 +86,7 @@ export function useNestedCounts(parent: ResourceConfig, id: string, resources: R
   return counts;
 }
 
-/** Per ref field, the parent rows as options: `{ id, label }`, in the parent list's order. */
+/** Per ref or links field, the parent (or linked) rows as options: `{ id, label }`, in the parent list's order. */
 export type RefOptions = Record<string, { id: string; label: string }[]>;
 
 /**
@@ -97,8 +97,9 @@ export type RefOptions = Record<string, { id: string; label: string }[]>;
  */
 export function useRefOptions(resource: ResourceConfig, resources: ResourceConfig[]): RefOptions | null {
   const refs = resource.fields.flatMap((f) => {
-    const parent = f.kind === "ref" ? resources.find((r) => r.path === f.ref) : undefined;
-    return f.kind === "ref" ? [{ field: f.name, parent: parent?.list ? parent : undefined }] : [];
+    const linked = f.kind === "ref" || f.kind === "links";
+    const parent = linked ? resources.find((r) => r.path === f.ref) : undefined;
+    return linked ? [{ field: f.name, parent: parent?.list ? parent : undefined }] : [];
   });
   const results = useQueries({
     queries: refs.map(({ parent }) => ({

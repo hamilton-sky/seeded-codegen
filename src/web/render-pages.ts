@@ -118,6 +118,13 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
   );
   const display = displayFields(r);
   const impact = consequences(r, model);
+  const links = r.joins.map((j) => {
+    const target = model.resources.find((x) => x.name === j.target)!;
+    return `{ name: ${q(j.field)}, label: ${q(`${j.label[0]!.toUpperCase()}${j.label.slice(1)}`)}, kind: "links", required: false, ref: ${q(target.path)} }`;
+  });
+  const modes = r.filterSpecs
+    .filter((f) => f.match !== "exact")
+    .map((f) => `${q(f.field)}: { match: ${q(f.match)}${f.range ? `, range: ${q(f.range)}` : ""} }`);
   return `${[
     HEADER,
     `import type { ${r.name} as Row } from "../db/${n}-schema.ts";`,
@@ -141,6 +148,7 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     `  fields: [`,
     ...r.allFields.map((f) => `    ${fieldLiteral(f, model, r)},`),
     ...r.serverFields.map((f) => `    ${fieldLiteral(f, model, r)},`),
+    ...links.map((l) => `    ${l},`),
     ...aggregates.map((a) => `    ${a},`),
     `  ],`,
     `  list: ${r.operations.includes("list")},`,
@@ -148,7 +156,10 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     `  edit: ${edit ? q(edit) : "null"},`,
     `  delete: ${r.operations.includes("delete")},`,
     ...(r.csv ? [`  csv: { export: ${r.csv.export === true}, import: ${r.csv.import === true} },`] : []),
-    `  filters: ${list([...new Set(r.filters.map(filterName))].map(q))},`,
+    `  filters: ${list([...new Set(r.filters.map((e) => filterName(e)))].map(q))},`,
+    ...(modes.length ? [`  filterModes: { ${modes.join(", ")} },`] : []),
+    ...(r.searchFields.length ? [`  search: true,`] : []),
+    ...(r.sortFields.length ? [`  sortable: ${list(r.sortFields.map(q))},`] : []),
     `  paginate: ${paginate},`,
     `  counters: ${list(counters)},`,
     ...(actions.length ? [`  actions: ${list(actions)},`] : []),

@@ -48,6 +48,11 @@ These are the only `data-testid` values the page objects look for. Put each one 
 | `<path>-row-<id>` | list, detail | Each data row: a `<tr>` in the table's `<tbody>`. |
 | `<path>-empty` | list | The empty state, shown instead of the table when there are no rows. |
 | `<path>-filter-<field>` | list | One filter control, per filterable field. |
+| `<path>-filter-<field>-min` | list | The lower end of a range filter. |
+| `<path>-filter-<field>-max` | list | The upper end of a range filter. |
+| `<path>-search` | list | The search box, a `type="search"` input: the query `?q=`. |
+| `<path>-sort` | list | The **Sort by** select: `<label> ascending` and `<label> descending` per sortable field. |
+| `<path>-clear-filters` | list | The **Clear** button of the filter form: no filters, no search, the default order. |
 | `<path>-pagination` | list | The element around the pagination controls. |
 | `<path>-alert` | every page | The error message when a request fails or is refused. |
 | `<path>-submit` | form | The submit button: **Create** on the new form, **Save** on the edit form. |
@@ -130,7 +135,14 @@ The same pages may be drawn another way. The page objects look for these only wh
   `<path>-filter-<field>`, labelled with the field's label. A boolean filter is a native `<select>` with the
   options `Any`, `Yes` and `No`; any other filter is a text input. All filter controls sit in one `<form>`
   whose submit button (`type="submit"`) reads **Apply**. The list changes on Apply, not while typing.
-  A filter matches the value exactly.
+  A filter matches the value exactly. A filter the requests describe differently is built to match: a range is
+  two inputs, `<path>-filter-<field>-min` and `-max`, labelled "<label> from" and "<label> to"; a filter of
+  several values is a native `<select multiple>`; a filter on part of a text is labelled "<label> contains". A search
+  box (`<path>-search`, a `type="search"` input labelled **Search**) sits in the same form, which is then a
+  `role="search"` landmark. A list that is empty because of its filters says so, in the `<path>-empty` state, and
+  offers to clear them. A field that holds several rows of another resource (many-to-many) is a native
+  `<select multiple>` in the form, its options the other resource's titles, and chips (their titles, in order) in a
+  table and on the detail page.
 - Pagination, when the requests ask for it: under the table, an element `<path>-pagination` holding a
   **Previous** button, an element with the class `pf-pagination-status` whose text names the page
   (`Page 2`), and a **Next** button as the last `<button>` inside it. Moving to another page changes that

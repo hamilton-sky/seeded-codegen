@@ -15,6 +15,7 @@
 // that target's error line), else TypeScript. A Python target is built with --backend python into
 // out/accept-ui-python/<t>/app/, with custom-python/ copied instead of custom/, and screenshot into
 // out/screenshots-python/<t>/. A --backend that is not one of the two, or given twice, exits 1 before anything else.
+// A target.json may name the app with "ui" (a UI name has no dash: library-tags is "libtags"); else it is the folder name.
 // Before anything else it refuses to start when STEPPER_DIR already holds a path
 // trial/stepper.mjs would install (poms/<t>/, stepper/sites/<t>/) or the run would write
 // (stepper/sites/shared/artifacts/), and when it lacks the stepper's own http domain (stepper/domains/http/, main
@@ -38,8 +39,19 @@ import { shotRoles } from "./shot-roles.mjs";
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const targetsDir = join(repo, "targets");
 const BACKENDS = ["typescript", "python"];
-/** The --ui name of a target: its folder name without dashes (a --ui name is [a-z][a-z0-9]*): board-demo is boarddemo, and its actions boarddemo_*. */
-const uiNameOf = (target) => target.replace(/[^a-z0-9]/g, "");
+/**
+ * The --ui name of a target: the "ui" key of its target.json (library-tags is "libtags"), else its folder name without
+ * dashes (a --ui name is [a-z][a-z0-9]*): board-demo is boarddemo, and its actions boarddemo_*.
+ */
+const uiNameOf = (target) => {
+  try {
+    const t = JSON.parse(readFileSync(join(targetsDir, target, "target.json"), "utf8"));
+    if (typeof t?.ui === "string") return t.ui;
+  } catch {
+    // No readable target.json: readTarget reports it.
+  }
+  return target.replace(/[^a-z0-9]/g, "");
+};
 /** Where a target's app and logs go, and its screenshots, per backend. */
 const outRoot = (python) => join(repo, "out", python ? "accept-ui-python" : "accept-ui");
 const shotsRoot = (python) => join(repo, "out", python ? "screenshots-python" : "screenshots");
@@ -203,7 +215,9 @@ function readTarget(name) {
   }
   if (custom && !statSync(custom).isDirectory()) return { error: `${custom} is not a folder`, workflows };
   if (!workflows.length) return { error: `${wfDir} holds no workflow`, workflows };
-  return { spec, python, custom, workflows };
+  // The generated site and its actions are named by the UI name, which has no dash: a target may say it ("ui").
+  const ui = uiNameOf(name);
+  return { spec, python, custom, workflows, ui };
 }
 
 const freePort = () => new Promise((res, rej) => {

@@ -154,6 +154,8 @@ export type AlertProps = TestId & { tone: "error" | "info" | "success" | "warnin
 
 export type FilterBarProps = {
   label: string;
+  /** The bar holds a search box: the form is a search landmark (role="search"). */
+  search?: boolean;
   actions: ReactNode;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   children: ReactNode;
@@ -178,7 +180,7 @@ type FieldProps = TestId & { id: string; label: string; error?: string; "aria-la
 export type TextFieldProps = FieldProps & {
   value: string;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  type?: "text" | "email" | "date" | "number" | "datetime-local" | "url" | "tel";
+  type?: "text" | "email" | "date" | "number" | "datetime-local" | "url" | "tel" | "search";
   inputMode?: "numeric" | "decimal";
   step?: number;
 };
@@ -190,6 +192,19 @@ export type CheckboxProps = FieldProps & { checked: boolean; onChange: (event: C
 export type SelectFieldProps = FieldProps & {
   value: string;
   onChange: (event: ChangeEvent<HTMLSelectElement>) => void;
+  /** Native <option>s. */
+  children: ReactNode;
+};
+
+/**
+ * Several of a list's options at once, as a native <select multiple>: the selected options' values, in the list's
+ * order. A person (and a stepper) picks with the select's own selection, not a custom popup.
+ */
+export type MultiSelectProps = FieldProps & {
+  value: string[];
+  onChange: (values: string[]) => void;
+  /** Rows shown before the list scrolls (default 4). */
+  size?: number;
   /** Native <option>s. */
   children: ReactNode;
 };
@@ -274,6 +289,7 @@ export type UiKit = {
   TextArea: (props: TextAreaProps) => ReactNode;
   Checkbox: (props: CheckboxProps) => ReactNode;
   SelectField: (props: SelectFieldProps) => ReactNode;
+  MultiSelect: (props: MultiSelectProps) => ReactNode;
   DescriptionList: (props: DescriptionListProps) => ReactNode;
   ConfirmDialog: (props: ConfirmDialogProps) => ReactNode;
   Breadcrumbs: (props: BreadcrumbsProps) => ReactNode;

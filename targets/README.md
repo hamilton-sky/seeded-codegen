@@ -34,6 +34,8 @@ was asked for.
 
 - `spec`: the `ApiSpec` file the generator builds the target from.
 - `acceptance`: the `node:test` file that checks the running app over HTTP.
+- `ui` (optional): the name the UI trial gives the generated app and its stepper actions (`<ui>_create`), when the
+  target's folder name cannot be one (a UI name is lowercase letters and digits: `library-tags` is `libtags`).
 - `backend` (optional): `"typescript"` or `"python"`, the backend the runners build the target with. Without it
   the target is TypeScript, as every shipped target is. Any other value is that target's error line, counted as
   failed, and the other targets still run. A runner's `--backend` wins over it for every target, so CI gives each

@@ -8,6 +8,7 @@ import { filterName } from "../http/filters";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
+import type { ListFilter } from "../model/lists";
 import type { Check } from "../http/spec";
 import { repoAsset } from "../shared/assets";
 import { kebab } from "../shared/naming";
@@ -73,6 +74,34 @@ function fieldTuple(f: ModelField, model: ApiModel, locatorName: string, filter 
   return `Field(${args.join(", ")})`;
 }
 
+/** The many-to-many fields of a resource as form fields: name, label (the set in words, capitalised) and the linked resource's path. */
+function linkFields(r: ModelResource, model: ApiModel): { name: string; label: string; ref: string }[] {
+  return r.joins.map((j) => ({ name: j.field, label: `${j.label[0]!.toUpperCase()}${j.label.slice(1)}`, ref: model.resources.find((x) => x.name === j.target)!.path }));
+}
+
+/** One filter of a list as the POM needs it: its name and label, its kind, and how it matches. */
+type FilterControl = { name: string; label: string; kind: string; spec: ListFilter; choose: boolean };
+
+/** The list's filters, in the spec's order; a many-to-many field is a "links" control. */
+function filterControls(r: ModelResource, model: ApiModel): FilterControl[] {
+  return r.filterSpecs.map((spec) => {
+    const f = [...r.allFields, ...r.serverFields].find((x) => x.name === spec.field);
+    if (f) return { name: f.name, label: fieldLabel(f), kind: kind(f), spec, choose: f.isRef ? has(parentOf(f, model), "list") : true };
+    const j = r.joins.find((x) => x.field === spec.field)!;
+    return { name: j.field, label: `${j.label[0]!.toUpperCase()}${j.label.slice(1)}`, kind: "links", spec, choose: has(model.resources.find((x) => x.name === j.target)!, "list") };
+  });
+}
+
+/** The Python `Field(...)` of a filter: its control, how it matches, and for a range its other end and the type of its ends. */
+function filterTuple(c: FilterControl): string {
+  const up = upper(c.name);
+  const args = [py(c.name), py(c.label), py(c.kind), `Locators.FILTER_${up}${c.spec.match === "range" ? "_MIN" : ""}`];
+  if (c.choose && (c.kind === "ref" || c.kind === "links")) args.push(`choose=True`);
+  if (c.spec.match !== "exact") args.push(`match=${py(c.spec.match)}`);
+  if (c.spec.match === "range") args.push(`upper=Locators.FILTER_${up}_MAX`, `range=${py(c.spec.range ?? "number")}`);
+  return `Field(${args.join(", ")})`;
+}
+
 /** poms/<name>/pages/<resource>_page.py: the resource's list, form and detail pages, and its RESOURCE. */
 export function renderResourcePom(r: ModelResource, model: ApiModel, name: string): string {
   const p = r.path;
@@ -107,11 +136,14 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
     ``,
   ];
   if (has(r, "list")) {
-    const filters = r.filters.map((n) => [...r.allFields, ...r.serverFields].find((f) => f.name === n)!);
+    const controls = filterControls(r, model);
+    const search = r.searchFields.length > 0;
+    const sorts = r.sortFields.length > 0;
+    const anchor = search ? `${p}-search` : controls[0] ? `${p}-filter-${controls[0].name}${controls[0].spec.match === "range" ? "-min" : ""}` : `${p}-sort`;
     out.push(
       ``,
       `class ${r.name}ListPage(ListPage):`,
-      `    """The ${p} list: ${filters.length ? "filters, " : ""}a table or its empty state${r.paginate ? ", pagination" : ""}."""`,
+      `    """The ${p} list: ${controls.length || search || sorts ? "filters, " : ""}a table or its empty state${r.paginate ? ", pagination" : ""}."""`,
       ``,
       `    PATH = ${py(p)}`,
       ``,
@@ -119,14 +151,34 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
       `        NAV_LINK = ${locator({ role: "link", name: titleOf(r), css: testid(`nav-${p}`), description: `the ${p} link in the main navigation` })}`,
       `        NEW = ${locator({ role: "button", name: "New", css: testid(`${p}-new`), description: `the New button of the ${p} list` })}`,
     );
-    if (filters.length) {
-      out.push(`        APPLY = ${locator({ role: "button", name: "Apply", css: `form:has(${testid(`${p}-filter-${filters[0]!.name}`)}) button[type='submit']`, description: `the Apply button of the ${p} filters` })}`);
-      for (const f of filters) {
-        out.push(`        FILTER_${upper(f.name)} = ${locator({ label: fieldLabel(f), css: testid(`${p}-filter-${f.name}`), description: `the ${fieldLabel(f)} filter above the ${p} table` })}`);
+    if (controls.length || search || sorts) {
+      out.push(`        APPLY = ${locator({ role: "button", name: "Apply", css: `form:has(${testid(anchor)}) button[type='submit']`, description: `the Apply button of the ${p} filters` })}`);
+      out.push(`        CLEAR = ${locator({ role: "button", name: "Clear", css: testid(`${p}-clear-filters`), description: `the Clear button of the ${p} filters` })}`);
+      if (search) out.push(`        SEARCH = ${locator({ label: "Search", css: testid(`${p}-search`), description: `the search box above the ${p} table` })}`);
+      if (sorts) out.push(`        SORT = ${locator({ label: "Sort by", css: testid(`${p}-sort`), description: `the Sort by select above the ${p} table` })}`);
+      for (const c of controls) {
+        const id = `${p}-filter-${c.name}`;
+        if (c.spec.match === "range") {
+          out.push(
+            `        FILTER_${upper(c.name)}_MIN = ${locator({ label: `${c.label} from`, css: testid(`${p}-filter-${c.name}-min`), description: `the lower end of the ${c.label} filter above the ${p} table` })}`,
+            `        FILTER_${upper(c.name)}_MAX = ${locator({ label: `${c.label} to`, css: testid(`${p}-filter-${c.name}-max`), description: `the upper end of the ${c.label} filter above the ${p} table` })}`,
+          );
+        } else {
+          const shown = c.spec.match === "contains" ? `${c.label} contains` : c.label;
+          out.push(`        FILTER_${upper(c.name)} = ${locator({ label: shown, css: testid(id), description: `the ${shown} filter above the ${p} table` })}`);
+        }
       }
     }
     if (r.paginate) out.push(`        NEXT = ${locator({ role: "button", name: "Next", css: `${testid(`${p}-pagination`)} button:last-of-type`, description: `the Next button under the ${p} table` })}`);
-    out.push(``, `    FILTERS = (`, ...filters.map((f) => `        ${fieldTuple(f, model, `FILTER_${upper(f.name)}`, true)},`), `    )`, ``);
+    out.push(
+      ``,
+      `    FILTERS = (`,
+      ...controls.map((c) => `        ${filterTuple(c)},`),
+      `    )`,
+      ...(search ? [`    SEARCHABLE = True`] : []),
+      ...(sorts ? [`    SORTABLE = True`] : []),
+      ``,
+    );
   }
   out.push(
     ``,
@@ -138,12 +190,13 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
     `    class Locators:`,
     `        CREATE = ${locator({ role: "button", name: "Create", css: testid(`${p}-submit`), description: `the Create button of the new ${one} form` })}`,
     ...(hasEdit(r) ? [`        SAVE = ${locator({ role: "button", name: "Save", css: testid(`${p}-submit`), description: `the Save button of the ${one} edit form` })}`] : []),
-    ...r.allFields.map(
-      (f) => `        FIELD_${upper(f.name)} = ${locator({ label: fieldLabel(f), css: testid(`${p}-field-${f.name}`), description: `the ${fieldLabel(f)} field of the ${one} form` })}`,
+    ...[...r.allFields.map((f) => ({ name: f.name, label: fieldLabel(f) })), ...linkFields(r, model).map((l) => ({ name: l.name, label: l.label }))].map(
+      (f) => `        FIELD_${upper(f.name)} = ${locator({ label: f.label, css: testid(`${p}-field-${f.name}`), description: `the ${f.label} field of the ${one} form` })}`,
     ),
     ``,
     `    FIELDS = (`,
     ...r.allFields.map((f) => `        ${fieldTuple(f, model, `FIELD_${upper(f.name)}`)},`),
+    ...linkFields(r, model).map((l) => `        Field(${py(l.name)}, ${py(l.label)}, "links", Locators.FIELD_${upper(l.name)}, ref=${py(l.ref)}, choose=True),`),
     `    )`,
     ``,
   );
@@ -216,7 +269,7 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
     `    detail_page=${has(r, "get") ? `${r.name}DetailPage` : "None"},`,
     `    edit=${hasEdit(r) ? "True" : "False"},`,
     `    delete=${hasDelete(r) ? "True" : "False"},`,
-    `    filters=(${[...new Set(r.filters.map(filterName))].map((f) => `${py(f)}, `).join("")}),`,
+    `    filters=(${[...new Set(r.filters.map((f) => filterName(f)))].map((f) => `${py(f)}, `).join("")}),`,
     `    paginated=${r.paginate ? "True" : "False"},`,
     `    counters=${has(r, "get") ? `${r.name}DetailPage.COUNTERS` : "()"},`,
     ...(actions.length ? [`    actions=${r.name}DetailPage.ACTIONS,`] : []),

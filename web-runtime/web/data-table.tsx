@@ -35,6 +35,24 @@ export function FieldValue({
 }): ReactNode {
   const value = row[field.name];
   if (value === null || value === undefined) return "";
+  if (field.kind === "links") {
+    if (refs === null || !Array.isArray(value)) return "";
+    // Chips in label order, separated by spaces: the cell reads `Classic Fantasy`, the same whatever order the rows were linked in.
+    const labels = value.map((id) => refs[field.name]?.find((o) => o.id === String(id))?.label ?? String(id)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const chips = labels.map((label, i) => (
+      <span key={`${i}-${label}`}>
+        {i > 0 ? " " : ""}
+        <Badge tone="neutral">{label}</Badge>
+      </span>
+    ));
+    return clamp ? (
+      <span className="ui-clamp-2 ui-chips" title={labels.join(", ")}>
+        {chips}
+      </span>
+    ) : (
+      <span className="ui-chips">{chips}</span>
+    );
+  }
   if (field.kind === "select" && field.tones && typeof value === "string")
     return (
       <Badge data-testid={badgeTestId} tone={field.tones[value] ?? "neutral"}>

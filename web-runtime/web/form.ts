@@ -4,8 +4,8 @@ import type { ZodType } from "zod";
 import type { Body, FieldConfig } from "./config.ts";
 import { formatDateTime, formatMoney, fromLocalInput, joinTags, splitTags, toLocalInput } from "./values.ts";
 
-/** What each control holds: text for every control but a Checkbox. */
-export type FormValues = Record<string, string | boolean>;
+/** What each control holds: text for every control but a Checkbox (true or false) and a MultiSelect (the chosen ids). */
+export type FormValues = Record<string, string | boolean | string[]>;
 
 /** A decimal the way a person types it (`12`, `-1.5`, `.5`, `3e2`); nothing else is a number. */
 const NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
@@ -14,8 +14,8 @@ const NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
  * A control's value as the field's type. A number control's text becomes a number only when it is one: empty is
  * left out (undefined), and anything else (`12abc`) stays text, so the zod check reports it and nothing sends NaN.
  */
-export function coerce(field: FieldConfig, raw: string | boolean): unknown {
-  if (typeof raw === "boolean") return raw;
+export function coerce(field: FieldConfig, raw: string | boolean | string[]): unknown {
+  if (typeof raw === "boolean" || typeof raw !== "string") return raw;
   if (field.kind === "datetime") return raw.trim() === "" ? undefined : fromLocalInput(raw.trim());
   if (field.kind === "money") return raw.trim() === "" ? undefined : raw.trim();
   if (field.kind === "tags") {
@@ -34,7 +34,7 @@ export function initialValues(fields: FieldConfig[], row?: Body): FormValues {
   for (const f of fields) {
     const v = row ? row[f.name] : f.default;
     values[f.name] =
-      f.kind === "boolean" ? v === true : v === undefined || v === null ? "" : f.kind === "datetime" ? toLocalInput(v) : f.kind === "tags" ? joinTags(v) : String(v);
+      f.kind === "boolean" ? v === true : f.kind === "links" ? (Array.isArray(v) ? v.map(String) : []) : v === undefined || v === null ? "" : f.kind === "datetime" ? toLocalInput(v) : f.kind === "tags" ? joinTags(v) : String(v);
   }
   return values;
 }
@@ -43,8 +43,9 @@ export function initialValues(fields: FieldConfig[], row?: Body): FormValues {
  * What a field that cannot be changed (an immutable field on edit) shows as text: `Yes`/`No` for a boolean, a ref's
  * parent by its display value when the parent's rows are loaded (else the id), any other value as it is.
  */
-export function readOnlyText(field: FieldConfig, value: string | boolean, options?: { id: string; label: string }[]): string {
+export function readOnlyText(field: FieldConfig, value: string | boolean | string[], options?: { id: string; label: string }[]): string {
   if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (Array.isArray(value)) return value.map((id) => options?.find((o) => o.id === id)?.label ?? id).join(", ");
   if (field.kind === "ref") return options?.find((o) => o.id === value)?.label ?? value;
   // The control holds a datetime-local text; what the person reads is the same instant with its zone.
   if (field.kind === "datetime" && value !== "") return formatDateTime(fromLocalInput(value));

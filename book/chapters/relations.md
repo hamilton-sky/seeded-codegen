@@ -3,10 +3,10 @@ id: relations
 order: 50
 title: Relations
 read_when: one thing belongs to another; "can't be removed while it has ..."; "deleting X deletes its Y"; "only while the parent is ..."
-keys: [refs, resource, field, onDelete, nestedList, whileParent]
+keys: [refs, resource, field, onDelete, nestedList, whileParent, links, label]
 triggers: [belongs to, belong to, items on, lines of, children, parent, each order has, deleting, cascade, can't be removed, cannot be removed, only while, frozen, locked once, lines]
 related: [state-machines, computed, resources, mistakes]
-tokens: 1300
+tokens: 1900
 ---
 # Relations
 
@@ -23,6 +23,7 @@ A **ref** says "this resource belongs to that one": an order line belongs to an 
 | "deleting an order deletes its lines" | `onDelete: "cascade"` |
 | "show an order's lines on its page" | `nestedList: true` |
 | "lines can only change while the order is a draft" | `whileParent: { states: ["draft"] }` (the parent needs a state machine) |
+| "a book has many tags, a tag many books" | on one side: `links: [{ resource: "Tag", field: "tagIds" }]` |
 
 `field` is the id field the child gets, named for the parent: `orderId`. The parent should have `list`, or the child's form has nothing to pick from.
 
@@ -53,6 +54,17 @@ A **ref** says "this resource belongs to that one": an order line belongs to an 
 - `nestedList` adds `GET /<parent path>/:id/<child path>` and a table of the children on the parent's detail page.
 - `whileParent`: create, update and delete of a child (and counters or actions on it) are a **409** while the parent is in another state; the UI disables the buttons.
 
+## Many to many
+
+A **link** is a set both ways: a book has any number of tags, a tag is on any number of books. Declare it on **one** resource: `links: [{ "resource": "Tag", "field": "tagIds", "label": "tags" }]`. The other side needs nothing. A ref belongs to one parent, with a foreign key and a delete rule; a link has neither: it lives in a join table `books_tags`, and deleting either side only removes its pairs.
+
+- The resource gets the array `tagIds` in every answer (sorted by id), and takes it on create, PUT and PATCH. It replaces the whole set in one transaction. **PUT** without it empties the set, **PATCH** without it leaves the set alone. A duplicate id counts once.
+- An id that is not a row of the other resource is a **400** whose `field` is `tagIds`; nothing is stored. A value that is not an array of strings is the same 400.
+- `GET /books/:id/tags` lists the tags of one book; `GET /books?tagIds=<id>` the books of one tag (repeat the parameter for any of several). List `tagIds` in `filters` to get the filter box.
+- The form shows a multi-select of the other resource's titles; tables and pages show the titles as chips.
+- Refused: a link to itself, two links to the same resource, a link to a resource with `permissions.read`, more than 5 links on a resource. A request carries at most 200 ids.
+- There are no routes to add or remove a single pair: change the set with PATCH.
+
 ## Pitfalls
 
 - A cascade removes data with no warning in the old dialog. Say so in the request's words, or use `restrict`. (lint `cascade_unannounced`)
@@ -64,4 +76,4 @@ A **ref** says "this resource belongs to that one": an order line belongs to an 
 
 ## Related
 
-`state-machines` · `computed` · `resources` · `mistakes` · recipe `parent-children`
+`state-machines` · `computed` · `resources` · `filters` · `mistakes` · recipe `parent-children`

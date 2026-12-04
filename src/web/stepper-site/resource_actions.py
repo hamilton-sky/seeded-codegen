@@ -16,6 +16,7 @@ from __future__ import annotations
 import importlib
 import logging
 import math
+import re
 
 from stepper.engine.interfaces import StepConfig, StepResult
 from stepper.engine.glue.base_page_module import PageModule
@@ -108,10 +109,12 @@ _FILE_KINDS = ("file", "image")
 
 
 def _shown(field, value) -> str:
-    """The text a page shows for a field's value: Yes/No for a boolean, 2 for 2.0."""
+    """The text a page shows for a field's value: Yes/No for a boolean, 2 for 2.0, the sorted chips of a set."""
     pair = _pair(value)
     if pair is not None:
         return str(pair[1])
+    if isinstance(value, (list, tuple)):
+        return " ".join(sorted(str(v) for v in value))
     if field.kind == "boolean":
         truth = _truth(value)
         return "Yes" if truth else "No" if truth is False else str(value)
@@ -127,9 +130,84 @@ def _input(field, value):
         return str(pair[0])
     if field.kind == "boolean":
         return _truth(value)
+    if isinstance(value, (list, tuple)):
+        return [str(v) for v in value]
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
     return str(value)
+
+
+_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+
+
+def _bound(kind: str, text):
+    """A cell's text, or a bound, as something to compare: a number for number kinds, the text for dates."""
+    if kind in ("number", "integer"):
+        found = _NUMBER.search(str(text).replace(",", ""))
+        return float(found.group()) if found else None
+    return str(text).strip() or None
+
+
+def _in_range(kind: str, cell: str, bounds: dict) -> bool:
+    """Whether a cell is within a range filter's inclusive bounds; a cell that is not comparable cannot be checked, and passes."""
+    shown = _bound(kind, cell)
+    if shown is None or (kind not in ("number", "integer") and not re.match(r"\d{4}-\d{2}-\d{2}", shown)):
+        return True
+    for key, below in (("min", True), ("max", False)):
+        if bounds.get(key) is None:
+            continue
+        end = _bound(kind, bounds[key])
+        if end is None:
+            continue
+        # Dates are text in ISO order: a cell with a time is compared by as much of it as the bound has.
+        here = shown if kind in ("number", "integer") else shown[:len(end)]
+        if (here < end) if below else (here > end):
+            return False
+    return True
+
+
+def _filter_value(action: str, f, value):
+    """(value, None) in the shape the filter takes, or (None, error): a list for `any`, {min, max} for a range."""
+    if f.match == "range":
+        if not isinstance(value, dict) or not (set(value) <= {"min", "max"}) or (value.get("min") is None and value.get("max") is None):
+            return None, f"{action}: the {f.label} filter is a range: give {{\"min\": ..., \"max\": ...}} with at least one"
+        return value, None
+    if f.match == "any":
+        values = value if isinstance(value, list) else [value]
+        if not values:
+            return None, f"{action}: the {f.label} filter takes one or more values"
+        return [str(v) for v in values], None
+    if isinstance(value, (list, dict)):
+        return None, f"{action}: the {f.label} filter takes one value, got {value!r}"
+    return value, None
+
+
+def _filter_ok(f, value, cells: dict) -> bool:
+    """Whether a row's cells agree with a filter; a table without the filter's column cannot be checked, and passes."""
+    cell = cells.get(f.label)
+    if cell is None:
+        return True
+    if f.match == "range":
+        return _in_range(f.range or "number", cell, value)
+    if f.match == "contains":
+        return str(value).lower() in cell.lower()
+    wanted = value if f.match == "any" else [value]
+    if f.kind == "links":
+        return any(str(v) in cell for v in wanted)
+    return any(cell == _shown(f, v) for v in wanted)
+
+
+async def _show_list(action: str, resource, pom, number: int = 1) -> str | None:
+    """Opens a resource's list as a person would (the navigation behind the menu on a phone); an error, or None."""
+    if await pom.menu_button_visible():
+        if not await pom.open_menu():
+            return f"{action}: open_menu() did not open the navigation drawer"
+        if not await pom.click_nav_link():
+            return f"{action}: click_nav_link() did not open the {resource.path} list from the menu"
+    if not await pom.open_page(number):
+        alert = await pom.alert_text()
+        return f"{action}: open_page() did not show the {resource.path} list" + (f"; the page shows: {alert}" if alert else "")
+    return None
 
 
 def _row_id(action: str, step: StepConfig):
@@ -174,7 +252,9 @@ class __App__ResourcePages(PageModule):
         """
         Open a resource's list page, with optional filters and page.
 
-        extra: resource, filters? ({label or name: value}), page? (1-based).
+        extra: resource, filters? ({label or name: value}), sort? ("Title ascending"), page? (1-based).
+        A filter takes a value (the option's text for a select, a parent or a linked row), a list of
+        them for an `any` filter, {"min": .., "max": ..} for a range, text for a `contains` filter.
         Passes when the table, or its empty state, is shown with those filters and on that page.
         """
 
@@ -182,6 +262,7 @@ class __App__ResourcePages(PageModule):
         params = (
             Param("resource", "text", required=True, doc="The resource's URL path"),
             Param("filters", "object", doc="Field label or name to value, one per filter of the list"),
+            Param("sort", "text", doc="An option of the Sort by select, as shown: 'Title ascending'"),
             Param("page", "int", default=1, doc="The 1-based page to show"),
         )
 
@@ -215,35 +296,41 @@ class __App__ResourcePages(PageModule):
                 settings = load_settings()
                 driver = self._driver(page)
                 pom = self._build_pom(resource.list_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
+                sort = step.extra.get("sort")
+                if sort is not None and (not isinstance(sort, str) or not getattr(pom, "SORTABLE", False)):
+                    return _failed(step, f"{action}: {resource.path} cannot be sorted" if not getattr(pom, "SORTABLE", False)
+                                         else f"{action}: extra.sort must be text such as 'Title ascending', got {sort!r}")
                 # On a phone the navigation is behind the menu button: open it first and follow the link, as a person would.
-                if await pom.menu_button_visible():
-                    if not await pom.open_menu():
-                        return _failed(step, f"{action}: open_menu() did not open the navigation drawer")
-                    if not await pom.click_nav_link():
-                        return _failed(step, f"{action}: click_nav_link() did not open the {resource.path} list from the menu")
-                if not await pom.open_page(1 if pairs else number):
-                    alert = await pom.alert_text()
-                    return _failed(step, f"{action}: open_page() did not show the {resource.path} list"
-                                         + (f"; the page shows: {alert}" if alert else ""))
+                error = await _show_list(action, resource, pom, 1 if pairs or sort else number)
+                if error:
+                    return _failed(step, error)
+                checks = []
                 for f, value in pairs:
                     control = next(x for x in pom.FILTERS if x.name == f.name)
-                    given = value
-                    if f.kind == "boolean":
+                    given, error = _filter_value(action, control, value)
+                    if error:
+                        return _failed(step, error)
+                    if control.kind == "boolean":
                         truth = _truth(value)
                         given = "Any" if str(value).strip().lower() == "any" else "Yes" if truth else "No" if truth is False else None
                         if given is None:
                             return _failed(step, f"{action}: the {f.label} filter takes yes, no or any; got {value!r}")
                     if not await pom.set_filter(control, given):
                         return _failed(step, f"{action}: set_filter() did not set the {f.label} filter to {value!r}")
-                if pairs:
+                    if control.kind != "boolean":
+                        checks.append((control, given))
+                if sort is not None and not await pom.set_sort(sort):
+                    return _failed(step, f"{action}: set_sort() did not choose {sort!r} in the Sort by select")
+                if pairs or sort:
                     if not await pom.apply_filters():
                         return _failed(step, f"{action}: apply_filters() did not show the filtered {resource.path} list")
-                    expected = {f.label: _shown(f, v) for f, v in pairs if f.kind not in _FILE_KINDS}
-                    rows = await pom.settled_rows(expected=expected, every=True) or []
-                    wrong = [r["cells"] for r in rows if not _row_matches(
-                        r["cells"], {k: v for k, v in expected.items() if k in r["cells"]})]
+                    expected = {f.label: _shown(f, v) for f, v in pairs if f.kind == "boolean"}
+                    rows = await pom.settled_rows(expected=expected or None, every=True, check=lambda cells: all(
+                        _filter_ok(c, v, cells) for c, v in checks)) or []
+                    wrong = [r["cells"] for r in rows if not (_row_matches(r["cells"], {k: v for k, v in expected.items() if k in r["cells"]})
+                                                               and all(_filter_ok(c, v, r["cells"]) for c, v in checks))]
                     if wrong:
-                        return _failed(step, f"{action}: the filtered list still shows rows that do not match {expected}: {wrong}")
+                        return _failed(step, f"{action}: the filtered list still shows rows that do not match the filters: {wrong}")
                     for _ in range(number - 1):
                         if not await pom.next_page():
                             return _failed(step, f"{action}: next_page() did not move the {resource.path} list on")
@@ -702,6 +789,120 @@ class __App__ResourcePages(PageModule):
             except Exception as e:
                 return _failed(step, f"{action}: {e}")
 
+    class SearchAction(GlueAction):
+        """
+        Search a resource's list: type a query into its search box and apply it.
+
+        extra: resource, query (empty clears the search), empty? (true: the list must show no rows).
+        Passes when the list is shown again with the query applied (and, with `empty`, has no rows).
+        """
+
+        action_name = "__app___search"
+        read_only = True
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("query", "text", required=True, doc="What to type into the search box; empty clears the search"),
+            Param("empty", "bool", default=False, doc="true: the searched list must show no rows"),
+        )
+
+        async def _execute(self, page, step, resolver, context, behaviour=None):
+            action = self.action_name
+            try:
+                from poms.__app__.config import load_settings
+
+                resource, error = _resource(action, step)
+                if error:
+                    return _failed(step, error)
+                if resource.list_page is None or not getattr(resource.list_page, "SEARCHABLE", False):
+                    return _failed(step, f"{action}: {resource.path} has no search box")
+                query = step.extra.get("query")
+                if not isinstance(query, str):
+                    return _failed(step, f"{action}: extra.query must be text (an empty one clears the search), got {query!r}")
+                empty = step.extra.get("empty", False)
+                if not isinstance(empty, bool):
+                    return _failed(step, f"{action}: extra.empty must be true or false, got {empty!r}")
+
+                settings = load_settings()
+                driver = self._driver(page)
+                pom = self._build_pom(resource.list_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
+                error = await _show_list(action, resource, pom)
+                if error:
+                    return _failed(step, error)
+                if not await pom.search(query):
+                    return _failed(step, f"{action}: search() did not type {query!r} into the {resource.path} search box")
+                if not await pom.apply_filters():
+                    return _failed(step, f"{action}: apply_filters() did not show the searched {resource.path} list")
+                rows = await pom.settled_rows(check=(lambda cells: False) if empty else None)
+                if rows is None:
+                    return _failed(step, f"{action}: no {resource.path} table or empty state is shown")
+                if empty and rows:
+                    return _failed(step, f"{action}: searching {query!r} should show no {resource.path}, but shows {len(rows)}")
+                return StepResult(step=step, status="passed")
+            except Exception as e:
+                return _failed(step, f"{action}: {e}")
+
+    class FilterRangeAction(GlueAction):
+        """
+        Filter a resource's list by a range of one field.
+
+        extra: resource, field (label or name), min?, max?, empty? (true: the list must show no rows).
+        Both ends are inclusive, and either may be left out.
+        Passes when the list is shown again and every row it shows is within the bounds.
+        """
+
+        action_name = "__app___filter_range"
+        read_only = True
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("field", "text", required=True, doc="The label or name of a field with a range filter"),
+            Param("min", "json", doc="The lower end, inclusive"),
+            Param("max", "json", doc="The upper end, inclusive"),
+            Param("empty", "bool", default=False, doc="true: the filtered list must show no rows"),
+        )
+
+        async def _execute(self, page, step, resolver, context, behaviour=None):
+            action = self.action_name
+            try:
+                from poms.__app__.config import load_settings
+
+                resource, error = _resource(action, step)
+                if error:
+                    return _failed(step, error)
+                if resource.list_page is None:
+                    return _failed(step, f"{action}: {resource.path} has no list page")
+                ranges = [x for x in resource.list_page.FILTERS if x.match == "range"]
+                wanted = str(step.extra.get("field", "")).strip().lower()
+                control = next((x for x in ranges if wanted in (x.name.lower(), x.label.lower())), None)
+                if control is None:
+                    return _failed(step, f"{action}: {resource.path} has no range filter {step.extra.get('field')!r}; "
+                                         f"range filters: {_known(ranges) or 'none'}")
+                bounds = {k: v for k, v in (("min", step.extra.get("min")), ("max", step.extra.get("max"))) if v is not None}
+                if not bounds:
+                    return _failed(step, f"{action}: give extra.min, extra.max or both")
+                empty = step.extra.get("empty", False)
+                if not isinstance(empty, bool):
+                    return _failed(step, f"{action}: extra.empty must be true or false, got {empty!r}")
+
+                settings = load_settings()
+                driver = self._driver(page)
+                pom = self._build_pom(resource.list_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
+                error = await _show_list(action, resource, pom)
+                if error:
+                    return _failed(step, error)
+                if not await pom.set_range(control, bounds.get("min"), bounds.get("max")):
+                    return _failed(step, f"{action}: set_range() did not set the {control.label} range to {bounds}")
+                if not await pom.apply_filters():
+                    return _failed(step, f"{action}: apply_filters() did not show the filtered {resource.path} list")
+                rows = await pom.settled_rows(check=lambda cells: _filter_ok(control, bounds, cells)) or []
+                wrong = [r["cells"] for r in rows if not _filter_ok(control, bounds, r["cells"])]
+                if wrong:
+                    return _failed(step, f"{action}: rows outside {bounds} are still shown: {wrong}")
+                if empty and rows:
+                    return _failed(step, f"{action}: {control.label} {bounds} should show no {resource.path}, but shows {len(rows)}")
+                return StepResult(step=step, status="passed")
+            except Exception as e:
+                return _failed(step, f"{action}: {e}")
+
     class CustomAction(GlueAction):
         """
         Run a custom action on one row of a resource with its button on the row's page.
@@ -1059,5 +1260,7 @@ class __App__ResourcePages(PageModule):
             cls.DeleteAction(),
             cls.CounterAction(),
             cls.AssertRowAction(),
+            cls.SearchAction(),
+            cls.FilterRangeAction(),
             cls.CustomAction(),
         )

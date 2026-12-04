@@ -220,7 +220,7 @@ stepper-site/stepper/sites/<name>/workflows/          <name>_smoke.json + one wo
 ```
 
 The generic actions are `<name>_open_list`, `_create`, `_edit`, `_open_detail`, `_assert_detail`, `_delete`,
-`_counter`, `_assert_row` and `_action`. They take labels and values, never selectors. HTTP checks use the stepper's own
+`_counter`, `_assert_row`, `_search`, `_filter_range` and `_action`. They take labels and values, never selectors. HTTP checks use the stepper's own
 `http` domain (`http_request`, `http_assert_status`, `http_assert_json`, `http_store`).
 
 ## Tests and CI

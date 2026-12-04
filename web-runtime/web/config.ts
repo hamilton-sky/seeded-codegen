@@ -8,9 +8,9 @@ import type { PageStore } from "./store.ts";
 
 /**
  * How a field is edited: text (email: an email input; date: a date input), a TextArea, a number, a Checkbox, a select
- * of parents (ref), a select of the field's own options (select), or a file input that uploads at once (file, image).
- */
-export type FieldKind = "text" | "email" | "date" | "textarea" | "number" | "integer" | "boolean" | "ref" | "select" | "datetime" | "money" | "url" | "tel" | "percent" | "tags" | "file" | "image";
+  * of parents (ref), a select of the field's own options (select), a file input that uploads at once (file, image), or a multiple select of another resource's rows (links).
+  */
+export type FieldKind = "text" | "email" | "date" | "textarea" | "number" | "integer" | "boolean" | "ref" | "select" | "datetime" | "money" | "url" | "tel" | "percent" | "tags" | "file" | "image" | "links";
 
 /** How a status value is badged; the same five in every kit. */
 export type Tone = "success" | "neutral" | "warning" | "danger" | "info";
@@ -29,7 +29,7 @@ export type FieldConfig = {
   scale?: number;
   /** A long text field (type `text`): unlike other textareas it is a column of the list, clamped to one line. */
   long?: boolean;
-  /** For a ref: the parent resource's path. */
+  /** For a ref: the parent resource's path; for links: the linked resource's path. */
   ref?: string;
   /** For a select: the values the field takes, each shown as itself. */
   options?: string[];
@@ -56,6 +56,9 @@ export type Consequence = {
   onDelete: "cascade" | "restrict";
   count: { nested: true } | { field: string } | null;
 };
+
+/** How one filter matches, and for a range what its ends are. */
+export type FilterMode = { match: "exact" | "any" | "range" | "contains"; range?: "number" | "integer" | "date" | "datetime" };
 
 export type CounterConfig = { action: string; label: string; input: string; inputLabel: string };
 
@@ -86,8 +89,14 @@ export type ResourceConfig = {
   delete: boolean;
   /** The CSV buttons of the list: export the rows shown, import a file; absent without `csv` in the spec. */
   csv?: { export: boolean; import: boolean };
-  /** Field names usable as exact-match filters on the list. */
+  /** Field names usable as filters on the list; how each matches is in `filterModes` (exact when not there). */
   filters: string[];
+  /** How a filter matches: exact (`?f=v`), any (`?f=a&f=b`), range (`?fMin`, `?fMax`) or contains (`?fContains`). */
+  filterModes?: Record<string, FilterMode>;
+  /** The list has a search box (`?q=`). */
+  search?: boolean;
+  /** The fields the list can be sorted by (`?sort=f`, `?sort=-f`), in the order the Sort by select offers them. */
+  sortable?: string[];
   paginate: { defaultLimit: number; maxLimit: number } | null;
   counters: CounterConfig[];
   /** The resource's custom actions; absent when it has none. */

@@ -17,7 +17,7 @@ const EXAMPLES: [string, string][] = [
   ["blog", "blog"],
 ];
 
-const ACTIONS = ["open_list", "create", "edit", "open_detail", "assert_detail", "delete", "counter", "assert_row", "action", "open_home", "open_board", "move_card", "open_tab"];
+const ACTIONS = ["open_list", "create", "edit", "open_detail", "assert_detail", "delete", "counter", "assert_row", "action", "open_home", "open_board", "move_card", "open_tab", "search", "filter_range"];
 
 function load(name: string): ApiModel {
   const spec = JSON.parse(readFileSync(join(examples, `${name}.spec.json`), "utf8")) as ApiSpec;

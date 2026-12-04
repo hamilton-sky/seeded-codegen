@@ -1,0 +1,23 @@
+{ "resources": [
+  { "name": "Shelf", "path": "shelves", "fields": [ { "name": "code", "type": "string", "unique": true, "maxLength": 20 }, { "name": "room", "type": "string", "maxLength": 60 } ], "refs": [], "operations": ["create","list","get","update","delete"], "filters": [], "counters": [], "title": ["code"] },
+  { "name": "Tag", "path": "tags", "fields": [ { "name": "name", "type": "string", "unique": true, "minLength": 1, "maxLength": 40 } ], "refs": [], "operations": ["create","list","get","update","delete"], "filters": [], "counters": [], "sort": { "field": "name", "caseInsensitive": true } },
+  { "name": "Book", "path": "books",
+    "fields": [
+      { "name": "title", "type": "string", "maxLength": 120 },
+      { "name": "author", "type": "string", "maxLength": 80 },
+      { "name": "pages", "type": "integer", "min": 1, "max": 5000 },
+      { "name": "price", "type": "number", "min": 0, "max": 1000 },
+      { "name": "publishedOn", "type": "string", "format": "date", "optional": true },
+      { "name": "status", "type": "string", "values": ["available", "reserved", "lost"], "default": "available", "tones": { "available": "success", "reserved": "warning", "lost": "danger" } }
+    ],
+    "refs": [ { "resource": "Shelf", "field": "shelfId", "onDelete": "restrict", "nestedList": true } ],
+    "links": [ { "resource": "Tag", "field": "tagIds" } ],
+    "operations": ["create","list","get","replace","update","delete"],
+    "filters": [ { "field": "status", "match": "any" }, "shelfId", "tagIds", { "field": "pages", "match": "range" }, { "field": "price", "match": "range" }, { "field": "publishedOn", "match": "range" }, { "field": "author", "match": "contains" } ],
+    "search": { "fields": ["title", "author"] },
+    "sortable": ["title", "author", "pages", "price", "publishedOn"],
+    "sort": { "field": "title", "caseInsensitive": true },
+    "paginate": { "defaultLimit": 20, "maxLimit": 100 },
+    "title": ["title"],
+    "counters": [] } ],
+  "ui": { "kit": "panel-frame-ui", "theme": "paper", "motion": "subtle" } }

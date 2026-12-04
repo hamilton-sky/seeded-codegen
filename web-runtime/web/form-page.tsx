@@ -5,7 +5,7 @@
 // back to the list; with `sheet` the edit form shows in a side sheet over the list (`?open=<id>&mode=edit`).
 // Copied as is into every --ui app (src/web/runtime/form-page.tsx).
 import { useState, type FormEvent } from "react";
-import { Breadcrumbs, Button, Checkbox, DescriptionList, Form, PageHeader, SelectField, Sheet, TextArea, TextField } from "../ui/index.tsx";
+import { Breadcrumbs, Button, Checkbox, DescriptionList, Form, MultiSelect, PageHeader, SelectField, Sheet, TextArea, TextField } from "../ui/index.tsx";
 import { ApiError, errorText } from "./api.ts";
 import { displayOf, homeUrl, type FieldConfig, type ResourceConfig, type Row } from "./config.ts";
 import { FileControl } from "./files.tsx";
@@ -32,13 +32,13 @@ function Control({
 }: {
   path: string;
   field: FieldConfig;
-  value: string | boolean;
+  value: string | boolean | string[];
   error: string | undefined;
   readOnly: boolean;
   options: RefOptions | null;
   /** For a ref: whether its parent has a list to choose from (else the id is typed). */
   parentListed: boolean;
-  onChange: (value: string | boolean) => void;
+  onChange: (value: string | boolean | string[]) => void;
 }) {
   const id = `${path}-field-${field.name}`;
   if (readOnly) {
@@ -61,6 +61,18 @@ function Control({
   const common = { "data-testid": id, error, id, label: field.label };
   // A select sits inside its <label>, so its name would also hold the chosen option: aria-label keeps it the label.
   if (field.kind === "boolean") return <Checkbox {...common} checked={value === true} onChange={(e) => onChange(e.target.checked)} />;
+  if (field.kind === "links") {
+    const chosen = Array.isArray(value) ? value : [];
+    return (
+      <MultiSelect {...common} aria-label={field.label} onChange={onChange} value={chosen}>
+        {(options?.[field.name] ?? []).map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+          </option>
+        ))}
+      </MultiSelect>
+    );
+  }
   const text = typeof value === "string" ? value : "";
   if (field.kind === "file" || field.kind === "image") return <FileControl error={error} field={field} id={id} onChange={onChange} value={text} />;
   if (field.kind === "textarea") return <TextArea {...common} onChange={(e) => onChange(e.target.value)} value={text} />;
@@ -164,7 +176,7 @@ function FormView({
   // Back from an edit is the row: its page, or its sheet (the edit form leaves `mode` and keeps `open`).
   const back = id === undefined ? homeUrl(resource) : sheet ? withParams(pathname, search, { mode: null }) : routeUrl({ page: "detail", path: p, id });
 
-  const change = (name: string, value: string | boolean) => {
+  const change = (name: string, value: string | boolean | string[]) => {
     const next = { ...values, [name]: value };
     setValues(next);
     if (mode === "create") store.saveFormDraft(next);

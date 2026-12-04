@@ -366,6 +366,24 @@ export const UI_COMPONENTS: Case[] = [
     expect: [tag("select", 'id="players-field-teamId"', 'data-testid="players-field-teamId"'), text("Team"), '<option value="t1" selected="">Rovers</option>'],
   },
   {
+    name: "MultiSelect",
+    element: () =>
+      createElement(ui.MultiSelect, { ...tid("books-field-tagIds"), id: "books-field-tagIds", label: "Tags", "aria-label": "Tags", value: ["t1"], onChange: noop, children: [createElement("option", { key: "t1", value: "t1" }, "Classic"), createElement("option", { key: "t2", value: "t2" }, "Poetry")] }),
+    expect: [tag("select", 'id="books-field-tagIds"', 'data-testid="books-field-tagIds"', "multiple"), text("Tags"), '<option value="t1" selected="">Classic</option>', ">Poetry</option>"],
+  },
+  {
+    name: "FilterBar with a search box",
+    element: () =>
+      createElement(ui.FilterBar, {
+        label: "Filter books",
+        search: true,
+        onSubmit: noop,
+        actions: createElement(ui.Button, { type: "submit", variant: "secondary", children: "Apply" }),
+        children: createElement(ui.TextField, { ...tid("books-search"), id: "books-search", label: "Search", value: "", onChange: noop, type: "search" }),
+      }),
+    expect: ['role="search"', tag("input", 'id="books-search"', 'data-testid="books-search"', 'type="search"'), text("Search")],
+  },
+  {
     name: "DescriptionList",
     element: () => createElement(ui.DescriptionList, { ...tid("teams-detail"), items: [{ label: "Id", value: "t1" }, { label: "Name", value: "Rovers" }] }),
     expect: [tag("dl", 'data-testid="teams-detail"'), /<dt\\b[^>]*>Id<\\/dt><dd\\b[^>]*>t1<\\/dd>/, /<dt\\b[^>]*>Name<\\/dt><dd\\b[^>]*>Rovers<\\/dd>/],

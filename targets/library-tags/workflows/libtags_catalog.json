@@ -1,0 +1,880 @@
+{
+  "name": "libtags \u2014 search, range filters, sort and tags on books",
+  "description": "Written from targets/library-tags/requests.md only. Books carry tags; the books page searches, filters by tag, status, author and ranges, sorts, and the same rules hold over HTTP.",
+  "steps": [
+    {
+      "action": "libtags_create",
+      "description": "UI: add a shelf",
+      "extra": {
+        "resource": "shelves",
+        "values": {
+          "Code": "A1",
+          "Room": "Main hall"
+        },
+        "store_id_as": "shelf_id"
+      }
+    },
+    {
+      "action": "libtags_create",
+      "description": "UI: add the tag Fantasy",
+      "extra": {
+        "resource": "tags",
+        "values": {
+          "Name": "Fantasy"
+        },
+        "store_id_as": "fantasy_id"
+      }
+    },
+    {
+      "action": "libtags_create",
+      "description": "UI: add the tag Classic",
+      "extra": {
+        "resource": "tags",
+        "values": {
+          "Name": "Classic"
+        },
+        "store_id_as": "classic_id"
+      }
+    },
+    {
+      "action": "libtags_create",
+      "description": "UI: add the tag Poetry",
+      "extra": {
+        "resource": "tags",
+        "values": {
+          "Name": "Poetry"
+        },
+        "store_id_as": "poetry_id"
+      }
+    },
+    {
+      "action": "libtags_create",
+      "description": "UI: add the book Dune Wanderer",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Dune Wanderer",
+          "Author": "Frank Hubert",
+          "Pages": 600,
+          "Price": 15.5,
+          "Shelf": "A1",
+          "Published on": "1965-08-01",
+          "Tags": [
+            "Classic",
+            "Fantasy"
+          ]
+        },
+        "store_id_as": "dune_id"
+      }
+    },
+    {
+      "action": "libtags_create",
+      "description": "UI: add the book Sonnets",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Sonnets",
+          "Author": "W. Shakes",
+          "Pages": 150,
+          "Price": 8,
+          "Shelf": "A1",
+          "Published on": "1609-05-20",
+          "Tags": [
+            "Poetry",
+            "Classic"
+          ]
+        },
+        "store_id_as": "sonnets_id"
+      }
+    },
+    {
+      "action": "libtags_create",
+      "description": "UI: add the book Cheap Zine",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Cheap Zine",
+          "Author": "Anon",
+          "Pages": 20,
+          "Price": 2.5,
+          "Shelf": "A1"
+        },
+        "store_id_as": "zine_id"
+      }
+    },
+    {
+      "action": "libtags_create",
+      "description": "UI: add the book 100% Pure_Joy",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "100% Pure_Joy",
+          "Author": "Nobody",
+          "Pages": 300,
+          "Price": 12,
+          "Shelf": "A1",
+          "Published on": "2001-01-01"
+        },
+        "store_id_as": "joy_id"
+      }
+    },
+    {
+      "action": "libtags_open_list",
+      "description": "UI: open the books list",
+      "extra": {
+        "resource": "books"
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: the list shows a book with both its tags, as chips in label order",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Dune Wanderer",
+          "Tags": [
+            "Classic",
+            "Fantasy"
+          ]
+        }
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: the other book's tags are its own",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Sonnets",
+          "Tags": [
+            "Poetry",
+            "Classic"
+          ]
+        }
+      }
+    },
+    {
+      "action": "libtags_open_detail",
+      "description": "UI: open the book",
+      "extra": {
+        "resource": "books",
+        "id": "{{dune_id}}"
+      }
+    },
+    {
+      "action": "libtags_assert_detail",
+      "description": "UI: its page shows the tags",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Tags": [
+            "Fantasy",
+            "Classic"
+          ]
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the book carries its tag ids",
+      "extra": {
+        "method": "GET",
+        "path": "/books/{{dune_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the book carries its tag ids: 200",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: two tag ids",
+      "extra": {
+        "path": "tagIds",
+        "length": 2
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a made-up tag id is refused",
+      "extra": {
+        "method": "POST",
+        "path": "/books",
+        "json": {
+          "shelfId": "{{shelf_id}}",
+          "title": "Ghost",
+          "author": "X",
+          "pages": 1,
+          "price": 1,
+          "tagIds": [
+            "nope"
+          ]
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: a made-up tag id is refused: 400",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the error names tagIds",
+      "extra": {
+        "path": "field",
+        "equals": "tagIds"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the books of the Poetry tag",
+      "extra": {
+        "method": "GET",
+        "path": "/books?tagIds={{poetry_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the books of the Poetry tag: 200",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: one book",
+      "extra": {
+        "path": "total",
+        "equals": 1
+      }
+    },
+    {
+      "action": "libtags_search",
+      "description": "UI: search finds a book by a word of its title",
+      "extra": {
+        "resource": "books",
+        "query": "dune"
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: Dune Wanderer is found",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Dune Wanderer"
+        }
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: Sonnets is not",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Sonnets"
+        },
+        "present": false
+      }
+    },
+    {
+      "action": "libtags_search",
+      "description": "UI: search finds a book by its author, in any case",
+      "extra": {
+        "resource": "books",
+        "query": "SHAKES"
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: Sonnets is found by its author",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Sonnets"
+        }
+      }
+    },
+    {
+      "action": "libtags_search",
+      "description": "UI: a percent sign in the search is a percent sign",
+      "extra": {
+        "resource": "books",
+        "query": "100%"
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: only the book with a percent sign in its title",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "100% Pure_Joy"
+        }
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: not the others",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Sonnets"
+        },
+        "present": false
+      }
+    },
+    {
+      "action": "libtags_search",
+      "description": "UI: an underscore matches only an underscore",
+      "extra": {
+        "resource": "books",
+        "query": "P_re",
+        "empty": true
+      }
+    },
+    {
+      "action": "libtags_search",
+      "description": "UI: an underscore is found where it is",
+      "extra": {
+        "resource": "books",
+        "query": "Pure_J"
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: found",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "100% Pure_Joy"
+        }
+      }
+    },
+    {
+      "action": "libtags_search",
+      "description": "UI: nothing matches",
+      "extra": {
+        "resource": "books",
+        "query": "no such book anywhere",
+        "empty": true
+      }
+    },
+    {
+      "action": "libtags_search",
+      "description": "UI: an empty search shows everything again",
+      "extra": {
+        "resource": "books",
+        "query": ""
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: all four are back",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Cheap Zine"
+        }
+      }
+    },
+    {
+      "action": "libtags_filter_range",
+      "description": "UI: pages from 100 to 300, both ends included",
+      "extra": {
+        "resource": "books",
+        "field": "Pages",
+        "min": 100,
+        "max": 300
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: 150 pages is in",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Sonnets"
+        }
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: 300 pages is in",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "100% Pure_Joy"
+        }
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: 600 pages is out",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Dune Wanderer"
+        },
+        "present": false
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: 20 pages is out",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Cheap Zine"
+        },
+        "present": false
+      }
+    },
+    {
+      "action": "libtags_filter_range",
+      "description": "UI: price up to 8 (an open lower end)",
+      "extra": {
+        "resource": "books",
+        "field": "Price",
+        "max": 8
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: 8 is in",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Sonnets"
+        }
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: 2.5 is in",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Cheap Zine"
+        }
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: 15.5 is out",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Dune Wanderer"
+        },
+        "present": false
+      }
+    },
+    {
+      "action": "libtags_filter_range",
+      "description": "UI: published between two dates, both included",
+      "extra": {
+        "resource": "books",
+        "field": "Published on",
+        "min": "1609-05-20",
+        "max": "1965-08-01"
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: the first day is in",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Sonnets"
+        }
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: the last day is in",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Dune Wanderer"
+        }
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: a book with no date is out",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Cheap Zine"
+        },
+        "present": false
+      }
+    },
+    {
+      "action": "libtags_filter_range",
+      "description": "UI: no book is that long",
+      "extra": {
+        "resource": "books",
+        "field": "Pages",
+        "min": 5000,
+        "empty": true
+      }
+    },
+    {
+      "action": "libtags_open_list",
+      "description": "UI: filter by one tag",
+      "extra": {
+        "resource": "books",
+        "filters": {
+          "Tags": "Poetry"
+        }
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: its book is shown",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Sonnets"
+        }
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: another tag's book is not",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Cheap Zine"
+        },
+        "present": false
+      }
+    },
+    {
+      "action": "libtags_open_list",
+      "description": "UI: filter by two statuses at once",
+      "extra": {
+        "resource": "books",
+        "filters": {
+          "Status": [
+            "available",
+            "reserved"
+          ]
+        }
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: both statuses are available",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Dune Wanderer"
+        }
+      }
+    },
+    {
+      "action": "libtags_open_list",
+      "description": "UI: part of the author's name",
+      "extra": {
+        "resource": "books",
+        "filters": {
+          "Author": "shake"
+        }
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: found",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Sonnets"
+        }
+      }
+    },
+    {
+      "action": "libtags_assert_row",
+      "description": "UI: the others are not",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Title": "Dune Wanderer"
+        },
+        "present": false
+      }
+    },
+    {
+      "action": "libtags_open_list",
+      "description": "UI: sort by pages, most first",
+      "extra": {
+        "resource": "books",
+        "sort": "Pages descending"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the same order from the server",
+      "extra": {
+        "method": "GET",
+        "path": "/books?sort=-pages"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the same order from the server: 200",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the longest book first",
+      "extra": {
+        "path": "items.0.title",
+        "equals": "Dune Wanderer"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a field that cannot be sorted by is refused",
+      "extra": {
+        "method": "GET",
+        "path": "/books?sort=isbn"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: a field that cannot be sorted by is refused: 400",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a bad number in a range is refused",
+      "extra": {
+        "method": "GET",
+        "path": "/books?pagesMin=lots"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: a bad number in a range is refused: 400",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the error names the parameter",
+      "extra": {
+        "path": "field",
+        "equals": "pagesMin"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: search over HTTP",
+      "extra": {
+        "method": "GET",
+        "path": "/books?q=sonn"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: search over HTTP: 200",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: one match",
+      "extra": {
+        "path": "total",
+        "equals": 1
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: filter by tag over HTTP",
+      "extra": {
+        "method": "GET",
+        "path": "/books?tagIds={{classic_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: filter by tag over HTTP: 200",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: two books carry it",
+      "extra": {
+        "path": "total",
+        "equals": 2
+      }
+    },
+    {
+      "action": "libtags_edit",
+      "description": "UI: change the tags of a book",
+      "extra": {
+        "resource": "books",
+        "id": "{{dune_id}}",
+        "values": {
+          "Tags": [
+            "Poetry"
+          ]
+        }
+      }
+    },
+    {
+      "action": "libtags_assert_detail",
+      "description": "UI: the page shows the new set only",
+      "extra": {
+        "resource": "books",
+        "values": {
+          "Tags": [
+            "Poetry"
+          ]
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the tags of the book",
+      "extra": {
+        "method": "GET",
+        "path": "/books/{{dune_id}}/tags"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the tags of the book: 200",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it has the one tag",
+      "extra": {
+        "path": "",
+        "length": 1
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: and it is Poetry",
+      "extra": {
+        "path": "0.name",
+        "equals": "Poetry"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the books of the Classic tag",
+      "extra": {
+        "method": "GET",
+        "path": "/books?tagIds={{classic_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: the Classic tag now has one book: 200",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: one",
+      "extra": {
+        "path": "total",
+        "equals": 1
+      }
+    },
+    {
+      "action": "libtags_delete",
+      "description": "UI: delete the zine book",
+      "extra": {
+        "resource": "books",
+        "id": "{{zine_id}}"
+      }
+    },
+    {
+      "action": "libtags_delete",
+      "description": "UI: delete the joy book",
+      "extra": {
+        "resource": "books",
+        "id": "{{joy_id}}"
+      }
+    },
+    {
+      "action": "libtags_delete",
+      "description": "UI: delete the sonnets book",
+      "extra": {
+        "resource": "books",
+        "id": "{{sonnets_id}}"
+      }
+    },
+    {
+      "action": "libtags_delete",
+      "description": "UI: delete the dune book",
+      "extra": {
+        "resource": "books",
+        "id": "{{dune_id}}"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: delete a tag over HTTP",
+      "extra": {
+        "method": "DELETE",
+        "path": "/tags/{{poetry_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: delete a tag over HTTP: 204",
+      "extra": {
+        "expected": 204
+      }
+    },
+    {
+      "action": "libtags_delete",
+      "description": "UI: delete the Fantasy tag",
+      "extra": {
+        "resource": "tags",
+        "id": "{{fantasy_id}}"
+      }
+    },
+    {
+      "action": "libtags_delete",
+      "description": "UI: delete the Classic tag",
+      "extra": {
+        "resource": "tags",
+        "id": "{{classic_id}}"
+      }
+    },
+    {
+      "action": "libtags_delete",
+      "description": "UI: delete the shelf",
+      "extra": {
+        "resource": "shelves",
+        "id": "{{shelf_id}}"
+      }
+    }
+  ]
+}
