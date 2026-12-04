@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { repoAsset } from "../shared/assets";
 import type { WebHost } from "../web/host";
-import { PACKAGE, TSCONFIG } from "./render";
+import { packageFor, TSCONFIG } from "./render";
 import { renderApp } from "./render-express";
 import { renderTests } from "./render-tests";
 
@@ -23,6 +23,7 @@ const sorted = (o: Record<string, string>): Record<string, string> => Object.fro
 export const TYPESCRIPT_WEB_HOST: WebHost = {
   compose(model, { files: ui, packages }) {
     const files = new Map<string, string>();
+    const PACKAGE = packageFor(model);
     files.set(
       "package.json",
       json({

@@ -1,0 +1,30 @@
+{
+  "auth": { "roles": ["member", "editor"], "providers": ["password", "google"], "defaultRole": "member" },
+  "ui": { "kit": "shadcn", "theme": "ocean", "motion": "subtle" },
+  "resources": [
+    {
+      "name": "Topic",
+      "path": "topics",
+      "fields": [{ "name": "name", "type": "string", "unique": true }],
+      "refs": [],
+      "operations": ["create", "list", "get", "update", "delete"],
+      "filters": [],
+      "counters": [],
+      "permissions": { "create": ["editor"], "update": ["editor"], "delete": ["editor"] }
+    },
+    {
+      "name": "Note",
+      "path": "notes",
+      "fields": [
+        { "name": "title", "type": "string" },
+        { "name": "text", "type": "string", "optional": true }
+      ],
+      "refs": [{ "field": "topicId", "resource": "Topic", "onDelete": "cascade" }],
+      "operations": ["create", "list", "get", "update", "delete"],
+      "filters": [],
+      "counters": [],
+      "owner": "authorId",
+      "permissions": { "create": ["member", "editor"], "read": ["owner", "editor"], "update": ["owner"], "delete": ["owner", "editor"] }
+    }
+  ]
+}

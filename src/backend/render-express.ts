@@ -961,6 +961,7 @@ export function renderApp(model: ApiModel, options: { ui?: boolean } = {}): stri
   /** Who may upload, when the app has auth and an uploader needs to be someone (see uploadRule). */
   const rule = usesFiles(model) ? uploadRule(model) : undefined;
   const uploads = rule !== undefined;
+  const login = model.auth?.providers !== undefined;
   return `${[
     HEADER,
     `import express from "express";`,
@@ -970,15 +971,22 @@ export function renderApp(model: ApiModel, options: { ui?: boolean } = {}): stri
     ...model.resources.map((r) => `import { ${routerName(r)}${r.csv?.export ? `, ${csvRouterName(r)}` : ""} } from "./${kebab(r.name)}-router.ts";`),
     ...(usesFiles(model) ? [`import { filesRouter } from "./files.ts";`] : []),
     ...(ui ? [`import { web } from "./web.ts";`] : []),
-    ...(model.auth ? [`import { ${uploads ? "allow, " : ""}authenticate${model.auth.custom ? "" : ", headerUser"}${uploads ? ", userOf" : ""} } from "./auth.ts";`] : []),
+    ...(model.auth ? [`import { ${uploads ? "allow, " : ""}authenticate${model.auth.custom || login ? "" : ", headerUser"}${uploads ? ", userOf" : ""} } from "./auth.ts";`] : []),
+    ...(login ? [`import { createLogin } from "./login.ts";`] : []),
     ...(model.auth?.custom ? [`import { identify } from "./auth.custom.ts";`] : []),
     ``,
-    `export function createApp(db: Db): express.Express {`,
+    login ? `export function createApp(db: Db, env: NodeJS.ProcessEnv = process.env): express.Express {` : `export function createApp(db: Db): express.Express {`,
     `  registerDbMessages(DB_MESSAGES);`,
-    `  const app = express();`,
+    ...(login
+      ? [
+          `  const login = createLogin(db, { roles: ${JSON.stringify(model.auth!.roles)}, providers: ${JSON.stringify(model.auth!.providers)}${model.auth!.defaultRole !== undefined ? `, defaultRole: ${JSON.stringify(model.auth!.defaultRole)}` : ""} }, env);`,
+          `  const app = express();`,
+          `  app.all("/api/auth/{*splat}", login.handler);`,
+        ]
+      : [`  const app = express();`]),
     `  app.use(express.json({ strict: false }));`,
     ...(model.auth
-      ? [model.auth.custom ? `  app.use(authenticate(identify));` : `  app.use(authenticate((req) => headerUser(req, ${JSON.stringify(model.auth.roles)})));`]
+      ? [login ? `  app.use(authenticate(login.identify));` : model.auth.custom ? `  app.use(authenticate(identify));` : `  app.use(authenticate((req) => headerUser(req, ${JSON.stringify(model.auth.roles)})));`]
       : []),
     ...(ui ? [`  app.get("/", (_req, res) => {`, `    res.redirect("/ui/");`, `  });`] : []),
     ...(usesFiles(model)

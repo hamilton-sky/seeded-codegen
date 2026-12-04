@@ -11,6 +11,8 @@ import { drizzleIndexes } from "./render-constraints";
 
 /** Names a table const must not take: every name a schema file declares or imports, and JavaScript's reserved words. */
 const TAKEN = new Set(["pgTable", "check", "index", "sql", "id", "createdAt", ...Object.values(KINDS).map((k) => k.types.drizzle), ...JS_RESERVED_WORDS]);
+/** What the sign-in tables (src/db/auth-schema.ts) export, which a resource's table const must not take when the spec has `auth.providers`. */
+const LOGIN_TAKEN = new Set(["user", "session", "account", "verification"]);
 
 /** Fails, naming the resource, when the generated names would clash or not compile. */
 function checkNames(model: ApiModel): void {
@@ -18,6 +20,7 @@ function checkNames(model: ApiModel): void {
   for (const r of model.resources) {
     const c = tableConst(r.path);
     if (!/^[A-Za-z_$][\w$]*$/.test(c)) throw new Error(`${r.name}: path "${r.path}" gives "${c}", which is not a valid table name; use single dashes between words and no dash at the end.`);
+    if (model.auth?.providers && LOGIN_TAKEN.has(c)) throw new Error(`${r.name}: path "${r.path}" gives the table name "${c}", which the sign-in tables use (auth.providers); choose another path.`);
     if (TAKEN.has(c)) throw new Error(`${r.name}: path "${r.path}" gives the table name "${c}", which the generated schema cannot use; choose another path.`);
     const other = consts.get(c);
     if (other) throw new Error(`${r.name}: path "${r.path}" gives the table name "${c}", the same as ${other}; choose another path.`);
@@ -122,7 +125,8 @@ export function renderSchemaIndex(model: ApiModel): string {
   checkNames(model);
   const outbox = model.webhooks.length ? [`export * from "./webhook-outbox-schema.ts";`] : [];
   const sequences = model.resources.some((r) => numberRule(r)) ? [`export * from "./number-sequences-schema.ts";`] : [];
-  return `${[HEADER, ...model.resources.map((r) => `export * from "./${kebab(r.name)}-schema.ts";`), ...outbox, ...sequences].join("\n")}\n`;
+  const login = model.auth?.providers ? [`export * from "./auth-schema.ts";`] : [];
+  return `${[HEADER, ...model.resources.map((r) => `export * from "./${kebab(r.name)}-schema.ts";`), ...outbox, ...sequences, ...login].join("\n")}\n`;
 }
 
 /**

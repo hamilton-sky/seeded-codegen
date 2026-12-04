@@ -419,6 +419,7 @@ function rootTests(ui: boolean): string[] {
 export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): string {
   const resourceLines = hookAwareTs(model.resources.flatMap((r) => [...resourceTests(r), ...refTests(r, model), ...counterTests(r), ...rulesTests(r, model), ...listTests(r, model), ...constraintTests(r, model)]), model);
   const hooked = resourceLines.tolerant.length > 0;
+  const login = model.auth?.providers !== undefined;
   const out: string[] = [
     HEADER,
     `import { after, before, beforeEach, test${hooked ? ", type TestContext" : ""} } from "node:test";`,
@@ -431,6 +432,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `import { createApp } from "../src/server/app.ts";`,
     ...rulesImports(model),
     ...(usesFiles(model) ? [`import { mkdtempSync, rmSync } from "node:fs";`, `import { tmpdir } from "node:os";`, `import { join } from "node:path";`] : []),
+    ...(login ? [`import { testEnv } from "./support/env.ts";`] : []),
     ``,
     `type Row = { id: string } & Record<string, unknown>;`,
     ``,
@@ -445,7 +447,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     ...(usesFiles(model) ? [`const filesDir = mkdtempSync(join(tmpdir(), "app-test-files-"));`, `process.env.FILES_DIR = filesDir;`, ``] : []),
     `before(async () => {`,
     `  db = await openDb();`,
-    `  server = createApp(db).listen(0, "127.0.0.1");`,
+    `  server = createApp(db${login ? ", testEnv()" : ""}).listen(0, "127.0.0.1");`,
     `  await once(server, "listening");`,
     `  base = \`http://127.0.0.1:\${(server.address() as AddressInfo).port}\`;`,
     `});`,
@@ -470,7 +472,28 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `  return n;`,
     `}`,
     ``,
-    ...(model.auth
+    ...(login
+      ? [
+          `/** Calls as the test's user for that operation (see userFor). */`,
+          `async function call(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {`,
+          `  return callAs(userFor(method, path), method, path, body);`,
+          `}`,
+          ``,
+          `/** Calls as the user the headers name ({} for nobody): signed in through test sign-in, the session cookie is what identifies them. */`,
+          `async function callAs(user: Record<string, string>, method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {`,
+          `  const headers: Record<string, string> = body === undefined ? {} : { "content-type": "application/json" };`,
+          `  const id = user["x-user-id"];`,
+          `  if (id !== undefined) {`,
+          `    const signedIn = await fetch(base + "/api/auth/test/sign-in", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, role: user["x-user-role"] ?? "" }) });`,
+          `    assert.equal(signedIn.status, 200, await signedIn.text());`,
+          `    headers.cookie = signedIn.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");`,
+          `  }`,
+          `  const r = await fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });`,
+          `  const text = await r.text();`,
+          `  return { status: r.status, body: text ? JSON.parse(text) : undefined };`,
+          `}`,
+        ]
+      : model.auth
       ? [
           `/** Calls as the test's user for that operation (see userFor). */`,
           `async function call(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {`,

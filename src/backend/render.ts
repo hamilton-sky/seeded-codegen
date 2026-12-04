@@ -11,6 +11,7 @@ import { kebab } from "./names";
 import { renderDbMessages, renderDrizzle, renderSchemaIndex } from "./render-drizzle";
 import { renderApp, renderRouter } from "./render-express";
 import { renderJobs, renderMain, renderWebhooks } from "./render-jobs";
+import { renderLoginTests, renderTestEnv } from "./render-login-tests";
 import { renderTests } from "./render-tests";
 import { renderZod } from "./render-zod";
 
@@ -62,9 +63,29 @@ export default defineConfig({
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
+/** What `auth.providers` adds to the app: Better Auth. */
+export const LOGIN_DEPENDENCIES = { "better-auth": "1.7.29" };
+
+/** The app's package.json: PACKAGE, with Better Auth when the spec has real sign-in. */
+export function packageFor(model: ApiModel): typeof PACKAGE {
+  if (!model.auth?.providers) return PACKAGE;
+  return { ...PACKAGE, dependencies: Object.fromEntries(Object.entries({ ...PACKAGE.dependencies, ...LOGIN_DEPENDENCIES }).sort(([a], [b]) => a.localeCompare(b))) as typeof PACKAGE.dependencies };
+}
+
+/** main.ts for an app with real sign-in: a sign-in setup problem is a message and exit 1, not a stack trace. */
+function loginMain(runtimeMain: string): string {
+  const from = `const server = createApp(db).listen(port, () =>`;
+  if (!runtimeMain.includes(from)) throw new Error("backend-runtime/main.ts no longer starts the server as render.ts's loginMain expects");
+  const wrapped = runtimeMain.replace(
+    from,
+    `let app: ReturnType<typeof createApp>;\ntry {\n  app = createApp(db);\n} catch (e) {\n  console.error(\`cannot start: \${(e as Error).message}\`);\n  process.exit(1);\n}\nconst server = app.listen(port, () =>`,
+  );
+  return wrapped;
+}
+
 export function renderBackend(model: ApiModel): Map<string, string> {
   const files = new Map<string, string>();
-  files.set("package.json", json(PACKAGE));
+  files.set("package.json", json(packageFor(model)));
   files.set("tsconfig.json", json(TSCONFIG));
   files.set("drizzle.config.ts", DRIZZLE_CONFIG);
   for (const r of model.resources) {
@@ -104,6 +125,14 @@ export function renderBackend(model: ApiModel): Map<string, string> {
   if (model.resources.some((r) => numberRule(r))) {
     optional("numbers.ts", "src/server/numbers.ts");
     optional("number-sequences-schema.ts", "src/db/number-sequences-schema.ts");
+  }
+  if (model.auth?.providers) {
+    optional("login.ts", "src/server/login.ts");
+    optional("auth-schema.ts", "src/db/auth-schema.ts");
+    optional("fake-oidc.ts", "test/support/fake-oidc.ts");
+    files.set("test/support/env.ts", renderTestEnv(model));
+    files.set("test/login.test.ts", renderLoginTests(model));
+    files.set("src/server/main.ts", loginMain(files.get("src/server/main.ts")!));
   }
   if (webhooks) {
     optional("events.ts", "src/server/events.ts");
