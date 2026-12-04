@@ -1,4 +1,5 @@
-// The app's HTTP error handling: every error leaves as JSON `{"error": "<message>"}`. Copied as is into every
+// The app's HTTP error handling: every error leaves as JSON `{"error": "<message>"}`, plus `"field": "<name>"` when the
+// message is about one field of the body (so a form can show it beside its control). Copied as is into every
 // generated app (src/server/http.ts). This is the first code a hostile request meets: no stack trace, SQL or
 // driver message ever goes into a response body.
 import type { ErrorRequestHandler, RequestHandler, RequestParamHandler } from "express";
@@ -7,12 +8,15 @@ import type { z } from "zod";
 /** An error whose message is safe to show the caller, with the HTTP status (400 to 599) to answer with. */
 export class HttpError extends Error {
   readonly status: number;
+  /** The field of the body the message is about, when it is about one. */
+  readonly field: string | undefined;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, field?: string) {
     if (!Number.isInteger(status) || status < 400 || status > 599) throw new RangeError(`HttpError status must be 400 to 599; got ${status}`);
     super(message);
     this.name = "HttpError";
     this.status = status;
+    this.field = field;
   }
 }
 
@@ -44,19 +48,42 @@ function bodyObject(body: unknown): Record<string, unknown> {
   return body as Record<string, unknown>;
 }
 
-/** Parses a request body with a zod schema; the first issue's message becomes a 400. */
+/** Parses a request body with a zod schema; the first issue's message becomes a 400, naming the field it is about. */
 export function validate<T extends z.ZodType>(schema: T, body: unknown): z.output<T> {
   const result = schema.safeParse(bodyObject(body));
-  if (!result.success) throw new HttpError(400, result.error.issues[0]?.message ?? "the body is not valid");
+  if (!result.success) {
+    const issue = result.error.issues[0];
+    const field = issue?.path[0];
+    throw new HttpError(400, issue?.message ?? "the body is not valid", typeof field === "string" ? field : undefined);
+  }
   return result.data;
 }
+
+/** `bump-up` or `bumpUp` as a label: `Bump up`. */
+const sentence = (name: string): string => {
+  const words = name.replace(/-/g, " ").replace(/(?!^)([A-Z])/g, " $1").toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
 
 /** A counter's input: `body[key]` must be a whole number, else a 400. */
 export function integerInput(body: unknown, key: string): number {
   const object = bodyObject(body);
   const value = Object.hasOwn(object, key) ? object[key] : undefined;
-  if (typeof value !== "number" || !Number.isInteger(value)) throw new HttpError(400, `${key} must be an integer`);
+  if (typeof value !== "number" || !Number.isInteger(value)) throw new HttpError(400, `${sentence(key)} must be a whole number`, key);
   return value;
+}
+
+/** What the database says about a constraint the caller broke, in the app's words: the message and the field it is about. */
+export type DbMessage = { message: string; field?: string };
+
+/**
+ * The generated app's messages for its constraints, by key: `check:<constraint>` for a CHECK, `unique:<table>.<column>`
+ * and `fk:<table>.<column>` (registered by createApp from src/db/messages.ts). A constraint without an entry gets the
+ * generic message below.
+ */
+const dbMessages = new Map<string, DbMessage>();
+export function registerDbMessages(entries: Record<string, DbMessage>): void {
+  for (const [key, value] of Object.entries(entries)) dbMessages.set(key, value);
 }
 
 /** The Postgres error codes a caller can cause, and the status each one answers with. */
@@ -89,35 +116,40 @@ const fieldName = (column: string): string => column.replace(/_([a-z0-9])/g, (_,
 /** `head_coaches` -> `head-coaches` (the generator's table names are the resource paths with `_` for `-`). */
 const pathName = (table: string): string => table.replace(/_/g, "-");
 
+/** The generated message for `key`, if the app has one. */
+const known = (key: string | undefined): DbMessage | undefined => (key === undefined ? undefined : dbMessages.get(key));
+
 /** A message for a mapped database error that names the field or resource when the error tells it. */
-function dbMessage(e: DbError & { code: string }): string {
+function dbMessage(e: DbError & { code: string }): DbMessage {
   const column = ident(e.detail, /^Key \(([^)]*)\)=/);
+  const table = ident(e.table, /^(.*)$/);
   switch (e.code) {
     case "23505":
-      return column ? `${fieldName(column)} must be unique` : "a value that must be unique is already taken";
+      return known(table && column ? `unique:${table}.${column}` : undefined) ?? (column ? { message: `${sentence(fieldName(column))} is already taken`, field: fieldName(column) } : { message: "A value that must be unique is already taken" });
     case "23503": {
       const parent = ident(e.detail, /is not present in table "([^"]*)"/);
-      return column ? `${fieldName(column)} does not match an existing row${parent ? ` in ${pathName(parent)}` : ""}` : "a reference does not match an existing row";
+      return (
+        known(table && column ? `fk:${table}.${column}` : undefined) ??
+        (column ? { message: `${sentence(fieldName(column))} does not match an existing row${parent ? ` in ${pathName(parent)}` : ""}`, field: fieldName(column) } : { message: "A reference does not match an existing row" })
+      );
     }
     case "22021":
     case "22P05":
-      return "a text value holds a character the database cannot store";
+      return { message: "A text value holds a character the database cannot store" };
     case "23514": {
-      const table = ident(e.table, /^(.*)$/);
-      const name = table ? ident(e.constraint, new RegExp(`^${table}_(.*)_(?:min|max)$`)) : undefined;
-      return name ? `${fieldName(name)} is out of range` : "a value is out of range";
+      const constraint = ident(e.constraint, /^(.*)$/);
+      return known(constraint ? `check:${constraint}` : undefined) ?? { message: "A value is out of range" };
     }
     case "54000": {
-      const table = ident(e.table, /^(.*)$/);
       const name = table ? ident(e.constraint, new RegExp(`^${table}_(.*)_unique$`)) : undefined;
-      return name ? `${fieldName(name)} is too long` : "a value is too long";
+      return name ? { message: `${sentence(fieldName(name))} is too long`, field: fieldName(name) } : { message: "A value is too long" };
     }
     case "23001": {
-      const child = ident(e.detail, /is still referenced from table "([^"]*)"/) ?? ident(e.table, /^(.*)$/);
-      return child ? `the row still has ${pathName(child)}; delete them first` : "the row is still referenced by other rows";
+      const child = ident(e.detail, /is still referenced from table "([^"]*)"/) ?? table;
+      return { message: child ? `This can't be deleted while it still has ${pathName(child).replace(/-/g, " ")}` : "This can't be deleted while other records depend on it" };
     }
     default:
-      return e.code.startsWith("54") ? "a value is too large for the database" : "a value is not valid for the database";
+      return { message: e.code.startsWith("54") ? "A value is too large for the database" : "A value is not valid for the database" };
   }
 }
 
@@ -151,12 +183,13 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
   }
   if (err instanceof HttpError) {
     if (err.status >= 500) console.error(err);
-    res.status(err.status).json({ error: err.message });
+    res.status(err.status).json(err.field === undefined ? { error: err.message } : { error: err.message, field: err.field });
     return;
   }
   const db = dbError(err);
   if (db) {
-    res.status(dbStatus(db.code)!).json({ error: dbMessage(db) });
+    const answer = dbMessage(db);
+    res.status(dbStatus(db.code)!).json(answer.field === undefined ? { error: answer.message } : { error: answer.message, field: answer.field });
     return;
   }
   if (isJsonParseError(err)) {

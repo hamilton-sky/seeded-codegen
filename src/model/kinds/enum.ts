@@ -1,6 +1,6 @@
 // The enum kind: a string that takes only one of `values`.
 import { str } from "../../shared/literals";
-import { article, outside, type FieldKind, type Rejection, zodError } from "../kind-support";
+import { article, msg, outside, type FieldKind, type Rejection, zodError } from "../kind-support";
 import { blankRejection, stringDoc, stringKind, stringSteps, stringZod } from "./string";
 
 const outsideValues = (f: { name: string; values?: string[] }): Rejection => ({
@@ -12,13 +12,13 @@ const outsideValues = (f: { name: string; values?: string[] }): Rejection => ({
 export const enumKind: FieldKind = {
   ...stringKind,
   id: "enum",
-  zod: (f) => `${stringZod(f)}.refine((v) => [${f.values!.map(str).join(", ")}].includes(v), ${zodError(`${f.name} must be one of ${f.values!.join(", ")}`)})`,
+  zod: (f) => `${stringZod(f)}.refine((v) => [${f.values!.map(str).join(", ")}].includes(v), ${zodError(msg.oneOf(f, f.values!))})`,
   python: (f) => ({
     returns: "str",
     doc: stringDoc(f),
     steps: [
       ...stringSteps(f),
-      { when: `value not in (${f.values!.map(str).join(", ")}${f.values!.length === 1 ? "," : ""})`, message: `${f.name} must be one of ${f.values!.join(", ")}` },
+      { when: `value not in (${f.values!.map(str).join(", ")}${f.values!.length === 1 ? "," : ""})`, message: msg.oneOf(f, f.values!) },
     ],
     ret: "value",
   }),

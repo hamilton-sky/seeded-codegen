@@ -5,7 +5,8 @@
 // as zod does not): a bool is not a number, 1.0 is the integer 1, null is a wrong type.
 import type { ApiModel, ModelResource, ModelField } from "../../model/api-model";
 import { INT_MAX, INT_MIN } from "../../shared/constants";
-import { bounds, kindOf } from "../../model/field-kinds";
+import { compareRules, PY_BREAKS } from "../../model/compare";
+import { kindOf, msg } from "../../model/field-kinds";
 import { PY_BACKEND_DOCSTRING } from "../../shared/headers";
 import { attrName, columnName, pyNum, pyStr } from "./names";
 
@@ -20,9 +21,6 @@ type Mode = "create" | "replace" | "update";
 /** The check function of one field: `_check_<attr>`. */
 const checkName = (f: ModelField): string => `_check_${attrName(f.name)}`;
 
-/** The bounds zod checks for a number field: an integer's are clamped to 32 bits. */
-export { bounds };
-
 /** `_check_<attr>(value)`: the field's rules in zod's order (its kind's, src/model/kinds/); returns the value to keep. */
 function checkFunction(f: ModelField): string[] {
   const k = kindOf(f).python(f);
@@ -31,8 +29,28 @@ function checkFunction(f: ModelField): string[] {
     ``,
     `def ${checkName(f)}(value: object) -> ${k.returns}:`,
     `    """${k.doc}"""`,
-    ...k.steps.flatMap((step) => [`    if ${step.when}:`, `        raise rules.rule(${pyStr(step.message)})`]),
+    ...k.steps.flatMap((step) => [`    if ${step.when}:`, `        raise rules.rule(${pyStr(step.message)}, ${pyStr(f.name)})`]),
     `    return ${k.ret}`,
+  ];
+}
+
+/**
+ * `crossed(row)`: the first rule between two fields that a row (JSON names) breaks, as `(message, field)`, else None; a
+ * rule with an empty side holds. The input models call it on the body, and the PATCH route on the merged row.
+ */
+function crossedFunction(r: ModelResource): string[] {
+  const rules = compareRules(r);
+  if (!rules.length) return [];
+  return [
+    ``,
+    ``,
+    `def crossed(row: dict[str, typing.Any]) -> tuple[str, str] | None:`,
+    `    """The first rule between two fields that a row breaks, as (message, field); a rule with an empty side holds."""`,
+    ...rules.flatMap((x) => [
+      `    if row.get(${pyStr(x.left.name)}) is not None and row.get(${pyStr(x.right.name)}) is not None and row[${pyStr(x.left.name)}] ${PY_BREAKS[x.op]} row[${pyStr(x.right.name)}]:`,
+      `        return ${pyStr(x.message)}, ${pyStr(x.left.name)}`,
+    ]),
+    `    return None`,
   ];
 }
 
@@ -103,11 +121,11 @@ function inputModel(r: ModelResource, mode: Mode): string[] {
   for (const f of r.allFields) {
     const key = pyStr(f.name);
     if (!inMode(f, mode)) {
-      out.push(`        if ${key} in data:`, `            raise rules.rule(${pyStr(`${f.name} cannot be changed`)})`);
+      out.push(`        if ${key} in data:`, `            raise rules.rule(${pyStr(msg.immutable(f))}, ${key})`);
       continue;
     }
     out.push(`        if ${key} in data:`, `            checked[${key}] = ${checkName(f)}(data[${key}])`);
-    if (mustSend(f, mode)) out.push(`        else:`, `            raise rules.rule(${pyStr(`${f.name} is required`)})`);
+    if (mustSend(f, mode)) out.push(`        else:`, `            raise rules.rule(${pyStr(msg.required(f))}, ${key})`);
   }
   // A server-set field sent anyway is checked (a value that is not valid is a 400), then dropped unless it is kept.
   for (const f of checkedServerFields(r)) {
@@ -115,6 +133,7 @@ function inputModel(r: ModelResource, mode: Mode): string[] {
     const check = `${checkName(f)}(data[${key}])`;
     out.push(`        if ${key} in data:`, keptServerField(r, f, mode) ? `            checked[${key}] = ${check}` : `            ${check}`);
   }
+  if (compareRules(r).length) out.push(`        broken = crossed(checked)`, `        if broken is not None:`, `            raise rules.rule(*broken)`);
   out.push(`        return checked`);
   return out;
 }
@@ -175,6 +194,7 @@ export function renderPydantic(r: ModelResource, _model: ApiModel): string {
     `_CONFIG = pydantic.ConfigDict(validate_by_name=True, validate_by_alias=True, protected_namespaces=())`,
   ];
   for (const f of [...r.allFields, ...checkedServerFields(r)]) out.push(...checkFunction(f));
+  out.push(...crossedFunction(r));
   out.push(...rowModel(r));
   for (const mode of ["create", "replace", "update"] as const) out.push(...inputModel(r, mode));
   return `${out.join("\n")}\n`;

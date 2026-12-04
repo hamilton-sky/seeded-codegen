@@ -38,7 +38,7 @@ test("string kind: NUL, blank and the control", () => {
   const f = field("label");
   const k = kindOf(f);
   assert.match(k.zod(f), /^z\.string\(.*\.refine\(\(v\) => !v\.includes\("\\u0000"\).*\.refine\(\(v\) => v\.trim\(\) !== ""/);
-  assert.deepEqual(k.python(f).steps.map((s) => s.message), ["label must be a string", "label must not contain a NUL character", "label must not be blank"]);
+  assert.deepEqual(k.python(f).steps.map((s) => s.message), ["Label must be text", "Label can't contain a null character", "Enter a label"]);
   assert.equal(uiControl(f), "text");
   assert.equal(k.types.python, "str");
   assert.deepEqual(k.rejections(f), [{ family: "blank", title: "a blank label is 400", values: ["   "] }]);
@@ -78,8 +78,11 @@ test("enum kind: one of its values, a select, and a value outside", () => {
 test("number kind: its bounds in zod, Python and the database CHECKs", () => {
   const f = field("weight");
   const k = kindOf(f);
-  assert.match(k.zod(f), /\.min\(1, .*at least 1.*\.max\(9, .*at most 9/);
-  assert.deepEqual(k.limits(f), [{ rule: "min", op: ">=", value: 1 }, { rule: "max", op: "<=", value: 9 }]);
+  assert.match(k.zod(f), /\.min\(1, .*between 1 and 9.*\.max\(9, .*between 1 and 9/);
+  assert.deepEqual(k.limits(f), [
+    { rule: "min", op: ">=", value: 1, message: "Weight must be between 1 and 9" },
+    { rule: "max", op: "<=", value: 9, message: "Weight must be between 1 and 9" },
+  ]);
   assert.deepEqual(k.python(f).steps.map((s) => s.when), ["not rules.is_number(value)", "value < 1", "value > 9"]);
   assert.deepEqual(k.types, { drizzle: "doublePrecision", sqlalchemy: "Float", python: "float" });
   assert.equal(uiControl(f), "number");
@@ -91,7 +94,7 @@ test("integer kind: whole numbers within 32 bits", () => {
   const k = kindOf(f);
   assert.match(k.zod(f), /\.int\(.*\.min\(0, .*\.max\(2147483647,/);
   assert.equal(k.python(f).ret, "rules.whole(value)");
-  assert.deepEqual(k.limits(f), [{ rule: "min", op: ">=", value: 0 }]);
+  assert.deepEqual(k.limits(f), [{ rule: "min", op: ">=", value: 0, message: "Count must be 0 or more" }]);
   assert.deepEqual(k.types, { drizzle: "integer", sqlalchemy: "Integer", python: "int" });
   assert.equal(uiControl(f), "integer");
   assert.equal(k.sampleValue(f, 1, box), 1);

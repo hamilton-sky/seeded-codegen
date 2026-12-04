@@ -4,6 +4,7 @@ import { houseSpecJsonSchema } from "./house-schema";
 import { uiOptionErrors } from "./ui-options";
 import { checkErrors } from "./validate-checks";
 import { fieldOptionErrors } from "./validate-fields";
+import { limitErrors } from "./validate-limits";
 import { hookAndActionValidator } from "./validate-hooks";
 
 export type FieldType = "string" | "number" | "integer" | "boolean";
@@ -21,6 +22,17 @@ export type Field = {
   /** Numbers only: inclusive bounds. */
   min?: number;
   max?: number;
+  /**
+   * House stack only. Numbers only: strict bounds, `"exclusiveMin": 0` means "more than 0" (a length, a price). Not with
+   * `min` (or `max`) on the same side.
+   */
+  exclusiveMin?: number;
+  exclusiveMax?: number;
+  /** House stack only. Strings only (not a date or a field with `values`): the length of the text, in characters. */
+  minLength?: number;
+  maxLength?: number;
+  /** House stack only. What people call the field: the form's label, the column header, the name in every message. Default: the name, split into words. */
+  label?: string;
   /** Strings only. date: a calendar date written YYYY-MM-DD. */
   format?: "email" | "date";
   /** Strings only: the field takes only one of these. */
@@ -88,7 +100,17 @@ export type Resource = {
   owner?: string;
   /** House stack only, needs `auth`. Who may do what; an operation left out is open to anyone. See Permissions. */
   permissions?: Permissions;
+  /**
+   * House stack only. Rules between two fields of the row, e.g. `{ "left": "endDate", "op": "gte", "right": "startDate" }`:
+   * checked on create, replace and update (a PATCH against the row as it will be stored) and by a database CHECK. A rule is
+   * skipped while either field is empty. The fields are both numbers, or both `format: "date"` (`ne` also takes two texts).
+   */
+  compare?: Compare[];
 };
+
+/** `left <op> right` must hold: lt, lte, gt, gte or ne. `message` replaces the generated "End date must be after start date". */
+export type Compare = { left: string; op: "lt" | "lte" | "gt" | "gte" | "ne"; right: string; message?: string };
+export const COMPARE_OPS: readonly Compare["op"][] = ["lt", "lte", "gt", "gte", "ne"];
 
 /**
  * House stack only. A string field with `values` (the states) and a `default` (the state every new row starts in) whose
@@ -370,7 +392,7 @@ const specUiOptionErrors = Object.defineProperty(
 );
 
 /** The house stack's validators, in the order validateHouseSpec reports their messages. A spec feature adds one. */
-export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors];
+export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors];
 
 /**
  * validateApiSpec plus the house stack's checks of `hooks`, `actions`, `checks` and the field options (`format: "date"`,

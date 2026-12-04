@@ -4,7 +4,8 @@
 // foreign keys with their ON DELETE, and the min/max CHECKs named <table>_<column>_min|max. A computed column has one
 // more CHECK, <table>_<column>_computed, refusing the rows Postgres cannot work it out for.
 import type { ApiModel, ModelResource, ModelField } from "../../model/api-model";
-import { kindOf } from "../../model/field-kinds";
+import { compareCheckName, compareRules, SQL_OP } from "../../model/compare";
+import { kindOf, msg } from "../../model/field-kinds";
 import { formulaSql, formulaType, literal, type Formula, type SqlNumberType } from "../../http/business";
 import { columnName, moduleName, pyNum, pyStr, tableSqlName, tableVar } from "./names";
 import { HEADER } from "./render-pydantic";
@@ -103,8 +104,11 @@ export function renderSqlAlchemy(r: ModelResource, model: ApiModel): string {
     checks.push(`_sa.CheckConstraint(${pyStr(computedCheck(f, r))}, name=${pyStr(`${sqlName}_${columnName(f.name)}_computed`)})`);
   for (const f of columns) {
     const col = columnName(f.name);
-    for (const l of kindOf(f).limits(f)) checks.push(`_sa.CheckConstraint(${pyStr(`"${col}" ${l.op} ${pyNum(l.value)}`)}, name=${pyStr(`${sqlName}_${col}_${l.rule}`)})`);
+    for (const l of kindOf(f).limits(f)) checks.push(`_sa.CheckConstraint(${pyStr(`${l.of === "length" ? `length("${col}")` : `"${col}"`} ${l.op} ${pyNum(l.value)}`)}, name=${pyStr(`${sqlName}_${col}_${l.rule}`)})`);
   }
+  // Rules between two columns: a CHECK is null (and passes) while either is null, as the rule skips an empty side.
+  for (const rule of compareRules(r))
+    checks.push(`_sa.CheckConstraint(${pyStr(`"${columnName(rule.left.name)}" ${SQL_OP[rule.op]} "${columnName(rule.right.name)}"`)}, name=${pyStr(compareCheckName(sqlName, rule))})`);
   const out: string[] = [
     HEADER,
     ``,
@@ -153,6 +157,12 @@ export function renderTablesIndex(model: ApiModel): string {
     `    }`,
     `)`,
     ``,
+    `# What the error handler says when the database refuses a write the models did not catch: the TypeScript app's`,
+    `# src/db/messages.ts, by the same keys (server/http.py reads it from here).`,
+    `metadata.info["db_messages"] = {`,
+    ...dbMessages(model),
+    `}`,
+    ``,
     ``,
     `def new_id() -> str:`,
     `    """A new row's id: a random UUID, as text (so an unknown id like "nope" is a 404, not a SQL error)."""`,
@@ -163,4 +173,21 @@ export function renderTablesIndex(model: ApiModel): string {
     `    """When a row is created, in UTC to the microsecond (stored without the zone)."""`,
     `    return datetime.now(UTC).replace(tzinfo=None)`,
   ].join("\n")}\n`;
+}
+
+/** The entries of `metadata.info["db_messages"]`: the same keys and messages as the TypeScript app's src/db/messages.ts. */
+function dbMessages(model: ApiModel): string[] {
+  const entries: string[] = [];
+  const entry = (key: string, message: string, field: string): void => void entries.push(`    ${pyStr(key)}: {"message": ${pyStr(message)}, "field": ${pyStr(field)}},`);
+  for (const r of model.resources) {
+    const sqlName = tableSqlName(r.path);
+    for (const f of [...r.allFields, ...r.serverFields]) {
+      const col = columnName(f.name);
+      for (const l of kindOf(f).limits(f)) entry(`check:${sqlName}_${col}_${l.rule}`, l.message, f.name);
+      if (f.unique) entry(`unique:${sqlName}.${col}`, msg.unique(r, f), f.name);
+      if (f.isRef) entry(`fk:${sqlName}.${col}`, msg.noParent(model.resources.find((p) => p.name === f.isRef!.resource)!), f.name);
+    }
+    for (const rule of compareRules(r)) entry(`check:${compareCheckName(sqlName, rule)}`, rule.message, rule.left.name);
+  }
+  return entries;
 }

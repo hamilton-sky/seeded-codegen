@@ -116,17 +116,18 @@ def test_no_sqlite_path_is_in_memory() -> None:
 @pytest.mark.parametrize(
     ("a", "status", "error"),
     [
-        (1.7976931348623157e308, 400, "a value is not valid for the database"),
-        (-1.0, 400, "a is out of range"),
+        (1.7976931348623157e308, 400, {"error": "A value is not valid for the database"}),
+        (-1.0, 400, {"error": "A must be 0 or more", "field": "a"}),
         (2.0, 201, None),
     ],
 )
-def test_a_computed_check_is_the_typescript_apps_data_exception(a: float, status: int, error: str | None) -> None:
+def test_a_computed_check_is_the_typescript_apps_data_exception(a: float, status: int, error: dict[str, str] | None) -> None:
     """
     A CHECK named ``<table>_<column>_computed`` (render-sqlalchemy.ts) stands for Postgres refusing to work the column
-    out: the TypeScript app's 400 for a data exception. A ``_min`` CHECK still names its field.
+    out: the TypeScript app's 400 for a data exception. A ``_min`` CHECK says what the app's messages say for it.
     """
     metadata = MetaData()
+    metadata.info["db_messages"] = {"check:things_a_min": {"message": "A must be 0 or more", "field": "a"}}
     things = Table(
         "things",
         metadata,
@@ -149,4 +150,4 @@ def test_a_computed_check_is_the_typescript_apps_data_exception(a: float, status
     r = TestClient(app, raise_server_exceptions=False).post("/things", json={})
     assert r.status_code == status
     if error is not None:
-        assert r.json() == {"error": error}
+        assert r.json() == error

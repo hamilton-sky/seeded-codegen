@@ -2,8 +2,9 @@
 // runtime checks, every resource gets v2's HTTP contract (spec.md § Story 4 and 5) for the operations it declares,
 // so the CLI's gate proves each generated app matches its spec, as v2's renderTests does for v2.
 import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
-import { kindOf, REJECTION_FAMILIES } from "../model/field-kinds";
-import { counterBounds, holdsTwo, stepRange } from "../model/sampling";
+import { kindOf, REJECTION_FAMILIES, rejectionTs } from "../model/field-kinds";
+import { compareRules } from "../model/compare";
+import { counterBounds, holdsTwo, type Literal, stepRange, violation } from "../model/sampling";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
 import { tableConst, tableSqlName } from "./names";
 import { declaresCustom } from "./render-custom";
@@ -167,9 +168,37 @@ function resourceTests(r: ModelResource): string[] {
         out.push(
           ...block(`${T}: ${rej.title}`, [
             `const b = await input${T}();`,
-            ...rej.values.flatMap((v) => [`b.${f.name} = ${q(v)};`, status(`call("POST", ${q(path)}, b)`, 400)]),
+            ...rej.values.flatMap((v) => [`b.${f.name} = ${rejectionTs(v)};`, status(`call("POST", ${q(path)}, b)`, 400)]),
           ]),
         );
+  // Rules between two fields: a body that breaks each is 400 with the rule's message, and so is a PATCH that crosses it
+  // against the stored row (the schema alone cannot see that one).
+  for (const rule of compareRules(r)) {
+    const v = violation(rule, r);
+    if (!v) continue;
+    const literal = (l: Literal): string => (typeof l === "string" ? q(l) : typeof l === "number" ? num(l) : `row.${l.copy}`);
+    const expected = `{ error: ${q(rule.message)}, field: ${q(rule.left.name)} }`;
+    const rulePhrase = `${rule.left.name} ${rule.op} ${rule.right.name}`;
+    out.push(
+      ...block(`${T}: a body that breaks "${rulePhrase}" is 400`, [
+        `const b = await input${T}();`,
+        `b.${rule.left.name} = ${literal(v.create[0])};`,
+        `b.${rule.right.name} = ${literal(v.create[1])};`,
+        `const r = await call("POST", ${q(path)}, b);`,
+        `assert.equal(r.status, 400, JSON.stringify(r.body));`,
+        `assert.deepEqual(r.body, ${expected});`,
+      ]),
+    );
+    if (ops.has("update") && v.patch)
+      out.push(
+        ...block(`${T}: a PATCH that crosses "${rulePhrase}" is 400`, [
+          `const row = await make${T}();`,
+          `const r = await call("PATCH", ${at("row.id")}, { ${v.patch.field}: ${literal(v.patch.value)} });`,
+          `assert.equal(r.status, 400, JSON.stringify(r.body));`,
+          `assert.deepEqual(r.body, ${expected});`,
+        ]),
+      );
+  }
   for (const f of r.allFields.filter((x) => x.unique))
     out.push(
       ...block(`${T}: a duplicate ${f.name} is 409`, [

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { ApiModel } from "../model/api-model";
 import { repoAsset } from "../shared/assets";
 import { kebab } from "./names";
-import { renderDrizzle, renderSchemaIndex } from "./render-drizzle";
+import { renderDbMessages, renderDrizzle, renderSchemaIndex } from "./render-drizzle";
 import { renderApp, renderRouter } from "./render-express";
 import { renderJobs, renderMain, renderWebhooks } from "./render-jobs";
 import { renderTests } from "./render-tests";
@@ -70,6 +70,7 @@ export function renderBackend(model: ApiModel): Map<string, string> {
     files.set(`src/server/${kebab(r.name)}-router.ts`, renderRouter(r, model));
   }
   files.set("src/db/schema.ts", renderSchemaIndex(model));
+  files.set("src/db/messages.ts", renderDbMessages(model));
   files.set("src/server/app.ts", renderApp(model));
   files.set("test/app.test.ts", renderTests(model));
   for (const f of readdirSync(RUNTIME_DIR).filter((n) => n.endsWith(".ts")).sort()) {

@@ -143,7 +143,7 @@ test("a computed field's test POSTs values the database cannot work it out from,
       ...sets.map((s) => `    ${s}`),
       `    r = call(client, "POST", ${JSON.stringify(path)}, b)`,
       `    assert r.status == 400, r.body`,
-      `    assert r.body == {"error": "a value is not valid for the database"}`,
+      `    assert r.body == {"error": "A value is not valid for the database"}`,
       ``,
     ].join("\n");
     assert.ok(text.includes(`(client: TestClient) -> None:\n${body}`), `${title}:\n${body}`);

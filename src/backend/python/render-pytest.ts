@@ -6,8 +6,9 @@ import type { ApiModel, ModelResource, ModelField, ModelTransition } from "../..
 import type { Formula } from "../../http/business";
 import { DATA_EXCEPTION, givenRef, heldState, heldStates, pathTo, unworkable } from "../render-tests-rules";
 import { columnName, moduleName, pyNum, pyStr, tableVar, testName } from "./names";
-import { kindOf, REJECTION_FAMILIES } from "../../model/field-kinds";
-import { counterBounds, dateFields, holdsTwo, stepRange } from "../../model/sampling";
+import { kindOf, REJECTION_FAMILIES, rejectionPy } from "../../model/field-kinds";
+import { compareRules } from "../../model/compare";
+import { counterBounds, dateFields, holdsTwo, type Literal, stepRange, violation } from "../../model/sampling";
 import { HEADER } from "./render-pydantic";
 import { pyValue } from "./render-rules";
 
@@ -220,8 +221,31 @@ function resourceTests(r: ModelResource, used: Set<string>): string[] {
       for (const rej of kindOf(f).rejections(f).filter((x) => x.family === family))
         t(`${T}: ${rej.title}`, [
           `b = input_${m}(client)`,
-          ...rej.values.flatMap((v) => [`b${key(f.name)} = ${pyStr(v)}`, status(`call(client, "POST", ${P}, b)`, 400)]),
+          ...rej.values.flatMap((v) => [`b${key(f.name)} = ${rejectionPy(v)}`, status(`call(client, "POST", ${P}, b)`, 400)]),
         ]);
+  // Rules between two fields, as render-tests.ts has them.
+  for (const rule of compareRules(r)) {
+    const v = violation(rule, r);
+    if (!v) continue;
+    const literal = (l: Literal): string => (typeof l === "string" ? pyStr(l) : typeof l === "number" ? pyNum(l) : `row${key(l.copy)}`);
+    const expected = `{"error": ${pyStr(rule.message)}, "field": ${pyStr(rule.left.name)}}`;
+    const rulePhrase = `${rule.left.name} ${rule.op} ${rule.right.name}`;
+    t(`${T}: a body that breaks "${rulePhrase}" is 400`, [
+      `b = input_${m}(client)`,
+      `b${key(rule.left.name)} = ${literal(v.create[0])}`,
+      `b${key(rule.right.name)} = ${literal(v.create[1])}`,
+      `r = call(client, "POST", ${P}, b)`,
+      `assert r.status == 400, r.body`,
+      `assert r.body == ${expected}`,
+    ]);
+    if (ops.has("update") && v.patch)
+      t(`${T}: a PATCH that crosses "${rulePhrase}" is 400`, [
+        `row = make_${m}(client)`,
+        `r = call(client, "PATCH", ${at("row")}, {${pyStr(v.patch.field)}: ${literal(v.patch.value)}})`,
+        `assert r.status == 400, r.body`,
+        `assert r.body == ${expected}`,
+      ]);
+  }
   for (const f of r.allFields.filter((x) => x.unique))
     t(`${T}: a duplicate ${f.name} is 409`, [
       `row = make_${m}(client)`,

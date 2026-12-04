@@ -104,7 +104,7 @@ function formulaJs(f: Formula, row: string): string {
 }
 
 /** The message the TypeScript app answers a Postgres data exception with (backend-runtime/http.ts dbMessage). */
-export const DATA_EXCEPTION = "a value is not valid for the database";
+export const DATA_EXCEPTION = "A value is not valid for the database";
 
 /**
  * Values of the client fields a computed field's formula uses that Postgres cannot work the field out from

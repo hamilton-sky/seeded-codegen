@@ -60,7 +60,7 @@ test("an unknown id is the resource's 404 on every route that takes one; the id 
 
 test("refs are checked before a write: the 400 names the field and the parent's path", () => {
   const text = router(kitchen(), "Player");
-  assert.ok(text.includes(`raise HttpError(400, "teamId does not match an existing row in teams")`));
+  assert.ok(text.includes(`raise HttpError(400, "There is no team with that id", "teamId")`));
   const create = text.slice(text.indexOf("def create_row("), text.indexOf("def list_rows("));
   assert.ok(create.indexOf("check_refs(conn, values)") < create.indexOf("sa.insert("), "before the insert");
   assert.ok(create.indexOf("validate(player_model.CreatePlayer, request)") < create.indexOf("check_refs("), "after the body is valid");
@@ -79,10 +79,10 @@ test("PUT clears the optional fields left out, keeping an immutable one; PATCH c
 test("restrict children are checked before a delete (409); DELETE answers 204 with no body", () => {
   const team = router(kitchen(), "Team");
   const del = team.slice(team.indexOf("def delete_row("));
-  assert.ok(del.includes(`raise HttpError(409, "the row still has head-coaches; delete them first")`));
-  assert.ok(del.includes(`raise HttpError(409, "the row still has classes; delete them first")`));
-  assert.ok(!del.includes("the row still has players"), "a cascade child is not a guard");
-  assert.ok(del.indexOf("the row still has") < del.indexOf("sa.delete("));
+  assert.ok(del.includes(`raise HttpError(409, "This team can't be deleted while it still has head coaches")`));
+  assert.ok(del.includes(`raise HttpError(409, "This team can't be deleted while it still has classes")`));
+  assert.ok(!del.includes("while it still has players"), "a cascade child is not a guard");
+  assert.ok(del.indexOf("while it still has") < del.indexOf("sa.delete("));
   assert.ok(del.includes("return Response(status_code=204)"));
 });
 
@@ -133,8 +133,8 @@ test("rendering is deterministic", () => {
 
 /** sha256 of every router and server/app.py of a spec, as ticket 02 left them: a spec without hooks or actions. */
 const BEFORE_HOOKS: Record<string, string> = {
-  "src/fixtures/python-kitchen.spec.json": "4a26fda69fd0a95f7b3418c1e1aea4a6ce4f095736f04bc14d6f6471e311a99c",
-  "examples/http/blog.spec.json": "2d9e21c5a91501a372d04fddd13a7a3104f2cae68bf4de22e2d165386c0c7850",
+  "src/fixtures/python-kitchen.spec.json": "cda5103336c8576ce5ff79c9304147642c1711f0032aa453a5048be7f96d4786",
+  "examples/http/blog.spec.json": "f21a6a162e82f361e1d0f35cd0fa9dc63ce4d77d415a729cd6126b3b4ace2063",
   "examples/http/books.spec.json": "05bb16d0fd67fc43891b6b7e2eecd4047ff08fd6c10e5880299026ab771e82bf",
   "examples/http/contacts.spec.json": "cff35ada9de8a5c8967aa627ae2dbac32cec7671d5207414e37440f6cd8c14d2",
   "examples/http/inventory.spec.json": "a555f40fd31f68dde79b59fe5a9587855986753066f562619c165314533b9333",
@@ -228,14 +228,14 @@ test("DELETE loads the row first only with before_delete, which runs after the r
   } as unknown as ApiSpec);
   const lines = handlerText(router(m, "Team"), "delete_row");
   assert.ok(lines.includes("current = load(conn, row_id)"));
-  assert.ok(lines.indexOf("current = load(") < lines.indexOf("the row still has members"));
-  assert.ok(lines.indexOf("the row still has members") < lines.indexOf("team_custom.before_delete("), "after the restrict guards");
+  assert.ok(lines.indexOf("current = load(") < lines.indexOf("while it still has members"));
+  assert.ok(lines.indexOf("while it still has members") < lines.indexOf("team_custom.before_delete("), "after the restrict guards");
   assert.ok(lines.includes("team_custom.before_delete(team_model.Team.model_validate(current._mapping), HookContext(db=conn))"), lines);
   assert.ok(lines.indexOf("team_custom.before_delete(") < lines.indexOf("sa.delete("));
   const tasks = handlerText(router(load("targets/projects/spec.json"), "Task"), "delete_row");
   assert.ok(!tasks.includes("current = load("), "without before_delete the delete is as before");
   const projects = handlerText(router(load("targets/projects/spec.json"), "Project"), "delete_row");
-  assert.ok(projects.indexOf("the row still has tasks") >= 0 && !projects.includes("before_delete"));
+  assert.ok(projects.indexOf("while it still has tasks") >= 0 && !projects.includes("before_delete"));
 });
 
 test("one POST /<path>/{id}/<action> per action, through the runtime's action_route with the resource's loader", () => {

@@ -269,8 +269,8 @@ test("the spec schema is API_SPEC_JSON_SCHEMA whose resources also allow hooks a
   const rules = require(join(repo, "dist", "http", "business.js")).BUSINESS_JSON_SCHEMA;
   assert.deepEqual(item.properties.stateMachine, rules.resource.stateMachine, "the copy allows the business rules");
   assert.deepEqual(schema.properties.webhooks, rules.top.webhooks);
-  const { values: _v, readOnly: _ro, ...fieldRest } = field.properties;
-  const { hooks: _h, actions: _a, stateMachine: _sm, computed: _c, aggregates: _ag, owner: _o, permissions: _p, ...rest } = item.properties;
+  const { values: _v, readOnly: _ro, label: _lb, exclusiveMin: _xn, exclusiveMax: _xx, minLength: _ml, maxLength: _xl, ...fieldRest } = field.properties;
+  const { hooks: _h, actions: _a, compare: _cmp, stateMachine: _sm, computed: _c, aggregates: _ag, owner: _o, permissions: _p, ...rest } = item.properties;
   const { whileParent: _wp, ...refRest } = rest.refs.items.properties;
   const fields = { ...rest.fields, items: { ...field, properties: { ...fieldRest, format: moduleField.properties.format } } };
   const refs = { ...rest.refs, items: { ...rest.refs.items, properties: refRest } };

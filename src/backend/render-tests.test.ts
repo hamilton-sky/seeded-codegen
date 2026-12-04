@@ -230,9 +230,9 @@ test("a cascade test that needs a second parent is left out when the parent hold
 /** sha256 of renderTests(model) for each example spec, taken before the `ui` option existed (commit 1ed3c0d). */
 const TESTS_BEFORE_UI: Record<string, string> = {
   todos: "91e55d610fdf730338afe371605e73b0333d7ff10e99d26413857334d23933a0",
-  books: "8522f54f24b86bc45e59dace68e299ae3289c6f987db8fbdd4a6e036891404a5",
+  books: "055c30c89c3cc70773c797d96ab4a67621b07fdf69d524c85f4ad53deeb67319",
   contacts: "2a6e4f66c9d8358d0034a68e511aa67245dccb31567fde8de62c0da07b4cb38b",
-  inventory: "a4d1cebd9c6dcf28fada42a66b27c9afae17a90d9a8f59a323649b7ada798cea",
+  inventory: "0f2a099beac774b008d61593667928e71f84badb40a6d2bf60af0c207531eec9",
   blog: "01a85eb76ae271e431c4a05dd507fe6c1f282e395a6022b58afdedda7064d2cd",
 };
 
@@ -354,7 +354,7 @@ test("a computed field has a test that POSTs values Postgres cannot work it out 
         ...sets.map((s) => `  ${s}`),
         `  const r = await call("POST", ${JSON.stringify(path)}, b);`,
         `  assert.equal(r.status, 400, JSON.stringify(r.body));`,
-        `  assert.deepEqual(r.body, { error: "a value is not valid for the database" });`,
+        `  assert.deepEqual(r.body, { error: "A value is not valid for the database" });`,
       ].join("\n"),
     );
   }
