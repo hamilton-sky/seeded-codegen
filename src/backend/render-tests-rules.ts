@@ -3,6 +3,7 @@
 // what the spec alone guarantees: a state reached through transitions with no guard and no effect (the custom code of
 // an effect may need data the test cannot know), rows the test's own user created.
 import type { ApiModel, ModelResource, ModelField, ModelTransition } from "../model/api-model";
+import { permissionCases } from "../model/auth-cases";
 import { hookMaySet, presenceType } from "../model/hook-sets";
 import { decimalOf, scaleOf } from "../model/formats";
 import { formulaFails, formulaFields, type Formula } from "../http/business";
@@ -421,39 +422,38 @@ export function rulesTests(r: ModelResource, model: ApiModel): string[] {
     );
   }
 
-  // Ownership and permissions.
-  if (model.auth) {
-    const anyone = (op: "create" | "read" | "update" | "delete"): boolean => {
-      const rule = ruleFor(r, op);
-      return rule === undefined || rule.includes("anyone");
-    };
-    if (!anyone("create") || r.owner)
-      out.push(...block(`${T}: create with no user is 401`, [`const r = await callAs({}, "POST", ${q(path)}, await input${T}());`, `assert.equal(r.status, 401, JSON.stringify(r.body));`]));
-    if (r.owner)
-      out.push(...block(`${T}: the row's ${r.owner} is the user who created it, whatever the body says`, [`const b = await input${T}();`, `b.${r.owner} = "someone-else";`, `const row = await post(${q(path)}, b);`, `assert.equal(row.${r.owner}, "u1");`]));
-    const read = ruleFor(r, "read");
-    const strangerReads = read === undefined || read.includes("anyone") || read.includes("user");
-    if (r.owner && read && !strangerReads && r.operations.includes("get")) {
-      out.push(
-        ...block(`${T}: another user without a role cannot see the row: 404, and it is not in their list`, [
-          `const row = await make${T}();`,
-          `assert.equal((await callAs({ "x-user-id": "u2" }, "GET", \`${path}/\${row.id}\`)).status, 404);`,
-          ...(r.operations.includes("list") && read.includes("owner")
-            ? [
-                `const list = await callAs({ "x-user-id": "u2" }, "GET", ${q(path)});`,
-                `assert.equal(list.status, 200);`,
-                `const items = (Array.isArray(list.body) ? list.body : (list.body as { items: Row[] }).items) as Row[];`,
-                `assert.equal(items.some((x) => x.id === row.id), false);`,
-              ]
-            : []),
-        ]),
-      );
+  // Ownership and permissions: the cases src/model/auth-cases.ts decides, written for this backend.
+  for (const c of permissionCases(r, model)) {
+    switch (c.id) {
+      case "createNoUser":
+        out.push(...block(c.title, [`const r = await callAs({}, "POST", ${q(path)}, await input${T}());`, `assert.equal(r.status, 401, JSON.stringify(r.body));`]));
+        break;
+      case "ownerIsCaller":
+        out.push(...block(c.title, [`const b = await input${T}();`, `b.${r.owner} = "someone-else";`, `const row = await post(${q(path)}, b);`, `assert.equal(row.${r.owner}, "u1");`]));
+        break;
+      case "strangerCannotSee":
+        out.push(
+          ...block(c.title, [
+            `const row = await make${T}();`,
+            `assert.equal((await callAs({ "x-user-id": "u2" }, "GET", \`${path}/\${row.id}\`)).status, 404);`,
+            ...(c.scopedList
+              ? [
+                  `const list = await callAs({ "x-user-id": "u2" }, "GET", ${q(path)});`,
+                  `assert.equal(list.status, 200);`,
+                  `const items = (Array.isArray(list.body) ? list.body : (list.body as { items: Row[] }).items) as Row[];`,
+                  `assert.equal(items.some((x) => x.id === row.id), false);`,
+                ]
+              : []),
+          ]),
+        );
+        break;
+      case "strangerCannotDelete":
+        out.push(...block(c.title, [`const row = await make${T}();`, `assert.equal((await callAs({ "x-user-id": "u2" }, "DELETE", \`${path}/\${row.id}\`)).status, 403);`]));
+        break;
+      case "listNoUser":
+        out.push(...block(c.title, [`assert.equal((await callAs({}, "GET", ${q(path)})).status, 401);`]));
+        break;
     }
-    const del = ruleFor(r, "delete");
-    if (r.operations.includes("delete") && del && !del.includes("anyone") && !del.includes("user") && strangerReads)
-      out.push(...block(`${T}: another user without a role cannot delete the row: 403`, [`const row = await make${T}();`, `assert.equal((await callAs({ "x-user-id": "u2" }, "DELETE", \`${path}/\${row.id}\`)).status, 403);`]));
-    if (!anyone("read") && r.operations.includes("list"))
-      out.push(...block(`${T}: the list with no user is 401`, [`assert.equal((await callAs({}, "GET", ${q(path)})).status, 401);`]));
   }
 
   // Webhooks: a created row's event is delivered, signed; a failed attempt waits before the next.

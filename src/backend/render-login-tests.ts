@@ -3,6 +3,7 @@
 // against the fake OpenID provider of test/support/fake-oidc.ts). The app.test.ts calls sign in through the same
 // test sign-in (render-tests.ts).
 import type { ApiModel } from "../model/api-model";
+import { LOGIN_TITLES } from "../model/auth-cases";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
 
 const q = (s: string): string => JSON.stringify(s);
@@ -85,7 +86,7 @@ export function renderLoginTests(model: ApiModel): string {
     `  return (await r.json()) as { user: { id: string; email: string; role: string | null } } | null;`,
     `}`,
     ``,
-    `test("the sign-in page learns the providers and whether test sign-in is on", async () => {`,
+    `test(${q(LOGIN_TITLES.appConfig)}, async () => {`,
     `  const app = await start(testEnv());`,
     `  const r = await fetch(app.base + "/api/auth/app-config");`,
     `  assert.deepEqual(await r.json(), { providers: ${JSON.stringify(providers)}, testSignIn: true });`,
@@ -93,7 +94,7 @@ export function renderLoginTests(model: ApiModel): string {
     `  assert.deepEqual(await (await fetch(off.base + "/api/auth/app-config")).json(), { providers: ${JSON.stringify(providers)}, testSignIn: false });`,
     `});`,
     ``,
-    `test("test sign-in signs in as the user it names, with the role it names, and only when it is on", async () => {`,
+    `test(${q(LOGIN_TITLES.testSignIn)}, async () => {`,
     `  const app = await start(testEnv());`,
     `  const r = await post(app, "/api/auth/test/sign-in", { id: "u1", role: ${q(auth.roles[0] ?? "")} });`,
     `  assert.equal(r.status, 200, await r.clone().text());`,
@@ -106,7 +107,7 @@ export function renderLoginTests(model: ApiModel): string {
     `  assert.equal((await post(off, "/api/auth/test/sign-in", { id: "u1" })).status, 404);`,
     `});`,
     ``,
-    `test("the app refuses to start without what sign-in needs, and never with test sign-in in production", async () => {`,
+    `test(${q(LOGIN_TITLES.startRefusals)}, async () => {`,
     `  const db = await openDb();`,
     `  try {`,
     ...(google
@@ -131,7 +132,7 @@ export function renderLoginTests(model: ApiModel): string {
   if (password)
     out.push(
       ``,
-      `test("password: sign up, sign out, sign in, a wrong password and a second account with the same email", async () => {`,
+      `test(${q(LOGIN_TITLES.password)}, async () => {`,
       `  const app = await start(testEnv());`,
       `  const up = await post(app, "/api/auth/sign-up/email", { email: "Pat@Example.test", password: "correct horse battery", name: "Pat" });`,
       `  assert.equal(up.status, 200, await up.clone().text());`,
@@ -161,7 +162,7 @@ export function renderLoginTests(model: ApiModel): string {
   else
     out.push(
       ``,
-      `test("password sign-in is not offered", async () => {`,
+      `test(${q(LOGIN_TITLES.noPassword)}, async () => {`,
       `  const app = await start(testEnv());`,
       `  assert.notEqual((await post(app, "/api/auth/sign-up/email", { email: "pat@example.test", password: "correct horse battery", name: "Pat" })).status, 200);`,
       `});`,
@@ -169,7 +170,7 @@ export function renderLoginTests(model: ApiModel): string {
   if (google)
     out.push(
       ``,
-      `test("google: the code flow against the fake provider signs the person in, with state and PKCE checked", async () => {`,
+      `test(${q(LOGIN_TITLES.google)}, async () => {`,
       `  const oidc = await startFakeOidc({ clientId: "fake-client-id", clientSecret: "fake-client-secret" });`,
       `  try {`,
       `    const app = await start(testEnv({ AUTH_GOOGLE_ISSUER: oidc.issuer }));`,
