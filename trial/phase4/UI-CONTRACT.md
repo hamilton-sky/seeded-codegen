@@ -61,6 +61,16 @@ These are the only `data-testid` values the page objects look for. Put each one 
 | `<path>-counter-<action>-input` | detail | The number input of a counter action. |
 | `<path>-counter-<action>-button` | detail | The button that sends that counter action. |
 | `<path>-action-<action>` | detail | The button of an action that takes no input. |
+| `<path>-board` | list | Instead of the table, when the resource is shown as a board: the region that holds the columns. |
+| `<path>-card-<id>` | list | One card on the board, a row of that state's column. |
+| `<path>-move-<id>-<transition>` | list | The button on a card that makes that transition. |
+| `<path>-tab-<tab>` | detail | One tab of a detail page with child tabs (`role="tab"`). `<tab>` is the child resource's path, or `details`. |
+| `home-alert` | home | The error message when the overview cannot load. |
+| `home-counts` | home | The overview's grid of count cards (present when the home page is a dashboard). |
+| `home-count-<path>-value` | home | The number of rows of a resource. |
+| `home-state-<path>-<state>` | home | The number of rows of a resource in one state. |
+| `home-total-<path>-<aggregate>-value` | home | An aggregate's total over a resource's rows. |
+| `home-latest-<path>` | home | The list of a resource's newest rows. |
 | `nav-<path>` | every page | The link to a resource's list in the main navigation. |
 | `nav-menu-button` | every page | The button that opens the main navigation on a narrow screen (under 768px), where the navigation is hidden behind it. Visible only there; an app that never hides its navigation needs none. |
 
@@ -95,6 +105,17 @@ The page objects read an element's text with its whitespace collapsed and trimme
 
 Buttons carry these texts: **New**, **Apply**, **Next**, **Create**, **Save**, **Edit**, **Delete**. A counter
 button carries its action's label (`score` gives **Score**), and an action button its action's label.
+
+## Layout variants
+
+The same pages may be drawn another way. The page objects look for these only when the request asks for them:
+
+- **Dashboard home.** `/ui/` shows `home-counts` with one count card per resource, instead of the first resource's list.
+- **Board.** `/ui/<path>?view=board` shows `<path>-board`: a column per state, a card per row, and one move button per
+  transition a card may make (a button, so the keyboard reaches it). `?view=table` is the table.
+- **Sheet.** `/ui/<path>?open=<id>` shows the row's detail in a side sheet over the list. The detail testids are the same.
+- **Child tabs.** A detail page whose nested lists are tabs. `?tab=<tab>` selects one. Every panel stays in the page.
+- **Toasts.** A success message may be a toast (`data-testid="toast"`, `role="status"`). Errors stay in `<path>-alert`.
 
 ## The list page
 

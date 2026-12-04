@@ -9,9 +9,10 @@ import { kindOf, type SampleValue } from "../model/field-kinds";
 import { isFileField, SAMPLE_FILES, sampleTypeOf } from "../model/files";
 import { decimalOf, minorOf } from "../model/formats";
 import { scaleFor } from "../model/kinds/money";
-import { editMethod } from "./render-pages";
+import type { HomeId } from "../http/ui-options";
+import { boardable, editMethod, tabsOf } from "./render-pages";
 
-export type UiPage = { resource: string; page: "list" | "new" | "new-invalid" | "detail" | "edit" | "delete"; url: string };
+export type UiPage = { resource: string; page: "list" | "new" | "new-invalid" | "detail" | "edit" | "delete" | "home" | "board" | "sheet" | "tab"; url: string };
 export type Sample = {
   resource: string;
   body: Record<string, SampleValue>;
@@ -29,7 +30,7 @@ export type UiPages = { pages: UiPage[]; samples: Sample[]; longSamples: Sample[
 export type SampleProfile = "default" | "long";
 
 /** The pages a resource's operations allow, in the order a person meets them. */
-export function resourcePages(r: ModelResource): UiPage[] {
+export function resourcePages(r: ModelResource, model?: ApiModel): UiPage[] {
   const ops = new Set(r.operations);
   const at = (page: UiPage["page"], url: string): UiPage => ({ resource: r.path, page, url });
   const base = `/ui/${r.path}`;
@@ -40,6 +41,10 @@ export function resourcePages(r: ModelResource): UiPage[] {
     ...(ops.has("get") ? [at("detail", `${base}/:id`)] : []),
     ...(ops.has("get") && editMethod(r) ? [at("edit", `${base}/:id/edit`)] : []),
     ...(ops.has("get") && ops.has("delete") ? [at("delete", `${base}/:id`)] : []),
+    // The other layouts of the same resource, only where the spec asks for them (ui.view, ui.detail, ui.childTabs).
+    ...(boardable(r) && r.ui?.view === "board" ? [at("board", `${base}?view=board`)] : []),
+    ...(r.ui?.detail === "sheet" && ops.has("get") && ops.has("list") ? [at("sheet", `${base}?open=:id`)] : []),
+    ...(model && tabsOf(r, model).length ? [at("tab", `${base}/:id?tab=${tabsOf(r, model)[0]}`)] : []),
   ];
 }
 
@@ -220,6 +225,7 @@ export function samplesFor(model: ApiModel, profile: SampleProfile): Sample[] {
 }
 
 /** The contents of ui-pages.json: every page, the ordinary samples and the long profile's samples. */
-export function uiPages(model: ApiModel): UiPages {
-  return { pages: model.resources.flatMap(resourcePages), samples: samplesFor(model, "default"), longSamples: samplesFor(model, "long") };
+export function uiPages(model: ApiModel, home: HomeId = "list"): UiPages {
+  const overview: UiPage[] = home === "dashboard" ? [{ resource: "home", page: "home", url: "/ui/" }] : [];
+  return { pages: [...overview, ...model.resources.flatMap((r) => resourcePages(r, model))], samples: samplesFor(model, "default"), longSamples: samplesFor(model, "long") };
 }

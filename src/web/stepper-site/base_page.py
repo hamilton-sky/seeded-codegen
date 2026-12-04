@@ -78,6 +78,8 @@ class Action:
     #: For a state-machine transition: the label of the state field, and the states the button is enabled in.
     state_label: str | None = None
     from_states: tuple = ()
+    #: For a transition: the state it moves a row to (a board card's "Move to <state>" button runs it).
+    to_state: str | None = None
 
 
 @dataclass(frozen=True)
@@ -97,6 +99,13 @@ class Resource:
     actions: tuple = ()
     #: Fields the pages show but the form has no control for: set by the server, or worked out from children.
     shown: tuple = ()
+    #: The status board of a resource with a state machine (None when the UI offers none), and its states in column order.
+    board_page: type | None = None
+    states: tuple = ()
+    #: The detail page's tabs after "details", one per nested list (the child's path), when the spec asks for tabs.
+    tabs: tuple = ()
+    #: Whether a row opens in a side sheet over the list (`?open=<id>`).
+    sheet: bool = False
 
 
 def _js_str(value: str) -> str:
@@ -267,6 +276,140 @@ class BasePage(SharedBasePage):
 
     async def is_loading(self) -> bool:
         return await self._exists("[aria-busy='true']")
+
+
+class HomePage(BasePage):
+    """/ui/ as a dashboard: a card per resource with its row count, the count per state, totals and the latest rows."""
+
+    PATH = ""
+
+    @property
+    def url(self) -> str:
+        return f"{self.base_url}/"
+
+    async def open(self) -> bool:
+        """Opens /ui/ and waits for the dashboard's counts to show (False when the home is not a dashboard)."""
+        if not await self._goto(self.url):
+            return False
+
+        async def shown():
+            if await self.is_loading():
+                return None
+            return await self._exists("[data-testid='home-counts']") or (await self._text("[data-testid='home-alert']")) is not None \
+                or await self._exists("[data-testid$='-table'], [data-testid$='-empty']")
+        await self._until(shown)
+        return await self._exists("[data-testid='home-counts']")
+
+    async def alert_text(self) -> str | None:
+        return await self._text("[data-testid='home-alert']")
+
+    async def _number(self, css: str) -> float | None:
+        text = await self._text(css)
+        if text is None:
+            return None
+        try:
+            return float(text.replace(",", "").split()[-1])
+        except (ValueError, IndexError):
+            return None
+
+    async def count(self, path: str) -> int | None:
+        """The row count on a resource's card, or None when it has no card."""
+        n = await self._number(f"[data-testid='home-count-{path}-value']")
+        return None if n is None else int(n)
+
+    async def state_count(self, path: str, state: str) -> int | None:
+        """The count on a state's badge of a resource's card (`open 3` is 3), or None when there is none."""
+        n = await self._number(f"[data-testid='home-state-{path}-{state}']")
+        return None if n is None else int(n)
+
+    async def total(self, path: str, name: str) -> float | None:
+        """The value of a resource's aggregate total card, or None when there is none."""
+        return await self._number(f"[data-testid='home-total-{path}-{name}-value']")
+
+    async def latest_titles(self, path: str) -> list[str] | None:
+        """The titles in the "Latest" table of a resource, newest first, or None when the dashboard has none."""
+        return await self._eval(f"""(() => {{
+            const host = document.querySelector({_js_str(f"[data-testid='home-latest-{path}']")});
+            if (host === null) return null;
+            return [...host.querySelectorAll('tbody tr')].map((tr) => {_TEXT}(tr.firstElementChild));
+        }})()""")
+
+
+class BoardPage(BasePage):
+    """A resource's list as a status board: a column per state, a card per row, a move button per allowed transition."""
+
+    STATES: tuple = ()
+
+    @property
+    def url(self) -> str:
+        return self._url(query="?view=board")
+
+    def _board_css(self) -> str:
+        return f"[data-testid='{self.PATH}-board']"
+
+    async def open(self) -> bool:
+        """Opens the board and waits until it is shown (False when the page shows an error or no board)."""
+        if not await self._goto(self.url):
+            return False
+        return await self.wait_until_shown()
+
+    async def wait_until_shown(self) -> bool:
+        async def shown():
+            if await self.is_loading():
+                return None
+            return await self._exists(self._board_css()) or (await self.alert_text()) is not None
+        await self._until(shown)
+        return await self._exists(self._board_css())
+
+    async def is_shown(self) -> bool:
+        return await self._exists(self._board_css())
+
+    async def columns(self) -> dict[str, list[dict]] | None:
+        """The board as {state: [{"id", "title"}]} in column order, or None when no board is shown."""
+        return await self._eval(f"""(() => {{
+            const board = document.querySelector({_js_str(self._board_css())});
+            if (board === null) return null;
+            const cards = {_js_str(f"{self.PATH}-card-")};
+            const out = {{}};
+            for (const col of board.querySelectorAll('section[data-state]')) {{
+                out[col.dataset.state] = [...col.querySelectorAll('article')].map((a) => ({{
+                    id: (a.dataset.testid || '').slice(cards.length),
+                    title: {_TEXT}(a.querySelector('h3') || a),
+                }}));
+            }}
+            return out;
+        }})()""")
+
+    async def card_state(self, row_id: str) -> str | None:
+        """The state whose column holds a row's card, or None when no column does."""
+        css = f"[data-testid='{self.PATH}-card-{row_id}']"
+        return await self._eval(f"document.querySelector({_js_str(css)})?.closest('section[data-state]')?.dataset.state ?? null")
+
+    async def wait_for_card_in(self, row_id: str, state: str) -> bool:
+        async def there():
+            return (await self.card_state(row_id)) == state
+        return bool(await self._until(there))
+
+    def move_button(self, row_id: str, action: Action) -> Locator:
+        return Locator(
+            role="button",
+            css=f"[data-testid='{self.PATH}-move-{row_id}-{action.name}']",
+            description=f"the {action.label} (Move to {action.to_state}) button on a card of the {self.PATH} board",
+        )
+
+    async def click_move(self, row_id: str, action: Action) -> bool:
+        """Clicks a card's move button for one transition (False when the card has no such button or it is disabled)."""
+        button = self.move_button(row_id, action)
+        if not await self._exists(button.css):
+            return False
+        return await self._interact(button, "click")
+
+    async def move_labels(self, row_id: str) -> list[str]:
+        """The texts of the move buttons on a card."""
+        return await self._eval(f"""(() => {{
+            const card = document.querySelector({_js_str(f"[data-testid='{self.PATH}-card-{row_id}']")});
+            return card === null ? [] : [...card.querySelectorAll("button")].map({_TEXT});
+        }})()""") or []
 
 
 class ListPage(BasePage):
@@ -462,6 +605,57 @@ class DetailPage(BasePage):
         if not await self._goto(self._url(row_id)):
             return False
         return await self.wait_until_shown()
+
+    async def open_sheet(self, row_id: str) -> bool:
+        """Opens the list at `?open=<id>` and waits until the row shows in the side sheet over it."""
+        if not await self._goto(self._url(query=f"?open={quote(str(row_id), safe='')}")):
+            return False
+        css = f"[role='dialog'] [data-testid='{self.PATH}-detail']"
+
+        async def shown():
+            return await self._exists(css) or (await self.alert_text()) is not None
+        await self._until(shown)
+        return await self._exists(css)
+
+    async def tab_ids(self) -> list[str]:
+        """The ids of the tabs shown on the page (`details`, then one per nested list), in order."""
+        prefix = f"{self.PATH}-tab-"
+        return await self._eval(f"""(() => [...document.querySelectorAll('[role=tab][data-testid]')]
+            .map((t) => t.dataset.testid).filter((id) => id.startsWith({_js_str(prefix)}))
+            .map((id) => id.slice({_js_str(prefix)}.length)))()""") or []
+
+    async def selected_tab(self) -> str | None:
+        prefix = f"{self.PATH}-tab-"
+        return await self._eval(f"""(() => {{
+            const t = document.querySelector('[role=tab][aria-selected=true][data-testid^={_js_str(prefix)}]');
+            return t === null ? null : t.dataset.testid.slice({_js_str(prefix)}.length);
+        }})()""")
+
+    async def open_tab(self, tab: str) -> bool:
+        """Clicks a tab (a nested list's path, or `details`) and waits until it is selected and its panel is shown."""
+        shown = f"[data-testid='{self.PATH}-tab-{tab}']"
+        if not await self._exists(shown):
+            return False
+        locator = Locator(
+            role="tab",
+            css=f"[data-testid='{self.PATH}-tab-{tab}']",
+            description=f"the {tab} tab on a {self.PATH} page",
+        )
+        if not await self._interact(locator, "click"):
+            return False
+
+        async def selected():
+            return (await self.selected_tab()) == tab
+        if not await self._until(selected):
+            return False
+        return bool(await self._eval(
+            f"(() => {{ const t = document.querySelector({_js_str(shown)}); const p = document.getElementById(t.getAttribute('aria-controls')); "
+            f"return p !== null && !p.hidden; }})()"))
+
+    async def tab_count(self, tab: str) -> int | None:
+        """The number shown beside a tab's label, or None when it has none."""
+        text = await self._text(f"[data-testid='{self.PATH}-tab-{tab}'] .cg-tab-count, [data-testid='{self.PATH}-tab-{tab}'] .MuiChip-label")
+        return int(text) if text is not None and text.isdigit() else None
 
     async def wait_until_shown(self) -> bool:
         async def ready():

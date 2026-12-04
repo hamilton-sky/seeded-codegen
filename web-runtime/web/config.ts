@@ -63,7 +63,10 @@ export type CounterConfig = { action: string; label: string; input: string; inpu
  * A custom action (src/server/<n>.custom.ts) or a state machine's transition: `POST /<path>/<id>/<name>`, a button on
  * the detail page. A transition names its state `field` and the states it moves `from`: its button is enabled only then.
  */
-export type ActionConfig = { name: string; label: string; field?: string; from?: string[] };
+export type ActionConfig = { name: string; label: string; field?: string; from?: string[]; to?: string };
+
+/** What a number aggregate of the row is, for the dashboard's totals. */
+export type AggregateConfig = { name: string; label: string; op: "count" | "sum" | "min" | "max" | "avg" };
 
 export type Row = { id: string } & Record<string, unknown>;
 export type Body = Record<string, unknown>;
@@ -93,6 +96,18 @@ export type ResourceConfig = {
   nested: { child: string; field: string }[];
   /** The child resources that refer to this one, for the delete dialog; absent when none does. */
   consequences?: Consequence[];
+  /** How the list is shown by default: a table, or a board with a column per state (needs `stateField`). */
+  view: "table" | "board";
+  /** How a row opens from the list: its own page, or a side sheet over the list (`?open=<id>`). */
+  detail: "page" | "sheet";
+  /** Nested lists as tabs on the detail page, not one long page. */
+  childTabs: boolean;
+  /** The state machine's field (its `options` are the states, in order), when the resource has one. */
+  stateField?: string;
+  /** The number aggregates the rows carry, for the dashboard. */
+  aggregates?: AggregateConfig[];
+  /** Whether the list's own order is creation order (no spec `sort`): the dashboard's "Latest" then means the last rows. */
+  newestLast: boolean;
   createSchema: ZodType;
   editSchema: ZodType | null;
   api: ResourceApi<Row, Body, Body>;
@@ -107,6 +122,22 @@ export type ResourceConfig = {
 export function displayOf(resource: ResourceConfig, row: Row): string {
   const parts = resource.display.map((name) => row[name]).filter((v): v is string => typeof v === "string" && v.trim() !== "");
   return parts.length ? parts.join(" · ") : `${resource.singular} ${row.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+}
+
+/** How many states a board has columns for, at the fewest and the most that `auto` offers a board for. */
+export const BOARD_STATES = { min: 3, max: 7 } as const;
+
+/** Whether the list can be shown as a board: a state machine and a list; by default only for 3 to 7 states, always when the spec asks for a board. */
+export function boardable(resource: ResourceConfig): boolean {
+  if (!resource.list || resource.stateField === undefined) return false;
+  if (resource.view === "board") return true;
+  const n = resource.fields.find((f) => f.name === resource.stateField)?.options?.length ?? 0;
+  return n >= BOARD_STATES.min && n <= BOARD_STATES.max;
+}
+
+/** The transitions of the state machine that leave `state` (each moves a row to another), for a card's move buttons. */
+export function movesFrom(resource: ResourceConfig, state: string): ActionConfig[] {
+  return (resource.actions ?? []).filter((a) => a.to !== undefined && a.field === resource.stateField && a.from?.includes(state) === true);
 }
 
 /** Where the navigation and "back to the list" go: the list page, or the new page for a resource without one. */

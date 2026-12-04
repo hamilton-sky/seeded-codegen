@@ -8,9 +8,9 @@ import { Badge, Table } from "../ui/index.tsx";
 import { formatDateTime, formatMoney, formatPercent } from "./values.ts";
 import { displayOf, type FieldConfig, type ResourceConfig, type Row } from "./config.ts";
 import { FileValue } from "./files.tsx";
-import { Link } from "./navigation.tsx";
+import { Link, useLocation } from "./navigation.tsx";
 import { useRefOptions, type RefOptions } from "./queries.tsx";
-import { routeUrl } from "./router.ts";
+import { routeUrl, withParams } from "./router.ts";
 
 /** A field's value as shown in a table cell or a description list. */
 export function FieldValue({
@@ -127,6 +127,7 @@ export function DataTable({
   omit,
   hideCaption = false,
   selection,
+  sheetLinks = false,
 }: {
   resource: ResourceConfig;
   resources: ResourceConfig[];
@@ -137,7 +138,10 @@ export function DataTable({
   /** The caption stays the table's accessible name but is not shown (the page heading already says it). */
   hideCaption?: boolean;
   selection?: Selection;
+  /** The title links open the row in a side sheet over this list (`?open=<id>`), when the resource's detail is a sheet: only on the resource's own list. */
+  sheetLinks?: boolean;
 }) {
+  const { pathname, search } = useLocation();
   const refs = useRefOptions(resource, resources);
   const wrap = useRef<HTMLDivElement>(null);
   const p = resource.path;
@@ -154,7 +158,9 @@ export function DataTable({
       align: "start",
       cell: (row: Row) => {
         const title = <Clamped text={displayOf(resource, row)} />;
-        return resource.get ? <Link to={routeUrl({ page: "detail", path: p, id: row.id })}>{title}</Link> : title;
+        if (!resource.get) return title;
+        const to = sheetLinks && resource.detail === "sheet" ? withParams(pathname, search, { open: row.id, mode: null }) : routeUrl({ page: "detail", path: p, id: row.id });
+        return <Link to={to}>{title}</Link>;
       },
     },
     ...fields.map(

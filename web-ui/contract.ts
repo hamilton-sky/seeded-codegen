@@ -28,7 +28,23 @@
 //   (visually hidden, never display:none), a tooltip shows on hover and focus, and the choice is kept in localStorage
 //   "codegen-nav-collapsed". Below 768px (one breakpoint, every kit) the panel is a modal drawer opened by a menu
 //   button (data-testid="nav-menu-button", aria-expanded, aria-controls) in a top bar: Escape closes it, Tab stays
-//   inside, focus returns to the button. The page is in a <main>. See web-ui/shared/shell-state.ts.
+//   inside, focus returns to the button. The page is in a <main>. See web-ui/shared/shell-state.ts. With layout
+//   "topbar" the same <nav aria-label="Main"> sits in one bar across the top (brand, links, toolbar) from 768px up, has no
+//   collapse toggle, and is the same drawer below that; the links wrap rather than overflow.
+// - Breadcrumbs: a <nav aria-label="Breadcrumb"> holding an <ol> of items; every item but the last is a link (when it has
+//   an href) and the last carries aria-current="page".
+// - Sheet: while open, a modal <dialog open> (or [role="dialog"]) named by its title (an <h2>), over the page, on the
+//   inline-end edge from 768px and full screen below; Escape and the close button (data-testid="sheet-close") call
+//   onOpenChange(false); focus moves in and returns to what opened it. `footer` is the sheet's action row.
+// - Tabs: a role="tablist" named by `label` of role="tab" buttons (aria-selected, aria-controls, roving tabindex; Left and
+//   Right move and select, Home and End jump) and one role="tabpanel" per tab, labelled by its tab, the inactive ones
+//   `hidden`. A tab's data-testid is its `testId`; its count shows after the label.
+// - Board: a <div> of <section aria-label="<column label>"> per column with its count, a tone dot and its cards as
+//   <article>s (BoardCard); the columns scroll sideways in a row, each 85vw wide on a phone. A column with no cards says so.
+// - StatGrid and StatCard: a grid of cards; a StatCard shows `label`, a big `value` and, with `href`, is a link around them;
+//   `children` (state badges) follow.
+// - Toaster: a region with role="status" and aria-live="polite" holding one element per toast (data-testid="toast", its
+//   message as text and a dismiss button, data-testid="toast-dismiss"). Errors are never toasts: they stay Alerts.
 // - ModeControl: a control labelled "Theme" inside data-testid="theme", offering System, Light and Dark. The choice
 //   is kept in localStorage "panel-frame-theme" and applied as <html data-theme="light|dark|system"> before paint.
 import type { AnchorHTMLAttributes, ChangeEvent, ComponentType, CSSProperties, FormEvent, Key, ReactNode } from "react";
@@ -89,8 +105,8 @@ export type NavItem = {
 /** The props of the router's link: where it goes, and the anchor attributes the kit sets. */
 export type NavLinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & { to: string };
 
-/** Where the navigation sits. Phase 1 has the side panel only. */
-export type ShellLayout = "sidebar";
+/** Where the navigation sits: the side panel, or one bar across the top. */
+export type ShellLayout = "sidebar" | "topbar";
 
 export type ShellProps = {
   brand: string;
@@ -106,6 +122,8 @@ export type ShellProps = {
 export type PageTransitionProps = { transitionKey: string; children: ReactNode };
 
 export type ButtonProps = TestId & {
+  /** Names the button when its text is not enough (a card's "Move to Approved" says which card). */
+  "aria-label"?: string;
   children: ReactNode;
   onClick?: () => void;
   type?: "button" | "submit";
@@ -189,6 +207,49 @@ export type ConfirmDialogProps = {
   confirmTestId?: string;
 };
 
+/** One crumb: a link, or the current page when it has no href. */
+export type BreadcrumbsProps = { items: { label: string; href?: string }[]; LinkComponent?: ComponentType<NavLinkProps> };
+
+export type SheetProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The sheet's heading and accessible name. */
+  title: string;
+  description?: ReactNode;
+  children: ReactNode;
+  /** The action row at the foot. */
+  footer?: ReactNode;
+  /** On the dialog element. */
+  "data-testid"?: string;
+};
+
+export type TabsProps = TestId & {
+  /** The tablist's accessible name. */
+  label: string;
+  tabs: { id: string; label: string; count?: number; testId?: string; panel: ReactNode }[];
+  value: string;
+  onChange: (id: string) => void;
+};
+
+/** A status column's dot and a stat's badges use the five tones of a Badge. */
+export type BoardColumnProps = { id: string; label: string; tone: BadgeProps["tone"]; count: number; empty?: string; testId?: string; children: ReactNode };
+export type BoardProps = TestId & { label: string; columns: BoardColumnProps[] };
+export type BoardCardProps = TestId & {
+  title: ReactNode;
+  /** The title links here (the record's page). */
+  href?: string;
+  LinkComponent?: ComponentType<NavLinkProps>;
+  meta?: ReactNode;
+  /** The card's buttons (its moves). */
+  actions?: ReactNode;
+};
+
+export type StatGridProps = TestId & { label: string; children: ReactNode };
+export type StatCardProps = TestId & { label: string; value: ReactNode; href?: string; LinkComponent?: ComponentType<NavLinkProps>; children?: ReactNode };
+
+export type ToastItem = { id: string; tone: "success" | "info" | "warning"; message: string };
+export type ToasterProps = { toasts: ToastItem[]; onDismiss: (id: string) => void };
+
 /** Every component and constant a kit provides. */
 export type UiKit = {
   /** The kit's name, as the spec's `ui.kit` says it. */
@@ -214,4 +275,12 @@ export type UiKit = {
   SelectField: (props: SelectFieldProps) => ReactNode;
   DescriptionList: (props: DescriptionListProps) => ReactNode;
   ConfirmDialog: (props: ConfirmDialogProps) => ReactNode;
+  Breadcrumbs: (props: BreadcrumbsProps) => ReactNode;
+  Sheet: (props: SheetProps) => ReactNode;
+  Tabs: (props: TabsProps) => ReactNode;
+  Board: (props: BoardProps) => ReactNode;
+  BoardCard: (props: BoardCardProps) => ReactNode;
+  StatGrid: (props: StatGridProps) => ReactNode;
+  StatCard: (props: StatCardProps) => ReactNode;
+  Toaster: (props: ToasterProps) => ReactNode;
 };

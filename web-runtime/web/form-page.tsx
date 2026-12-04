@@ -1,18 +1,20 @@
 // /ui/<p>/new and /ui/<p>/<id>/edit: a Form with one labelled control per field. Submitting checks the values
 // with the server's own zod schema first and sends nothing when they fail; a 400 or 409 shows as the form error.
 // An edit shows at once wherever the row is cached and goes back if refused (queries.tsx). A new-row form left
-// half done is kept in the resource's UI store and is there again on return; Create and Cancel clear it.
+// half done is kept in the resource's UI store and is there again on return; Create and Cancel clear it. Breadcrumbs lead
+// back to the list; with `sheet` the edit form shows in a side sheet over the list (`?open=<id>&mode=edit`).
 // Copied as is into every --ui app (src/web/runtime/form-page.tsx).
 import { useState, type FormEvent } from "react";
-import { Button, Checkbox, DescriptionList, Form, PageHeader, SelectField, TextArea, TextField } from "../ui/index.tsx";
+import { Breadcrumbs, Button, Checkbox, DescriptionList, Form, PageHeader, SelectField, Sheet, TextArea, TextField } from "../ui/index.tsx";
 import { ApiError, errorText } from "./api.ts";
-import { homeUrl, type FieldConfig, type ResourceConfig } from "./config.ts";
+import { displayOf, homeUrl, type FieldConfig, type ResourceConfig, type Row } from "./config.ts";
 import { FileControl } from "./files.tsx";
 import { fieldErrors, formBody, initialValues, readOnlyText, type FormValues } from "./form.ts";
-import { navigate } from "./navigation.tsx";
+import { Link, navigate, useLocation } from "./navigation.tsx";
 import { useCreate, useEdit, useRefOptions, useRow, type RefOptions } from "./queries.tsx";
-import { routeUrl } from "./router.ts";
+import { routeUrl, withParams } from "./router.ts";
 import { ErrorAlert, Loading } from "./states.tsx";
+import { toast, toastCopy } from "./toast-store.ts";
 
 /**
  * One field's control: id and data-testid `<p>-field-<f>`, so the UI kit puts its error at `#<p>-field-<f>-error`.
@@ -100,23 +102,32 @@ function Control({
   );
 }
 
-export function FormPage({ resource, resources, id }: { resource: ResourceConfig; resources: ResourceConfig[]; id?: string }) {
+export function FormPage({ resource, resources, id, sheet = false }: { resource: ResourceConfig; resources: ResourceConfig[]; id?: string; sheet?: boolean }) {
   const title = id === undefined ? `New ${resource.singular.toLowerCase()}` : `Edit ${resource.singular.toLowerCase()}`;
   if (id === undefined) return <FormView mode="create" resource={resource} resources={resources} start={resource.store.getState().formDraft ?? initialValues(resource.fields)} title={title} />;
-  return <EditForm id={id} resource={resource} resources={resources} title={title} />;
+  return <EditForm id={id} resource={resource} resources={resources} sheet={sheet} title={title} />;
 }
 
 /** The edit page: waits for the row, then shows the form filled with it. */
-function EditForm({ resource, resources, id, title }: { resource: ResourceConfig; resources: ResourceConfig[]; id: string; title: string }) {
+function EditForm({ resource, resources, id, sheet, title }: { resource: ResourceConfig; resources: ResourceConfig[]; id: string; sheet: boolean; title: string }) {
   const load = useRow(resource, id);
-  if (load.status !== "ok")
+  const { pathname, search } = useLocation();
+  if (load.status !== "ok") {
+    const waiting = load.status === "loading" ? <Loading path={resource.path} /> : <ErrorAlert message={errorText(load.error)} path={resource.path} />;
+    if (sheet)
+      return (
+        <Sheet onOpenChange={() => navigate(withParams(pathname, search, { open: null, mode: null, tab: null }))} open title={title}>
+          {waiting}
+        </Sheet>
+      );
     return (
       <>
         <PageHeader title={title} />
-        {load.status === "loading" ? <Loading path={resource.path} /> : <ErrorAlert message={errorText(load.error)} path={resource.path} />}
+        {waiting}
       </>
     );
-  return <FormView id={id} mode="edit" resource={resource} resources={resources} start={initialValues(resource.fields, load.data)} title={title} />;
+  }
+  return <FormView id={id} mode="edit" resource={resource} resources={resources} row={load.data} sheet={sheet} start={initialValues(resource.fields, load.data)} title={title} />;
 }
 
 function FormView({
@@ -124,6 +135,8 @@ function FormView({
   resources,
   id,
   mode,
+  row: editing,
+  sheet = false,
   start,
   title,
 }: {
@@ -131,10 +144,14 @@ function FormView({
   resources: ResourceConfig[];
   id?: string;
   mode: "create" | "edit";
+  /** The row being edited (edit mode). */
+  row?: Row;
+  sheet?: boolean;
   start: FormValues;
   title: string;
 }) {
   const p = resource.path;
+  const { pathname, search } = useLocation();
   const [values, setValues] = useState<FormValues>(start);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -144,7 +161,8 @@ function FormView({
   const [busy, setBusy] = useState(false);
   const options = useRefOptions(resource, resources);
   const store = resource.store.getState();
-  const back = id === undefined ? homeUrl(resource) : routeUrl({ page: "detail", path: p, id });
+  // Back from an edit is the row: its page, or its sheet (the edit form leaves `mode` and keeps `open`).
+  const back = id === undefined ? homeUrl(resource) : sheet ? withParams(pathname, search, { mode: null }) : routeUrl({ page: "detail", path: p, id });
 
   const change = (name: string, value: string | boolean) => {
     const next = { ...values, [name]: value };
@@ -168,7 +186,8 @@ function FormView({
     try {
       const row = mode === "create" ? await create.mutateAsync(body) : await edit.mutateAsync(body);
       if (mode === "create") store.clearFormDraft();
-      navigate(resource.get ? routeUrl({ page: "detail", path: p, id: row.id }) : homeUrl(resource));
+      toast(mode === "create" ? toastCopy.created(resource, row) : toastCopy.saved(resource, row));
+      navigate(sheet ? back : resource.get ? routeUrl({ page: "detail", path: p, id: row.id }) : homeUrl(resource));
     } catch (e) {
       setFormError(errorText(e));
       // A refusal that names a field also shows beside it, so the person sees where to look.
@@ -177,9 +196,12 @@ function FormView({
     }
   };
 
-  return (
-    <>
-      <PageHeader title={title} />
+  const crumbs = [
+    ...(resource.list ? [{ label: resource.title, href: homeUrl(resource) }] : [{ label: resource.title }]),
+    ...(mode === "edit" && id !== undefined && editing !== undefined ? [{ label: displayOf(resource, editing), ...(resource.get ? { href: routeUrl({ page: "detail" as const, path: p, id }) } : {}) }] : []),
+    { label: mode === "create" ? title : "Edit" },
+  ];
+  const form = (
       <Form
         actions={
           <>
@@ -210,6 +232,18 @@ function FormView({
           />
         ))}
       </Form>
+  );
+  if (sheet)
+    return (
+      <Sheet data-testid={`${p}-sheet`} onOpenChange={() => cancel()} open title={editing ? displayOf(resource, editing) : title}>
+        {form}
+      </Sheet>
+    );
+  return (
+    <>
+      <Breadcrumbs items={crumbs} LinkComponent={Link} />
+      <PageHeader title={title} />
+      {form}
     </>
   );
 }

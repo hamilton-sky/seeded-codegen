@@ -270,3 +270,11 @@ dialog {
 .ui-file-link {
   color: var(--ui-accent, inherit);
 }
+
+/* A section heading on a page of the runtime's own (the dashboard's "At a glance", "Totals", "Latest orders"). */
+.ui-section-title {
+  margin: 0.5rem 0 0;
+  font-size: 1.125rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}

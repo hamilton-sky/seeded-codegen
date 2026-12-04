@@ -15,7 +15,7 @@ import { kebab } from "../shared/naming";
 import { RESERVED_PAGE_FILES, renderResourcePage, renderRoutes, titleOf } from "./render-pages";
 import { renderStepperSite } from "./render-stepper";
 import { uiPages } from "./samples";
-import { kitFiles, themeTs, themeCss, uiOptions, viteConfig, type UiOptions } from "./kits";
+import { kitFiles, resolveUi, themeTs, themeCss, uiOptions, viteConfig, type ResolvedUi, type UiOptions } from "./kits";
 import { uiPackages } from "./packages";
 import { themeById } from "./themes";
 
@@ -143,23 +143,29 @@ import { RESOURCES } from "./routes.tsx";${auth ? `\nimport { USER_KEYS } from "
 import { createQueryClient } from "./runtime/cache.ts";
 import { homeUrl } from "./runtime/config.ts";
 import { Link, useLocation } from "./runtime/navigation.tsx";
-import { Pages, useCurrentPath } from "./runtime/pages.tsx";
+import { HOME_PATH, Pages, useCurrentPath } from "./runtime/pages.tsx";
+import { ToastHost } from "./runtime/toast.tsx";
 import { ${auth ? "Button, InlineForm, " : ""}ModeControl, PageTransition, ${auth ? "SelectField, " : ""}Shell, ${auth ? "TextField, " : ""}UiProvider } from "./ui/index.tsx";
-import { LAYOUT } from "./ui/theme.ts";
+import { HOME, LAYOUT } from "./ui/theme.ts";
 ${auth ? signInTsx(roles) : ""}
 function App() {
-  const current = useCurrentPath(RESOURCES);
+  const current = useCurrentPath(RESOURCES, HOME);
   const { pathname } = useLocation();
   return (
     <Shell
       brand=${q(name)}
       layout={LAYOUT}
       LinkComponent={Link}
-      nav={{ items: RESOURCES.filter((r) => r.list).map((r) => ({ current: r.path === current, href: homeUrl(r), label: r.title, testId: \`nav-\${r.path}\` })) }}
+      nav={{
+        items: [
+          ...(HOME === "dashboard" ? [{ current: current === HOME_PATH, href: "/ui/", label: "Overview", testId: "nav-home" }] : []),
+          ...RESOURCES.filter((r) => r.list).map((r) => ({ current: r.path === current, href: homeUrl(r), label: r.title, testId: \`nav-\${r.path}\` })),
+        ],
+      }}
       toolbar={${auth ? "<>\n          <SignIn />\n          <ModeControl />\n        </>" : "<ModeControl />"}}
     >
       <PageTransition transitionKey={pathname}>
-        <Pages resources={RESOURCES} />
+        <Pages home={HOME} resources={RESOURCES} />
       </PageTransition>
     </Shell>
   );
@@ -175,6 +181,7 @@ createRoot(root).render(
     <QueryClientProvider client={queryClient}>
       <UiProvider>
         <App />
+        <ToastHost />
       </UiProvider>
     </QueryClientProvider>
   </StrictMode>,
@@ -369,6 +376,67 @@ export const UI_COMPONENTS: Case[] = [
       createElement(ui.ConfirmDialog, { open: true, onOpenChange: noop, onConfirm: noop, confirmDisabled: false, confirmLabel: "Delete", confirmTestId: "teams-confirm-delete", description: "This cannot be undone.", title: "Delete this team?" }),
     expect: ['role="alertdialog"', text("Delete this team?"), "This cannot be undone.", text("Cancel"), tag("button", 'data-testid="teams-confirm-delete"'), text("Delete")],
   },
+  {
+    name: "Breadcrumbs",
+    element: () => createElement(ui.Breadcrumbs, { items: [{ label: "Teams", href: "/ui/teams" }, { label: "Rovers" }] }),
+    expect: [tag("nav", 'aria-label="Breadcrumb"'), "<ol", tag("a", 'href="/ui/teams"'), text("Teams"), tag("span", 'aria-current="page"'), text("Rovers")],
+  },
+  {
+    name: "Sheet",
+    element: () =>
+      createElement(ui.Sheet, {
+        open: true,
+        onOpenChange: noop,
+        title: "Rovers",
+        footer: createElement(ui.Button, { ...tid("teams-edit"), variant: "secondary", children: "Edit" }),
+        children: createElement("p", null, "the row"),
+        ...tid("teams-sheet"),
+      }),
+    expect: [/<(dialog|div)\\b[^>]*role="dialog"/, 'data-testid="teams-sheet"', /<h2\\b[^>]*>(<[^>]+>)*Rovers/, "<p>the row</p>", tag("button", 'data-testid="sheet-close"'), tag("button", 'data-testid="teams-edit"')],
+  },
+  {
+    name: "Tabs",
+    element: () =>
+      createElement(ui.Tabs, {
+        ...tid("teams-tabs"),
+        label: "Rovers sections",
+        value: "details",
+        onChange: noop,
+        tabs: [
+          { id: "details", label: "Details", testId: "teams-tab-details", panel: createElement("p", null, "the values") },
+          { id: "players", label: "Players", count: 3, testId: "teams-tab-players", panel: createElement("p", null, "the players") },
+        ],
+      }),
+    expect: [tag("div", 'role="tablist"', 'aria-label="Rovers sections"'), tag("button", 'role="tab"', 'data-testid="teams-tab-details"', 'aria-selected="true"'), tag("button", 'role="tab"', 'data-testid="teams-tab-players"', 'aria-selected="false"'), text("Players"), tag("div", 'role="tabpanel"', "hidden"), "<p>the values</p>"],
+  },
+  {
+    name: "Board + BoardCard",
+    element: () =>
+      createElement(ui.Board, {
+        ...tid("teams-board"),
+        label: "Teams by status",
+        columns: [
+          { id: "open", label: "open", tone: "info", count: 1, testId: "teams-column-open", children: createElement(ui.BoardCard, { ...tid("teams-card-t1"), title: "Rovers", href: "/ui/teams/t1", meta: "Coach: Ann", actions: createElement(ui.Button, { ...tid("teams-move-t1-close"), children: "Move to closed" }) }) },
+          { id: "closed", label: "closed", tone: "success", count: 0, testId: "teams-column-closed", empty: "No teams here", children: null },
+        ],
+      }),
+    expect: ['data-testid="teams-board"', /<section\\b[^>]*data-testid="teams-column-open"/, /<h2\\b[^>]*>(<[^>]+>)*open/, tag("article", 'data-testid="teams-card-t1"'), '<a href="/ui/teams/t1"', text("Rovers"), tag("button", 'data-testid="teams-move-t1-close"'), text("Move to closed"), text("No teams here")],
+  },
+  {
+    name: "StatGrid + StatCard",
+    element: () =>
+      createElement(ui.StatGrid, {
+        ...tid("home-counts"),
+        label: "Row counts",
+        children: createElement(ui.StatCard, { ...tid("home-count-teams"), label: "Teams", href: "/ui/teams", value: createElement("span", tid("home-count-teams-value"), 4), children: createElement(ui.Badge, { tone: "info", children: "open 4" }) }),
+      }),
+    expect: ['data-testid="home-counts"', 'data-testid="home-count-teams"', tag("a", 'href="/ui/teams"'), text("Teams"), '<span data-testid="home-count-teams-value">4</span>', text("open 4")],
+  },
+  {
+    name: "Toaster",
+    element: () => createElement(ui.Toaster, { onDismiss: noop, toasts: [{ id: "t1", tone: "success", message: "Team “Rovers” created." }] }),
+    expect: [tag("div", 'role="status"'), 'aria-live="polite"', 'data-testid="toast"', "Team “Rovers” created.", tag("button", 'data-testid="toast-dismiss"')],
+  },
 ];
 
 for (const c of UI_COMPONENTS) {
@@ -383,7 +451,7 @@ for (const c of UI_COMPONENTS) {
 
 test(${q(`${options.kit}: the kit is "${options.kit}" and exports every contract component`)}, () => {
   assert.equal(ui.kit.name, ${q(options.kit)});
-  for (const k of ["UiProvider", "Shell", "ModeControl", "PageTransition", "PageHeader", "Button", "Table", "Badge", "Skeleton", "EmptyState", "Alert", "FilterBar", "Pagination", "Form", "InlineForm", "TextField", "TextArea", "Checkbox", "SelectField", "DescriptionList", "ConfirmDialog"])
+  for (const k of ["UiProvider", "Shell", "ModeControl", "PageTransition", "PageHeader", "Button", "Table", "Badge", "Skeleton", "EmptyState", "Alert", "FilterBar", "Pagination", "Form", "InlineForm", "TextField", "TextArea", "Checkbox", "SelectField", "DescriptionList", "ConfirmDialog", "Breadcrumbs", "Sheet", "Tabs", "Board", "BoardCard", "StatGrid", "StatCard", "Toaster"])
     assert.equal(typeof ui[k], "function", k);
 });
 
@@ -408,6 +476,27 @@ test(${q(`${options.kit}: the Shell has exactly one Main landmark, links that ke
   assert.ok(!/<a\\b[^>]*style="[^"]*display:\\s*none/.test(html), "no link is hidden inline");
 });
 
+test(${q(`${options.kit}: the top bar layout has one Main landmark across the top, no collapse toggle, and the same menu button and links`)}, () => {
+  const html = renderToStaticMarkup(
+    createElement(ui.UiProvider, {
+      children: createElement(ui.Shell, {
+        brand: ${q(name)},
+        layout: "topbar",
+        nav: { items: RESOURCES.map((r, i) => ({ current: i === 0, href: r.href, label: r.label, testId: \`nav-\${r.path}\` })) },
+        toolbar: createElement(ui.ModeControl),
+        children: createElement("p", null, "page"),
+      }),
+    }),
+  );
+  assert.equal(html.match(/<nav\\b[^>]*aria-label="Main"/g)?.length, 1, html);
+  assert.equal(html.match(/<nav\\b/g)?.length, 1, "no other <nav> in the shell");
+  assert.equal(html.match(/<a\\b[^>]*aria-current="page"/g)?.length, 1, "one current link");
+  assert.ok(!html.includes("nav-collapse-toggle"), "a top bar has no side panel to fold");
+  assert.equal(html.match(/data-testid="nav-menu-button"/g)?.length, 1, "one menu button, for the phone");
+  assert.match(html, /<main\\b/);
+  for (const r of RESOURCES) assert.match(html, new RegExp(\`<a\\\\b[^>]*data-testid="nav-\${r.path}"[^>]*>(?:(?!</a>).)*\${r.label}\`), r.path);
+});
+
 test("the built index.html applies the stored light/dark choice inline, before paint", () => {
   const html = readFileSync(new URL("../dist/web/index.html", import.meta.url), "utf8");
   const at = html.indexOf("panel-frame-theme");
@@ -424,6 +513,7 @@ test("the built index.html applies the stored light/dark choice inline, before p
  */
 export function renderUi(model: ApiModel, name: string, checks: Check[] = [], ui?: Partial<UiOptions>): Map<string, string> {
   const options = uiOptions(ui);
+  const resolved = resolveUi(options, model);
   const files = new Map<string, string>();
   files.set("tsconfig.web.json", json(TSCONFIG_WEB));
   files.set("vite.config.ts", viteConfig(options, HEADER));
@@ -431,12 +521,12 @@ export function renderUi(model: ApiModel, name: string, checks: Check[] = [], ui
   files.set("src/web/main.tsx", mainTsx(name, model.auth?.roles));
   files.set("src/web/routes.tsx", renderRoutes(model));
   for (const r of model.resources) files.set(`src/web/${kebab(r.name)}.tsx`, renderResourcePage(r, model));
-  files.set("ui-pages.json", json(uiPages(model)));
+  files.set("ui-pages.json", json(uiPages(model, resolved.home)));
   files.set("test/ui-components.test.ts", componentTest(model, name, options));
   for (const [path, text] of kitFiles(options.kit)) files.set(path, text);
-  files.set("src/web/ui/theme.ts", themeTs(options));
+  files.set("src/web/ui/theme.ts", themeTs(options, resolved));
   files.set("src/web/ui/theme.css", themeCss(themeById(options.theme)!));
-  for (const [path, text] of renderStepperSite(model, name, checks)) files.set(path, text);
+  for (const [path, text] of renderStepperSite(model, name, checks, resolved)) files.set(path, text);
   for (const [from, to] of RUNTIME_FOLDERS) {
     for (const f of readdirSync(join(RUNTIME_DIR, from)).filter((n) => n.endsWith(".ts") || n.endsWith(".tsx") || n.endsWith(".css")).sort()) {
       if (HOSTED_RUNTIME_FILES.includes(`${from}/${f}`)) continue;

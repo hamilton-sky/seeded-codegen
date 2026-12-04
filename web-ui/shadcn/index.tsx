@@ -12,6 +12,7 @@ import "./text.css";
 import type { ColorMode, TableProps, UiKit } from "./contract.ts";
 import { useColorMode } from "./mode.ts";
 import { enterMotion, motion, MotionLevelProvider, MotionPage, useMotionLevel } from "./motion.tsx";
+import { Board, BoardCard, Breadcrumbs, Sheet, StatCard, StatGrid, Tabs, Toaster } from "./layout-parts.tsx";
 import { NavShell } from "./nav-shell.tsx";
 import { MOTION, THEME } from "./theme.ts";
 import { createContext, useContext } from "react";
@@ -367,11 +368,22 @@ export const kit = {
   SelectField,
   DescriptionList,
   ConfirmDialog,
+  Breadcrumbs,
+  Sheet,
+  Tabs,
+  Board,
+  BoardCard,
+  StatGrid,
+  StatCard,
+  Toaster,
 } satisfies UiKit;
 
 export {
   Alert,
   Badge,
+  Board,
+  BoardCard,
+  Breadcrumbs,
   Button,
   Checkbox,
   ConfirmDialog,
@@ -385,10 +397,15 @@ export {
   PageTransition,
   Pagination,
   SelectField,
+  Sheet,
   Shell,
   Skeleton,
+  StatCard,
+  StatGrid,
   Table,
+  Tabs,
   TextArea,
   TextField,
+  Toaster,
   UiProvider,
 };

@@ -10,6 +10,7 @@ import { kebab, label } from "../shared/naming";
 import { fieldLabel as messageLabel, lower } from "../model/messages";
 import { acceptOf, isFileField } from "../model/files";
 import { scaleOf } from "../model/formats";
+import { BOARD_MAX_STATES, BOARD_MIN_STATES } from "../http/ui-options";
 import { tonesFor } from "./tones";
 
 export { LONG_TEXT_NAMES };
@@ -26,6 +27,18 @@ export const configName = (r: ModelResource): string => `${r.name[0]!.toLowerCas
 
 /** The const a resource's UI store is exported as: `BlogPost` -> `blogPostStore`. */
 export const storeName = (r: ModelResource): string => `${r.name[0]!.toLowerCase()}${r.name.slice(1)}Store`;
+
+/** Whether the resource's list can be a status board: a state machine and a list, with 3 to 7 states unless the spec asks for a board. */
+export function boardable(r: ModelResource): boolean {
+  if (!r.sm || !r.operations.includes("list")) return false;
+  return r.ui?.view === "board" || (r.sm.states.length >= BOARD_MIN_STATES && r.sm.states.length <= BOARD_MAX_STATES);
+}
+
+/** The paths of the nested lists a resource's detail page shows as tabs (none unless the spec's ui.childTabs asks for them). */
+export const tabsOf = (r: ModelResource, model: ApiModel): string[] =>
+  r.ui?.childTabs === true && r.operations.includes("get")
+    ? r.children.filter(({ ref }) => ref.nestedList).map(({ child }) => model.resources.find((c) => c.name === child)!.path)
+    : [];
 
 /** The method of the edit page: PATCH when the spec has update, else PUT when it has replace, else none. */
 export function editMethod(r: ModelResource): "PUT" | "PATCH" | null {
@@ -94,7 +107,7 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
   const actions = [
     ...(r.actions ?? []).map((a) => `{ name: ${q(a.name)}, label: ${q(a.label ?? label(a.name))} }`),
     ...(r.sm?.transitions ?? []).map(
-      (t) => `{ name: ${q(t.name)}, label: ${q(t.label ?? label(t.name))}, field: ${q(r.sm!.field)}, from: [${t.from.map(q).join(", ")}] }`,
+      (t) => `{ name: ${q(t.name)}, label: ${q(t.label ?? label(t.name))}, field: ${q(r.sm!.field)}, from: [${t.from.map(q).join(", ")}], to: ${q(t.to)} }`,
     ),
   ];
   // Aggregates are read-only numbers the server adds to every row.
@@ -140,6 +153,12 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     ...(actions.length ? [`  actions: ${list(actions)},`] : []),
     `  nested: ${list(nested)},`,
     ...(impact.length ? [`  consequences: ${list(impact)},`] : []),
+    `  view: ${q(r.ui?.view ?? "table")},`,
+    `  detail: ${q(r.ui?.detail ?? "page")},`,
+    `  childTabs: ${r.ui?.childTabs === true},`,
+    ...(r.sm ? [`  stateField: ${q(r.sm.field)},`] : []),
+    ...(r.aggs.length ? [`  aggregates: ${list(r.aggs.map((a) => `{ name: ${q(a.name)}, label: ${q(label(a.name))}, op: ${q(a.op)} }`))},`] : []),
+    `  newestLast: ${r.sort === undefined},`,
     `  createSchema,`,
     `  editSchema: ${editSchema ? "editSchema" : "null"},`,
     `  api,`,

@@ -6,18 +6,19 @@
 import { useState, type FormEvent } from "react";
 import { Button, ConfirmDialog, EmptyState, FilterBar, PageHeader, Pagination, SelectField, TextField } from "../ui/index.tsx";
 import { errorText } from "./api.ts";
-import { deleteManyCopy, type ResourceConfig } from "./config.ts";
+import { boardable, deleteManyCopy, type ResourceConfig } from "./config.ts";
 import { useCsv } from "./csv-actions.tsx";
 import { DataTable } from "./data-table.tsx";
 import { navigate, useLocation } from "./navigation.tsx";
 import { usePageState, useList, useRemove } from "./queries.tsx";
-import { pageParam, routeUrl } from "./router.ts";
+import { pageParam, routeUrl, withParams } from "./router.ts";
 import { ErrorAlert, Loading } from "./states.tsx";
 import { selectedAmong } from "./store.ts";
+import { toast, toastCopy } from "./toast-store.ts";
 
 export function ListPage({ resource, resources }: { resource: ResourceConfig; resources: ResourceConfig[] }) {
   const p = resource.path;
-  const { search } = useLocation();
+  const { pathname, search } = useLocation();
   const page = resource.paginate ? pageParam(search) : 1;
   const filters = usePageState(resource, (s) => s.filters);
   const draft = usePageState(resource, (s) => s.filterDraft);
@@ -39,6 +40,12 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
       New
     </Button>
   );
+  // A resource with a state machine can also be seen as a board.
+  const boardButton = boardable(resource) ? (
+    <Button data-testid={`${p}-view-board`} onClick={() => navigate(withParams(pathname, search, { view: "board", open: null, mode: null }))} variant="secondary">
+      Board
+    </Button>
+  ) : null;
   const deleteSelected =
     resource.delete && selected.length > 0 ? (
       <Button data-testid={`${p}-delete-selected`} disabled={busy} onClick={() => setConfirming(true)} variant="danger">
@@ -58,6 +65,7 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
     setError(null);
     try {
       await remove.mutateAsync(selected);
+      toast(toastCopy.deletedMany(resource, selected.length));
       store.setSelected([]);
     } catch (e) {
       setError(errorText(e));
@@ -112,6 +120,7 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
             <>
               {csv.buttons}
               {empty ? null : deleteSelected}
+              {boardButton}
               {empty ? null : newButton}
             </>
           )
@@ -135,6 +144,7 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
           resource={resource}
           resources={resources}
           rows={rows}
+          sheetLinks
           selection={resource.delete ? { selected, toggle: store.toggleSelected, set: store.setSelected } : undefined}
         />
       ) : null}

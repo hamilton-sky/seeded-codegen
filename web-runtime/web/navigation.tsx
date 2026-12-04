@@ -15,11 +15,15 @@ function subscribe(listener: () => void): () => void {
 
 const snapshot = (): string => `${window.location.pathname}${window.location.search}`;
 
-/** Opens `url` (a path under the UI) without reloading the page. */
-export function navigate(url: string): void {
-  window.history.pushState(null, "", url);
+/**
+ * Opens `url` (a path under the UI) without reloading the page. `replace` swaps the current history entry instead of
+ * adding one, and keeps the scroll position: for a change inside the page (a tab), not a new page.
+ */
+export function navigate(url: string, { replace = false }: { replace?: boolean } = {}): void {
+  if (replace) window.history.replaceState(null, "", url);
+  else window.history.pushState(null, "", url);
   for (const listener of listeners) listener();
-  window.scrollTo(0, 0);
+  if (!replace) window.scrollTo(0, 0);
 }
 
 /** The current pathname and query string; components using it re-render on every navigation. */

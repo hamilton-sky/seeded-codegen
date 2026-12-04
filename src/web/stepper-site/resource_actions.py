@@ -27,6 +27,9 @@ logger = logging.getLogger(__name__)
 #: Each resource's URL path and its POM module under poms/__app__/pages/.
 RESOURCE_MODULES: dict[str, str] = __RESOURCE_MODULES__
 
+#: What /ui/ shows in this app: "dashboard" (counts, states, totals, latest rows) or "list" (the first list).
+HOME = __HOME__
+
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -407,13 +410,15 @@ class __App__ResourcePages(PageModule):
         """
         Open the detail page of one row of a resource.
 
-        extra: resource, id. Passes when the page shows that row.
+        extra: resource, id, sheet? (open it in the side sheet over the list, `?open=<id>`, instead of its page).
+        Passes when the page shows that row.
         """
 
         action_name = "__app___open_detail"
         params = (
             Param("resource", "text", required=True, doc="The resource's URL path"),
             Param("id", "text", required=True, doc="The row's id, or {{name}} of a stored one"),
+            Param("sheet", "bool", default=False, doc="Open the row in the side sheet over the list; only for a resource whose ui.detail is sheet"),
         )
 
         async def _execute(self, page, step, resolver, context, behaviour=None):
@@ -432,10 +437,15 @@ class __App__ResourcePages(PageModule):
 
                 settings = load_settings()
                 driver = self._driver(page)
+                sheet = step.extra.get("sheet", False)
+                if not isinstance(sheet, bool):
+                    return _failed(step, f"{action}: extra.sheet must be true or false, got {sheet!r}")
+                if sheet and not resource.sheet:
+                    return _failed(step, f"{action}: {resource.path} does not open rows in a sheet (set ui.detail to \"sheet\" on it)")
                 pom = self._build_pom(resource.detail_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
-                if not await pom.open_row(row_id):
+                if not await (pom.open_sheet(row_id) if sheet else pom.open_row(row_id)):
                     alert = await pom.alert_text()
-                    return _failed(step, f"{action}: open_row() did not show {resource.singular.lower()} {row_id}"
+                    return _failed(step, f"{action}: {'open_sheet' if sheet else 'open_row'}() did not show {resource.singular.lower()} {row_id}"
                                          + (f"; the page shows: {alert}" if alert else ""))
                 if not await pom.wait_for_values({"Id": row_id}):
                     return _failed(step, f"{action}: the page shows {await pom.values()}, not row {row_id}")
@@ -770,10 +780,277 @@ class __App__ResourcePages(PageModule):
             except Exception as e:
                 return _failed(step, f"{action}: {e}")
 
+    class OpenHomeAction(GlueAction):
+        """
+        Open /ui/ as the dashboard and check what it counts.
+
+        extra: counts? ({resource path: rows}), states? ({resource path: {state: rows}}),
+        totals? ({"<resource path>.<aggregate>": number}), latest? ({resource path: [titles that must be in
+        its Latest table]}). Passes when the dashboard shows every given number; fails when this app's home is the
+        first list (ui.home) or a number differs.
+        """
+
+        action_name = "__app___open_home"
+        read_only = False
+        params = (
+            Param("counts", "object", doc="Resource path to the row count its card shows"),
+            Param("states", "object", doc="Resource path to {state: count} of the state badges on its card"),
+            Param("totals", "object", doc="`<resource path>.<aggregate name>` to the total its card shows"),
+            Param("latest", "object", doc="Resource path to the row titles its Latest table must list"),
+        )
+
+        async def _execute(self, page, step, resolver, context, behaviour=None):
+            action = self.action_name
+            try:
+                from poms.__app__.config import load_settings
+                from poms.__app__.pages.base_page import HomePage
+
+                if HOME != "dashboard":
+                    return _failed(step, f"{action}: this app's home is the first list (ui.home is {HOME!r}), not a dashboard; "
+                                         f"set ui.home to \"dashboard\"")
+                counts = step.extra.get("counts") or {}
+                states = step.extra.get("states") or {}
+                totals = step.extra.get("totals") or {}
+                latest = step.extra.get("latest") or {}
+                for name, value in (("counts", counts), ("states", states), ("totals", totals), ("latest", latest)):
+                    if not isinstance(value, dict):
+                        return _failed(step, f"{action}: extra.{name} must be a mapping")
+                for path in (*counts, *states, *latest):
+                    if path not in RESOURCE_MODULES:
+                        return _failed(step, f"{action}: unknown resource {path!r}; known resources: {', '.join(RESOURCE_MODULES)}")
+
+                settings = load_settings()
+                driver = self._driver(page)
+                pom = self._build_pom(HomePage, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
+                if not await pom.open():
+                    alert = await pom.alert_text()
+                    return _failed(step, f"{action}: open() did not show the dashboard" + (f"; the page shows: {alert}" if alert else ""))
+                wrong = []
+                for path, want in counts.items():
+                    got = await pom.count(path)
+                    if got != want:
+                        wrong.append(f"{path} count: expected {want!r}, the card shows {got!r}")
+                for path, per_state in states.items():
+                    if not isinstance(per_state, dict):
+                        return _failed(step, f"{action}: extra.states[{path!r}] must be a mapping of state to count")
+                    for state, want in per_state.items():
+                        got = await pom.state_count(path, str(state))
+                        if got != want:
+                            wrong.append(f"{path} {state}: expected {want!r}, the badge shows {got!r}")
+                for key, want in totals.items():
+                    path, _, name = str(key).partition(".")
+                    got = await pom.total(path, name)
+                    if got is None or abs(got - float(want)) > 0.01:
+                        wrong.append(f"{key} total: expected {want!r}, the card shows {got!r}")
+                for path, titles in latest.items():
+                    shown = await pom.latest_titles(path)
+                    missing = [t for t in (titles if isinstance(titles, list) else [titles]) if shown is None or t not in shown]
+                    if missing:
+                        wrong.append(f"{path} latest: {missing} not among {shown!r}")
+                if wrong:
+                    return _failed(step, f"{action}: the dashboard differs: " + "; ".join(wrong))
+                return StepResult(step=step, status="passed")
+            except Exception as e:
+                return _failed(step, f"{action}: {e}")
+
+    class OpenBoardAction(GlueAction):
+        """
+        Open a resource's list as a status board, with a column per state.
+
+        extra: resource, columns? ({state: [row titles that must be in that column]}), counts? ({state: cards}).
+        Passes when the board is shown with those cards.
+        """
+
+        action_name = "__app___open_board"
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("columns", "object", doc="State to the card titles that column must hold"),
+            Param("counts", "object", doc="State to the number of cards in that column"),
+        )
+
+        async def _execute(self, page, step, resolver, context, behaviour=None):
+            action = self.action_name
+            try:
+                from poms.__app__.config import load_settings
+
+                resource, error = _resource(action, step)
+                if error:
+                    return _failed(step, error)
+                if resource.board_page is None:
+                    return _failed(step, f"{action}: {resource.path} has no status board: it needs a stateMachine and a list "
+                                         f"(3 to 7 states, or ui.view \"board\")")
+                expected = step.extra.get("columns") or {}
+                counts = step.extra.get("counts") or {}
+                if not isinstance(expected, dict) or not isinstance(counts, dict):
+                    return _failed(step, f"{action}: extra.columns and extra.counts must be mappings of state to titles or a number")
+                unknown = [s for s in (*expected, *counts) if s not in resource.states]
+                if unknown:
+                    return _failed(step, f"{action}: {resource.path} has no state {', '.join(map(repr, unknown))}; its states: {', '.join(resource.states)}")
+
+                settings = load_settings()
+                driver = self._driver(page)
+                pom = self._build_pom(resource.board_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
+                if not await pom.open():
+                    alert = await pom.alert_text()
+                    return _failed(step, f"{action}: open() did not show the {resource.path} board" + (f"; the page shows: {alert}" if alert else ""))
+                shown = await pom.columns() or {}
+                if list(shown) != list(resource.states):
+                    return _failed(step, f"{action}: the board's columns are {list(shown)}, expected {list(resource.states)}")
+                wrong = []
+                for state, titles in expected.items():
+                    have = [c["title"] for c in shown.get(state, [])]
+                    missing = [t for t in (titles if isinstance(titles, list) else [titles]) if t not in have]
+                    if missing:
+                        wrong.append(f"{state}: {missing} missing from {have}")
+                for state, want in counts.items():
+                    if len(shown.get(state, [])) != want:
+                        wrong.append(f"{state}: {len(shown.get(state, []))} cards, expected {want}")
+                if wrong:
+                    return _failed(step, f"{action}: the {resource.path} board differs: " + "; ".join(wrong))
+                return StepResult(step=step, status="passed")
+            except Exception as e:
+                return _failed(step, f"{action}: {e}")
+
+    class MoveCardAction(GlueAction):
+        """
+        Move one card of a status board to another column with its "Move to <state>" button.
+
+        extra: resource, id, to (the state), transition? (needed when several transitions lead there),
+        expect_error? (true or text). Works on the board when it is shown, else opens it. Passes when the card
+        is in the new column; with expect_error, when the board shows that error and the card stayed.
+        """
+
+        action_name = "__app___move_card"
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("id", "text", required=True, doc="The row's id, or {{name}} of a stored one"),
+            Param("to", "text", required=True, doc="The state to move the card to"),
+            Param("transition", "text", doc="The transition's name, when several lead to that state"),
+            Param("expect_error", "json", doc="true for any error, or text the error must contain"),
+        )
+
+        async def _execute(self, page, step, resolver, context, behaviour=None):
+            action = self.action_name
+            try:
+                from poms.__app__.config import load_settings
+
+                resource, error = _resource(action, step)
+                if error:
+                    return _failed(step, error)
+                if resource.board_page is None:
+                    return _failed(step, f"{action}: {resource.path} has no status board")
+                row_id, error = _row_id(action, step)
+                if error:
+                    return _failed(step, error)
+                to = step.extra.get("to")
+                if to not in resource.states:
+                    return _failed(step, f"{action}: extra.to must be one of {', '.join(resource.states)}, got {to!r}")
+                expected_error = _expect_error(step)
+
+                settings = load_settings()
+                driver = self._driver(page)
+                pom = self._build_pom(resource.board_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
+                if not await pom.is_shown() and not await pom.open():
+                    alert = await pom.alert_text()
+                    return _failed(step, f"{action}: open() did not show the {resource.path} board" + (f"; the page shows: {alert}" if alert else ""))
+                before = await pom.card_state(row_id)
+                if before is None:
+                    return _failed(step, f"{action}: the {resource.path} board has no card for {row_id}")
+                named = step.extra.get("transition")
+                candidates = [a for a in resource.actions if a.to_state == to and before in a.from_states
+                              and (named is None or a.name == named)]
+                if not candidates:
+                    leaving = [f"{a.label} -> {a.to_state}" for a in resource.actions if a.to_state and before in a.from_states]
+                    return _failed(step, f"{action}: no transition moves a card from {before!r} to {to!r}"
+                                         f"{f' named {named!r}' if named else ''}; from {before!r} a card can: "
+                                         f"{', '.join(leaving) or 'not move'}")
+                if len(candidates) > 1:
+                    return _failed(step, f"{action}: several transitions move a card to {to!r} "
+                                         f"({', '.join(a.name for a in candidates)}); set extra.transition")
+                if not await pom.click_move(row_id, candidates[0]):
+                    return _failed(step, f"{action}: click_move() did not act — the card's {candidates[0].label} button is missing, "
+                                         f"disabled or could not be clicked")
+                if expected_error is not None:
+                    alert = await pom.wait_for_alert()
+                    if alert and _error_matches(expected_error, alert):
+                        if await pom.card_state(row_id) != before:
+                            return _failed(step, f"{action}: the error is shown but the card left {before!r}")
+                        return StepResult(step=step, status="passed", output={"error": alert})
+                    return _failed(step, f"{action}: expected an error containing {expected_error!r}; the board shows {alert or 'no error'}")
+                if not await pom.wait_for_card_in(row_id, to):
+                    alert = await pom.alert_text()
+                    return _failed(step, f"{action}: the card did not reach {to!r}; it is in {await pom.card_state(row_id)!r}"
+                                         + (f"; the page shows: {alert}" if alert else ""))
+                return StepResult(step=step, status="passed", output={"from": before, "to": to})
+            except Exception as e:
+                return _failed(step, f"{action}: {e}")
+
+    class OpenTabAction(GlueAction):
+        """
+        Open a tab of a row's page: its nested lists are tabs when the resource's ui.childTabs is true.
+
+        extra: resource, tab (a nested list's resource path, or "details"), id? (open the row's page first),
+        count? (the number the tab shows). Passes when the tab is selected and its panel shown.
+        """
+
+        action_name = "__app___open_tab"
+        params = (
+            Param("resource", "text", required=True, doc="The resource's URL path"),
+            Param("tab", "text", required=True, doc="The nested list's resource path, or details"),
+            Param("id", "text", doc="The row's id, or {{name}} of a stored one: opens its page first"),
+            Param("count", "int", doc="The number the tab must show beside its label"),
+        )
+
+        async def _execute(self, page, step, resolver, context, behaviour=None):
+            action = self.action_name
+            try:
+                from poms.__app__.config import load_settings
+
+                resource, error = _resource(action, step)
+                if error:
+                    return _failed(step, error)
+                if resource.detail_page is None or not resource.tabs:
+                    return _failed(step, f"{action}: {resource.path} has no tabs (ui.childTabs needs a nestedList child)")
+                tab = step.extra.get("tab")
+                known = ("details", *resource.tabs)
+                if tab not in known:
+                    return _failed(step, f"{action}: {resource.path} has no tab {tab!r}; its tabs: {', '.join(known)}")
+                count = step.extra.get("count")
+                if count is not None and (isinstance(count, bool) or not isinstance(count, int)):
+                    return _failed(step, f"{action}: extra.count must be a whole number, got {count!r}")
+
+                settings = load_settings()
+                driver = self._driver(page)
+                pom = self._build_pom(resource.detail_page, driver, settings.base_url, page=page, resolver=resolver, behaviour=behaviour)
+                if step.extra.get("id") is not None:
+                    row_id, error = _row_id(action, step)
+                    if error:
+                        return _failed(step, error)
+                    if not await pom.open_row(row_id):
+                        alert = await pom.alert_text()
+                        return _failed(step, f"{action}: open_row() did not show {resource.singular.lower()} {row_id}"
+                                             + (f"; the page shows: {alert}" if alert else ""))
+                shown = await pom.tab_ids()
+                if tab not in shown:
+                    return _failed(step, f"{action}: the page shows the tabs {shown}, not {tab!r}")
+                if not await pom.open_tab(tab):
+                    return _failed(step, f"{action}: open_tab() did not select the {tab} tab and show its panel")
+                if count is not None:
+                    got = await pom.tab_count(tab)
+                    if got != count:
+                        return _failed(step, f"{action}: the {tab} tab shows {got!r}, expected {count}")
+                return StepResult(step=step, status="passed")
+            except Exception as e:
+                return _failed(step, f"{action}: {e}")
+
     @classmethod
     def register(cls, registry) -> None:
         cls.register_actions(
             registry,
+            cls.OpenHomeAction(),
+            cls.OpenBoardAction(),
+            cls.MoveCardAction(),
+            cls.OpenTabAction(),
             cls.OpenListAction(),
             cls.CreateAction(),
             cls.EditAction(),

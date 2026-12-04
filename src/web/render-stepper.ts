@@ -10,10 +10,11 @@ import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
 import type { Check } from "../http/spec";
 import { repoAsset } from "../shared/assets";
 import { kebab } from "../shared/naming";
-import { editMethod, fieldLabel, kind, label, titleOf } from "./render-pages";
+import { boardable, editMethod, fieldLabel, kind, label, tabsOf, titleOf } from "./render-pages";
 import type { SampleValue } from "../model/field-kinds";
 import { isFileField } from "../model/files";
 import { scaleOf } from "../model/formats";
+import type { ResolvedUi } from "../http/ui-options";
 import { sampleBody, sampleValue, samplesFor } from "./samples";
 
 type Value = SampleValue;
@@ -33,13 +34,13 @@ const hasDelete = (r: ModelResource): boolean => has(r, "get") && has(r, "delete
 const parentOf = (f: ModelField, model: ApiModel): ModelResource => model.resources.find((p) => p.name === f.isRef!.resource)!;
 /** The custom actions and transitions shown on the detail page (none without one), each with its button label. */
 /** The detail page's buttons: custom actions, then transitions (with the state field's label and their from-states). */
-const actionsOf = (r: ModelResource): { name: string; label: string; state?: { label: string; from: string[] } }[] => {
+const actionsOf = (r: ModelResource): { name: string; label: string; state?: { label: string; from: string[]; to: string } }[] => {
   if (!has(r, "get")) return [];
   const sm = r.sm;
   const stateLabel = sm ? fieldLabel(r.serverFields.find((f) => f.name === sm.field)!) : "";
   return [
     ...(r.actions ?? []).map((a) => ({ name: a.name, label: a.label ?? label(a.name) })),
-    ...(sm?.transitions ?? []).map((t) => ({ name: t.name, label: t.label ?? label(t.name), state: { label: stateLabel, from: t.from } })),
+    ...(sm?.transitions ?? []).map((t) => ({ name: t.name, label: t.label ?? label(t.name), state: { label: stateLabel, from: t.from, to: t.to } })),
   ];
 };
 
@@ -97,6 +98,7 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
       ...(has(r, "get") ? ["DetailPage"] : []),
       "Field",
       "FormPage",
+      ...(boardable(r) ? ["BoardPage"] : []),
       ...(has(r, "list") ? ["ListPage"] : []),
       "Resource",
     ].join(", ")}`,
@@ -186,9 +188,20 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
     if (actions.length) {
       out.push(`    ACTIONS = (`, ...actions.map(
         (a) =>
-          `        Action(${py(a.name)}, ${py(a.label)}, Locators.ACTION_${upper(a.name)}${a.state ? `, state_label=${py(a.state.label)}, from_states=(${a.state.from.map((f) => `${py(f)}, `).join("")})` : ""}),`,
+          `        Action(${py(a.name)}, ${py(a.label)}, Locators.ACTION_${upper(a.name)}${a.state ? `, state_label=${py(a.state.label)}, from_states=(${a.state.from.map((f) => `${py(f)}, `).join("")}), to_state=${py(a.state.to)}` : ""}),`,
       ), `    )`, ``);
     }
+  }
+  if (boardable(r)) {
+    out.push(
+      ``,
+      `class ${r.name}BoardPage(BoardPage):`,
+      `    """The ${p} list as a status board: a column per state of ${r.sm!.field}."""`,
+      ``,
+      `    PATH = ${py(p)}`,
+      `    STATES = (${r.sm!.states.map((v) => `${py(v)}, `).join("")})`,
+      ``,
+    );
   }
   out.push(
     ``,
@@ -206,6 +219,9 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
     `    paginated=${r.paginate ? "True" : "False"},`,
     `    counters=${has(r, "get") ? `${r.name}DetailPage.COUNTERS` : "()"},`,
     ...(actions.length ? [`    actions=${r.name}DetailPage.ACTIONS,`] : []),
+    ...(boardable(r) ? [`    board_page=${r.name}BoardPage,`, `    states=(${r.sm!.states.map((v) => `${py(v)}, `).join("")}),`] : []),
+    ...(tabsOf(r, model).length ? [`    tabs=(${tabsOf(r, model).map((t) => `${py(t)}, `).join("")}),`] : []),
+    ...(r.ui?.detail === "sheet" && has(r, "get") && has(r, "list") ? [`    sheet=True,`] : []),
     `)`,
   );
   return `${out.join("\n")}\n`;
@@ -273,7 +289,7 @@ const uiValues = (r: ModelResource, values: Record<string, Value>): Record<strin
  * sample values, open the list and find the row, open its page and check it, edit it when it has an edit page, use
  * each counter once, and check a parent's nested list shows the child; then delete children before parents.
  */
-export function renderSmokeWorkflow(model: ApiModel, name: string): string {
+export function renderSmokeWorkflow(model: ApiModel, name: string, resolved: ResolvedUi): string {
   const steps: Step[] = [];
   const act = (a: string, description: string, extra: Record<string, unknown>) => steps.push({ action: `${name}_${a}`, description, extra });
   /** The values each created row has now, by resource path. */
@@ -316,6 +332,10 @@ export function renderSmokeWorkflow(model: ApiModel, name: string): string {
     if (has(r, "get")) {
       act("open_detail", `Open the new ${one}'s page`, { resource: r.path, id: idRef(r) });
       act("assert_detail", `The ${one}'s page shows its values`, { resource: r.path, values: uiValues(r, shown(r, values)) });
+      if (r.ui?.detail === "sheet" && has(r, "list")) {
+        act("open_detail", `Open the new ${one} in the side sheet`, { resource: r.path, id: idRef(r), sheet: true });
+        act("assert_detail", `The sheet shows the ${one}'s values`, { resource: r.path, values: uiValues(r, shown(r, values)) });
+      }
       const change = hasEdit(r) ? editValue(r, values) : null;
       if (change) {
         const [f, v] = change;
@@ -332,13 +352,21 @@ export function renderSmokeWorkflow(model: ApiModel, name: string): string {
         values[c.field] = now + amount;
       }
     }
+    if (boardable(r)) {
+      // The new row starts in the state machine's first state; a board card is named as the UI names the row.
+      const title = r.titleFields.map((f) => values[f]).filter((v) => typeof v === "string" && v.trim() !== "").join(" \u00b7 ");
+      act("open_board", `Open the ${r.path} board`, { resource: r.path, ...(title ? { columns: { [r.sm!.initial]: [title] } } : {}) });
+    }
     for (const f of r.allFields.filter((x) => x.isRef?.nestedList)) {
       const parent = parentOf(f, model);
       if (!has(parent, "get")) continue;
       act("open_detail", `Open the ${singular(parent)}'s page`, { resource: parent.path, id: idRef(parent) });
+      if (tabsOf(parent, model).includes(r.path)) act("open_tab", `Open the ${singular(parent)}'s ${r.path} tab`, { resource: parent.path, tab: r.path });
       act("assert_row", `The ${singular(parent)}'s page lists the ${one}`, { resource: r.path, values: uiValues(r, pick(values, columns(r, f.name))) });
     }
   }
+
+  if (resolved.home === "dashboard") act("open_home", "Open the dashboard", {});
 
   // Children before parents. A parent whose restricting child cannot be deleted keeps its row.
   const deleted = new Set<string>();
@@ -373,7 +401,7 @@ def register(registry, screenshots_dir=None) -> None:
 }
 
 /** Every file of the stepper site, keyed by its path in the app (under stepper-site/). */
-export function renderStepperSite(model: ApiModel, name: string, checks: Check[] = []): Map<string, string> {
+export function renderStepperSite(model: ApiModel, name: string, checks: Check[] = [], resolved: ResolvedUi = { layout: "sidebar", home: "list" }): Map<string, string> {
   const poms = `stepper-site/poms/${name}`;
   const site = `stepper-site/stepper/sites/${name}`;
   const files = new Map<string, string>();
@@ -387,8 +415,8 @@ export function renderStepperSite(model: ApiModel, name: string, checks: Check[]
   files.set(`${site}/register.py`, registerPy(name));
   files.set(`${site}/pages/__init__.py`, doc(`${name} glue actions.`));
   const modules = `{\n${model.resources.map((r) => `    ${py(r.path)}: ${py(pomModule(r))},`).join("\n")}\n}`;
-  files.set(`${site}/pages/resource_actions.py`, template("resource_actions.py", name).replace("__RESOURCE_MODULES__", modules));
-  files.set(`${site}/workflows/${name}_smoke.json`, renderSmokeWorkflow(model, name));
+  files.set(`${site}/pages/resource_actions.py`, template("resource_actions.py", name).replace("__RESOURCE_MODULES__", modules).replace("__HOME__", py(resolved.home)));
+  files.set(`${site}/workflows/${name}_smoke.json`, renderSmokeWorkflow(model, name, resolved));
   for (const c of checks) {
     const path = `${site}/workflows/${name}_check_${c.name}.json`;
     if (files.has(path)) throw new Error(`check "${c.name}" would overwrite ${path}`);

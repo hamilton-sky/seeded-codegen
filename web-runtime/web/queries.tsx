@@ -64,6 +64,28 @@ export function useChildCounts(parent: ResourceConfig, id: string, row: Row | un
   return counts;
 }
 
+/** Every row of a resource (page by page when it paginates), from the cache the ref selects share: the board's and the dashboard's rows. */
+export function useAll(resource: ResourceConfig): Load<Row[]> {
+  return asLoad(useQuery({ queryKey: keys.all(resource.path), queryFn: () => resource.api.listAll() }));
+}
+
+/** How many rows each nestedList child of `parent`'s row `id` has, for the detail page's tabs; a child still loading is absent. */
+export function useNestedCounts(parent: ResourceConfig, id: string, resources: ResourceConfig[]): Record<string, number> {
+  const results = useQueries({
+    queries: parent.nested.map(({ child }) => ({
+      queryKey: keys.children(parent.path, id, child),
+      queryFn: async () => (await parent.api.children(id, child)) as Row[],
+      enabled: resources.some((r) => r.path === child),
+    })),
+  });
+  const counts: Record<string, number> = {};
+  parent.nested.forEach(({ child }, i) => {
+    const n = results[i]?.data?.length;
+    if (n !== undefined) counts[child] = n;
+  });
+  return counts;
+}
+
 /** Per ref field, the parent rows as options: `{ id, label }`, in the parent list's order. */
 export type RefOptions = Record<string, { id: string; label: string }[]>;
 
@@ -141,6 +163,16 @@ export function useRowAction(resource: ResourceConfig, id: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ action, body }: { action: string; body: Body }) => resource.api.counter(id, action, body),
+    onSuccess: (row) => settleRow(client, resource.path, row),
+    onSettled: (row) => afterChange(client, resource.path, { keep: row?.id }),
+  });
+}
+
+/** Moves any row of a resource along one of its transitions (a board card's button): `POST /<path>/<id>/<action>`. */
+export function useMove(resource: ResourceConfig) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: string }) => resource.api.counter(id, action, {}),
     onSuccess: (row) => settleRow(client, resource.path, row),
     onSettled: (row) => afterChange(client, resource.path, { keep: row?.id }),
   });
