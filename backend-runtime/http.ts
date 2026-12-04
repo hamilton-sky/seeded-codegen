@@ -121,7 +121,8 @@ const known = (key: string | undefined): DbMessage | undefined => (key === undef
 
 /** A message for a mapped database error that names the field or resource when the error tells it. */
 function dbMessage(e: DbError & { code: string }): DbMessage {
-  const column = ident(e.detail, /^Key \(([^)]*)\)=/);
+  // A unique value per workspace is the key (workspace_id, <column>): the column is the one the person typed.
+  const column = ident(e.detail, /^Key \((?:workspace_id, )?([^)]*)\)=/);
   const table = ident(e.table, /^(.*)$/);
   switch (e.code) {
     case "23505": {
@@ -148,7 +149,7 @@ function dbMessage(e: DbError & { code: string }): DbMessage {
       return known(constraint ? `check:${constraint}` : undefined) ?? { message: "A value is out of range" };
     }
     case "54000": {
-      const name = table ? ident(e.constraint, new RegExp(`^${table}_(.*)_unique$`)) : undefined;
+      const name = table ? ident(e.constraint, new RegExp(`^${table}_(?:workspace_id_)?(.*)_unique$`)) : undefined;
       return name ? { message: `${sentence(fieldName(name))} is too long`, field: fieldName(name) } : { message: "A value is too long" };
     }
     case "23001": {

@@ -1,7 +1,7 @@
 // Renders test/app.test.ts: node:test checks against the app on an in-memory database and a free port. Besides the
 // runtime checks, every resource gets v2's HTTP contract (spec.md § Story 4 and 5) for the operations it declares,
 // so the CLI's gate proves each generated app matches its spec, as v2's renderTests does for v2.
-import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
+import { hasWorkspaces, type ApiModel, type ModelResource, type ModelField } from "../model/api-model";
 import { kindOf, REJECTION_FAMILIES, rejectionTs } from "../model/field-kinds";
 import { compareRules } from "../model/compare";
 import { counterBounds, holdsTwo, type Literal, stepRange, violation } from "../model/sampling";
@@ -9,6 +9,7 @@ import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
 import { usesFiles } from "../model/files";
 import { tableConst, tableSqlName } from "./names";
 import { filesHelpers, filesTests } from "./render-tests-files";
+import { workspaceHelpers, workspaceResourceTests } from "./render-tests-workspaces";
 import { hookAwareTs, hookHelpersTs } from "./hook-tests";
 import { declaresCustom } from "./render-custom";
 import { listTests } from "./render-tests-lists";
@@ -420,6 +421,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
   const resourceLines = hookAwareTs(model.resources.flatMap((r) => [...resourceTests(r), ...refTests(r, model), ...counterTests(r), ...rulesTests(r, model), ...listTests(r, model), ...constraintTests(r, model)]), model);
   const hooked = resourceLines.tolerant.length > 0;
   const login = model.auth?.providers !== undefined;
+  const wsBody = hasWorkspaces(model) ? `, workspace: user["x-workspace"]` : "";
   const out: string[] = [
     HEADER,
     `import { after, before, beforeEach, test${hooked ? ", type TestContext" : ""} } from "node:test";`,
@@ -484,7 +486,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
           `  const headers: Record<string, string> = body === undefined ? {} : { "content-type": "application/json" };`,
           `  const id = user["x-user-id"];`,
           `  if (id !== undefined) {`,
-          `    const signedIn = await fetch(base + "/api/auth/test/sign-in", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, role: user["x-user-role"] ?? "" }) });`,
+          `    const signedIn = await fetch(base + "/api/auth/test/sign-in", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, role: user["x-user-role"] ?? ""${wsBody} }) });`,
           `    assert.equal(signedIn.status, 200, await signedIn.text());`,
           `    headers.cookie = signedIn.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");`,
           `  }`,
@@ -527,6 +529,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     ...model.resources.flatMap((r) => helpers(r, model)),
     ...rulesHelpers(model),
     ...filesHelpers(model),
+    ...workspaceHelpers(model),
     ``,
     ...rootTests(options.ui === true),
     ``,
@@ -548,6 +551,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     ...model.resources.map((r) => `  assert.deepEqual(await db.select().from(schema.${tableConst(r.path)}), []);`),
     `});`,
     ...resourceLines.lines,
+    ...workspaceResourceTests(model),
     ...jobTests(model),
     ...filesTests(model),
   ];

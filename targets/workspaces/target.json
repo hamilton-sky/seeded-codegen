@@ -1,0 +1,1 @@
+{"spec": "targets/workspaces/spec.json", "acceptance": "trial/acceptance/32-workspaces.test.mjs", "backend": "typescript"}

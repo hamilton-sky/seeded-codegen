@@ -1,0 +1,40 @@
+{
+  "auth": { "roles": ["member"], "providers": ["password"], "defaultRole": "member", "workspaces": true },
+  "audit": true,
+  "ui": { "kit": "shadcn", "theme": "ocean", "motion": "subtle" },
+  "resources": [
+    {
+      "name": "Project",
+      "path": "projects",
+      "fields": [
+        { "name": "name", "type": "string", "unique": true },
+        { "name": "budget", "type": "number", "optional": true, "min": 0 }
+      ],
+      "refs": [],
+      "operations": ["create", "list", "get", "update", "delete"],
+      "filters": ["name"],
+      "counters": [],
+      "aggregates": [{ "name": "taskCount", "op": "count", "children": "Task" }],
+      "permissions": { "delete": ["admin"] }
+    },
+    {
+      "name": "Task",
+      "path": "tasks",
+      "fields": [
+        { "name": "title", "type": "string" },
+        { "name": "status", "type": "string", "values": ["todo", "doing", "done"], "default": "todo" }
+      ],
+      "refs": [{ "field": "projectId", "resource": "Project", "onDelete": "cascade", "nestedList": true }],
+      "operations": ["create", "list", "get", "update", "delete"],
+      "filters": ["status", "title"],
+      "counters": [],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          { "name": "start", "from": ["todo"], "to": "doing" },
+          { "name": "finish", "from": ["doing"], "to": "done" }
+        ]
+      }
+    }
+  ]
+}

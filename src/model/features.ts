@@ -5,6 +5,8 @@ import type { ApiModel } from "./api-model";
 
 export type SpecFeature =
   | "auth"
+  | "workspaces"
+  | "audit"
   | "hooks"
   | "actions"
   | "stateMachine"
@@ -29,6 +31,8 @@ export type SpecFeature =
 
 export const SPEC_FEATURES: readonly SpecFeature[] = [
   "auth",
+  "workspaces",
+  "audit",
   "hooks",
   "actions",
   "stateMachine",
@@ -55,6 +59,8 @@ export const SPEC_FEATURES: readonly SpecFeature[] = [
 /** The business rules among them: the names src/http/business.ts businessFeatures(spec) gives. */
 export const BUSINESS_FEATURES: readonly SpecFeature[] = [
   "auth",
+  "workspaces",
+  "audit",
   "stateMachine",
   "readOnly",
   "computed",
@@ -81,6 +87,8 @@ export const BUSINESS_FEATURES: readonly SpecFeature[] = [
 export function specFeatures(model: ApiModel, options: { ui?: boolean } = {}): SpecFeature[] {
   const used = new Set<SpecFeature>();
   if (model.auth !== undefined) used.add("auth");
+  if (model.auth?.workspaces === true) used.add("workspaces");
+  if (model.audit !== undefined) used.add("audit");
   if (model.jobs.length > 0) used.add("jobs");
   if (model.webhooks.length > 0) used.add("webhooks");
   for (const r of model.resources) {

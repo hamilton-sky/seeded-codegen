@@ -2,7 +2,7 @@
 // owner and permissions, jobs and webhooks), appended to test/app.test.ts by render-tests.ts. Each test sets up only
 // what the spec alone guarantees: a state reached through transitions with no guard and no effect (the custom code of
 // an effect may need data the test cannot know), rows the test's own user created.
-import type { ApiModel, ModelResource, ModelField, ModelTransition } from "../model/api-model";
+import { hasWorkspaces, type ApiModel, type ModelResource, type ModelField, type ModelTransition } from "../model/api-model";
 import { permissionCases } from "../model/auth-cases";
 import { hookMaySet, presenceType } from "../model/hook-sets";
 import { decimalOf, scaleOf } from "../model/formats";
@@ -227,11 +227,11 @@ export function rulesImports(model: ApiModel): string[] {
   if (model.webhooks.length) out.push(`import { createHmac } from "node:crypto";`, `import { createServer } from "node:http";`, `import { deliverWebhooks } from "../src/server/events.ts";`);
   const routers = model.jobs.filter((j) => j.transition).length ? [`import { JOBS } from "../src/server/jobs.ts";`] : [];
   const setsState = model.resources.some((r) => r.allFields.some((f) => f.isRef?.whileParent && ((f.isRef.whileParent.operations ?? ["create"]).includes("create") || heldState(model, f)?.path === null)));
-  return [...out, ...routers, ...(setsState || scenariosSetDb(model) ? [`import { eq } from "drizzle-orm";`] : [])];
+  return [...out, ...routers, ...(setsState || scenariosSetDb(model) || hasWorkspaces(model) ? [`import { eq } from "drizzle-orm";`] : [])];
 }
 
 /** Tables the rule tests write besides the resources' (truncated before each test). */
-export const extraTables = (model: ApiModel): string[] => [...model.resources.flatMap((r) => r.joins.map((j) => j.table)), ...(model.webhooks.length ? ["codegen_webhook_outbox"] : []), ...(model.resources.some((r) => r.number !== undefined) ? ["codegen_number_sequences"] : [])];
+export const extraTables = (model: ApiModel): string[] => [...model.resources.flatMap((r) => r.joins.map((j) => j.table)), ...(model.webhooks.length ? ["codegen_webhook_outbox"] : []), ...(model.resources.some((r) => r.number !== undefined) ? ["codegen_number_sequences"] : []), ...(model.audit ? ["codegen_audit_log"] : [])];
 
 /** The tests of one resource's rules. */
 export function rulesTests(r: ModelResource, model: ApiModel): string[] {

@@ -12,7 +12,11 @@ export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
  * write. On PGlite (one connection) transactions run one at a time, and every other query waits for them, so a check
  * a hook makes still holds when the write runs. On a server Postgres that would need SERIALIZABLE or a lock.
  */
-export type HookContext = { db: Tx };
+export type HookContext = {
+  db: Tx;
+  /** With `auth.workspaces`: the workspace the request is in. A hook's queries on a resource go through scoped(table, ctx.workspaceId, ...) (src/server/workspaces.ts). */
+  workspaceId?: string;
+};
 
 /** What a PUT or PATCH (`input`, the parsed body) or a counter request is about to change, as beforeUpdate sees it. */
 export type Change<Input> =

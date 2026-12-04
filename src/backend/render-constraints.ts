@@ -39,9 +39,10 @@ export function drizzleSql(parts: SqlPart[]): string {
 }
 
 /** The unique indexes of a table, as lines of its drizzle `(t) => [...]` list. */
-export function drizzleIndexes(r: ModelResource, sqlName: string): string[] {
+export function drizzleIndexes(r: ModelResource, sqlName: string, workspaces = false): string[] {
   return uniqueRules(r, sqlName).map((u) => {
-    const keys = u.fields.map((f) => (u.folded.includes(f) ? `sql\`lower(\${t.${f.name}})\`` : `t.${f.name}`));
+    // With workspaces a value is unique per workspace: the workspace is the index's first key.
+    const keys = [...(workspaces ? ["t.workspaceId"] : []), ...u.fields.map((f) => (u.folded.includes(f) ? `sql\`lower(\${t.${f.name}})\`` : `t.${f.name}`))];
     const where = u.where === undefined ? "" : `.where(sql\`${drizzleSql(whereSql(u.where, (b) => (b ? "true" : "false")))}\`)`;
     return `uniqueIndex(${q(u.name)}).on(${keys.join(", ")})${where}`;
   });

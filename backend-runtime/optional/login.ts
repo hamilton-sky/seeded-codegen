@@ -22,6 +22,14 @@ import type { Db } from "../db/client.ts";
 import { account, session, user, verification } from "../db/auth-schema.ts";
 import type { Identify, User } from "./auth.ts";
 
+/** What a workspace app plugs into sign-in (the object createWorkspaces makes in workspaces.ts; named here so this file stands alone). */
+export type LoginWorkspaces = {
+  sessionCreated(userId: string, sessionId: string): Promise<void>;
+  resolve(userId: string, sessionId: string): Promise<{ workspaceId: string; role: string | null } | null>;
+  testJoin(userId: string, workspaceId: string, role: string | null): Promise<void>;
+  activate(sessionId: string, workspaceId: string): Promise<void>;
+};
+
 export type Provider = "password" | "google";
 export type LoginOptions = { roles: readonly string[]; providers: readonly Provider[]; defaultRole?: string };
 export type Login = {
@@ -35,6 +43,8 @@ export type Login = {
 
 const GOOGLE_ISSUER = "https://accounts.google.com";
 const TEST_ID = /^[A-Za-z0-9._-]{1,64}$/;
+/** The workspace test sign-in puts people in when it is not told one: every test user shares it, as they would a team. */
+export const TEST_WORKSPACE = "test-workspace";
 
 /** Why the app cannot start with this environment: one line per problem (none: it can). */
 export function loginProblems(options: LoginOptions, env: NodeJS.ProcessEnv): string[] {
@@ -68,7 +78,7 @@ export function loginProblems(options: LoginOptions, env: NodeJS.ProcessEnv): st
 }
 
 /** The app's own plugin: what the sign-in page needs to know, and (tests only) signing in as someone without Google. */
-function appPlugin(options: LoginOptions, testSignIn: boolean): BetterAuthPlugin {
+function appPlugin(options: LoginOptions, testSignIn: boolean, workspaces: LoginWorkspaces | undefined): BetterAuthPlugin {
   const roles = options.roles;
   return {
     id: "codegen",
@@ -78,10 +88,11 @@ function appPlugin(options: LoginOptions, testSignIn: boolean): BetterAuthPlugin
         ? {
             testSignIn: createAuthEndpoint(
               "/test/sign-in",
-              { method: "POST", body: z.object({ id: z.string(), role: z.string().optional() }) },
+              { method: "POST", body: z.object({ id: z.string(), role: z.string().optional(), workspace: z.string().optional() }) },
               async (ctx) => {
-                const { id, role } = ctx.body;
+                const { id, role, workspace } = ctx.body;
                 if (!TEST_ID.test(id)) throw ctx.error("BAD_REQUEST", { message: "id must be 1 to 64 letters, digits, dots, dashes or underscores" });
+                if (workspace !== undefined && workspace !== "" && !TEST_ID.test(workspace)) throw ctx.error("BAD_REQUEST", { message: "workspace must be 1 to 64 letters, digits, dots, dashes or underscores" });
                 if (role !== undefined && role !== "" && !roles.includes(role)) throw ctx.error("BAD_REQUEST", { message: `role must be one of: ${roles.join(", ") || "(no roles)"}` });
                 const row = { role: role === undefined || role === "" ? null : role };
                 const found = await ctx.context.internalAdapter.findUserById(id);
@@ -89,9 +100,13 @@ function appPlugin(options: LoginOptions, testSignIn: boolean): BetterAuthPlugin
                 const who = found
                   ? await ctx.context.internalAdapter.updateUser(id, row)
                   : await ctx.context.adapter.create<Record<string, unknown>>({ model: "user", forceAllowId: true, data: { id, name: id, email: `${id.toLowerCase()}@test.invalid`, emailVerified: true, ...row, createdAt: now, updatedAt: now } });
+                // With workspaces the role is the one the person has in the workspace they are put in.
+                const open = workspace === undefined || workspace === "" ? TEST_WORKSPACE : workspace;
+                if (workspaces) await workspaces.testJoin(id, open, row.role);
                 const created = await ctx.context.internalAdapter.createSession(id);
+                if (workspaces) await workspaces.activate(created.id, open);
                 await setSessionCookie(ctx, { session: created, user: who as never });
-                return ctx.json({ user: { id, role: row.role } });
+                return ctx.json({ user: { id, role: row.role, ...(workspaces ? { workspaceId: open } : {}) } });
               },
             ),
           }
@@ -101,7 +116,7 @@ function appPlugin(options: LoginOptions, testSignIn: boolean): BetterAuthPlugin
 }
 
 /** Better Auth on the app's database, the session as identify(). Throws with every problem when it cannot start. */
-export function createLogin(db: Db, options: LoginOptions, env: NodeJS.ProcessEnv = process.env): Login {
+export function createLogin(db: Db, options: LoginOptions, env: NodeJS.ProcessEnv = process.env, workspaces?: LoginWorkspaces): Login {
   const problems = loginProblems(options, env);
   if (problems.length) throw new Error(`sign-in is not set up:\n${problems.map((p) => `- ${p}`).join("\n")}`);
   const testSignIn = env.AUTH_TEST_SIGNIN === "1";
@@ -118,9 +133,12 @@ export function createLogin(db: Db, options: LoginOptions, env: NodeJS.ProcessEn
     database: drizzleAdapter(db, { provider: "pg", schema: { user, session, account, verification } }),
     emailAndPassword: { enabled: options.providers.includes("password"), autoSignIn: true },
     user: { additionalFields: { role: { type: "string", required: false, input: false } } },
-    databaseHooks: { user: { create: { before: async (u) => ({ data: { ...u, role: options.defaultRole ?? null } }) } } },
+    databaseHooks: {
+      user: { create: { before: async (u) => ({ data: { ...u, role: options.defaultRole ?? null } }) } },
+      ...(workspaces ? { session: { create: { after: async (created) => workspaces.sessionCreated(created.userId, created.id) } } } : {}),
+    },
     plugins: [
-      appPlugin(options, testSignIn),
+      appPlugin(options, testSignIn, workspaces),
       ...(options.providers.includes("google")
         ? [
             genericOAuth({
@@ -141,6 +159,11 @@ export function createLogin(db: Db, options: LoginOptions, env: NodeJS.ProcessEn
   const identify: Identify = async (req): Promise<User | null> => {
     const found = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
     if (found === null) return null;
+    if (workspaces) {
+      // The role is the one they have in the workspace this session has open (none when they are in none).
+      const open = await workspaces.resolve(found.user.id, found.session.id);
+      return { id: found.user.id, role: open?.role ?? null, workspaceId: open?.workspaceId ?? null, sessionId: found.session.id };
+    }
     const role = (found.user as { role?: string | null }).role ?? null;
     return { id: found.user.id, role: role !== null && options.roles.includes(role) ? role : null };
   };

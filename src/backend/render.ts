@@ -2,7 +2,7 @@
 // drizzle/ (written by drizzle-kit in the app) and node_modules/. Paths are relative to the app folder.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ApiModel } from "../model/api-model";
+import { hasWorkspaces, type ApiModel } from "../model/api-model";
 import { usesRuntimeKinds } from "../model/field-kinds";
 import { numberRule } from "../model/rules";
 import { repoAsset } from "../shared/assets";
@@ -13,6 +13,7 @@ import { renderApp, renderRouter } from "./render-express";
 import { renderJobs, renderMain, renderWebhooks } from "./render-jobs";
 import { renderLoginTests, renderTestEnv } from "./render-login-tests";
 import { renderTests } from "./render-tests";
+import { renderAuditTests, renderScopeGuardTest, renderWorkspaceTests } from "./render-workspace-tests";
 import { renderZod } from "./render-zod";
 
 /** The hand-written runtime, copied as is: backend-runtime/ beside dist/ and src/. */
@@ -83,6 +84,14 @@ function loginMain(runtimeMain: string): string {
   return wrapped;
 }
 
+/** src/db/client.ts for an app with an audit log: after the migrations, the trigger that keeps the log append-only. */
+function auditClient(runtimeClient: string): string {
+  const from = `    await migrate(db, { migrationsFolder });\n`;
+  const importFrom = `import { migrate } from "drizzle-orm/pglite/migrator";\n`;
+  if (!runtimeClient.includes(from) || !runtimeClient.includes(importFrom)) throw new Error("backend-runtime/client.ts no longer migrates as render.ts's auditClient expects");
+  return runtimeClient.replace(importFrom, `${importFrom}import { AUDIT_GUARD_SQL } from "./audit-schema.ts";\n`).replace(from, `${from}    await client.exec(AUDIT_GUARD_SQL);\n`);
+}
+
 export function renderBackend(model: ApiModel): Map<string, string> {
   const files = new Map<string, string>();
   files.set("package.json", json(packageFor(model)));
@@ -133,6 +142,18 @@ export function renderBackend(model: ApiModel): Map<string, string> {
     files.set("test/support/env.ts", renderTestEnv(model));
     files.set("test/login.test.ts", renderLoginTests(model));
     files.set("src/server/main.ts", loginMain(files.get("src/server/main.ts")!));
+  }
+  if (hasWorkspaces(model)) {
+    optional("workspace-schema.ts", "src/db/workspace-schema.ts");
+    optional("workspaces.ts", "src/server/workspaces.ts");
+    files.set("test/workspaces.test.ts", renderWorkspaceTests(model));
+    files.set("test/workspace-scope.test.ts", renderScopeGuardTest(model));
+  }
+  if (model.audit) {
+    optional("audit-schema.ts", "src/db/audit-schema.ts");
+    optional("audit.ts", "src/server/audit.ts");
+    files.set("src/db/client.ts", auditClient(files.get("src/db/client.ts")!));
+    files.set("test/audit.test.ts", renderAuditTests(model));
   }
   if (webhooks) {
     optional("events.ts", "src/server/events.ts");

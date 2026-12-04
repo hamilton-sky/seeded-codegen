@@ -1,5 +1,5 @@
 // Renders src/db/<kebab>-schema.ts (one drizzle pgTable per resource) and src/db/schema.ts (re-exports them all).
-import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
+import { hasWorkspaces, type ApiModel, type ModelResource, type ModelField } from "../model/api-model";
 import { compareCheckName, compareRules, SQL_OP } from "../model/compare";
 import { KINDS, kindOf, msg } from "../model/field-kinds";
 import { formulaSql } from "../http/business";
@@ -13,6 +13,8 @@ import { drizzleIndexes } from "./render-constraints";
 const TAKEN = new Set(["pgTable", "check", "index", "sql", "id", "createdAt", ...Object.values(KINDS).map((k) => k.types.drizzle), ...JS_RESERVED_WORDS]);
 /** What the sign-in tables (src/db/auth-schema.ts) export, which a resource's table const must not take when the spec has `auth.providers`. */
 const LOGIN_TAKEN = new Set(["user", "session", "account", "verification"]);
+/** What the workspace tables (src/db/workspace-schema.ts) export, which a resource's table const must not take when the spec has `auth.workspaces`. */
+const WORKSPACE_TAKEN = new Set(["workspace", "membership", "activeWorkspace"]);
 
 /** Fails, naming the resource, when the generated names would clash or not compile. */
 function checkNames(model: ApiModel): void {
@@ -21,12 +23,14 @@ function checkNames(model: ApiModel): void {
     const c = tableConst(r.path);
     if (!/^[A-Za-z_$][\w$]*$/.test(c)) throw new Error(`${r.name}: path "${r.path}" gives "${c}", which is not a valid table name; use single dashes between words and no dash at the end.`);
     if (model.auth?.providers && LOGIN_TAKEN.has(c)) throw new Error(`${r.name}: path "${r.path}" gives the table name "${c}", which the sign-in tables use (auth.providers); choose another path.`);
+    if (hasWorkspaces(model) && WORKSPACE_TAKEN.has(c)) throw new Error(`${r.name}: path "${r.path}" gives the table name "${c}", which the workspace tables use (auth.workspaces); choose another path.`);
     if (TAKEN.has(c)) throw new Error(`${r.name}: path "${r.path}" gives the table name "${c}", which the generated schema cannot use; choose another path.`);
     const other = consts.get(c);
     if (other) throw new Error(`${r.name}: path "${r.path}" gives the table name "${c}", the same as ${other}; choose another path.`);
     consts.set(c, r.name);
     for (const f of [...r.allFields, ...r.serverFields])
       if (f.name === "id" || f.name === "createdAt") throw new Error(`${r.name}.${f.name} is generated; rename the field or ref that uses it.`);
+      else if (f.name === "workspaceId" && hasWorkspaces(model)) throw new Error(`${r.name}.${f.name} is generated (the workspace the row belongs to); rename the field or ref that uses it.`);
     for (const j of r.joins) {
       const clash = consts.get(j.table);
       if (clash || TAKEN.has(j.table)) throw new Error(`${r.name}.${j.field}: the join table "${j.table}" would take the name of ${clash ?? "a name the generated schema uses"}; rename a resource's path.`);
@@ -50,7 +54,8 @@ function column(f: ModelField, model: ApiModel): string {
   if (!f.optional) s += ".notNull()";
   if (f.default !== undefined) s += `.default(${own?.default ? own.default(f) : JSON.stringify(f.default)})`;
   // A unique value compared without case is a unique index on lower(column), not a column constraint (see drizzleIndexes).
-  if (f.unique && !f.ignoreCase) s += ".unique()";
+  // With workspaces a unique value is unique per workspace: a composite constraint in the table's extras, not here.
+  if (f.unique && !f.ignoreCase && !hasWorkspaces(model)) s += ".unique()";
   return s;
 }
 
@@ -72,20 +77,24 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
   // Rules between two columns: a CHECK is null (and passes) while either is null, as the rule skips an empty side.
   for (const rule of compareRules(r))
     checks.push(`check(${JSON.stringify(compareCheckName(sqlName, rule))}, sql\`\${t.${rule.left.name}} ${SQL_OP[rule.op]} \${t.${rule.right.name}}\`)`);
+  const ws = hasWorkspaces(model);
   const fromCore = (f: ModelField): boolean => (kindOf(f).drizzleColumn?.from ?? "pg-core") === "pg-core";
   const joins = r.joins.map((j) => ({ j, target: model.resources.find((x) => x.name === j.target)! }));
-  const usesIndex = columns.some((f) => kindOf(f).id === "tags") || joins.length > 0;
-  const indexes = drizzleIndexes(r, sqlName);
-  const types = [...new Set([...columns.filter(fromCore).map((f) => kindOf(f).types.drizzle), ...(joins.length ? ["text"] : []), ...(usesIndex ? ["index"] : []), ...(r.archive ? ["timestamp"] : [])])].sort();
+  const usesIndex = columns.some((f) => kindOf(f).id === "tags") || joins.length > 0 || ws;
+  // Unique per workspace: (workspace_id, column), named so the error handler can say which field it was.
+  const wsExtras = ws ? [...columns.filter((x) => x.unique && !x.ignoreCase).map((f) => `unique(${JSON.stringify(`${sqlName}_workspace_id_${snake(f.name)}_unique`)}).on(t.workspaceId, t.${f.name})`), `index(${JSON.stringify(`${sqlName}_workspace_id_idx`)}).on(t.workspaceId)`] : [];
+  const indexes = [...wsExtras, ...drizzleIndexes(r, sqlName, ws)];
+  const types = [...new Set([...columns.filter(fromCore).map((f) => kindOf(f).types.drizzle), ...(joins.length || ws ? ["text"] : []), ...(usesIndex ? ["index"] : []), ...(r.archive ? ["timestamp"] : [])])].sort();
   const ownTypes = [...new Set(columns.filter((f) => !fromCore(f)).map((f) => kindOf(f).types.drizzle))].sort();
-  const needsSql = checks.length > 0 || indexes.length > 0 || columns.some((f) => f.formula || (f.default !== undefined && kindOf(f).drizzleColumn?.default));
+  const needsSql = checks.length > 0 || indexes.some((i) => i.includes("sql`")) || columns.some((f) => f.formula || (f.default !== undefined && kindOf(f).drizzleColumn?.default));
   const parents = [...new Set(r.allFields.filter((f) => f.isRef).map((f) => f.isRef!.resource))].map((name) => model.resources.find((p) => p.name === name)!);
 
   const out: string[] = [HEADER];
-  out.push(`import { ${["pgTable", ...types.filter((t) => t !== "index"), ...(usesIndex ? ["index"] : []), ...(checks.some((c) => c.startsWith("check(")) ? ["check"] : []), ...(joins.length ? ["primaryKey"] : []), ...(indexes.length ? ["uniqueIndex"] : [])].join(", ")} } from "drizzle-orm/pg-core";`);
+  out.push(`import { ${["pgTable", ...types.filter((t) => t !== "index"), ...(usesIndex ? ["index"] : []), ...(checks.some((c) => c.startsWith("check(")) ? ["check"] : []), ...(joins.length ? ["primaryKey"] : []), ...(indexes.some((i) => i.startsWith("uniqueIndex(")) ? ["uniqueIndex"] : []), ...(indexes.some((i) => i.startsWith("unique(")) ? ["unique"] : [])].join(", ")} } from "drizzle-orm/pg-core";`);
   if (needsSql) out.push(`import { sql } from "drizzle-orm";`);
   if (ownTypes.length) out.push(`import { ${ownTypes.join(", ")} } from "./column-types.ts";`);
   out.push(`import { id, createdAt } from "./columns.ts";`);
+  if (ws) out.push(`import { workspace } from "./workspace-schema.ts";`);
   for (const p of parents) out.push(`import { ${tableConst(p.path)} } from "./${kebab(p.name)}-schema.ts";`);
   // The linked resources' tables: a cycle (two resources linking each other) is fine, the references are lazy.
   for (const { target } of joins) if (!parents.includes(target) && target !== r) out.push(`import { ${tableConst(target.path)} } from "./${kebab(target.name)}-schema.ts";`);
@@ -96,6 +105,7 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
     `  {`,
     `    id: id(),`,
     `    createdAt: createdAt(),`,
+    ...(ws ? [`    workspaceId: text("workspace_id").notNull().references(() => workspace.id),`] : []),
     ...columns.map((f) => `    ${f.name}: ${column(f, model)},`),
     // The archive's own column: when the row was archived, null while it is not.
     ...(r.archive ? [`    archivedAt: timestamp("archived_at", { withTimezone: true }),`] : []),
@@ -126,7 +136,9 @@ export function renderSchemaIndex(model: ApiModel): string {
   const outbox = model.webhooks.length ? [`export * from "./webhook-outbox-schema.ts";`] : [];
   const sequences = model.resources.some((r) => numberRule(r)) ? [`export * from "./number-sequences-schema.ts";`] : [];
   const login = model.auth?.providers ? [`export * from "./auth-schema.ts";`] : [];
-  return `${[HEADER, ...model.resources.map((r) => `export * from "./${kebab(r.name)}-schema.ts";`), ...outbox, ...sequences, ...login].join("\n")}\n`;
+  const workspaces = hasWorkspaces(model) ? [`export * from "./workspace-schema.ts";`] : [];
+  const audit = model.audit ? [`export * from "./audit-schema.ts";`] : [];
+  return `${[HEADER, ...model.resources.map((r) => `export * from "./${kebab(r.name)}-schema.ts";`), ...outbox, ...sequences, ...login, ...workspaces, ...audit].join("\n")}\n`;
 }
 
 /**

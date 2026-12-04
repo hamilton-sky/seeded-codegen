@@ -295,6 +295,8 @@ const FAMILY: { see: string; title: string }[] = [
   { see: "computed", title: "Computed fields and aggregates" },
   { see: "permissions", title: "Auth and permissions" },
   { see: "login", title: "Real sign-in" },
+  { see: "workspaces", title: "Workspaces" },
+  { see: "audit", title: "Audit log" },
   { see: "jobs-webhooks", title: "Jobs and webhooks" },
   { see: "attachments", title: "Attachments" },
   { see: "csv", title: "CSV export and import" },

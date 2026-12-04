@@ -371,6 +371,8 @@ function actionNames(r: Resource): string[] {
 export function businessFeatures(spec: ApiSpec): string[] {
   const used = new Set<string>();
   if (spec.auth !== undefined) used.add("auth");
+  if (spec.auth?.workspaces === true) used.add("workspaces");
+  if (spec.audit !== undefined) used.add("audit");
   if (spec.jobs !== undefined && (list(spec.jobs)?.length ?? 1) > 0) used.add("jobs");
   if (spec.webhooks !== undefined && (list(spec.webhooks)?.length ?? 1) > 0) used.add("webhooks");
   for (const r of list(spec.resources) ?? []) {
@@ -609,6 +611,39 @@ function resourceErrors(r: Resource, spec: ApiSpec, roles: string[] | null, used
   return errors;
 }
 
+/** `audit`: true, or { readers?, resources? } (needs auth; readers are roles, required unless the app has workspaces). */
+function auditErrors(raw: Record<string, unknown>, roles: string[] | null, spec: ApiSpec): string[] {
+  const audit = raw.audit;
+  if (audit === undefined) return [];
+  const errors: string[] = [];
+  if (raw.auth === undefined) errors.push(`audit needs "auth" at the top of the spec: the log says who did each thing.`);
+  const workspaces = isObject(raw.auth) && raw.auth.workspaces === true;
+  if (audit !== true && !isObject(audit)) {
+    errors.push(`audit must be true or an object { readers?, resources? }; leave it out for no log.`);
+    return errors;
+  }
+  const o = audit === true ? {} : audit;
+  for (const key of Object.keys(o)) if (!["readers", "resources"].includes(key)) errors.push(`audit has the key "${key}"; it has readers and resources.`);
+  if (o.readers === undefined) {
+    if (!workspaces && raw.auth !== undefined) errors.push(`audit.readers is required without auth.workspaces: name the roles that may read GET /audit, e.g. { "readers": ["admin"] } with "admin" in auth.roles.`);
+  } else {
+    const rs = list(o.readers);
+    if (!rs || rs.length === 0) errors.push(`audit.readers must be a non-empty array of role names.`);
+    else
+      for (const w of rs)
+        if (typeof w !== "string" || (roles !== null && !roles.includes(w)) || (RULE_WORDS as readonly string[]).includes(w))
+          errors.push(`audit.readers: ${JSON.stringify(w)} is not a role from auth.roles (${(roles ?? []).join(", ") || "none"}).`);
+  }
+  if (o.resources !== undefined) {
+    const rs = list(o.resources);
+    const names = (list(spec.resources) ?? []).map((r) => (isObject(r) ? r.name : undefined));
+    if (!rs || rs.length === 0) errors.push(`audit.resources must be a non-empty array of resource names; leave it out to log every resource.`);
+    else for (const n of rs) if (!names.includes(n)) errors.push(`audit.resources: ${JSON.stringify(n)} is not a resource of the spec (${names.join(", ")}).`);
+  }
+  for (const r of list(spec.resources) ?? []) if (isObject(r) && r.path === "audit") errors.push(`${String(r.name)}: path "audit" is where GET /audit reads the log; choose another path.`);
+  return errors;
+}
+
 /** Every business-rule message of a house spec. validateApiSpec's own checks run first; this assumes only the shape. */
 export function businessErrors(spec: ApiSpec): string[] {
   const errors: string[] = [];
@@ -616,7 +651,7 @@ export function businessErrors(spec: ApiSpec): string[] {
   let roles: string[] | null = null;
   if (raw.auth !== undefined) {
     const auth = raw.auth;
-    if (!isObject(auth)) errors.push(`auth must be an object { roles, custom?, providers?, defaultRole? }.`);
+    if (!isObject(auth)) errors.push(`auth must be an object { roles, custom?, providers?, defaultRole?, workspaces? }.`);
     else {
       const rs = list(auth.roles);
       if (!rs || rs.length > 20) errors.push(`auth.roles must be an array of up to 20 role names (it may be empty).`);
@@ -647,9 +682,16 @@ export function businessErrors(spec: ApiSpec): string[] {
         if (auth.providers === undefined) errors.push(`auth.defaultRole needs auth.providers: it is the role a person gets when they sign up.`);
         else if (typeof auth.defaultRole !== "string" || (roles !== null && !roles.includes(auth.defaultRole))) errors.push(`auth.defaultRole must be one of auth.roles (${(roles ?? []).join(", ") || "none"}).`);
       }
-      for (const key of Object.keys(auth)) if (!["roles", "custom", "providers", "defaultRole"].includes(key)) errors.push(`auth has the key "${key}"; it has roles, custom, providers and defaultRole.`);
+      if (auth.workspaces !== undefined) {
+        if (typeof auth.workspaces !== "boolean") errors.push(`auth.workspaces must be true or false.`);
+        else if (auth.workspaces && auth.providers === undefined) errors.push(`auth.workspaces needs auth.providers: workspaces belong to people who signed in for real; add "providers": ["password"].`);
+        // The person who creates a workspace is its admin, whatever roles the spec names: rules may name it too.
+        if (auth.workspaces === true && roles !== null && !roles.includes("admin")) roles.push("admin");
+      }
+      for (const key of Object.keys(auth)) if (!["roles", "custom", "providers", "defaultRole", "workspaces"].includes(key)) errors.push(`auth has the key "${key}"; it has roles, custom, providers, defaultRole and workspaces.`);
     }
   }
+  errors.push(...auditErrors(raw, roles, spec));
   for (const r of spec.resources) {
     // The routes a transition's POST /<path>/:id/<name> must not shadow.
     const used = new Map<string, string>();
@@ -819,6 +861,15 @@ export const BUSINESS_JSON_SCHEMA = {
         custom: { type: "boolean" },
         providers: { type: "array", minItems: 1, maxItems: 2, uniqueItems: true, items: { enum: ["password", "google"] } },
         defaultRole: { type: "string", pattern: NAME.source },
+        workspaces: { type: "boolean" },
+      },
+    },
+    audit: {
+      type: ["boolean", "object"],
+      additionalProperties: false,
+      properties: {
+        readers: { type: "array", minItems: 1, items: { type: "string", pattern: NAME.source } },
+        resources: { type: "array", minItems: 1, items: { type: "string" } },
       },
     },
     jobs: {

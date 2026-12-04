@@ -325,8 +325,12 @@ export type Rule = string[];
  * With `providers`, people really sign in (a sign-in page, a session cookie): "password" (email and password) and/or
  * "google". The session feeds the same identify, so rules are unchanged; the headers are no longer read. A new user
  * gets `defaultRole` (one of `roles`) or no role. Not with `custom`.
+ * With `workspaces` (needs `providers`), every resource's rows belong to one workspace and a person sees only the
+ * rows of the workspace they have open: they create workspaces, switch between them and add people to them. A
+ * person's role is their role in the open workspace (`admin`, which the app adds to `roles`, is a workspace's creator
+ * and may add people), so the same rules give each workspace its own staff.
  */
-export type Auth = { roles: string[]; custom?: boolean; providers?: AuthProvider[]; defaultRole?: string };
+export type Auth = { roles: string[]; custom?: boolean; providers?: AuthProvider[]; defaultRole?: string; workspaces?: boolean };
 
 /** How a person signs in once `auth.providers` is set: a password the app keeps, or Google (OpenID Connect). */
 export type AuthProvider = "password" | "google";
@@ -352,7 +356,16 @@ export type Webhook = { name: string; urlEnv: string; events: string[] };
 export type Check = { name: string; description: string; steps: CheckStep[] };
 /** One workflow step from the stepper book: a block, what it does, and its params. */
 export type CheckStep = { action: string; description: string; extra?: Record<string, unknown> };
-export type ApiSpec = { resources: Resource[]; checks?: Check[]; ui?: UiSpec; auth?: Auth; jobs?: Job[]; webhooks?: Webhook[] };
+export type ApiSpec = { resources: Resource[]; checks?: Check[]; ui?: UiSpec; auth?: Auth; audit?: true | Audit; jobs?: Job[]; webhooks?: Webhook[] };
+
+/**
+ * House stack only, needs `auth`. `audit: true` keeps an append-only log of every create, update, delete, transition,
+ * action and counter: who did it, when, in which workspace, to which row, and the changed fields before and after,
+ * written in the same transaction as the change. `GET /audit` reads it (filter by resource, row id, user, action);
+ * `readers` are the roles that may (default with `auth.workspaces`: `admin`; otherwise required); `resources` narrows
+ * the log to the named resources (default: all). Every audited resource's page gets a History panel.
+ */
+export type Audit = { readers?: string[]; resources?: string[] };
 
 /**
  * House stack only, with --ui: how the generated UI looks. `kit` is the component library (panel-frame-ui, shadcn,

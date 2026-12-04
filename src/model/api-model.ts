@@ -68,7 +68,20 @@ export function titleFieldsOf(r: Resource): { fields: string[]; declared: boolea
 // which reads the kinds).
 export { declaresCustom } from "./declares";
 
-export type ApiModel = { resources: ModelResource[]; auth?: Auth; jobs: Job[]; webhooks: Webhook[] };
+/** `audit` as the renderers read it: who may read the log, and the resources it covers. */
+export type ModelAudit = { readers: string[]; resources: string[] };
+
+/**
+ * `auth.roles` of a workspace app include `admin`: the role of whoever creates a workspace (added here when the spec
+ * does not name it).
+ */
+export type ApiModel = { resources: ModelResource[]; auth?: Auth; audit?: ModelAudit; jobs: Job[]; webhooks: Webhook[] };
+
+/** Whether every row belongs to a workspace (`auth.workspaces`). */
+export const hasWorkspaces = (model: ApiModel): boolean => model.auth?.workspaces === true;
+
+/** Whether writes to the resource go in the audit log. */
+export const isAudited = (model: ApiModel, r: { name: string }): boolean => model.audit?.resources.includes(r.name) === true;
 
 /** The one ref field of resource `child` that points at `parent` (validateHouseSpec makes sure there is exactly one). */
 const refField = (byName: Map<string, Resource>, child: string, parent: string): string => byName.get(child)!.refs.find((r) => r.resource === parent)!.field;
@@ -134,5 +147,10 @@ export function buildApiModel(spec: ApiSpec): ApiModel {
   }
   for (const r of resources)
     for (const ref of r.refs) resources.find((p) => p.name === ref.resource)!.children.push({ child: r.name, ref });
-  return { resources, auth: spec.auth, jobs: spec.jobs ?? [], webhooks: spec.webhooks ?? [] };
+  const auth = spec.auth?.workspaces === true && !spec.auth.roles.includes("admin") ? { ...spec.auth, roles: [...spec.auth.roles, "admin"] } : spec.auth;
+  const audit: ModelAudit | undefined =
+    spec.audit === undefined
+      ? undefined
+      : { readers: (spec.audit === true ? undefined : spec.audit.readers) ?? ["admin"], resources: (spec.audit === true ? undefined : spec.audit.resources) ?? resources.map((r) => r.name) };
+  return { resources, auth, audit, jobs: spec.jobs ?? [], webhooks: spec.webhooks ?? [] };
 }
