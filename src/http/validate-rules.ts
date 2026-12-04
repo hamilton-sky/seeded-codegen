@@ -26,8 +26,12 @@ export function orderKind(f: { type: string; format?: string; values?: unknown }
   if (f.type === "number" || f.type === "integer") return "number";
   if (f.type === "string" && f.format === "date") return "date";
   if (f.type === "string" && f.format === "datetime") return "datetime";
+  if (f.type === "datetime") return "datetime";
   return undefined;
 }
+
+/** Money and percent have their own kinds, which the rules that order values do not read: a clearer message than "must be a number". */
+const unreadKind = (f: { type: string }): boolean => f.type === "money" || f.type === "percent";
 
 type Column = Field & { ref?: string; server?: boolean };
 
@@ -118,7 +122,8 @@ function overlapErrors(r: Resource, cols: Map<string, Column>): string[] {
       if (!f) out.push(`${at}.${key} must name a field of ${r.name}; got ${JSON.stringify(rule[key])}. Fields: ${[...cols.keys()].join(", ")}.`);
       else if (f.server) out.push(`${at}.${key}: ${f.name} is set by the server, so a client cannot choose the interval; use fields a client sends.`);
       else if (f.optional) out.push(`${at}.${key}: ${f.name} is optional, so a row may have no interval; make it required.`);
-      else if (!orderKind(f)) out.push(`${at}.${key}: ${f.name} must be a number, an integer or a date field; an interval is between two of them.`);
+      else if (unreadKind(f)) out.push(`${at}.${key}: ${f.name} is a ${f.type} field, which these rules do not read; an interval is between two numbers, dates or datetimes.`);
+      else if (!orderKind(f)) out.push(`${at}.${key}: ${f.name} must be a number, an integer, a date or a datetime field; an interval is between two of them.`);
       side.push(f && !f.server && !f.optional && orderKind(f) ? f : undefined);
     }
     const [s, e] = side;
@@ -218,12 +223,14 @@ function monotonicErrors(r: Resource, cols: Map<string, Column>): string[] {
     const f = typeof rule.field === "string" ? cols.get(rule.field) : undefined;
     if (!f) out.push(`${at}.field must name a field of ${r.name}; got ${JSON.stringify(rule.field)}. Fields: ${[...cols.keys()].join(", ")}.`);
     else if (f.server) out.push(`${at}.field: ${f.name} is set by the server, so a client cannot break the rule; use a field a client sends.`);
-    else if (!orderKind(f)) out.push(`${at}.field: ${f.name} must be a number, an integer or a date field.`);
+    else if (unreadKind(f)) out.push(`${at}.field: ${f.name} is a ${f.type} field, which these rules do not read; use a number, an integer, a date or a datetime field.`);
+    else if (!orderKind(f)) out.push(`${at}.field: ${f.name} must be a number, an integer, a date or a datetime field.`);
     if (rule.by !== undefined) {
       const by = typeof rule.by === "string" ? cols.get(rule.by) : undefined;
       if (!by) out.push(`${at}.by must name a field of ${r.name}; got ${JSON.stringify(rule.by)}.`);
       else if (by.server) out.push(`${at}.by: ${by.name} is set by the server; use a field a client sends, or leave by out for the order the rows were created in.`);
-      else if (!orderKind(by)) out.push(`${at}.by: ${by.name} must be a number, an integer or a date field.`);
+      else if (unreadKind(by)) out.push(`${at}.by: ${by.name} is a ${by.type} field, which these rules do not read; use a number, an integer, a date or a datetime field.`);
+      else if (!orderKind(by)) out.push(`${at}.by: ${by.name} must be a number, an integer, a date or a datetime field.`);
       else if (rule.by === rule.field) out.push(`${at}.by is the field itself; name the field the rows are ordered by (a date or a counter), or leave it out.`);
     }
     if (rule.per !== undefined) {

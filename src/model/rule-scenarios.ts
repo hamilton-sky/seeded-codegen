@@ -45,9 +45,11 @@ const of = (row: string, field: string): V => ({ of: row, field });
 const find = (r: ModelResource, name: string): ModelField | undefined => [...r.allFields, ...r.serverFields].find((f) => f.name === name);
 const settable = (r: ModelResource, f: ModelField): boolean => r.allFields.includes(f);
 
-/** The value `k` steps from the start of the test's range for a date or number field; null when the field has none to give. */
+/** The value `k` steps from the start of the test's range for a date, datetime or number field (a day, an hour, a unit); null when the field has none to give (money and percent have none, and the validator refuses them). */
 export function valueAt(f: ModelField, k: number): unknown {
   if (f.type === "string" && f.format === "date") return new Date(Date.UTC(2031, 2, 1 + k)).toISOString().slice(0, 10);
+  // An instant: the k-th hour from 09:00 UTC on the first day, written as the API answers it.
+  if (f.type === "datetime") return new Date(Date.UTC(2031, 2, 1, 9 + k)).toISOString();
   if (f.type === "integer" || f.type === "number") {
     const { lo, hi } = fieldRange(f);
     const base = Math.max(Number.isFinite(lo) ? lo : 0, 0);

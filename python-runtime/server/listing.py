@@ -165,10 +165,10 @@ def parse_bound(query: QueryParams, param: str, kind: RangeKind, scale: int = 2)
         if _INSTANT.fullmatch(raw) is None or not _is_date(raw[:10]):
             raise HttpError(400, problem, param)
         try:
-            moment = datetime.datetime.fromisoformat(raw.replace(" ", "T").replace("Z", "+00:00"))
+            moment = datetime.datetime.fromisoformat(raw.replace(" ", "T"))
         except ValueError:
             raise HttpError(400, problem, param) from None
-        return moment.astimezone(datetime.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        return moment.astimezone(datetime.UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     if kind == "money":
         # An amount is a decimal text at the currency's decimals, small enough to be whole minor units a bigint column holds.
         found = _AMOUNT.fullmatch(raw)

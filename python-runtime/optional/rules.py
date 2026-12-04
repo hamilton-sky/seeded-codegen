@@ -8,6 +8,7 @@ TypeScript app's src/server/rules.ts and numbers.ts. Every request of the app ru
 """
 
 import datetime
+import importlib
 import re
 from collections.abc import Sequence
 from typing import Any, Literal, NamedTuple
@@ -189,8 +190,8 @@ def format_number(pattern: str, n: int, year: int) -> str:
 
 def record_number(conn: sa.Connection, key: str, pattern: str, yearly: bool) -> str:
     """The next record number for ``key``: the counter starts at 1, and with ``yearly`` again in each (UTC) year."""
-    from server.tables import number_sequences  # only an app with a `number` rule has this table
-
+    # Only an app with a `number` rule has this table module, so it is not imported where the rules runtime is.
+    number_sequences = importlib.import_module("server.tables.number_sequences")
     year = datetime.datetime.now(datetime.UTC).year
     table = number_sequences.number_sequences
     insert = sqlite.insert(table).values(key=f"{key}:{year}" if yearly else key, value=1)
