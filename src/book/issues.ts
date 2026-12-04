@@ -49,11 +49,12 @@ export const ISSUES: readonly IssueDef[] = [
   { code: "ui_name_reserved", re: /^The --ui name ".*" is reserved by the stepper/, see: "style", fix: "choose a name that is not on the reserved list" },
   { code: "ui_path_reserved", re: /path "ui" is where --ui serves the UI/, see: "resources", fix: "choose another path for the resource" },
   { code: "ui_page_file_clash", re: /its UI page file would be src\/web\//, see: "resources", fix: "choose another resource name" },
-  { code: "ui_shape", re: /^ui must be an object/, see: "style", fix: `ui is an object: { "kit": ..., "theme": ..., "motion": ... }` },
+  { code: "ui_shape", re: /^ui must be an object/, see: "style", fix: `ui is an object: { "kit": ..., "theme": ..., "motion": ..., "layout": ... }` },
   { code: "ui_key_unknown", re: /^ui\.\S+ is not a ui option/, see: "style", fix: "use only the ui keys the book lists" },
   { code: "ui_kit_unknown", re: /^ui\.kit must be one of/, see: "style", fix: "pick a kit from the style chapter" },
   { code: "ui_theme_unknown", re: /^ui\.theme must be one of/, see: "style", fix: "pick a theme from the style chapter" },
   { code: "ui_motion_unknown", re: /^ui\.motion must be one of/, see: "style", fix: "none, subtle or full" },
+  { code: "ui_layout_unknown", re: /^ui\.layout must be one of/, see: "style", fix: "auto or sidebar" },
 
   // ---- checks (checks)
   { code: "checks_need_ui", re: /^checks: the spec has checks, which are written into the app's stepper site/, see: "checks", fix: "build with --ui <name>, or leave checks out" },
