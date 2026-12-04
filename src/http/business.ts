@@ -5,6 +5,7 @@
 import { exportName } from "../shared/naming";
 import { CURRENCIES, minorOf, normalizeDateTime, scaleOf } from "../model/formats";
 import type { ApiSpec, Condition, Resource, Where } from "./spec";
+import { ruleFeatures } from "./rule-features";
 
 const NAME = /^[a-z][a-z0-9-]*$/;
 const FIELD_NAME = /^[a-z][A-Za-z0-9]*$/;
@@ -296,7 +297,7 @@ function childRef(resources: Resource[], parent: string, child: string): { ok: t
 }
 
 /** Messages for a Where on resource `r`, prefixed with `at`. */
-function whereErrors(at: string, where: unknown, r: Resource): string[] {
+export function whereErrors(at: string, where: unknown, r: Resource): string[] {
   if (where === undefined) return [];
   if (!isObject(where)) return [`${at}: where must be an object of field name -> condition.`];
   const errors: string[] = [];
@@ -360,6 +361,7 @@ function actionNames(r: Resource): string[] {
   for (const t of list(sm?.transitions) ?? []) if (isObject(t) && typeof t.name === "string") names.push(t.name);
   for (const a of list(r.actions) ?? []) if (isObject(a) && typeof a.name === "string") names.push(a.name);
   for (const c of list(r.counters) ?? []) if (isObject(c) && typeof c.action === "string") names.push(c.action);
+  if (r.archive === true) names.push("archive", "restore");
   return names;
 }
 
@@ -375,6 +377,7 @@ export function businessFeatures(spec: ApiSpec): string[] {
     for (const f of list(r.fields) ?? []) if (isObject(f) && f.readOnly !== undefined) used.add("readOnly");
     for (const ref of list(r.refs) ?? []) if (isObject(ref) && ref.whileParent !== undefined) used.add("whileParent");
   }
+  for (const feature of ruleFeatures(spec)) used.add(feature);
   return [...used].sort();
 }
 

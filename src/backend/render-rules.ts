@@ -5,6 +5,7 @@ import { storedLiteral } from "../model/formats";
 import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
 import { conditionParts, whereEntries } from "../http/business";
 import type { Rule, Where } from "../http/spec";
+import { hasWriteChecks, numberRule, userFields } from "../model/rules";
 import { tableConst } from "./names";
 
 const q = (s: string): string => JSON.stringify(s);
@@ -34,11 +35,18 @@ export const ruleFor = (r: ModelResource, op: "create" | "read" | "update" | "de
 export const actionRule = (r: ModelResource, name: string): Rule | undefined => r.permissions?.actions?.[name] ?? r.permissions?.update;
 
 /** Whether the resource needs the caller's user anywhere. */
-export const needsUser = (r: ModelResource): boolean => r.permissions !== undefined || r.owner !== undefined;
+export const needsUser = (r: ModelResource): boolean => r.permissions !== undefined || r.owner !== undefined || userFields(r).length > 0;
 
 /** Whether the resource uses anything that runs its writes in transactions with the hooks runtime's types. */
 export const usesTx = (model: ApiModel, r: ModelResource): boolean =>
-  (r.hooks?.length ?? 0) > 0 || (r.actions?.length ?? 0) > 0 || r.sm !== undefined || r.refs.some((ref) => ref.whileParent) || emitsAny(model, r);
+  (r.hooks?.length ?? 0) > 0 ||
+  (r.actions?.length ?? 0) > 0 ||
+  r.sm !== undefined ||
+  r.refs.some((ref) => ref.whileParent) ||
+  emitsAny(model, r) ||
+  r.archive === true ||
+  hasWriteChecks(r) ||
+  numberRule(r) !== undefined;
 
 /**
  * A Where as one drizzle condition over `table` (e.g. `schema.tasks`): `and(eq(...), ...)`, or the single condition.

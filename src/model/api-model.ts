@@ -9,7 +9,7 @@ import type { Aggregate, ApiSpec, Auth, Field, Guard, Job, Ref, Resource, Transi
  * `server` marks a column no client writes (house stack): "readOnly" (a readOnly field), "state" (a stateMachine's
  * field), "owner" (set from the caller) or "computed" (worked out by the database from `formula`).
  */
-export type ModelField = Field & { required: boolean; isRef?: Ref; server?: "readOnly" | "state" | "owner" | "computed"; formula?: Formula };
+export type ModelField = Field & { required: boolean; isRef?: Ref; server?: "readOnly" | "state" | "owner" | "computed" | "number"; formula?: Formula };
 /** A guard or aggregate's children: the child resource and its ref field to this resource. */
 export type ChildLink = { child: string; field: string };
 export type ModelTransition = Omit<Transition, "guards"> & { guards: (Guard & ChildLink)[] };
@@ -87,7 +87,7 @@ export function buildApiModel(spec: ApiSpec): ApiModel {
   spec.resources.forEach(visit);
   const resources: ModelResource[] = ordered.map((r) => {
     const stateField = r.stateMachine?.field;
-    const serverOf = (f: Field): ModelField["server"] => (f.name === stateField ? "state" : f.readOnly ? "readOnly" : undefined);
+    const serverOf = (f: Field): ModelField["server"] => (f.name === stateField ? "state" : f.name === r.number?.field ? "number" : f.readOnly ? "readOnly" : undefined);
     const sm = r.stateMachine;
     const smField = sm ? r.fields.find((f) => f.name === sm.field) : undefined;
     return {

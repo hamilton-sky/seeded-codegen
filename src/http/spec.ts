@@ -10,6 +10,7 @@ import { limitErrors } from "./validate-limits";
 import { listErrors } from "./validate-lists";
 import { presentationErrors, TONES } from "./validate-presentation";
 import { kindErrors } from "./validate-kinds";
+import { ruleErrors } from "./validate-rules";
 import { hookAndActionValidator } from "./validate-hooks";
 import { fileErrors } from "./validate-files";
 
@@ -70,6 +71,10 @@ export type Field = {
    * may change it, e.g. an order's `total` that `place` works out.
    */
   readOnly?: boolean;
+  /** House stack only. With `unique`, strings only: two values that differ only in case (`Ann@x.io`, `ann@x.io`) are the same value. */
+  ignoreCase?: boolean;
+  /** House stack only, needs `auth`. A string field holding the id of a signed-in user (an assignee): list filters take `me` for it. */
+  user?: boolean;
 };
 
 export type Ref = {
@@ -167,6 +172,18 @@ export type Resource = {
    * `?open=<id>`; `childTabs: true` shows its nested lists as tabs on the detail page. Each part is optional.
    */
   ui?: ResourceUi;
+  /** House stack only. Several fields that are unique together, with a condition and without case. See UniqueRule. */
+  unique?: UniqueRule[];
+  /** House stack only. Intervals of this resource that may not overlap, per scope. See NoOverlap. */
+  noOverlap?: NoOverlap | NoOverlap[];
+  /** House stack only. A human record number the server gives each new row: `CT-2027-0042`. See NumberRule. */
+  number?: NumberRule;
+  /** House stack only. Soft delete: `POST /:id/archive` and `/restore`, archived rows hidden unless `?archived=true`, and read-only. */
+  archive?: boolean;
+  /** House stack only. A count, a sum or a value of this resource's rows bounded by a number or by a field of the parent. See Capacity. */
+  capacity?: Capacity[];
+  /** House stack only. A number or date that may not go down from one row to the next of the same parent. See Monotonic. */
+  monotonic?: Monotonic[];
 };
 
 export type Csv = { export?: boolean; import?: boolean; exportRule?: Rule; importRule?: Rule };
@@ -179,6 +196,42 @@ export type { Filter, FilterMatch } from "./filters";
  * update; sending it replaces the whole set. A link with data of its own (a role, a quantity) is a resource with two refs.
  */
 export type Link = { resource: string; field: string; label?: string };
+
+/**
+ * House stack only. `["roomId", "day"]` (the fields are unique together), or `{ fields, where?, ignoreCase?, name?, message? }`:
+ * `where` limits the rule to the rows it matches (a live application per candidate: `{ "stage": { "not": "rejected" } }`),
+ * `ignoreCase` compares the text fields without case, `name` is the database constraint's name and `message` replaces the
+ * generated "A booking with this room and day already exists". A duplicate is a 409.
+ */
+export type UniqueRule = string[] | { fields: string[]; where?: Where; ignoreCase?: boolean; name?: string; message?: string };
+
+/**
+ * House stack only. Two rows with the same `per` values (a room, a practitioner; none: all rows) may not have intervals
+ * `[start, end)` that overlap: one that ends when the next starts is fine. Checked inside the write's transaction, after taking a
+ * lock for the scope, so two requests at once cannot both pass. `where` limits the rule to the rows it matches (only
+ * `status: booked` rows hold a slot). An overlap is a 409.
+ */
+export type NoOverlap = { start: string; end: string; per?: string[]; where?: Where; message?: string };
+
+/**
+ * House stack only. The server fills `field` (a plain text field) on create with `pattern`: text with `{YYYY}`, `{YY}` and
+ * one run of `N` for the counter, e.g. `CT-{YYYY}-{NNNN}` is `CT-2027-0042`. The counter is taken in the create's transaction
+ * (no two rows share a number, a refused create gives its number back). `resetYearly` starts again at 1 each year.
+ */
+export type NumberRule = { field: string; pattern: string; resetYearly?: boolean };
+
+/**
+ * House stack only. For this resource's rows with the same `per` value (a ref to the parent, or any field), the number of
+ * rows (default), the `sum` of a number field, or each row's `each` value, may be at most `max`: a number, or a field of the
+ * parent, `{ "parent": "capacity" }`. `where` limits the rows counted. Count and sum over the limit are a 409, `each` a 400.
+ */
+export type Capacity = { per: string; sum?: string; each?: string; max: number | { parent: string }; where?: Where; message?: string };
+
+/**
+ * House stack only. Among rows with the same `per` values, in the order of `by` (default: when they were created), `field`
+ * may not go down (with `strict`: must go up): a new row, or an edit, must fit between its neighbours. A 400 naming the field.
+ */
+export type Monotonic = { field: string; per?: string[]; by?: string; strict?: boolean; message?: string };
 
 /** `left <op> right` must hold: lt, lte, gt, gte or ne. `message` replaces the generated "End date must be after start date". */
 export type Compare = { left: string; op: "lt" | "lte" | "gt" | "gte" | "ne"; right: string; message?: string };
@@ -474,7 +527,7 @@ const specUiOptionErrors = Object.defineProperty(
 );
 
 /** The house stack's validators, in the order validateHouseSpec reports their messages. A spec feature adds one. */
-export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors, kindErrors, fileErrors, layoutErrors];
+export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors, kindErrors, fileErrors, layoutErrors, ruleErrors];
 
 /**
  * validateApiSpec plus the house stack's checks of `hooks`, `actions`, `checks` and the field options (`format: "date"`,

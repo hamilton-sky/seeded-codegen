@@ -18,7 +18,14 @@ export type SpecFeature =
   | "whileParent"
   | "files"
   | "csv"
-  | "ui";
+  | "ui"
+  | "uniqueRules"
+  | "noOverlap"
+  | "number"
+  | "archive"
+  | "capacity"
+  | "monotonic"
+  | "userFields";
 
 export const SPEC_FEATURES: readonly SpecFeature[] = [
   "auth",
@@ -36,6 +43,13 @@ export const SPEC_FEATURES: readonly SpecFeature[] = [
   "files",
   "csv",
   "ui",
+  "uniqueRules",
+  "noOverlap",
+  "number",
+  "archive",
+  "capacity",
+  "monotonic",
+  "userFields",
 ];
 
 /** The business rules among them: the names src/http/business.ts businessFeatures(spec) gives. */
@@ -50,6 +64,13 @@ export const BUSINESS_FEATURES: readonly SpecFeature[] = [
   "jobs",
   "webhooks",
   "whileParent",
+  "uniqueRules",
+  "noOverlap",
+  "number",
+  "archive",
+  "capacity",
+  "monotonic",
+  "userFields",
 ];
 
 /**
@@ -74,6 +95,13 @@ export function specFeatures(model: ApiModel, options: { ui?: boolean } = {}): S
     if ((r.actions?.length ?? 0) > 0) used.add("actions");
     if (r.fields.some((f) => f.type === "file" || f.type === "image")) used.add("files");
     if (r.csv !== undefined) used.add("csv");
+    if ((r.unique?.length ?? 0) > 0 || r.fields.some((f) => f.ignoreCase === true && f.unique === true)) used.add("uniqueRules");
+    if (r.noOverlap !== undefined) used.add("noOverlap");
+    if (r.number !== undefined) used.add("number");
+    if (r.archive === true) used.add("archive");
+    if ((r.capacity?.length ?? 0) > 0) used.add("capacity");
+    if ((r.monotonic?.length ?? 0) > 0) used.add("monotonic");
+    if (r.fields.some((f) => f.user === true)) used.add("userFields");
   }
   if (options.ui === true) used.add("ui");
   return [...used].sort();

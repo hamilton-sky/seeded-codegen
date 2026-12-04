@@ -14,6 +14,7 @@ import { ACTION_NAME } from "./validate-hooks";
 import { MAX_LENGTH_LIMIT } from "./validate-limits";
 import { FILES_SCHEMA } from "./validate-files";
 import { TONES } from "./validate-presentation";
+import { RULES_JSON_SCHEMA } from "./validate-rules";
 
 // COMPARE_OPS is spec.ts's, handed in as a literal so this file never imports spec.ts at run time.
 const COMPARE_OPS = ["lt", "lte", "gt", "gte", "ne"] as const;
@@ -100,6 +101,8 @@ export function houseSpecJsonSchema(apiSchema: object, hookNames: readonly strin
   field.type = { enum: [...((field.type as { enum: string[] }).enum), ...FILES_SCHEMA.fieldTypes] };
   Object.assign(field, FILES_SCHEMA.field);
   Object.assign(resource, FILES_SCHEMA.resource);
+  Object.assign(field, structuredClone(RULES_JSON_SCHEMA.field));
+  Object.assign(resource, structuredClone(RULES_JSON_SCHEMA.resource));
   Object.assign(field, business.field);
   Object.assign(ref, business.ref);
   Object.assign(resource, business.resource);

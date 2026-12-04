@@ -30,7 +30,7 @@ export type ListQuery = {
  * The filters, `?q=` and `?sort=` of a list route as code: one `where` from every kind of condition (exact, any, range,
  * contains, search, links) and a `sorted` array of ORDER BY terms to put before the default ones.
  */
-export function listQuery(r: ModelResource, model: ApiModel): ListQuery {
+export function listQuery(r: ModelResource, model: ApiModel, query = "req.query"): ListQuery {
   const col = (field: string): string => `${tableOfResource(r)}.${field}`;
   const conditions: string[] = [];
   const drizzle = new Set<string>();
@@ -40,31 +40,31 @@ export function listQuery(r: ModelResource, model: ApiModel): ListQuery {
   const exact = kinds("exact");
   if (exact.length) {
     list.add("filterWhere");
-    conditions.push(`filterWhere(req.query, { ${exact.map((f) => `${f.field}: [${col(f.field)}, ${q(filterType(columnOf(r, f.field)!))}]`).join(", ")} })`);
+    conditions.push(`filterWhere(${query}, { ${exact.map((f) => `${f.field}: [${col(f.field)}, ${q(filterType(columnOf(r, f.field)!))}]`).join(", ")} })`);
   }
   const any = kinds("any");
   if (any.length) {
     list.add("anyWhere");
-    conditions.push(`anyWhere(req.query, { ${any.map((f) => `${f.field}: [${col(f.field)}, ${q(columnOf(r, f.field) ? filterType(columnOf(r, f.field)!) : "string")}]`).join(", ")} })`);
+    conditions.push(`anyWhere(${query}, { ${any.map((f) => `${f.field}: [${col(f.field)}, ${q(columnOf(r, f.field) ? filterType(columnOf(r, f.field)!) : "string")}]`).join(", ")} })`);
   }
   const ranges = kinds("range");
   if (ranges.length) {
     list.add("rangeWhere");
-    conditions.push(`rangeWhere(req.query, { ${ranges.map((f) => `${f.field}: [${col(f.field)}, ${q(f.range!)}${f.range === "money" ? `, ${scaleFor(columnOf(r, f.field)! as never)}` : ""}]`).join(", ")} })`);
+    conditions.push(`rangeWhere(${query}, { ${ranges.map((f) => `${f.field}: [${col(f.field)}, ${q(f.range!)}${f.range === "money" ? `, ${scaleFor(columnOf(r, f.field)! as never)}` : ""}]`).join(", ")} })`);
   }
   const contains = kinds("contains");
   if (contains.length) {
     list.add("containsWhere");
-    conditions.push(`containsWhere(req.query, { ${contains.map((f) => `${f.field}: ${col(f.field)}`).join(", ")} })`);
+    conditions.push(`containsWhere(${query}, { ${contains.map((f) => `${f.field}: ${col(f.field)}`).join(", ")} })`);
   }
   if (r.searchFields.length) {
     list.add("searchWhere");
-    conditions.push(`searchWhere(req.query, [${r.searchFields.map(col).join(", ")}])`);
+    conditions.push(`searchWhere(${query}, [${r.searchFields.map(col).join(", ")}])`);
   }
   if (r.joins.length) {
     list.add("linkWhere");
     const entries = r.joins.map((j) => `${j.field}: { table: ${joinTable(j.table)}, own: ${joinTable(j.table)}.${j.ownProp}, other: ${joinTable(j.table)}.${j.otherProp}, id: ${col("id")} }`);
-    conditions.push(`linkWhere(req.query, { ${entries.join(", ")} })`);
+    conditions.push(`linkWhere(${query}, { ${entries.join(", ")} })`);
   }
   // A single condition keeps its name; several are and-ed (and() skips the ones that add nothing).
   const lines: string[] = [];
@@ -80,7 +80,7 @@ export function listQuery(r: ModelResource, model: ApiModel): ListQuery {
   if (r.sortFields.length) {
     list.add("sortOrder");
     const text = (name: string): boolean => name !== "createdAt" && columnOf(r, name)?.type === "string" && columnOf(r, name)?.format !== "date";
-    lines.push(`const sorted = sortOrder(req.query, { ${r.sortFields.map((n) => `${n}: [${col(n)}, ${text(n)}]`).join(", ")} });`);
+    lines.push(`const sorted = sortOrder(${query}, { ${r.sortFields.map((n) => `${n}: [${col(n)}, ${text(n)}]`).join(", ")} });`);
     sorted = true;
   }
   return { lines, where, sorted, drizzle: [...drizzle], list: [...list] };

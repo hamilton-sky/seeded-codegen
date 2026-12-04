@@ -2,6 +2,7 @@
 // src/server/app.ts: createApp(db) with JSON bodies, every router, and the runtime's 404 and error handlers.
 import type { ApiModel, ModelResource } from "../model/api-model";
 import { compareRules } from "../model/compare";
+import { archiveMessages, archivedParentMessage, hasWriteChecks, numberRule, userFields } from "../model/rules";
 import { msg } from "../model/field-kinds";
 import { appAccept, appMaxBytes, csvColumnsOf, fileChecks, uploadRule, usesFiles } from "../model/files";
 import { singular } from "../model/messages";
@@ -11,6 +12,7 @@ import { scaleOf } from "../model/formats";
 import { INT_MAX, INT_MIN } from "../shared/constants";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
 import { kebab, tableConst } from "./names";
+import { checkFunction, type Needs } from "./render-constraints";
 import { declaresCustom } from "./render-custom";
 import { decorates, joinTable, linkHelpers, listQuery, setLinkName, tableOfResource } from "./render-lists";
 import { actionRule, columnOf, emits, needsUser, ruleFor, strings, tableOf, usesTx, whereCode, whereWords, whileParentRefs, type WriteOp } from "./render-rules";
@@ -60,6 +62,12 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const joins = r.joins;
   // Aggregates and link ids are added to every row the routes answer (present, below).
   const decorated = decorates(r);
+  // The data rules (src/model/rules.ts): record numbers, archive, rules that look at other rows, user fields.
+  const numbered = numberRule(r);
+  const archive = r.archive === true;
+  const checked = hasWriteChecks(r);
+  const users = userFields(r);
+  const archived = archiveMessages(r);
   const hook = (h: HookName): boolean => r.hooks?.includes(h) ?? false;
   // A hook is called through a local bound to its full § Interfaces type: a hand-written hook with fewer parameters
   // is assignable to that type (so it is still checked), but a direct call with every argument would not compile.
@@ -76,6 +84,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     hook("beforeDelete") ||
     actions.length > 0 ||
     transitions.length > 0 ||
+    archive ||
     (ops.has("delete") && (user || whileParentRefs(r, "delete").length > 0 || emits(model, r, "deleted")));
   const byId = (id: string): string => `eq(${col("id")}, ${id})`;
   const order = (t: string): string => `asc(${t}.createdAt), asc(${t}.id)`;
@@ -90,7 +99,11 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   let moneyKinds = false;
   const hooks = new Set<string>();
   const auth = new Set<string>();
+  /** What the data rules import from ./rules.ts and ./numbers.ts. */
+  const rules = new Set<string>();
+  const numbers = new Set<string>();
   let enqueue = false;
+  const needs: Needs = { drizzle, rules, http };
 
   // ---- the business rules' code, each returning lines ----
   /** The caller's user, at the top of a handler that checks a rule. */
@@ -129,6 +142,35 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     }
     return out;
   };
+  /** A row that is archived refuses every write: 409, naming the way back. */
+  const archivedGuard = (row: string): string[] => {
+    if (!archive) return [];
+    http.add("HttpError");
+    return [`if (${row}.archivedAt) throw new HttpError(409, ${q(archived.archived)});`];
+  };
+  /** A child is not added to an archived parent (create, or an update that moves it to another parent). */
+  const archivedParents = (parentId: (field: string) => string, d: string, onlyChanged?: (field: string) => string): string[] => {
+    const out: string[] = [];
+    for (const ref of r.refs) {
+      const parent = model.resources.find((p) => p.name === ref.resource)!;
+      if (!parent.archive) continue;
+      const pt = tableOf(model, parent.name);
+      drizzle.add("eq");
+      http.add("HttpError");
+      const lines = [
+        `const [holder] = await ${d}.select({ archivedAt: ${pt}.archivedAt }).from(${pt}).where(eq(${pt}.id, ${parentId(ref.field)}));`,
+        `if (holder?.archivedAt) throw new HttpError(409, ${q(archivedParentMessage(parent, r))}, ${q(ref.field)});`,
+      ];
+      out.push(onlyChanged ? `if (${onlyChanged(ref.field)}) {` : `{`, ...lines.map((l) => `  ${l}`), `}`);
+    }
+    return out;
+  };
+  /** The check of the rules that look at other rows, on a stored row, inside the transaction `tx`. */
+  const checkRules = (row: string): string[] => {
+    if (!checked) return [];
+    http.add("found");
+    return [`await check${T}Rules(tx, ${row});`];
+  };
   /** Queues the event for every webhook that listens to it, in the write's transaction. */
   const emit = (event: string, row: string, d: string): string[] => {
     if (!emits(model, r, event)) return [];
@@ -159,8 +201,8 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   }
 
   // ---- create ----
-  const createParents = parentChecks("create", (f) => `body.${f}`, "tx");
-  const createTx = hook("beforeCreate") || hook("afterCreate") || createParents.length > 0 || emits(model, r, "created") || joins.length > 0;
+  const createParents = [...parentChecks("create", (f) => `body.${f}`, "tx"), ...archivedParents((f) => `body.${f}`, "tx")];
+  const createTx = hook("beforeCreate") || hook("afterCreate") || createParents.length > 0 || emits(model, r, "created") || joins.length > 0 || checked || numbered !== undefined;
   /** Each link field's ids from the body (a 400 for a bad array), read right after the body is checked; and their writes after the row is stored. */
   const readLinks = joins.map((j) => `const ${j.field} = linkIds(req.body, ${q(j.field)});`);
   const writeLinks = (row: string, d: string, orEmpty = false): string[] =>
@@ -172,7 +214,10 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   }
   // An owned row needs a user to own it, whatever the create rule says.
   const createRule = ruleFor(r, "create") ?? (owner ? ["user"] : undefined);
-  const insertValues = (v: string): string => (owner ? `{ ...${v}, ${owner}: user!.id }` : v);
+  const insertValues = (v: string): string => {
+    const extra = [...(owner ? [`${owner}: user!.id`] : []), ...(numbered ? [numbered.field.name] : [])];
+    return extra.length ? `{ ...${v}, ${extra.join(", ")} }` : v;
+  };
   /**
    * What creating one row does, in a transaction `tx` (and its hook context `ctx`): the body checked, the parents'
    * states, beforeCreate, the insert, afterCreate, the event; the lines end by returning the stored row. POST / runs
@@ -185,8 +230,12 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     ...(hook("beforeCreate")
       ? [bind("beforeCreate", "(input: typeof body, ctx: HookContext) => Promise<typeof body>"), `const input = await beforeCreate(body, ctx);`]
       : []),
+    ...(numbered
+      ? (numbers.add("recordNumber"), [`const ${numbered.field.name} = await recordNumber(tx, ${q(numbered.key)}, ${q(numbered.pattern)}, ${numbered.yearly});`])
+      : []),
     `const [row] = await tx.insert(${table}).values(${insertValues(hook("beforeCreate") ? "input" : "body")}).returning();`,
     ...(links && joins.length ? (http.add("found"), writeLinks(`found(row, ${q(T)}).id`, "tx")) : []),
+    ...checkRules(`found(row, ${q(T)})`),
     ...(hook("afterCreate")
       ? (drizzle.add("eq"),
         [
@@ -231,7 +280,13 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     drizzle.add("asc");
     const lines: string[] = [...userLine];
     const readRule = scoped ? ruleFor(r, "read") : undefined;
-    const query = listQuery(r, model);
+    // `?assignee=me` and the like: a user field's "me" is the caller's id.
+    let queryExpr = "req.query";
+    if (users.length) {
+      rules.add("meQuery");
+      queryExpr = `meQuery(req.query, user, ${strings(users.map((f) => f.name))})`;
+    }
+    const query = listQuery(r, model, queryExpr);
     for (const name of query.drizzle) drizzle.add(name);
     for (const name of query.list) list.add(name);
     lines.push(...query.lines);
@@ -245,6 +300,13 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         lines.push(`const visible = ${where ? `and(${where}, scope === null ? undefined : eq(${col(owner)}, scope))` : `scope === null ? undefined : eq(${col(owner)}, scope)`};`);
         where = "visible";
       }
+    }
+    if (archive) {
+      // Archived rows are left out unless asked for: ?archived=true lists only them, ?archived=all both.
+      rules.add("archivedWhere");
+      drizzle.add("and");
+      lines.push(`const listed = and(${where ? `${where}, ` : ""}archivedWhere(req.query, ${col("archivedAt")}, ${q(archived.filter)}));`);
+      where = "listed";
     }
     return { lines, where, sorted: query.sorted };
   };
@@ -351,10 +413,13 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
 
   // ---- update hooks and rules shared by PUT, PATCH and counters ----
   const editableState = sm?.editable === true;
+  const moved = (f: string): string => `body.${f} !== undefined && body.${f} !== row.${f}`;
+  const archivedMoves = archivedParents((f) => `body.${f}!`, "tx", moved);
   const updateParents = (d: string): string[] => [
     ...parentChecks("update", (f) => `row.${f}`, d),
     // A row moved to another parent is added to that parent.
-    ...parentChecks("create", (f) => `body.${f}!`, d, (f) => `body.${f} !== undefined && body.${f} !== row.${f}`),
+    ...parentChecks("create", (f) => `body.${f}!`, d, moved),
+    ...(d === "tx" ? archivedMoves : []),
   ];
   const moveCheck = editableState ? [`if (body.${sm!.field} !== undefined && body.${sm!.field} !== row.${sm!.field}) await check${T}Move(tx, row, body.${sm!.field});`] : [];
   /** beforeUpdate, when declared, with the current row `row` and the change (`input`: the change's input type). */
@@ -365,17 +430,18 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const afterUpdate = (stored: string): string[] =>
     hook("afterUpdate") ? [bind("afterUpdate", "(current: typeof row, before: typeof row, ctx: HookContext) => Promise<void>"), `await afterUpdate(${stored}, row, ctx);`] : [];
   const updateHooks = hook("beforeUpdate") || hook("afterUpdate");
-  const updateTx = updateHooks || whileParentRefs(r, "update").length > 0 || whileParentRefs(r, "create").length > 0 || editableState || emits(model, r, "updated") || joins.length > 0;
-  /** The update rule's checks on the loaded `row`: read (404), then update (401/403). */
-  const updatePerms = [...readCheck("row"), ...allow(ruleFor(r, "update"), "row")];
+  const updateTx =
+    updateHooks || whileParentRefs(r, "update").length > 0 || whileParentRefs(r, "create").length > 0 || editableState || emits(model, r, "updated") || joins.length > 0 || checked || archivedMoves.length > 0;
+  /** The update rule's checks on the loaded `row`: read (404), then update (401/403), then not archived (409). */
+  const updatePerms = [...readCheck("row"), ...allow(ruleFor(r, "update"), "row"), ...archivedGuard("row")];
   const updatedEvent = (stored: string): string[] => emit("updated", stored, "tx");
   /**
    * afterUpdate, when declared, with the stored row and the row before; then the response, or in a transaction the
    * transaction's value.
    */
   const answerUpdate = (stored: string): string[] =>
-    hook("afterUpdate") || emits(model, r, "updated")
-      ? [`const stored = found(${stored}, ${q(T)});`, ...afterUpdate("stored"), ...updatedEvent("stored"), `return stored;`]
+    hook("afterUpdate") || emits(model, r, "updated") || checked
+      ? [`const stored = found(${stored}, ${q(T)});`, ...checkRules("stored"), ...afterUpdate("stored"), ...updatedEvent("stored"), `return stored;`]
       : [updateTx ? `return found(${stored}, ${q(T)});` : `res.json(${show(`found(${stored}, ${q(T)})`)});`];
 
   if (ops.has("get"))
@@ -523,6 +589,10 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       }
     }
     if (user || needsUser(child)) auth.add("userOf");
+    if (child.archive) {
+      drizzle.add("and").add("isNull");
+      where = `and(${where}, isNull(${c}.archivedAt))`;
+    }
     lines.push(`res.json(await db.select().from(${c}).where(${where}).orderBy(${order(c)}));`);
     body.push(...handler("get", `/:id/${child.path}`, lines));
   }
@@ -557,10 +627,10 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     drizzle.add("and").add("sql");
     http.add("HttpError").add("integerInput");
     const field = col(counter.field);
-    const counterTx = updateHooks || whileParentRefs(r, "update").length > 0 || emits(model, r, "updated");
+    const counterTx = updateHooks || whileParentRefs(r, "update").length > 0 || emits(model, r, "updated") || checked;
     const result = counterTx ? "updated" : "row";
     const loadCall = `${load}(req.params.id${counterTx ? ", tx" : ""})`;
-    const perms = [...readCheck("row"), ...allow(actionRule(r, counter.action), "row")];
+    const perms = [...readCheck("row"), ...allow(actionRule(r, counter.action), "row"), ...archivedGuard("row")];
     const lines = [
       counterTx || perms.length ? `const row = await ${loadCall};` : `await ${loadCall};`,
       ...perms,
@@ -577,6 +647,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       `  await ${loadCall};`,
       `  throw new HttpError(409, delta < 0 ? ${q(`${counter.field} cannot go below ${floor}`)} : ${q(`${counter.field} cannot go above ${ceiling}`)});`,
       `}`,
+      ...(checked ? checkRules(result) : []),
       ...afterUpdate(result),
       ...emit("updated", result, "tx"),
     ];
@@ -594,7 +665,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   // ---- custom actions ----
   // A resource with only hooks and actions keeps the hooks runtime's actionRoute; with any business rule on the
   // action's way (permissions, whileParent, an event, aggregates) the route is written out here.
-  const richActions = user || whileParentRefs(r, "update").length > 0 || decorated || actions.some((a) => emits(model, r, a.name));
+  const richActions = user || whileParentRefs(r, "update").length > 0 || decorated || archive || actions.some((a) => emits(model, r, a.name));
   if (actions.length && !richActions) hooks.add("actionRoute");
   for (const a of actions) {
     if (!richActions) {
@@ -609,6 +680,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
             `const row = await ${load}(req.params.id, tx);`,
             ...readCheck("row"),
             ...allow(actionRule(r, a.name), "row"),
+            ...archivedGuard("row"),
             ...parentChecks("update", (x) => `row.${x}`, "tx"),
             `const done = await custom.${actionExportName(a.name)}(row, req.body, ctx);`,
             ...emit(a.name, "done", "tx"),
@@ -649,6 +721,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       lines.push(
         `const [moved] = await tx.update(${table}).set({ ${sm.field}: ${q(t.to)} }).where(and(${byId("row.id")}, eq(${col(sm.field)}, ${state}))).returning();`,
         `if (!moved) throw new HttpError(409, ${q(`the ${singular} changed while it was being moved; try again`)});`,
+        ...(checked ? [`await check${T}Rules(tx, moved);`] : []),
       );
       if (t.effect) {
         hooks.add("type HookContext");
@@ -721,6 +794,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
               `const row = await ${load}(req.params.id, tx);`,
               ...readCheck("row"),
               ...allow(actionRule(r, t.name), "row"),
+              ...archivedGuard("row"),
               ...parentChecks("update", (x) => `row.${x}`, "tx"),
               `return ${transitionsName}[${q(t.name)}](tx, row, req.body);`,
             ],
@@ -728,6 +802,23 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
           ),
         ]),
       );
+    }
+  }
+
+  // ---- archive and restore ----
+  if (archive) {
+    http.add("HttpError").add("found");
+    for (const name of ["archive", "restore"] as const) {
+      const lines = [
+        `const row = await ${load}(req.params.id, tx);`,
+        ...readCheck("row"),
+        ...allow(actionRule(r, name), "row"),
+        `if (${name === "archive" ? "row.archivedAt" : "!row.archivedAt"}) throw new HttpError(409, ${q(name === "archive" ? archived.already : archived.not)});`,
+        `const done = found((await tx.update(${table}).set({ archivedAt: ${name === "archive" ? "new Date()" : "null"} }).where(${byId("row.id")}).returning())[0], ${q(T)});`,
+        ...emit(name, "done", "tx"),
+        `return done;`,
+      ];
+      body.push(...handler("post", `/:id/${name}`, [...userLine, ...transaction(lines, `res.json(${show("result")});`)]));
     }
   }
 
@@ -798,6 +889,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     );
   }
 
+  if (checked) top.push(``, ...checkFunction(r, model, needs));
   if (body.some((l) => l.includes("const ctx: HookContext"))) hooks.add("type HookContext");
   if (txRuntime || decorated) hooks.add("type Tx");
   if (user) auth.add("userOf");
@@ -835,6 +927,8 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   if (list.size) out.push(`import { ${sorted(list)} } from "./list.ts";`);
   if (checks.length) out.push(`import { checkFiles, type FileField } from "./files.ts";`);
   if (csvUsed.size) out.push(`import { ${[...csvUsed].sort((a, b) => (a.replace("type ", "").toLowerCase() < b.replace("type ", "").toLowerCase() ? -1 : 1)).join(", ")} } from "./csv.ts";`);
+  if (numbers.size) out.push(`import { ${sorted(numbers)} } from "./numbers.ts";`);
+  if (rules.size) out.push(`import { ${sorted(rules)} } from "./rules.ts";`);
   if (auth.size) out.push(`import { ${sorted(auth)} } from "./auth.ts";`);
   if (custom) out.push(`import * as custom from "./${kebab(T)}.custom.ts";`);
   if (hooks.size) out.push(`import { ${sorted(hooks)} } from "./hooks.ts";`);

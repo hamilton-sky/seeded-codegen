@@ -124,8 +124,15 @@ function dbMessage(e: DbError & { code: string }): DbMessage {
   const column = ident(e.detail, /^Key \(([^)]*)\)=/);
   const table = ident(e.table, /^(.*)$/);
   switch (e.code) {
-    case "23505":
-      return known(table && column ? `unique:${table}.${column}` : undefined) ?? (column ? { message: `${sentence(fieldName(column))} is already taken`, field: fieldName(column) } : { message: "A value that must be unique is already taken" });
+    case "23505": {
+      // A unique index over several columns, an expression or a condition is named in the error (`constraint`).
+      const index = ident(e.constraint, /^(.*)$/);
+      return (
+        known(index ? `unique:${index}` : undefined) ??
+        known(table && column ? `unique:${table}.${column}` : undefined) ??
+        (column ? { message: `${sentence(fieldName(column))} is already taken`, field: fieldName(column) } : { message: "A value that must be unique is already taken" })
+      );
+    }
     case "23503": {
       const parent = ident(e.detail, /is not present in table "([^"]*)"/);
       return (

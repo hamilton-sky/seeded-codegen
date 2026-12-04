@@ -8,6 +8,7 @@ import { decimalOf, scaleOf } from "../model/formats";
 import { formulaFails, formulaFields, type Formula } from "../http/business";
 import { tableConst } from "./names";
 import { actionRule, ruleFor } from "./render-rules";
+import { scenariosSetDb } from "./render-tests-constraints";
 
 const q = (s: string): string => JSON.stringify(s);
 
@@ -225,11 +226,11 @@ export function rulesImports(model: ApiModel): string[] {
   if (model.webhooks.length) out.push(`import { createHmac } from "node:crypto";`, `import { createServer } from "node:http";`, `import { deliverWebhooks } from "../src/server/events.ts";`);
   const routers = model.jobs.filter((j) => j.transition).length ? [`import { JOBS } from "../src/server/jobs.ts";`] : [];
   const setsState = model.resources.some((r) => r.allFields.some((f) => f.isRef?.whileParent && ((f.isRef.whileParent.operations ?? ["create"]).includes("create") || heldState(model, f)?.path === null)));
-  return [...out, ...routers, ...(setsState ? [`import { eq } from "drizzle-orm";`] : [])];
+  return [...out, ...routers, ...(setsState || scenariosSetDb(model) ? [`import { eq } from "drizzle-orm";`] : [])];
 }
 
 /** Tables the rule tests write besides the resources' (truncated before each test). */
-export const extraTables = (model: ApiModel): string[] => [...model.resources.flatMap((r) => r.joins.map((j) => j.table)), ...(model.webhooks.length ? ["codegen_webhook_outbox"] : [])];
+export const extraTables = (model: ApiModel): string[] => [...model.resources.flatMap((r) => r.joins.map((j) => j.table)), ...(model.webhooks.length ? ["codegen_webhook_outbox"] : []), ...(model.resources.some((r) => r.number !== undefined) ? ["codegen_number_sequences"] : [])];
 
 /** The tests of one resource's rules. */
 export function rulesTests(r: ModelResource, model: ApiModel): string[] {
