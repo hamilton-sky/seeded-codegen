@@ -1,0 +1,324 @@
+{
+  "name": "fleet \u2014 a van's readings, with an odometer that only goes up and fuel that fits the tank",
+  "description": "Written from targets/fleet/requests.md only. The UI adds a diesel van and refuses a duplicate plate, a lower-case plate and a diesel van with no tank. Over HTTP a fill-up is logged with a +01:00 time answered in UTC, then a reading; a lower odometer and more litres than the tank are refused, and the next fill-up goes in. The UI shows the latest odometer, three readings and the fuel totals; correcting a reading moves the totals, the log comes in time order, the UI lists the van among the diesel ones and it can't be removed.",
+  "steps": [
+    {
+      "action": "fleet_create",
+      "description": "UI: add the diesel van",
+      "extra": {
+        "resource": "vans",
+        "values": {
+          "Plate": "AB-123-CD",
+          "Make": "Ford Transit",
+          "Fuel": "diesel",
+          "Tank litres": 80
+        },
+        "store_id_as": "van_id"
+      }
+    },
+    {
+      "action": "fleet_assert_detail",
+      "description": "UI: no readings yet",
+      "extra": {
+        "resource": "vans",
+        "values": {
+          "Plate": "AB-123-CD",
+          "Reading count": 0
+        }
+      }
+    },
+    {
+      "action": "fleet_create",
+      "description": "UI: a second van with the same plate is refused",
+      "extra": {
+        "resource": "vans",
+        "values": {
+          "Plate": "AB-123-CD",
+          "Make": "Iveco Daily",
+          "Fuel": "diesel",
+          "Tank litres": 90
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "fleet_create",
+      "description": "UI: a plate in lower case is refused",
+      "extra": {
+        "resource": "vans",
+        "values": {
+          "Plate": "zz-9",
+          "Make": "Iveco Daily",
+          "Fuel": "diesel",
+          "Tank litres": 90
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "fleet_create",
+      "description": "UI: a diesel van with no tank is refused",
+      "extra": {
+        "resource": "vans",
+        "values": {
+          "Plate": "EF-456-GH",
+          "Make": "Iveco Daily",
+          "Fuel": "diesel"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Monday's fill-up, in Lisbon summer time",
+      "extra": {
+        "method": "POST",
+        "path": "/readings",
+        "json": {
+          "vanId": "{{van_id}}",
+          "readAt": "2026-06-01T08:45:00+01:00",
+          "odometerKm": 41200,
+          "driver": "Jo Silva",
+          "litres": 52.5,
+          "cost": 81.38
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: logged",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: answered in UTC",
+      "extra": {
+        "path": "readAt",
+        "contains": "T07:45:00"
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "first_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a week later, no fuel",
+      "extra": {
+        "method": "POST",
+        "path": "/readings",
+        "json": {
+          "vanId": "{{van_id}}",
+          "readAt": "2026-06-08T07:30:00Z",
+          "odometerKm": 41950,
+          "driver": "Jo Silva"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: logged",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a reading lower than last week's is refused",
+      "extra": {
+        "method": "POST",
+        "path": "/readings",
+        "json": {
+          "vanId": "{{van_id}}",
+          "readAt": "2026-06-15T07:30:00Z",
+          "odometerKm": 41900,
+          "driver": "Jo Silva"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: more litres than the tank is refused",
+      "extra": {
+        "method": "POST",
+        "path": "/readings",
+        "json": {
+          "vanId": "{{van_id}}",
+          "readAt": "2026-06-15T07:30:00Z",
+          "odometerKm": 42610,
+          "driver": "Jo Silva",
+          "litres": 85,
+          "cost": 130
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the next fill-up",
+      "extra": {
+        "method": "POST",
+        "path": "/readings",
+        "json": {
+          "vanId": "{{van_id}}",
+          "readAt": "2026-06-15T07:30:00Z",
+          "odometerKm": 42610,
+          "driver": "Jo Silva",
+          "litres": 60,
+          "cost": 92.4
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: logged",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "fleet_open_detail",
+      "description": "UI: open the van",
+      "extra": {
+        "resource": "vans",
+        "id": "{{van_id}}"
+      }
+    },
+    {
+      "action": "fleet_assert_detail",
+      "description": "UI: latest odometer, three readings, 112.5 litres for 173.78",
+      "extra": {
+        "resource": "vans",
+        "values": {
+          "Odometer km": 42610,
+          "Reading count": 3,
+          "Litres total": 112.5,
+          "Cost total": 173.78
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: correct Monday's litres",
+      "extra": {
+        "method": "PATCH",
+        "path": "/readings/{{first_id}}",
+        "json": {
+          "litres": 50.5,
+          "cost": 78.28
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: corrected",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the van's totals follow",
+      "extra": {
+        "method": "GET",
+        "path": "/vans/{{van_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: 110.5 litres",
+      "extra": {
+        "path": "litresTotal",
+        "equals": 110.5
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: 170.68 euros",
+      "extra": {
+        "path": "costTotal",
+        "equals": 170.68
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the van's log, in time order",
+      "extra": {
+        "method": "GET",
+        "path": "/vans/{{van_id}}/readings"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: found",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: three readings",
+      "extra": {
+        "path": "",
+        "length": 3
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the first is Monday's",
+      "extra": {
+        "path": "0.odometerKm",
+        "equals": 41200
+      }
+    },
+    {
+      "action": "fleet_open_list",
+      "description": "UI: list the diesel vans",
+      "extra": {
+        "resource": "vans",
+        "filters": {
+          "Fuel": "diesel"
+        }
+      }
+    },
+    {
+      "action": "fleet_assert_row",
+      "description": "UI: AB-123-CD is there",
+      "extra": {
+        "resource": "vans",
+        "values": {
+          "Plate": "AB-123-CD",
+          "Reading count": 3
+        }
+      }
+    },
+    {
+      "action": "fleet_delete",
+      "description": "UI: the van cannot be removed, it has readings",
+      "extra": {
+        "resource": "vans",
+        "id": "{{van_id}}",
+        "expect_error": true
+      }
+    }
+  ]
+}

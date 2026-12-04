@@ -1,0 +1,511 @@
+{
+  "name": "rota \u2014 a two-person shift fills, frees a spot and is cancelled with its sign-ups",
+  "description": "Written from targets/rota/requests.md only. Over HTTP the coordinator adds a Saturday shift for two (a volunteer can't). The UI refuses a volunteer added with nobody signed in. Over HTTP three volunteers add themselves; Ben can't sign Amy up, Amy signs herself up and the coordinator signs Ben up. The UI shows the shift full. Cal can't join, the shift can't shrink, Amy cancels and Cal takes the spot. The UI shows Amy on no shift and lists her cancelled sign-up. The shift can't be removed; cancelling it frees every spot, which the UI shows.",
+  "steps": [
+    {
+      "action": "http_request",
+      "description": "API: the coordinator adds a two-person Saturday shift",
+      "extra": {
+        "method": "POST",
+        "path": "/shifts",
+        "json": {
+          "title": "Saturday distribution",
+          "startsAt": "2031-05-03T09:00:00+01:00",
+          "endsAt": "2031-05-03T13:00:00+01:00",
+          "cap": 2
+        },
+        "headers": {
+          "x-user-id": "cora",
+          "x-user-role": "coordinator"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: open",
+      "extra": {
+        "path": "status",
+        "equals": "open"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: answered in UTC",
+      "extra": {
+        "path": "startsAt",
+        "contains": "T08:00:00"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: two spots left",
+      "extra": {
+        "path": "spotsLeft",
+        "equals": 2
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "shift_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a volunteer cannot add shifts",
+      "extra": {
+        "method": "POST",
+        "path": "/shifts",
+        "json": {
+          "title": "My own shift",
+          "startsAt": "2031-05-04T09:00:00Z",
+          "endsAt": "2031-05-04T10:00:00Z",
+          "cap": 1
+        },
+        "headers": {
+          "x-user-id": "amy"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: forbidden",
+      "extra": {
+        "expected": 403
+      }
+    },
+    {
+      "action": "rota_create",
+      "description": "UI: adding a volunteer with nobody signed in is refused",
+      "extra": {
+        "resource": "volunteers",
+        "values": {
+          "Full name": "Dee Ray",
+          "Phone": "+44 20 7946 0202",
+          "User name": "dee"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Amy Bell adds themselves",
+      "extra": {
+        "method": "POST",
+        "path": "/volunteers",
+        "json": {
+          "fullName": "Amy Bell",
+          "phone": "+44 20 7946 0101",
+          "userName": "amy"
+        },
+        "headers": {
+          "x-user-id": "amy"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep the id",
+      "extra": {
+        "path": "id",
+        "store_as": "amy_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Ben Okoro adds themselves",
+      "extra": {
+        "method": "POST",
+        "path": "/volunteers",
+        "json": {
+          "fullName": "Ben Okoro",
+          "phone": "+44 20 7946 0101",
+          "userName": "ben"
+        },
+        "headers": {
+          "x-user-id": "ben"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep the id",
+      "extra": {
+        "path": "id",
+        "store_as": "ben_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Cal Moss adds themselves",
+      "extra": {
+        "method": "POST",
+        "path": "/volunteers",
+        "json": {
+          "fullName": "Cal Moss",
+          "phone": "+44 20 7946 0101",
+          "userName": "cal"
+        },
+        "headers": {
+          "x-user-id": "cal"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep the id",
+      "extra": {
+        "path": "id",
+        "store_as": "cal_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Ben cannot sign Amy up",
+      "extra": {
+        "method": "POST",
+        "path": "/signups",
+        "json": {
+          "shiftId": "{{shift_id}}",
+          "volunteerId": "{{amy_id}}"
+        },
+        "headers": {
+          "x-user-id": "ben"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: forbidden",
+      "extra": {
+        "expected": 403
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Amy signs herself up",
+      "extra": {
+        "method": "POST",
+        "path": "/signups",
+        "json": {
+          "shiftId": "{{shift_id}}",
+          "volunteerId": "{{amy_id}}"
+        },
+        "headers": {
+          "x-user-id": "amy"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: confirmed",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: confirmed",
+      "extra": {
+        "path": "status",
+        "equals": "confirmed"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: Amy made it",
+      "extra": {
+        "path": "signedUpBy",
+        "equals": "amy"
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep the sign-up",
+      "extra": {
+        "path": "id",
+        "store_as": "amy_signup"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the coordinator signs Ben up",
+      "extra": {
+        "method": "POST",
+        "path": "/signups",
+        "json": {
+          "shiftId": "{{shift_id}}",
+          "volunteerId": "{{ben_id}}"
+        },
+        "headers": {
+          "x-user-id": "cora",
+          "x-user-role": "coordinator"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: confirmed",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the coordinator made it",
+      "extra": {
+        "path": "signedUpBy",
+        "equals": "cora"
+      }
+    },
+    {
+      "action": "rota_open_detail",
+      "description": "UI: open the shift",
+      "extra": {
+        "resource": "shifts",
+        "id": "{{shift_id}}"
+      }
+    },
+    {
+      "action": "rota_assert_detail",
+      "description": "UI: full, no spots left",
+      "extra": {
+        "resource": "shifts",
+        "values": {
+          "Title": "Saturday distribution",
+          "Cap": 2,
+          "Filled": 2,
+          "Spots left": 0,
+          "Status": "open"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Cal cannot join a full shift",
+      "extra": {
+        "method": "POST",
+        "path": "/signups",
+        "json": {
+          "shiftId": "{{shift_id}}",
+          "volunteerId": "{{cal_id}}"
+        },
+        "headers": {
+          "x-user-id": "cal"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: full",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the shift cannot shrink to one",
+      "extra": {
+        "method": "PATCH",
+        "path": "/shifts/{{shift_id}}",
+        "json": {
+          "cap": 1
+        },
+        "headers": {
+          "x-user-id": "cora",
+          "x-user-role": "coordinator"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Amy cancels her sign-up",
+      "extra": {
+        "method": "POST",
+        "path": "/signups/{{amy_signup}}/cancel",
+        "headers": {
+          "x-user-id": "amy"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: cancelled",
+      "extra": {
+        "path": "status",
+        "equals": "cancelled"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: now Cal gets the spot",
+      "extra": {
+        "method": "POST",
+        "path": "/signups",
+        "json": {
+          "shiftId": "{{shift_id}}",
+          "volunteerId": "{{cal_id}}"
+        },
+        "headers": {
+          "x-user-id": "cal"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: confirmed",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "rota_open_detail",
+      "description": "UI: open Amy's page",
+      "extra": {
+        "resource": "volunteers",
+        "id": "{{amy_id}}"
+      }
+    },
+    {
+      "action": "rota_assert_detail",
+      "description": "UI: Amy is on no shift now",
+      "extra": {
+        "resource": "volunteers",
+        "values": {
+          "Full name": "Amy Bell",
+          "Shift count": 0
+        }
+      }
+    },
+    {
+      "action": "rota_open_list",
+      "description": "UI: list the cancelled sign-ups",
+      "extra": {
+        "resource": "signups",
+        "filters": {
+          "Status": "cancelled"
+        }
+      }
+    },
+    {
+      "action": "rota_assert_row",
+      "description": "UI: Amy's is there",
+      "extra": {
+        "resource": "signups",
+        "values": {
+          "Volunteer": "Amy Bell",
+          "Status": "cancelled"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the shift cannot be removed, it has sign-ups",
+      "extra": {
+        "method": "DELETE",
+        "path": "/shifts/{{shift_id}}",
+        "headers": {
+          "x-user-id": "cora",
+          "x-user-role": "coordinator"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the coordinator cancels it",
+      "extra": {
+        "method": "POST",
+        "path": "/shifts/{{shift_id}}/cancel",
+        "headers": {
+          "x-user-id": "cora",
+          "x-user-role": "coordinator"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: nobody is on it now",
+      "extra": {
+        "path": "filled",
+        "equals": 0
+      }
+    },
+    {
+      "action": "rota_open_detail",
+      "description": "UI: open the shift again",
+      "extra": {
+        "resource": "shifts",
+        "id": "{{shift_id}}"
+      }
+    },
+    {
+      "action": "rota_assert_detail",
+      "description": "UI: cancelled, with every spot free",
+      "extra": {
+        "resource": "shifts",
+        "values": {
+          "Status": "cancelled",
+          "Filled": 0
+        }
+      }
+    }
+  ]
+}

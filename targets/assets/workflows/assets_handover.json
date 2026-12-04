@@ -1,0 +1,403 @@
+{
+  "name": "assets \u2014 a laptop given out, repaired and returned, and a licence that never goes over its seats",
+  "description": "Written from targets/assets/requests.md only. The UI adds two people (a duplicate email is refused) and refuses a laptop added with nobody signed in. Over HTTP Sam can't add one, IT adds one for Noor, and the same serial in lower case is refused. The UI shows Noor with one laptop. It goes to repair, can't be given to Omar meanwhile, comes back to Noor and can't be retired while she has it; the UI lists it among the assigned. A one-seat licence goes to Noor, Omar can't have a second, the UI shows one of one in use, and Noor can't be removed.",
+  "steps": [
+    {
+      "action": "assets_create",
+      "description": "UI: Noor adds herself on her first day",
+      "extra": {
+        "resource": "people",
+        "values": {
+          "Full name": "Noor Haddad",
+          "Email": "noor.haddad@corp.example",
+          "Department": "sales"
+        },
+        "store_id_as": "noor_id"
+      }
+    },
+    {
+      "action": "assets_create",
+      "description": "UI: and Omar",
+      "extra": {
+        "resource": "people",
+        "values": {
+          "Full name": "Omar Diallo",
+          "Email": "omar.diallo@corp.example",
+          "Department": "engineering"
+        },
+        "store_id_as": "omar_id"
+      }
+    },
+    {
+      "action": "assets_create",
+      "description": "UI: a second person with Noor's email is refused",
+      "extra": {
+        "resource": "people",
+        "values": {
+          "Full name": "N. Haddad",
+          "Email": "noor.haddad@corp.example",
+          "Department": "sales"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "assets_create",
+      "description": "UI: adding a laptop with nobody signed in is refused",
+      "extra": {
+        "resource": "laptops",
+        "values": {
+          "Serial": "PF3XK9Q2",
+          "Model": "ThinkPad T14",
+          "Purchased on": "2025-03-01",
+          "Warranty ends": "2028-03-01"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Sam is not IT and cannot add a laptop",
+      "extra": {
+        "method": "POST",
+        "path": "/laptops",
+        "json": {
+          "serial": "PF3XK9Q2",
+          "model": "ThinkPad T14",
+          "purchasedOn": "2025-03-01",
+          "warrantyEnds": "2028-03-01"
+        },
+        "headers": {
+          "x-user-id": "sam"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: forbidden",
+      "extra": {
+        "expected": 403
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: IT adds a laptop and gives it to Noor",
+      "extra": {
+        "method": "POST",
+        "path": "/laptops",
+        "json": {
+          "serial": "PF3XK9Q2",
+          "model": "ThinkPad T14",
+          "purchasedOn": "2025-03-01",
+          "warrantyEnds": "2028-03-01",
+          "assignedToId": "{{noor_id}}"
+        },
+        "headers": {
+          "x-user-id": "ivan",
+          "x-user-role": "it"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: it is hers",
+      "extra": {
+        "path": "status",
+        "equals": "assigned"
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "laptop_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the same serial in lower case is refused",
+      "extra": {
+        "method": "POST",
+        "path": "/laptops",
+        "json": {
+          "serial": "pf3xk9q2",
+          "model": "ThinkPad T14",
+          "purchasedOn": "2025-03-01",
+          "warrantyEnds": "2028-03-01"
+        },
+        "headers": {
+          "x-user-id": "ivan",
+          "x-user-role": "it"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: already ours",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "assets_open_detail",
+      "description": "UI: open Noor",
+      "extra": {
+        "resource": "people",
+        "id": "{{noor_id}}"
+      }
+    },
+    {
+      "action": "assets_assert_detail",
+      "description": "UI: she has one laptop",
+      "extra": {
+        "resource": "people",
+        "values": {
+          "Full name": "Noor Haddad",
+          "Laptop count": 1,
+          "Seat count": 0
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the laptop goes to repair",
+      "extra": {
+        "method": "POST",
+        "path": "/laptops/{{laptop_id}}/repair",
+        "headers": {
+          "x-user-id": "ivan",
+          "x-user-role": "it"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: in repair",
+      "extra": {
+        "path": "status",
+        "equals": "repair"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: it cannot be given to Omar while in repair",
+      "extra": {
+        "method": "PATCH",
+        "path": "/laptops/{{laptop_id}}",
+        "json": {
+          "assignedToId": "{{omar_id}}"
+        },
+        "headers": {
+          "x-user-id": "ivan",
+          "x-user-role": "it"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: it comes back",
+      "extra": {
+        "method": "POST",
+        "path": "/laptops/{{laptop_id}}/repaired",
+        "headers": {
+          "x-user-id": "ivan",
+          "x-user-role": "it"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: back with Noor",
+      "extra": {
+        "path": "assignedToId",
+        "equals": "{{noor_id}}"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: it cannot be retired while Noor has it",
+      "extra": {
+        "method": "POST",
+        "path": "/laptops/{{laptop_id}}/retire",
+        "headers": {
+          "x-user-id": "ivan",
+          "x-user-role": "it"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "assets_open_list",
+      "description": "UI: list the laptops people have",
+      "extra": {
+        "resource": "laptops",
+        "filters": {
+          "Status": "assigned"
+        }
+      }
+    },
+    {
+      "action": "assets_assert_row",
+      "description": "UI: Noor's ThinkPad is there",
+      "extra": {
+        "resource": "laptops",
+        "values": {
+          "Serial": "PF3XK9Q2",
+          "Status": "assigned"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: IT buys one Figma seat",
+      "extra": {
+        "method": "POST",
+        "path": "/licences",
+        "json": {
+          "product": "Figma",
+          "vendorUrl": "https://figma.example",
+          "seats": 1
+        },
+        "headers": {
+          "x-user-id": "ivan",
+          "x-user-role": "it"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: added",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "lic_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Noor gets the seat",
+      "extra": {
+        "method": "POST",
+        "path": "/licence-seats",
+        "json": {
+          "licenceId": "{{lic_id}}",
+          "personId": "{{noor_id}}"
+        },
+        "headers": {
+          "x-user-id": "ivan",
+          "x-user-role": "it"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: given",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Omar cannot have a second seat we don't pay for",
+      "extra": {
+        "method": "POST",
+        "path": "/licence-seats",
+        "json": {
+          "licenceId": "{{lic_id}}",
+          "personId": "{{omar_id}}"
+        },
+        "headers": {
+          "x-user-id": "ivan",
+          "x-user-role": "it"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "assets_open_detail",
+      "description": "UI: open the licence",
+      "extra": {
+        "resource": "licences",
+        "id": "{{lic_id}}"
+      }
+    },
+    {
+      "action": "assets_assert_detail",
+      "description": "UI: one seat of one in use",
+      "extra": {
+        "resource": "licences",
+        "values": {
+          "Product": "Figma",
+          "Seats": 1,
+          "Seats used": 1
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Noor cannot be removed while she has the laptop",
+      "extra": {
+        "method": "DELETE",
+        "path": "/people/{{noor_id}}",
+        "headers": {
+          "x-user-id": "ivan",
+          "x-user-role": "it"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    }
+  ]
+}

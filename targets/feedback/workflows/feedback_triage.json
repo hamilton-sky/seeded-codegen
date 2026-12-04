@@ -1,0 +1,366 @@
+{
+  "name": "feedback \u2014 a detractor tagged, triaged and closed, with the topic's average following along",
+  "description": "Written from targets/feedback/requests.md only. The UI makes a topic, kept in lower case, and refuses the same name in capitals. Over HTTP a detractor arrives with a repeated area and a +01:00 time, a promoter arrives already tagged, and a score of 11 is refused. The UI shows the detractor new and refuses Triage with no topic; once tagged over HTTP the UI triages it, and the topic shows two pieces of feedback averaging 6.5. Closed, it can't be changed or lose its topic; the UI lists it as closed. Deleting the untriaged promoter leaves the topic at one, averaging 3.",
+  "steps": [
+    {
+      "action": "feedback_create",
+      "description": "UI: make the topic Late driver",
+      "extra": {
+        "resource": "topics",
+        "values": {
+          "Name": "Late driver"
+        },
+        "store_id_as": "late_id"
+      }
+    },
+    {
+      "action": "feedback_assert_detail",
+      "description": "UI: kept in lower case, with no feedback yet",
+      "extra": {
+        "resource": "topics",
+        "values": {
+          "Name": "late driver",
+          "Feedback count": 0
+        }
+      }
+    },
+    {
+      "action": "feedback_create",
+      "description": "UI: the same name in capitals is refused",
+      "extra": {
+        "resource": "topics",
+        "values": {
+          "Name": "LATE DRIVER"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a detractor writes in from the app",
+      "extra": {
+        "method": "POST",
+        "path": "/feedback",
+        "json": {
+          "score": 3,
+          "comment": "Driver came two hours late and the frozen food had thawed.",
+          "channel": "app",
+          "areas": [
+            "delivery",
+            "product",
+            "delivery"
+          ],
+          "receivedAt": "2026-11-28T19:20:00+01:00",
+          "customerEmail": "rosa@example.com"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: received",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: new",
+      "extra": {
+        "path": "status",
+        "equals": "new"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: a detractor",
+      "extra": {
+        "path": "sentiment",
+        "equals": "detractor"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: delivery counted once",
+      "extra": {
+        "path": "areas",
+        "length": 2
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: answered in UTC",
+      "extra": {
+        "path": "receivedAt",
+        "contains": "T18:20:00"
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "rosa_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a promoter writes in by email, already tagged",
+      "extra": {
+        "method": "POST",
+        "path": "/feedback",
+        "json": {
+          "score": 10,
+          "comment": "Lovely driver, on time to the minute.",
+          "channel": "email",
+          "topicIds": [
+            "{{late_id}}"
+          ]
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: received",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: a promoter",
+      "extra": {
+        "path": "sentiment",
+        "equals": "promoter"
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "happy_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a score of 11 is refused",
+      "extra": {
+        "method": "POST",
+        "path": "/feedback",
+        "json": {
+          "score": 11,
+          "comment": "Off the scale",
+          "channel": "phone"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 400
+      }
+    },
+    {
+      "action": "feedback_open_detail",
+      "description": "UI: open Rosa's feedback",
+      "extra": {
+        "resource": "feedback",
+        "id": "{{rosa_id}}"
+      }
+    },
+    {
+      "action": "feedback_assert_detail",
+      "description": "UI: new, a detractor, from the app",
+      "extra": {
+        "resource": "feedback",
+        "values": {
+          "Score": 3,
+          "Channel": "app",
+          "Sentiment": "detractor",
+          "Status": "new"
+        }
+      }
+    },
+    {
+      "action": "feedback_action",
+      "description": "UI: Triage is refused, it has no topic yet",
+      "extra": {
+        "resource": "feedback",
+        "id": "{{rosa_id}}",
+        "action": "triage",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: tag it Late driver",
+      "extra": {
+        "method": "PUT",
+        "path": "/feedback/{{rosa_id}}/topics/{{late_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: tagged",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: one topic",
+      "extra": {
+        "path": "topicIds",
+        "length": 1
+      }
+    },
+    {
+      "action": "feedback_action",
+      "description": "UI: now it is triaged",
+      "extra": {
+        "resource": "feedback",
+        "id": "{{rosa_id}}",
+        "action": "triage",
+        "values": {
+          "Status": "triaged"
+        }
+      }
+    },
+    {
+      "action": "feedback_open_detail",
+      "description": "UI: open the topic",
+      "extra": {
+        "resource": "topics",
+        "id": "{{late_id}}"
+      }
+    },
+    {
+      "action": "feedback_assert_detail",
+      "description": "UI: two pieces of feedback averaging 6.5",
+      "extra": {
+        "resource": "topics",
+        "values": {
+          "Feedback count": 2,
+          "Average score": 6.5
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: close Rosa's feedback",
+      "extra": {
+        "method": "POST",
+        "path": "/feedback/{{rosa_id}}/close"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: closed",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: closed",
+      "extra": {
+        "path": "status",
+        "equals": "closed"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: closed feedback cannot be changed",
+      "extra": {
+        "method": "PATCH",
+        "path": "/feedback/{{rosa_id}}",
+        "json": {
+          "score": 5
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: nor lose its topic",
+      "extra": {
+        "method": "DELETE",
+        "path": "/feedback/{{rosa_id}}/topics/{{late_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "feedback_open_list",
+      "description": "UI: list the closed feedback",
+      "extra": {
+        "resource": "feedback",
+        "filters": {
+          "Status": "closed"
+        }
+      }
+    },
+    {
+      "action": "feedback_assert_row",
+      "description": "UI: Rosa's is there",
+      "extra": {
+        "resource": "feedback",
+        "values": {
+          "Score": 3,
+          "Status": "closed"
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the promoter's untriaged feedback can be deleted",
+      "extra": {
+        "method": "DELETE",
+        "path": "/feedback/{{happy_id}}"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: deleted",
+      "extra": {
+        "expected": 204
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the topic's average is Rosa's alone now",
+      "extra": {
+        "method": "GET",
+        "path": "/topics/{{late_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: one piece of feedback",
+      "extra": {
+        "path": "feedbackCount",
+        "equals": 1
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: averaging 3",
+      "extra": {
+        "path": "averageScore",
+        "equals": 3
+      }
+    }
+  ]
+}

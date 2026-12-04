@@ -1,0 +1,514 @@
+{
+  "name": "grants \u2014 an application scored by three outside reviewers and funded on an average of 7.67",
+  "description": "Written from targets/grants/requests.md only. The UI adds two organisations and refuses a duplicate name. Over HTTP the chair lists four reviewers, one from the applicant's organisation, and Ann applies. The UI shows the draft with no reviews and refuses Submit with nobody signed in. Over HTTP Ann submits, a score before review is refused, the chair starts the review, the insider can't score, and funding with two scores is refused. After the third score the UI shows three reviews averaging 7.67; the chair funds it, the UI lists it as funded and the organisation counts one application.",
+  "steps": [
+    {
+      "action": "grants_create",
+      "description": "UI: the applicant's organisation signs up",
+      "extra": {
+        "resource": "organisations",
+        "values": {
+          "Name": "Bus Station Arts",
+          "Website": "https://busarts.example"
+        },
+        "store_id_as": "org_id"
+      }
+    },
+    {
+      "action": "grants_create",
+      "description": "UI: the reviewers' organisation",
+      "extra": {
+        "resource": "organisations",
+        "values": {
+          "Name": "Northern Galleries Trust"
+        },
+        "store_id_as": "panel_org"
+      }
+    },
+    {
+      "action": "grants_create",
+      "description": "UI: a second organisation with the same name is refused",
+      "extra": {
+        "resource": "organisations",
+        "values": {
+          "Name": "Bus Station Arts"
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the chair lists rosa as a reviewer",
+      "extra": {
+        "method": "POST",
+        "path": "/reviewers",
+        "json": {
+          "userName": "rosa",
+          "fullName": "Rosa Reviewer",
+          "organisationId": "{{panel_org}}"
+        },
+        "headers": {
+          "x-user-id": "chloe",
+          "x-user-role": "chair"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: listed",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep the id",
+      "extra": {
+        "path": "id",
+        "store_as": "rosa_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the chair lists sam as a reviewer",
+      "extra": {
+        "method": "POST",
+        "path": "/reviewers",
+        "json": {
+          "userName": "sam",
+          "fullName": "Sam Reviewer",
+          "organisationId": "{{panel_org}}"
+        },
+        "headers": {
+          "x-user-id": "chloe",
+          "x-user-role": "chair"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: listed",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep the id",
+      "extra": {
+        "path": "id",
+        "store_as": "sam_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the chair lists tara as a reviewer",
+      "extra": {
+        "method": "POST",
+        "path": "/reviewers",
+        "json": {
+          "userName": "tara",
+          "fullName": "Tara Reviewer",
+          "organisationId": "{{panel_org}}"
+        },
+        "headers": {
+          "x-user-id": "chloe",
+          "x-user-role": "chair"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: listed",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep the id",
+      "extra": {
+        "path": "id",
+        "store_as": "tara_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the chair lists ines as a reviewer",
+      "extra": {
+        "method": "POST",
+        "path": "/reviewers",
+        "json": {
+          "userName": "ines",
+          "fullName": "Ines Reviewer",
+          "organisationId": "{{org_id}}"
+        },
+        "headers": {
+          "x-user-id": "chloe",
+          "x-user-role": "chair"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: listed",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep the id",
+      "extra": {
+        "path": "id",
+        "store_as": "ines_id"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Ann applies for Bus Station Arts",
+      "extra": {
+        "method": "POST",
+        "path": "/proposals",
+        "json": {
+          "organisationId": "{{org_id}}",
+          "title": "Murals for the bus station",
+          "summary": "## Murals for the bus station\n\nWe will paint **four murals** with young people from the estate, over twelve weekends, with two professional artists. The council has agreed the walls. Materials, artist fees and a closing event are included.",
+          "amountRequested": 18500
+        },
+        "headers": {
+          "x-user-id": "ann"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: applied",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: a draft",
+      "extra": {
+        "path": "status",
+        "equals": "draft"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: Ann's",
+      "extra": {
+        "path": "applicantId",
+        "equals": "ann"
+      }
+    },
+    {
+      "action": "http_store",
+      "description": "API: keep its id",
+      "extra": {
+        "path": "id",
+        "store_as": "prop_id"
+      }
+    },
+    {
+      "action": "grants_open_detail",
+      "description": "UI: open the application",
+      "extra": {
+        "resource": "proposals",
+        "id": "{{prop_id}}"
+      }
+    },
+    {
+      "action": "grants_assert_detail",
+      "description": "UI: a draft with no reviews",
+      "extra": {
+        "resource": "proposals",
+        "values": {
+          "Title": "Murals for the bus station",
+          "Organisation": "Bus Station Arts",
+          "Amount requested": 18500,
+          "Status": "draft",
+          "Review count": 0
+        }
+      }
+    },
+    {
+      "action": "grants_action",
+      "description": "UI: Submit with nobody signed in is refused",
+      "extra": {
+        "resource": "proposals",
+        "id": "{{prop_id}}",
+        "action": "submit",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Ann submits",
+      "extra": {
+        "method": "POST",
+        "path": "/proposals/{{prop_id}}/submit",
+        "headers": {
+          "x-user-id": "ann"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: a reviewer cannot score before review starts",
+      "extra": {
+        "method": "POST",
+        "path": "/reviews",
+        "json": {
+          "proposalId": "{{prop_id}}",
+          "score": 8
+        },
+        "headers": {
+          "x-user-id": "rosa",
+          "x-user-role": "reviewer"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the chair sends it for review",
+      "extra": {
+        "method": "POST",
+        "path": "/proposals/{{prop_id}}/review",
+        "headers": {
+          "x-user-id": "chloe",
+          "x-user-role": "chair"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: in review",
+      "extra": {
+        "path": "status",
+        "equals": "in-review"
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: Ines cannot score her own organisation",
+      "extra": {
+        "method": "POST",
+        "path": "/reviews",
+        "json": {
+          "proposalId": "{{prop_id}}",
+          "score": 10
+        },
+        "headers": {
+          "x-user-id": "ines",
+          "x-user-role": "reviewer"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: forbidden",
+      "extra": {
+        "expected": 403
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: rosa scores it 7",
+      "extra": {
+        "method": "POST",
+        "path": "/reviews",
+        "json": {
+          "proposalId": "{{prop_id}}",
+          "score": 7
+        },
+        "headers": {
+          "x-user-id": "rosa",
+          "x-user-role": "reviewer"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: scored",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: sam scores it 8",
+      "extra": {
+        "method": "POST",
+        "path": "/reviews",
+        "json": {
+          "proposalId": "{{prop_id}}",
+          "score": 8
+        },
+        "headers": {
+          "x-user-id": "sam",
+          "x-user-role": "reviewer"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: scored",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: funding with two scores is refused",
+      "extra": {
+        "method": "POST",
+        "path": "/proposals/{{prop_id}}/fund",
+        "headers": {
+          "x-user-id": "chloe",
+          "x-user-role": "chair"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: refused",
+      "extra": {
+        "expected": 409
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: tara scores it 8",
+      "extra": {
+        "method": "POST",
+        "path": "/reviews",
+        "json": {
+          "proposalId": "{{prop_id}}",
+          "score": 8
+        },
+        "headers": {
+          "x-user-id": "tara",
+          "x-user-role": "reviewer"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: scored",
+      "extra": {
+        "expected": 201
+      }
+    },
+    {
+      "action": "grants_open_detail",
+      "description": "UI: open the application again",
+      "extra": {
+        "resource": "proposals",
+        "id": "{{prop_id}}"
+      }
+    },
+    {
+      "action": "grants_assert_detail",
+      "description": "UI: three reviews averaging 7.67",
+      "extra": {
+        "resource": "proposals",
+        "values": {
+          "Status": "in-review",
+          "Review count": 3,
+          "Average score": 7.67
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the chair funds it",
+      "extra": {
+        "method": "POST",
+        "path": "/proposals/{{prop_id}}/fund",
+        "headers": {
+          "x-user-id": "chloe",
+          "x-user-role": "chair"
+        }
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: accepted",
+      "extra": {
+        "expected": 200
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: funded",
+      "extra": {
+        "path": "status",
+        "equals": "funded"
+      }
+    },
+    {
+      "action": "grants_open_list",
+      "description": "UI: list the funded applications",
+      "extra": {
+        "resource": "proposals",
+        "filters": {
+          "Status": "funded"
+        }
+      }
+    },
+    {
+      "action": "grants_assert_row",
+      "description": "UI: the murals are there",
+      "extra": {
+        "resource": "proposals",
+        "values": {
+          "Title": "Murals for the bus station",
+          "Status": "funded"
+        }
+      }
+    },
+    {
+      "action": "grants_open_detail",
+      "description": "UI: open the organisation",
+      "extra": {
+        "resource": "organisations",
+        "id": "{{org_id}}"
+      }
+    },
+    {
+      "action": "grants_assert_detail",
+      "description": "UI: one application",
+      "extra": {
+        "resource": "organisations",
+        "values": {
+          "Name": "Bus Station Arts",
+          "Proposal count": 1
+        }
+      }
+    }
+  ]
+}

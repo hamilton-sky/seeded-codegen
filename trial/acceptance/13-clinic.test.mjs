@@ -38,6 +38,8 @@ test('only the manager adds a practitioner, with a known specialty and a phone n
   for (const bad of [{ ...body, specialty: 'surgery' }, { ...body, phone: 'call me' }, { specialty: 'dental', phone: '+351 21 555 0101' }]) {
     const r = await app.call('POST', '/practitioners', bad, MGR); assert.equal(r.status, 400, JSON.stringify(bad)); hasError(r);
   }
+  assert.equal((await app.call('PATCH', `/practitioners/${p.id}`, { phone: '+351 21 555 0102' }, DESK)).status, 403);
+  assert.equal(ok(await app.call('PATCH', `/practitioners/${p.id}`, { phone: '+351 21 555 0102' }, MGR), 200).phone, '+351 21 555 0102');
   const none = await app.call('GET', '/practitioners/nope'); assert.equal(none.status, 404); hasError(none);
 });
 
@@ -113,6 +115,8 @@ test('a booking names a practitioner and a patient that exist', async () => {
   assert.equal((await book('nope', p.id, '2031-03-07T09:00:00Z')).status, 400);
   assert.equal((await book(d.id, 'nope', '2031-03-07T09:00:00Z')).status, 400);
   assert.equal((await app.call('POST', '/appointments', { practitionerId: d.id, patientId: p.id, minutes: 30 }, DESK)).status, 400);
+  assert.equal((await book(d.id, p.id, '2031-03-07T09:00:00Z', 30, DESK, { reason: 'r'.repeat(501) })).status, 400, 'a reason is at most 500 characters');
+  ok(await book(d.id, p.id, '2031-03-07T09:00:00Z', 30, DESK, { reason: 'r'.repeat(500) }), 201);
 });
 
 test('a practitioner is never double-booked, but one visit may start as the last ends', async () => {
@@ -245,6 +249,14 @@ test("the day's list: by practitioner, status and a range of start times, in tim
   assert.deepEqual(byPatient.items.map((x) => x.id), [nextDay.id]);
   const twenty = ok(await app.call('GET', `/appointments?practitionerId=${d.id}`), 200);
   assert.equal(twenty.items.length, 10, 'up to twenty to a page when no limit is given; this practitioner has ten');
+});
+
+test('the list gives twenty appointments to a page when no limit is given', async () => {
+  const d = await practitioner();
+  for (let i = 0; i < 22; i++) ok(await book(d.id, (await patient()).id, `2031-05-0${1 + Math.floor(i / 10)}T${String(8 + (i % 10)).padStart(2, '0')}:00:00Z`), 201);
+  const page = ok(await app.call('GET', `/appointments?practitionerId=${d.id}`), 200);
+  assert.equal(page.total, 22); assert.equal(page.items.length, 20);
+  assert.equal(ok(await app.call('GET', `/appointments?practitionerId=${d.id}&offset=20`), 200).items.length, 2);
 });
 
 test('anyone may look appointments up without saying who they are', async () => {
