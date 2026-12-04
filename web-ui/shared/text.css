@@ -170,6 +170,11 @@ dialog p {
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
 }
 
+/* In a form it is also a flex item of 12rem to start from: with Apply and Clear beside it, a phone wraps the actions under the fields instead of squeezing them. */
+form > .ui-filter-fields {
+  flex: 1 1 12rem;
+}
+
 .ui-filter-fields > * {
   min-width: 0;
 }
