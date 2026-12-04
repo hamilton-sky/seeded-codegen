@@ -86,6 +86,13 @@ class LayoutProbes(unittest.TestCase):
         res = self.probe("drawer-open.html", "phone", checks=["nav-landmark", "phone-nav", "no-permanent-drawer-on-phone", "target-size"])
         self.assertEqual(res["violations"], [])
 
+    def test_a_modal_drawer_makes_its_own_button_inert_and_that_is_still_an_open_menu(self):
+        res = self.probe("drawer-open-inert.html", "phone", checks=["nav-landmark", "phone-nav", "no-permanent-drawer-on-phone"])
+        self.assertEqual(res["violations"], [])
+
+    def test_a_title_on_an_inner_span_that_wraps_the_whole_text_is_a_tooltip(self):
+        self.assertEqual(self.probe("heading-inner-title.html", "desktop", checks=["clipped-text"])["violations"], [])
+
     def test_a_violation_names_its_element_and_rect(self):
         v = self.probe("clipped.html", "desktop")["violations"][0]
         self.assertEqual(v["selector"], '[data-testid="clipped"]')

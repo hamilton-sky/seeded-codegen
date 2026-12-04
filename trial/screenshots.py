@@ -207,8 +207,11 @@ def open_menu(page):
     toggle = page.locator('button[aria-expanded="false"], [role="button"][aria-expanded="false"]').locator("visible=true").first
     if toggle.count() == 0:
         return False
+    handle = toggle.element_handle(timeout=TIMEOUT_MS)
     toggle.click(timeout=TIMEOUT_MS)
-    page.wait_for_selector('[aria-expanded="true"]', timeout=TIMEOUT_MS)
+    # The button just clicked must report expanded: another aria-expanded="true" element earlier in the document (the
+    # shell's collapse toggle, hidden on a phone) is not the menu, and wait_for_selector would wait on that one.
+    page.wait_for_function("el => el.getAttribute('aria-expanded') === 'true'", arg=handle, timeout=TIMEOUT_MS)
     page.wait_for_timeout(100)
     return True
 

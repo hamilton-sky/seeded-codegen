@@ -93,6 +93,23 @@ dialog p {
   overflow-wrap: anywhere;
 }
 
+/* The first column is the row's name: one line, cut with an ellipsis (the whole text is in the title), never broken in the
+   middle of a word. It keeps 8rem so a phone shows more than two letters of it. */
+.ui-table-region td:first-child {
+  white-space: nowrap;
+}
+
+.ui-table-region td:first-child:not(:has(input)) {
+  min-width: 8rem;
+}
+
+.ui-table-region td:first-child .ui-clamp-2 {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Number and date columns stay on one line, and the first column stays in view while the rest scrolls on a phone. */
 @media (max-width: 767.98px) {
   .ui-table-region :is(th, td):first-child {
