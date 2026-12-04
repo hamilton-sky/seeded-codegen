@@ -35,9 +35,12 @@ export function found<T>(row: T | undefined, what: string): T {
  * `router.param("id", idParam("Author"))`: an id holding NUL cannot be a row (Postgres text cannot store NUL,
  * and the query would fail), so it is that resource's 404 before any query runs.
  */
-export function idParam(what: string): RequestParamHandler {
+export function idParam(what: string, kind: "text" | "uuid" | "integer" = "text"): RequestParamHandler {
+  // An integer or a uuid key cannot hold anything else: a value of another shape is that resource's 404 too (the database would answer 22P02).
+  const shape = kind === "integer" ? /^(0|[1-9][0-9]{0,9})$/ : kind === "uuid" ? /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/ : null;
   return (_req, _res, next, id: unknown) => {
-    next(typeof id === "string" && id.includes("\0") ? new HttpError(404, `${what} not found`) : undefined);
+    const bad = typeof id === "string" && (id.includes("\0") || (shape !== null && !shape.test(id)));
+    next(bad ? new HttpError(404, `${what} not found`) : undefined);
   };
 }
 
@@ -123,7 +126,7 @@ function dbError(err: unknown): (DbError & { code: string }) | undefined {
 /** Only SQL identifiers are taken from the driver's error, never values or SQL text. */
 const ident = (v: unknown, re: RegExp): string | undefined => {
   const m = typeof v === "string" ? re.exec(v) : null;
-  return m?.[1] !== undefined && /^[a-z][a-z0-9_]*$/.test(m[1]) ? m[1] : undefined;
+  return m?.[1] !== undefined && /^[A-Za-z_][A-Za-z0-9_]*$/.test(m[1]) ? m[1] : undefined;
 };
 /** `team_id` -> `teamId` (the generator's column names are the field names in snake case). */
 const fieldName = (column: string): string => column.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
@@ -135,8 +138,8 @@ const known = (key: string | undefined): DbMessage | undefined => (key === undef
 
 /** A message for a mapped database error that names the field or resource when the error tells it. */
 function dbMessage(e: DbError & { code: string }): DbMessage {
-  // A unique value per workspace is the key (workspace_id, <column>): the column is the one the person typed.
-  const column = ident(e.detail, /^Key \((?:workspace_id, )?([^)]*)\)=/);
+  // A unique value per workspace is the key (workspace_id, <column>): the column is the one the person typed. Postgres quotes a name that has capitals ("EMAIL_ADDR").
+  const column = ident(e.detail, /^Key \((?:"?workspace_id"?, )?"?([^)"]*)"?\)=/);
   const table = ident(e.table, /^(.*)$/);
   switch (e.code) {
     case "23505": {

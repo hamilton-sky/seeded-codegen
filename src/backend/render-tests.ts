@@ -7,7 +7,7 @@ import { compareRules } from "../model/compare";
 import { counterBounds, holdsTwo, type Literal, stepRange, violation } from "../model/sampling";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
 import { usesFiles } from "../model/files";
-import { tableConst, tableSqlName } from "./names";
+import { tableConst, tableNameOf } from "./names";
 import { filesHelpers, filesTests } from "./render-tests-files";
 import { workspaceHelpers, workspaceResourceTests } from "./render-tests-workspaces";
 import { hookAwareTs, hookHelpersTs } from "./hook-tests";
@@ -463,7 +463,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `// Every test starts on empty tables, so a unique field with few values (a boolean, a small integer range) never`,
     `// meets a row an earlier test left behind.`,
     `beforeEach(async () => {`,
-    `  await db.$client.exec(${q(`TRUNCATE ${[...model.resources.map((r) => `"${tableSqlName(r.path)}"`), ...extraTables(model).map((t) => `"${t}"`)].join(", ")}`)});`,
+    `  await db.$client.exec(${q(`TRUNCATE ${[...model.resources.map((r) => `"${tableNameOf(r)}"`), ...extraTables(model).map((t) => `"${t}"`)].join(", ")}`)});`,
     `  seq.clear();`,
     `  parents.clear();`,
     `});`,

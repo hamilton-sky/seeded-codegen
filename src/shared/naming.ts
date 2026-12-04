@@ -14,6 +14,17 @@ export const tableConst = (path: string): string => path.replace(/-([a-z0-9])/g,
 /** The table's SQL name: `blog-posts` -> `blog_posts`. */
 export const tableSqlName = (path: string): string => path.replace(/-/g, "_");
 
+/** The table's name in the database: the spec's `table`, else the path's (`blog-posts` -> `blog_posts`). */
+export const tableNameOf = (r: { path: string; table?: string }): string => r.table ?? tableSqlName(r.path);
+
+/** A field's (or ref's) column in the database: the spec's `column`, else the name in snake case. */
+export const columnOf = (f: { name: string; column?: string }): string => f.column ?? snake(f.name);
+
+/** What a resource's primary key is in the database (`id` text unless the spec says otherwise). */
+export type IdKind = "text" | "uuid" | "integer";
+export const idKindOf = (r: { id?: { type: IdKind } }): IdKind => r.id?.type ?? "text";
+export const idColumnOf = (r: { id?: { column?: string } }): string => r.id?.column ?? "id";
+
 /** JavaScript's reserved words (and the ones strict mode reserves): no generated identifier may be one. */
 export const JS_RESERVED_WORDS: readonly string[] = [
   "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete", "do", "else", "enum",

@@ -44,6 +44,13 @@ export const ISSUES: readonly IssueDef[] = [
   { code: "resource_key_type", re: /^resources\[\d+\]\.\w+ must be (a string|an array)\./, see: "resources", fix: "every resource needs name and path (strings) and fields, refs, operations, filters, counters (arrays, empty allowed)" },
   { code: "optional_list_type", re: /^resources\[\d+\]\.\w+ must be an array when present\./, see: "hooks", fix: "hooks and actions are arrays" },
 
+  // ---- table, column and id names of an existing database (adopt)
+  { code: "storage_name_invalid", re: /is not a (?:table|column) name: letters, digits and _/, see: "adopt", fix: "table, column and id.column are letters, digits and _, starting with a letter or _, at most 63; the name is the database's, so rename it there or leave the key out" },
+  { code: "storage_id_invalid", re: /\.id must be an object|\.id\.type must be one of|\.id\.\w+ is not a key of id/, see: "adopt", fix: `id is { "type": "text" | "uuid" | "integer", "column": "<name>" }; leave it out for a text column called id` },
+  { code: "storage_table_reserved", re: /the table name ".*" is one the generated app uses itself/, see: "adopt", fix: "set \"table\" to another name, or change the path" },
+  { code: "storage_table_clash", re: /are both stored in the table/, see: "adopt", fix: "give one of the resources another \"table\"" },
+  { code: "storage_column_clash", re: /would be the column ".*", which is already/, see: "adopt", fix: "give the field or ref another \"column\": a table cannot hold two columns of one name" },
+
   // ---- ui name and options (style)
   { code: "ui_name_pattern", re: /^The --ui name .* must match/, see: "style", fix: "use lower-case letters and digits, starting with a letter" },
   { code: "ui_name_reserved", re: /^The --ui name ".*" is reserved by the stepper/, see: "style", fix: "choose a name that is not on the reserved list" },

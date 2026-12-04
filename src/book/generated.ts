@@ -306,6 +306,7 @@ const FAMILY: { see: string; title: string }[] = [
   { see: "style", title: "UI options" },
   { see: "layout", title: "Layout and views" },
   { see: "backends", title: "Build" },
+  { see: "adopt", title: "Existing databases (table, column, id)" },
   { see: "patches", title: "Regeneration and layout" },
   { see: "errors", title: "Environment" },
 ];

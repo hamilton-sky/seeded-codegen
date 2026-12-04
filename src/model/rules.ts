@@ -2,7 +2,7 @@
 // resolved against a resource's fields: the one place both backends, the tests and the UI read them from, as compare.ts
 // is for `compare`. Pure; the validators (src/http/validate-rules.ts) have already refused what cannot be resolved.
 import type { Capacity, Monotonic, NoOverlap, NumberRule, UniqueRule, Where } from "../http/spec";
-import { label, snake } from "../shared/naming";
+import { columnOf, label, snake } from "../shared/naming";
 import type { ModelField, ModelResource } from "./api-model";
 import { article, fieldLabel, lower, singular } from "./messages";
 
@@ -121,7 +121,7 @@ export function uniqueRules(r: ModelResource, sqlName: string): UniqueModel[] {
   const taken = new Set<string>();
   const add = (fields: ModelField[], o: { where?: Where; ignoreCase: boolean; name?: string; message?: string; fromField: boolean }): void => {
     const n = out.length + 1;
-    const cols = fields.map((f) => snake(f.name));
+    const cols = fields.map((f) => columnOf(f));
     let name = o.name ?? `${sqlName}_${cols.join("_")}_uq`;
     if (name.length > MAX_NAME) name = `${sqlName}_uq_${n}`.slice(0, MAX_NAME);
     while (taken.has(name)) name = `${name}_${n}`.slice(0, MAX_NAME);

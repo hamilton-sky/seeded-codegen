@@ -12,6 +12,7 @@ import { presentationErrors, TONES } from "./validate-presentation";
 import { kindErrors } from "./validate-kinds";
 import { ruleErrors } from "./validate-rules";
 import { deprecatedErrors } from "./validate-deprecated";
+import { storageErrors } from "./validate-storage";
 import { hookAndActionValidator } from "./validate-hooks";
 import { fileErrors } from "./validate-files";
 
@@ -82,6 +83,11 @@ export type Field = {
   deprecated?: boolean;
   /** House stack only (safe migrations). A new field filled once from an existing field of the previous version when it is added. Remove it once the change has been built. */
   backfillFrom?: string;
+  /**
+   * House stack only (existing databases, see docs/adopt.md). The column's name in the database when it is not the field's
+   * name in snake case: `postTitle`, `ISBN`. The API and the code keep the field's name; only the SQL uses the column.
+   */
+  column?: string;
 };
 
 export type Ref = {
@@ -91,6 +97,8 @@ export type Ref = {
   field: string;
   /** restrict: deleting a parent that still has children is 409. cascade: children are deleted too. */
   onDelete: "restrict" | "cascade";
+  /** House stack only (existing databases). The foreign key column's name when it is not the field's name in snake case. */
+  column?: string;
   /** Adds GET /<parent path>/:id/<this path> listing this resource's rows for that parent. */
   nestedList?: boolean;
   /**
@@ -116,6 +124,14 @@ export type Resource = {
   /** House stack only (safe migrations). The resource's name before this change: its table is renamed, its rows kept. Remove it once the change has been built. */
   renamedFrom?: string;
   path: string;
+  /** House stack only (existing databases). The table's name when it is not the path with `_` for `-`: `BlogPosts`, `tbl_orders`. */
+  table?: string;
+  /**
+   * House stack only (existing databases). The primary key when it is not a text column called `id`: `type` is how the
+   * database stores it (`text`, `uuid`, `integer`), `column` its name (`sku`, `order_id`). The API still names it `id`,
+   * and an integer or a uuid is still a string there (`"42"`); a ref to the resource has the same column type.
+   */
+  id?: { type: "text" | "uuid" | "integer"; column?: string };
   fields: Field[];
   refs: Ref[];
   operations: Operation[];
@@ -555,7 +571,7 @@ const specUiOptionErrors = Object.defineProperty(
 );
 
 /** The house stack's validators, in the order validateHouseSpec reports their messages. A spec feature adds one. */
-export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors, kindErrors, fileErrors, layoutErrors, ruleErrors, deprecatedErrors];
+export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors, kindErrors, fileErrors, layoutErrors, ruleErrors, deprecatedErrors, storageErrors];
 
 /**
  * validateApiSpec plus the house stack's checks of `hooks`, `actions`, `checks` and the field options (`format: "date"`,

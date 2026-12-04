@@ -16,24 +16,13 @@ import type { ApiSpec, Field, Ref, Resource } from "../http/spec";
 export type ReportLevel = "mapped" | "refused" | "unmapped" | "guess" | "pending" | "info";
 export type ReportEntry = { level: ReportLevel; /** A table, column, path or operation, as the source names it. */ where: string; message: string };
 
-/** The spec keys the house schema does not have yet. They are kept in the extended spec and stripped from spec.json. */
-export type ExtendedField = {
-  /** The column name when snake_case(field name) is not it. */
-  column?: string;
-  exclusiveMin?: number;
-  exclusiveMax?: number;
-  minLength?: number;
-  maxLength?: number;
-};
-export type ExtendedResource = {
-  /** The table name when the resource path does not give it. */
-  table?: string;
-  /** The primary key when it is not a text column called id. */
-  id?: { type: "uuid" | "text" | "integer"; column?: string };
-};
-export type DraftRef = Ref & { column?: string };
-export type DraftField = Omit<Field, "format"> & ExtendedField & { format?: Field["format"] | "date-time" | "uuid" };
-export type DraftResource = Omit<Resource, "fields" | "refs"> & ExtendedResource & { fields: DraftField[]; refs: DraftRef[] };
+/**
+ * The spec keys the house schema does not have yet (spec.extended.json keeps them, spec.json does not): the `date-time` and
+ * `uuid` formats. `table`, `column` and `id` are spec keys now (Resource.table, Field.column, Ref.column, Resource.id).
+ */
+export type DraftRef = Ref;
+export type DraftField = Omit<Field, "format"> & { format?: Field["format"] | "date-time" | "uuid" };
+export type DraftResource = Omit<Resource, "fields" | "refs"> & { fields: DraftField[]; refs: DraftRef[] };
 export type Draft = { resources: DraftResource[]; auth?: ApiSpec["auth"]; report: ReportEntry[] };
 
 /** What adopt hands back; the CLI writes spec.json, spec.extended.json and adopt-report.md from it. */

@@ -3,6 +3,9 @@
 // when it is there and ignored when it is not. A planner that compared model objects would silently see nothing.
 import { snake, tableSqlName } from "../shared/naming";
 
+/** The id column a resource has (`Resource.id`): its name and how the database stores it. Compared as a column named `id` is not. */
+export type IdView = { type: "text" | "uuid" | "integer"; column: string };
+
 export type ColType = "string" | "number" | "integer" | "boolean";
 export const PG_TYPE: Record<ColType, string> = { string: "text", number: "double precision", integer: "integer", boolean: "boolean" };
 
@@ -39,6 +42,7 @@ export type TableView = {
   resource: string;
   table: string;
   renamedFrom?: string;
+  id?: IdView;
   columns: Map<string, ColView>;
   compares: Map<string, CompareView>;
 };
@@ -73,7 +77,7 @@ function fieldView(f: Record<string, unknown>, extra: Partial<ColView> = {}): Co
   const values = Array.isArray(f.values) ? f.values.filter((v): v is string => typeof v === "string") : undefined;
   return {
     field: name,
-    column: snake(name),
+    column: str(f.column) ?? snake(name),
     type,
     notNull: f.optional !== true && !deprecated,
     default: f.default === undefined ? undefined : JSON.stringify(f.default),
@@ -128,7 +132,7 @@ export function schemaView(spec: unknown): SchemaView {
       if (!field || !parent) continue;
       columns.set(field, {
         field,
-        column: snake(field),
+        column: str(ref.column) ?? snake(field),
         type: "string",
         notNull: true,
         unique: false,
@@ -143,7 +147,9 @@ export function schemaView(spec: unknown): SchemaView {
       const v = fieldView({ ...c, optional: true });
       if (v) columns.set(v.field, { ...v, notNull: false, formula: str(c.formula) ?? "" });
     }
-    tables.set(resource, { resource, table: tableSqlName(path), renamedFrom: str(r.renamedFrom), columns, compares: compareViews(r) });
+    const idType = isObj(r.id) && (r.id.type === "uuid" || r.id.type === "integer") ? r.id.type : "text";
+    const id: IdView = { type: idType, column: (isObj(r.id) ? str(r.id.column) : undefined) ?? "id" };
+    tables.set(resource, { resource, table: str(r.table) ?? tableSqlName(path), renamedFrom: str(r.renamedFrom), id, columns, compares: compareViews(r) });
   }
   if (isObj(spec) && arr(spec.webhooks).length > 0)
     tables.set(OUTBOX_TABLE, { resource: OUTBOX_TABLE, table: OUTBOX_TABLE, columns: new Map(), compares: new Map() });

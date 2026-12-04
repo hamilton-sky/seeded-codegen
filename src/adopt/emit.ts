@@ -8,6 +8,7 @@
 import { type Formula, parseFormula } from "../http/business";
 import type { ApiSpec, Field, Ref, Resource } from "../http/spec";
 import { validateHouseSpec } from "../http/spec";
+import { GENERATED_TABLES, SQL_NAME } from "../http/validate-storage";
 import { camel, columnFollowsField, fieldName, FIELD_RE, kebabPath, PATH_RE, resourceName, tableFollowsPath } from "./names";
 import { renderReport } from "./report";
 import type { AdoptResult, Draft, DraftField, DraftRef, DraftResource, NormColumn, NormSchema, NormTable, ReportEntry } from "./types";
@@ -34,6 +35,18 @@ export function emitFromNorm(schema: NormSchema): Draft {
       continue;
     }
     const pk = t.columns.find((c) => c.name === t.primaryKey[0])!;
+    if (!SQL_NAME.test(t.name)) {
+      add("refused", t.name, `The table name is not one the generator can write into SQL (letters, digits and _, starting with a letter or _, at most 63): no resource is made.`);
+      continue;
+    }
+    if (GENERATED_TABLES.has(t.name.toLowerCase())) {
+      add("refused", t.name, `The table name is one the generated app uses itself (the webhook outbox, the sign-in, workspace and audit tables): no resource is made.`);
+      continue;
+    }
+    if (!SQL_NAME.test(pk.name)) {
+      add("refused", t.name, `The primary key column "${pk.name}" is not a name the generator can write into SQL: no resource is made.`);
+      continue;
+    }
     const name = resourceName(t.name);
     const taken = usedNames.get(name);
     if (taken) {
@@ -58,8 +71,9 @@ export function emitFromNorm(schema: NormSchema): Draft {
     const idType = pk.type === "integer" ? "integer" : pk.type === "uuid" ? "uuid" : "text";
     if (idType !== "text" || pk.name !== "id") {
       res.id = { type: idType, ...(pk.name !== "id" ? { column: pk.name } : {}) };
-      add("guess", `${t.name}.${pk.name}`, `The primary key is ${pk.dbType}${pk.name !== "id" ? ` named ${pk.name}` : ""}; the generator's id is a text column called id until Resource.id exists. Adopt it only for new features, with the existing handlers kept.`);
+      add("mapped", `${t.name}.${pk.name}`, `The primary key is ${pk.dbType}${pk.name !== "id" ? ` named ${pk.name}` : ""}: Resource.id ${JSON.stringify(res.id)}. The API still calls it id, and it is a string there${idType === "integer" ? ` ("42")` : ""}.`);
     }
+    if (/^(int8|bigint|bigserial)/i.test(pk.dbType)) add("guess", `${t.name}.${pk.name}`, `A ${pk.dbType} primary key is read as an integer id; the generated column is a 32-bit integer, so a key past 2147483647 cannot be read.`);
     if (pk.type !== "integer" && pk.type !== "uuid" && pk.type !== "string") add("guess", `${t.name}.${pk.name}`, `A ${pk.dbType} primary key is read as a text id.`);
 
     // Foreign keys: single-column ones to an adopted table's primary key become refs.
@@ -92,7 +106,6 @@ export function emitFromNorm(schema: NormSchema): Draft {
       else if (fk.onDeleteRaw === "NO ACTION") add("info", at, "ON DELETE NO ACTION is read as restrict.");
       if (col.nullable) add("guess", at, "A nullable foreign key: a spec ref is always required, so creates through the generated API must name a parent.");
       if (col.type !== "string" && col.type !== "uuid" && col.type !== "integer") add("guess", at, `The key column is ${col.dbType}; the generated ref field is a string id.`);
-      else if (col.type !== "string") add("guess", at, `The key column is ${col.dbType}, like ${target.name}'s id; the generated ref field is a text id until Resource.id exists, and a ref inherits its parent's id type.`);
       fkOf.set(col.name, ref);
       add("mapped", at, `Ref to ${target.name} (${ref.field}), onDelete ${ref.onDelete}.`);
     }
@@ -113,6 +126,10 @@ export function emitFromNorm(schema: NormSchema): Draft {
       if (c === pk) continue;
       if (c.name === "created_at" && sawCreatedAt) {
         add("mapped", at, "Becomes the generated createdAt column.");
+        continue;
+      }
+      if (!SQL_NAME.test(c.name)) {
+        add("unmapped", at, `The column name is not one the generator can write into SQL (letters, digits and _, starting with a letter or _, at most 63); the column is not adopted.${!c.nullable && c.default === undefined && c.serverDefault === undefined && !c.autoIncrement ? " It is NOT NULL with no default, so a row created through the generated API will be refused by the database." : ""}`);
         continue;
       }
       const ref = fkOf.get(c.name);
@@ -274,23 +291,16 @@ export function finish(draft: Draft, opts: { source: string }): AdoptResult {
   const hold = (where: string, key: string, value: unknown): void => void pending.push({ level: "pending", where, message: `${key}: ${JSON.stringify(value)} is held back from spec.json until the generator reads that key.` });
 
   const strictResources: Resource[] = draft.resources.map((r) => {
-    const { table, id, fields, refs, ...rest } = r;
-    if (table !== undefined) hold(r.name, "Resource.table", table);
-    if (id !== undefined) hold(r.name, "Resource.id", id);
+    const { fields, refs, ...rest } = r;
     return {
       ...rest,
       fields: fields.map((f) => {
-        const { column, format, ...keep } = f;
+        const { format, ...keep } = f;
         const at = `${r.name}.${f.name}`;
-        if (column !== undefined) hold(at, "Field.column", column);
         if (format !== undefined && FORMATS_HELD.has(format)) hold(at, "Field.format", format);
         return (format !== undefined && !FORMATS_HELD.has(format) ? { ...keep, format } : keep) as Field;
       }),
-      refs: refs.map((ref) => {
-        const { column, ...keep } = ref;
-        if (column !== undefined) hold(`${r.name}.${ref.field}`, "Ref.column", column);
-        return keep as Ref;
-      }),
+      refs,
     };
   });
   const spec: ApiSpec = { resources: strictResources, ...(draft.auth ? { auth: draft.auth } : {}) };
