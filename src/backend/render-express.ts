@@ -632,13 +632,12 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       lines.push(`const scope = readScope(user, ${strings(childRead)});`);
       if (child.owner) wheres.push(`scope === null ? undefined : eq(${c}.${child.owner}, scope)`);
     }
-    if (wheres.length > 1 && !W) drizzle.add("and");
+    if (child.archive) {
+      drizzle.add("isNull");
+      wheres.push(`isNull(${c}.archivedAt)`);
+    }
     const where = cond(c, "ws", wheres);
     if (user || needsUser(child)) auth.add("userOf");
-    if (child.archive) {
-      drizzle.add("and").add("isNull");
-      where = `and(${where}, isNull(${c}.archivedAt))`;
-    }
     lines.push(`res.json(await db.select().from(${c}).where(${where}).orderBy(${order(c)}));`);
     body.push(...handler("get", `/:id/${child.path}`, lines));
   }
