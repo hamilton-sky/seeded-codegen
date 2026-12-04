@@ -52,8 +52,9 @@ const CASES: Record<string, Case> = {
     quiet: one({ fields: [{ name: "reference", type: "string" }] }),
   },
   display_field_weak: {
-    // A guessed title: no field is called name or title, so the first text field is taken, and a later one looks like the name.
-    fire: one({ fields: [{ name: "street", type: "string" }, { name: "fullName", type: "string" }] }),
+    // A guessed title: no required field is name-like, so the first text field is taken, and a later (optional) one
+    // looks like the name.
+    fire: one({ fields: [{ name: "street", type: "string" }, { name: "fullName", type: "string", optional: true }] }),
     quiet: one({ fields: [{ name: "fullName", type: "string" }, { name: "street", type: "string" }] }),
   },
   inclusive_zero_bound: {

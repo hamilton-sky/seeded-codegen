@@ -225,7 +225,7 @@ export const LINTS: readonly LintDef[] = [
         const name = displayField(m);
         if (name === null || m.titleDeclared) return [];
         const f = m.allFields.find((x) => x.name === name)!;
-        const better = m.allFields.find((x) => x.name !== name && x.type === "string" && x.required && !x.isRef && !x.values && !LONG_TEXT_NAMES.includes(x.name) && NAMING_WORDS.has(lastWord(x.name)));
+        const better = m.allFields.find((x) => x.name !== name && x.type === "string" && !x.isRef && !x.values && !LONG_TEXT_NAMES.includes(x.name) && NAMING_WORDS.has(lastWord(x.name)));
         const weak = f.values !== undefined || LONG_TEXT_NAMES.includes(f.name);
         const guessed = !TITLE_NAMES.includes(name) && !NAMING_WORDS.has(lastWord(name));
         const fi = c.spec.resources[ri]!.fields.findIndex((x) => x.name === name);
