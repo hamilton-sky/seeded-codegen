@@ -292,18 +292,15 @@ test("--backend python --ui gates the UI after mypy and before pytest: npm insta
   assert.ok(!r.stdout.split("\n").some((l) => l.startsWith("ok: ")), r.stdout);
 });
 
-test("--backend python refuses a spec using business rules it does not render: exit 2, one - line naming them and --backend typescript, nothing written", () => {
+test("--backend python renders a spec with auth, owners, permissions, jobs and webhooks: no refusal, the gate is what stops it here, and the custom job's stub is written", () => {
   const d = scratch();
   const out = join(d, "app");
   const helpdesk = join(__dirname, "..", "..", "examples", "business", "helpdesk.spec.json");
   const r = run([helpdesk, out, "--backend", "python"], { ...process.env, CODEGEN_PYTHON: join(d, "no-such-python3.13") });
-  assert.equal(r.status, 2, r.stdout + r.stderr);
-  const lines = r.stdout.split("\n").filter((l) => l.startsWith("- "));
-  assert.equal(lines.length, 1, r.stdout);
-  for (const feature of ["auth", "jobs", "owner", "permissions", "webhooks"]) assert.ok(lines[0]!.includes(feature), `${feature}: ${lines[0]}`);
-  for (const rendered of ["stateMachine", "readOnly", "computed", "aggregates", "whileParent"]) assert.ok(!lines[0]!.slice(0, lines[0]!.indexOf("(")).includes(rendered), `${rendered} is rendered, so not refused: ${lines[0]}`);
-  assert.ok(lines[0]!.includes("--backend typescript"), lines[0]);
-  assert.ok(nothingWritten(out));
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.ok(r.stderr.includes("GATE FAILED (python venv):"), r.stderr);
+  assert.ok(!r.stdout.includes("does not render"), r.stdout);
+  for (const p of ["server/auth.py", "server/jobs.py", "server/events.py", "server/scheduler.py", "server/webhooks.py", "server/jobs_custom.py"]) assert.ok(existsSync(join(out, p)), p);
 });
 
 test("--backend python with hooks and actions writes server/<module>_custom.py once, as a stub, before the gate", () => {

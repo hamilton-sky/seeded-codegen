@@ -59,9 +59,9 @@ test("TARGETS is TypeScript then Python; targetById finds each; TypeScript is th
   assert.equal(DEFAULT_TARGET, TYPESCRIPT_TARGET);
 });
 
-test("supports: TypeScript renders every feature, Python all but auth, owner, permissions, jobs and webhooks", () => {
+test("supports: TypeScript renders every feature, Python every one too", () => {
   assert.deepEqual([...TYPESCRIPT_TARGET.supports].sort(), [...SPEC_FEATURES].sort());
-  assert.deepEqual([...PYTHON_TARGET.supports].sort(), ["actions", "aggregates", "archive", "capacity", "computed", "csv", "files", "hooks", "monotonic", "noOverlap", "number", "readOnly", "stateMachine", "ui", "uniqueRules", "whileParent"]);
+  assert.deepEqual([...PYTHON_TARGET.supports].sort(), [...SPEC_FEATURES].sort());
   for (const f of PYTHON_FEATURES) assert.ok(PYTHON_TARGET.supports.has(f as SpecFeature), `Python renders ${f} today`);
 });
 

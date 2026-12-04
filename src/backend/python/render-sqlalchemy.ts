@@ -18,6 +18,7 @@ export function checkPythonNames(model: ApiModel): void {
     // A path ending in _custom.py is the person's file to regeneration and the layout check: never written over.
     // server/tables/auth.py holds the sign-in tables (auth.providers), and server/auth_custom.py is the person's identify() (auth.custom).
     if ((model.auth?.providers || model.auth?.custom) && moduleName(r) === "auth") throw new Error(`${r.name}: its Python module would be auth, which the spec's auth uses (server/tables/auth.py with auth.providers, server/auth_custom.py with auth.custom); rename the resource.`);
+    if (model.webhooks.length > 0 && moduleName(r) === "webhook_outbox") throw new Error(`${r.name}: its Python module would be webhook_outbox, which the spec's webhooks use (server/tables/webhook_outbox.py); rename the resource.`);
     if (model.jobs.some((j) => j.custom) && moduleName(r) === "jobs") throw new Error(`${r.name}: its Python module would be jobs, whose jobs_custom.py holds the spec's custom jobs; rename the resource.`);
     if (moduleName(r).endsWith("_custom")) throw new Error(`${r.name}: its Python module would be ${moduleName(r)}, and a file ending in _custom.py is the person's own, never generated; rename the resource.`);
     for (const f of [...r.allFields, ...r.serverFields])
@@ -185,7 +186,7 @@ export function renderTablesIndex(model: ApiModel): string {
   return `${[
     HEADER,
     ``,
-    `The MetaData every table module adds its table to (${[...model.resources.map((r) => `server.tables.${moduleName(r)}`), ...(model.auth?.providers ? ["server.tables.auth"] : [])].join(", ")}).`,
+    `The MetaData every table module adds its table to (${[...model.resources.map((r) => `server.tables.${moduleName(r)}`), ...(model.auth?.providers ? ["server.tables.auth"] : []), ...(model.webhooks.length > 0 ? ["server.tables.webhook_outbox"] : [])].join(", ")}).`,
     `Its naming convention names every constraint, so Alembic's autogenerate can match and drop them.`,
     `"""`,
     ``,

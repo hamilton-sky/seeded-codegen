@@ -6,6 +6,7 @@ import { strict as assert } from "node:assert";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import type { SpecFeature } from "../model/features";
 import { buildApiModel } from "../model/api-model";
 import { type ApiSpec, specShapeErrors, validateHouseSpec } from "../http/spec";
 import { renderWeb, uiNameErrors } from "../web/render";
@@ -22,8 +23,9 @@ const USAGE = "usage: build <spec.json> <outDir> [--ui <name>] [--backend typesc
 const HOOKS = join(repo, "src", "fixtures", "hooks.spec.json");
 const CHECKS = join(repo, "src", "fixtures", "checks.spec.json");
 const HELPDESK = join(repo, "examples", "business", "helpdesk.spec.json");
-const HELPDESK_PYTHON_LINE =
-  "- The Python backend does not render auth, jobs, owner, permissions and webhooks yet (it renders aggregates, archive, capacity, computed, monotonic, noOverlap, number, readOnly, stateMachine, uniqueRules and whileParent): build this spec with --backend typescript, or take those out of the spec.";
+/** What a backend that renders only state machines, computed fields, aggregates, readOnly and whileParent says of the helpdesk. */
+const HELPDESK_REFUSAL_LINE =
+  "- The COBOL backend does not render auth, jobs, owner, permissions and webhooks yet (it renders aggregates, archive, capacity, computed, monotonic, noOverlap, number, readOnly, stateMachine, uniqueRules and whileParent): build this spec with --backend typescript, or take those out of the spec.";
 const NOTE = (path: string) => `note: ${path} is left as it is: no resource declares hooks or actions for it any more, so nothing imports it`;
 
 const root = mkdtempSync(join(tmpdir(), "pipeline-test-"));
@@ -167,22 +169,22 @@ test("validate: uiSpecErrors only with --ui, before the capability check", () =>
   assert.deepEqual(validate(authed, { ...args.value, ui: "app", target: PYTHON_TARGET }), fail(2, [uiLine]));
 });
 
-test("validate: a spec the chosen target does not render is exit 2 with today's one Python line", () => {
+test("validate: a spec the chosen target does not render is exit 2 with one line; Python renders the helpdesk", () => {
   const helpdesk = readSpec(HELPDESK);
   const ts = parseArgs([HELPDESK, "out"]);
   const py = parseArgs([HELPDESK, "out", "--backend", "python"]);
   assert.ok(ts.ok && py.ok);
   assert.ok(validate(helpdesk, ts.value).ok, "TypeScript renders helpdesk");
-  assert.deepEqual(validate(helpdesk, py.value), fail(2, [HELPDESK_PYTHON_LINE]));
-  assert.deepEqual(validate(helpdesk, { ...py.value, ui: "desk" }), fail(2, [HELPDESK_PYTHON_LINE]));
-  // The same words renderPythonBackend throws, for a caller that skips validate.
-  assert.throws(() => renderPythonBackend(buildApiModel(helpdesk)), (e: Error) => e.message === HELPDESK_PYTHON_LINE.slice(2));
+  assert.ok(validate(helpdesk, py.value).ok, "and so does Python");
+  assert.ok(validate(helpdesk, { ...py.value, ui: "desk" }).ok);
+  const cobol: BackendTarget = { ...PYTHON_TARGET, id: "cobol", label: "COBOL", supports: new Set<SpecFeature>(["aggregates", "computed", "readOnly", "stateMachine", "ui", "whileParent"]) };
+  assert.deepEqual(validate(helpdesk, { ...py.value, target: cobol }, [cobol, TYPESCRIPT_TARGET]), fail(2, [HELPDESK_REFUSAL_LINE]));
+  assert.deepEqual(validate(helpdesk, { ...py.value, target: cobol, ui: "desk" }, [cobol, TYPESCRIPT_TARGET]), fail(2, [HELPDESK_REFUSAL_LINE]));
   // A house error comes first.
   const broken = { ...helpdesk, ui: { kit: "bootstrap" } } as unknown as ApiSpec;
   assert.deepEqual(validate(broken, py.value), fail(2, validateHouseSpec(broken).map((e) => `- ${e}`)));
   // The registry it is given decides the way out.
-  const cobol: BackendTarget = { ...PYTHON_TARGET, id: "cobol", label: "COBOL" };
-  assert.deepEqual(validate(helpdesk, { ...py.value, target: cobol }, [cobol, TYPESCRIPT_TARGET]), fail(2, [HELPDESK_PYTHON_LINE.replace("Python", "COBOL")]));
+  assert.deepEqual(validate(helpdesk, { ...py.value, target: cobol }, [cobol, PYTHON_TARGET, TYPESCRIPT_TARGET]), fail(2, [HELPDESK_REFUSAL_LINE.replace("--backend typescript", "--backend python")]));
 });
 
 // ── render ────────────────────────────────────────────────────────────────────────────────────────────

@@ -6,6 +6,7 @@
 import type { ApiModel, ModelResource } from "../../model/api-model";
 import { HOOK_NAMES, type HookName } from "../../http/spec";
 import { declaresCustom } from "../render-custom";
+import { PYTHON_JOBS_CUSTOM, renderPyJobsStub } from "./render-jobs";
 import { importNames, moduleName, pyStr, safe } from "./names";
 
 /** The custom file's path in the Python app: `server/<module>_custom.py`. */
@@ -266,5 +267,7 @@ export function renderPythonCustomStubs(model: ApiModel): Map<string, string> {
     if ((r.hooks?.length ?? 0) > 0) stubs.set(pythonCustomTestPath(r), renderTestStub(r, model));
   }
   if (model.auth?.custom) stubs.set(PYTHON_AUTH_CUSTOM, renderAuthStub(model.auth.roles));
+  const jobs = renderPyJobsStub(model);
+  if (jobs !== null) stubs.set(PYTHON_JOBS_CUSTOM, jobs);
   return stubs;
 }

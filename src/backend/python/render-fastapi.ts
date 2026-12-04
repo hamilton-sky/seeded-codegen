@@ -5,7 +5,7 @@
 import type { ApiModel, ModelResource } from "../../model/api-model";
 import type { HookName } from "../../http/spec";
 import { declaresCustom } from "../render-custom";
-import { actionRule, columnOf, needsUser, ruleFor, whereWords, whileParentRefs, type WriteOp } from "../render-rules";
+import { actionRule, columnOf, emits, needsUser, ruleFor, whereWords, whileParentRefs, type WriteOp } from "../render-rules";
 import type { Rule } from "../../http/spec";
 import { attrName, columnName, fromImport, importNames, moduleName, pyNum, pyStr, tableVar } from "./names";
 import { actionFunctionName, customModule } from "./render-custom";
@@ -90,9 +90,21 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const user = needsUser(r);
   const authNames = new Set<string>();
   // An action with a rule on its way (permissions, whileParent, aggregates, archive) is written out here, not through action_route.
-  const richActions = user || wpUpdate.length > 0 || decorated || archive;
+  const richActions = user || wpUpdate.length > 0 || decorated || archive || actions.some((a) => emits(model, r, a.name));
   // What a where in this router needs imported: datetime, when a where compares with "today".
   const needs: { today?: boolean } = {};
+
+  // Webhooks (server/events.py): an event the spec lists is queued in the write's transaction.
+  let enqueued = false;
+  /** The line (in a block with the transaction `conn`) that queues "<Resource>.<event>" about `row` (its JSON), or none when no webhook listens. */
+  const emit = (event: string, row: string): string[] => {
+    if (!emits(model, r, event)) return [];
+    enqueued = true;
+    return [`enqueue(conn, ${pyStr(`${T}.${event}`)}, ${pyStr(T)}, ${row})`];
+  };
+  // A scheduled job moves rows of this resource through its move functions, so those are module-level here.
+  const hoistMoves = model.jobs.some((j) => j.transition?.resource === T);
+  const top: string[] = [];
 
   const http = new Set<string>();
   /** Whether an aggregate answers money (server/kinds.py does the decimal arithmetic). */
@@ -400,17 +412,18 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         `    raise HttpError(409, ${pyStr(`the ${singular} changed while it was being moved; try again`)})`,
         ...checkRules("moved"),
       );
-      if (t.effect) {
-        hooks.add("HookContext");
-        lines.push(`return ${C}.${actionFunctionName(t.name)}(${rowModel("moved")}, row, body, HookContext(db=conn))`);
-      } else lines.push(`return ${rowModel("moved")}`);
+      if (t.effect) hooks.add("HookContext");
+      const result = t.effect ? `${C}.${actionFunctionName(t.name)}(${rowModel("moved")}, row, body, HookContext(db=conn))` : rowModel("moved");
+      if (emits(model, r, t.name)) lines.push(`done = ${result}`, ...emit(t.name, `done.model_dump(mode="json", by_alias=True)`), `return done`);
+      else lines.push(`return ${result}`);
       const guards = t.guards.length ? `, with ${t.guards.length} guard${t.guards.length > 1 ? "s" : ""}` : "";
-      body.push(
-        ``,
-        `    def move_${fn(t.name)}(conn: sa.Connection, row: ${M}${t.effect ? ", body: object" : ""}) -> ${M}:`,
-        `        """POST /${r.path}/:id/${t.name}: ${t.from.join(" or ")} -> ${t.to}${guards}${t.effect ? `, then ${actionFunctionName(t.name)} in server/${C}.py` : ""}. A 409 writes nothing."""`,
-        ...lines.map((l) => `        ${l}`),
-      );
+      const move = [
+        `def move_${fn(t.name)}(conn: sa.Connection, row: ${M}${t.effect ? ", body: object" : ""}) -> ${M}:`,
+        `    """POST /${r.path}/:id/${t.name}: ${t.from.join(" or ")} -> ${t.to}${guards}${t.effect ? `, then ${actionFunctionName(t.name)} in server/${C}.py` : ""}. A 409 writes nothing."""`,
+        ...lines.map((l) => `    ${l}`),
+      ];
+      if (hoistMoves) top.push(``, ``, ...move);
+      else body.push(``, ...move.map((l) => `    ${l}`));
     }
   }
 
@@ -466,6 +479,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
                   `    row = conn.execute(sa.select(${tableRef(r)}).where(${col(r, "id")} == row.id)).one()`,
                 ]
               : []),
+            ...indent(emit("created", "answer(row)")),
             `    return JSONResponse(${show("row")}, status_code=201)`,
           ]
         : [
@@ -481,6 +495,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
             `    row = conn.execute(sa.insert(${tableRef(r)}).values(values).returning(*${tableRef(r)}.c)).one()`,
             ...indent(writeLinks("row.id")),
             ...indent(checkRules("row")),
+            ...indent(emit("created", "answer(row)")),
             `    return JSONResponse(${show("row")}, status_code=201)`,
           ],
     ),
@@ -631,6 +646,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     `    row = conn.execute(sa.update(${tableRef(r)}).where(${byId}).values(${values}).returning(*${tableRef(r)}.c)).one()`,
     ...indent(checkRules("row")),
     ...afterUpdate(),
+    ...indent(emit("updated", "answer(row)")),
     `    return JSONResponse(${show("row")})`,
   ];
   /** The context, then before_update when declared, with the current row and `change`. */
@@ -717,7 +733,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       ...handler(`@routes.delete(${pyStr(`/${r.path}/{id}`)})`, "delete_row", "Response", `DELETE /${r.path}/:id: 204 and no body.`, [
         `row_id = path_id(request, ${pyStr(T)})`,
         `with db.transaction() as conn:`,
-        ...(hook("beforeDelete") || wpDelete.length || deletePerms.some(readsCurrent)
+        ...(hook("beforeDelete") || wpDelete.length || deletePerms.some(readsCurrent) || emits(model, r, "deleted")
           ? [`    current = load(conn, row_id)`]
           : deletePerms.length
             ? [`    load(conn, row_id)`]
@@ -730,6 +746,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         ]),
         ...(hook("beforeDelete") ? [`    ${C}.before_delete(${rowModel("current")}, HookContext(db=conn))`] : []),
         `    found(conn.execute(sa.delete(${tableRef(r)}).where(${byId}).returning(${col(r, "id")})).first(), ${pyStr(T)})`,
+        ...indent(emit("deleted", "answer(current)")),
         `return Response(status_code=204)`,
       ]),
     );
@@ -797,6 +814,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         `        raise HttpError(409, ${pyStr(`${counter.field} cannot go below ${floor}`)} if delta < 0 else ${pyStr(`${counter.field} cannot go above ${ceiling}`)})`,
         ...indent(checkRules("row")),
         ...afterUpdate(),
+        ...indent(emit("updated", "answer(row)")),
         `    return JSONResponse(${show("row")})`,
       ]),
     );
@@ -824,6 +842,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
         ...indent(archivedGuard("current")),
         ...indent(parentChecks("update", (x) => `current._mapping[${pyStr(x)}]`)),
         `    done = ${C}.${actionFunctionName(a.name)}(${rowModel("current")}, body, HookContext(db=conn))`,
+        ...indent(emit(a.name, `done.model_dump(mode="json", by_alias=True)`)),
         `    return JSONResponse(${showModel("done")})`,
       ]),
     );
@@ -889,6 +908,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     ...(authNames.size ? fromImport("server.auth", authNames) : []),
     ...(csvUsed.size ? fromImport("server.csvio", csvUsed) : []),
     `from server.db import Database`,
+    ...(enqueued ? [`from server.events import enqueue`] : []),
     ...(hooks.size ? fromImport("server.hooks", hooks) : []),
     ...fromImport("server.http", http),
   ];
@@ -901,6 +921,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   for (const t of tableImports) out.push(t.line);
   if (csvConsts.length) out.push(``, ...csvConsts);
   out.push(
+    ...top,
     ``,
     ``,
     `def router(db: Database) -> APIRouter:`,

@@ -688,8 +688,87 @@ function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): strin
         break;
     }
   }
+
+  // Webhooks: a created row's event is delivered, signed; a failed attempt waits before the next.
+  const listening = model.webhooks.filter((w) => w.events.includes(`${T}.created`));
+  if (listening.length) {
+    const env = model.webhooks.map((w) => `${pyStr(w.urlEnv)}: hook.url`).join(", ");
+    t(
+      `${T}: ${T}.created reaches ${listening.map((w) => w.name).join(", ")}, signed with WEBHOOK_SECRET; a failed attempt is retried later`,
+      [
+        `hook = receiver()`,
+        `try:`,
+        `    row = make_${m}(client)`,
+        `    env = {${env}, "WEBHOOK_SECRET": "s3cret"}`,
+        `    assert deliver_webhooks(db, env=env).failed == 0`,
+        `    sent = [x for x in hook.got if json.loads(x.body)["event"] == ${pyStr(`${T}.created`)} and json.loads(x.body)["row"]["id"] == row["id"]]`,
+        `    assert len(sent) == ${listening.length}`,
+        `    assert sent[0].headers["x-webhook-signature"] == "sha256=" + hmac.new(b"s3cret", sent[0].body.encode(), hashlib.sha256).hexdigest()`,
+        `    assert deliver_webhooks(db, env=env) == (0, 0), "a delivered event is not sent again"`,
+        `    make_${m}(client)`,
+        `    assert deliver_webhooks(db, env={}).failed >= 1, "no URL set counts a failed attempt"`,
+        `    assert deliver_webhooks(db, env=env).delivered == 0, "and waits before the next"`,
+        `    later = datetime.datetime.now(datetime.UTC) + datetime.timedelta(seconds=60)`,
+        `    assert deliver_webhooks(db, env=env, now=later).delivered >= 1`,
+        `finally:`,
+        `    hook.close()`,
+      ],
+      ["client", "db"],
+    );
+  }
   return out;
 }
+
+/** The tests of the scheduled transition jobs: with nothing due, a run moves nothing. */
+function jobTests(model: ApiModel, used: Set<string>): string[] {
+  return model.jobs
+    .filter((j) => j.transition)
+    .flatMap((j) =>
+      pyTest(`job ${j.name}: with no row due, a run moves nothing`, ["db"], [`job = next(x for x in JOBS if x.name == ${pyStr(j.name)})`, `assert job.run(db) == 0`], used),
+    );
+}
+
+/** A local webhook receiver: every POST it got, with its headers and body. */
+const RECEIVER = [
+  `class Got(typing.NamedTuple):`,
+  `    """One POST the receiver got."""`,
+  ``,
+  `    headers: dict[str, str]`,
+  `    body: str`,
+  ``,
+  ``,
+  `class Receiver:`,
+  `    """A local webhook receiver: its URL, and every POST it got."""`,
+  ``,
+  `    def __init__(self) -> None:`,
+  `        got: list[Got] = []`,
+  ``,
+  `        class Handler(BaseHTTPRequestHandler):`,
+  `            def do_POST(self) -> None:`,
+  `                body = self.rfile.read(int(self.headers.get("content-length") or 0)).decode("utf-8")`,
+  `                got.append(Got({k.lower(): v for k, v in self.headers.items()}, body))`,
+  `                self.send_response(204)`,
+  `                self.end_headers()`,
+  ``,
+  `            def log_message(self, format: str, *args: typing.Any) -> None:`,
+  `                """Silent."""`,
+  ``,
+  `        self.got = got`,
+  `        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)`,
+  `        self.server.daemon_threads = True`,
+  `        self.url = f"http://127.0.0.1:{self.server.server_address[1]}/hook"`,
+  `        threading.Thread(target=self.server.serve_forever, daemon=True).start()`,
+  ``,
+  `    def close(self) -> None:`,
+  `        """Stops the receiver."""`,
+  `        self.server.shutdown()`,
+  `        self.server.server_close()`,
+  ``,
+  ``,
+  `def receiver() -> Receiver:`,
+  `    """Starts a webhook receiver."""`,
+  `    return Receiver()`,
+];
 
 /** The rule tables the tests' user_for() reads: per resource path, the rule of each operation (from the spec's permissions). */
 function rulesTable(model: ApiModel): Record<string, Record<string, string[]>> {
@@ -776,6 +855,9 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
   const byModule = [...model.resources].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1));
   const dates = model.resources.some((r) => dateFields(r).length > 0 || datetimeFields(r).length > 0);
   const needs = scenarioNeeds(model);
+  const webhooks = model.webhooks.length > 0;
+  // The receiver and what it takes (hashlib, hmac, json, threading, http.server) only for a resource whose created event is heard.
+  const receives = model.resources.some((r) => model.webhooks.some((w) => w.events.includes(`${r.name}.created`)));
   const setsInDb = model.resources.some((r) => [...heldStates(model, r).values()].some((p) => p === null));
   const out: string[] = [
     HEADER,
@@ -784,9 +866,10 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `Every test runs against one in-memory database, through FastAPI's TestClient, and starts on empty tables.`,
     `"""`,
     ``,
-    ...[...new Set([...(needs.threads ? ["concurrent.futures"] : []), ...(dates ? ["datetime"] : []), ...(hooked ? ["os"] : []), ...(needs.re ? ["re"] : []), ...filesImports(model)])].sort().map((m) => `import ${m}`),
+    ...[...new Set([...(needs.threads ? ["concurrent.futures"] : []), ...(dates || receives ? ["datetime"] : []), ...(receives ? ["hashlib", "hmac", "json"] : []), ...(hooked ? ["os"] : []), ...(needs.re ? ["re"] : []), ...(receives ? ["threading"] : []), ...filesImports(model)])].sort().map((m) => `import ${m}`),
     `import typing`,
     `from collections.abc import Iterator`,
+    ...(receives ? [`from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer`] : []),
     ...(hasListTests(model) ? [`from urllib.parse import urlencode`] : []),
     ``,
     `import pytest`,
@@ -795,12 +878,15 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     ``,
     `from server.app import create_app`,
     `from server.db import Database, open_db`,
+    ...(receives ? [`from server.events import deliver_webhooks`] : []),
+    ...(model.jobs.some((j) => j.transition) ? [`from server.jobs import JOBS`] : []),
     ...[
       ...byModule.map((r) => [moduleName(r), `from server.tables import ${moduleName(r)} as ${tableMod(r)}`] as const),
       ...(model.resources.some((r) => r.number !== undefined) ? [["number_sequences", `from server.tables import number_sequences`] as const] : []),
     ]
       .sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([, line]) => line),
+    ...(webhooks ? [`from server.tables.webhook_outbox import outbox`] : []),
     ...filesSetup(model),
     ...(model.auth?.providers ? [`from tests.support.env import app_env`] : []),
     ``,
@@ -845,6 +931,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `    few values (a boolean, a small integer range) never meets a row an earlier test left behind.`,
     `    """`,
     `    with db.transaction() as conn:`,
+    ...(webhooks ? [`        conn.execute(sa.delete(outbox))`] : []),
     ...model.resources.flatMap((r) => r.joins.map((j) => `        conn.execute(sa.delete(${tableMod(r)}.${safe(j.table)}))`)),
     ...[...model.resources].reverse().map((r) => `        conn.execute(sa.delete(${tableMod(r)}.${tableVar(r)}))`),
     ...(model.resources.some((r) => r.number !== undefined) ? [`        conn.execute(sa.delete(number_sequences.number_sequences))`] : []),
@@ -862,6 +949,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     ...callHelpers(model),
     ``,
     ``,
+    ...(receives ? [...RECEIVER, ``, ``] : []),
     `def post(client: TestClient, path: str, body: Row) -> Row:`,
     `    """POSTs a body that must be created: 201 with a string id."""`,
     `    r = call(client, "POST", path, body)`,
@@ -875,6 +963,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     ...fileHead,
     ...resourceLines.lines,
     ...filesTestsPy(model, used, pyTest),
+    ...jobTests(model, used),
   ];
   return `${out.join("\n")}\n`;
 }

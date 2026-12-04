@@ -1,1 +1,1 @@
-{"spec": "targets/claims/spec.json", "acceptance": "trial/acceptance/09-claims.test.mjs", "backend": "typescript"}
+{"spec": "targets/claims/spec.json", "acceptance": "trial/acceptance/09-claims.test.mjs"}

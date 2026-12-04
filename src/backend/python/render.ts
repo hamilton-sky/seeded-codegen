@@ -23,6 +23,7 @@ import { usesFiles } from "../../model/files";
 import { moduleName, tableVar } from "./names";
 import { renderApp, renderRouter } from "./render-fastapi";
 import { HEADER, renderPydantic } from "./render-pydantic";
+import { renderPyJobs, renderPyMain, renderPyWebhooks } from "./render-jobs";
 import { renderPyLoginTests, renderPyTestEnv } from "./render-login-pytest";
 import { renderPytest } from "./render-pytest";
 import { checkPythonNames, renderSqlAlchemy, renderTablesIndex } from "./render-sqlalchemy";
@@ -33,7 +34,7 @@ import { PYTHON_HOST_REPLACES, pythonWebHost } from "./web-host";
  * refused before anything is rendered (the pipeline's validate, through capabilityErrors; renderPythonBackend throws
  * the same message for a caller that skips it), never rendered with that part silently left out.
  */
-export const PYTHON_FEATURES: ReadonlySet<string> = new Set(["aggregates", "auth", "computed", "owner", "permissions", "readOnly", "stateMachine", "whileParent", "uniqueRules", "noOverlap", "number", "archive", "capacity", "monotonic"]);
+export const PYTHON_FEATURES: ReadonlySet<string> = new Set(["aggregates", "auth", "computed", "jobs", "owner", "permissions", "readOnly", "stateMachine", "webhooks", "whileParent", "uniqueRules", "noOverlap", "number", "archive", "capacity", "monotonic"]);
 
 /**
  * What the Python backend declares to the capability check: its --backend id, its name, and every spec feature it
@@ -187,6 +188,7 @@ def downgrade() -> None:
 /** migrations/env.py: the app's connection when the app migrates itself, else the database at SQLITE_PATH. */
 function renderEnv(model: ApiModel): string {
   const login = model.auth?.providers !== undefined;
+  const webhooks = model.webhooks.length > 0;
   const modules = [...model.resources].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1));
   return `${[
     HEADER,
@@ -208,6 +210,7 @@ function renderEnv(model: ApiModel): string {
     ...[
       ...modules.map((r) => [moduleName(r), `from server.tables import ${moduleName(r)} as ${moduleName(r)}_table`]),
       ...(login ? [["auth", "from server.tables import auth as auth_table"]] : []),
+      ...(webhooks ? [["webhook_outbox", "from server.tables import webhook_outbox as webhook_outbox_table"]] : []),
       // Names imported without `as` share one statement, sorted (ruff's isort).
       ["metadata", `from server.tables import metadata${model.resources.some((r) => r.number !== undefined) ? ", number_sequences" : ""}`],
     ]
@@ -215,7 +218,7 @@ function renderEnv(model: ApiModel): string {
       .map(([, line]) => line!),
     ``,
     `#: Every table, so the MetaData holds them all when Alembic compares it with the database.`,
-    `TABLES = [${[...modules.map((r) => `${moduleName(r)}_table.${tableVar(r)}`), ...(model.resources.some((r) => r.number !== undefined) ? ["number_sequences.number_sequences"] : []), ...(login ? ["auth_table.user", "auth_table.session", "auth_table.account", "auth_table.verification"] : [])].join(", ")}`,
+    `TABLES = [${[...modules.map((r) => `${moduleName(r)}_table.${tableVar(r)}`), ...(model.resources.some((r) => r.number !== undefined) ? ["number_sequences.number_sequences"] : []), ...(login ? ["auth_table.user", "auth_table.session", "auth_table.account", "auth_table.verification"] : []), ...(webhooks ? ["webhook_outbox_table.outbox"] : [])].join(", ")}]`,
     ``,
     ``,
     `def run(connection: Connection) -> None:`,
@@ -324,6 +327,17 @@ export function renderPythonBackend(model: ApiModel, options: PythonRenderOption
     files.set(to, readFileSync(join(RUNTIME_DIR, "optional", from), "utf8"));
   };
   if (model.auth) optional("auth.py", "server/auth.py");
+  // Webhooks queue events in the write's transaction and deliver them in the background; jobs (and that delivery) run on a schedule.
+  if (model.webhooks.length > 0) {
+    optional("events.py", "server/events.py");
+    optional("webhook_outbox.py", "server/tables/webhook_outbox.py");
+    files.set("server/webhooks.py", renderPyWebhooks(model));
+  }
+  if (model.jobs.length > 0 || model.webhooks.length > 0) {
+    optional("scheduler.py", "server/scheduler.py");
+    files.set("server/jobs.py", renderPyJobs(model));
+    files.set("server/main.py", renderPyMain(files.get("server/main.py")!));
+  }
   if (model.auth?.providers) {
     optional("login.py", "server/login.py");
     optional("auth_tables.py", "server/tables/auth.py");
