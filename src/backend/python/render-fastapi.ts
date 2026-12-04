@@ -9,6 +9,7 @@ import { columnOf, whereWords, whileParentRefs, type WriteOp } from "../render-r
 import { attrName, columnName, importNames, moduleName, pyNum, pyStr, tableVar } from "./names";
 import { actionFunctionName, customModule } from "./render-custom";
 import { compareRules } from "../../model/compare";
+import { decimalOf, scaleOf } from "../../model/formats";
 import { filterType, msg } from "../../model/field-kinds";
 import { HEADER, INT_MAX, INT_MIN } from "./render-pydantic";
 import { article, fstr, pyTuple, pyWhere } from "./render-rules";
@@ -65,6 +66,8 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const needs: { today?: boolean } = {};
 
   const http = new Set<string>();
+  /** Whether an aggregate answers money (server/kinds.py does the decimal arithmetic). */
+  let needsKinds = false;
   const listing = new Set<string>();
   const hooks = new Set<string>();
   const others = new Map<string, ModelResource>(); // other resources whose model or table this router uses
@@ -166,15 +169,35 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       if (child !== r) others.set(child.name, child);
       const key = col(child, a.ref);
       const conds = [`${key}.in_(ids)`, ...pyWhere(a.where, child, (name) => col(child, name), needs)];
+      // Money: the column holds minor units; the database adds and compares them as whole numbers, untouched by the
+      // column's type, and the answer is a decimal string at the currency's scale (server/kinds.py).
+      const raw = a.field === undefined ? "" : a.currency !== undefined ? `sa.type_coerce(${col(child, a.field)}, sa.BigInteger)` : col(child, a.field);
       const value =
-        a.op === "count" ? "sa.func.count()" : a.op === "sum" ? `sa.func.coalesce(sa.func.sum(${col(child, a.field!)}), 0)` : `sa.func.${a.op}(${col(child, a.field!)})`;
+        a.op === "count"
+          ? "sa.func.count()"
+          : a.op === "sum"
+            ? `sa.func.coalesce(sa.func.sum(${raw}), 0)`
+            : a.op === "avg" && a.currency !== undefined
+              ? `sa.func.coalesce(sa.func.sum(${raw}), 0), sa.func.count(${raw})`
+              : `sa.func.${a.op}(${raw})`;
       const query = `sa.select(${key}, ${value}).where(${conds.join(", ")}).group_by(${key})`;
-      if (a.op === "count") lines.push(`        values[${pyStr(a.name)}] = {key: value for key, value in conn.execute(${query})}`);
+      if (a.currency !== undefined) {
+        needsKinds = true;
+        const scale = scaleOf(a.currency);
+        if (a.op === "avg")
+          lines.push(`        values[${pyStr(a.name)}] = {key: kinds.decimal_of_minor(kinds.divide_half_even(int(total), int(n)), ${scale}) for key, total, n in conn.execute(${query}) if n}`);
+        else
+          lines.push(`        values[${pyStr(a.name)}] = {key: None if value is None else kinds.decimal_of_minor(int(value), ${scale}) for key, value in conn.execute(${query})}`);
+      } else if (a.op === "count") lines.push(`        values[${pyStr(a.name)}] = {key: value for key, value in conn.execute(${query})}`);
       else {
         http.add("js_number");
         lines.push(`        values[${pyStr(a.name)}] = {key: None if value is None else js_number(value) for key, value in conn.execute(${query})}`);
       }
-      fields.push(`${pyStr(a.name)}: values[${pyStr(a.name)}].get(item["id"]${a.op === "count" || a.op === "sum" ? ", 0" : ""})`);
+      fields.push(
+        a.currency !== undefined
+          ? `${pyStr(a.name)}: values[${pyStr(a.name)}].get(item["id"]${a.op === "sum" ? `, ${pyStr(decimalOf(0, scaleOf(a.currency)))}` : ""})`
+          : `${pyStr(a.name)}: values[${pyStr(a.name)}].get(item["id"]${a.op === "count" || a.op === "sum" ? ", 0" : ""})`,
+      );
     }
     body.push(
       ``,
@@ -537,7 +560,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     `from fastapi import APIRouter, Request`,
     `from fastapi.responses import JSONResponse${ops.has("delete") ? ", Response" : ""}`,
     ``,
-    ...(custom ? [`from server import ${C}`] : []),
+    ...(custom || needsKinds ? [`from server import ${[...(custom ? [C] : []), ...(needsKinds ? ["kinds"] : [])].join(", ")}`] : []),
     `from server.db import Database`,
     ...(hooks.size ? [`from server.hooks import ${importNames(hooks)}`] : []),
     `from server.http import ${importNames(http)}`,

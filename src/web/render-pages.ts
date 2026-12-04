@@ -96,7 +96,10 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     ),
   ];
   // Aggregates are read-only numbers the server adds to every row.
-  const aggregates = r.aggs.map((a) => `{ name: ${q(a.name)}, label: ${q(label(a.name))}, kind: "number", required: false, server: "readOnly" }`);
+  const aggregates = r.aggs.map(
+    (a) =>
+      `{ name: ${q(a.name)}, label: ${q(label(a.name))}, kind: ${a.currency !== undefined ? '"money"' : '"number"'}, ${a.currency !== undefined ? `currency: ${q(a.currency)}, scale: ${scaleOf(a.currency)}, ` : ""}required: false, server: "readOnly" }`,
+  );
   const display = displayFields(r);
   const impact = consequences(r, model);
   return `${[

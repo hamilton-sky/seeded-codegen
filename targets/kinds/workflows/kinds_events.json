@@ -418,6 +418,110 @@
       }
     },
     {
+      "action": "kinds_create",
+      "description": "UI: reserve a place at the jazz night",
+      "extra": {
+        "resource": "reservations",
+        "values": {
+          "Event": "Jazz night, second set",
+          "Guest": "Ada",
+          "Amount": {
+            "input": "12.5",
+            "shown": "€12.50"
+          }
+        }
+      }
+    },
+    {
+      "action": "kinds_create",
+      "description": "UI: a reservation with three decimals is refused",
+      "extra": {
+        "resource": "reservations",
+        "values": {
+          "Event": "Jazz night, second set",
+          "Guest": "Bo",
+          "Amount": {
+            "input": "1.005",
+            "shown": "-"
+          }
+        },
+        "expect_error": true
+      }
+    },
+    {
+      "action": "kinds_create",
+      "description": "UI: a second reservation",
+      "extra": {
+        "resource": "reservations",
+        "values": {
+          "Event": "Jazz night, second set",
+          "Guest": "Cy",
+          "Amount": {
+            "input": "0.01",
+            "shown": "€0.01"
+          }
+        }
+      }
+    },
+    {
+      "action": "kinds_open_detail",
+      "description": "UI: open the jazz night again",
+      "extra": {
+        "resource": "events",
+        "id": "{{jazz_id}}"
+      }
+    },
+    {
+      "action": "kinds_assert_detail",
+      "description": "UI: it shows what the reservations add up to, in euros, and the smallest, largest and average amount",
+      "extra": {
+        "resource": "events",
+        "values": {
+          "Reservation count": "2",
+          "Takings": {
+            "input": "",
+            "shown": "€12.51"
+          },
+          "Smallest": {
+            "input": "",
+            "shown": "€0.01"
+          },
+          "Largest": {
+            "input": "",
+            "shown": "€12.50"
+          },
+          "Average": {
+            "input": "",
+            "shown": "€6.26"
+          }
+        }
+      }
+    },
+    {
+      "action": "http_request",
+      "description": "API: the same, as exact text",
+      "extra": {
+        "method": "GET",
+        "path": "/events/{{jazz_id}}"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: takings",
+      "extra": {
+        "path": "takings",
+        "equals": "12.51"
+      }
+    },
+    {
+      "action": "http_assert_json",
+      "description": "API: the average of 12.50 and 0.01 is 6.255, which goes to the even cent, 6.26",
+      "extra": {
+        "path": "average",
+        "equals": "6.26"
+      }
+    },
+    {
       "action": "kinds_delete",
       "description": "UI: delete the jazz night",
       "extra": {

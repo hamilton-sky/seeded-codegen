@@ -90,7 +90,7 @@ function computedCheck(f: ModelField, r: ModelResource): string {
   };
   const formula = f.formula!;
   walk(formula);
-  if (formula.kind !== "field") conditions.add(`${sql(formula)} ${RANGE[f.type === "integer" ? "int4" : "float8"]}`);
+  if (formula.kind !== "field") conditions.add(`${sql(formula)} ${RANGE[f.type === "integer" ? "int4" : f.type === "money" ? "int8" : "float8"]}`);
   return [...conditions].map((c) => `(${c})`).join(" AND ");
 }
 

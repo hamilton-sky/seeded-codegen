@@ -85,6 +85,18 @@ const CASES: Record<string, Case> = {
     fire: one({ fields: [{ name: "name", type: "string" }, { name: "contactEmail", type: "string" }] }),
     quiet: one({ fields: [{ name: "name", type: "string" }, { name: "contactEmail", type: "string", format: "email" }] }),
   },
+  money_as_number: {
+    fire: one({ fields: [{ name: "name", type: "string" }, { name: "price", type: "number", min: 0 }] }),
+    quiet: one({ fields: [{ name: "name", type: "string" }, { name: "price", type: "money", currency: "EUR", min: 0 }, { name: "ratio", type: "number" }] }),
+  },
+  datetime_as_string: {
+    fire: one({ fields: [{ name: "name", type: "string" }, { name: "startsAt", type: "string" }] }),
+    quiet: one({ fields: [{ name: "name", type: "string" }, { name: "startsAt", type: "datetime" }] }),
+  },
+  url_as_string: {
+    fire: one({ fields: [{ name: "name", type: "string" }, { name: "website", type: "string" }] }),
+    quiet: one({ fields: [{ name: "name", type: "string" }, { name: "website", type: "url" }] }),
+  },
   status_field_without_machine: {
     fire: one({ fields: [{ name: "name", type: "string" }, status()] }),
     quiet: one(sm()),

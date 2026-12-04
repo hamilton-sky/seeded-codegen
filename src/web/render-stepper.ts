@@ -78,7 +78,7 @@ export function renderResourcePom(r: ModelResource, model: ApiModel, name: strin
   // Fields the server sets (state, readOnly, owner, computed) and aggregates: shown on the pages, never in the form.
   const shown = [
     ...r.serverFields.map((f) => ({ name: f.name, label: fieldLabel(f), kind: kind(f) })),
-    ...r.aggs.map((a) => ({ name: a.name, label: label(a.name), kind: "number" })),
+    ...r.aggs.map((a) => ({ name: a.name, label: label(a.name), kind: a.currency !== undefined ? "money" : "number" })),
   ];
   const out: string[] = [
     `"""`,

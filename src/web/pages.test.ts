@@ -398,7 +398,7 @@ test("field options: the runtime's FieldKind has date and select, FieldConfig it
 
 test("field options: the form renders a date as a TextField of type date, a select as a native SelectField of its options after Choose…", () => {
   const form = readFileSync(join(__dirname, "..", "..", "web-runtime", "web", "form-page.tsx"), "utf8");
-  assert.match(form, /type=\{field\.kind === "email" \? "email" : field\.kind === "date" \? "date" : "text"\}/, "a date input");
+  assert.match(form, /type = field\.kind === "email" \? "email" : field\.kind === "date" \? "date" : field\.kind === "datetime" \? "datetime-local"/, "a date input");
   const at = form.indexOf(`if (field.kind === "select")`);
   assert.ok(at >= 0, "a select branch");
   const branch = form.slice(at, form.indexOf("</SelectField>", at));

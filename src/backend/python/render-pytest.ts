@@ -9,6 +9,7 @@ import { hookAwarePy, hookHelpersPy } from "./hook-pytest";
 import { DATA_EXCEPTION, givenRef, heldState, heldStates, pathTo, unworkable } from "../render-tests-rules";
 import { columnName, moduleName, pyNum, pyStr, tableVar, testName } from "./names";
 import { kindOf, pyJson, REJECTION_FAMILIES, rejectionPy } from "../../model/field-kinds";
+import { decimalOf, scaleOf } from "../../model/formats";
 import { compareRules } from "../../model/compare";
 import { counterBounds, dateFields, datetimeFields, holdsTwo, type Literal, stepRange, violation } from "../../model/sampling";
 import { HEADER } from "./render-pydantic";
@@ -441,6 +442,20 @@ function formulaPy(f: Formula, row: string): string {
   }
 }
 
+/** A money formula over the row `row` as a Python expression in minor units (an amount's text times 10^scale). */
+function formulaMoneyPy(f: Formula, row: string, moneyFields: Map<string, number>): string {
+  switch (f.kind) {
+    case "num":
+      return pyNum(f.value);
+    case "field":
+      return moneyFields.has(f.name) ? `round(float(${row}[${pyStr(f.name)}]) * ${10 ** moneyFields.get(f.name)!})` : `${row}[${pyStr(f.name)}]`;
+    case "neg":
+      return `(-${formulaMoneyPy(f.arg, row, moneyFields)})`;
+    case "op":
+      return `(${formulaMoneyPy(f.left, row, moneyFields)} ${f.op} ${formulaMoneyPy(f.right, row, moneyFields)})`;
+  }
+}
+
 /**
  * render-tests-rules.ts's rulesTests, for the rules the Python backend renders (render.ts PYTHON_FEATURES): server-set
  * fields, the state machine, whileParent, computed fields and aggregates. Each test sets up only what the spec alone
@@ -592,6 +607,16 @@ function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): strin
 
   // Computed fields: the stored value is the formula over the row.
   for (const c of r.serverFields.filter((x) => x.formula)) {
+    if (c.type === "money") {
+      const scale = scaleOf(c.currency ?? "EUR");
+      const amounts = new Map(r.allFields.filter((x) => x.type === "money").map((x) => [x.name, scaleOf(x.currency ?? "EUR")]));
+      t(`${T}: ${c.name} is worked out from the row`, [
+        `row = make_${m}(client)`,
+        `want = ${formulaMoneyPy(c.formula!, "row", amounts)}`,
+        `assert row${key(c.name)} == f"{want / ${10 ** scale}:.${scale}f}", (row${key(c.name)}, want)`,
+      ]);
+      continue;
+    }
     t(`${T}: ${c.name} is worked out from the row`, [
       `row = make_${m}(client)`,
       `want = ${formulaPy(c.formula!, "row")}`,
@@ -611,7 +636,7 @@ function rulesTests(r: ModelResource, model: ApiModel, used: Set<string>): strin
   }
 
   // Aggregates: a row with no children has count and sum 0, min, max and avg null.
-  const empty = (a: ModelResource["aggs"][number], v: string): string => (a.op === "count" || a.op === "sum" ? `assert ${v}${key(a.name)} == 0` : `assert ${v}${key(a.name)} is None`);
+  const empty = (a: ModelResource["aggs"][number], v: string): string => (a.op === "count" || a.op === "sum" ? `assert ${v}${key(a.name)} == ${a.currency !== undefined ? pyStr(decimalOf(0, scaleOf(a.currency))) : "0"}` : `assert ${v}${key(a.name)} is None`);
   if (r.aggs.length && r.operations.includes("get"))
     t(`${T}: with no children, ${r.aggs.map((a) => a.name).join(", ")} ${r.aggs.length > 1 ? "are" : "is"} empty`, [
       `row = make_${m}(client)`,

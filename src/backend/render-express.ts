@@ -5,6 +5,7 @@ import { compareRules } from "../model/compare";
 import { filterType, msg } from "../model/field-kinds";
 import { exportName } from "../http/business";
 import { actionExportName, type HookName, type Rule } from "../http/spec";
+import { scaleOf } from "../model/formats";
 import { INT_MAX, INT_MIN } from "../shared/constants";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
 import { kebab, tableConst } from "./names";
@@ -77,6 +78,8 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const body: string[] = [];
   /** Module-level code above the router factory: the transitions and the move check. */
   const top: string[] = [];
+  /** Whether an aggregate answers money, which needs the decimal helpers of src/shared/kinds.ts. */
+  let moneyKinds = false;
   const hooks = new Set<string>();
   const auth = new Set<string>();
   let enqueue = false;
@@ -600,14 +603,23 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     hooks.add("type Tx");
     const lines: string[] = [];
     const fields: string[] = [];
+    let usesMoney = false;
     for (const a of aggs) {
       const child = model.resources.find((x) => x.name === a.child)!;
       const ct = tableOf(model, child.name);
       const use = new Set<string>();
       const conds = [`inArray(${ct}.${a.ref}, ids)`, ...whereCode(a.where, child, ct, use)];
       for (const u of use) drizzle.add(u);
-      const value =
-        a.op === "count"
+      // Money: the column holds minor units, so the database adds, compares and counts them as whole numbers (text,
+      // so a total past 2^53 stays exact) and the answer is a decimal string at the currency's scale.
+      const money = a.currency !== undefined;
+      const value = money
+        ? a.op === "avg"
+          ? `sql<string>\`cast(coalesce(sum(\${${ct}.${a.field}}), 0) as text) || ':' || count(\${${ct}.${a.field}})\``
+          : a.op === "sum"
+            ? `sql<string>\`cast(coalesce(sum(\${${ct}.${a.field}}), 0) as text)\``
+            : `sql<string | null>\`cast(${a.op}(\${${ct}.${a.field}}) as text)\``
+        : a.op === "count"
           ? "sql<number>`count(*)`.mapWith(Number)"
           : a.op === "sum"
             ? `sql<number>\`coalesce(sum(\${${ct}.${a.field}}), 0)\`.mapWith(Number)`
@@ -615,8 +627,14 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       lines.push(
         `const ${a.name} = new Map((await q.select({ key: ${ct}.${a.ref}, value: ${value} }).from(${ct}).where(and(${conds.join(", ")})).groupBy(${ct}.${a.ref})).map((x) => [x.key, x.value]));`,
       );
-      fields.push(`${a.name}: ${a.name}.get(row.id) ?? ${a.op === "count" || a.op === "sum" ? "0" : "null"}`);
+      if (money) {
+        const scale = scaleOf(a.currency!);
+        const one = a.op === "avg" ? `(() => { const [sum, n] = (${a.name}.get(row.id) ?? "0:0").split(":"); return n === "0" ? null : decimalOfMinor(divideHalfEven(BigInt(sum!), BigInt(n!)), ${scale}); })()` : a.op === "sum" ? `decimalOfMinor(${a.name}.get(row.id) ?? "0", ${scale})` : `(${a.name}.get(row.id) ?? null) === null ? null : decimalOfMinor(${a.name}.get(row.id)!, ${scale})`;
+        fields.push(`${a.name}: ${one}`);
+        usesMoney = true;
+      } else fields.push(`${a.name}: ${a.name}.get(row.id) ?? ${a.op === "count" || a.op === "sum" ? "0" : "null"}`);
     }
+    if (usesMoney) moneyKinds = true;
     top.push(
       ``,
       `/** ${T} rows as answered: each with ${aggs.map((a) => a.name).join(", ")}, worked out from its children. */`,
@@ -655,6 +673,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   if (auth.size) out.push(`import { ${sorted(auth)} } from "./auth.ts";`);
   if (custom) out.push(`import * as custom from "./${kebab(T)}.custom.ts";`);
   if (hooks.size) out.push(`import { ${sorted(hooks)} } from "./hooks.ts";`);
+  if (moneyKinds) out.push(`import { decimalOfMinor, divideHalfEven } from "../shared/kinds.ts";`);
   if (enqueue) out.push(`import { enqueue } from "./events.ts";`);
   out.push(
     ...top,

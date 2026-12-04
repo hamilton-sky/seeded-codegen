@@ -57,19 +57,27 @@ export function FieldValue({
   if (field.kind === "datetime") return <span className="ui-num">{formatDateTime(value)}</span>;
   if (field.kind === "money") return <span className="ui-num">{formatMoney(value, field.currency ?? "EUR", field.scale ?? 2)}</span>;
   if (field.kind === "percent") return <span className="ui-num">{formatPercent(value)}</span>;
-  if (field.kind === "tags")
-    return (
+  if (field.kind === "tags") {
+    const tags = Array.isArray(value) ? value.map(String) : [];
+    // In a table cell the chips take two lines at most, the whole list in the title.
+    const chips = (
       <span className="ui-tags">
-        {Array.isArray(value)
-          ? value.map((t, i) => (
-              <span key={`${i}-${String(t)}`}>
-                {i > 0 ? " " : ""}
-                <span className="ui-chip">{String(t)}</span>
-              </span>
-            ))
-          : null}
+        {tags.map((t, i) => (
+          <span key={`${i}-${t}`}>
+            {i > 0 ? " " : ""}
+            <span className="ui-chip">{t}</span>
+          </span>
+        ))}
       </span>
     );
+    return clamp ? (
+      <span className="ui-clamp-2" title={tags.join(", ")}>
+        {chips}
+      </span>
+    ) : (
+      chips
+    );
+  }
   if (field.kind === "url") {
     const link = (
       <a className={clamp ? "ui-clamp-1" : "ui-wrap"} href={String(value)} rel="noreferrer noopener" target="_blank" title={String(value)}>

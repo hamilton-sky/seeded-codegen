@@ -324,6 +324,48 @@ export const LINTS: readonly LintDef[] = [
     },
   },
   {
+    code: "money_as_number",
+    severity: "info",
+    see: "field-types",
+    about: "A number named like an amount of money (price, cost, fee, salary, balance): a float loses cents and has no currency.",
+    fixes: 'type: "money" with a currency; amounts are sent and answered as text ("12.50").',
+    check(c) {
+      const def = LINT_BY_CODE.money_as_number!;
+      return eachField(c.spec).flatMap(({ r, f, path }) => {
+        if (f.type !== "number" || f.readOnly || !/^(price|cost|amount|fee|salary|balance|budget|fare|wage)$/.test(lastWord(f.name))) return [];
+        return [issue(def, path, `${r.name}.${f.name} reads as money but is a number: a float loses cents.`, `type: "money", currency: "EUR" on ${f.name}`)];
+      });
+    },
+  },
+  {
+    code: "datetime_as_string",
+    severity: "info",
+    see: "field-types",
+    about: "A string named like a moment (startsAt, createdAt, scheduledFor, ...At): it takes any text and has no zone.",
+    fixes: 'type: "datetime": a moment kept in UTC, typed in the person\'s own zone.',
+    check(c) {
+      const def = LINT_BY_CODE.datetime_as_string!;
+      return eachField(c.spec).flatMap(({ r, f, path }) => {
+        if (f.type !== "string" || f.format || f.values || !/[a-z]At$|^at$/.test(f.name)) return [];
+        return [issue(def, path, `${r.name}.${f.name} looks like a moment but takes any text.`, `type: "datetime" on ${f.name}`)];
+      });
+    },
+  },
+  {
+    code: "url_as_string",
+    severity: "info",
+    see: "field-types",
+    about: "A string named url, website or link (or ...Url): it takes any text and is not a link in the UI.",
+    fixes: 'type: "url" (http or https, a link in lists and on the page).',
+    check(c) {
+      const def = LINT_BY_CODE.url_as_string!;
+      return eachField(c.spec).flatMap(({ r, f, path }) => {
+        if (f.type !== "string" || f.format || f.values || !/^(url|website|link|homepage)$|Url$|Link$|Website$/.test(f.name)) return [];
+        return [issue(def, path, `${r.name}.${f.name} looks like a web address but takes any text.`, `type: "url" on ${f.name}`)];
+      });
+    },
+  },
+  {
     code: "status_field_without_machine",
     severity: "warning",
     see: "state-machines",

@@ -62,6 +62,7 @@ does, for archiving). `npm run accept:backend` always uses `spec`.
 | `hiring` | Openings, candidates, applications and interviews: roles, a hiring pipeline, an offer after two passed interviews, an opening that fills itself (TypeScript, terminal look) | Yes: the final trial |
 | `freight` | Trucks, shipments and packages: weight against capacity on departure, a truck that goes on route and comes back (Python, shadcn) | Yes: the final trial |
 | `courses` | Courses, students and sign-ups: seats and waiting lists, credit and year limits, seats that fill when capacity grows (Python) | Yes: the final trial |
+| `kinds` | Event listings: a moment in UTC, exact money, percent, url, phone, tags, long notes, an event's reservations summed in euros, a couple's price worked out (both backends, no custom code) | No: Phase 2 of the seeded-codegen roadmap |
 | `realworld` | The public RealWorld (Conduit) API, judged by its official API test suite | No: a later phase |
 | `sky-brain-ids` | sky-brain's Identities feature, compared with the hand-written version | No: a later phase |
 

@@ -54,7 +54,7 @@ const GENERATED: Record<string, Omit<ChapterMeta, "id" | "kind">> = {
   "field-types": {
     order: 35,
     title: "Field types",
-    read_when: "you choose between string, number, integer, boolean, a date, an email, a fixed list or long text",
+    read_when: "you choose between string, number, integer, boolean, a date, an email, a fixed list, long text, a moment, money, a web address, a phone number, a percent or tags",
     keys: ["type", "format", "values"],
     triggers: ["date", "email", "number", "whole number", "true or false", "yes or no", "one of", "choice", "list of", "long text", "notes", "description", "price", "amount", "count", "status", "type of"],
     related: ["fields", "limits", "mistakes"],

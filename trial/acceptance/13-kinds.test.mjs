@@ -117,3 +117,77 @@ test('an event can be replaced, changed and deleted, and the same rules apply', 
   assert.equal((await app.call('DELETE', `/events/${e.id}`)).status, 204);
   assert.equal((await app.call('GET', `/events/${e.id}`)).status, 404);
 });
+
+const reserve = (eventId, amount, guest = 'Ada') => app.call('POST', '/reservations', { eventId, guest, amount });
+const sums = async (id) => { const e = ok(await app.call('GET', `/events/${id}`), 200); return [e.reservationCount, e.takings, e.smallest, e.largest, e.average]; };
+
+test('an event with no reservations shows none taken, and no smallest, largest or average', async () => {
+  const e = ok(await make(), 201);
+  assert.deepEqual([e.reservationCount, e.takings, e.smallest, e.largest, e.average], [0, '0.00', null, null, null]);
+  assert.deepEqual(await sums(e.id), [0, '0.00', null, null, null]);
+});
+
+test('reservations add up exactly, and the average is rounded to the cent, a half cent to the even cent', async () => {
+  const e = ok(await make(), 201);
+  const r = ok(await reserve(e.id, '10.5'), 201);
+  assert.equal(r.amount, '10.50');
+  assert.deepEqual(await sums(e.id), [1, '10.50', '10.50', '10.50', '10.50']);
+  ok(await reserve(e.id, '20'), 201); ok(await reserve(e.id, '0.01'), 201);
+  assert.deepEqual(await sums(e.id), [3, '30.51', '0.01', '20.00', '10.17']);
+  const half = ok(await make(), 201);
+  ok(await reserve(half.id, '0.01'), 201); ok(await reserve(half.id, '0.02'), 201);
+  assert.deepEqual(await sums(half.id), [2, '0.03', '0.01', '0.02', '0.02'], '0.015 goes to 0.02');
+  const other = ok(await make(), 201);
+  ok(await reserve(other.id, '0.02'), 201); ok(await reserve(other.id, '0.03'), 201);
+  assert.deepEqual(await sums(other.id), [2, '0.05', '0.02', '0.03', '0.02'], '0.025 goes to 0.02');
+  const big = ok(await make(), 201);
+  for (let i = 0; i < 3; i++) ok(await reserve(big.id, '9007199254740.99'), 201);
+  assert.equal((await sums(big.id))[1], '27021597764222.97', 'a total past 2^53 minor units stays exact');
+});
+
+test('a reservation needs an event that exists, a guest and an exact, non-negative amount; it goes with its event', async () => {
+  const e = ok(await make(), 201);
+  for (const bad of [{ eventId: 'nope', guest: 'A', amount: '1.00' }, { eventId: e.id, guest: '', amount: '1.00' }, { eventId: e.id, guest: 'A', amount: 5 }, { eventId: e.id, guest: 'A', amount: '-1' }, { eventId: e.id, guest: 'A', amount: '1.001' }, { eventId: e.id, guest: 'x'.repeat(61), amount: '1.00' }]) {
+    const r = await app.call('POST', '/reservations', bad); assert.equal(r.status, 400, JSON.stringify(bad)); hasError(r);
+  }
+  const r = ok(await reserve(e.id, '5'), 201);
+  assert.equal(ok(await app.call('GET', `/events/${e.id}/reservations`), 200).length, 1);
+  assert.equal((await app.call('DELETE', `/events/${e.id}`)).status, 204);
+  assert.equal((await app.call('GET', `/reservations/${r.id}`)).status, 404);
+});
+
+test('the price for a couple is two tickets, worked out and kept exact; it follows the ticket price', async () => {
+  const e = ok(await make({ ticketPrice: '12.35' }), 201);
+  assert.equal(e.couplePrice, '24.70');
+  assert.equal(ok(await app.call('PATCH', `/events/${e.id}`, { ticketPrice: '0.01' }), 200).couplePrice, '0.02');
+  assert.equal(ok(await app.call('GET', `/events/${e.id}`), 200).couplePrice, '0.02');
+  const client = await make({ couplePrice: '1.00' }); // never typed: ignored or refused, but never stored
+  if (client.status === 201) assert.equal(client.body.couplePrice, '50.00');
+  assert.equal(ok(await make({ ticketPrice: '90071992547409.91' }), 201).couplePrice, '180143985094819.82', 'a result past 2^53 minor units stays exact');
+});
+
+test('a reservation is for 1 to 10 seats, one when not said, and shows its total: the amount times the seats', async () => {
+  const e = ok(await make(), 201);
+  const one = ok(await reserve(e.id, '10.5'), 201);
+  assert.equal(one.seats, 1); assert.equal(one.total, '10.50');
+  const three = ok(await app.call('POST', '/reservations', { eventId: e.id, guest: 'Bo', amount: '3.33', seats: 3 }), 201);
+  assert.equal(three.total, '9.99'); assert.equal(ok(await app.call('GET', `/reservations/${three.id}`), 200).total, '9.99');
+  for (const seats of [0, 11, 1.5, '2']) {
+    const r = await app.call('POST', '/reservations', { eventId: e.id, guest: 'Cy', amount: '1.00', seats }); assert.equal(r.status, 400, JSON.stringify(seats)); hasError(r);
+  }
+  const ignored = await app.call('POST', '/reservations', { eventId: e.id, guest: 'Di', amount: '2.00', seats: 2, total: '99.00' });
+  if (ignored.status === 201) assert.equal(ignored.body.total, '4.00');
+});
+
+test('an event counts the reservations paid by now: one marked as paid in the future does not count yet', async () => {
+  const e = ok(await make(), 201);
+  const paid = async (paidAt) => ok(await app.call('POST', '/reservations', { eventId: e.id, guest: 'Ada', amount: '1.00', ...(paidAt ? { paidAt } : {}) }), 201);
+  const unpaid = await paid();
+  assert.ok(unpaid.paidAt == null);
+  const before = await paid('2020-01-01T10:00:00+02:00');
+  assert.equal(before.paidAt, '2020-01-01T08:00:00.000Z');
+  await paid('2999-01-01T00:00:00Z');
+  const row = ok(await app.call('GET', `/events/${e.id}`), 200);
+  assert.equal(row.reservationCount, 3); assert.equal(row.paidCount, 1);
+  const r = await app.call('POST', '/reservations', { eventId: e.id, guest: 'Bo', amount: '1.00', paidAt: '2020-01-01T10:00:00' }); assert.equal(r.status, 400); hasError(r);
+});

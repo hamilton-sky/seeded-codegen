@@ -3,7 +3,7 @@ id: fields
 order: 30
 title: Fields
 read_when: you list what a record holds
-keys: [name, readOnly, optional, default, unique, immutable, values, format]
+keys: [name, readOnly, optional, default, unique, immutable, values, format, currency]
 triggers: [field, column, attribute, holds, contains, record has, each has, with a, name, title, description, optional, required, unique, set by the system, automatically]
 related: [field-types, limits, resources, layout, mistakes]
 tokens: 1300
@@ -25,6 +25,10 @@ A field is one named value on a record. The request lists them as "each claim ha
 | "set when created, can't change" | `immutable: true` |
 | "set by the system", "worked out by us", a status only a button changes | `readOnly: true` with a `default` |
 | one of a set, a day, an email, yes or no, a number | see `field-types` |
+| a price, a fee, an amount of money | `money` with a `currency`: exact, answered as text (`"12.50"`) |
+| when something starts or is due, down to the minute | `datetime`: UTC in the API, the person's zone in the form |
+| notes, a description, any long prose | `text`: a text area, one clamped line in lists, up to 10,000 characters |
+| a website, a phone number, a discount in percent, labels | `url`, `phone`, `percent`, `tags` |
 
 A field with neither `optional` nor `default` is **required**: a blank string is refused. Do not give a field both.
 

@@ -117,6 +117,39 @@
           "name": "rate",
           "type": "number",
           "min": 0
+        },
+        {
+          "name": "startsAt",
+          "type": "datetime"
+        },
+        {
+          "name": "fee",
+          "type": "money",
+          "currency": "EUR",
+          "min": 0
+        },
+        {
+          "name": "site",
+          "type": "url"
+        },
+        {
+          "name": "phone",
+          "type": "phone"
+        },
+        {
+          "name": "share",
+          "type": "percent",
+          "default": 0
+        },
+        {
+          "name": "labels",
+          "type": "tags",
+          "optional": true
+        },
+        {
+          "name": "details",
+          "type": "text",
+          "optional": true
         }
       ],
       "refs": [

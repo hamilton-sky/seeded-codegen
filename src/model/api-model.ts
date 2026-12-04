@@ -14,7 +14,12 @@ export type ChildLink = { child: string; field: string };
 export type ModelTransition = Omit<Transition, "guards"> & { guards: (Guard & ChildLink)[] };
 export type ModelStateMachine = { field: string; initial: string; states: string[]; editable: boolean; transitions: ModelTransition[] };
 /** An aggregate with its child resource (`child`) and the child's ref field to this resource (`ref`). */
-export type ModelAggregate = Aggregate & { child: string; ref: string };
+export type ModelAggregate = Aggregate & {
+  child: string;
+  ref: string;
+  /** The currency of a money field's sum, minimum, maximum or average: the answer is money, a decimal string at its scale. */
+  currency?: string;
+};
 export type ModelResource = Resource & {
   /** The fields a client sends: the spec's fields (but server-set ones) and the ref fields. */
   allFields: ModelField[];
@@ -85,7 +90,7 @@ export function buildApiModel(spec: ApiSpec): ApiModel {
       serverFields: [
         ...r.fields.filter((f) => serverOf(f)).map((f) => ({ ...f, required: false, server: serverOf(f) })),
         ...(r.owner ? [{ name: r.owner, type: "string" as const, required: false, server: "owner" as const }] : []),
-        ...(r.computed ?? []).map((c) => ({ name: c.name, type: c.type, optional: true, required: false, server: "computed" as const, formula: parseFormula(c.formula) as Formula })),
+        ...(r.computed ?? []).map((c) => ({ name: c.name, type: c.type, ...(c.type === "money" ? { currency: c.currency ?? "EUR" } : {}), optional: true, required: false, server: "computed" as const, formula: parseFormula(c.formula) as Formula })),
       ],
       children: [],
       sm:
@@ -101,7 +106,10 @@ export function buildApiModel(spec: ApiSpec): ApiModel {
               })),
             }
           : undefined,
-      aggs: (r.aggregates ?? []).map((a) => ({ ...a, child: a.children, ref: refField(byName, a.children, r.name) })),
+      aggs: (r.aggregates ?? []).map((a) => {
+        const of = byName.get(a.children)?.fields.find((f) => f.name === a.field);
+        return { ...a, child: a.children, ref: refField(byName, a.children, r.name), ...(of?.type === "money" ? { currency: of.currency ?? "EUR" } : {}) };
+      }),
       titleFields: titleFieldsOf(r).fields,
       titleDeclared: titleFieldsOf(r).declared,
     };
