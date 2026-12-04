@@ -3,6 +3,7 @@
 // read and fix) and holds what the renderers share: the formula parser and the names of a resource's rule-bearing parts.
 // Tolerates any shape (a message, never a crash): build.ts runs it on whatever JSON the model wrote.
 import { exportName } from "../shared/naming";
+import { minorOf, normalizeDateTime, scaleOf } from "../model/formats";
 import type { ApiSpec, Condition, Resource, Where } from "./spec";
 
 const NAME = /^[a-z][a-z0-9-]*$/;
@@ -217,7 +218,7 @@ export function formulaFails(f: Formula, values: Record<string, number | null>, 
 
 // ---------- what a resource's rules can name ----------
 
-type FieldInfo = { type: string; format?: string; values?: unknown };
+type FieldInfo = { type: string; format?: string; values?: unknown; currency?: string };
 
 /** Every column a Where on this resource may name: its fields, ref fields, owner and computed fields. */
 function columnsOf(r: Resource): Map<string, FieldInfo> {
@@ -251,15 +252,20 @@ function whereErrors(at: string, where: unknown, r: Resource): string[] {
       errors.push(`${at}: where names "${name}", which is not a field of ${r.name}. Fields: ${[...columns.keys()].join(", ")}.`);
       continue;
     }
-    const numeric = f.type === "number" || f.type === "integer";
+    const numeric = f.type === "number" || f.type === "integer" || f.type === "percent" || f.type === "money";
     const date = f.type === "string" && f.format === "date";
+    const instant = f.type === "datetime";
     const fits = (v: unknown, comparison: boolean): boolean => {
       if (comparison && date && v === "today") return true;
-      if (f.type === "string") return typeof v === "string" && (!Array.isArray(f.values) || (f.values as unknown[]).includes(v));
+      if (comparison && instant && v === "now") return true;
+      if (instant) return typeof v === "string" && normalizeDateTime(v) !== undefined;
+      if (f.type === "tags") return false;
+      if (f.type === "money") return (typeof v === "number" || typeof v === "string") && minorOf(v, scaleOf(f.currency ?? "EUR")) !== undefined;
+      if (f.type === "string" || f.type === "text" || f.type === "url" || f.type === "phone") return typeof v === "string" && (!Array.isArray(f.values) || (f.values as unknown[]).includes(v));
       if (f.type === "boolean") return typeof v === "boolean";
       return typeof v === "number" && Number.isFinite(v) && (f.type !== "integer" || Number.isInteger(v));
     };
-    const expect = `a ${f.type}${Array.isArray(f.values) ? ` (one of ${(f.values as unknown[]).join(", ")})` : ""}`;
+    const expect = `${f.type === "datetime" ? "a date and time with a zone, like 2031-04-10T09:30:00Z" : f.type === "money" ? "an amount, like 12.50" : `a ${f.type}`}${Array.isArray(f.values) ? ` (one of ${(f.values as unknown[]).join(", ")})` : ""}`;
     if (isScalar(cond)) {
       if (!fits(cond, false)) errors.push(`${at}: where.${name} must be ${expect}; got ${JSON.stringify(cond)}.`);
       continue;
@@ -278,8 +284,8 @@ function whereErrors(at: string, where: unknown, r: Resource): string[] {
     } else if (key === "not") {
       if (!fits(value, false)) errors.push(`${at}: where.${name}.not must be ${expect}; got ${JSON.stringify(value)}.`);
     } else {
-      if (!numeric && !date) errors.push(`${at}: where.${name}.${key} compares, so ${name} must be a number, an integer or a date field.`);
-      else if (!fits(value, true)) errors.push(`${at}: where.${name}.${key} must be ${date ? 'a date written YYYY-MM-DD or "today"' : `a ${f.type}`}; got ${JSON.stringify(value)}.`);
+      if (!numeric && !date && !instant) errors.push(`${at}: where.${name}.${key} compares, so ${name} must be a number, an integer, a percent, a money, a date or a datetime field.`);
+      else if (!fits(value, true)) errors.push(`${at}: where.${name}.${key} must be ${date ? 'a date written YYYY-MM-DD or "today"' : instant ? 'a date and time with a zone, like 2031-04-10T09:30:00Z, or "now"' : f.type === "money" ? "an amount, like 12.50" : `a ${f.type}`}; got ${JSON.stringify(value)}.`);
     }
   }
   return errors;

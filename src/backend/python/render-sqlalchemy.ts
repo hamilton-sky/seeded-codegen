@@ -23,13 +23,16 @@ export function checkPythonNames(model: ApiModel): void {
 /** The server default of a field with a spec default: SQL the database fills in when the insert leaves it out. */
 function serverDefault(f: ModelField): string {
   const d = f.default;
+  const own = kindOf(f).sqlalchemyDefault;
+  if (own) return `server_default=_sa.text(${pyStr(own(f))})`;
   if (typeof d === "string") return `server_default=${pyStr(d)}`;
   if (typeof d === "boolean") return `server_default=_sa.text(${pyStr(d ? "1" : "0")})`;
   return `server_default=_sa.text(${pyStr(pyNum(d as number))})`;
 }
 
 function column(f: ModelField, model: ApiModel): string {
-  const args = [pyStr(columnName(f.name)), `_sa.${kindOf(f).types.sqlalchemy}()`];
+  const k = kindOf(f);
+  const args = [pyStr(columnName(f.name)), k.sqlalchemyType ? k.sqlalchemyType(f) : `_sa.${k.types.sqlalchemy}()`];
   // A computed field: the database works it out from the row's other columns and stores it, as Postgres does for the
   // TypeScript app (GENERATED ALWAYS AS ... STORED).
   if (f.formula) return `_sa.Column(${[...args, `_sa.Computed(${pyStr(formulaSql(f.formula, (name) => `"${columnName(name)}"`))}, persisted=True)`, "nullable=True"].join(", ")})`;
@@ -104,7 +107,11 @@ export function renderSqlAlchemy(r: ModelResource, model: ApiModel): string {
     checks.push(`_sa.CheckConstraint(${pyStr(computedCheck(f, r))}, name=${pyStr(`${sqlName}_${columnName(f.name)}_computed`)})`);
   for (const f of columns) {
     const col = columnName(f.name);
-    for (const l of kindOf(f).limits(f)) checks.push(`_sa.CheckConstraint(${pyStr(`${l.of === "length" ? `length("${col}")` : `"${col}"`} ${l.op} ${pyNum(l.value)}`)}, name=${pyStr(`${sqlName}_${col}_${l.rule}`)})`);
+    for (const l of kindOf(f).limits(f)) {
+      if (l.expr && l.expr.sqlite === undefined) continue; // a Postgres-only CHECK: the Python app is SQLite
+      const test = l.expr ? l.expr.sqlite!.replaceAll("{col}", `"${col}"`) : `${l.of === "length" ? `length("${col}")` : `"${col}"`} ${l.op} ${pyNum(l.value)}`;
+      checks.push(`_sa.CheckConstraint(${pyStr(test)}, name=${pyStr(`${sqlName}_${col}_${l.rule}`)})`);
+    }
   }
   // Rules between two columns: a CHECK is null (and passes) while either is null, as the rule skips an empty side.
   for (const rule of compareRules(r))
@@ -117,6 +124,7 @@ export function renderSqlAlchemy(r: ModelResource, model: ApiModel): string {
     ``,
     `import sqlalchemy as _sa`,
     ``,
+    ...(columns.some((f) => kindOf(f).sqlalchemyType?.(f).startsWith("_kinds.")) ? [`from server import kinds as _kinds`] : []),
     `from server.tables import metadata as _metadata`,
     `from server.tables import new_id as _new_id`,
     `from server.tables import now as _now`,

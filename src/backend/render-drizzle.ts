@@ -8,7 +8,7 @@ import { JS_RESERVED_WORDS } from "../shared/naming";
 import { kebab, snake, tableConst, tableSqlName } from "./names";
 
 /** Names a table const must not take: every name a schema file declares or imports, and JavaScript's reserved words. */
-const TAKEN = new Set(["pgTable", "check", "sql", "id", "createdAt", ...Object.values(KINDS).map((k) => k.types.drizzle), ...JS_RESERVED_WORDS]);
+const TAKEN = new Set(["pgTable", "check", "index", "sql", "id", "createdAt", ...Object.values(KINDS).map((k) => k.types.drizzle), ...JS_RESERVED_WORDS]);
 
 /** Fails, naming the resource, when the generated names would clash or not compile. */
 function checkNames(model: ApiModel): void {
@@ -26,7 +26,8 @@ function checkNames(model: ApiModel): void {
 }
 
 function column(f: ModelField, model: ApiModel): string {
-  let s = `${kindOf(f).types.drizzle}(${JSON.stringify(snake(f.name))})`;
+  const own = kindOf(f).drizzleColumn;
+  let s = own ? own.builder(f, snake(f.name)) : `${kindOf(f).types.drizzle}(${JSON.stringify(snake(f.name))})`;
   // A computed field: Postgres works it out from the row's other columns and stores it (GENERATED ALWAYS AS ... STORED).
   if (f.formula) return `${s}.generatedAlwaysAs(sql\`${formulaSql(f.formula, (name) => `"${snake(name)}"`)}\`)`;
   if (f.server === "owner") return `${s}.notNull()`;
@@ -35,7 +36,7 @@ function column(f: ModelField, model: ApiModel): string {
     return `${s}.notNull().references(() => ${tableConst(parent.path)}.id, { onDelete: ${JSON.stringify(f.isRef.onDelete)} })`;
   }
   if (!f.optional) s += ".notNull()";
-  if (f.default !== undefined) s += `.default(${JSON.stringify(f.default)})`;
+  if (f.default !== undefined) s += `.default(${own?.default ? own.default(f) : JSON.stringify(f.default)})`;
   if (f.unique) s += ".unique()";
   return s;
 }
@@ -48,18 +49,26 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
   const columns = [...r.allFields, ...r.serverFields];
   for (const f of columns) {
     const col = snake(f.name);
-    for (const l of kindOf(f).limits(f)) checks.push(`check(${JSON.stringify(`${sqlName}_${col}_${l.rule}`)}, sql\`${l.of === "length" ? `length(\${t.${f.name}})` : `\${t.${f.name}}`} ${l.op} ${l.value}\`)`);
+    for (const l of kindOf(f).limits(f)) {
+      if (l.expr) continue; // a CHECK of one dialect only (SQLite's format check): Postgres types hold the rule themselves
+      checks.push(`check(${JSON.stringify(`${sqlName}_${col}_${l.rule}`)}, sql\`${l.of === "length" ? `length(\${t.${f.name}})` : `\${t.${f.name}}`} ${l.op} ${l.value}\`)`);
+    }
+    // A list of tags is searched with array operators: a GIN index serves them.
+    if (kindOf(f).id === "tags") checks.push(`index(${JSON.stringify(`${sqlName}_${col}_gin`)}).using("gin", t.${f.name})`);
   }
   // Rules between two columns: a CHECK is null (and passes) while either is null, as the rule skips an empty side.
   for (const rule of compareRules(r))
     checks.push(`check(${JSON.stringify(compareCheckName(sqlName, rule))}, sql\`\${t.${rule.left.name}} ${SQL_OP[rule.op]} \${t.${rule.right.name}}\`)`);
-  const types = [...new Set(columns.map((f) => kindOf(f).types.drizzle))].sort();
-  const needsSql = checks.length > 0 || columns.some((f) => f.formula);
+  const fromCore = (f: ModelField): boolean => (kindOf(f).drizzleColumn?.from ?? "pg-core") === "pg-core";
+  const types = [...new Set(columns.filter(fromCore).map((f) => kindOf(f).types.drizzle)), ...(columns.some((f) => kindOf(f).id === "tags") ? ["index"] : [])].sort();
+  const ownTypes = [...new Set(columns.filter((f) => !fromCore(f)).map((f) => kindOf(f).types.drizzle))].sort();
+  const needsSql = checks.length > 0 || columns.some((f) => f.formula || (f.default !== undefined && kindOf(f).drizzleColumn?.default));
   const parents = [...new Set(r.allFields.filter((f) => f.isRef).map((f) => f.isRef!.resource))].map((name) => model.resources.find((p) => p.name === name)!);
 
   const out: string[] = [HEADER];
-  out.push(`import { ${["pgTable", ...types, ...(checks.length ? ["check"] : [])].join(", ")} } from "drizzle-orm/pg-core";`);
+  out.push(`import { ${["pgTable", ...types, ...(checks.some((c) => c.startsWith("check(")) ? ["check"] : [])].join(", ")} } from "drizzle-orm/pg-core";`);
   if (needsSql) out.push(`import { sql } from "drizzle-orm";`);
+  if (ownTypes.length) out.push(`import { ${ownTypes.join(", ")} } from "./column-types.ts";`);
   out.push(`import { id, createdAt } from "./columns.ts";`);
   for (const p of parents) out.push(`import { ${tableConst(p.path)} } from "./${kebab(p.name)}-schema.ts";`);
   out.push(

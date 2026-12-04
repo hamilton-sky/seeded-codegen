@@ -120,6 +120,9 @@ function checkExpr(f: ModelField): string {
       return `checkNumber(body, ${k}, ${f.type === "integer"}, ${f.min ?? "undefined"}, ${f.max ?? "undefined"})`;
     case "boolean":
       return `checkBoolean(body, ${k})`;
+    default:
+      // The v2 schema has the four types above; the house stack's others never get here (validateApiSpec's schema refuses them).
+      throw new Error(`v2 cannot generate a ${f.type} field (${f.name}); use the house stack`);
   }
 }
 

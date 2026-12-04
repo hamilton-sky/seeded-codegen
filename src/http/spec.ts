@@ -6,9 +6,14 @@ import { checkErrors } from "./validate-checks";
 import { fieldOptionErrors } from "./validate-fields";
 import { limitErrors } from "./validate-limits";
 import { presentationErrors, TONES } from "./validate-presentation";
+import { kindErrors } from "./validate-kinds";
 import { hookAndActionValidator } from "./validate-hooks";
 
-export type FieldType = "string" | "number" | "integer" | "boolean";
+/**
+ * `datetime`, `text`, `money`, `url`, `phone`, `percent` and `tags` are the house stack's (spec.md § Interfaces); the v2
+ * schema (API_SPEC_JSON_SCHEMA) stays the four it was, and HOUSE_SPEC_JSON_SCHEMA adds the rest.
+ */
+export type FieldType = "string" | "number" | "integer" | "boolean" | "datetime" | "text" | "money" | "url" | "phone" | "percent" | "tags";
 export type Operation = "create" | "list" | "get" | "replace" | "update" | "delete";
 
 export type Field = {
@@ -29,7 +34,7 @@ export type Field = {
    */
   exclusiveMin?: number;
   exclusiveMax?: number;
-  /** House stack only. Strings only (not a date or a field with `values`): the length of the text, in characters. */
+  /** House stack only. Text, url and phone only (not a date or a field with `values`): the length of the text, in characters. */
   minLength?: number;
   maxLength?: number;
   /** House stack only. What people call the field: the form's label, the column header, the name in every message. Default: the name, split into words. */
@@ -38,6 +43,11 @@ export type Field = {
   tones?: Record<string, Tone>;
   /** Strings only. date: a calendar date written YYYY-MM-DD. */
   format?: "email" | "date";
+  /** House stack only. Money only: the ISO 4217 code of the currency (EUR, USD, JPY); it fixes the decimals (2, 0, 3...). */
+  currency?: string;
+  /** House stack only. Tags only: how many tags the field holds, at least and at most (default 0 and 20). */
+  minItems?: number;
+  maxItems?: number;
   /** Strings only: the field takes only one of these. */
   values?: string[];
   /** Set on create, never changed after: 400 if sent to replace or update. */
@@ -180,7 +190,7 @@ export type Scalar = string | number | boolean;
  * numbers, + - * / and parentheses, e.g. "quantity * unitPrice". Read-only; empty when a field it uses is empty. An
  * integer formula may not divide.
  */
-export type ComputedField = { name: string; type: "number" | "integer"; formula: string };
+export type ComputedField = { name: string; type: "number" | "integer" | "money"; formula: string; /** A money field's currency. */ currency?: string };
 
 /**
  * A number worked out from this row's children of resource `children` (by its ref to this resource) that match `where`:
@@ -347,16 +357,18 @@ export function validateApiSpec(spec: ApiSpec): string[] {
       if (f.name === "id") errors.push(`${r.name}.id is generated; remove it from fields.`);
       if (fields.has(f.name)) errors.push(`${r.name}.${f.name} is declared twice.`);
       fields.set(f.name, f);
-      const numeric = f.type === "number" || f.type === "integer";
+      // The kinds of the house stack take their own bounds and defaults (validate-kinds.ts checks them).
+      const numeric = f.type === "number" || f.type === "integer" || f.type === "percent" || f.type === "money";
+      const ownDefault = !["string", "number", "integer", "boolean"].includes(f.type);
       if ((f.min !== undefined || f.max !== undefined) && !numeric) errors.push(`${r.name}.${f.name}: min/max only apply to number or integer fields.`);
       if (f.min !== undefined && f.max !== undefined && f.min > f.max) errors.push(`${r.name}.${f.name}: min is greater than max.`);
       if (f.format && f.type !== "string") errors.push(`${r.name}.${f.name}: format only applies to string fields.`);
-      if (f.default !== undefined) {
+      if (f.default !== undefined && !ownDefault) {
         const t = typeof f.default;
         const ok = f.type === "string" ? t === "string" : f.type === "boolean" ? t === "boolean" : t === "number" && (f.type !== "integer" || Number.isInteger(f.default));
         if (!ok) errors.push(`${r.name}.${f.name}: default must be a ${f.type}.`);
-        if (f.optional) errors.push(`${r.name}.${f.name}: use either optional or default, not both.`);
       }
+      if (f.default !== undefined && f.optional) errors.push(`${r.name}.${f.name}: use either optional or default, not both.`);
       if (f.unique && f.optional) errors.push(`${r.name}.${f.name}: a unique field cannot be optional.`);
     }
     for (const ref of r.refs) {
@@ -405,7 +417,7 @@ const specUiOptionErrors = Object.defineProperty(
 );
 
 /** The house stack's validators, in the order validateHouseSpec reports their messages. A spec feature adds one. */
-export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors];
+export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors, kindErrors];
 
 /**
  * validateApiSpec plus the house stack's checks of `hooks`, `actions`, `checks` and the field options (`format: "date"`,

@@ -9,7 +9,7 @@ import { columnOf, whereWords, whileParentRefs, type WriteOp } from "../render-r
 import { attrName, columnName, importNames, moduleName, pyNum, pyStr, tableVar } from "./names";
 import { actionFunctionName, customModule } from "./render-custom";
 import { compareRules } from "../../model/compare";
-import { msg } from "../../model/field-kinds";
+import { filterType, msg } from "../../model/field-kinds";
 import { HEADER, INT_MAX, INT_MIN } from "./render-pydantic";
 import { article, fstr, pyTuple, pyWhere } from "./render-rules";
 
@@ -309,7 +309,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       listing.add("filter_where");
       const entries = r.filters.map((name) => {
         const f = columnOf(r, name)!;
-        return `${pyStr(name)}: (${col(r, name)}, ${pyStr(f.type)})`;
+        return `${pyStr(name)}: (${col(r, name)}, ${pyStr(filterType(f))})`;
       });
       lines.push(`found_where = filter_where(request.query_params, {${entries.join(", ")}})`, `where = sa.true() if found_where is None else found_where`);
     }

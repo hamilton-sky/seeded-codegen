@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiModel } from "../model/api-model";
+import { usesRuntimeKinds } from "../model/field-kinds";
 import { repoAsset } from "../shared/assets";
 import { kebab } from "./names";
 import { renderDbMessages, renderDrizzle, renderSchemaIndex } from "./render-drizzle";
@@ -89,6 +90,11 @@ export function renderBackend(model: ApiModel): Map<string, string> {
   const jobs = model.jobs.length > 0 || webhooks;
   if (webhooks || routers.some((t) => t.includes(`from "./hooks.ts"`))) optional("hooks.ts", "src/server/hooks.ts");
   if (model.auth) optional("auth.ts", "src/server/auth.ts");
+  // The value rules and the drizzle column types of the kinds beyond text, number and date, only for an app that has one.
+  if (usesRuntimeKinds(model)) {
+    optional("kinds.ts", "src/shared/kinds.ts");
+    optional("column-types.ts", "src/db/column-types.ts");
+  }
   if (webhooks) {
     optional("events.ts", "src/server/events.ts");
     optional("webhook-outbox-schema.ts", "src/db/webhook-outbox-schema.ts");

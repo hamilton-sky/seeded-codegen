@@ -6,28 +6,44 @@ import type { ModelField, ModelResource } from "./api-model";
 import * as msg from "./messages";
 import type { Bound } from "./messages";
 
-export type KindId = "string" | "number" | "integer" | "boolean" | "date" | "email" | "enum";
+export type KindId = "string" | "number" | "integer" | "boolean" | "date" | "email" | "enum" | "datetime" | "text" | "money" | "url" | "phone" | "percent" | "tags";
 
 /** One step of a Python check function: the condition that refuses the value, and the message it is refused with. */
-export type PyStep = { when: string; message: string };
+export type PyStep = { when: string; message: string; /** A Python expression for a message that is worked out (a walrus name), instead of `message`. */ messageExpr?: string };
 
 /**
  * A named database CHECK on one column, in the neutral form both SQL dialects write: `rule` is the name's suffix
  * (`min`), `op` the comparison and `value` the bound. The renderers add the table and the column.
  */
-export type SqlLimit = { rule: string; op: ">=" | "<=" | ">" | "<"; value: number; of?: "length"; message: string };
+export type SqlLimit = {
+  rule: string;
+  op: ">=" | "<=" | ">" | "<";
+  value: number;
+  of?: "length";
+  message: string;
+  /** A condition in SQL, `{col}` for the quoted column, instead of `op` and `value`: per dialect, a dialect left out has no such CHECK. */
+  expr?: { sqlite?: string; postgres?: string };
+};
 
 /** A value a test sends for a field, and what the test is called; the renderers write the same title in both backends. */
 export type Rejection = { family: RejectionFamily; title: string; values: RejectionValue[] };
 /** A value a test sends: text, a number, or `n` copies of "x" (a text too long to write out). */
-export type RejectionValue = string | number | { repeat: number };
+export type RejectionValue = string | number | { repeat: number } | { json: unknown };
 /** A rejection's value as a TypeScript expression. */
-export const rejectionTs = (v: RejectionValue): string => (typeof v === "object" ? `"x".repeat(${v.repeat})` : JSON.stringify(v));
+export const rejectionTs = (v: RejectionValue): string => (typeof v === "object" ? ("json" in v ? JSON.stringify(v.json) : `"x".repeat(${v.repeat})`) : JSON.stringify(v));
+/** A JSON value as a Python expression (JSON's strings and numbers are Python's; true, false and null are not). */
+export const pyJson = (v: unknown): string =>
+  v === null ? "None" : v === true ? "True" : v === false ? "False" : Array.isArray(v) ? `[${v.map(pyJson).join(", ")}]` : typeof v === "object" ? `{${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${pyJson(x)}`).join(", ")}}` : JSON.stringify(v);
 /** A rejection's value as a Python expression. */
-export const rejectionPy = (v: RejectionValue): string => (typeof v === "object" ? `"x" * ${v.repeat}` : JSON.stringify(v));
+export const rejectionPy = (v: RejectionValue): string => (typeof v === "object" ? ("json" in v ? pyJson(v.json) : `"x" * ${v.repeat}`) : JSON.stringify(v));
 /** The families of rejection tests, in the order the test files list them. */
-export const REJECTION_FAMILIES = ["blank", "date", "values", "limits"] as const;
+export const REJECTION_FAMILIES = ["blank", "date", "values", "limits", "format"] as const;
+/** A value a test sends and the value the app stores and answers (a money amount's scale, an instant in UTC, tags in order). */
+export type Normalization = { title: string; send: unknown; expect: unknown };
 export type RejectionFamily = (typeof REJECTION_FAMILIES)[number];
+
+/** A sample value as data: a tags field's is a list of strings. */
+export type SampleValue = string | number | boolean | string[];
 
 export interface FieldKind {
   readonly id: KindId;
@@ -46,9 +62,22 @@ export interface FieldKind {
   /** The same as a Python expression. */
   samplePy(f: ModelField, r: ModelResource): string;
   /** A sample value as data, for the UI's samples and screenshots (`n` is the row's number). */
-  sampleValue(f: ModelField, n: number, r: ModelResource): string | number | boolean;
+  sampleValue(f: ModelField, n: number, r: ModelResource): SampleValue;
   /** The values a test sends to be refused with a 400, by family. */
   rejections(f: ModelField): Rejection[];
+  /** What the field's value is stored and answered as, where that is not what was sent; a test for each. */
+  normalizations?(f: ModelField, r: ModelResource): Normalization[];
+  /** The names the zod schema takes from src/shared/kinds.ts. */
+  readonly zodImports?: readonly string[];
+  /**
+   * drizzle: a builder of its own (`from` is where its import comes from) instead of `types.drizzle("column")`, and the
+   * SQL a spec default is written as. sqlalchemy: the column's whole type expression (`_kinds.Money(2)`), and a default.
+   */
+  readonly drizzleColumn?: { from: "pg-core" | "column-types"; builder(f: ModelField, column: string): string; default?(f: ModelField): string; extra?(f: ModelField, column: string): string | undefined };
+  readonly sqlalchemyType?: (f: ModelField) => string;
+  readonly sqlalchemyDefault?: (f: ModelField) => string;
+  /** The kind needs the runtime files kinds.ts / kinds.py (the apps' helpers). */
+  readonly runtime?: true;
 }
 
 // ---- helpers the kind modules share ----

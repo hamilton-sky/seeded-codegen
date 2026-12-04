@@ -2,7 +2,7 @@
 // src/server/app.ts: createApp(db) with JSON bodies, every router, and the runtime's 404 and error handlers.
 import type { ApiModel, ModelResource } from "../model/api-model";
 import { compareRules } from "../model/compare";
-import { msg } from "../model/field-kinds";
+import { filterType, msg } from "../model/field-kinds";
 import { exportName } from "../http/business";
 import { actionExportName, type HookName, type Rule } from "../http/spec";
 import { INT_MAX, INT_MIN } from "../shared/constants";
@@ -206,7 +206,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
       list.add("filterWhere");
       const entries = r.filters.map((name) => {
         const f = columnOf(r, name)!;
-        return `${name}: [${col(name)}, ${q(f.type)}]`;
+        return `${name}: [${col(name)}, ${q(filterType(f))}]`;
       });
       lines.push(`const where = filterWhere(req.query, { ${entries.join(", ")} });`);
       where = "where";

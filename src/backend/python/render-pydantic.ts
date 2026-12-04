@@ -29,7 +29,7 @@ function checkFunction(f: ModelField): string[] {
     ``,
     `def ${checkName(f)}(value: object) -> ${k.returns}:`,
     `    """${k.doc}"""`,
-    ...k.steps.flatMap((step) => [`    if ${step.when}:`, `        raise rules.rule(${pyStr(step.message)}, ${pyStr(f.name)})`]),
+    ...k.steps.flatMap((step) => [`    if ${step.when}:`, `        raise rules.rule(${step.messageExpr ?? pyStr(step.message)}, ${pyStr(f.name)})`]),
     `    return ${k.ret}`,
   ];
 }
@@ -142,7 +142,7 @@ function inputModel(r: ModelResource, mode: Mode): string[] {
 function rowModel(r: ModelResource): string[] {
   // Every column: the client fields, then the server-set ones (state, readOnly, computed), as the table has them.
   const columns = [...r.allFields, ...r.serverFields];
-  const numbers = columns.filter((f) => f.type === "number");
+  const numbers = columns.filter((f) => f.type === "number" || f.type === "percent");
   const out: string[] = [
     ``,
     ``,
@@ -178,6 +178,9 @@ function rowModel(r: ModelResource): string[] {
 }
 
 export function renderPydantic(r: ModelResource, _model: ApiModel): string {
+  const checks = [...r.allFields, ...checkedServerFields(r)].flatMap((f) => checkFunction(f));
+  // The value rules of the kinds beyond text, number and date (server/kinds.py), only when a check function calls them.
+  const kinds = checks.some((l) => /\bkinds\.[a-z_]+\(/.test(l));
   const out: string[] = [
     HEADER,
     ``,
@@ -190,10 +193,11 @@ export function renderPydantic(r: ModelResource, _model: ApiModel): string {
     `import pydantic`,
     ``,
     `from server import http as rules`,
+    ...(kinds ? [`from server import kinds`] : []),
     ``,
     `_CONFIG = pydantic.ConfigDict(validate_by_name=True, validate_by_alias=True, protected_namespaces=())`,
   ];
-  for (const f of [...r.allFields, ...checkedServerFields(r)]) out.push(...checkFunction(f));
+  out.push(...checks);
   out.push(...crossedFunction(r));
   out.push(...rowModel(r));
   for (const mode of ["create", "replace", "update"] as const) out.push(...inputModel(r, mode));

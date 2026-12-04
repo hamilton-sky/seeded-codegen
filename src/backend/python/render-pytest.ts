@@ -8,9 +8,9 @@ import { hookMaySet, presenceType } from "../../model/hook-sets";
 import { hookAwarePy, hookHelpersPy } from "./hook-pytest";
 import { DATA_EXCEPTION, givenRef, heldState, heldStates, pathTo, unworkable } from "../render-tests-rules";
 import { columnName, moduleName, pyNum, pyStr, tableVar, testName } from "./names";
-import { kindOf, REJECTION_FAMILIES, rejectionPy } from "../../model/field-kinds";
+import { kindOf, pyJson, REJECTION_FAMILIES, rejectionPy } from "../../model/field-kinds";
 import { compareRules } from "../../model/compare";
-import { counterBounds, dateFields, holdsTwo, type Literal, stepRange, violation } from "../../model/sampling";
+import { counterBounds, dateFields, datetimeFields, holdsTwo, type Literal, stepRange, violation } from "../../model/sampling";
 import { HEADER } from "./render-pydantic";
 import { pyValue } from "./render-rules";
 
@@ -225,6 +225,16 @@ function resourceTests(r: ModelResource, used: Set<string>): string[] {
           `b = input_${m}(client)`,
           ...rej.values.flatMap((v) => [`b${key(f.name)} = ${rejectionPy(v)}`, status(`call(client, "POST", ${P}, b)`, 400)]),
         ]);
+  // What a kind stores and answers where that is not what was sent, as render-tests.ts has them.
+  for (const f of r.allFields)
+    for (const n of kindOf(f).normalizations?.(f, r) ?? [])
+      t(`${T}: ${n.title}`, [
+        `b = input_${m}(client)`,
+        `b${key(f.name)} = ${pyJson(n.send)}`,
+        `row = post(client, ${P}, b)`,
+        `assert row${key(f.name)} == ${pyJson(n.expect)}`,
+        ...(ops.has("get") ? [`r = call(client, "GET", ${at("row")})`, `assert r.body${key(f.name)} == ${pyJson(n.expect)}`] : []),
+      ]);
   // Rules between two fields, as render-tests.ts has them.
   for (const rule of compareRules(r)) {
     const v = violation(rule, r);
@@ -631,7 +641,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
   const resourceLines = hookAwarePy(model.resources.flatMap((r) => [...resourceTests(r, used), ...refTests(r, model, used), ...counterTests(r, used), ...rulesTests(r, model, used)]), model);
   const hooked = resourceLines.tolerant.length > 0;
   const byModule = [...model.resources].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1));
-  const dates = model.resources.some((r) => dateFields(r).length > 0);
+  const dates = model.resources.some((r) => dateFields(r).length > 0 || datetimeFields(r).length > 0);
   const setsInDb = model.resources.some((r) => [...heldStates(model, r).values()].some((p) => p === null));
   const out: string[] = [
     HEADER,

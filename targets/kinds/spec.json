@@ -1,0 +1,28 @@
+{
+  "resources": [
+    {
+      "name": "Event",
+      "path": "events",
+      "title": "title",
+      "fields": [
+        { "name": "title", "type": "string", "maxLength": 80 },
+        { "name": "notes", "type": "text", "optional": true },
+        { "name": "startsAt", "type": "datetime" },
+        { "name": "endsAt", "type": "datetime" },
+        { "name": "ticketPrice", "type": "money", "currency": "EUR", "min": 0 },
+        { "name": "discount", "type": "percent", "default": 0 },
+        { "name": "website", "type": "url", "optional": true },
+        { "name": "contactPhone", "type": "phone", "optional": true },
+        { "name": "labels", "type": "tags", "optional": true },
+        { "name": "audience", "type": "tags", "values": ["members", "guests", "press"], "minItems": 1, "maxItems": 3 }
+      ],
+      "refs": [],
+      "operations": ["create", "list", "get", "replace", "update", "delete"],
+      "filters": ["discount", "contactPhone"],
+      "sort": { "field": "startsAt" },
+      "paginate": { "defaultLimit": 20, "maxLimit": 100 },
+      "counters": [],
+      "compare": [{ "left": "endsAt", "op": "gt", "right": "startsAt" }]
+    }
+  ]
+}

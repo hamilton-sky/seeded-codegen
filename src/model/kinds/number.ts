@@ -5,7 +5,7 @@ import { type FieldKind, msg, numberBounds, type PyStep, type Rejection, type Sq
 import { compareSamples, fieldRange, sampleRange } from "../sampling";
 
 /** The zod bounds and Python tests of a number: `.min`/`.gt` and `.max`/`.lt`, in that order, each with its message. */
-function boundChecks(f: ModelField): { zod: string; value: string; message: string; side: "lower" | "upper"; inclusive: boolean; bound: number }[] {
+export function boundChecks(f: ModelField): { zod: string; value: string; message: string; side: "lower" | "upper"; inclusive: boolean; bound: number }[] {
   const bounds = numberBounds(f);
   const out: ReturnType<typeof boundChecks> = [];
   for (const side of ["lower", "upper"] as const) {

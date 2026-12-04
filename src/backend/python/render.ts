@@ -9,6 +9,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import type { ApiModel } from "../../model/api-model";
 import { type SpecFeature, specFeatures } from "../../model/features";
+import { usesRuntimeKinds } from "../../model/field-kinds";
 import type { Check } from "../../http/spec";
 import { repoAsset } from "../../shared/assets";
 import { PY_BACKEND_HASH_HEADER } from "../../shared/headers";
@@ -298,6 +299,11 @@ export function renderPythonBackend(model: ApiModel, options: PythonRenderOption
   if (model.resources.some(declaresCustom) || routers.some((t) => t.includes("from server.hooks import"))) {
     if (files.has("server/hooks.py")) throw new Error("python-runtime/optional/hooks.py would overwrite the generated server/hooks.py");
     files.set("server/hooks.py", readFileSync(join(RUNTIME_DIR, "optional", "hooks.py"), "utf8"));
+  }
+  // The value rules of the kinds beyond text, number and date, only for an app that has one.
+  if (usesRuntimeKinds(model)) {
+    if (files.has("server/kinds.py")) throw new Error("python-runtime/optional/kinds.py would overwrite the generated server/kinds.py");
+    files.set("server/kinds.py", readFileSync(join(RUNTIME_DIR, "optional", "kinds.py"), "utf8"));
   }
   if (web !== undefined) {
     // The host's files replace package.json and pyproject.toml; neither they nor renderUi's write over any other.

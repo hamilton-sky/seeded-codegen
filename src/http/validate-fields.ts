@@ -22,6 +22,8 @@ export function fieldOptionErrors(r: Resource, _spec: ApiSpec): string[] {
       errors.push(`${at}: default must be a date written YYYY-MM-DD; got ${JSON.stringify(f.default)}.`);
     }
     if (raw.values === undefined) continue;
+    // Tags take a list of values too (validate-kinds.ts checks it).
+    if ((f.type as string) === "tags") continue;
     if (f.type !== "string") {
       errors.push(`${at}: values only apply to string fields.`);
       continue;

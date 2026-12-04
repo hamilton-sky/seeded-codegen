@@ -5,6 +5,8 @@
 // (API_SPEC_JSON_SCHEMA, HOOK_NAMES), so this file needs nothing from spec.ts at run time and the import graph stays
 // acyclic. house-schema.test.ts holds every shipped spec to it with ajv.
 import { BUSINESS_JSON_SCHEMA } from "./business";
+import { CURRENCIES } from "../model/formats";
+import { PHASE2_TYPES } from "./validate-kinds";
 import { KIT_IDS, LAYOUT_IDS, MOTION_LEVELS, THEME_IDS } from "./ui-options";
 import { CHECK_NAME, MAX_CHECK_STEPS, STEP_KEYS } from "./validate-checks";
 import { ACTION_NAME } from "./validate-hooks";
@@ -30,7 +32,12 @@ export function houseSpecJsonSchema(apiSchema: object, hookNames: readonly strin
   const field = properties(items(resource.fields));
   const ref = properties(items(resource.refs));
 
+  // The v2 schema's four types, and the house stack's seven (src/http/validate-kinds.ts checks what each takes).
+  field.type = { enum: ["string", "number", "integer", "boolean", ...PHASE2_TYPES] };
   field.format = { enum: ["email", "date"] };
+  field.currency = { enum: [...CURRENCIES] };
+  field.minItems = { type: "integer", minimum: 0, maximum: 50 };
+  field.maxItems = { type: "integer", minimum: 1, maximum: 50 };
   field.values = { type: "array", minItems: 1, maxItems: 50, items: { type: "string" } };
   field.exclusiveMin = { type: "number" };
   field.exclusiveMax = { type: "number" };

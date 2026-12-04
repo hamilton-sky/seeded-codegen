@@ -11,9 +11,10 @@ import type { Check } from "../http/spec";
 import { repoAsset } from "../shared/assets";
 import { kebab } from "../shared/naming";
 import { editMethod, fieldLabel, kind, label, titleOf } from "./render-pages";
+import type { SampleValue } from "../model/field-kinds";
 import { sampleBody, sampleValue } from "./samples";
 
-type Value = string | number | boolean;
+type Value = SampleValue;
 type Step = { action: string; description: string; extra: Record<string, unknown> };
 
 const TEMPLATES = repoAsset("src", "web", "stepper-site");

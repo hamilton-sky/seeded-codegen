@@ -172,6 +172,18 @@ function resourceTests(r: ModelResource): string[] {
             ...rej.values.flatMap((v) => [`b.${f.name} = ${rejectionTs(v)};`, status(`call("POST", ${q(path)}, b)`, 400)]),
           ]),
         );
+  // What a kind stores and answers where that is not what was sent (an amount at its scale, an instant in UTC, tags once each).
+  for (const f of r.allFields)
+    for (const n of kindOf(f).normalizations?.(f, r) ?? [])
+      out.push(
+        ...block(`${T}: ${n.title}`, [
+          `const b = await input${T}();`,
+          `b.${f.name} = ${JSON.stringify(n.send)};`,
+          `const row = await post(${q(path)}, b);`,
+          `assert.deepEqual(row.${f.name}, ${JSON.stringify(n.expect)});`,
+          ...(ops.has("get") ? [`const r = await call("GET", ${at("row.id")});`, `assert.deepEqual((r.body as Row).${f.name}, ${JSON.stringify(n.expect)});`] : []),
+        ]),
+      );
   // Rules between two fields: a body that breaks each is 400 with the rule's message, and so is a PATCH that crosses it
   // against the stored row (the schema alone cannot see that one).
   for (const rule of compareRules(r)) {

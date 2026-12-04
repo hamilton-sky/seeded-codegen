@@ -5,11 +5,13 @@
 // short row and a long one and the detail, edit and delete pages open the long one.
 // The screenshots read it; ticket 04's smoke workflow reuses sampleBody.
 import type { ApiModel, ModelResource, ModelField, ModelTransition } from "../model/api-model";
-import { kindOf } from "../model/field-kinds";
+import { kindOf, type SampleValue } from "../model/field-kinds";
+import { decimalOf, minorOf } from "../model/formats";
+import { scaleFor } from "../model/kinds/money";
 import { editMethod } from "./render-pages";
 
 export type UiPage = { resource: string; page: "list" | "new" | "new-invalid" | "detail" | "edit" | "delete"; url: string };
-export type Sample = { resource: string; body: Record<string, string | number | boolean>; refs: Record<string, string>; moves?: Move[] };
+export type Sample = { resource: string; body: Record<string, SampleValue>; refs: Record<string, string>; moves?: Move[] };
 /** Before a sample is created: POST /<resource>/<the parent sample's id>/<transition>, in order. */
 export type Move = { resource: string; transition: string };
 export type UiPages = { pages: UiPage[]; samples: Sample[]; longSamples: Sample[] };
@@ -42,7 +44,7 @@ export function resourcePages(r: ModelResource): UiPage[] {
  * With `profile` "long" the text, email, number and `values` fields take longValue's stress values instead; dates,
  * booleans and a field's default stay as above (a date must stay a date, and a default is what the spec accepts).
  */
-export function sampleValue(f: ModelField, n: number, r: ModelResource, profile: SampleProfile = "default"): string | number | boolean {
+export function sampleValue(f: ModelField, n: number, r: ModelResource, profile: SampleProfile = "default"): SampleValue {
   if (profile === "long") {
     const v = longValue(f, n, r);
     if (v !== undefined) return v;
@@ -96,7 +98,32 @@ function longText(i: number, n: number, max: number, unique: boolean): string {
  * unbroken token or mixed Unicode in turn (each at `maxLength`, else LONG_TEXT_LENGTH, token 90), an email a
  * 64-character local part, a number its max or LONG_NUMBER, a `values` field its longest value.
  */
-function longValue(f: ModelField, n: number, r: ModelResource): string | number | undefined {
+function longValue(f: ModelField, n: number, r: ModelResource): SampleValue | undefined {
+  switch (f.type) {
+    case "text": {
+      // Two paragraphs: long enough to clamp in a list and to wrap in the detail, with the line break the detail keeps.
+      const max = f.maxLength ?? 600;
+      return fit(`${longText(0, n, Math.floor(max / 2), false)}\n\n${longText(2, n, Math.floor(max / 2) - 2, false)}`, max);
+    }
+    case "url":
+      return fit(`https://example.com/a/very/long/unbroken/path/segment/${"0123456789abcdef".repeat(12)}`, f.maxLength ?? 190);
+    case "phone":
+      return "+44 (0) 20.7946-0001";
+    case "percent":
+      return f.exclusiveMax !== undefined ? undefined : (f.max ?? 100);
+    case "money": {
+      const s = scaleFor(f);
+      const big = minorOf(`9999999.${"9".repeat(s)}`.replace(/\.$/, ""), s)!;
+      const cap = f.max !== undefined ? (minorOf(f.max, s) ?? big) : big;
+      return f.exclusiveMax !== undefined || f.exclusiveMin !== undefined ? undefined : decimalOf(Math.max(Math.min(big, cap), f.min !== undefined ? (minorOf(f.min, s) ?? 0) : 0), s);
+    }
+    case "tags": {
+      const count = Math.min(f.maxItems ?? 6, f.values?.length ?? 6, 6);
+      return f.values ? f.values.slice(0, count) : Array.from({ length: count }, (_, i) => `${i + 1}-${"long-tag-".repeat(5)}`.slice(0, 40).replace(/-$/, "x"));
+    }
+    case "datetime":
+      return undefined;
+  }
   if (f.type === "number" || f.type === "integer") {
     const whole = f.type === "integer";
     let v = whole ? Math.floor(LONG_NUMBER) : LONG_NUMBER;

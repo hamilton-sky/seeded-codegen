@@ -1,6 +1,7 @@
 // What the router, the jobs file and the generated tests share about a resource's business rules: which routes run in a
 // transaction, which events a webhook listens to, the code of a Where, and the column lookup that includes server-set
 // columns. Code strings only; nothing here runs in the app.
+import { storedLiteral } from "../model/formats";
 import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
 import { conditionParts, whereEntries } from "../http/business";
 import type { Rule, Where } from "../http/spec";
@@ -48,7 +49,10 @@ export function whereCode(where: Where | undefined, r: ModelResource, table: str
   for (const [name, cond] of whereEntries(where)) {
     const col = `${table}.${name}`;
     const { key, value } = conditionParts(cond);
-    const v = (x: unknown): string => (x === "today" && columnOf(r, name)?.format === "date" ? "new Date().toISOString().slice(0, 10)" : JSON.stringify(x));
+    const f = columnOf(r, name);
+    const lit = (x: unknown): unknown => (f ? storedLiteral(f.type, f.currency, x) : x);
+    const v = (x: unknown): string =>
+      x === "today" && f?.format === "date" ? "new Date().toISOString().slice(0, 10)" : x === "now" && f?.type === "datetime" ? "new Date().toISOString()" : JSON.stringify(lit(x));
     switch (key) {
       case "eq":
         use.add("eq");
@@ -60,7 +64,7 @@ export function whereCode(where: Where | undefined, r: ModelResource, table: str
         break;
       case "in":
         use.add("inArray");
-        parts.push(`inArray(${col}, ${JSON.stringify(value)})`);
+        parts.push(`inArray(${col}, ${JSON.stringify((value as unknown[]).map(lit))})`);
         break;
       default:
         use.add(key);
