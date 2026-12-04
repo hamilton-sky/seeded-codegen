@@ -208,3 +208,24 @@ test("garbage in, nothing out: a spec without resources plans nothing", () => {
   assert.equal(planMigration(null, 7).empty, true);
   assert.equal(planMigration({}, { resources: "x" }).empty, true);
 });
+
+test("a renamed resource does not change the refs that point at it, and a renamed field does not change a formula that uses it", () => {
+  const prev = spec(
+    resource("Author", "authors", [field("handle", "string")]),
+    resource("Post", "posts", [field("score", "integer")], { refs: [{ resource: "Author", field: "authorId", onDelete: "cascade" }], computed: [{ name: "double", type: "integer", formula: "score * 2" }] }),
+  );
+  const next = spec(
+    resource("Person", "people", [field("nick", "string", { renamedFrom: "handle" })], { renamedFrom: "Author" }),
+    resource("Post", "posts", [field("points", "integer", { renamedFrom: "score" })], { refs: [{ resource: "Person", field: "authorId", onDelete: "cascade" }], computed: [{ name: "double", type: "integer", formula: "points * 2" }] }),
+  );
+  const plan = planMigration(prev, next);
+  assert.deepEqual(plan.errors, []);
+  assert.deepEqual(plan.ops.map((o) => `${o.kind}:${o.class}`).sort(), ["rename_column:rename", "rename_column:rename", "rename_table:rename"]);
+  assert.equal(plan.exitCode, 0);
+});
+
+test("a formula that changes for real is still refused next to a rename", () => {
+  const prev = spec(resource("Post", "posts", [field("score", "integer")], { computed: [{ name: "double", type: "integer", formula: "score * 2" }] }));
+  const next = spec(resource("Post", "posts", [field("points", "integer", { renamedFrom: "score" })], { computed: [{ name: "double", type: "integer", formula: "points * 3" }] }));
+  assert.deepEqual(planMigration(prev, next).ops.map((o) => o.kind).sort(), ["change_formula", "rename_column"]);
+});

@@ -44,6 +44,10 @@ const sqlDefault = (c: ColView): string => `${PG_TYPE[c.type]}${c.notNull ? "" :
 export function classify(prev: SchemaView, next: SchemaView): Classified {
   const out: Classified = { ops: [], errors: [], notes: [], renameTables: [], renameColumns: [], backfills: [] };
   const consumedTables = new Set<string>();
+  // old resource name -> new name, for the tables that are matched by renamedFrom: a ref to the old name is a ref to the new one
+  const movedResources = new Map<string, string>();
+  for (const t of next.tables.values())
+    if (t.renamedFrom && t.renamedFrom !== t.resource && !prev.tables.has(t.resource) && prev.tables.has(t.renamedFrom)) movedResources.set(t.renamedFrom, t.resource);
 
   for (const t of next.tables.values()) {
     let old: TableView | undefined = prev.tables.get(t.resource);
@@ -63,7 +67,7 @@ export function classify(prev: SchemaView, next: SchemaView): Classified {
       continue;
     }
     consumedTables.add(old.resource);
-    diffTable(out, old, t);
+    diffTable(out, old, t, movedResources);
   }
 
   for (const o of prev.tables.values()) {
@@ -99,7 +103,7 @@ function addTable(out: Classified, t: TableView): void {
   // A new table is empty: its required columns, unique rules and bounds cost nothing.
 }
 
-function diffTable(out: Classified, o: TableView, n: TableView): void {
+function diffTable(out: Classified, o: TableView, n: TableView, movedResources: ReadonlyMap<string, string>): void {
   if (o.table !== n.table) {
     out.renameTables.push({ from: o.table, to: n.table, resource: n.resource });
     const why = o.resource !== n.resource ? `resource ${o.resource} -> ${n.resource}` : "path changed";
@@ -131,9 +135,10 @@ function diffTable(out: Classified, o: TableView, n: TableView): void {
 
   const dropped = [...o.columns.values()].filter((c) => !consumed.has(c.field) && !n.columns.has(c.field));
   const added = matched.filter(([old]) => !old).map(([, c]) => c);
+  const movedFields = new Map(matched.filter(([old, c]) => old && old.field !== c.field).map(([old, c]) => [old!.field, c.field]));
   for (const [old, c] of matched) {
     if (!old) addColumn(out, o, n, c);
-    else diffColumn(out, n, old, c);
+    else diffColumn(out, n, old, c, movedResources, movedFields);
   }
   for (const d of dropped) {
     const twin = added.find((a) => a.type === d.type && !a.backfillFrom);
@@ -186,7 +191,11 @@ function addColumn(out: Classified, o: TableView, n: TableView, c: ColView): voi
   }
 }
 
-function diffColumn(out: Classified, n: TableView, o: ColView, c: ColView): void {
+/** `formula` with each renamed field's old name replaced by its new one, so a rename alone is not a changed formula. */
+const followRenames = (formula: string | undefined, moved: ReadonlyMap<string, string>): string | undefined =>
+  formula === undefined ? undefined : formula.replace(/[A-Za-z_]\w*/g, (word) => moved.get(word) ?? word);
+
+function diffColumn(out: Classified, n: TableView, o: ColView, c: ColView, movedResources: ReadonlyMap<string, string>, movedFields: ReadonlyMap<string, string>): void {
   const name = `${n.resource}.${c.field}`;
   const base = { resource: n.resource, table: n.table, field: c.field, column: c.column } as const;
   const op = (kind: OpKind, cls: OpClass, detail: string, line: string, refusal?: string, extra: Partial<MigrationOp> = {}): void =>
@@ -204,11 +213,12 @@ function diffColumn(out: Classified, n: TableView, o: ColView, c: ColView): void
     return; // the other differences are not worth a line until the type is settled
   }
 
-  if (o.formula !== c.formula) {
+  if (followRenames(o.formula, movedFields) !== c.formula) {
     op("change_formula", "destructive", `${name}'s formula changes`, `! change formula of ${name}`,
       `${name} changes how it is computed (or stops/starts being computed). Postgres cannot alter a generated column, so it is dropped and added again. Add a new computed field next to it, deprecate the old one, and drop it later with --allow-destructive.`, {});
   }
-  if (o.ref?.resource !== c.ref?.resource) {
+  const oldTarget = o.ref ? (movedResources.get(o.ref.resource) ?? o.ref.resource) : undefined;
+  if (oldTarget !== c.ref?.resource) {
     op("change_ref", "destructive", `${name} points at another resource`, `! change reference of ${name}: ${o.ref?.resource ?? "none"} -> ${c.ref?.resource ?? "none"}`,
       `${name} would point at ${c.ref?.resource ?? "no resource"} instead of ${o.ref?.resource ?? "no resource"}, and existing ids may not exist there. Add a new ref, backfill it, and deprecate the old one.`);
   } else if (o.ref && c.ref && o.ref.onDelete !== c.ref.onDelete) {
