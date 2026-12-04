@@ -58,7 +58,7 @@ the build (exit 4). Exit codes: `0` ok, `1` usage, `2` invalid spec, `3` gate fa
 | Custom code | `src/server/<resource>.custom.ts` | `server/<module>_custom.py` |
 | Gate | `npm install`, drizzle-kit, strict `tsc`, generated tests | venv, pip, Alembic, ruff, strict mypy, pytest |
 
-Real sign-in (`auth.providers`: email and password, "Continue with Google"; Better Auth, a sign-in page in every UI kit) is on both backends (Better Auth on TypeScript; Argon2id and Authlib on Python, with the same routes, cookies and tests) ([docs/business-rules.md](docs/business-rules.md#real-sign-in)). Workspaces (`auth.workspaces`: many teams, a role per workspace, every query scoped) and an append-only audit log (`audit`) are on the TypeScript backend ([docs/business-rules.md](docs/business-rules.md#workspaces)).
+Real sign-in (`auth.providers`: email and password, "Continue with Google"; Better Auth, a sign-in page in every UI kit) is on both backends (Better Auth on TypeScript; Argon2id and Authlib on Python, with the same routes, cookies and tests) ([docs/business-rules.md](docs/business-rules.md#real-sign-in)). Workspaces (`auth.workspaces`: many teams, a role per workspace, every query scoped) and an append-only audit log (`audit`) are on both backends, with the same routes and generated test titles ([docs/business-rules.md](docs/business-rules.md#workspaces)).
 
 A spec that uses a feature the chosen backend does not render is refused before anything is written, with one line
 naming the features and a backend that has them. Each backend declares what it renders in its target

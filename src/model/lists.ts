@@ -4,7 +4,7 @@
 // be one when its kind declares `range` (src/model/kind-support.ts), so a new kind needs no edit here.
 import { type FilterMatch, filterMatch, filterName } from "../http/filters";
 import type { Field, Resource } from "../http/spec";
-import { snake, tableSqlName } from "../shared/naming";
+import { type IdKind, idKindOf, snake, tableNameOf } from "../shared/naming";
 import { kindOf } from "./field-kinds";
 import type { ModelField } from "./api-model";
 import type { RangeType } from "./kind-support";
@@ -84,20 +84,25 @@ export type Join = {
   /** The same columns as the TypeScript table's properties, `postId` and `tagId`. */
   ownProp: string;
   otherProp: string;
+  /** How the two ids are stored (`Resource.id`): the join table's columns have the same types. */
+  ownIdKind: IdKind;
+  otherIdKind: IdKind;
 };
 
 const camel = (column: string): string => column.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 
 /** The join table of `a` linked to `b`: `<a path>_<b path>`, with `<snake name>_id` columns. */
-export function joinOf(a: Pick<Resource, "name" | "path">, b: Pick<Resource, "name" | "path">, field: string, label?: string): Join {
+export function joinOf(a: Pick<Resource, "name" | "path" | "table" | "id">, b: Pick<Resource, "name" | "path" | "table" | "id">, field: string, label?: string): Join {
   return {
     field,
     target: b.name,
     label: label ?? b.path.replace(/-/g, " "),
-    table: `${tableSqlName(a.path)}_${tableSqlName(b.path)}`,
+    table: `${tableNameOf(a)}_${tableNameOf(b)}`,
     ownColumn: `${snake(a.name)}_id`,
     otherColumn: `${snake(b.name)}_id`,
     ownProp: camel(`${snake(a.name)}_id`),
     otherProp: camel(`${snake(b.name)}_id`),
+    ownIdKind: idKindOf(a),
+    otherIdKind: idKindOf(b),
   };
 }

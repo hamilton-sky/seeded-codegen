@@ -11,7 +11,7 @@ import { actionExportName, type HookName, type Rule } from "../http/spec";
 import { scaleOf } from "../model/formats";
 import { INT_MAX, INT_MIN } from "../shared/constants";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
-import { kebab, tableConst } from "./names";
+import { idKindOf, kebab, tableConst } from "./names";
 import { checkFunction, type Needs } from "./render-constraints";
 import { declaresCustom } from "./render-custom";
 import { decorates, joinTable, linkHelpers, listQuery, setLinkName, tableOfResource } from "./render-lists";
@@ -230,7 +230,7 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
   const hasId = needsLoad || ops.has("delete");
   if (hasId) {
     http.add("idParam");
-    body.push(`  router.param("id", idParam(${q(T)}));`);
+    body.push(`  router.param("id", idParam(${q(T)}${idKindOf(r) === "text" ? "" : `, ${q(idKindOf(r))}`}));`);
   }
   if (needsLoad) {
     drizzle.add("eq");

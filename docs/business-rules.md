@@ -115,7 +115,7 @@ a 404 to get, change and delete, absent from lists, filters and aggregates, and 
 `GET/POST /api/workspaces/members` (an admin adds someone who already has an account, by email). The UI gets a switcher in
 the top bar and a Workspaces page; the stepper gets `<app>_create_workspace`, `_switch_workspace`, `_add_member` and
 `_assert_workspace`. Jobs work each row in its own workspace. The generated tests prove the isolation of every resource
-operation by operation, and `test/workspace-scope.test.ts` fails if a router has a query that is not scoped.
+operation by operation, and `test/workspace-scope.test.ts` fails if a router has a query that is not scoped. The Python backend has the same tables, routes and test titles: `server/workspaces.py` (`scoped()`, `Workspaces`), `tests/test_workspaces.py`, and `tests/test_workspace_scope.py` as the guard.
 
 ## Audit log
 
@@ -128,7 +128,7 @@ Needs `auth`. Every create, update, delete, transition, action and counter of th
 names of the changed fields, and their values before and after). A trigger makes the table refuse `UPDATE` and
 `DELETE`; `GET /audit?resource=&id=&user=&action=` (newest first, `{items, total}`) is the only route, for `audit.readers`
 (default `admin` with workspaces; otherwise required) and scoped to the open workspace. The UI shows a History panel on
-the detail page; the stepper has `<app>_assert_history`. TypeScript backend only.
+the detail page; the stepper has `<app>_assert_history`. The Python backend writes the same entries (`server/audit.py`, the trigger applied after the migrations) and answers the same route.
 
 ## Background jobs and webhooks
 

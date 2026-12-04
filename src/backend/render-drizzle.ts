@@ -6,7 +6,7 @@ import { formulaSql } from "../http/business";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
 import { JS_RESERVED_WORDS } from "../shared/naming";
 import { uniqueRules, numberRule } from "../model/rules";
-import { kebab, snake, tableConst, tableSqlName } from "./names";
+import { columnOf, idColumnOf, idKindOf, kebab, tableConst, tableNameOf } from "./names";
 import { drizzleIndexes } from "./render-constraints";
 
 /** Names a table const must not take: every name a schema file declares or imports, and JavaScript's reserved words. */
@@ -39,16 +39,33 @@ function checkNames(model: ApiModel): void {
   }
 }
 
-function column(f: ModelField, model: ApiModel): string {
+/** A column that holds a row's id of another table (a foreign key, a link table's column): the parent's id type, its own name. */
+const idTypeCode = (kind: "text" | "uuid" | "integer", name: string): string => `${kind === "integer" ? "intRef" : kind}(${JSON.stringify(name)})`;
+
+/** The table's own primary key: `id: id()`, `id: uuidId("sku")`, `id: intId("order_id")`. The property is `id` whatever the column is called. */
+function idColumn(r: ModelResource): string {
+  const kind = idKindOf(r);
+  const name = idColumnOf(r);
+  const fn = kind === "integer" ? "intId" : kind === "uuid" ? "uuidId" : "id";
+  return `${fn}(${name === "id" && kind === "text" ? "" : JSON.stringify(name)})`;
+}
+
+function column(f: ModelField, r: ModelResource, model: ApiModel): string {
   const own = kindOf(f).drizzleColumn;
-  let s = own ? own.builder(f, snake(f.name)) : `${kindOf(f).types.drizzle}(${JSON.stringify(snake(f.name))})`;
+  const name = columnOf(f);
+  const parentOf = f.isRef ? model.resources.find((p) => p.name === f.isRef!.resource)! : undefined;
+  let s = parentOf ? idTypeCode(idKindOf(parentOf), name) : own ? own.builder(f, name) : `${kindOf(f).types.drizzle}(${JSON.stringify(name)})`;
+  const columnIn = (field: string): string => {
+    const found = [...r.allFields, ...r.serverFields].find((x) => x.name === field);
+    return columnOf(found ?? { name: field });
+  };
   // A computed field: Postgres works it out from the row's other columns and stores it (GENERATED ALWAYS AS ... STORED).
-  if (f.formula) return `${s}.generatedAlwaysAs(sql\`${formulaSql(f.formula, (name) => `"${snake(name)}"`)}\`)`;
+  if (f.formula) return `${s}.generatedAlwaysAs(sql\`${formulaSql(f.formula, (name) => `"${columnIn(name)}"`)}\`)`;
   if (f.server === "owner") return `${s}.notNull()`;
   // A record number: the server writes it on create, and no two rows share one.
   if (f.server === "number") return hasWorkspaces(model) ? `${s}.notNull()` : `${s}.notNull().unique()`;
   if (f.isRef) {
-    const parent = model.resources.find((p) => p.name === f.isRef!.resource)!;
+    const parent = parentOf!;
     return `${s}.notNull().references(() => ${tableConst(parent.path)}.id, { onDelete: ${JSON.stringify(f.isRef.onDelete)} })`;
   }
   if (!f.optional) s += ".notNull()";
@@ -62,11 +79,11 @@ function column(f: ModelField, model: ApiModel): string {
 export function renderDrizzle(r: ModelResource, model: ApiModel): string {
   checkNames(model);
   const table = tableConst(r.path);
-  const sqlName = tableSqlName(r.path);
+  const sqlName = tableNameOf(r);
   const checks: string[] = [];
   const columns = [...r.allFields, ...r.serverFields];
   for (const f of columns) {
-    const col = snake(f.name);
+    const col = columnOf(f);
     for (const l of kindOf(f).limits(f)) {
       if (l.expr) continue; // a CHECK of one dialect only (SQLite's format check): Postgres types hold the rule themselves
       checks.push(`check(${JSON.stringify(`${sqlName}_${col}_${l.rule}`)}, sql\`${l.of === "length" ? `length(\${t.${f.name}})` : `\${t.${f.name}}`} ${l.op} ${l.value}\`)`);
@@ -82,11 +99,16 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
   const joins = r.joins.map((j) => ({ j, target: model.resources.find((x) => x.name === j.target)! }));
   const usesIndex = columns.some((f) => kindOf(f).id === "tags") || joins.length > 0 || ws;
   // Unique per workspace: (workspace_id, column), named so the error handler can say which field it was.
-  const wsExtras = ws ? [...columns.filter((x) => (x.unique && !x.ignoreCase) || x.server === "number").map((f) => `unique(${JSON.stringify(`${sqlName}_workspace_id_${snake(f.name)}_unique`)}).on(t.workspaceId, t.${f.name})`), `index(${JSON.stringify(`${sqlName}_workspace_id_idx`)}).on(t.workspaceId)`] : [];
+  const wsExtras = ws ? [...columns.filter((x) => (x.unique && !x.ignoreCase) || x.server === "number").map((f) => `unique(${JSON.stringify(`${sqlName}_workspace_id_${columnOf(f)}_unique`)}).on(t.workspaceId, t.${f.name})`), `index(${JSON.stringify(`${sqlName}_workspace_id_idx`)}).on(t.workspaceId)`] : [];
   const indexes = [...wsExtras, ...drizzleIndexes(r, sqlName, ws)];
   // A deprecated field is only a nullable column: no checks, no index, nothing the API reads.
   const kept = r.deprecatedFields;
-  const types = [...new Set([...[...columns, ...kept].filter(fromCore).map((f) => kindOf(f).types.drizzle), ...(joins.length || ws ? ["text"] : []), ...(usesIndex ? ["index"] : []), ...(r.archive ? ["timestamp"] : [])])].sort();
+  const idKinds = (kind: "text" | "uuid" | "integer"): { pg: string[]; helper: string[] } => (kind === "text" ? { pg: ["text"], helper: [] } : kind === "uuid" ? { pg: ["uuid"], helper: [] } : { pg: [], helper: ["intRef"] });
+  const refKinds = columns.filter((f) => f.isRef).map((f) => idKinds(idKindOf(model.resources.find((p) => p.name === f.isRef!.resource)!)));
+  const joinKinds = joins.flatMap(({ j }) => [idKinds(j.ownIdKind), idKinds(j.otherIdKind)]);
+  const types = [...new Set([...[...columns, ...kept].filter((f) => fromCore(f) && !f.isRef).map((f) => kindOf(f).types.drizzle), ...[...refKinds, ...joinKinds].flatMap((k) => k.pg), ...(ws ? ["text"] : []), ...(usesIndex ? ["index"] : []), ...(r.archive ? ["timestamp"] : [])])].sort();
+  const keyHelper = idKindOf(r) === "integer" ? "intId" : idKindOf(r) === "uuid" ? "uuidId" : "id";
+  const columnHelpers = [...new Set([keyHelper, "createdAt", ...[...refKinds, ...joinKinds].flatMap((k) => k.helper)])];
   const ownTypes = [...new Set([...columns, ...kept].filter((f) => !fromCore(f)).map((f) => kindOf(f).types.drizzle))].sort();
   const needsSql = checks.length > 0 || indexes.some((i) => i.includes("sql`")) || columns.some((f) => f.formula || (f.default !== undefined && kindOf(f).drizzleColumn?.default));
   const parents = [...new Set(r.allFields.filter((f) => f.isRef).map((f) => f.isRef!.resource))].map((name) => model.resources.find((p) => p.name === name)!);
@@ -95,7 +117,7 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
   out.push(`import { ${["pgTable", ...types.filter((t) => t !== "index"), ...(usesIndex ? ["index"] : []), ...(checks.some((c) => c.startsWith("check(")) ? ["check"] : []), ...(joins.length ? ["primaryKey"] : []), ...(indexes.some((i) => i.startsWith("uniqueIndex(")) ? ["uniqueIndex"] : []), ...(indexes.some((i) => i.startsWith("unique(")) ? ["unique"] : [])].join(", ")} } from "drizzle-orm/pg-core";`);
   if (needsSql) out.push(`import { sql } from "drizzle-orm";`);
   if (ownTypes.length) out.push(`import { ${ownTypes.join(", ")} } from "./column-types.ts";`);
-  out.push(`import { id, createdAt } from "./columns.ts";`);
+  out.push(`import { ${columnHelpers.join(", ")} } from "./columns.ts";`);
   if (ws) out.push(`import { workspace } from "./workspace-schema.ts";`);
   for (const p of parents) out.push(`import { ${tableConst(p.path)} } from "./${kebab(p.name)}-schema.ts";`);
   // The linked resources' tables: a cycle (two resources linking each other) is fine, the references are lazy.
@@ -105,11 +127,11 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
     `export const ${table} = pgTable(`,
     `  ${JSON.stringify(sqlName)},`,
     `  {`,
-    `    id: id(),`,
+    `    id: ${idColumn(r)},`,
     `    createdAt: createdAt(),`,
     ...(ws ? [`    workspaceId: text("workspace_id").notNull().references(() => workspace.id),`] : []),
-    ...columns.map((f) => `    ${f.name}: ${column(f, model)},`),
-    ...kept.map((f) => `    ${f.name}: ${column(f, model)}, // deprecated: kept until the field is dropped`),
+    ...columns.map((f) => `    ${f.name}: ${column(f, r, model)},`),
+    ...kept.map((f) => `    ${f.name}: ${column(f, r, model)}, // deprecated: kept until the field is dropped`),
     // The archive's own column: when the row was archived, null while it is not.
     ...(r.archive ? [`    archivedAt: timestamp("archived_at", { withTimezone: true }),`] : []),
     `  },`,
@@ -124,8 +146,8 @@ export function renderDrizzle(r: ModelResource, model: ApiModel): string {
       `export const ${j.table} = pgTable(`,
       `  ${JSON.stringify(j.table)},`,
       `  {`,
-      `    ${j.ownProp}: text(${JSON.stringify(j.ownColumn)}).notNull().references(() => ${table}.id, { onDelete: "cascade" }),`,
-      `    ${j.otherProp}: text(${JSON.stringify(j.otherColumn)}).notNull().references(() => ${tableConst(target.path)}.id, { onDelete: "cascade" }),`,
+      `    ${j.ownProp}: ${idTypeCode(j.ownIdKind, j.ownColumn)}.notNull().references(() => ${table}.id, { onDelete: "cascade" }),`,
+      `    ${j.otherProp}: ${idTypeCode(j.otherIdKind, j.otherColumn)}.notNull().references(() => ${tableConst(target.path)}.id, { onDelete: "cascade" }),`,
       `  },`,
       `  (t) => [primaryKey({ columns: [t.${j.ownProp}, t.${j.otherProp}] }), index(${JSON.stringify(`${j.table}_${j.otherColumn}_index`)}).on(t.${j.otherProp})],`,
       `);`,
@@ -153,9 +175,9 @@ export function renderDbMessages(model: ApiModel): string {
   const entries: string[] = [];
   const entry = (key: string, message: string, field: string): void => void entries.push(`  ${JSON.stringify(key)}: { message: ${JSON.stringify(message)}, field: ${JSON.stringify(field)} },`);
   for (const r of model.resources) {
-    const sqlName = tableSqlName(r.path);
+    const sqlName = tableNameOf(r);
     for (const f of [...r.allFields, ...r.serverFields]) {
-      const col = snake(f.name);
+      const col = columnOf(f);
       for (const l of kindOf(f).limits(f)) entry(`check:${sqlName}_${col}_${l.rule}`, l.message, f.name);
       if ((f.unique && !f.ignoreCase) || f.server === "number") entry(`unique:${sqlName}.${col}`, msg.unique(r, f), f.name);
       if (f.isRef) entry(`fk:${sqlName}.${col}`, msg.noParent(model.resources.find((p) => p.name === f.isRef!.resource)!), f.name);

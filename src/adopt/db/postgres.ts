@@ -189,6 +189,27 @@ export async function introspectPostgresUrl(url: string, schema = "public"): Pro
   }
 }
 
+/**
+ * Opens a PGlite data folder (what a generated app keeps in PGLITE_DATA_DIR), introspects it, and closes. PGlite is loaded
+ * when asked for, so the rest of adopt needs nothing but pg.
+ */
+export async function introspectPgliteDir(dir: string, schema = "public"): Promise<NormSchema> {
+  let PGlite: new (dir: string) => { query: PgQuery; close: () => Promise<void> };
+  try {
+    // Loaded with require so the package's type declarations (which need @types/emscripten) stay out of the build.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    ({ PGlite } = require("@electric-sql/pglite") as { PGlite: typeof PGlite });
+  } catch {
+    throw new Error(`"${dir}" is a folder, which adopt reads as a PGlite database; @electric-sql/pglite is not installed here (npm i @electric-sql/pglite).`);
+  }
+  const db = new PGlite(dir);
+  try {
+    return await introspectPostgres((sql, params) => db.query(sql, params), schema, `pglite:${dir}`);
+  } finally {
+    await db.close();
+  }
+}
+
 /** The URL without its password, for the report. */
 export function redact(url: string): string {
   try {

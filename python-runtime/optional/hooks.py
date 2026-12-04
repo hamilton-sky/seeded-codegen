@@ -23,10 +23,12 @@ class HookContext:
     Passed to every hook and action handler. ``db`` is the transaction the hook and its write share: the router opens
     it before the first hook and commits it after the last, so a raise anywhere in it, an after-hook included, undoes
     the write. Every request of the app runs inside one process-wide lock (server/db.py), so a check a hook makes
-    still holds when the write runs.
+    still holds when the write runs. With workspaces, ``workspace_id`` is the workspace the request works in (None
+    otherwise): a query a hook makes on a resource's rows is ``where(scoped(table, ctx.workspace_id, ...))``.
     """
 
     db: Connection
+    workspace_id: str | None = None
 
 
 @dataclass(frozen=True)

@@ -236,7 +236,7 @@ export function draftFromOpenApi(doc: Obj): Draft {
     const idType = idSchema?.type === "integer" ? "integer" : idSchema?.format === "uuid" ? "uuid" : "text";
     if (idType !== "text") {
       res.id = { type: idType };
-      add("guess", where, `The id is ${idType === "integer" ? "an integer" : "a uuid"}; the generator's id is text until Resource.id exists.`);
+      add("guess", where, `The id is ${idType === "integer" ? "an integer" : "a uuid"} in the document: the generated app keeps it ${idType === "integer" ? "in an integer column" : "in a uuid column"} (Resource.id), and its API answers it as a string ("${idType === "integer" ? "42" : "9b2d..."}"), so a client that reads a number must change.`);
     }
 
     // Fields.

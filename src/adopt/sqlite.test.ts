@@ -45,7 +45,7 @@ CREATE TABLE memberships (
   group_id INTEGER NOT NULL,
   PRIMARY KEY (user_id, group_id)
 );
-CREATE TABLE "order items" (id TEXT PRIMARY KEY, qty INTEGER NOT NULL);
+CREATE TABLE "OrderItems" (id TEXT PRIMARY KEY, qty INTEGER NOT NULL);
 CREATE TABLE heap (a TEXT, b TEXT);
 CREATE VIEW recent_posts AS SELECT * FROM posts;
 CREATE TRIGGER posts_touch AFTER UPDATE ON posts BEGIN SELECT 1; END;
@@ -68,6 +68,7 @@ test("a SQLite database built in the test adopts to the expected spec", () => {
     res({
       name: "OrderItem",
       path: "order-items",
+      table: "OrderItems",
       fields: [{ name: "qty", type: "integer" }],
       refs: [],
     }),
@@ -89,6 +90,7 @@ test("a SQLite database built in the test adopts to the expected spec", () => {
     res({
       name: "User",
       path: "users",
+      id: { type: "integer" },
       fields: [
         { name: "email", type: "string", unique: true, maxLength: 120 },
         { name: "nickname", type: "string", optional: true, maxLength: 30 },
@@ -117,13 +119,26 @@ test("the SQLite report says what was left out", () => {
   assert.ok(where(r, "info", "posts").some((e) => /posts_title/.test(e.message)));
   assert.match(where(r, "info", "_prisma_migrations")[0]!.message, /Prisma/);
   assert.match(where(r, "guess", "posts.editor_id").map((e) => e.message).join(" "), /SET NULL/);
-  assert.match(where(r, "guess", "users.id").map((e) => e.message).join(" "), /integer/i);
-  // The integer key, the lengths and the date-time are held back, not lost.
-  const ext = (r.extended as { resources: Record<string, any>[] }).resources;
-  assert.deepEqual(ext.find((x) => x.name === "User")!.id, { type: "integer" });
-  assert.equal(ext.find((x) => x.name === "User")!.fields.find((f: any) => f.name === "email").maxLength, 120);
-  assert.equal(ext.find((x) => x.name === "User")!.fields.find((f: any) => f.name === "nickname").maxLength, 30);
-  assert.equal(ext.find((x) => x.name === "OrderItem")!.table, "order items");
+  assert.match(where(r, "mapped", "users.id").map((e) => e.message).join(" "), /integer/i);
+  // The integer key and the table name are in spec.json now (Resource.id, Resource.table); nothing is held back.
+  assert.deepEqual(r.spec.resources.find((x) => x.name === "User")!.id, { type: "integer" });
+  assert.equal(r.spec.resources.find((x) => x.name === "OrderItem")!.table, "OrderItems");
+  assert.deepEqual(r.report.filter((e) => e.level === "pending"), []);
+  assert.match(where(r, "mapped", "users.id")[0]!.message, /Resource\.id/);
+  assert.equal(r.extended, r.spec);
+});
+
+test("a table or column whose name the generator cannot write into SQL is left out, and says why", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(`CREATE TABLE "order items" (id TEXT PRIMARY KEY, qty INTEGER NOT NULL);
+    CREATE TABLE "auth_user" (id TEXT PRIMARY KEY, name TEXT);
+    CREATE TABLE tags (id TEXT PRIMARY KEY, "full name" TEXT, label TEXT NOT NULL);`);
+  const r = adoptNorm(introspectSqliteDb(db));
+  assert.deepEqual(r.errors, []);
+  assert.match(where(r, "refused", "order items")[0]!.message, /not one the generator can write into SQL/);
+  assert.match(where(r, "refused", "auth_user")[0]!.message, /generated app uses itself/);
+  assert.match(where(r, "unmapped", "tags.full name")[0]!.message, /not adopted/);
+  assert.deepEqual(r.spec.resources.map((x) => x.name), ["Tag"]);
 });
 
 test("a SQLite file is read read-only", () => {

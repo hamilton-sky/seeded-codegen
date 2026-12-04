@@ -3,9 +3,10 @@
 //               (with or without a filter), is not counted by an aggregate, and cannot be named by a ref field
 //   audit       each create, update, delete and transition leaves one entry that says who, what and the fields changed
 // They use the helpers of that file (make<Name>, input<Name>, call, callAs, userFor), and the two helpers below.
-import { hasWorkspaces, isAudited, type ApiModel, type ModelResource } from "../model/api-model";
+import { hasWorkspaces, type ApiModel, type ModelResource } from "../model/api-model";
+import { actionNames, workspaceResourceCases, type WorkspaceCase } from "../model/workspace-cases";
 import { tableConst } from "./names";
-import { workspaceFeatureTests } from "./render-tests-workspace-rules";
+import { featureLines } from "./render-tests-workspace-rules";
 
 const q = (s: string): string => JSON.stringify(s);
 
@@ -53,34 +54,29 @@ export function workspaceHelpers(model: ApiModel): string[] {
   return out;
 }
 
-/** The names of the routes that act on one row (`POST /:id/<name>`). */
-const actionNames = (r: ModelResource): string[] => [...(r.sm?.transitions ?? []).map((t) => t.name), ...(r.actions ?? []).map((a) => a.name), ...r.counters.map((c) => c.action)];
-
-function isolationTests(r: ModelResource, model: ApiModel): string[] {
+function isolationLines(c: WorkspaceCase, r: ModelResource, model: ApiModel): string[] {
   const T = r.name;
   const path = `/${r.path}`;
   const table = `schema.${tableConst(r.path)}`;
   const ops = new Set(r.operations);
-  const out: string[] = [];
   const at = (id: string): string => `\`${path}/\${${id}}\``;
 
-  if (ops.has("get") || ops.has("update") || ops.has("delete") || actionNames(r).length) {
-    const lines = [`const row = await make${T}();`, `await moveAway(${table}, row.id);`];
-    if (ops.has("get")) lines.push(`const before = await callElsewhere("GET", ${at("row.id")});`, `assert.equal(before.status, 200, JSON.stringify(before.body));`, `assert.equal((await call("GET", ${at("row.id")})).status, 404);`);
-    if (ops.has("update")) {
-      lines.push(`assert.equal((await call("PATCH", ${at("row.id")}, await input${T}())).status, 404);`);
-      lines.push(`assert.equal((await call("PUT", ${at("row.id")}, await input${T}())).status, 404);`);
+  switch (c.id) {
+    case "isolateRow": {
+      const lines = [`const row = await make${T}();`, `await moveAway(${table}, row.id);`];
+      if (ops.has("get")) lines.push(`const before = await callElsewhere("GET", ${at("row.id")});`, `assert.equal(before.status, 200, JSON.stringify(before.body));`, `assert.equal((await call("GET", ${at("row.id")})).status, 404);`);
+      if (ops.has("update")) {
+        lines.push(`assert.equal((await call("PATCH", ${at("row.id")}, await input${T}())).status, 404);`);
+        lines.push(`assert.equal((await call("PUT", ${at("row.id")}, await input${T}())).status, 404);`);
+      }
+      if (ops.has("delete")) lines.push(`assert.equal((await call("DELETE", ${at("row.id")})).status, 404);`);
+      for (const name of actionNames(r)) lines.push(`assert.equal((await call("POST", \`${path}/\${row.id}/${name}\`, {})).status, 404, ${q(name)});`);
+      lines.push(`const left = (await db.select().from(${table})).filter((x) => x.id === row.id);`, `assert.equal(left.length, 1);`, `assert.equal(left[0]!.workspaceId, ELSEWHERE);`);
+      if (ops.has("get")) lines.push(`assert.deepEqual((await callElsewhere("GET", ${at("row.id")})).body, before.body, "nothing a person in another workspace did changed the row");`);
+      return block(c.title, lines);
     }
-    if (ops.has("delete")) lines.push(`assert.equal((await call("DELETE", ${at("row.id")})).status, 404);`);
-    for (const name of actionNames(r)) lines.push(`assert.equal((await call("POST", \`${path}/\${row.id}/${name}\`, {})).status, 404, ${q(name)});`);
-    lines.push(`const left = (await db.select().from(${table})).filter((x) => x.id === row.id);`, `assert.equal(left.length, 1);`, `assert.equal(left[0]!.workspaceId, ELSEWHERE);`);
-    if (ops.has("get")) lines.push(`assert.deepEqual((await callElsewhere("GET", ${at("row.id")})).body, before.body, "nothing a person in another workspace did changed the row");`);
-    out.push(...block(`${T}: a row of another workspace is not found to get, update, replace, delete or act on, and is left as it was`, lines));
-  }
-
-  if (ops.has("list")) {
-    out.push(
-      ...block(`${T}: the list holds only the open workspace's rows, and each workspace sees its own`, [
+    case "isolateList":
+      return block(c.title, [
         `const theirs = await make${T}();`,
         `await moveAway(${table}, theirs.id);`,
         `const mine = await make${T}();`,
@@ -90,45 +86,38 @@ function isolationTests(r: ModelResource, model: ApiModel): string[] {
         `const there = idsOf((await callElsewhere("GET", ${q(path)})).body);`,
         `assert.ok(there.includes(theirs.id));`,
         `assert.ok(!there.includes(mine.id));`,
-      ]),
-    );
-    for (const f of r.filterSpecs.filter((x) => x.match === "exact" && x.link !== true).map((x) => x.field))
-      out.push(
-        ...block(`${T}: filtering by ${f} never finds a row of another workspace`, [
-          `const theirs = await make${T}();`,
-          `await moveAway(${table}, theirs.id);`,
-          `const mine = await make${T}();`,
-          `for (const row of [mine, theirs]) {`,
-          `  const r = await call("GET", \`${path}?${f}=\${encodeURIComponent(String(row.${f}))}\`);`,
-          `  assert.equal(r.status, 200, JSON.stringify(r.body));`,
-          `  assert.ok(!idsOf(r.body).includes(theirs.id));`,
-          `}`,
-        ]),
-      );
-  }
-
-  for (const f of r.allFields.filter((x) => x.isRef)) {
-    const p = model.resources.find((x) => x.name === f.isRef!.resource)!;
-    const parentTable = `schema.${tableConst(p.path)}`;
-    const body = (value: string): string[] => [`const b = await input${T}();`, `b.${f.name} = ${value};`];
-    out.push(
-      ...block(`${T}: a ${f.name} naming a ${p.name} of another workspace is 400, on create${ops.has("update") && !f.immutable ? " and on update" : ""}`, [
+      ]);
+    case "isolateFilter": {
+      const f = c.field;
+      return block(c.title, [
+        `const theirs = await make${T}();`,
+        `await moveAway(${table}, theirs.id);`,
+        `const mine = await make${T}();`,
+        `for (const row of [mine, theirs]) {`,
+        `  const r = await call("GET", \`${path}?${f}=\${encodeURIComponent(String(row.${f}))}\`);`,
+        `  assert.equal(r.status, 200, JSON.stringify(r.body));`,
+        `  assert.ok(!idsOf(r.body).includes(theirs.id));`,
+        `}`,
+      ]);
+    }
+    case "isolateRef": {
+      const f = c.field;
+      const p = c.parent;
+      const parentTable = `schema.${tableConst(p.path)}`;
+      return block(c.title, [
         `const parent = await make${p.name}();`,
         `await moveAway(${parentTable}, parent.id);`,
-        ...body("parent.id"),
+        `const b = await input${T}();`,
+        `b.${f.name} = parent.id;`,
         `const made = await call("POST", ${q(path)}, b);`,
         `assert.equal(made.status, 400, JSON.stringify(made.body));`,
-        ...(ops.has("update") && !f.immutable
-          ? [`const row = await make${T}();`, `const moved = await call("PATCH", ${at("row.id")}, { ${f.name}: parent.id });`, `assert.equal(moved.status, 400, JSON.stringify(moved.body));`]
-          : []),
-      ]),
-    );
-  }
-
-  for (const a of r.aggs) {
-    const child = model.resources.find((x) => x.name === a.child)!;
-    out.push(
-      ...block(`${T}: the ${a.name} aggregate does not count a ${child.name} of another workspace`, [
+        ...(c.onUpdate ? [`const row = await make${T}();`, `const moved = await call("PATCH", ${at("row.id")}, { ${f.name}: parent.id });`, `assert.equal(moved.status, 400, JSON.stringify(moved.body));`] : []),
+      ]);
+    }
+    case "isolateAggregate": {
+      const a = c.aggregate;
+      const child = c.child;
+      return block(c.title, [
         `const parent = await make${T}();`,
         `const empty = (await call("GET", ${at("parent.id")})).body as Row;`,
         `const b = await input${child.name}();`,
@@ -138,46 +127,40 @@ function isolationTests(r: ModelResource, model: ApiModel): string[] {
         `await moveAway(schema.${tableConst(child.path)}, (made.body as Row).id);`,
         `const now = (await call("GET", ${at("parent.id")})).body as Row;`,
         `assert.deepEqual(now.${a.name}, empty.${a.name});`,
-      ]),
-    );
-  }
-
-  const unique = r.allFields.filter((x) => x.unique);
-  if (unique.length && (r.hooks ?? []).length === 0)
-    out.push(
-      ...block(`${T}: a unique value taken in another workspace is free in this one, and taken once used here`, [
+      ]);
+    }
+    case "isolateUnique":
+      return block(c.title, [
         `const b = await input${T}();`,
         `const first = await post(${q(path)}, b);`,
         `await moveAway(${table}, first.id);`,
         `const again = await call("POST", ${q(path)}, b);`,
         `assert.equal(again.status, 201, JSON.stringify(again.body));`,
         `assert.equal((await call("POST", ${q(path)}, b)).status, 409);`,
-      ]),
-    );
-  return out;
+      ]);
+    default:
+      return featureLines(c, r, model);
+  }
 }
 
-function auditTests(r: ModelResource, model: ApiModel): string[] {
+function auditLines(c: WorkspaceCase, r: ModelResource, model: ApiModel): string[] {
   const T = r.name;
   const path = `/${r.path}`;
-  const ops = new Set(r.operations);
   const at = (id: string): string => `\`${path}/\${${id}}\``;
-  const out: string[] = [];
-  out.push(
-    ...block(`${T}: a create leaves one audit entry with who, where and the whole row`, [
-      `const row = await make${T}();`,
-      `const log = await entriesOf(${q(T)}, row.id);`,
-      `assert.equal(log.length, 1);`,
-      `assert.equal(log[0]!.action, "create");`,
-      `assert.equal(log[0]!.actorId, "u1");`,
-      `assert.equal(log[0]!.workspaceId, ${hasWorkspaces(model) ? '"test-workspace"' : "null"});`,
-      `assert.equal(log[0]!.before, null);`,
-      `assert.equal(log[0]!.after?.id, row.id);`,
-    ]),
-  );
-  if (ops.has("update")) {
-    out.push(
-      ...block(`${T}: an update leaves an entry with only the fields it changed, before and after`, [
+  switch (c.id) {
+    case "auditCreate":
+      return block(c.title, [
+        `const row = await make${T}();`,
+        `const log = await entriesOf(${q(T)}, row.id);`,
+        `assert.equal(log.length, 1);`,
+        `assert.equal(log[0]!.action, "create");`,
+        `assert.equal(log[0]!.actorId, "u1");`,
+        `assert.equal(log[0]!.workspaceId, ${hasWorkspaces(model) ? '"test-workspace"' : "null"});`,
+        `assert.equal(log[0]!.before, null);`,
+        `assert.equal(log[0]!.after?.id, row.id);`,
+      ]);
+    case "auditUpdate":
+      return block(c.title, [
         `const row = await make${T}();`,
         `const body = await input${T}();`,
         ...r.allFields.filter((x) => x.immutable || x.isRef).map((x) => `delete body[${q(x.name)}];`),
@@ -190,37 +173,34 @@ function auditTests(r: ModelResource, model: ApiModel): string[] {
         `assert.deepEqual(Object.keys(log[0]!.before ?? {}).sort(), [...log[0]!.changed].sort());`,
         `assert.deepEqual(Object.keys(log[0]!.after ?? {}).sort(), [...log[0]!.changed].sort());`,
         `for (const k of log[0]!.changed) assert.deepEqual(log[0]!.after![k], (r.body as Row)[k] ?? null, k);`,
-      ]),
-    );
-  }
-  if (ops.has("delete"))
-    out.push(
-      ...block(`${T}: a delete leaves an entry with the row as it was, and the entries of the row stay`, [
+      ]);
+    case "auditDelete":
+      return block(c.title, [
         `const row = await make${T}();`,
         `assert.equal((await call("DELETE", ${at("row.id")})).status, 204);`,
         `const log = await entriesOf(${q(T)}, row.id);`,
         `assert.deepEqual(log.map((e) => e.action), ["delete", "create"]);`,
         `assert.equal(log[0]!.before?.id, row.id);`,
         `assert.equal(log[0]!.after, null);`,
-      ]),
-    );
-  for (const t of r.sm?.transitions ?? [])
-    if (t.from.includes(r.sm!.initial) && t.guards.length === 0)
-      out.push(
-        ...block(`${T}: ${t.name} leaves an entry named ${t.name} that changed ${r.sm!.field}`, [
-          `const row = await make${T}();`,
-          `const r = await call("POST", \`${path}/\${row.id}/${t.name}\`);`,
-          `assert.ok(r.status === 200 || r.status === 201, JSON.stringify(r.body));`,
-          `const log = await entriesOf(${q(T)}, row.id);`,
-          `assert.equal(log[0]!.action, ${q(t.name)});`,
-          `assert.ok(log[0]!.changed.includes(${q(r.sm!.field)}));`,
-          `assert.equal(log[0]!.before?.[${q(r.sm!.field)}], ${q(r.sm!.initial)});`,
-        ]),
-      );
-  return out;
+      ]);
+    case "auditTransition": {
+      const t = c.transition;
+      return block(c.title, [
+        `const row = await make${T}();`,
+        `const r = await call("POST", \`${path}/\${row.id}/${t.name}\`);`,
+        `assert.ok(r.status === 200 || r.status === 201, JSON.stringify(r.body));`,
+        `const log = await entriesOf(${q(T)}, row.id);`,
+        `assert.equal(log[0]!.action, ${q(t.name)});`,
+        `assert.ok(log[0]!.changed.includes(${q(r.sm!.field)}));`,
+        `assert.equal(log[0]!.before?.[${q(r.sm!.field)}], ${q(r.sm!.initial)});`,
+      ]);
+    }
+    default:
+      throw new Error(`audit tests: no variant for ${c.id}`);
+  }
 }
 
-/** The per-resource tests of an app with workspaces or an audit log. */
+/** The per-resource tests of an app with workspaces or an audit log, from the cases src/model/workspace-cases.ts lists. */
 export function workspaceResourceTests(model: ApiModel): string[] {
-  return model.resources.flatMap((r) => [...(hasWorkspaces(model) ? [...isolationTests(r, model), ...workspaceFeatureTests(r, model)] : []), ...(isAudited(model, r) ? auditTests(r, model) : [])]);
+  return model.resources.flatMap((r) => workspaceResourceCases(r, model).flatMap((c) => (c.id.startsWith("audit") ? auditLines(c, r, model) : isolationLines(c, r, model))));
 }

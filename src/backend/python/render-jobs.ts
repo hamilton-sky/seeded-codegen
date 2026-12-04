@@ -1,7 +1,7 @@
 // Renders the background half of a generated Python app: server/webhooks.py (the spec's webhooks), server/jobs.py (the
 // spec's jobs, plus webhook delivery), server/main.py with the jobs started, and the stub of server/jobs_custom.py.
 // src/backend/render-jobs.ts is the TypeScript counterpart. Only for a spec with jobs or webhooks.
-import type { ApiModel } from "../../model/api-model";
+import { hasWorkspaces, isAudited, type ApiModel } from "../../model/api-model";
 import { everyMs } from "../../http/business";
 import { DELIVERY_JOB } from "../render-jobs";
 import { columnName, importNames, moduleName, pyNum, pyStr, safe, tableVar } from "./names";
@@ -50,6 +50,9 @@ export function renderPyJobs(model: ApiModel): string {
   const entries: string[] = [];
   const modules = new Map<string, { model: string; router: string; table: string }>();
   let custom = false;
+  const W = hasWorkspaces(model);
+  const wsUse = new Set<string>();
+  let usesAudit = false;
   for (const j of model.jobs) {
     const fn = jobFunction(j.name);
     if (j.transition) {
@@ -60,6 +63,11 @@ export function renderPyJobs(model: ApiModel): string {
       const table = `${m}_table.${tableVar(r)}`;
       const col = (name: string): string => `${table}.c[${pyStr(columnName(name))}]`;
       const conds = [`${col(r.sm!.field)}.in_([${t.from.map(pyStr).join(", ")}])`, ...pyWhere(j.transition.where, r, col, needs)];
+      const audited = isAudited(model, r);
+      if (W) wsUse.add("every_workspace").add("scoped");
+      if (audited) usesAudit = true;
+      // The one query that is not in a workspace: the rows to move, in every workspace. Each is then worked on in its own, through scoped().
+      const found = W ? `every_workspace(${conds.join(", ")})` : conds.join(", ");
       fns.push(
         ``,
         ``,
@@ -71,21 +79,34 @@ export function renderPyJobs(model: ApiModel): string {
         `    with db.transaction() as conn:`,
         `        due = (`,
         `            conn.execute(`,
-        `                sa.select(${col("id")})`,
-        `                .where(${conds.join(", ")})`,
+        `                sa.select(${col("id")}${W ? `, ${col("workspaceId")}` : ""})`,
+        `                .where(${found})`,
         `                .order_by(${col("createdAt")}.asc(), ${col("id")}.asc())`,
         `                .limit(500)`,
         `            )`,
-        `            .scalars()`,
+        `            .${W ? "tuples" : "scalars"}()`,
         `            .all()`,
         `        )`,
         `    moved = 0`,
-        `    for row_id in due:`,
+        `    for ${W ? "row_id, workspace_id" : "row_id"} in due:`,
         `        try:`,
         `            with db.transaction() as conn:`,
-        `                row = conn.execute(sa.select(${table}).where(${col("id")} == row_id)).first()`,
+        `                row = conn.execute(sa.select(${table}).where(${W ? `scoped(${table}, workspace_id, ${col("id")} == row_id)` : `${col("id")} == row_id`})).first()`,
         `                if row is not None:`,
-        `                    ${m}_router.move_${t.name.replace(/-/g, "_")}(conn, ${m}_model.${r.name}.model_validate(row._mapping))`,
+        ...(audited
+          ? [
+              `                    before = ${m}_model.${r.name}.model_validate(row._mapping)`,
+              `                    done = ${m}_router.move_${t.name.replace(/-/g, "_")}(conn, before)`,
+              `                    audit(`,
+              `                        conn,`,
+              `                        system_actor(${W ? "workspace_id" : ""}),`,
+              `                        resource=${pyStr(r.name)},`,
+              `                        action=${pyStr(t.name)},`,
+              `                        before=before.model_dump(mode="json", by_alias=True),`,
+              `                        after=done.model_dump(mode="json", by_alias=True),`,
+              `                    )`,
+            ]
+          : [`                    ${m}_router.move_${t.name.replace(/-/g, "_")}(conn, ${m}_model.${r.name}.model_validate(row._mapping))`]),
         `            moved += 1`,
         `        except HttpError as e:`,
         `            if e.status != 409:`,
@@ -138,6 +159,7 @@ export function renderPyJobs(model: ApiModel): string {
     ...(needs.today || model.webhooks.length ? [``] : []),
     ...(usesTransition ? [`import sqlalchemy as sa`, ``] : []),
     ...(custom ? [`from server import jobs_custom`] : []),
+    ...(usesAudit ? [`from server.audit import audit, system_actor`] : []),
     `from server.db import Database`,
     ...(model.webhooks.length ? [`from server.events import Delivered, deliver_webhooks`] : []),
     ...(usesTransition ? [`from server.http import HttpError`] : []),
@@ -145,6 +167,7 @@ export function renderPyJobs(model: ApiModel): string {
     ...resources.map((m) => `from server.routers import ${m} as ${m}_router`),
     `from server.scheduler import ${importNames(scheduler)}`,
     ...resources.map((m) => `from server.tables import ${m} as ${m}_table`),
+    ...(wsUse.size ? [`from server.workspaces import ${[...wsUse].sort().join(", ")}`] : []),
     ...fns,
     ``,
     ``,

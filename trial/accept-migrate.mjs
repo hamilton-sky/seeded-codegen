@@ -10,6 +10,9 @@
 //   4. v3 with "deprecated": true on it: ok, and the database still holds every value of it.
 //   5. v4 drops it with --allow-destructive: ok, the column is gone, the other columns' data is kept.
 //   6. Delete a file in drizzle/: the layout check exits 5 naming it, and so does a build.
+//   8. Naming an existing database (Resource.table, Field.column, Ref.column, Resource.id.column) on an app that holds rows:
+//      the tables and columns are renamed in place by one rename migration, the rows, the unique and the foreign key survive,
+//      and the app answers the same rows through the API.
 //   7. A second app: rename a resource (its table), and fields that carry a unique, checks, a foreign key and a generated
 //      column. The renames are the ONLY migration written (the patched snapshot leaves drizzle-kit nothing to add), and
 //      the rows survive.
@@ -297,6 +300,74 @@ const sqlFiles = () => listing(join(app, "drizzle")).filter((f) => f.endsWith(".
   check(person.nick === "ada" && person.years === 36 && person.full_name === "Ada", `7: the person row changed: ${JSON.stringify(person)}`);
   check(post.points === 21 && post.double === 42 && post.author_id === "a1", `7: the post row changed: ${JSON.stringify(post)}`);
   ok(7, `renamed Author -> Person, handle -> nick, age -> years, score -> points in one migration (${added[0]}); rows, the foreign key and the generated column intact`);
+}
+
+// ---- 8. the keys of an existing database are renames: tables, columns and the key column, rows kept
+{
+  const dir = join(out, "app3");
+  const dataDir = join(out, "pgdata3");
+  const mk = (extra) => ({
+    resources: [
+      { name: "Author", path: "authors", ...(extra ? { table: "tbl_authors", id: { type: "text", column: "author_pk" } } : {}), fields: [{ name: "fullName", type: "string" }, { name: "handle", type: "string", unique: true, ...(extra ? { column: "HANDLE" } : {}) }], refs: [], operations: op, filters: [], counters: [] },
+      { name: "Post", path: "posts", ...(extra ? { table: "Posts" } : {}), fields: [{ name: "postTitle", type: "string", ...(extra ? { column: "ttl" } : {}) }], refs: [{ resource: "Author", field: "authorId", onDelete: "cascade", ...(extra ? { column: "author_ref" } : {}) }], operations: op, filters: [], counters: [] },
+    ],
+  });
+  const env = { ...process.env, PGLITE_DATA_DIR: dataDir };
+  const f1 = join(out, "s1.spec.json");
+  const f2 = join(out, "s2.spec.json");
+  writeFileSync(f1, JSON.stringify(mk(false)));
+  writeFileSync(f2, JSON.stringify(mk(true)));
+  const b1 = spawnSync(process.execPath, [buildCli, f1, dir], { cwd: repo, encoding: "utf8", timeout: TIMEOUT, env });
+  check(b1.status === 0, `8: v1 build exited ${b1.status}:\n${b1.stdout}\n${b1.stderr}`);
+  const startApp = async () => {
+    const port = await new Promise((resolve) => {
+      const s = createServer().listen(0, () => {
+        const p = s.address().port;
+        s.close(() => resolve(p));
+      });
+    });
+    const child = spawn(process.execPath, ["src/server/main.ts"], { cwd: dir, env: { ...env, PORT: String(port) }, stdio: ["ignore", "pipe", "pipe"] });
+    let log = "";
+    child.stdout.on("data", (d) => (log += d));
+    child.stderr.on("data", (d) => (log += d));
+    const t = Date.now() + 120_000;
+    while (!log.includes("listening")) {
+      check(child.exitCode === null && Date.now() < t, `8: the app did not start:\n${log}`);
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return { port, stop: () => new Promise((r) => (child.exitCode !== null ? r() : (child.once("exit", r), child.kill("SIGTERM")))) };
+  };
+  const post = (port, path, body) => fetch(`http://127.0.0.1:${port}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  let server = await startApp();
+  const author = await (await post(server.port, "/authors", { fullName: "Ada", handle: "ada" })).json();
+  const made = await post(server.port, "/posts", { postTitle: "Engines", authorId: author.id });
+  check(made.status === 201, `8: seeding a post gave ${made.status}`);
+  await server.stop();
+  const before = sqlFilesOf(dir);
+  const plan = spawnSync(process.execPath, [cli, "plan", dir, "--spec", f2], { cwd: repo, encoding: "utf8", timeout: TIMEOUT, env });
+  check(plan.status === 0, `8: plan exited ${plan.status}:\n${plan.stdout}`);
+  for (const want of ["~ rename table authors -> tbl_authors", "~ rename table posts -> Posts", "~ rename column id -> author_pk of Author.id", "~ rename column handle -> HANDLE of Author.handle", "~ rename column post_title -> ttl of Post.postTitle", "~ rename column author_id -> author_ref of Post.authorId"])
+    check(plan.stdout.includes(want), `8: the plan lacks "${want}":\n${plan.stdout}`);
+  check(!/^[!?] /m.test(plan.stdout), `8: the plan holds a destructive line:\n${plan.stdout}`);
+  const b2 = spawnSync(process.execPath, [buildCli, f2, dir], { cwd: repo, encoding: "utf8", timeout: TIMEOUT, env });
+  check(b2.status === 0, `8: the build with the keys exited ${b2.status}:\n${b2.stdout}\n${b2.stderr}`);
+  const added = sqlFilesOf(dir).filter((f) => !before.includes(f));
+  check(added.length === 1 && /_rename\.sql$/.test(added[0]), `8: the renames should be the only new migration, got ${added.join(", ")}`);
+  const text = readFileSync(join(dir, "drizzle", added[0]), "utf8");
+  for (const want of ['RENAME TO "tbl_authors"', 'RENAME TO "Posts"', 'RENAME COLUMN "id" TO "author_pk"', 'RENAME COLUMN "handle" TO "HANDLE"', 'RENAME COLUMN "author_id" TO "author_ref"'])
+    check(text.includes(want), `8: ${added[0]} lacks ${want}:\n${text}`);
+  server = await startApp();
+  const got = await (await fetch(`http://127.0.0.1:${server.port}/authors/${author.id}`)).json();
+  check(got.fullName === "Ada" && got.handle === "ada" && got.id === author.id, `8: the author changed: ${JSON.stringify(got)}`);
+  const posts = await (await fetch(`http://127.0.0.1:${server.port}/authors/${author.id}/posts`)).json().catch(() => null);
+  const listed = await (await fetch(`http://127.0.0.1:${server.port}/posts`)).json();
+  check(Array.isArray(listed) && listed.length === 1 && listed[0].postTitle === "Engines" && listed[0].authorId === author.id, `8: the post changed: ${JSON.stringify(listed)} ${JSON.stringify(posts)}`);
+  const dup = await post(server.port, "/authors", { fullName: "Twin", handle: "ada" });
+  check(dup.status === 409, `8: the unique on the renamed column should still hold, got ${dup.status}`);
+  const orphan = await post(server.port, "/posts", { postTitle: "x", authorId: "nobody" });
+  check(orphan.status === 400, `8: the foreign key on the renamed column should still hold, got ${orphan.status}`);
+  await server.stop();
+  ok(8, `table, column and key-column keys on a built app are one rename migration (${added[0]}); the rows, the unique and the foreign key are intact`);
 }
 
 if (strict && pending.length) fail(`scenario ${pending.join(", ")} still needs the follow-up wiring (--strict)`);

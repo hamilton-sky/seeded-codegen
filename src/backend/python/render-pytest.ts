@@ -2,7 +2,7 @@
 // Each test is the counterpart of one test of the TypeScript app's test/app.test.ts (src/backend/render-tests.ts),
 // its docstring that test's title word for word, so the CLI's gate proves the Python app keeps the same contract.
 // With --ui it also renders tests/test_web.py, the counterpart of web-runtime/test/web-serve.test.ts (renderPytestWeb).
-import type { ApiModel, ModelResource, ModelField, ModelTransition } from "../../model/api-model";
+import { hasWorkspaces, type ApiModel, type ModelResource, type ModelField, type ModelTransition } from "../../model/api-model";
 import type { Formula } from "../../http/business";
 import { hookMaySet, presenceType } from "../../model/hook-sets";
 import { hookAwarePy, hookHelpersPy } from "./hook-pytest";
@@ -19,6 +19,7 @@ import { hasListTests, listTests } from "./render-pytest-lists";
 import { pyValue } from "./render-rules";
 import { filesHelpersPy, filesImports, filesSetup, filesTestsPy } from "./render-pytest-files";
 import { constraintTests, pyTest, scenarioNeeds } from "./render-pytest-rules";
+import { pyWorkspaceHelpers, pyWorkspaceResourceTests, usesQuote } from "./render-pytest-workspace-cases";
 
 type Counter = ModelResource["counters"][number];
 
@@ -825,15 +826,24 @@ function callHelpers(model: ApiModel): string[] {
     ``,
     ...(login
       ? [
+          `def headers_of(client: TestClient, user: dict[str, str]) -> dict[str, str]:`,
+          `    """The headers that identify \`user\`: signed in through test sign-in, the session cookie is what identifies them ({} for nobody)."""`,
+          `    client.cookies.clear()`,
+          `    if "x-user-id" not in user:`,
+          `        return {}`,
+          `    payload: dict[str, str] = {"id": user["x-user-id"], "role": user.get("x-user-role", "")}`,
+          `    if "x-workspace" in user:`,
+          `        payload["workspace"] = user["x-workspace"]`,
+          `    signed_in = client.post("/api/auth/test/sign-in", json=payload)`,
+          `    assert signed_in.status_code == 200, signed_in.text`,
+          `    cookie = "; ".join(c.split(";")[0] for c in signed_in.headers.get_list("set-cookie"))`,
+          `    client.cookies.clear()`,
+          `    return {"cookie": cookie}`,
+          ``,
+          ``,
           `def call_as(client: TestClient, user: dict[str, str], method: str, path: str, body: Row | None = None) -> Reply:`,
           `    """Calls as the user the headers name ({} for nobody): signed in through test sign-in, the session cookie is what identifies them."""`,
-          `    headers: dict[str, str] = {}`,
-          `    client.cookies.clear()`,
-          `    if "x-user-id" in user:`,
-          `        signed_in = client.post("/api/auth/test/sign-in", json={"id": user["x-user-id"], "role": user.get("x-user-role", "")})`,
-          `        assert signed_in.status_code == 200, signed_in.text`,
-          `        headers["cookie"] = "; ".join(c.split(";")[0] for c in signed_in.headers.get_list("set-cookie"))`,
-          `        client.cookies.clear()`,
+          `    headers = headers_of(client, user)`,
           `    r = client.request(method, path, headers=headers) if body is None else client.request(method, path, headers=headers, json=body)`,
           `    return Reply(r.status_code, r.json() if r.content else None)`,
         ]
@@ -858,6 +868,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
   const webhooks = model.webhooks.length > 0;
   // The receiver and what it takes (hashlib, hmac, json, threading, http.server) only for a resource whose created event is heard.
   const receives = model.resources.some((r) => model.webhooks.some((w) => w.events.includes(`${r.name}.created`)));
+  const plainTables = [...(model.audit ? ["metadata"] : []), ...(model.resources.some((r) => r.number !== undefined) ? ["number_sequences"] : [])];
   const setsInDb = model.resources.some((r) => [...heldStates(model, r).values()].some((p) => p === null));
   const out: string[] = [
     HEADER,
@@ -870,7 +881,7 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `import typing`,
     `from collections.abc import Iterator`,
     ...(receives ? [`from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer`] : []),
-    ...(hasListTests(model) ? [`from urllib.parse import urlencode`] : []),
+    ...(hasListTests(model) || usesQuote(model) ? [`from urllib.parse import ${[...(usesQuote(model) ? ["quote"] : []), ...(hasListTests(model) ? ["urlencode"] : [])].join(", ")}`] : []),
     ``,
     `import pytest`,
     `import sqlalchemy as sa`,
@@ -882,11 +893,14 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     ...(model.jobs.some((j) => j.transition) ? [`from server.jobs import JOBS`] : []),
     ...[
       ...byModule.map((r) => [moduleName(r), `from server.tables import ${moduleName(r)} as ${tableMod(r)}`] as const),
-      ...(model.resources.some((r) => r.number !== undefined) ? [["number_sequences", `from server.tables import number_sequences`] as const] : []),
+      // The modules imported as themselves are one statement (isort's rule), put where its first name sorts.
+      ...(plainTables.length ? [[plainTables[0]!, `from server.tables import ${plainTables.join(", ")}`] as const] : []),
     ]
       .sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([, line]) => line),
+    ...(model.audit ? [`from server.tables.audit import audit_log`] : []),
     ...(webhooks ? [`from server.tables.webhook_outbox import outbox`] : []),
+    ...(hasWorkspaces(model) ? [`from server.tables.workspaces import active_workspace, membership, workspace`] : []),
     ...filesSetup(model),
     ...(model.auth?.providers ? [`from tests.support.env import app_env`] : []),
     ``,
@@ -931,10 +945,21 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `    few values (a boolean, a small integer range) never meets a row an earlier test left behind.`,
     `    """`,
     `    with db.transaction() as conn:`,
+    ...(model.audit
+      ? [
+          `        # The audit log is append-only: its triggers go while the tables are emptied, and come back.`,
+          `        conn.exec_driver_sql("DROP TRIGGER IF EXISTS codegen_audit_log_no_update")`,
+          `        conn.exec_driver_sql("DROP TRIGGER IF EXISTS codegen_audit_log_no_delete")`,
+          `        conn.execute(sa.delete(audit_log))`,
+          `        for statement in metadata.info["after_migrate"]:`,
+          `            conn.exec_driver_sql(statement)`,
+        ]
+      : []),
     ...(webhooks ? [`        conn.execute(sa.delete(outbox))`] : []),
     ...model.resources.flatMap((r) => r.joins.map((j) => `        conn.execute(sa.delete(${tableMod(r)}.${safe(j.table)}))`)),
     ...[...model.resources].reverse().map((r) => `        conn.execute(sa.delete(${tableMod(r)}.${tableVar(r)}))`),
     ...(model.resources.some((r) => r.number !== undefined) ? [`        conn.execute(sa.delete(number_sequences.number_sequences))`] : []),
+    ...(hasWorkspaces(model) ? [`        conn.execute(sa.delete(active_workspace))`, `        conn.execute(sa.delete(membership))`, `        conn.execute(sa.delete(workspace))`] : []),
     `    seq.clear()`,
     `    parents.clear()`,
     ``,
@@ -960,9 +985,11 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     ...(hooked ? hookHelpersPy(resourceLines.tolerant) : []),
     ...model.resources.flatMap((r) => helpers(r, model)),
     ...filesHelpersPy(model),
+    ...pyWorkspaceHelpers(model),
     ...fileHead,
     ...resourceLines.lines,
     ...filesTestsPy(model, used, pyTest),
+    ...pyWorkspaceResourceTests(model, used),
     ...jobTests(model, used),
   ];
   return `${out.join("\n")}\n`;

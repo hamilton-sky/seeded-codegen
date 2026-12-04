@@ -87,11 +87,16 @@ def migration_connection(engine: Engine) -> Iterator[Connection]:
 
 
 def migrate(engine: Engine) -> None:
-    """Applies every revision in migrations/versions/ on the app's own connection (see migration_connection)."""
+    """Applies every revision in migrations/versions/ on the app's own connection (see migration_connection), then ``metadata.info["after_migrate"]``."""
+    from server.tables import metadata  # here: this file is also read where the app's tables are not
+
     config = alembic_config()
     with migration_connection(engine) as connection:
         config.attributes["connection"] = connection
         command.upgrade(config, "head")
+        # What a schema diff cannot hold (the audit log's append-only triggers): SQL the tables module lists, safe to run on every start.
+        for statement in metadata.info.get("after_migrate", []):
+            connection.exec_driver_sql(statement)
 
 
 class Database:

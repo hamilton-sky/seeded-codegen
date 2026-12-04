@@ -42,9 +42,32 @@ test("--db file.sqlite writes spec.json, the extended spec and the report", () =
   assert.equal(spec.resources[0].name, "Note");
   assert.ok(existsSync(join(dir, "out", "adopt-report.md")));
   assert.match(readFileSync(join(dir, "out", "adopt-report.md"), "utf8"), /## Refused \(1\)/);
-  const ext = JSON.parse(readFileSync(join(dir, "out", "spec.extended.json"), "utf8"));
-  assert.deepEqual(ext.resources[0].id, { type: "integer" });
+  // The integer key is in spec.json (Resource.id); nothing is held back, so there is no extended spec.
+  assert.deepEqual(spec.resources[0].id, { type: "integer" });
+  assert.ok(!existsSync(join(dir, "out", "spec.extended.json")));
   assert.match(r.stdout, /Adopted 1 resource/);
+});
+
+test("--db <folder> reads a PGlite data folder, the way a generated app keeps its database", () => {
+  const dir = scratch();
+  const data = join(dir, "pgdata");
+  const made = spawnSync(
+    process.execPath,
+    [
+      "-e",
+      `const { PGlite } = require("@electric-sql/pglite"); (async () => { const db = new PGlite(process.argv[1]); await db.exec("CREATE TABLE tbl_notes (note_id serial PRIMARY KEY, \\"Title\\" varchar(80) NOT NULL, created_at timestamptz NOT NULL DEFAULT now())"); await db.close(); })();`,
+      data,
+    ],
+    { encoding: "utf8", cwd: join(__dirname, "..", "..") },
+  );
+  assert.equal(made.status, 0, made.stderr);
+  const out = join(dir, "out", "spec.json");
+  const r = run(["--db", data, "--out", out]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const [note] = JSON.parse(readFileSync(out, "utf8")).resources;
+  assert.equal(note.path, "tbl-notes"); // the table is the path's, so there is no Resource.table
+  assert.deepEqual(note.id, { type: "integer", column: "note_id" });
+  assert.deepEqual(note.fields.map((f: { name: string; column?: string }) => [f.name, f.column]), [["title", "Title"]]);
 });
 
 test("--strict makes a refused table a refusal: exit 2, '- ' lines, the report still written", () => {

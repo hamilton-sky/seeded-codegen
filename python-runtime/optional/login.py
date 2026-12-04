@@ -11,7 +11,7 @@ What the person running the app sets (create_login refuses to start without what
 ``GOOGLE_CLIENT_ID``, ``GOOGLE_CLIENT_SECRET``
                          with the google provider: an OAuth client of type Web application, whose redirect URI is
                          <AUTH_BASE_URL>/api/auth/callback/google
-``AUTH_TEST_SIGNIN=1``   tests only: adds POST /api/auth/test/sign-in {id, role?}. Refused when NODE_ENV=production.
+``AUTH_TEST_SIGNIN=1``   tests only: adds POST /api/auth/test/sign-in {id, role?, workspace?}. Refused when NODE_ENV=production.
 ``AUTH_GOOGLE_ISSUER``   tests only: a fake OpenID provider standing in for Google. Refused when NODE_ENV=production.
 
 A session is a random token in the auth_session table, sent as a signed cookie (HttpOnly, SameSite=Lax, Secure when
@@ -32,7 +32,7 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Any, Never, cast
+from typing import Any, NamedTuple, Never, Protocol, cast
 from urllib.parse import urlencode, urlsplit
 
 import sqlalchemy as sa
@@ -75,6 +75,37 @@ class LoginOptions:
     roles: tuple[str, ...]
     providers: tuple[str, ...]
     default_role: str | None = None
+
+
+#: The workspace test sign-in puts people in when it is not told one: every test user shares it, as they would a team.
+TEST_WORKSPACE = "test-workspace"
+
+
+class OpenWorkspace(NamedTuple):
+    """The workspace a session has open, and the person's role in it (None: they have none there)."""
+
+    workspace_id: str
+    role: str | None
+
+
+class LoginWorkspaces(Protocol):
+    """What an app with workspaces plugs into sign-in (server/workspaces.py's Workspaces; named here so this file stands alone)."""
+
+    def session_created(self, conn: Connection, user_id: str, session_id: str) -> None:
+        """A session was created: open the person's first workspace, making them one of their own when they have none."""
+        ...
+
+    def resolve(self, conn: Connection, user_id: str, session_id: str) -> OpenWorkspace | None:
+        """The workspace the session has open and the person's role in it; None when they are in none."""
+        ...
+
+    def test_join(self, conn: Connection, user_id: str, workspace_id: str, role: str | None) -> None:
+        """Test sign-in only: puts ``user_id`` in workspace ``workspace_id`` (made if new) with ``role``."""
+        ...
+
+    def activate(self, conn: Connection, session_id: str, workspace_id: str) -> None:
+        """Opens ``workspace_id`` for the session."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -266,7 +297,7 @@ class _Provider:
         return dict(claims)
 
 
-def create_login(db: Database, options: LoginOptions, env: Mapping[str, str]) -> Login:
+def create_login(db: Database, options: LoginOptions, env: Mapping[str, str], workspaces: LoginWorkspaces | None = None) -> Login:
     """Sign-in on the app's database, the session as identify(). Raises StartupError with every problem when it cannot start."""
     problems = login_problems(options, env)
     if problems:
@@ -329,14 +360,15 @@ def create_login(db: Database, options: LoginOptions, env: Mapping[str, str]) ->
         response.set_cookie(SESSION_COOKIE, sign(token), max_age=SESSION_DAYS * 86400, path="/", httponly=True, samesite="lax", secure=secure)
 
     def start_session(conn: Connection, user_id: str, request: Request) -> str:
-        """A new session for the user: its token."""
+        """A new session for the user: its token. With workspaces, it opens the person's first workspace."""
         token = secrets.token_urlsafe(32)
+        session_id = str(uuid.uuid4())
         stamp = now()
         agent = request.headers.get("user-agent")
         conn.execute(sa.delete(tables.session).where(tables.session.c.expires_at < stamp))
         conn.execute(
             sa.insert(tables.session).values(
-                id=str(uuid.uuid4()),
+                id=session_id,
                 token=token,
                 user_id=user_id,
                 expires_at=stamp + timedelta(days=SESSION_DAYS),
@@ -344,6 +376,8 @@ def create_login(db: Database, options: LoginOptions, env: Mapping[str, str]) ->
                 user_agent=agent[:512] if agent else None,
             )
         )
+        if workspaces is not None:
+            workspaces.session_created(conn, user_id, session_id)
         return token
 
     def found_session(conn: Connection, token: str) -> sa.Row[*tuple[Any, ...]] | None:
@@ -366,7 +400,12 @@ def create_login(db: Database, options: LoginOptions, env: Mapping[str, str]) ->
         if row is None:
             return None
         role = row._mapping["role"]
-        return User(row._mapping["id"], role if role in options.roles else None)
+        if workspaces is None:
+            return User(row._mapping["id"], role if role in options.roles else None)
+        # With workspaces the role is the one they have in the workspace this session has open (none when they are in none).
+        with db.transaction() as conn:
+            open_one = workspaces.resolve(conn, row._mapping["id"], row._mapping["session_id"])
+        return User(row._mapping["id"], open_one.role if open_one else None, open_one.workspace_id if open_one else None, row._mapping["session_id"])
 
     def new_user(conn: Connection, *, name: str, email: str, verified: bool, image: str | None) -> str:
         user_id = str(uuid.uuid4())
@@ -502,6 +541,11 @@ def create_login(db: Database, options: LoginOptions, env: Mapping[str, str]) ->
                 _fail(400, "VALIDATION_ERROR", f"[body.role] Invalid input: expected string, received {_json_type(role)}")
             if not 1 <= len(user_id) <= TEST_ID_LENGTH or not set(user_id) <= TEST_ID_CHARS:
                 _fail(400, "BAD_REQUEST", "id must be 1 to 64 letters, digits, dots, dashes or underscores")
+            workspace = body.get("workspace")
+            if workspace is not None and not isinstance(workspace, str):
+                _fail(400, "VALIDATION_ERROR", f"[body.workspace] Invalid input: expected string, received {_json_type(workspace)}")
+            if workspace and not (1 <= len(workspace) <= TEST_ID_LENGTH and set(workspace) <= TEST_ID_CHARS):
+                _fail(400, "BAD_REQUEST", "workspace must be 1 to 64 letters, digits, dots, dashes or underscores")
             if role not in (None, "") and role not in options.roles:
                 _fail(400, "BAD_REQUEST", f"role must be one of: {', '.join(options.roles) or '(no roles)'}")
             stored_role = role or None
@@ -514,8 +558,18 @@ def create_login(db: Database, options: LoginOptions, env: Mapping[str, str]) ->
                     conn.execute(sa.insert(tables.user).values(id=user_id, name=user_id, email=email, email_verified=True, role=stored_role))
                 else:
                     conn.execute(sa.update(tables.user).where(u.id == user_id).values(role=stored_role, updated_at=now()))
+                # With workspaces the role is the one the person has in the workspace they are put in.
+                open_id = workspace or TEST_WORKSPACE
+                if workspaces is not None:
+                    workspaces.test_join(conn, user_id, open_id, stored_role)
                 token = start_session(conn, user_id, request)
-            response = JSONResponse({"user": {"id": user_id, "role": stored_role}})
+                if workspaces is not None:
+                    created = conn.execute(sa.select(tables.session.c.id).where(tables.session.c.token == token)).scalar_one()
+                    workspaces.activate(conn, created, open_id)
+            answer: dict[str, object] = {"id": user_id, "role": stored_role}
+            if workspaces is not None:
+                answer["workspaceId"] = open_id
+            response = JSONResponse({"user": answer})
             set_session(response, token)
             return response
         except _Fail as e:

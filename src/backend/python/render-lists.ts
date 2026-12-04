@@ -84,24 +84,31 @@ export function listQuery(r: ModelResource, params = "request.query_params"): Li
 /** Whether the resource has anything a response adds to its rows: aggregates, link ids. */
 export const decorates = (r: ModelResource): boolean => r.aggs.length > 0 || r.joins.length > 0;
 
-/** The `set_<link>(conn, row_id, ids)` helper of each link, as lines inside `router()` (4 spaces in). */
-export function linkHelpers(r: ModelResource, model: ApiModel): string[] {
+/**
+ * The `set_<link>(conn, row_id, ids)` helper of each link, as lines inside `router()` (4 spaces in). With workspaces the
+ * ids must be rows of the caller's workspace (a link never joins two workspaces); with the audit log it answers the ids
+ * it replaced, sorted.
+ */
+export function linkHelpers(r: ModelResource, model: ApiModel, workspaces = false, audited = false): string[] {
   const out: string[] = [];
   for (const j of r.joins) {
     const target = model.resources.find((x) => x.name === j.target)!;
     const t = tableRef(target);
     const jt = joinRef(r, j.table);
+    const known = workspaces ? `scoped(${t}, ws, ${t}.c["id"].in_(ids))` : `${t}.c["id"].in_(ids)`;
     out.push(
       ``,
-      `    def ${setLinkFn(j.field)}(conn: sa.Connection, row_id: str, ids: list[str]) -> None:`,
-      `        """Replaces the ${j.label} of one ${r.name} with \`ids\`: an id that is not a ${target.name} is a 400 naming ${j.field}, and nothing changes."""`,
+      `    def ${setLinkFn(j.field)}(conn: sa.Connection, ${workspaces ? "ws: str, " : ""}row_id: str, ids: list[str])${audited ? " -> list[str]" : " -> None"}:`,
+      `        """Replaces the ${j.label} of one ${r.name} with \`ids\`: an id that is not a ${target.name}${workspaces ? " of the workspace" : ""} is a 400 naming ${j.field}, and nothing changes.${audited ? " Answers the ids it replaced." : ""}"""`,
       `        if ids:`,
-      `            known = set(conn.execute(sa.select(${t}.c["id"]).where(${t}.c["id"].in_(ids))).scalars())`,
+      `            known = set(conn.execute(sa.select(${t}.c["id"]).where(${known})).scalars())`,
       `            if any(i not in known for i in ids):`,
       `                raise HttpError(400, ${pyStr(msg.noParent(target))}, ${pyStr(j.field)})`,
+      ...(audited ? [`        was = sorted(conn.execute(sa.select(${jt}.c[${pyStr(j.otherColumn)}]).where(${jt}.c[${pyStr(j.ownColumn)}] == row_id)).scalars())`] : []),
       `        conn.execute(sa.delete(${jt}).where(${jt}.c[${pyStr(j.ownColumn)}] == row_id))`,
       `        if ids:`,
       `            conn.execute(sa.insert(${jt}), [{${pyStr(j.ownColumn)}: row_id, ${pyStr(j.otherColumn)}: i} for i in ids])`,
+      ...(audited ? [`        return was`] : []),
     );
   }
   return out;

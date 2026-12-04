@@ -111,7 +111,7 @@ export function buildApiModel(spec: ApiSpec): ApiModel {
       ...r,
       allFields: [
         ...r.fields.filter((f) => !serverOf(f)).map((f) => ({ ...f, required: !f.optional && f.default === undefined })),
-        ...r.refs.map((ref) => ({ name: ref.field, type: "string" as const, required: true, isRef: ref })),
+        ...r.refs.map((ref) => ({ name: ref.field, type: "string" as const, required: true, isRef: ref, ...(ref.column !== undefined ? { column: ref.column } : {}) })),
       ],
       serverFields: [
         ...r.fields.filter((f) => serverOf(f)).map((f) => ({ ...f, required: false, server: serverOf(f) })),

@@ -230,13 +230,14 @@ def at_line(line: int, error: Exception, describe: tuple[str, str | None] | None
     return HttpError(400, f"{where}: {message}", named)
 
 
-def resolve_ref(conn: sa.Connection, table: sa.Table, title: str | None, what: str, cell: str, field: str) -> str:
-    """The id of the parent row a ref cell names: the cell is an id, or the parent's title (``title``, the column of its single title field; exactly one row has it); else a 400 naming the field."""
+def resolve_ref(conn: sa.Connection, table: sa.Table, title: str | None, what: str, cell: str, field: str, workspace: str | None = None) -> str:
+    """The id of the parent row a ref cell names: the cell is an id, or the parent's title (``title``, the column of its single title field; exactly one row has it); else a 400 naming the field. With ``workspace``, only that workspace's rows are looked at."""
     ident = table.c["id"]
-    if conn.execute(sa.select(ident).where(ident == cell).limit(1)).first() is not None:
+    here = [] if workspace is None else [table.c["workspace_id"] == workspace]
+    if conn.execute(sa.select(ident).where(ident == cell, *here).limit(1)).first() is not None:
         return cell
     if title is not None:
-        found = conn.execute(sa.select(ident).where(table.c[title] == cell).limit(2)).all()
+        found = conn.execute(sa.select(ident).where(table.c[title] == cell, *here).limit(2)).all()
         if len(found) == 1:
             return str(found[0][0])
         if len(found) > 1:

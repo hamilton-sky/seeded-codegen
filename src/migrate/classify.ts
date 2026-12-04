@@ -109,6 +109,7 @@ function diffTable(out: Classified, o: TableView, n: TableView, movedResources: 
     const why = o.resource !== n.resource ? `resource ${o.resource} -> ${n.resource}` : "path changed";
     push(out, { kind: "rename_table", class: "rename", resource: n.resource, table: n.table, fromTable: o.table, detail: `table ${o.table} is renamed ${n.table}`, line: `~ rename table ${o.table} -> ${n.table} (${why}; keeps all rows)` });
   }
+  diffId(out, o, n);
   const consumed = new Set<string>();
   const claimed = new Map<string, string>();
   const matched: [ColView | undefined, ColView][] = [];
@@ -162,6 +163,31 @@ function diffTable(out: Classified, o: TableView, n: TableView, movedResources: 
   diffCompares(out, o, n);
 }
 
+/** The primary key: another column name is a rename, another type is refused (every row's key and every reference to it would have to be converted). */
+function diffId(out: Classified, o: TableView, n: TableView): void {
+  const was = o.id ?? { type: "text", column: "id" };
+  const now = n.id ?? { type: "text", column: "id" };
+  const name = `${n.resource}.id`;
+  if (was.type !== now.type) {
+    push(out, {
+      kind: "change_type",
+      class: "destructive",
+      resource: n.resource,
+      table: n.table,
+      field: "id",
+      column: now.column,
+      detail: `${name} changes type from ${was.type} to ${now.type}`,
+      line: `! change type of ${name}: ${was.type} -> ${now.type}`,
+      refusal: `${name} would change from ${was.type} to ${now.type}: every row's key, and every column that refers to it, would have to be converted. Add a new resource with the new key and move the rows; to apply it anyway use --allow-destructive.`,
+    });
+    return;
+  }
+  if (was.column !== now.column) {
+    out.renameColumns.push({ table: n.table, from: was.column, to: now.column, resource: n.resource, field: "id" });
+    push(out, { kind: "rename_column", class: "rename", resource: n.resource, table: n.table, field: "id", column: now.column, fromColumn: was.column, detail: `the id column of ${n.resource} is renamed ${was.column} -> ${now.column}`, line: `~ rename column ${was.column} -> ${now.column} of ${name} (keeps all values)` });
+  }
+}
+
 function addColumn(out: Classified, o: TableView, n: TableView, c: ColView): void {
   const name = `${n.resource}.${c.field}`;
   const generated = c.formula !== undefined;
@@ -201,10 +227,13 @@ function diffColumn(out: Classified, n: TableView, o: ColView, c: ColView, moved
   const op = (kind: OpKind, cls: OpClass, detail: string, line: string, refusal?: string, extra: Partial<MigrationOp> = {}): void =>
     push(out, { ...base, kind, class: cls, detail, line, ...(refusal ? { refusal } : {}), ...extra });
 
-  if (o.field !== c.field) {
+  if (o.column !== c.column) {
+    // The field was renamed, or only its `column` key changed (an existing database's name): either way the column is renamed and its values kept.
     out.renameColumns.push({ table: n.table, from: o.column, to: c.column, resource: n.resource, field: c.field });
-    op("rename_column", "rename", `${n.resource}.${o.field} is renamed ${c.field}`, `~ rename column ${n.resource}.${o.field} -> ${n.resource}.${c.field} (keeps all values)`, undefined, { fromColumn: o.column });
-  }
+    const what = o.field !== c.field ? `${n.resource}.${o.field} is renamed ${c.field}` : `the column of ${name} is renamed ${o.column} -> ${c.column}`;
+    const line = o.field !== c.field ? `~ rename column ${n.resource}.${o.field} -> ${n.resource}.${c.field} (keeps all values)` : `~ rename column ${o.column} -> ${c.column} of ${name} (keeps all values)`;
+    op("rename_column", "rename", what, line, undefined, { fromColumn: o.column });
+  } else if (o.field !== c.field) out.notes.push(`${n.resource}.${o.field} is renamed ${c.field} in the code only: its column "${c.column}" keeps its name, so nothing is migrated.`);
   if (c.backfillFrom && o.field === c.field) out.notes.push(`${name}: "backfillFrom" only runs when the column is added; remove it from the spec.`);
 
   if (o.type !== c.type) {

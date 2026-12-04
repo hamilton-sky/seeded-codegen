@@ -1,9 +1,9 @@
 // Names the generated Python backend derives from the spec. Column and table names are the TypeScript app's
 // (src/backend/names.ts), so both apps' databases look the same; module and attribute names are safe Python.
 import type { ModelResource } from "../../model/api-model";
-import { kebab, snake, tableSqlName } from "../../shared/naming";
+import { columnOf, idColumnOf, idKindOf, kebab, snake, tableNameOf, tableSqlName } from "../../shared/naming";
 
-export { snake, tableSqlName };
+export { columnOf, idColumnOf, idKindOf, snake, tableNameOf, tableSqlName };
 
 /** Python's keywords (keyword.kwlist on 3.13): a name that is one takes a trailing `_`. */
 export const PYTHON_KEYWORDS: ReadonlySet<string> = new Set(
@@ -31,7 +31,7 @@ export const safe = (name: string, taken: ReadonlySet<string> = new Set()): stri
  * Names a resource's module must not take: every name server/tables/__init__.py binds. Importing the submodule
  * `server.tables.<module>` sets that attribute on the package, so a module named `metadata` would replace the MetaData.
  */
-export const PACKAGE_TAKEN: ReadonlySet<string> = new Set(["metadata", "new_id", "now", "uuid", "datetime", "UTC", "sa"]);
+export const PACKAGE_TAKEN: ReadonlySet<string> = new Set(["metadata", "new_id", "now", "uuid", "datetime", "UTC", "sa", "IntId"]);
 
 /** A resource's module: its name in snake case, `OrderLine` -> `order_line`, `Class` -> `class_`, `Metadata` -> `metadata_`. */
 export const moduleName = (r: Pick<ModelResource, "name">): string => safe(kebab(r.name).replace(/-/g, "_"), PACKAGE_TAKEN);

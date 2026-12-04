@@ -24,10 +24,15 @@ LOGIN_PREFIX = "/api/auth/"
 
 @dataclass(frozen=True)
 class User:
-    """The signed-in caller: their id, and their role (None when they have none)."""
+    """
+    The signed-in caller: their id, and their role (None when they have none). In an app with workspaces the role is the
+    one they have in the workspace they have open (``workspace_id``), and ``session_id`` is the session that opened it.
+    """
 
     id: str
     role: str | None
+    workspace_id: str | None = None
+    session_id: str | None = None
 
 
 #: How the app learns who is calling: a user, or None for nobody. It may raise HttpError(401, ...).

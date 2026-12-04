@@ -3,10 +3,10 @@ id: adopt
 order: 170
 title: Adopt an existing app
 read_when: the app already exists (a database, an OpenAPI document) and the request is to add to it, or to put it under the generator
-keys: []
+keys: [table, id, column]
 triggers: [existing app, existing database, already have, legacy, import, adopt, openapi, swagger, schema, brownfield, add to our app]
 related: [patches, relations, fields, mistakes]
-tokens: 1100
+tokens: 1300
 ---
 # Adopt an existing app
 
@@ -33,15 +33,18 @@ node dist/adopt/cli.js --db postgres://user@host/shop --out adopted/spec.json
 node dist/adopt/cli.js --openapi petstore.yaml --out adopted/spec.json
 ```
 
-Written next to `--out`: `adopt-report.md` always, `spec.extended.json` when the source has things the spec cannot
-say yet (an integer primary key, `varchar(n)`, a `price > 0` check, timestamps). Exit 2 with `- ` lines when nothing can
+`--db` also takes a PGlite data folder (what a generated app keeps in `PGLITE_DATA_DIR`). Written next to `--out`:
+`adopt-report.md` always, `spec.extended.json` only when the source has things the spec cannot say yet (timestamps and
+uuid columns as `date-time` and `uuid` formats). Exit 2 with `- ` lines when nothing can
 be adopted or the result does not validate; `--strict` makes a refused table an exit 2 too.
 
 ## What it reads
 
 | Source | Becomes |
 |---|---|
-| table, `order_lines` | resource `OrderLine` at `/order-lines` |
+| table, `order_lines` | resource `OrderLine` at `/order-lines`; a table with another name keeps it in `table` |
+| a column that is not the field's name in snake case (`postTitle`) | `column` on the field, or on the ref for a foreign key |
+| an integer, uuid or differently named primary key | `id: { type, column }`; the API still names it `id`, a string |
 | `NOT NULL` without a default | a required field; a default becomes `default`; a nullable column is `optional` |
 | `CHECK (x >= 0)`, `IN (...)`, a Postgres enum | `min`, `values` |
 | foreign key | a ref: `ON DELETE CASCADE` is `cascade`, anything else `restrict` |
@@ -59,12 +62,15 @@ Read it top to bottom; every column, constraint and route is in it.
    generator does not know about them.
 3. **Guesses to confirm**: transitions read from a verb, money-like numbers, nullable foreign keys, optional fields that
    the database fills. Fix `spec.json` by hand.
-4. **Held back**: keys the spec language does not have yet. Build from `spec.json` for new features only until they do.
+4. **Held back**: keys the spec language does not have yet (the `date-time` and `uuid` formats). Build from `spec.json`; the rest is in `spec.extended.json`.
 
 ## Pitfalls
 
-- An integer or uuid primary key is adopted as a resource, but the generated id is text until `Resource.id` exists:
-  adopt for new features only and keep the existing handler files out of the generator's way (`mistakes`).
+- An adopted app keeps its tables and columns: `table`, `column` and `id` name what the database already has, so a
+  build reads and writes the original rows. Keep the existing handler files out of the generator's way (`mistakes`).
+  Build against the existing database with `migrate baseline`: the baseline migration is recorded as applied, not run.
+- An integer id is `"42"` in the generated API, not `42`: a client that reads a number must change. A table or
+  column name must be letters, digits and `_` (at most 63); anything else is left out and listed.
 - A transition is guessed from the verb's name and starts from every other state. Say which states it starts from.
 - Adoption never changes the database or an existing file. Building from the adopted spec adds a `created_at` column to
   a table that has none; the report says so for each table.

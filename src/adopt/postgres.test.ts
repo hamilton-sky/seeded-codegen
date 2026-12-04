@@ -33,12 +33,12 @@ test("a hand-written shop schema adopts to the expected spec", async () => {
   assert.deepEqual(
     r.spec.resources,
     [
-      res({"name": "Category", "path": "categories", "fields": [{"name": "name", "type": "string"}, {"name": "parentId", "type": "integer", "optional": true}], "refs": []}),
-      res({"name": "Customer", "path": "customers", "fields": [{"name": "email", "type": "string", "unique": true, "maxLength": 255}, {"name": "fullName", "type": "string", "unique": true}, {"name": "loyaltyPoints", "type": "integer", "min": 0, "default": 0}], "refs": []}),
-      res({"name": "LineTotal", "path": "line-totals", "computed": [{"name": "total", "type": "number", "formula": "qty * unit"}], "fields": [{"name": "qty", "type": "integer"}, {"name": "unit", "type": "number"}], "refs": []}),
-      res({"name": "Order", "path": "orders", "fields": [{"name": "status", "type": "string", "values": ["pending", "paid", "shipped", "cancelled"], "default": "pending"}, {"name": "priority", "type": "string", "values": ["low", "normal", "high"], "default": "normal"}, {"name": "placedAt", "type": "string", "optional": true}, {"name": "note", "type": "string", "optional": true, "maxLength": 500}], "refs": [{"resource": "Customer", "field": "customerId", "onDelete": "cascade"}, {"resource": "Customer", "field": "approverId", "onDelete": "restrict"}]}),
-      res({"name": "Product", "path": "products", "fields": [{"name": "title", "type": "string", "maxLength": 120}, {"name": "price", "type": "number", "exclusiveMin": 0}, {"name": "rating", "type": "number", "min": 0, "max": 5, "optional": true}, {"name": "active", "type": "boolean", "default": true}, {"name": "launched", "type": "string", "optional": true, "format": "date"}, {"name": "weightGrams", "type": "integer", "min": 1, "max": 50000, "optional": true}], "refs": []}),
-      res({"name": "Shipment", "path": "shipments", "fields": [{"name": "carrier", "type": "string"}, {"name": "trackingCode", "type": "string", "optional": true}, {"name": "costAmount", "type": "number", "default": 0}, {"name": "shippedAt", "type": "string", "optional": true}], "refs": [{"resource": "Order", "field": "orderId", "onDelete": "restrict"}]}),
+      res({"name": "Category", "path": "categories", "id": {"type": "integer"}, "fields": [{"name": "name", "type": "string"}, {"name": "parentId", "type": "integer", "optional": true}], "refs": []}),
+      res({"name": "Customer", "path": "customers", "id": {"type": "integer"}, "fields": [{"name": "email", "type": "string", "unique": true, "maxLength": 255}, {"name": "fullName", "type": "string", "unique": true}, {"name": "loyaltyPoints", "type": "integer", "min": 0, "default": 0}], "refs": []}),
+      res({"name": "LineTotal", "path": "line-totals", "id": {"type": "integer"}, "computed": [{"name": "total", "type": "number", "formula": "qty * unit"}], "fields": [{"name": "qty", "type": "integer"}, {"name": "unit", "type": "number"}], "refs": []}),
+      res({"name": "Order", "path": "orders", "id": {"type": "uuid"}, "fields": [{"name": "status", "type": "string", "values": ["pending", "paid", "shipped", "cancelled"], "default": "pending"}, {"name": "priority", "type": "string", "values": ["low", "normal", "high"], "default": "normal"}, {"name": "placedAt", "type": "string", "optional": true}, {"name": "note", "type": "string", "optional": true, "maxLength": 500}], "refs": [{"resource": "Customer", "field": "customerId", "onDelete": "cascade"}, {"resource": "Customer", "field": "approverId", "onDelete": "restrict"}]}),
+      res({"name": "Product", "path": "products", "id": {"type": "text", "column": "sku"}, "fields": [{"name": "title", "type": "string", "maxLength": 120}, {"name": "price", "type": "number", "exclusiveMin": 0}, {"name": "rating", "type": "number", "min": 0, "max": 5, "optional": true}, {"name": "active", "type": "boolean", "default": true}, {"name": "launched", "type": "string", "optional": true, "format": "date"}, {"name": "weightGrams", "type": "integer", "min": 1, "max": 50000, "optional": true}], "refs": []}),
+      res({"name": "Shipment", "path": "shipments", "id": {"type": "integer"}, "fields": [{"name": "carrier", "type": "string"}, {"name": "trackingCode", "type": "string", "optional": true}, {"name": "costAmount", "type": "number", "default": 0}, {"name": "shippedAt", "type": "string", "optional": true}], "refs": [{"resource": "Order", "field": "orderId", "onDelete": "restrict"}]}),
     ],
   );
 });
@@ -61,9 +61,10 @@ test("the shop report refuses what it cannot make and says why", async () => {
   assert.match(where(r, "guess", "shipments.cost_amount")[0]!.message, /money/);
   assert.match(where(r, "guess", "orders.placed_at").map((e) => e.message).join(" "), /now\(\)/);
   assert.equal(where(r, "info", "orders")[0]!.message.includes("orders_customer_idx"), true);
-  // Held back until the generator reads them: listed, never dropped silently.
+  // Held back until the generator reads them: listed, never dropped silently. The keys of Resource.id are in spec.json now.
   const held = r.report.filter((e) => e.level === "pending").map((e) => `${e.where} ${e.message.split(":")[0]}`);
-  for (const w of ["Order Resource.id", "Product Resource.id", "Order.placedAt Field.format"]) assert.ok(held.includes(w), `${w} in ${held.join("; ")}`);
+  assert.deepEqual(held, ["Order.placedAt Field.format", "Shipment.shippedAt Field.format"]);
+  assert.match(where(r, "mapped", "products.sku")[0]!.message, /Resource\.id \{"type":"text","column":"sku"\}/);
   assert.match(r.reportMd, /## Refused \(3\)/);
   assert.match(r.reportMd, /## Held back until the generator supports them/);
 });
@@ -71,7 +72,8 @@ test("the shop report refuses what it cannot make and says why", async () => {
 test("spec.json is today's schema; the extended spec keeps the held-back keys", async () => {
   const r = await adoptDdl(readFileSync(join(FIXTURES, "shop.pg.sql"), "utf8"));
   const json = JSON.stringify(r.spec);
-  for (const key of ['"column"', '"table"', "date-time"]) assert.ok(!json.includes(key), key);
+  assert.ok(!json.includes("date-time"), "the date-time format is the one key still held back");
+  assert.ok(json.includes('"column":"sku"'), "the key column's name is in spec.json (Resource.id)");
   const ext = r.extended as { resources: Record<string, any>[] };
   const by = (n: string) => ext.resources.find((x) => x.name === n)!;
   assert.deepEqual(by("Order").id, { type: "uuid" });
@@ -134,15 +136,16 @@ test("CHECK constraints: bounds, exclusive bounds, value lists, and the ones tha
   assert.match(unread, /CHECK even/);
 });
 
-test("a table whose name does not follow the generator's naming keeps its own name in the extended spec", async () => {
+test("a table whose name does not follow the generator's naming keeps its own name (Resource.table, Field.column)", async () => {
   const r = await adoptDdl(`CREATE TABLE "BlogPosts" (id text PRIMARY KEY, "postTitle" text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());`);
   const res = r.spec.resources[0]!;
   assert.equal(res.name, "BlogPost");
   assert.equal(res.path, "blog-posts");
   assert.deepEqual(res.fields.map((f) => f.name), ["postTitle"]);
-  const ext = (r.extended as { resources: Record<string, any>[] }).resources[0]!;
-  assert.equal(ext.table, "BlogPosts");
-  assert.equal(ext.fields[0].column, "postTitle");
+  assert.equal(res.table, "BlogPosts");
+  assert.equal(res.fields[0]!.column, "postTitle");
+  assert.deepEqual(r.errors, [], "the names are valid spec keys");
+  assert.equal(r.report.filter((e) => e.level === "pending").length, 0);
 });
 
 test("domains and enum types are read; tool tables are left out; other schemas are separate", async () => {
