@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --background: #f5f7f6;
+  --foreground: #151b19;
+  --card: #ffffff;
+  --card-foreground: #151b19;
+  --muted: #edf1ef;
+  --muted-foreground: #5b6663;
+  --primary: #1d6b59;
+  --primary-foreground: #ffffff;
+  --secondary: #e4ebe8;
+  --secondary-foreground: #151b19;
+  --accent: #dcefe8;
+  --accent-foreground: #164d40;
+  --destructive: #c53d2f;
+  --destructive-foreground: #ffffff;
+  --border: #d5ddd9;
+  --input: #cdd6d2;
+  --ring: #1d6b59;
+  --success: #17703f;
+  --success-surface: #dff3e7;
+  --warning: #8a5a00;
+  --warning-surface: #fbeed3;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #111715;
+  --foreground: #e4ebe8;
+  --card: #18201d;
+  --card-foreground: #e4ebe8;
+  --muted: #1f2925;
+  --muted-foreground: #9aa8a3;
+  --primary: #3fb395;
+  --primary-foreground: #0b1310;
+  --secondary: #222d29;
+  --secondary-foreground: #e4ebe8;
+  --accent: #1d3a32;
+  --accent-foreground: #bfe8da;
+  --destructive: #ef6b5e;
+  --destructive-foreground: #1a0b09;
+  --border: #2b3732;
+  --input: #34413c;
+  --ring: #3fb395;
+  --success: #6fd29a;
+  --success-surface: #173325;
+  --warning: #f0c15a;
+  --warning-surface: #3a2c10;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.anim-rise {
+  animation: rise 180ms ease-out;
+}

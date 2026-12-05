@@ -1,0 +1,43 @@
+{
+  "arm": "seeded",
+  "target": "lab",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "status": "ok",
+  "reason": "review: the spec was revised after 1 warning(s)",
+  "seconds": 164.2,
+  "calls": 5,
+  "costUsd": 3.015059,
+  "costEstimated": false,
+  "tokens": {
+    "input": 10,
+    "output": 13716,
+    "cacheRead": 149990,
+    "cacheCreation": 100246
+  },
+  "turns": 10,
+  "startedAt": "2026-12-04T14:22:38.384Z",
+  "subtype": "success",
+  "isError": false,
+  "retries": 2,
+  "app": "/home/claude/refspec/seeded/lab/opus/app",
+  "spec": "/home/claude/refspec/seeded/lab/opus/spec.2.json",
+  "custom": [
+    {
+      "path": "server/handling_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/sample_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_handling_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_sample_custom.py",
+      "written": true
+    }
+  ]
+}

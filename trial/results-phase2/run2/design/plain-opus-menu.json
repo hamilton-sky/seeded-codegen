@@ -1,0 +1,62 @@
+{
+  "cell": "plain-opus-menu",
+  "automated": {
+    "score": 75,
+    "parts": {
+      "overflow": 55,
+      "axe": 70,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 50
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 9,
+      "axe": 6,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": [
+        "nav-landmark"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 3,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 4,
+      "theme": 3
+    },
+    "score": 78.6,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: Names link from the list and the delete dialog names the record and explains what happens. But the list starts with a checkbox, a raw UUID shows on the detail page, prices appear as a bare \"1\", the default serif type and browser-native selects don't look like shadcn, the generic \"menu\" brand adds to that, and on the phone the table is cut off and \"Name 1\" wraps. B: A clean shadcn-style paper theme that works in light and dark, a clear title with a short subtitle, compact rows, people-friendly errors like \"Name is required\", a solid red delete, and a phone layout that fits with a working menu. Its flaws are small: a UUID on the detail page, unformatted prices, a column header that wraps when names are long, and a delete dialog that only says \"This can not be undone\"."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: a cohesive paper theme with a clear serif title, a solid primary button, a confirm dialog that names the record and a clean phone layout. Its weak spots are the raw UUID shown on the detail page, a blank text box for the Unit filter and costs shown without euro formatting. B: the delete dialog explains the dish-line rule well and the error messages read naturally. But a checkbox column comes first in the table, the brand reads as a lowercase \"menu\", it uses browser-default serif and native selects, and on the phone the table is cut off so the cost column is lost."
+    }
+  ],
+  "score": 77.2
+}

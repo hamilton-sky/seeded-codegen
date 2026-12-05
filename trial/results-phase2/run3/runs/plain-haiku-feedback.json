@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-feedback",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "feedback",
+  "status": "ok",
+  "reason": "trial/screenshots.py exit 1: not captured: every page (28)",
+  "infra": false,
+  "seconds": 489.8,
+  "judgeSeconds": 42,
+  "calls": 1,
+  "costUsd": 0.23728279000000005,
+  "costEstimated": false,
+  "tokens": {
+    "input": 24,
+    "output": 132463,
+    "cacheRead": 1061225,
+    "cacheCreation": 151199
+  },
+  "turns": 49,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T23:41:44.216Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 12,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "feedback_triage",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+  },
+  "outOfCoverage": null
+}

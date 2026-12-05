@@ -1,0 +1,297 @@
+{
+  "resources": [
+    {
+      "name": "Ingredient",
+      "path": "ingredients",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "unique": true,
+          "label": "Name"
+        },
+        {
+          "name": "unit",
+          "type": "string",
+          "values": [
+            "kg",
+            "l",
+            "each"
+          ],
+          "label": "Unit"
+        },
+        {
+          "name": "costPerUnit",
+          "type": "number",
+          "exclusiveMin": 0,
+          "max": 1000,
+          "label": "Cost per unit (EUR)"
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "unit"
+      ],
+      "sort": {
+        "field": "name",
+        "caseInsensitive": true
+      },
+      "sortable": [
+        "name",
+        "costPerUnit"
+      ],
+      "search": {
+        "fields": [
+          "name"
+        ]
+      },
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate",
+        "afterUpdate"
+      ],
+      "counters": []
+    },
+    {
+      "name": "Dish",
+      "path": "dishes",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "unique": true,
+          "label": "Name"
+        },
+        {
+          "name": "section",
+          "type": "string",
+          "values": [
+            "starter",
+            "main",
+            "dessert",
+            "drink"
+          ],
+          "label": "Section"
+        },
+        {
+          "name": "price",
+          "type": "number",
+          "exclusiveMin": 0,
+          "max": 500,
+          "label": "Menu price (EUR)"
+        },
+        {
+          "name": "cost",
+          "type": "number",
+          "readOnly": true,
+          "default": 0,
+          "label": "Cost (EUR)"
+        },
+        {
+          "name": "margin",
+          "type": "number",
+          "readOnly": true,
+          "default": 100,
+          "label": "Margin (%)"
+        },
+        {
+          "name": "lowMargin",
+          "type": "boolean",
+          "readOnly": true,
+          "default": false,
+          "label": "Margin below 65%"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "draft",
+            "on-menu",
+            "retired"
+          ],
+          "default": "draft",
+          "label": "Status",
+          "tones": {
+            "draft": "info",
+            "on-menu": "success",
+            "retired": "neutral"
+          }
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "section",
+        "status",
+        "lowMargin",
+        {
+          "field": "price",
+          "match": "range"
+        },
+        {
+          "field": "margin",
+          "match": "range"
+        }
+      ],
+      "sort": {
+        "field": "name",
+        "caseInsensitive": true
+      },
+      "sortable": [
+        "name",
+        "price",
+        "margin",
+        "cost"
+      ],
+      "search": {
+        "fields": [
+          "name"
+        ]
+      },
+      "aggregates": [
+        {
+          "name": "lineCount",
+          "op": "count",
+          "children": "DishLine"
+        }
+      ],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          {
+            "name": "publish",
+            "from": [
+              "draft"
+            ],
+            "to": "on-menu",
+            "label": "Put on menu",
+            "guards": [
+              {
+                "children": "DishLine",
+                "min": 1,
+                "message": "Add at least one ingredient line before putting the dish on the menu"
+              }
+            ],
+            "effect": true
+          },
+          {
+            "name": "retire",
+            "from": [
+              "on-menu"
+            ],
+            "to": "retired",
+            "label": "Take off menu"
+          },
+          {
+            "name": "rework",
+            "from": [
+              "on-menu",
+              "retired"
+            ],
+            "to": "draft",
+            "label": "Back to draft"
+          }
+        ]
+      },
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate",
+        "beforeDelete"
+      ],
+      "hookSets": [
+        "cost",
+        "margin",
+        "lowMargin"
+      ],
+      "counters": []
+    },
+    {
+      "name": "DishLine",
+      "path": "dish-lines",
+      "fields": [
+        {
+          "name": "quantity",
+          "type": "number",
+          "exclusiveMin": 0,
+          "max": 100,
+          "label": "Quantity (in the ingredient's unit)"
+        },
+        {
+          "name": "lineCost",
+          "type": "number",
+          "readOnly": true,
+          "default": 0,
+          "label": "Line cost (EUR)"
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Ingredient",
+          "field": "ingredientId",
+          "onDelete": "restrict"
+        },
+        {
+          "resource": "Dish",
+          "field": "dishId",
+          "onDelete": "cascade",
+          "nestedList": true,
+          "whileParent": {
+            "states": [
+              "draft",
+              "retired"
+            ]
+          }
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "ingredientId"
+      ],
+      "unique": [
+        {
+          "fields": [
+            "dishId",
+            "ingredientId"
+          ],
+          "name": "recipe_line_once",
+          "message": "This ingredient is already in the recipe"
+        }
+      ],
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate",
+        "afterCreate",
+        "afterUpdate",
+        "beforeDelete"
+      ],
+      "hookSets": [
+        "lineCost"
+      ],
+      "counters": []
+    }
+  ],
+  "ui": {
+    "kit": "shadcn",
+    "theme": "paper",
+    "motion": "subtle"
+  }
+}

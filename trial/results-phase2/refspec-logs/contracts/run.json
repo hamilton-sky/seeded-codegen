@@ -1,0 +1,26 @@
+{
+  "arm": "seeded",
+  "target": "contracts",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "status": "gate_failed",
+  "reason": "the generator failed (exit 3):\nok 183 - initialValues and formBody round-trip a row of the new kinds\n  ---\n  duration_ms: 0.401603\n  type: 'test'\n  ...\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 184 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.45376\n  type: 'test'\n  ...\n1..184\n# tests 184\n# suites 0\n# pass 181\n# fail 2\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 13790.113789",
+  "seconds": 71.7,
+  "calls": 2,
+  "costUsd": 0.6211286,
+  "costEstimated": false,
+  "tokens": {
+    "input": 4,
+    "output": 4121,
+    "cacheRead": 49035,
+    "cacheCreation": 31084
+  },
+  "turns": 4,
+  "startedAt": "2026-12-04T14:16:55.668Z",
+  "subtype": "success",
+  "isError": false,
+  "retries": 1,
+  "app": "/home/claude/refspec/seeded/contracts/opus/app",
+  "spec": "/home/claude/refspec/seeded/contracts/opus/spec.1.json",
+  "custom": []
+}

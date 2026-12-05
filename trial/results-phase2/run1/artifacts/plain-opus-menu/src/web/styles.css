@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --background: #f6f1e7;
+  --foreground: #2a251e;
+  --card: #fffcf5;
+  --muted: #efe8da;
+  --muted-foreground: #6f665a;
+  --border: #e0d6c3;
+  --input: #d8cdb8;
+  --primary: #7a3b22;
+  --primary-foreground: #fffaf2;
+  --accent: #ece3d1;
+  --danger: #a3261b;
+  --danger-surface: #fbe7e3;
+  --success: #2f6b3a;
+  --success-surface: #e4f1e3;
+  --warning: #8a5a00;
+  --warning-surface: #fbf0d6;
+  --ring: #b9764f;
+  --shadow: 0 1px 2px rgb(60 40 20 / 0.06), 0 4px 16px rgb(60 40 20 / 0.06);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #181613;
+  --foreground: #ece5d8;
+  --card: #221f1a;
+  --muted: #2b2721;
+  --muted-foreground: #a99f90;
+  --border: #3a342b;
+  --input: #4a4236;
+  --primary: #e0a27f;
+  --primary-foreground: #1d130d;
+  --accent: #2f2a23;
+  --danger: #f08a7e;
+  --danger-surface: #3a1c18;
+  --success: #8fd19a;
+  --success-surface: #1b2e1e;
+  --warning: #f0c060;
+  --warning-surface: #33290f;
+  --ring: #e0a27f;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px rgb(0 0 0 / 0.3);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-danger: var(--danger);
+  --color-danger-surface: var(--danger-surface);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --color-ring: var(--ring);
+  --shadow-paper: var(--shadow);
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+
+body {
+  background-color: var(--background);
+  background-image: radial-gradient(rgb(120 90 50 / 0.035) 1px, transparent 1px);
+  background-size: 4px 4px;
+  color: var(--foreground);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  min-height: 100vh;
+}
+
+dialog::backdrop {
+  background: rgb(20 15 10 / 0.45);
+}

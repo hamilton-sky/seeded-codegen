@@ -1,0 +1,55 @@
+{
+  "cell": "seeded-opus-menu",
+  "automated": {
+    "score": 100,
+    "parts": {
+      "overflow": 100,
+      "axe": 100,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 0,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 2,
+      "copy": 3,
+      "destructive": 3.5,
+      "responsive": 1.5,
+      "theme": 2
+    },
+    "score": 64.3,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: A polished paper-like theme in shadcn style that holds up in light and dark, with clear validation and a red Delete button; but the detail page shows a raw UUID, costs show no euro formatting, and the phone layout has no menu, only nav tabs that fit on screen. B: Its delete dialog is the strongest, naming the record and saying it can't be deleted while it has dish lines, but it looks like default serif browser styling with native selects rather than shadcn, a checkbox takes the first column, the UUID shows on the detail page, and the phone table overflows so the cost column is cut off."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: Clean, consistent paper theme in light and dark with clear validation and a named delete confirmation, but the detail page shows a raw UUID, costs show as a bare '1' with no euro formatting, and the phone view has no real menu. B: Linked names, a breadcrumb and a delete dialog that explains the dish-line rule are good, but the Times-like default type, native selects, a wasted checkbox column and a phone table that cuts off the cost column make it feel unfinished."
+    }
+  ],
+  "score": 78.6
+}

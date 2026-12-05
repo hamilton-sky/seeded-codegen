@@ -1,0 +1,323 @@
+{
+  "resources": [
+    {
+      "name": "CostCentre",
+      "path": "cost-centres",
+      "title": [
+        "code",
+        "name"
+      ],
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "unique": true,
+          "minLength": 6,
+          "maxLength": 6,
+          "label": "Code"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "label": "Name"
+        },
+        {
+          "name": "budget",
+          "type": "number",
+          "min": 0,
+          "max": 1000000,
+          "label": "Yearly budget (EUR)"
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [],
+      "sort": {
+        "field": "code",
+        "caseInsensitive": true
+      },
+      "sortable": [
+        "code",
+        "name"
+      ],
+      "counters": [],
+      "aggregates": [
+        {
+          "name": "approvedTotal",
+          "op": "sum",
+          "children": "Expense",
+          "field": "amount",
+          "where": {
+            "status": {
+              "in": [
+                "approved",
+                "paid"
+              ]
+            }
+          }
+        }
+      ],
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate"
+      ],
+      "permissions": {
+        "create": [
+          "finance"
+        ],
+        "update": [
+          "finance"
+        ],
+        "delete": [
+          "finance"
+        ]
+      }
+    },
+    {
+      "name": "Expense",
+      "path": "expenses",
+      "title": "description",
+      "fields": [
+        {
+          "name": "description",
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "label": "Description"
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "values": [
+            "travel",
+            "meals",
+            "lodging",
+            "equipment",
+            "other"
+          ],
+          "default": "other"
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "exclusiveMin": 0,
+          "max": 5000,
+          "label": "Amount (EUR)"
+        },
+        {
+          "name": "spentOn",
+          "type": "string",
+          "format": "date",
+          "label": "Spent on"
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "optional": true,
+          "maxLength": 2000
+        },
+        {
+          "name": "receipt",
+          "type": "file",
+          "optional": true,
+          "accept": [
+            "application/pdf",
+            "image/*"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "draft",
+            "submitted",
+            "approved",
+            "rejected",
+            "paid"
+          ],
+          "default": "draft"
+        },
+        {
+          "name": "approvedBy",
+          "type": "string",
+          "optional": true,
+          "readOnly": true,
+          "label": "Approved by"
+        }
+      ],
+      "refs": [
+        {
+          "resource": "CostCentre",
+          "field": "costCentreId",
+          "onDelete": "restrict",
+          "nestedList": true
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "status",
+        "category",
+        "costCentreId",
+        {
+          "field": "amount",
+          "match": "range"
+        },
+        {
+          "field": "spentOn",
+          "match": "range"
+        }
+      ],
+      "sort": {
+        "field": "spentOn"
+      },
+      "sortable": [
+        "spentOn",
+        "amount",
+        "description"
+      ],
+      "paginate": {
+        "defaultLimit": 20,
+        "maxLimit": 100
+      },
+      "counters": [],
+      "owner": "claimantId",
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate",
+        "beforeDelete"
+      ],
+      "hookSets": [
+        "approvedBy"
+      ],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          {
+            "name": "submit",
+            "from": [
+              "draft"
+            ],
+            "to": "submitted",
+            "label": "Send in",
+            "effect": true
+          },
+          {
+            "name": "approve",
+            "from": [
+              "submitted"
+            ],
+            "to": "approved",
+            "label": "Approve",
+            "effect": true
+          },
+          {
+            "name": "reject",
+            "from": [
+              "submitted"
+            ],
+            "to": "rejected",
+            "label": "Reject",
+            "effect": true
+          },
+          {
+            "name": "reopen",
+            "from": [
+              "rejected"
+            ],
+            "to": "draft",
+            "label": "Reopen as draft"
+          },
+          {
+            "name": "pay",
+            "from": [
+              "approved"
+            ],
+            "to": "paid",
+            "label": "Mark as paid"
+          }
+        ]
+      },
+      "capacity": [
+        {
+          "per": "costCentreId",
+          "sum": "amount",
+          "max": {
+            "parent": "budget"
+          },
+          "where": {
+            "status": {
+              "in": [
+                "approved",
+                "paid"
+              ]
+            }
+          },
+          "message": "Approving this expense would take its cost centre over budget"
+        }
+      ],
+      "permissions": {
+        "create": [
+          "user"
+        ],
+        "update": [
+          "owner"
+        ],
+        "delete": [
+          "owner"
+        ],
+        "actions": {
+          "submit": [
+            "owner"
+          ],
+          "approve": [
+            "manager"
+          ],
+          "reject": [
+            "manager"
+          ],
+          "reopen": [
+            "owner"
+          ],
+          "pay": [
+            "finance"
+          ]
+        }
+      },
+      "csv": {
+        "export": true,
+        "exportRule": [
+          "manager",
+          "finance"
+        ]
+      },
+      "ui": {
+        "view": "board"
+      }
+    }
+  ],
+  "auth": {
+    "roles": [
+      "manager",
+      "finance"
+    ]
+  },
+  "ui": {
+    "kit": "shadcn",
+    "theme": "default",
+    "motion": "subtle"
+  }
+}

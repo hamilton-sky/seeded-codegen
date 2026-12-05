@@ -1,0 +1,23 @@
+GATE FAILED (ruff):
+FURB162 Unnecessary timezone replacement with zero offset
+  --> server/feedback_custom.py:36:50
+   |
+34 |         return
+35 |     try:
+36 |         moment = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+   |                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+37 |     except ValueError:
+38 |         return
+   |
+help: Remove `.replace()` call
+   |
+35 |     try:
+   -         moment = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+36 +         moment = datetime.datetime.fromisoformat(value)
+37 |     except ValueError:
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+Found 1 error.
+1 unsafe fix available with `--fix --unsafe-fixes`.
+

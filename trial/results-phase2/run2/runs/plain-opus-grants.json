@@ -1,0 +1,74 @@
+{
+  "cell": "plain-opus-grants",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "grants",
+  "status": "ok",
+  "reason": "grants_round: 1 failed of 49 steps; first: step 46 of 49 \"UI: list the funded applications\" grants_open_list failed (grants_open_list: set_filter() did not set the Status filter to 'funded'); log out/stepper-run/01-grants_round.log",
+  "infra": false,
+  "seconds": 801.5,
+  "judgeSeconds": 50,
+  "calls": 1,
+  "costUsd": 3.2191924000000003,
+  "costEstimated": false,
+  "tokens": {
+    "input": 34,
+    "output": 101239,
+    "cacheRead": 1303422,
+    "cacheCreation": 116699
+  },
+  "turns": 43,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T22:16:34.853Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 15,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "grants_round",
+        "passed": false,
+        "reason": "1 failed of 49 steps; first: step 46 of 49 \"UI: list the funded applications\" grants_open_list failed (grants_open_list: set_filter() did not set the Status filter to 'funded'); log out/stepper-run/01-grants_round.log"
+      }
+    ],
+    "reason": "grants_round: 1 failed of 49 steps; first: step 46 of 49 \"UI: list the funded applications\" grants_open_list failed (grants_open_list: set_filter() did not set the Status filter to 'funded'); log out/stepper-run/01-grants_round.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 52,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (52)"
+  },
+  "outOfCoverage": null
+}

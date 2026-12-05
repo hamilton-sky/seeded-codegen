@@ -1,0 +1,8 @@
+import { openDb } from "../db/client.ts";
+import { createApp } from "./app.ts";
+
+const db = await openDb(process.env.PGLITE_DATA_DIR || undefined);
+const port = Number(process.env.PORT || 3000);
+createApp(db).listen(port, () => {
+  console.log(`Grant panel listening on http://localhost:${port}/ui/`);
+});

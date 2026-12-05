@@ -1,0 +1,109 @@
+{
+  "cell": "plain-opus-clinic",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "clinic",
+  "status": "ok",
+  "reason": "clinic_day: 1 failed of 41 steps; first: step 37 of 41 \"UI: list the done appointments\" clinic_open_list failed (clinic_open_list: set_filter() did not set the Status filter to 'done'); log out/stepper-run/01-clinic_day.log",
+  "infra": false,
+  "seconds": 551.7,
+  "judgeSeconds": 90,
+  "calls": 1,
+  "costUsd": 2.2174266,
+  "costEstimated": false,
+  "tokens": {
+    "input": 52,
+    "output": 63544,
+    "cacheRead": 1381893,
+    "cacheCreation": 83745
+  },
+  "turns": 52,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T23:16:48.933Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 20,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "clinic_day",
+        "passed": false,
+        "reason": "1 failed of 41 steps; first: step 37 of 41 \"UI: list the done appointments\" clinic_open_list failed (clinic_open_list: set_filter() did not set the Status filter to 'done'); log out/stepper-run/01-clinic_day.log"
+      }
+    ],
+    "reason": "clinic_day: 1 failed of 41 steps; first: step 37 of 41 \"UI: list the done appointments\" clinic_open_list failed (clinic_open_list: set_filter() did not set the Status filter to 'done'); log out/stepper-run/01-clinic_day.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 34,
+    "expected": 36,
+    "files": [
+      "screenshots/plain-opus-clinic/practitioners-list-light.png",
+      "screenshots/plain-opus-clinic/practitioners-list-dark.png",
+      "screenshots/plain-opus-clinic/practitioners-new-light.png",
+      "screenshots/plain-opus-clinic/practitioners-new-dark.png",
+      "screenshots/plain-opus-clinic/practitioners-new-invalid-light.png",
+      "screenshots/plain-opus-clinic/practitioners-new-invalid-dark.png",
+      "screenshots/plain-opus-clinic/practitioners-detail-light.png",
+      "screenshots/plain-opus-clinic/practitioners-detail-dark.png",
+      "screenshots/plain-opus-clinic/practitioners-edit-light.png",
+      "screenshots/plain-opus-clinic/practitioners-edit-dark.png",
+      "screenshots/plain-opus-clinic/practitioners-delete-light.png",
+      "screenshots/plain-opus-clinic/practitioners-delete-dark.png",
+      "screenshots/plain-opus-clinic/patients-list-light.png",
+      "screenshots/plain-opus-clinic/patients-list-dark.png",
+      "screenshots/plain-opus-clinic/patients-new-light.png",
+      "screenshots/plain-opus-clinic/patients-new-dark.png",
+      "screenshots/plain-opus-clinic/patients-new-invalid-light.png",
+      "screenshots/plain-opus-clinic/patients-new-invalid-dark.png",
+      "screenshots/plain-opus-clinic/patients-detail-light.png",
+      "screenshots/plain-opus-clinic/patients-detail-dark.png",
+      "screenshots/plain-opus-clinic/patients-edit-light.png",
+      "screenshots/plain-opus-clinic/patients-edit-dark.png",
+      "screenshots/plain-opus-clinic/patients-delete-light.png",
+      "screenshots/plain-opus-clinic/patients-delete-dark.png",
+      "screenshots/plain-opus-clinic/appointments-list-light.png",
+      "screenshots/plain-opus-clinic/appointments-list-dark.png",
+      "screenshots/plain-opus-clinic/appointments-new-light.png",
+      "screenshots/plain-opus-clinic/appointments-new-dark.png",
+      "screenshots/plain-opus-clinic/appointments-new-invalid-light.png",
+      "screenshots/plain-opus-clinic/appointments-new-invalid-dark.png",
+      "screenshots/plain-opus-clinic/appointments-detail-light.png",
+      "screenshots/plain-opus-clinic/appointments-detail-dark.png",
+      "screenshots/plain-opus-clinic/appointments-edit-light.png",
+      "screenshots/plain-opus-clinic/appointments-edit-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 34 screenshots"
+  },
+  "outOfCoverage": null
+}

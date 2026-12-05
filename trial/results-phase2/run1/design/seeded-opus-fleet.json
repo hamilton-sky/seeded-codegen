@@ -1,0 +1,61 @@
+{
+  "cell": "seeded-opus-fleet",
+  "automated": {
+    "score": 48.5,
+    "parts": {
+      "overflow": 90,
+      "axe": 95,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [
+      "long.desktop",
+      "long.phone"
+    ],
+    "counts": {
+      "overflow": 2,
+      "axe": 1,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 2,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "long.desktop: no probes file (exit 1): could not create the sample rows: POST /readings answered 400: {\"error\":\"Litres must be 200 or less\",\"field\":\"litres\"} | not captured: every page (26)",
+    "long.desktop: some pages not captured",
+    "long.phone: no probes file (exit 1): could not create the sample rows: POST /readings answered 400: {\"error\":\"Litres must be 200 or less\",\"field\":\"litres\"} | not captured: every page (26)",
+    "long.phone: some pages not captured"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 3,
+      "copy": 2.5,
+      "destructive": 2.5,
+      "responsive": 2,
+      "theme": 2
+    },
+    "score": 64.3,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A uses the plate as the name in rows, headings, breadcrumbs and the delete dialog. Its problems:\n\n- **Identity (3):** The detail page lists a raw UUID \"Id\" as its first field.\n- **Copy (2):** Labels read like field names (\"Odometer km\", \"Reading count\", \"Cost total\"), and money is shown without a currency.\n- **Destructive (3):** Delete is red and the confirmation names the van and explains why it is blocked. But the dialog still offers an active \"Delete van\" button.\n- **Responsive (2):** On the phone, the menu works. However, the table is cut off sideways and one-word cells like \"Plate 1\" wrap.\n- **Theme (2):** The dark theme works, but the look is only partly MUI. The buttons look custom, the checkboxes are native and unstyled, and the menu uses odd \"VA\"/\"RE\" letter badges."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A has clear plate-named rows and headings, but the detail page shows a raw UUID, the delete dialog says the van can't be deleted while still showing an active red 'Delete van' button, the phone table overflows sideways with wrapped cells, and the theme only loosely reads as MUI (unstyled native checkboxes, light theme by default although a dark one was asked for)."
+    }
+  ],
+  "score": 58
+}

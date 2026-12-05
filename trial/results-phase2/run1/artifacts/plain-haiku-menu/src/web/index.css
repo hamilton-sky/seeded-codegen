@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-surface: var(--muted-surface);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-danger-surface: var(--danger-surface);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+}
+
+/* Light, paper-like theme (the default). */
+:root {
+  color-scheme: light;
+  --background: #f6f1e7;
+  --surface: #fffcf5;
+  --foreground: #2a2620;
+  --muted: #756b5d;
+  --muted-surface: #efe8d9;
+  --border: #ddd3bf;
+  --primary: #2f5b45;
+  --primary-foreground: #fbf8f1;
+  --danger: #a13b2f;
+  --danger-foreground: #fff8f5;
+  --danger-surface: #f6e1db;
+  --success: #2f6b3a;
+  --success-surface: #e2efdc;
+  --shadow: 0 1px 2px rgb(60 45 20 / 0.08);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #151412;
+  --surface: #1d1b18;
+  --foreground: #ece6da;
+  --muted: #a39a8a;
+  --muted-surface: #26231f;
+  --border: #3a352d;
+  --primary: #7fb597;
+  --primary-foreground: #10201a;
+  --danger: #ef8a7c;
+  --danger-foreground: #2a0e0a;
+  --danger-surface: #3d1f1a;
+  --success: #94cf9f;
+  --success-surface: #1f3324;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "cell": "seeded-haiku-clinic",
+  "automated": {
+    "score": 48.5,
+    "parts": {
+      "overflow": 95,
+      "axe": 90,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [
+      "long.desktop",
+      "long.phone"
+    ],
+    "counts": {
+      "overflow": 1,
+      "axe": 2,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: no probes file (exit 1): could not create the sample rows: POST /practitioners answered 400: {\"error\":\"Full name can be at most 120 characters\",\"field\":\"fullName\"} | not captured: every page (36)",
+    "long.desktop: some pages not captured",
+    "long.phone: no probes file (exit 1): could not create the sample rows: POST /practitioners answered 400: {\"error\":\"Full name can be at most 120 characters\",\"field\":\"fullName\"} | not captured: every page (36)",
+    "long.phone: some pages not captured"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 3,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 71.4,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: The basic MUI ocean look is there, but the New button sits right against the title, phone numbers wrap onto two lines, and the dropdowns are unstyled browser selects. The detail page shows a raw ID, the delete popover in the top-left corner doesn't name the practitioner, and the phone view has no menu, only nav links that wrap. B: More polished, with a clear title and action, breadcrumbs, friendly error messages and a delete dialog that names the practitioner and explains what happens. On the other hand, the detail page also shows a raw ID, the sign-in controls in the header look clumsy, and the table runs off the side of the phone screen."
+    },
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: A polished MUI ocean build that works in light and dark, with a clear delete dialog that names the record and explains what happens; it loses points for the raw UUID on the detail page, the crowded sign-in header and the phone table that runs off the right edge. B: Looks roughly like MUI, but the title and New button sit jammed together, the selects are unstyled browser controls, error messages read like validation rules, phone numbers wrap onto two lines, and the delete popover is stuck in a corner, doesn't name the record and doesn't say what happens."
+    }
+  ],
+  "score": 62.2
+}

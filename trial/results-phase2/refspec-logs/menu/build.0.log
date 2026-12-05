@@ -1,0 +1,2 @@
+- Dish.stateMachine: status is already server-set by the state machine; remove its readOnly.
+- DishLine.title names "ingredientId", which is not a field of DishLine (quantity, lineCost). A ref cannot be a title: name a field of this resource.

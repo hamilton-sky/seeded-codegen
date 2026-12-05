@@ -1,0 +1,127 @@
+{
+  "cell": "seeded-opus-grants",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "grants",
+  "status": "gate_failed",
+  "reason": "the generator failed (exit 3):\nok 213 - initialValues and formBody round-trip a row of the new kinds\n  ---\n  duration_ms: 0.401078\n  type: 'test'\n  ...\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 214 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.619537\n  type: 'test'\n  ...\n1..214\n# tests 214\n# suites 0\n# pass 213\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 12534.876445",
+  "infra": false,
+  "seconds": 91.6,
+  "judgeSeconds": 102,
+  "calls": 2,
+  "costUsd": 0.7100666,
+  "costEstimated": false,
+  "tokens": {
+    "input": 4,
+    "output": 6505,
+    "cacheRead": 44145,
+    "cacheCreation": 32269
+  },
+  "turns": 4,
+  "retries": 1,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T00:02:27.755Z",
+  "spec": "/home/claude/trial-p2/runs/run3/seeded/grants/opus/spec.1.json",
+  "custom": [],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 5,
+    "fail": 10,
+    "reason": "10 of 15 failed; first: an application is held to its limits ({\"summary\":\"ssssssssssssssssssssssssssssssssssssssssssssssss)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "grants_round",
+        "passed": false,
+        "reason": "1 failed of 49 steps; first: step 22 of 49 \"UI: a draft with no reviews\" grants_assert_detail failed (grants_assert_detail: expected {'Title': 'Murals for the bus station', 'Organisation': 'Bus Station Arts', 'Amount requested': '18500', 'Status': 'draft', 'Review count': '0'}; the page shows {'Amount requested': None, 'Review count': None}); log out/stepper-run/01-grants_round.log"
+      }
+    ],
+    "reason": "grants_round: 1 failed of 49 steps; first: step 22 of 49 \"UI: a draft with no reviews\" grants_assert_detail failed (grants_assert_detail: expected {'Title': 'Murals for the bus station', 'Organisation': 'Bus Station Arts', 'Amount requested': '18500', 'Status': 'draft', 'Review count': '0'}; the page shows {'Amount requested': None, 'Review count': None}); log out/stepper-run/01-grants_round.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 214 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.410799\n  type: 'test'\n  ...\n1..214\n# tests 214\n# suites 0\n# pass 213\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 10034.917154"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 50,
+    "expected": 52,
+    "files": [
+      "screenshots/seeded-opus-grants/home-home-light.png",
+      "screenshots/seeded-opus-grants/home-home-dark.png",
+      "screenshots/seeded-opus-grants/organisations-list-light.png",
+      "screenshots/seeded-opus-grants/organisations-list-dark.png",
+      "screenshots/seeded-opus-grants/organisations-new-light.png",
+      "screenshots/seeded-opus-grants/organisations-new-dark.png",
+      "screenshots/seeded-opus-grants/organisations-new-invalid-light.png",
+      "screenshots/seeded-opus-grants/organisations-new-invalid-dark.png",
+      "screenshots/seeded-opus-grants/organisations-detail-light.png",
+      "screenshots/seeded-opus-grants/organisations-detail-dark.png",
+      "screenshots/seeded-opus-grants/organisations-edit-light.png",
+      "screenshots/seeded-opus-grants/organisations-edit-dark.png",
+      "screenshots/seeded-opus-grants/organisations-delete-light.png",
+      "screenshots/seeded-opus-grants/organisations-delete-dark.png",
+      "screenshots/seeded-opus-grants/reviewers-list-light.png",
+      "screenshots/seeded-opus-grants/reviewers-list-dark.png",
+      "screenshots/seeded-opus-grants/reviewers-new-light.png",
+      "screenshots/seeded-opus-grants/reviewers-new-dark.png",
+      "screenshots/seeded-opus-grants/reviewers-new-invalid-light.png",
+      "screenshots/seeded-opus-grants/reviewers-new-invalid-dark.png",
+      "screenshots/seeded-opus-grants/reviewers-detail-light.png",
+      "screenshots/seeded-opus-grants/reviewers-detail-dark.png",
+      "screenshots/seeded-opus-grants/reviewers-edit-light.png",
+      "screenshots/seeded-opus-grants/reviewers-edit-dark.png",
+      "screenshots/seeded-opus-grants/reviewers-delete-light.png",
+      "screenshots/seeded-opus-grants/reviewers-delete-dark.png",
+      "screenshots/seeded-opus-grants/proposals-list-light.png",
+      "screenshots/seeded-opus-grants/proposals-list-dark.png",
+      "screenshots/seeded-opus-grants/proposals-new-light.png",
+      "screenshots/seeded-opus-grants/proposals-new-dark.png",
+      "screenshots/seeded-opus-grants/proposals-new-invalid-light.png",
+      "screenshots/seeded-opus-grants/proposals-new-invalid-dark.png",
+      "screenshots/seeded-opus-grants/proposals-detail-light.png",
+      "screenshots/seeded-opus-grants/proposals-detail-dark.png",
+      "screenshots/seeded-opus-grants/proposals-edit-light.png",
+      "screenshots/seeded-opus-grants/proposals-edit-dark.png",
+      "screenshots/seeded-opus-grants/proposals-delete-light.png",
+      "screenshots/seeded-opus-grants/proposals-delete-dark.png",
+      "screenshots/seeded-opus-grants/reviews-list-light.png",
+      "screenshots/seeded-opus-grants/reviews-list-dark.png",
+      "screenshots/seeded-opus-grants/reviews-new-light.png",
+      "screenshots/seeded-opus-grants/reviews-new-dark.png",
+      "screenshots/seeded-opus-grants/reviews-new-invalid-light.png",
+      "screenshots/seeded-opus-grants/reviews-new-invalid-dark.png",
+      "screenshots/seeded-opus-grants/reviews-detail-light.png",
+      "screenshots/seeded-opus-grants/reviews-detail-dark.png",
+      "screenshots/seeded-opus-grants/reviews-edit-light.png",
+      "screenshots/seeded-opus-grants/reviews-edit-dark.png",
+      "screenshots/seeded-opus-grants/reviews-delete-light.png",
+      "screenshots/seeded-opus-grants/reviews-delete-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 50 screenshots"
+  },
+  "outOfCoverage": null
+}

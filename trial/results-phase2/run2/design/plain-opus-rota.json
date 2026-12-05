@@ -1,0 +1,62 @@
+{
+  "cell": "plain-opus-rota",
+  "automated": {
+    "score": 69,
+    "parts": {
+      "overflow": 0,
+      "axe": 95,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 50
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 45,
+      "axe": 1,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": [
+        "nav-landmark"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2.5,
+      "hierarchy": 3,
+      "density": 1.5,
+      "copy": 3,
+      "destructive": 2,
+      "responsive": 2,
+      "theme": 1.5
+    },
+    "score": 55.4,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: The whole app falls back to a serif system font. Long names collapse into a narrow column that wraps word by word, the phone number wraps and the user name column is cut off. The delete dialog doesn't name the volunteer, and the detail page shows a raw UUID. B: Theming is consistent with sans type, breadcrumbs, tabs and a delete dialog that names the record and its 1 signup. Weak spots are the bulky User/Role sign-in header, which takes over the phone screen, columns cut off on both desktop and phone, and the UUID on the detail page."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: The type falls back to a serif system font, so the kit's styling is missing; long names squeeze into a narrow column, the user-name column is cut off, and the delete dialog doesn't name the volunteer. B: The sans type, breadcrumbs and a delete dialog that names the volunteer and counts their sign-ups all work well, but wide tables are cut off on desktop and phone, the stacked sign-in controls crowd the phone header, and the detail page still shows a raw UUID."
+    }
+  ],
+  "score": 60.8
+}

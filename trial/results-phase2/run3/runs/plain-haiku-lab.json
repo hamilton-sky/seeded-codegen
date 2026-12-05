@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-lab",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "lab",
+  "status": "ok",
+  "reason": "1 of 14 failed; first: a sample lists its log in the order things happened, and entries are found by who (byWho.map is not a function)",
+  "infra": false,
+  "seconds": 391.9,
+  "judgeSeconds": 39,
+  "calls": 1,
+  "costUsd": 0.19067923000000003,
+  "costEstimated": false,
+  "tokens": {
+    "input": 38,
+    "output": 101708,
+    "cacheRead": 1374667,
+    "cacheCreation": 118108
+  },
+  "turns": 51,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T00:03:59.389Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 13,
+    "fail": 1,
+    "reason": "1 of 14 failed; first: a sample lists its log in the order things happened, and entries are found by who (byWho.map is not a function)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "lab_chain",
+        "passed": false,
+        "reason": "1 failed of 41 steps; first: step 34 of 41 \"UI: archive it\" lab_action failed (lab_action: DetailPage.open_row() did not show sample 6c59b6c5-2482-42be-b18f-fd6d6e9618a5; the page shows: Failed to fetch); log out/stepper-run/01-lab_chain.log"
+      }
+    ],
+    "reason": "lab_chain: 1 failed of 41 steps; first: step 34 of 41 \"UI: archive it\" lab_action failed (lab_action: DetailPage.open_row() did not show sample 6c59b6c5-2482-42be-b18f-fd6d6e9618a5; the page shows: Failed to fetch); log out/stepper-run/01-lab_chain.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n>       assert found[\"total\"] == 2\nE       assert 3 == 2\ntests/test_samples.py:96: AssertionError\n=============================== warnings summary ===============================\n.venv/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10\n  /home/claude/trial-p2/runs/run3/plain/lab/haiku/app/.venv/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.\n    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber\ntests/test_handlings.py: 6 warnings\ntests/test_samples.py: 11 warnings\n  /home/claude/trial-p2/runs/run3/plain/lab/haiku/app/.venv/lib/python3.13/site-packages/alembic/config.py:604: DeprecationWarning: No path_separator found in configuration; falling back to legacy splitting on spaces, commas, and colons for prepend_sys_path.  Consider adding path_separator=os to Alembic config.\n    util.warn_deprecated(\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_samples.py::test_list_search_filter_and_paging - assert 3 == 2\n1 failed, 16 passed, 18 warnings in 0.97s"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 20,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (20)"
+  },
+  "outOfCoverage": null
+}

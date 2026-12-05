@@ -1,0 +1,93 @@
+{
+  "cell": "seeded-haiku-lab",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "lab",
+  "status": "custom_failed",
+  "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\nGATE FAILED (mypy):\ntests/test_sample_custom.py:31: error: Returning Any from function declared to return \"str\"  [no-any-return]\ntests/test_handling_custom.py:31: error: Returning Any from function declared to return \"str\"  [no-any-return]\ntests/test_handling_custom.py:34: error: Missing type arguments for generic type \"dict\"  [type-arg]\nFound 3 errors in 2 files (checked 28 source files)\nreview: the spec was revised after 1 warning(s)",
+  "infra": false,
+  "seconds": 220.7,
+  "judgeSeconds": 22,
+  "calls": 6,
+  "costUsd": 0.1635766,
+  "costEstimated": false,
+  "tokens": {
+    "input": 12,
+    "output": 37795,
+    "cacheRead": 218385,
+    "cacheCreation": 126008
+  },
+  "turns": 12,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T00:07:16.167Z",
+  "spec": "/home/claude/trial-p2/runs/run3/seeded/lab/haiku/spec.3.json",
+  "custom": [
+    {
+      "path": "server/handling_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/sample_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_handling_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_sample_custom.py",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 10,
+    "fail": 4,
+    "reason": "4 of 14 failed; first: a sample lists its log in the order things happened, and entries are found by who (Expected values to be strictly deep-equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "lab_chain",
+        "passed": false,
+        "reason": "1 failed of 41 steps; first: step 11 of 41 \"UI: received, in fridge 3, not handled yet\" lab_assert_detail failed (lab_assert_detail: expected {'Number': 'S-2026-00001', 'Kind': 'water', 'Location': 'Fridge 3, shelf B', 'Status': 'received', 'Handling count': '0'}; the page shows {'Number': None, 'Location': None}); log out/stepper-run/01-lab_chain.log"
+      }
+    ],
+    "reason": "lab_chain: 1 failed of 41 steps; first: step 11 of 41 \"UI: received, in fridge 3, not handled yet\" lab_assert_detail failed (lab_assert_detail: expected {'Number': 'S-2026-00001', 'Kind': 'water', 'Location': 'Fridge 3, shelf B', 'Status': 'received', 'Handling count': '0'}; the page shows {'Number': None, 'Location': None}); log out/stepper-run/01-lab_chain.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 1\ntests/test_sample_custom.py:31: error: Returning Any from function declared to return \"str\"  [no-any-return]\ntests/test_handling_custom.py:31: error: Returning Any from function declared to return \"str\"  [no-any-return]\ntests/test_handling_custom.py:34: error: Missing type arguments for generic type \"dict\"  [type-arg]\nFound 3 errors in 2 files (checked 28 source files)"
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n        r = client.post(\"/handlings\", json=_handling(sid, by=\"Archived Tester\"))\n        assert r.status_code == 409\n>       assert _count(client, \"Archived Tester\") == 0\nE       AssertionError: assert 1 == 0\nE        +  where 1 = _count(<starlette.testclient.TestClient object at 0x7fda5bae51d0>, 'Archived Tester')\ntests/test_handling_custom.py:91: AssertionError\n=============================== warnings summary ===============================\n.venv/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10\n  /home/claude/trial-p2/runs/run3/seeded/lab/haiku/app/.venv/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.\n    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_handling_custom.py::test_handling_of_disposed_sample_is_refused\nFAILED tests/test_handling_custom.py::test_handling_of_archived_sample_is_refused\n2 failed, 46 passed, 57 skipped, 1 warning in 1.77s"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 20,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (20)"
+  },
+  "outOfCoverage": null
+}

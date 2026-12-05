@@ -1,0 +1,62 @@
+{
+  "cell": "plain-opus-menu",
+  "automated": {
+    "score": 75,
+    "parts": {
+      "overflow": 70,
+      "axe": 80,
+      "title": 75,
+      "density": 100,
+      "phoneNav": 50
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 6,
+      "axe": 4,
+      "titleBad": 1,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": [
+        "phone-nav"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 3,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 3,
+      "theme": 3.5
+    },
+    "score": 76.8,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: A polished paper-like theme in shadcn style that holds up in light and dark, with clear validation and a red Delete button; but the detail page shows a raw UUID, costs show no euro formatting, and the phone layout has no menu, only nav tabs that fit on screen. B: Its delete dialog is the strongest, naming the record and saying it can't be deleted while it has dish lines, but it looks like default serif browser styling with native selects rather than shadcn, a checkbox takes the first column, the UUID shows on the detail page, and the phone table overflows so the cost column is cut off."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: Clean, consistent paper theme in light and dark with clear validation and a named delete confirmation, but the detail page shows a raw UUID, costs show as a bare '1' with no euro formatting, and the phone view has no real menu. B: Linked names, a breadcrumb and a delete dialog that explains the dish-line rule are good, but the Times-like default type, native selects, a wasted checkbox column and a phone table that cuts off the cost column make it feel unfinished."
+    }
+  ],
+  "score": 76.1
+}

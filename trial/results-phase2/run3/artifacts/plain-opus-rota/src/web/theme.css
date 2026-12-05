@@ -1,0 +1,129 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #111715;
+  --pf-surface: #18201d;
+  --pf-surface-raised: #212b27;
+  --pf-text: #e4ebe8;
+  --pf-muted: #9aaba4;
+  --pf-border: #33413b;
+  --pf-accent: #5fc9a0;
+  --pf-accent-contrast: #0b1411;
+  --pf-danger: #f2877d;
+  --pf-danger-surface: #3a1d1b;
+  --pf-success: #6fd49a;
+  --pf-success-surface: #183324;
+  --pf-warning: #f0c36a;
+  --pf-warning-surface: #3a2f16;
+  --pf-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+.app-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  inline-size: 100%;
+}
+
+.app-session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.app-session-status {
+  color: var(--pf-muted);
+  font-size: 0.875rem;
+}
+
+.app-session-input {
+  inline-size: auto;
+  min-inline-size: 8rem;
+  max-inline-size: 12rem;
+}
+
+.app-loading {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+
+.app-skeleton {
+  block-size: 2.5rem;
+}
+
+.app-table {
+  margin-block-start: 1rem;
+}
+
+.app-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.app-section-title {
+  font-size: 1.05rem;
+  margin-block: 1.5rem 0.75rem;
+}
+
+.app-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 1rem;
+  margin-block-end: 1.5rem;
+}
+
+.app-count-title {
+  color: var(--pf-muted);
+  font-size: 0.875rem;
+}
+
+.app-count-value {
+  font-size: 2rem;
+  font-weight: 700;
+  margin-block: 0.25rem;
+}
+
+.app-count-note {
+  color: var(--pf-muted);
+  font-size: 0.8rem;
+}
+
+.app-home-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 1rem;
+}
+
+.app-home-grid .app-section-title {
+  margin-block-start: 0;
+}
+
+.app-latest {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.app-latest li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.app-muted {
+  color: var(--pf-muted);
+  font-size: 0.875rem;
+}
+
+.app-need {
+  color: var(--pf-warning);
+  font-size: 0.875rem;
+  font-weight: 600;
+}

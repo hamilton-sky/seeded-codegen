@@ -1,0 +1,58 @@
+{
+  "cell": "plain-haiku-contracts",
+  "automated": {
+    "score": 60,
+    "parts": {
+      "overflow": 100,
+      "axe": 100,
+      "title": 0,
+      "density": 0,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 0,
+      "titleBad": 0,
+      "lists": 0,
+      "listsFitting": 0,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (28)",
+    "default.phone: not captured (30)",
+    "long.desktop: not captured (28)",
+    "long.phone: not captured (30)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 0,
+      "hierarchy": 0,
+      "density": 0,
+      "copy": 0,
+      "destructive": 0,
+      "responsive": 0,
+      "theme": 0
+    },
+    "score": 0,
+    "calls": 0,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A uses the paper-like theme well in both light and dark, and records go by their names, but the UUID is the first field on the detail page and some tables get cut off: long names push the count and value columns off the list, the detail page loses its last contract column, and on the phone the table overflows sideways. The delete dialog names the supplier and says it still has a contract, yet it keeps the Delete supplier button active, and Active value shows a bare 0 with no currency."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A matches the requested look well: the paper-like light theme is warm and consistent, and the dark theme holds up too. Names identify records in rows, headings and links, but the detail page leads with a raw UUID 'Id' field. Tables get cut off in three places: the Contract count and Active value columns vanish with long names, the contracts table on the detail page is cut off at the right, and the phone table runs off the edge. Copy is mostly written for people ('Enter a supplier name'), but the active value shows a bare '0' with no currency. The delete dialog names the supplier and explains why it can't be removed, yet it still offers an active 'Delete supplier' button."
+    }
+  ],
+  "score": 24
+}

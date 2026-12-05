@@ -10,3 +10,8 @@
 {"what": "reference spec (seeded opus, book prompt)", "target": "fleet", "status": "gate_failed", "costUsd": 0.6115738}
 {"what": "reference spec (seeded opus, book prompt)", "target": "assets", "status": "custom_failed", "costUsd": 5.2898872}
 {"what": "reference spec (seeded opus, book prompt)", "target": "feedback", "status": "custom_failed", "costUsd": 4.949603}
+{"what": "run2 cell killed by the disk-full recovery, counted at its cap", "cell": "plain-opus-contracts", "costUsd": 4, "estimated": true}
+{"what": "run2 cell killed by the disk-full recovery, counted at its cap", "cell": "plain-haiku-expenses", "costUsd": 1, "estimated": true}
+{"what": "run2 cell killed by the disk-full recovery, counted at its cap", "cell": "plain-opus-conference", "costUsd": 4, "estimated": true}
+{"what":"smoke: plain+seeded haiku clinic, one design judge pair","costUsd":0.57}
+{"what":"cells lost to the 5-hour rate limit: the driver counted them at their caps (estimated); real spend was 0, so they are removed from the ledger and re-run","estimatedCountedUsd":152}

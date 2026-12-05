@@ -1,0 +1,155 @@
+{
+  "cell": "seeded-haiku-rota",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "rota",
+  "status": "ok",
+  "reason": "5 of 12 failed; first: a volunteer adds only themselves; a coordinator adds anyone; a user name is taken once ({\"id\":\"f6fb76f7-8140-4927-94a0-6ed0619b57f0\",\"createdAt\":\"2026-12-04T18:07:28.000Z\",\"fullName\":\"Priya Shah\",\"phone\":\"07700 900123\",\"email\":null,\"userName\":\"priya1796407645514\",\"shiftCount\":0})",
+  "infra": false,
+  "seconds": 292.9,
+  "judgeSeconds": 40,
+  "calls": 5,
+  "costUsd": 0.15217325,
+  "costEstimated": false,
+  "tokens": {
+    "input": 10,
+    "output": 50577,
+    "cacheRead": 168713,
+    "cacheCreation": 130468
+  },
+  "turns": 10,
+  "retries": 2,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T18:02:04.427Z",
+  "spec": "/home/claude/trial-p2/runs/run1/seeded/rota/haiku/spec.2.json",
+  "custom": [
+    {
+      "path": "src/server/shift.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/signup.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/volunteer.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/shift.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/signup.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/volunteer.custom.test.ts",
+      "written": true
+    }
+  ],
+  "finish": {
+    "rounds": 0,
+    "failuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    },
+    "costUsd": 0,
+    "ok": false,
+    "initialFailuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    }
+  },
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 7,
+    "fail": 5,
+    "reason": "5 of 12 failed; first: a volunteer adds only themselves; a coordinator adds anyone; a user name is taken once ({\"id\":\"f6fb76f7-8140-4927-94a0-6ed0619b57f0\",\"createdAt\":\"2026-12-04T18:07:28.000Z\",\"fullName\":\"Priya Shah\",\"phone\":\"07700 900123\",\"email\":null,\"userName\":\"priya1796407645514\",\"shiftCount\":0})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "rota_saturday",
+        "passed": false,
+        "reason": "1 failed of 50 steps; first: step 20 of 50 \"API: forbidden\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:42527/signups answered 201, expected 403; body '{\"id\":\"c7066f0b-39da-4ad8-a9ea-d77029782606\",\"createdAt\":\"2026-12-04T18:07:35.950Z\",\"shiftId\":\"945cb02a-3edc-4a26-bdaa-35f5d94402bb\",\"volunteerId\":\"5ab0c9e0-1ffd-4c9e-8850-2b8073c6e098\",\"name\":\"Amy Be...); log out/stepper-run/01-rota_saturday.log"
+      }
+    ],
+    "reason": "rota_saturday: 1 failed of 50 steps; first: step 20 of 50 \"API: forbidden\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:42527/signups answered 201, expected 403; body '{\"id\":\"c7066f0b-39da-4ad8-a9ea-d77029782606\",\"createdAt\":\"2026-12-04T18:07:35.950Z\",\"shiftId\":\"945cb02a-3edc-4a26-bdaa-35f5d94402bb\",\"volunteerId\":\"5ab0c9e0-1ffd-4c9e-8850-2b8073c6e098\",\"name\":\"Amy Be...); log out/stepper-run/01-rota_saturday.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 38,
+    "expected": 38,
+    "files": [
+      "screenshots/seeded-haiku-rota/home-home-light.png",
+      "screenshots/seeded-haiku-rota/home-home-dark.png",
+      "screenshots/seeded-haiku-rota/volunteers-list-light.png",
+      "screenshots/seeded-haiku-rota/volunteers-list-dark.png",
+      "screenshots/seeded-haiku-rota/volunteers-new-light.png",
+      "screenshots/seeded-haiku-rota/volunteers-new-dark.png",
+      "screenshots/seeded-haiku-rota/volunteers-new-invalid-light.png",
+      "screenshots/seeded-haiku-rota/volunteers-new-invalid-dark.png",
+      "screenshots/seeded-haiku-rota/volunteers-detail-light.png",
+      "screenshots/seeded-haiku-rota/volunteers-detail-dark.png",
+      "screenshots/seeded-haiku-rota/volunteers-edit-light.png",
+      "screenshots/seeded-haiku-rota/volunteers-edit-dark.png",
+      "screenshots/seeded-haiku-rota/volunteers-delete-light.png",
+      "screenshots/seeded-haiku-rota/volunteers-delete-dark.png",
+      "screenshots/seeded-haiku-rota/volunteers-tab-light.png",
+      "screenshots/seeded-haiku-rota/volunteers-tab-dark.png",
+      "screenshots/seeded-haiku-rota/shifts-list-light.png",
+      "screenshots/seeded-haiku-rota/shifts-list-dark.png",
+      "screenshots/seeded-haiku-rota/shifts-new-light.png",
+      "screenshots/seeded-haiku-rota/shifts-new-dark.png",
+      "screenshots/seeded-haiku-rota/shifts-new-invalid-light.png",
+      "screenshots/seeded-haiku-rota/shifts-new-invalid-dark.png",
+      "screenshots/seeded-haiku-rota/shifts-detail-light.png",
+      "screenshots/seeded-haiku-rota/shifts-detail-dark.png",
+      "screenshots/seeded-haiku-rota/shifts-edit-light.png",
+      "screenshots/seeded-haiku-rota/shifts-edit-dark.png",
+      "screenshots/seeded-haiku-rota/shifts-delete-light.png",
+      "screenshots/seeded-haiku-rota/shifts-delete-dark.png",
+      "screenshots/seeded-haiku-rota/shifts-tab-light.png",
+      "screenshots/seeded-haiku-rota/shifts-tab-dark.png",
+      "screenshots/seeded-haiku-rota/signups-list-light.png",
+      "screenshots/seeded-haiku-rota/signups-list-dark.png",
+      "screenshots/seeded-haiku-rota/signups-new-light.png",
+      "screenshots/seeded-haiku-rota/signups-new-dark.png",
+      "screenshots/seeded-haiku-rota/signups-new-invalid-light.png",
+      "screenshots/seeded-haiku-rota/signups-new-invalid-dark.png",
+      "screenshots/seeded-haiku-rota/signups-detail-light.png",
+      "screenshots/seeded-haiku-rota/signups-detail-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

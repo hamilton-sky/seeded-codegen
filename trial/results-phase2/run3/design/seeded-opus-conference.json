@@ -1,0 +1,58 @@
+{
+  "cell": "seeded-opus-conference",
+  "automated": {
+    "score": 82,
+    "parts": {
+      "overflow": 30,
+      "axe": 80,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 14,
+      "axe": 4,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 1,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 1.5
+    },
+    "score": 58.9,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A puts speaker names first and uses them in headings and the delete dialog, but with long names the name and email columns get squeezed until they wrap and truncate and the sessions column drops out of view. Other problems: the phone table runs off the side of its card, the detail page leads with a raw UUID, the delete confirm button is only outlined, and the custom green theme isn't the default MUI theme that was asked for, though light and dark are consistent."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A gets a clear page title, links rows by speaker name, writes clear error messages and has a delete dialog that names the record. The weak spots are long text and theme. With long text the name and email columns squeeze and wrap, and the Sessions column is cut off. On the phone the table runs off the side of the screen. The detail page shows a raw UUID. The app uses a custom green theme with flat, non-MUI buttons instead of the default MUI theme that was asked for."
+    }
+  ],
+  "score": 68.1
+}

@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-assets",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "assets",
+  "status": "ok",
+  "reason": "10 of 14 failed; first: anyone adds a person, with an email no other person has; only IT changes one ({\"error\":\"sign in with the x-user-id header\"})",
+  "infra": false,
+  "seconds": 426.5,
+  "judgeSeconds": 37,
+  "calls": 1,
+  "costUsd": 0.14760863000000002,
+  "costEstimated": false,
+  "tokens": {
+    "input": 22,
+    "output": 110415,
+    "cacheRead": 664077,
+    "cacheCreation": 128615
+  },
+  "turns": 43,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T15:26:10.636Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 4,
+    "fail": 10,
+    "reason": "10 of 14 failed; first: anyone adds a person, with an email no other person has; only IT changes one ({\"error\":\"sign in with the x-user-id header\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "assets_handover",
+        "passed": false,
+        "reason": "1 failed of 37 steps; first: step 1 of 37 \"UI: Noor adds herself on her first day\" assets_create failed (assets_create: the form did not submit; it shows: sign in with the x-user-id header); log out/stepper-run/01-assets_handover.log"
+      }
+    ],
+    "reason": "assets_handover: 1 failed of 37 steps; first: step 1 of 37 \"UI: Noor adds herself on her first day\" assets_create failed (assets_create: the form did not submit; it shows: sign in with the x-user-id header); log out/stepper-run/01-assets_handover.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n# Subtest: unknown ids are 404 and unknown routes are JSON 404\nok 7 - unknown ids are 404 and unknown routes are JSON 404\n  ---\n  duration_ms: 4.571679\n  type: 'test'\n  ...\n1..7\n# tests 7\n# suites 0\n# pass 6\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 12074.663411"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 48,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (48)"
+  },
+  "outOfCoverage": null
+}

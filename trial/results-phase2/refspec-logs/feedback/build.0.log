@@ -1,0 +1,6 @@
+- Feedback: filter "areas" with match "contains" needs a text field (not a ref, a date or a field with values); use exact or any for areas.
+- Feedback: filter "topicIds" is a link; it matches rows linked to an id, so use exact or any.
+- Feedback.search: comment must be a text field (not a number, a boolean or a date).
+- Feedback.title: channel must be a plain text field (not a number, a date or a field with values).
+- Feedback.title: receivedAt must be a plain text field (not a number, a date or a field with values).
+- Feedback: filter "areas" is tags; tags are filtered by the tags a row has (a later release adds it). Leave it out of filters.

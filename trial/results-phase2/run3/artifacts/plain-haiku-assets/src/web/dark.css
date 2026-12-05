@@ -1,0 +1,55 @@
+/* Dark theme: green on black terminal. Overrides the light --pf-* tokens panel-frame-ui ships. */
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #030a05;
+  --pf-surface: #061209;
+  --pf-surface-raised: #0a1f10;
+  --pf-text: #8dffa8;
+  --pf-muted: #3fae62;
+  --pf-border: #134a25;
+  --pf-accent: #39ff6a;
+  --pf-accent-contrast: #001a07;
+  --pf-danger: #ff6b6b;
+  --pf-danger-surface: #2a0a0a;
+  --pf-success: #39ff6a;
+  --pf-success-surface: #06260f;
+  --pf-warning: #e6ff5c;
+  --pf-warning-surface: #262a04;
+  --pf-shadow: 0 0 14px rgba(57, 255, 106, 0.18);
+}
+
+:root[data-theme="dark"] body {
+  background: var(--pf-background);
+  color: var(--pf-text);
+}
+
+:root[data-theme="dark"] .shell {
+  text-shadow: 0 0 6px rgba(57, 255, 106, 0.25);
+}
+
+:root[data-theme="dark"] .shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.18) 3px
+  );
+  z-index: 0;
+}
+
+:root[data-theme="dark"] .brand {
+  text-shadow: 0 0 10px rgba(57, 255, 106, 0.6);
+}
+
+:root[data-theme="dark"] .table tbody tr:hover {
+  background: rgba(57, 255, 106, 0.08);
+}
+
+:root[data-theme="dark"] button:hover:not(:disabled) {
+  box-shadow: 0 0 12px rgba(57, 255, 106, 0.45);
+}

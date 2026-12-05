@@ -1,0 +1,60 @@
+{
+  "cell": "seeded-haiku-menu",
+  "automated": {
+    "score": 100,
+    "parts": {
+      "overflow": 100,
+      "axe": 100,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 0,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2,
+      "hierarchy": 2.5,
+      "density": 2,
+      "copy": 2,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 2
+    },
+    "score": 55.4,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: Clean, consistent shadcn-style paper theme with human error messages and a working phone menu, but the delete dialog sits in the top-left corner without naming the record, the detail page shows a raw UUID, and prices lack euro formatting. B: Delete confirmation names the record and warns it can't be undone, but the default serif font and native selects don't match the requested kit, a checkbox column comes before the name, the phone table overflows sideways and wraps one-word cells, and the copy includes a lowercase \"menu\" brand and \"Dish lines\"."
+    },
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: The delete dialog names the record and says what happens, but the app shows a raw UUID on the detail page, starts list rows with a checkbox column, uses labels like \"menu\" and \"Dish lines\", and has oversized controls that leave \"Name 1\" wrapping in the phone table. B: The app has a clean shadcn-like paper look in both themes, plain error messages and a working phone menu, but its detail page also shows a UUID and the delete dialog sits in the top-left corner without naming the ingredient."
+    }
+  ],
+  "score": 73.2
+}

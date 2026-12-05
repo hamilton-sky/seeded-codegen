@@ -1,0 +1,112 @@
+{
+  "cell": "seeded-opus-lab",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "lab",
+  "status": "cost_capped",
+  "reason": "the run's cost cap is $3: $2.368 is spent and the next call may cost up to $1, so it was not made (RUN_CAP_USD)\nreview: the spec was revised after 2 warning(s)",
+  "infra": false,
+  "seconds": 219.5,
+  "judgeSeconds": 72,
+  "calls": 5,
+  "costUsd": 2.367955,
+  "costEstimated": false,
+  "tokens": {
+    "input": 10,
+    "output": 8618,
+    "cacheRead": 165076,
+    "cacheCreation": 49980
+  },
+  "turns": 10,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T06:00:48.446Z",
+  "spec": "/home/claude/trial-p2/runs/run1/seeded/lab/opus/spec.4.json",
+  "custom": [
+    {
+      "path": "server/handling_custom.py",
+      "written": false
+    },
+    {
+      "path": "server/sample_custom.py",
+      "written": false
+    },
+    {
+      "path": "tests/test_handling_custom.py",
+      "written": false
+    },
+    {
+      "path": "tests/test_sample_custom.py",
+      "written": false
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 7,
+    "fail": 7,
+    "reason": "7 of 14 failed; first: a sample has a known kind, a storage place of 1 to 60 characters, notes up to 4000, and a past collection time with its zone ({\"collectedAt\":\"2026-12-08T06:04:39.532Z\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "lab_chain",
+        "passed": false,
+        "reason": "1 failed of 41 steps; first: step 11 of 41 \"UI: received, in fridge 3, not handled yet\" lab_assert_detail failed (lab_assert_detail: expected {'Number': 'S-2026-00001', 'Kind': 'water', 'Location': 'Fridge 3, shelf B', 'Status': 'received', 'Handling count': '0'}; the page shows {'Number': None, 'Location': None}); log out/stepper-run/01-lab_chain.log"
+      }
+    ],
+    "reason": "lab_chain: 1 failed of 41 steps; first: step 11 of 41 \"UI: received, in fridge 3, not handled yet\" lab_assert_detail failed (lab_assert_detail: expected {'Number': 'S-2026-00001', 'Kind': 'water', 'Location': 'Fridge 3, shelf B', 'Status': 'received', 'Handling count': '0'}; the page shows {'Number': None, 'Location': None}); log out/stepper-run/01-lab_chain.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 18,
+    "expected": 20,
+    "files": [
+      "screenshots/seeded-opus-lab/samples-list-light.png",
+      "screenshots/seeded-opus-lab/samples-list-dark.png",
+      "screenshots/seeded-opus-lab/samples-new-light.png",
+      "screenshots/seeded-opus-lab/samples-new-dark.png",
+      "screenshots/seeded-opus-lab/samples-new-invalid-light.png",
+      "screenshots/seeded-opus-lab/samples-new-invalid-dark.png",
+      "screenshots/seeded-opus-lab/samples-detail-light.png",
+      "screenshots/seeded-opus-lab/samples-detail-dark.png",
+      "screenshots/seeded-opus-lab/samples-edit-light.png",
+      "screenshots/seeded-opus-lab/samples-edit-dark.png",
+      "screenshots/seeded-opus-lab/handlings-list-light.png",
+      "screenshots/seeded-opus-lab/handlings-list-dark.png",
+      "screenshots/seeded-opus-lab/handlings-new-light.png",
+      "screenshots/seeded-opus-lab/handlings-new-dark.png",
+      "screenshots/seeded-opus-lab/handlings-new-invalid-light.png",
+      "screenshots/seeded-opus-lab/handlings-new-invalid-dark.png",
+      "screenshots/seeded-opus-lab/handlings-detail-light.png",
+      "screenshots/seeded-opus-lab/handlings-detail-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 18 screenshots"
+  },
+  "outOfCoverage": null
+}

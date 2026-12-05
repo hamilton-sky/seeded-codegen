@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --background: #f6f1e7;
+  --surface: #fffcf5;
+  --surface-raised: #fbf6ec;
+  --text: #2c261e;
+  --muted: #7b6f5f;
+  --border: #e3d9c6;
+  --accent: #8b5a2b;
+  --accent-contrast: #fffaf1;
+  --danger: #b3261e;
+  --danger-surface: #fbe9e6;
+  --success: #3f6b2f;
+  --success-surface: #e8f0df;
+  --warning: #8a5a00;
+  --warning-surface: #fbf0d6;
+  --shadow: 0 1px 2px rgb(60 40 10 / 0.06), 0 4px 16px rgb(60 40 10 / 0.05);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #16140f;
+  --surface: #1f1c16;
+  --surface-raised: #27231c;
+  --text: #ece4d5;
+  --muted: #a89c88;
+  --border: #3a342a;
+  --accent: #d9a066;
+  --accent-contrast: #1d150b;
+  --danger: #f2877d;
+  --danger-surface: #3a1d1a;
+  --success: #a5cf8c;
+  --success-surface: #1f2d19;
+  --warning: #e8c071;
+  --warning-surface: #352a12;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px rgb(0 0 0 / 0.3);
+}
+
+@theme inline {
+  --color-bg: var(--background);
+  --color-surface: var(--surface);
+  --color-raised: var(--surface-raised);
+  --color-fg: var(--text);
+  --color-muted: var(--muted);
+  --color-line: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-contrast);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-surface);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-surface);
+  --color-warn: var(--warning);
+  --color-warn-soft: var(--warning-surface);
+  --shadow-paper: var(--shadow);
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--text);
+}
+
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  background-image: radial-gradient(rgb(120 90 40 / 0.035) 1px, transparent 1px);
+  background-size: 4px 4px;
+}
+
+dialog::backdrop {
+  background: rgb(20 14 6 / 0.35);
+  backdrop-filter: blur(2px);
+}

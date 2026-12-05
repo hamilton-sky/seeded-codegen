@@ -1,0 +1,63 @@
+{
+  "cell": "seeded-opus-grants",
+  "automated": {
+    "score": 45,
+    "parts": {
+      "overflow": 90,
+      "axe": 60,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [
+      "long.desktop",
+      "long.phone"
+    ],
+    "counts": {
+      "overflow": 2,
+      "axe": 8,
+      "titleBad": 0,
+      "lists": 4,
+      "listsFitting": 4,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: no probes file (exit 1): could not create the sample rows: POST /proposals answered 400: {\"error\":\"Summary needs at least 200 characters\",\"field\":\"summary\"} | not captured: every page (52)",
+    "long.desktop: some pages not captured",
+    "long.phone: no probes file (exit 1): could not create the sample rows: POST /proposals answered 400: {\"error\":\"Summary needs at least 200 characters\",\"field\":\"summary\"} | not captured: every page (52)",
+    "long.phone: some pages not captured"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2,
+      "hierarchy": 2,
+      "density": 2.5,
+      "copy": 2,
+      "destructive": 2,
+      "responsive": 2,
+      "theme": 2.5
+    },
+    "score": 53.6,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A has a good warm, paper-like MUI theme that holds up in light and dark, but it falls short elsewhere. Identity: rows are named, but the detail page leads with a raw UUID 'Id' field and an 'Applicant id' column. Hierarchy: Edit and Delete look the same, and the sign-in form crowds the header. Copy: the nav uses two-letter labels like 'OV' and 'OR'. Destructive: the delete dialog says the record can't be deleted but still shows a 'Delete organisation' button. Responsive: on the phone the table runs off the right edge and the Proposal count column is cut off. Theme: the sidebar background and the dialog's grey overlay stop partway down the page."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A gets a 2 on all seven criteria: the paper-like look and dark theme hold together, but these flaws keep every score from going higher. Raw IDs show up in the screenshots: the detail page lists the UUID, there's an 'Applicant id' column, and the nav uses OV/OR letter badges. The sign-in fields in the header wrap awkwardly. The Delete button looks almost the same as Edit and sits right next to it. The delete dialog says the organisation can't be deleted, yet it still shows a 'Delete organisation' button. The dialog's grey overlay and the sidebar background both stop short of the bottom of the page. On the phone, the table runs off the right edge."
+    }
+  ],
+  "score": 50.2
+}

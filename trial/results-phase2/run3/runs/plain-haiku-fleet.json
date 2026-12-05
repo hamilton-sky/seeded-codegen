@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-fleet",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "fleet",
+  "status": "ok",
+  "reason": "2 of 13 failed; first: a reading is held to its limits ({\"error\":\"a fill-up needs both litres and cost; leave both out when there was no fill-up\"})",
+  "infra": false,
+  "seconds": 601.1,
+  "judgeSeconds": 37,
+  "calls": 1,
+  "costUsd": 0.38299614000000004,
+  "costEstimated": false,
+  "tokens": {
+    "input": 20,
+    "output": 158091,
+    "cacheRead": 971812,
+    "cacheCreation": 175778
+  },
+  "turns": 47,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T23:49:54.066Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 11,
+    "fail": 2,
+    "reason": "2 of 13 failed; first: a reading is held to its limits ({\"error\":\"a fill-up needs both litres and cost; leave both out when there was no fill-up\"})"
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "fleet_log",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 1\nserver/service.py:58: error: Unexpected keyword argument \"tankLitres\" for \"VanOut\"; did you mean \"tank_litres\"?  [call-arg]\nserver/service.py:58: error: Unexpected keyword argument \"odometerKm\" for \"VanOut\"; did you mean \"odometer_km\"?  [call-arg]\nserver/service.py:58: error: Unexpected keyword argument \"readingCount\" for \"VanOut\"; did you mean \"reading_count\"?  [call-arg]\nserver/service.py:58: error: Unexpected keyword argument \"litresTotal\" for \"VanOut\"; did you mean \"litres_total\"?  [call-arg]\nserver/service.py:58: error: Unexpected keyword argument \"costTotal\" for \"VanOut\"; did you mean \"cost_total\"?  [call-arg]\nserver/service.py:72: error: Unexpected keyword argument \"vanId\" for \"ReadingOut\"  [call-arg]\nserver/service.py:72: error: Unexpected keyword argument \"readAt\" for \"ReadingOut\"; did you mean \"read_at\"?  [call-arg]\nserver/service.py:72: error: Unexpected keyword argument \"odometerKm\" for \"ReadingOut\"; did you mean \"odometer_km\"?  [call-arg]\nserver/service.py:140: error: Argument 3 to \"check_litres\" has incompatible type \"float | None\"; expected \"float\"  [arg-type]\nFound 9 errors in 1 file (checked 14 source files)"
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 26,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (26)"
+  },
+  "outOfCoverage": null
+}

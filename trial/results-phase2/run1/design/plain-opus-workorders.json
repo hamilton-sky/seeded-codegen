@@ -1,0 +1,62 @@
+{
+  "cell": "plain-opus-workorders",
+  "automated": {
+    "score": 73,
+    "parts": {
+      "overflow": 50,
+      "axe": 65,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 50
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 10,
+      "axe": 7,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": [
+        "phone-nav"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 3.5,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 73.2,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: Tight, consistent and compact as asked, but it shows the raw UUID on the detail page, the \"Delete\" button sits right next to Edit, and on the phone there is no real menu, just small inline links. B: A bulky sign-in panel takes over the header, the detail page's work-orders table cuts off and wraps its columns, the selects and checkboxes are left as unstyled browser defaults and the layout is not compact, though its hamburger drawer and its delete dialog that names the record and its work orders are better."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: The layout is tight and compact, with clean validation and a red Delete whose dialog names the record. But the detail page shows a raw UUID. The dialog offers deletion even though this location has an open work order. On the phone there is no real menu: the nav just wraps inline. B: The phone drawer menu works well, and the delete dialog names the record and explains the work-order block. But a sign-in form takes over the header even when signed in, rows are roomy rather than compact, the detail work-orders table is cut off with wrapped cells, and the native selects and checkboxes don't match the shadcn style."
+    }
+  ],
+  "score": 73.1
+}

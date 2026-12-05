@@ -1,0 +1,53 @@
+{
+  "cell": "seeded-opus-assets",
+  "automated": {
+    "score": 99,
+    "parts": {
+      "overflow": 100,
+      "axe": 95,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 1,
+      "titleBad": 0,
+      "lists": 4,
+      "listsFitting": 4,
+      "phoneNav": []
+    }
+  },
+  "notes": [],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 2,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 67.9,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A has a believable monospace green-on-black terminal look, a clear title with an obvious primary button, and a good delete dialog that names the person and their seat. It loses points because the long-text table cuts off columns past the right edge, the phone table overflows sideways under a bulky sign-in header, and the detail page opens with a raw UUID 'Id' row and lowercase machine values like 'it' and 'engineering'."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A has a convincing green-on-black monospace terminal look, plain error messages, and a delete confirmation that names the person and says what happens to their seats. But long text pushes the Department, Laptops and Seats columns off the table, the phone table is cut off on the right, the detail page shows a raw UUID 'Id' row first, and the sign-in bar takes the prominent top spot."
+    }
+  ],
+  "score": 80.3
+}

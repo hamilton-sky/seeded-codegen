@@ -84,7 +84,7 @@ export const RULE_WORKFLOWS = Object.freeze({
 });
 const CHECKS = ["acceptance", "workflows", "fits", "screenshots"];
 /** A plain app's artifacts leave out these folders, wherever they are, and database files. */
-const SKIP_DIRS = new Set(["node_modules", "dist", "vendor"]);
+const SKIP_DIRS = new Set(["node_modules", "dist", "vendor", ".venv", ".mypy_cache", ".pytest_cache", ".ruff_cache", "__pycache__"]);
 const DB_FILE = /\.(db|sqlite|sqlite3|db-journal|db-wal|db-shm)$/i;
 /** After the signal, how long an arm runner's tree gets before SIGKILL, and the judge (it waits for trial/stepper.mjs). */
 const ARM_GRACE_MS = 2000;

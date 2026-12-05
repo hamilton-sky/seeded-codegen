@@ -1,0 +1,101 @@
+{
+  "cell": "plain-haiku-workorders",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "workorders",
+  "status": "ok",
+  "reason": "3 of 17 failed; first: the technician can give it back before starting, and it is reported with nobody on it (nobody has it yet)",
+  "infra": false,
+  "seconds": 696.1,
+  "judgeSeconds": 319,
+  "calls": 1,
+  "costUsd": 0.46896656000000003,
+  "costEstimated": false,
+  "tokens": {
+    "input": 24,
+    "output": 183978,
+    "cacheRead": 1535912,
+    "cacheCreation": 203685
+  },
+  "turns": 67,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T22:35:54.755Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 14,
+    "fail": 3,
+    "reason": "3 of 17 failed; first: the technician can give it back before starting, and it is reported with nobody on it (nobody has it yet)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "workorders_fix",
+        "passed": false,
+        "reason": "1 failed of 45 steps; first: step 31 of 45 \"UI: in progress, with one comment\" workorders_assert_detail failed (workorders_assert_detail: expected {'Status': 'in-progress', 'Comment count': '1'}; the page shows {'Comment count': '0'}); log out/stepper-run/01-workorders_fix.log"
+      }
+    ],
+    "reason": "workorders_fix: 1 failed of 45 steps; first: step 31 of 45 \"UI: in progress, with one comment\" workorders_assert_detail failed (workorders_assert_detail: expected {'Status': 'in-progress', 'Comment count': '1'}; the page shows {'Comment count': '0'}); log out/stepper-run/01-workorders_fix.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 26,
+    "expected": 40,
+    "files": [
+      "screenshots/plain-haiku-workorders/locations-list-light.png",
+      "screenshots/plain-haiku-workorders/locations-list-dark.png",
+      "screenshots/plain-haiku-workorders/locations-new-light.png",
+      "screenshots/plain-haiku-workorders/locations-new-dark.png",
+      "screenshots/plain-haiku-workorders/locations-new-invalid-light.png",
+      "screenshots/plain-haiku-workorders/locations-new-invalid-dark.png",
+      "screenshots/plain-haiku-workorders/locations-detail-light.png",
+      "screenshots/plain-haiku-workorders/locations-detail-dark.png",
+      "screenshots/plain-haiku-workorders/locations-edit-light.png",
+      "screenshots/plain-haiku-workorders/locations-edit-dark.png",
+      "screenshots/plain-haiku-workorders/locations-delete-light.png",
+      "screenshots/plain-haiku-workorders/locations-delete-dark.png",
+      "screenshots/plain-haiku-workorders/work-orders-list-light.png",
+      "screenshots/plain-haiku-workorders/work-orders-list-dark.png",
+      "screenshots/plain-haiku-workorders/work-orders-new-light.png",
+      "screenshots/plain-haiku-workorders/work-orders-new-dark.png",
+      "screenshots/plain-haiku-workorders/work-orders-new-invalid-light.png",
+      "screenshots/plain-haiku-workorders/work-orders-new-invalid-dark.png",
+      "screenshots/plain-haiku-workorders/work-orders-detail-light.png",
+      "screenshots/plain-haiku-workorders/work-orders-detail-dark.png",
+      "screenshots/plain-haiku-workorders/work-orders-edit-light.png",
+      "screenshots/plain-haiku-workorders/work-orders-edit-dark.png",
+      "screenshots/plain-haiku-workorders/work-orders-delete-light.png",
+      "screenshots/plain-haiku-workorders/work-orders-delete-dark.png",
+      "screenshots/plain-haiku-workorders/work-orders-board-light.png",
+      "screenshots/plain-haiku-workorders/work-orders-board-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 26 screenshots"
+  },
+  "outOfCoverage": null
+}

@@ -1,0 +1,1 @@
+- WorkOrder.search: details must be a text field (not a number, a boolean or a date).

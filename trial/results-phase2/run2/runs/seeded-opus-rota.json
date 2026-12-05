@@ -1,0 +1,140 @@
+{
+  "cell": "seeded-opus-rota",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "rota",
+  "status": "cost_capped",
+  "reason": "the run's cost cap is $3: $2.0294 is spent and the next call may cost up to $1, so it was not made (RUN_CAP_USD)\nreview: the revised spec was dropped (exit 2); the spec before it was generated again",
+  "infra": false,
+  "seconds": 197.3,
+  "judgeSeconds": 66,
+  "calls": 3,
+  "costUsd": 2.029446,
+  "costEstimated": false,
+  "tokens": {
+    "input": 6,
+    "output": 18845,
+    "cacheRead": 37485,
+    "cacheCreation": 97140
+  },
+  "turns": 6,
+  "retries": 1,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T22:35:14.107Z",
+  "spec": "/home/claude/trial-p2/runs/run2/seeded/rota/opus/spec.0.json",
+  "custom": [
+    {
+      "path": "src/server/shift.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/signup.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/volunteer.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/shift.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/signup.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/volunteer.custom.test.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 8,
+    "fail": 4,
+    "reason": "4 of 12 failed; first: a volunteer adds only themselves; a coordinator adds anyone; a user name is taken once ({\"id\":\"35cd3330-4d49-4df6-85b6-76137716518b\",\"createdAt\":\"2026-12-04T22:42:55.658Z\",\"fullName\":\"Priya Shah\",\"phone\":\"07700 900123\",\"email\":null,\"userName\":\"priya1796424171906\",\"shiftCount\":0})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "rota_saturday",
+        "passed": false,
+        "reason": "1 failed of 50 steps; first: step 20 of 50 \"API: forbidden\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:33609/signups answered 201, expected 403; body '{\"id\":\"53a478b8-80ee-4e2b-86bc-0bf4c8615e1e\",\"createdAt\":\"2026-12-04T22:43:04.127Z\",\"shiftId\":\"6d79a7fa-cb32-4d92-a13e-d738727f6583\",\"volunteerId\":\"62d7065e-7b5e-40ed-8dff-9a6e906d37be\",\"status\":\"conf...); log out/stepper-run/01-rota_saturday.log"
+      }
+    ],
+    "reason": "rota_saturday: 1 failed of 50 steps; first: step 20 of 50 \"API: forbidden\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:33609/signups answered 201, expected 403; body '{\"id\":\"53a478b8-80ee-4e2b-86bc-0bf4c8615e1e\",\"createdAt\":\"2026-12-04T22:43:04.127Z\",\"shiftId\":\"6d79a7fa-cb32-4d92-a13e-d738727f6583\",\"volunteerId\":\"62d7065e-7b5e-40ed-8dff-9a6e906d37be\",\"status\":\"conf...); log out/stepper-run/01-rota_saturday.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 38,
+    "expected": 38,
+    "files": [
+      "screenshots/seeded-opus-rota/home-home-light.png",
+      "screenshots/seeded-opus-rota/home-home-dark.png",
+      "screenshots/seeded-opus-rota/volunteers-list-light.png",
+      "screenshots/seeded-opus-rota/volunteers-list-dark.png",
+      "screenshots/seeded-opus-rota/volunteers-new-light.png",
+      "screenshots/seeded-opus-rota/volunteers-new-dark.png",
+      "screenshots/seeded-opus-rota/volunteers-new-invalid-light.png",
+      "screenshots/seeded-opus-rota/volunteers-new-invalid-dark.png",
+      "screenshots/seeded-opus-rota/volunteers-detail-light.png",
+      "screenshots/seeded-opus-rota/volunteers-detail-dark.png",
+      "screenshots/seeded-opus-rota/volunteers-edit-light.png",
+      "screenshots/seeded-opus-rota/volunteers-edit-dark.png",
+      "screenshots/seeded-opus-rota/volunteers-delete-light.png",
+      "screenshots/seeded-opus-rota/volunteers-delete-dark.png",
+      "screenshots/seeded-opus-rota/volunteers-tab-light.png",
+      "screenshots/seeded-opus-rota/volunteers-tab-dark.png",
+      "screenshots/seeded-opus-rota/shifts-list-light.png",
+      "screenshots/seeded-opus-rota/shifts-list-dark.png",
+      "screenshots/seeded-opus-rota/shifts-new-light.png",
+      "screenshots/seeded-opus-rota/shifts-new-dark.png",
+      "screenshots/seeded-opus-rota/shifts-new-invalid-light.png",
+      "screenshots/seeded-opus-rota/shifts-new-invalid-dark.png",
+      "screenshots/seeded-opus-rota/shifts-detail-light.png",
+      "screenshots/seeded-opus-rota/shifts-detail-dark.png",
+      "screenshots/seeded-opus-rota/shifts-edit-light.png",
+      "screenshots/seeded-opus-rota/shifts-edit-dark.png",
+      "screenshots/seeded-opus-rota/shifts-delete-light.png",
+      "screenshots/seeded-opus-rota/shifts-delete-dark.png",
+      "screenshots/seeded-opus-rota/shifts-tab-light.png",
+      "screenshots/seeded-opus-rota/shifts-tab-dark.png",
+      "screenshots/seeded-opus-rota/signups-list-light.png",
+      "screenshots/seeded-opus-rota/signups-list-dark.png",
+      "screenshots/seeded-opus-rota/signups-new-light.png",
+      "screenshots/seeded-opus-rota/signups-new-dark.png",
+      "screenshots/seeded-opus-rota/signups-new-invalid-light.png",
+      "screenshots/seeded-opus-rota/signups-new-invalid-dark.png",
+      "screenshots/seeded-opus-rota/signups-detail-light.png",
+      "screenshots/seeded-opus-rota/signups-detail-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

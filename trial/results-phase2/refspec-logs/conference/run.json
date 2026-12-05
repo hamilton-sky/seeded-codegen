@@ -1,0 +1,26 @@
+{
+  "arm": "seeded",
+  "target": "conference",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "status": "gate_failed",
+  "reason": "the generator failed (exit 3):\nok 204 - initialValues and formBody round-trip a row of the new kinds\n  ---\n  duration_ms: 0.294645\n  type: 'test'\n  ...\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 205 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.328107\n  type: 'test'\n  ...\n1..205\n# tests 205\n# suites 0\n# pass 204\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 9819.579658",
+  "seconds": 66.9,
+  "calls": 2,
+  "costUsd": 0.6277152,
+  "costEstimated": false,
+  "tokens": {
+    "input": 4,
+    "output": 4399,
+    "cacheRead": 48768,
+    "cacheCreation": 31076
+  },
+  "turns": 4,
+  "startedAt": "2026-12-04T14:18:07.617Z",
+  "subtype": "success",
+  "isError": false,
+  "retries": 1,
+  "app": "/home/claude/refspec/seeded/conference/opus/app",
+  "spec": "/home/claude/refspec/seeded/conference/opus/spec.1.json",
+  "custom": []
+}

@@ -1,0 +1,109 @@
+{
+  "cell": "plain-opus-rota",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "rota",
+  "status": "ok",
+  "reason": "rota_saturday: 1 failed of 50 steps; first: step 42 of 50 \"UI: list the cancelled sign-ups\" rota_open_list failed (rota_open_list: set_filter() did not set the Status filter to 'cancelled'); log out/stepper-run/01-rota_saturday.log",
+  "infra": false,
+  "seconds": 603.9,
+  "judgeSeconds": 106,
+  "calls": 1,
+  "costUsd": 2.7381059999999997,
+  "costEstimated": false,
+  "tokens": {
+    "input": 76,
+    "output": 64936,
+    "cacheRead": 2840690,
+    "cacheCreation": 108868
+  },
+  "turns": 83,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T00:25:09.702Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 12,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "rota_saturday",
+        "passed": false,
+        "reason": "1 failed of 50 steps; first: step 42 of 50 \"UI: list the cancelled sign-ups\" rota_open_list failed (rota_open_list: set_filter() did not set the Status filter to 'cancelled'); log out/stepper-run/01-rota_saturday.log"
+      }
+    ],
+    "reason": "rota_saturday: 1 failed of 50 steps; first: step 42 of 50 \"UI: list the cancelled sign-ups\" rota_open_list failed (rota_open_list: set_filter() did not set the Status filter to 'cancelled'); log out/stepper-run/01-rota_saturday.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 34,
+    "expected": 38,
+    "files": [
+      "screenshots/plain-opus-rota/home-home-light.png",
+      "screenshots/plain-opus-rota/home-home-dark.png",
+      "screenshots/plain-opus-rota/volunteers-list-light.png",
+      "screenshots/plain-opus-rota/volunteers-list-dark.png",
+      "screenshots/plain-opus-rota/volunteers-new-light.png",
+      "screenshots/plain-opus-rota/volunteers-new-dark.png",
+      "screenshots/plain-opus-rota/volunteers-new-invalid-light.png",
+      "screenshots/plain-opus-rota/volunteers-new-invalid-dark.png",
+      "screenshots/plain-opus-rota/volunteers-detail-light.png",
+      "screenshots/plain-opus-rota/volunteers-detail-dark.png",
+      "screenshots/plain-opus-rota/volunteers-edit-light.png",
+      "screenshots/plain-opus-rota/volunteers-edit-dark.png",
+      "screenshots/plain-opus-rota/volunteers-delete-light.png",
+      "screenshots/plain-opus-rota/volunteers-delete-dark.png",
+      "screenshots/plain-opus-rota/shifts-list-light.png",
+      "screenshots/plain-opus-rota/shifts-list-dark.png",
+      "screenshots/plain-opus-rota/shifts-new-light.png",
+      "screenshots/plain-opus-rota/shifts-new-dark.png",
+      "screenshots/plain-opus-rota/shifts-new-invalid-light.png",
+      "screenshots/plain-opus-rota/shifts-new-invalid-dark.png",
+      "screenshots/plain-opus-rota/shifts-detail-light.png",
+      "screenshots/plain-opus-rota/shifts-detail-dark.png",
+      "screenshots/plain-opus-rota/shifts-edit-light.png",
+      "screenshots/plain-opus-rota/shifts-edit-dark.png",
+      "screenshots/plain-opus-rota/shifts-delete-light.png",
+      "screenshots/plain-opus-rota/shifts-delete-dark.png",
+      "screenshots/plain-opus-rota/signups-list-light.png",
+      "screenshots/plain-opus-rota/signups-list-dark.png",
+      "screenshots/plain-opus-rota/signups-new-light.png",
+      "screenshots/plain-opus-rota/signups-new-dark.png",
+      "screenshots/plain-opus-rota/signups-new-invalid-light.png",
+      "screenshots/plain-opus-rota/signups-new-invalid-dark.png",
+      "screenshots/plain-opus-rota/signups-detail-light.png",
+      "screenshots/plain-opus-rota/signups-detail-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 34 screenshots"
+  },
+  "outOfCoverage": null
+}

@@ -1,0 +1,115 @@
+{
+  "cell": "seeded-haiku-workorders",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "workorders",
+  "status": "gate_failed",
+  "reason": "the generator failed (exit 3):\nok 188 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.802873\n  type: 'test'\n  ...\n# Subtest: WorkOrder: the app starts with its hooks loaded\nok 189 - WorkOrder: the app starts with its hooks loaded\n  ---\n  duration_ms: 2545.631122\n  type: 'test'\n  ...\n1..189\n# tests 189\n# suites 0\n# pass 188\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 4780.365285",
+  "infra": false,
+  "seconds": 125,
+  "judgeSeconds": 75,
+  "calls": 4,
+  "costUsd": 0.07636331,
+  "costEstimated": false,
+  "tokens": {
+    "input": 8,
+    "output": 22912,
+    "cacheRead": 165707,
+    "cacheCreation": 50061
+  },
+  "turns": 8,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T18:07:00.350Z",
+  "spec": "/home/claude/trial-p2/runs/run1/seeded/workorders/haiku/spec.3.json",
+  "custom": [],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 5,
+    "fail": 12,
+    "reason": "12 of 17 failed; first: anyone signed in reports; it is numbered, normal unless said, and the server keeps who and when (numbers count up)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "workorders_fix",
+        "passed": false,
+        "reason": "1 failed of 45 steps; first: step 18 of 45 \"API: accepted\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:36307/work-orders/ee1b3762-7f77-4948-b5f9-eef1be614e87/take answered 501, expected 200; body '{\"error\":\"the take effect is not implemented: write it in src/server/work-order.custom.ts\"}'); log out/stepper-run/01-workorders_fix.log"
+      }
+    ],
+    "reason": "workorders_fix: 1 failed of 45 steps; first: step 18 of 45 \"API: accepted\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:36307/work-orders/ee1b3762-7f77-4948-b5f9-eef1be614e87/take answered 501, expected 200; body '{\"error\":\"the take effect is not implemented: write it in src/server/work-order.custom.ts\"}'); log out/stepper-run/01-workorders_fix.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n# Subtest: WorkOrder: the app starts with its hooks loaded\nok 189 - WorkOrder: the app starts with its hooks loaded\n  ---\n  duration_ms: 2345.302523\n  type: 'test'\n  ...\n1..189\n# tests 189\n# suites 0\n# pass 188\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 7545.662036"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 38,
+    "expected": 40,
+    "files": [
+      "screenshots/seeded-haiku-workorders/home-home-light.png",
+      "screenshots/seeded-haiku-workorders/home-home-dark.png",
+      "screenshots/seeded-haiku-workorders/locations-list-light.png",
+      "screenshots/seeded-haiku-workorders/locations-list-dark.png",
+      "screenshots/seeded-haiku-workorders/locations-new-light.png",
+      "screenshots/seeded-haiku-workorders/locations-new-dark.png",
+      "screenshots/seeded-haiku-workorders/locations-new-invalid-light.png",
+      "screenshots/seeded-haiku-workorders/locations-new-invalid-dark.png",
+      "screenshots/seeded-haiku-workorders/locations-detail-light.png",
+      "screenshots/seeded-haiku-workorders/locations-detail-dark.png",
+      "screenshots/seeded-haiku-workorders/locations-edit-light.png",
+      "screenshots/seeded-haiku-workorders/locations-edit-dark.png",
+      "screenshots/seeded-haiku-workorders/locations-delete-light.png",
+      "screenshots/seeded-haiku-workorders/locations-delete-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-list-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-list-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-new-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-new-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-new-invalid-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-new-invalid-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-detail-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-detail-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-edit-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-edit-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-delete-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-delete-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-board-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-board-dark.png",
+      "screenshots/seeded-haiku-workorders/comments-list-light.png",
+      "screenshots/seeded-haiku-workorders/comments-list-dark.png",
+      "screenshots/seeded-haiku-workorders/comments-new-light.png",
+      "screenshots/seeded-haiku-workorders/comments-new-dark.png",
+      "screenshots/seeded-haiku-workorders/comments-new-invalid-light.png",
+      "screenshots/seeded-haiku-workorders/comments-new-invalid-dark.png",
+      "screenshots/seeded-haiku-workorders/comments-detail-light.png",
+      "screenshots/seeded-haiku-workorders/comments-detail-dark.png",
+      "screenshots/seeded-haiku-workorders/comments-delete-light.png",
+      "screenshots/seeded-haiku-workorders/comments-delete-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 38 screenshots"
+  },
+  "outOfCoverage": null
+}

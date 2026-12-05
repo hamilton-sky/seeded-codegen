@@ -1,0 +1,45 @@
+{
+  "cell": "seeded-haiku-conference",
+  "automated": {
+    "score": 60,
+    "parts": {
+      "overflow": 100,
+      "axe": 100,
+      "title": 0,
+      "density": 0,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 0,
+      "titleBad": 0,
+      "lists": 0,
+      "listsFitting": 0,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (38)",
+    "default.phone: not captured (40)",
+    "long.desktop: not captured (38)",
+    "long.phone: not captured (40)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 0,
+      "hierarchy": 0,
+      "density": 0,
+      "copy": 0,
+      "destructive": 0,
+      "responsive": 0,
+      "theme": 0
+    },
+    "score": 0,
+    "calls": 0,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [],
+  "score": 24
+}

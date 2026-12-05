@@ -1,0 +1,116 @@
+{
+  "cell": "seeded-opus-assets",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "assets",
+  "status": "ok",
+  "reason": "5 of 14 failed; first: a laptop is held to its limits: serial, model, a purchase not in the future, a warranty after it ({\"serial\":\"AB-123\"})",
+  "infra": false,
+  "seconds": 427,
+  "judgeSeconds": 51,
+  "calls": 4,
+  "costUsd": 3.0801024,
+  "costEstimated": false,
+  "tokens": {
+    "input": 8,
+    "output": 26676,
+    "cacheRead": 94249,
+    "cacheCreation": 105430
+  },
+  "turns": 8,
+  "retries": 1,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T23:09:38.896Z",
+  "spec": "/home/claude/trial-p2/runs/run3/seeded/assets/opus/spec.1.json",
+  "custom": [
+    {
+      "path": "src/server/laptop.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/licence.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/person.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/laptop.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/licence.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/person.custom.test.ts",
+      "written": true
+    }
+  ],
+  "finish": {
+    "rounds": 0,
+    "failuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    },
+    "costUsd": 0,
+    "ok": false,
+    "initialFailuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    }
+  },
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 9,
+    "fail": 5,
+    "reason": "5 of 14 failed; first: a laptop is held to its limits: serial, model, a purchase not in the future, a warranty after it ({\"serial\":\"AB-123\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "assets_handover",
+        "passed": false,
+        "reason": "1 failed of 37 steps; first: step 1 of 37 \"UI: Noor adds herself on her first day\" assets_create failed (assets_create: the new person's page does not show {'Id': '408b8aab-758c-43b2-95ed-d028c441364f', 'Full name': 'Noor Haddad', 'Email': 'noor.haddad@corp.example', 'Department': 'sales'}; it shows {'Id': '408b8aab-758c-43b2-95ed-d028c441364f', 'Full name': 'Noor Haddad', 'Work email': 'noor.haddad@co); log out/stepper-run/01-assets_handover.log"
+      }
+    ],
+    "reason": "assets_handover: 1 failed of 37 steps; first: step 1 of 37 \"UI: Noor adds herself on her first day\" assets_create failed (assets_create: the new person's page does not show {'Id': '408b8aab-758c-43b2-95ed-d028c441364f', 'Full name': 'Noor Haddad', 'Email': 'noor.haddad@corp.example', 'Department': 'sales'}; it shows {'Id': '408b8aab-758c-43b2-95ed-d028c441364f', 'Full name': 'Noor Haddad', 'Work email': 'noor.haddad@co); log out/stepper-run/01-assets_handover.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 48,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (48)"
+  },
+  "outOfCoverage": null
+}

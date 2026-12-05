@@ -1,0 +1,60 @@
+{
+  "cell": "seeded-haiku-rota",
+  "automated": {
+    "score": 99,
+    "parts": {
+      "overflow": 100,
+      "axe": 95,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 1,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 2,
+      "copy": 3,
+      "destructive": 4,
+      "responsive": 2.5,
+      "theme": 3
+    },
+    "score": 73.2,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: Consistent, on-kit panel UI in light and dark with clear human error messages and a delete modal that names the volunteer and their 1 sign-up; weaker on the raw ID row on the detail page, long names wrapping, a table cut off on the right, and a bulky phone header. B: Reads fine on desktop but shows code-style error messages (fullName, userName), a delete prompt that doesn't name the volunteer, unstyled inputs and browser-default links, and a phone layout with no menu that scrolls sideways and wraps cells word by word."
+    },
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: Looks like the kit in both themes, with breadcrumbs, readable error messages and a delete dialog that names the volunteer and says their sign-ups go too, but very long names push the table out sideways, the phone table is cut off on the right, and the detail page shows a raw UUID. B: Plain and largely unstyled (browser-default blue links and native inputs), with code-style errors ('fullName must be…'), a small delete popover that never names the volunteer, a raw UUID on the detail page, and a phone layout that runs sideways with no menu."
+    }
+  ],
+  "score": 83.5
+}

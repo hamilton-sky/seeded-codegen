@@ -1,0 +1,5 @@
+wrote stub: server/handling_custom.py
+wrote stub: server/sample_custom.py
+wrote stub: tests/test_handling_custom.py
+wrote stub: tests/test_sample_custom.py
+ok: 2 resources, UI "lab" built, Python backend, ruff and strict mypy clean, web and generated tests passed -> /home/claude/refspec/seeded/lab/opus/app

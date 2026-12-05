@@ -1,0 +1,4 @@
+- Contract.stateMachine: status is already server-set by the state machine; remove its readOnly.
+- Contract.search: notes must be a text field (not a number, a boolean or a date).
+- Contract.number.field: reference has default; remove it: the server sets the number and keeps it unique.
+- Contract.number.field: reference has readOnly; remove it: the server sets the number and keeps it unique.

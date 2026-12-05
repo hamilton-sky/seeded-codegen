@@ -1,0 +1,135 @@
+{
+  "cell": "seeded-opus-clinic",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "clinic",
+  "status": "ok",
+  "reason": "1 of 20 failed; first: the day's list: by practitioner, status and a range of start times, in time order, a page at a time (Expected values to be strictly equal:)",
+  "infra": false,
+  "seconds": 238.5,
+  "judgeSeconds": 96,
+  "calls": 4,
+  "costUsd": 2.004698,
+  "costEstimated": false,
+  "tokens": {
+    "input": 8,
+    "output": 12866,
+    "cacheRead": 87153,
+    "cacheCreation": 82099
+  },
+  "turns": 8,
+  "retries": 1,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T23:18:22.692Z",
+  "spec": "/home/claude/trial-p2/runs/run3/seeded/clinic/opus/spec.2.json",
+  "custom": [
+    {
+      "path": "src/server/appointment.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/appointment.custom.test.ts",
+      "written": true
+    }
+  ],
+  "finish": {
+    "rounds": 0,
+    "failuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    },
+    "costUsd": 0,
+    "ok": false,
+    "initialFailuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    }
+  },
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 19,
+    "fail": 1,
+    "reason": "1 of 20 failed; first: the day's list: by practitioner, status and a range of start times, in time order, a page at a time (Expected values to be strictly equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "clinic_day",
+        "passed": false,
+        "reason": "1 failed of 41 steps; first: step 23 of 41 \"UI: it shows the physio, the patient, the length and booked\" clinic_assert_detail failed (clinic_assert_detail: expected {'Practitioner': 'Joana Reis', 'Patient': 'Tiago Neves', 'Minutes': '45', 'Status': 'booked'}; the page shows {'Minutes': None}); log out/stepper-run/01-clinic_day.log"
+      }
+    ],
+    "reason": "clinic_day: 1 failed of 41 steps; first: step 23 of 41 \"UI: it shows the physio, the patient, the length and booked\" clinic_assert_detail failed (clinic_assert_detail: expected {'Practitioner': 'Joana Reis', 'Patient': 'Tiago Neves', 'Minutes': '45', 'Status': 'booked'}; the page shows {'Minutes': None}); log out/stepper-run/01-clinic_day.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 34,
+    "expected": 36,
+    "files": [
+      "screenshots/seeded-opus-clinic/practitioners-list-light.png",
+      "screenshots/seeded-opus-clinic/practitioners-list-dark.png",
+      "screenshots/seeded-opus-clinic/practitioners-new-light.png",
+      "screenshots/seeded-opus-clinic/practitioners-new-dark.png",
+      "screenshots/seeded-opus-clinic/practitioners-new-invalid-light.png",
+      "screenshots/seeded-opus-clinic/practitioners-new-invalid-dark.png",
+      "screenshots/seeded-opus-clinic/practitioners-detail-light.png",
+      "screenshots/seeded-opus-clinic/practitioners-detail-dark.png",
+      "screenshots/seeded-opus-clinic/practitioners-edit-light.png",
+      "screenshots/seeded-opus-clinic/practitioners-edit-dark.png",
+      "screenshots/seeded-opus-clinic/practitioners-delete-light.png",
+      "screenshots/seeded-opus-clinic/practitioners-delete-dark.png",
+      "screenshots/seeded-opus-clinic/patients-list-light.png",
+      "screenshots/seeded-opus-clinic/patients-list-dark.png",
+      "screenshots/seeded-opus-clinic/patients-new-light.png",
+      "screenshots/seeded-opus-clinic/patients-new-dark.png",
+      "screenshots/seeded-opus-clinic/patients-new-invalid-light.png",
+      "screenshots/seeded-opus-clinic/patients-new-invalid-dark.png",
+      "screenshots/seeded-opus-clinic/patients-detail-light.png",
+      "screenshots/seeded-opus-clinic/patients-detail-dark.png",
+      "screenshots/seeded-opus-clinic/patients-edit-light.png",
+      "screenshots/seeded-opus-clinic/patients-edit-dark.png",
+      "screenshots/seeded-opus-clinic/patients-delete-light.png",
+      "screenshots/seeded-opus-clinic/patients-delete-dark.png",
+      "screenshots/seeded-opus-clinic/appointments-list-light.png",
+      "screenshots/seeded-opus-clinic/appointments-list-dark.png",
+      "screenshots/seeded-opus-clinic/appointments-new-light.png",
+      "screenshots/seeded-opus-clinic/appointments-new-dark.png",
+      "screenshots/seeded-opus-clinic/appointments-new-invalid-light.png",
+      "screenshots/seeded-opus-clinic/appointments-new-invalid-dark.png",
+      "screenshots/seeded-opus-clinic/appointments-detail-light.png",
+      "screenshots/seeded-opus-clinic/appointments-detail-dark.png",
+      "screenshots/seeded-opus-clinic/appointments-edit-light.png",
+      "screenshots/seeded-opus-clinic/appointments-edit-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 34 screenshots"
+  },
+  "outOfCoverage": null
+}

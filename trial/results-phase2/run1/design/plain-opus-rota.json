@@ -1,0 +1,62 @@
+{
+  "cell": "plain-opus-rota",
+  "automated": {
+    "score": 56,
+    "parts": {
+      "overflow": 30,
+      "axe": 100,
+      "title": 0,
+      "density": 100,
+      "phoneNav": 50
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 14,
+      "axe": 0,
+      "titleBad": 5,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": [
+        "nav-landmark"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2,
+      "hierarchy": 3,
+      "density": 1.5,
+      "copy": 3,
+      "destructive": 2,
+      "responsive": 2,
+      "theme": 1
+    },
+    "score": 51.8,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: The layout is clear, but the font falls back to a serif and the links are the browser's default blue. The detail page shows a raw ID, and each sign-up is listed by its UUID instead of a name. Long names wrap into a narrow column of one or two words per line, and the delete dialog doesn't say that the volunteer's sign-ups will be removed too. B: Styling is consistent in light and dark, with breadcrumbs, tabs and a strong delete dialog that names the volunteer and says their sign-up will be deleted. Against that, the detail page shows a raw ID, a sign-in form for testing fills the header (and most of the phone screen), and on long text and on the phone the table spills past the right edge."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: clear title and decent copy, but the serif fallback font and default blue links look unstyled, sign-ups are listed by UUID, long text crushes columns, and the delete dialog doesn't mention losing sign-ups. B: consistent kit styling with breadcrumbs, tabs and a strong delete dialog that names the record and its sign-up, but a dev sign-in strip clutters the header and wide tables overflow on long text and the phone."
+    }
+  ],
+  "score": 53.5
+}

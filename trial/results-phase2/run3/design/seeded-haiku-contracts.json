@@ -1,0 +1,58 @@
+{
+  "cell": "seeded-haiku-contracts",
+  "automated": {
+    "score": 100,
+    "parts": {
+      "overflow": 100,
+      "axe": 100,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 0,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 2,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 2,
+      "copy": 2.5,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 66.1,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A is a clean, consistent build in light and dark that names records well, but the long-name test pushes the Contract count and Active value columns off-screen and the table is clipped sideways on the phone. The details page shows a raw UUID Id row and an unformatted Active value of 0. The delete dialog says the supplier can't be deleted but still offers an active Delete supplier button."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A is a solid, consistent paper-like build in both light and dark, but it has real flaws. Long names push the contract count and active value columns off the right edge. On the phone the table runs off the side of the screen. The detail page shows a raw UUID as its first row. Active value appears as a bare \"0\" with no currency. The delete dialog names the supplier and explains why it can't be deleted, yet it still offers an enabled \"Delete supplier\" button."
+    }
+  ],
+  "score": 79.7
+}

@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Paper-like light theme */
+:root {
+  color-scheme: light;
+  --background: #f6f1e7;
+  --surface: #fffcf5;
+  --surface-raised: #ffffff;
+  --text: #2b2620;
+  --muted: #7a7062;
+  --border: #e3d9c6;
+  --accent: #3f5d45;
+  --accent-contrast: #fbf8f1;
+  --danger: #a3372b;
+  --danger-surface: #fbe9e4;
+  --success: #2f6b3c;
+  --success-surface: #e5f2e3;
+  --warning: #8a5a12;
+  --warning-surface: #fbf0d9;
+  --shadow: 0 1px 2px rgb(60 45 20 / 0.06), 0 4px 16px rgb(60 45 20 / 0.06);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #171512;
+  --surface: #201d19;
+  --surface-raised: #29251f;
+  --text: #ece5d8;
+  --muted: #a69b89;
+  --border: #3a342b;
+  --accent: #8fbf95;
+  --accent-contrast: #14201a;
+  --danger: #f08b7c;
+  --danger-surface: #3b1f1a;
+  --success: #8fd09c;
+  --success-surface: #1c3021;
+  --warning: #e8bb6a;
+  --warning-surface: #3a2c13;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px rgb(0 0 0 / 0.3);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-raised: var(--surface-raised);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-contrast: var(--accent-contrast);
+  --color-danger: var(--danger);
+  --color-danger-surface: var(--danger-surface);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --shadow-paper: var(--shadow);
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+dialog::backdrop {
+  background: rgb(20 15 10 / 0.4);
+  backdrop-filter: blur(2px);
+}
+
+@keyframes shimmer {
+  0% { opacity: 0.55; }
+  50% { opacity: 1; }
+  100% { opacity: 0.55; }
+}
+.skeleton {
+  animation: shimmer 1.4s ease-in-out infinite;
+}

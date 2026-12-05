@@ -1,0 +1,99 @@
+{
+  "cell": "plain-opus-contracts",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "contracts",
+  "status": "ok",
+  "reason": "2 of 15 failed; first: a supplier has a name no other supplier has, and a website only if it starts with http:// or https:// (Expected values to be strictly equal:)",
+  "infra": false,
+  "seconds": 554.5,
+  "judgeSeconds": 106,
+  "calls": 1,
+  "costUsd": 2.4564914,
+  "costEstimated": false,
+  "tokens": {
+    "input": 68,
+    "output": 62021,
+    "cacheRead": 1997277,
+    "cacheCreation": 102043
+  },
+  "turns": 84,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T17:06:23.017Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 13,
+    "fail": 2,
+    "reason": "2 of 15 failed; first: a supplier has a name no other supplier has, and a website only if it starts with http:// or https:// (Expected values to be strictly equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "contracts_notice",
+        "passed": false,
+        "reason": "1 failed of 34 steps; first: step 26 of 34 \"UI: list the draft contracts\" contracts_open_list failed (contracts_open_list: set_filter() did not set the Status filter to 'draft'); log out/stepper-run/01-contracts_notice.log"
+      }
+    ],
+    "reason": "contracts_notice: 1 failed of 34 steps; first: step 26 of 34 \"UI: list the draft contracts\" contracts_open_list failed (contracts_open_list: set_filter() did not set the Status filter to 'draft'); log out/stepper-run/01-contracts_notice.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 24,
+    "expected": 28,
+    "files": [
+      "screenshots/plain-opus-contracts/suppliers-list-light.png",
+      "screenshots/plain-opus-contracts/suppliers-list-dark.png",
+      "screenshots/plain-opus-contracts/suppliers-new-light.png",
+      "screenshots/plain-opus-contracts/suppliers-new-dark.png",
+      "screenshots/plain-opus-contracts/suppliers-new-invalid-light.png",
+      "screenshots/plain-opus-contracts/suppliers-new-invalid-dark.png",
+      "screenshots/plain-opus-contracts/suppliers-detail-light.png",
+      "screenshots/plain-opus-contracts/suppliers-detail-dark.png",
+      "screenshots/plain-opus-contracts/suppliers-edit-light.png",
+      "screenshots/plain-opus-contracts/suppliers-edit-dark.png",
+      "screenshots/plain-opus-contracts/suppliers-delete-light.png",
+      "screenshots/plain-opus-contracts/suppliers-delete-dark.png",
+      "screenshots/plain-opus-contracts/contracts-list-light.png",
+      "screenshots/plain-opus-contracts/contracts-list-dark.png",
+      "screenshots/plain-opus-contracts/contracts-new-light.png",
+      "screenshots/plain-opus-contracts/contracts-new-dark.png",
+      "screenshots/plain-opus-contracts/contracts-new-invalid-light.png",
+      "screenshots/plain-opus-contracts/contracts-new-invalid-dark.png",
+      "screenshots/plain-opus-contracts/contracts-detail-light.png",
+      "screenshots/plain-opus-contracts/contracts-detail-dark.png",
+      "screenshots/plain-opus-contracts/contracts-edit-light.png",
+      "screenshots/plain-opus-contracts/contracts-edit-dark.png",
+      "screenshots/plain-opus-contracts/contracts-delete-light.png",
+      "screenshots/plain-opus-contracts/contracts-delete-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 24 screenshots"
+  },
+  "outOfCoverage": null
+}

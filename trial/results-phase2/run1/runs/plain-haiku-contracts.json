@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-contracts",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "contracts",
+  "status": "ok",
+  "reason": "1 of 15 failed; first: a supplier has a name no other supplier has, and a website only if it starts with http:// or https:// (Expected values to be strictly equal:)",
+  "infra": false,
+  "seconds": 213.7,
+  "judgeSeconds": 521,
+  "calls": 1,
+  "costUsd": 0.04113149,
+  "costEstimated": false,
+  "tokens": {
+    "input": 14,
+    "output": 54561,
+    "cacheRead": 280399,
+    "cacheCreation": 55228
+  },
+  "turns": 31,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T17:06:23.020Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 14,
+    "fail": 1,
+    "reason": "1 of 15 failed; first: a supplier has a name no other supplier has, and a website only if it starts with http:// or https:// (Expected values to be strictly equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "contracts_notice",
+        "passed": false,
+        "reason": "1 failed of 34 steps; first: step 1 of 34 \"UI: add the laundry supplier\" contracts_create failed (contracts_create: open_new() did not show the new supplier form); log out/stepper-run/01-contracts_notice.log"
+      }
+    ],
+    "reason": "contracts_notice: 1 failed of 34 steps; first: step 1 of 34 \"UI: add the laundry supplier\" contracts_create failed (contracts_create: open_new() did not show the new supplier form); log out/stepper-run/01-contracts_notice.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": false,
+      "reason": "exit 1\ntransforming...\n✓ 1 modules transformed.\n✗ Build failed in 11ms\nerror during build:\nBuild failed with 1 error:\n[UNRESOLVED_ENTRY] Cannot resolve entry module src/web/index.html.\n    at aggregateBindingErrorsIntoJsError (file:///home/claude/trial-p2/runs/run1/plain/contracts/haiku/app/node_modules/rolldown/dist/shared/error-z4CTM_u3.mjs:110:18)\n    at unwrapBindingResult (file:///home/claude/trial-p2/runs/run1/plain/contracts/haiku/app/node_modules/rolldown/dist/shared/error-z4CTM_u3.mjs:78:128)\n    at #build (file:///home/claude/trial-p2/runs/run1/plain/contracts/haiku/app/node_modules/rolldown/dist/shared/rolldown-CiTwiklC.mjs:121:26)\n    at async buildEnvironment (file:///home/claude/trial-p2/runs/run1/plain/contracts/haiku/app/node_modules/vite/dist/node/chunks/node.js:35414:66)\n    at async Object.build (file:///home/claude/trial-p2/runs/run1/plain/contracts/haiku/app/node_modules/vite/dist/node/chunks/node.js:35850:19)\n    at async Object.buildApp (file:///home/claude/trial-p2/runs/run1/plain/contracts/haiku/app/node_modules/vite/dist/node/chunks/node.js:35847:153)\n    at async CAC.<anonymous> (file:///home/claude/trial-p2/runs/run1/plain/contracts/haiku/app/node_modules/vite/dist/node/cli.js:1032:3) {\n  errors: [Getter/Setter]\n}"
+    },
+    "reason": "build: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: 0 screenshots"
+  },
+  "outOfCoverage": null
+}

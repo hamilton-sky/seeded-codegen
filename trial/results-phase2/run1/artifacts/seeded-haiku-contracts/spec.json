@@ -1,0 +1,280 @@
+{
+  "resources": [
+    {
+      "name": "Supplier",
+      "path": "suppliers",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "unique": true,
+          "ignoreCase": true,
+          "label": "Supplier name"
+        },
+        {
+          "name": "website",
+          "type": "url",
+          "optional": true,
+          "label": "Website"
+        },
+        {
+          "name": "phone",
+          "type": "phone",
+          "optional": true,
+          "label": "Phone"
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [],
+      "counters": [],
+      "sort": {
+        "field": "name",
+        "caseInsensitive": true
+      },
+      "aggregates": [
+        {
+          "name": "contractCount",
+          "op": "count",
+          "children": "Contract"
+        },
+        {
+          "name": "activeValue",
+          "op": "sum",
+          "children": "Contract",
+          "field": "annualValue",
+          "where": {
+            "status": "active"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Contract",
+      "path": "contracts",
+      "title": [
+        "reference",
+        "title"
+      ],
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "label": "Title"
+        },
+        {
+          "name": "annualValue",
+          "type": "number",
+          "min": 0,
+          "max": 10000000,
+          "label": "Yearly value (EUR)"
+        },
+        {
+          "name": "startDate",
+          "type": "string",
+          "format": "date",
+          "label": "Start date"
+        },
+        {
+          "name": "endDate",
+          "type": "string",
+          "format": "date",
+          "label": "End date"
+        },
+        {
+          "name": "noticeDays",
+          "type": "integer",
+          "min": 0,
+          "max": 365,
+          "default": 60,
+          "label": "Notice days"
+        },
+        {
+          "name": "renewalMonths",
+          "type": "integer",
+          "min": 1,
+          "max": 60,
+          "default": 12,
+          "label": "Renewal months"
+        },
+        {
+          "name": "owner",
+          "type": "string",
+          "format": "email",
+          "label": "Owner (email)"
+        },
+        {
+          "name": "document",
+          "type": "file",
+          "accept": [
+            "application/pdf"
+          ],
+          "optional": true,
+          "label": "Signed contract (PDF)"
+        },
+        {
+          "name": "notes",
+          "type": "string",
+          "optional": true,
+          "maxLength": 5000,
+          "label": "Notes"
+        },
+        {
+          "name": "reference",
+          "type": "string",
+          "label": "Reference"
+        },
+        {
+          "name": "noticeBy",
+          "type": "string",
+          "format": "date",
+          "readOnly": true,
+          "default": "1970-01-01",
+          "label": "Notice by"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "draft",
+            "active",
+            "terminated",
+            "expired"
+          ],
+          "default": "draft",
+          "label": "Status"
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Supplier",
+          "field": "supplierId",
+          "onDelete": "restrict",
+          "nestedList": true
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "supplierId",
+        "status",
+        {
+          "field": "endDate",
+          "match": "range"
+        },
+        {
+          "field": "noticeBy",
+          "match": "range"
+        },
+        {
+          "field": "noticeDays",
+          "match": "range"
+        },
+        {
+          "field": "annualValue",
+          "match": "range"
+        }
+      ],
+      "counters": [],
+      "search": {
+        "fields": [
+          "title",
+          "notes"
+        ]
+      },
+      "sort": {
+        "field": "endDate"
+      },
+      "paginate": {
+        "defaultLimit": 10,
+        "maxLimit": 100
+      },
+      "compare": [
+        {
+          "left": "endDate",
+          "op": "gt",
+          "right": "startDate",
+          "message": "End date must be after the start date"
+        }
+      ],
+      "number": {
+        "field": "reference",
+        "pattern": "CT-{YYYY}-{NNNN}",
+        "resetYearly": true
+      },
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate",
+        "beforeDelete"
+      ],
+      "hookSets": [
+        "noticeBy"
+      ],
+      "stateMachine": {
+        "field": "status",
+        "tones": {
+          "draft": "neutral",
+          "active": "success",
+          "terminated": "danger",
+          "expired": "warning"
+        },
+        "transitions": [
+          {
+            "name": "activate",
+            "from": [
+              "draft"
+            ],
+            "to": "active",
+            "label": "Activate",
+            "effect": true
+          },
+          {
+            "name": "renew",
+            "from": [
+              "active"
+            ],
+            "to": "active",
+            "label": "Renew",
+            "effect": true
+          },
+          {
+            "name": "terminate",
+            "from": [
+              "active"
+            ],
+            "to": "terminated",
+            "label": "Terminate",
+            "effect": true
+          },
+          {
+            "name": "expire",
+            "from": [
+              "active"
+            ],
+            "to": "expired",
+            "label": "Mark expired",
+            "effect": true
+          }
+        ]
+      }
+    }
+  ],
+  "ui": {
+    "kit": "panel-frame-ui",
+    "theme": "paper",
+    "motion": "none"
+  }
+}

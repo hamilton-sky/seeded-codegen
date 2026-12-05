@@ -1,0 +1,7 @@
+wrote stub: src/server/shift.custom.ts
+wrote stub: src/server/signup.custom.ts
+wrote stub: src/server/volunteer.custom.ts
+wrote stub: test/shift.custom.test.ts
+wrote stub: test/signup.custom.test.ts
+wrote stub: test/volunteer.custom.test.ts
+ok: 3 resources, UI "rota" built, strict tsc clean (server and web), generated tests passed -> /home/claude/refspec/seeded/rota/opus/app

@@ -1,0 +1,74 @@
+{
+  "cell": "plain-opus-feedback",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "feedback",
+  "status": "ok",
+  "reason": "feedback_triage: 1 failed of 39 steps; first: step 33 of 39 \"UI: list the closed feedback\" feedback_open_list failed (feedback_open_list: set_filter() did not set the Status filter to 'closed'); log out/stepper-run/01-feedback_triage.log",
+  "infra": false,
+  "seconds": 515.4,
+  "judgeSeconds": 18,
+  "calls": 1,
+  "costUsd": 2.3003542000000006,
+  "costEstimated": false,
+  "tokens": {
+    "input": 56,
+    "output": 65322,
+    "cacheRead": 1436931,
+    "cacheCreation": 88288
+  },
+  "turns": 56,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T18:41:49.842Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 12,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "feedback_triage",
+        "passed": false,
+        "reason": "1 failed of 39 steps; first: step 33 of 39 \"UI: list the closed feedback\" feedback_open_list failed (feedback_open_list: set_filter() did not set the Status filter to 'closed'); log out/stepper-run/01-feedback_triage.log"
+      }
+    ],
+    "reason": "feedback_triage: 1 failed of 39 steps; first: step 33 of 39 \"UI: list the closed feedback\" feedback_open_list failed (feedback_open_list: set_filter() did not set the Status filter to 'closed'); log out/stepper-run/01-feedback_triage.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+  },
+  "outOfCoverage": null
+}

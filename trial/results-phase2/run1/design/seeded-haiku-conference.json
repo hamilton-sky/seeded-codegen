@@ -1,0 +1,58 @@
+{
+  "cell": "seeded-haiku-conference",
+  "automated": {
+    "score": 85,
+    "parts": {
+      "overflow": 30,
+      "axe": 95,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 14,
+      "axe": 1,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 1.5,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 1
+    },
+    "score": 58.9,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A is tidy and uses names in its links, headings and the confirmation dialog, but it falls short in a few places. The detail page shows a raw UUID in an Id row. With long text, the name and email columns wrap and truncate, and the Sessions column is cut off. On the phone, the table clips its Website and Sessions columns, and the menu uses odd two-letter badges like OV and SP. The theme is a custom green one with bold, non-uppercase buttons, not the default MUI theme that was asked for. The Delete button and the confirm button in its dialog are only red outlines, not filled."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A has a clear speaker-name first column and title, a solid delete confirmation that names the speaker, and friendly validation messages ('Enter a full name'). Its weak points: a raw UUID 'Id' row on the detail page, long text wraps names onto two lines, truncates emails and drops the Sessions column off the table on desktop and phone, the bio is shown as plain text rather than formatted Markdown, the bare 'New' and 'Default order' labels are vague, and the custom green palette, bold sentence-case buttons and non-Roboto type don't look like MUI's default theme."
+    }
+  ],
+  "score": 69.3
+}

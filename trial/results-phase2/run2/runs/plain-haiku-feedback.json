@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-feedback",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "feedback",
+  "status": "ok",
+  "reason": "1 of 12 failed; first: feedback is triaged once it has a topic, closed, and reopened back to triaged (not triaged yet)",
+  "infra": false,
+  "seconds": 477.7,
+  "judgeSeconds": 31,
+  "calls": 1,
+  "costUsd": 0.22306555000000003,
+  "costEstimated": false,
+  "tokens": {
+    "input": 20,
+    "output": 129262,
+    "cacheRead": 801547,
+    "cacheCreation": 140604
+  },
+  "turns": 45,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T18:38:04.810Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 11,
+    "fail": 1,
+    "reason": "1 of 12 failed; first: feedback is triaged once it has a topic, closed, and reopened back to triaged (not triaged yet)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "feedback_triage",
+        "passed": false,
+        "reason": "1 failed of 39 steps; first: step 1 of 39 \"UI: make the topic late driver\" feedback_create failed (feedback_create: open_new() did not show the new topic form); log out/stepper-run/01-feedback_triage.log"
+      }
+    ],
+    "reason": "feedback_triage: 1 failed of 39 steps; first: step 1 of 39 \"UI: make the topic late driver\" feedback_create failed (feedback_create: open_new() did not show the new topic form); log out/stepper-run/01-feedback_triage.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 1\nserver/logic.py:68: error: Incompatible return value type (got \"Select[Feedback]\", expected \"Select[tuple[Feedback]]\")  [return-value]\nserver/logic.py:77: error: Argument 1 to \"list\" has incompatible type \"Sequence[tuple[Feedback]]\"; expected \"Iterable[Feedback]\"  [arg-type]\nFound 2 errors in 1 file (checked 11 source files)"
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": false,
+      "reason": "exit 1\n    ╭─[ src/web/lib/router.ts:57:13 ]\n    │\n 57 │   return <a href={to} {...rest} onClick={handle} />;\n    │             ──┬─\n    │               ╰─── `>` expected\n────╯\n    at aggregateBindingErrorsIntoJsError (file:///home/claude/trial-p2/runs/run2/plain/feedback/haiku/app/node_modules/rolldown/dist/shared/error-z4CTM_u3.mjs:110:18)\n    at unwrapBindingResult (file:///home/claude/trial-p2/runs/run2/plain/feedback/haiku/app/node_modules/rolldown/dist/shared/error-z4CTM_u3.mjs:78:128)\n    at #build (file:///home/claude/trial-p2/runs/run2/plain/feedback/haiku/app/node_modules/rolldown/dist/shared/rolldown-CiTwiklC.mjs:121:26)\n    at async buildEnvironment (file:///home/claude/trial-p2/runs/run2/plain/feedback/haiku/app/node_modules/vite/dist/node/chunks/node.js:35414:66)\n    at async Object.build (file:///home/claude/trial-p2/runs/run2/plain/feedback/haiku/app/node_modules/vite/dist/node/chunks/node.js:35850:19)\n    at async Object.buildApp (file:///home/claude/trial-p2/runs/run2/plain/feedback/haiku/app/node_modules/vite/dist/node/chunks/node.js:35847:153)\n    at async CAC.<anonymous> (file:///home/claude/trial-p2/runs/run2/plain/feedback/haiku/app/node_modules/vite/dist/node/cli.js:1032:3) {\n  errors: [Getter/Setter]\n}"
+    },
+    "reason": "build: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+  },
+  "outOfCoverage": null
+}

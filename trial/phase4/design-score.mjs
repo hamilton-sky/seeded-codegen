@@ -156,6 +156,25 @@ function compactRequested(target) {
   } catch { return false; }
 }
 
+/** The app's dependencies, when a run pruned them (node_modules, .venv): what the judge installs, installed again. */
+async function ensureInstalled(app) {
+  const env = { ...process.env };
+  if (!existsSync(join(app, "node_modules"))) {
+    const r = await exec("npm", ["install", "--no-audit", "--no-fund"], { cwd: app, env, timeoutMs: 15 * 60_000 });
+    if (r.code !== 0) throw new Error(`npm install failed: ${r.out.trim().split("\n").slice(-2).join(" | ")}`);
+  }
+  if (!existsSync(join(app, "dist")) && existsSync(join(app, "package.json"))) {
+    // the UI is served from dist/: a pruned app builds it again, as the judge did (a failed build is the app's, and its pages are then not captured)
+    await exec("npm", ["run", "build"], { cwd: app, env, timeoutMs: 10 * 60_000 });
+  }
+  if (existsSync(join(app, "requirements.txt")) && !existsSync(join(app, ".venv"))) {
+    const py = process.env.CODEGEN_PYTHON || "python3.13";
+    let r = await exec(py, ["-m", "venv", ".venv"], { cwd: app, env, timeoutMs: 5 * 60_000 });
+    if (r.code === 0) r = await exec(join(app, ".venv", "bin", "pip"), ["install", "-q", "-r", "requirements.txt"], { cwd: app, env, timeoutMs: 15 * 60_000 });
+    if (r.code !== 0) throw new Error(`python install failed: ${r.out.trim().split("\n").slice(-2).join(" | ")}`);
+  }
+}
+
 async function probeCell(runs, results, cell) {
   const dir = cellDir(runs, cell);
   const app = join(dir, "app");
@@ -167,6 +186,7 @@ async function probeCell(runs, results, cell) {
   const runsData = [];
   const notes = [];
   if (existsSync(join(app, "package.json")) && existsSync(join(ref, "ui-pages.json"))) {
+    try { await ensureInstalled(app); } catch (e) { notes.push(String(e.message).slice(0, 300)); }
     const { startApp } = createRequire(import.meta.url)(join(REPO, "dist", "finish", "start-app.js"));
     const specPath = join(REPO, JSON.parse(readFileSync(join(REPO, "targets", target, "target.json"), "utf8")).spec);
     const env = { ...process.env, PYTHONDONTWRITEBYTECODE: "1", SCREENSHOT_ROLES: shotRoles(specPath) };
@@ -187,9 +207,15 @@ async function probeCell(runs, results, cell) {
       }
     }
   } else notes.push("no app or no reference to probe");
-  const auto = automated(runsData, { compact: compactRequested(target) });
+  // An app that starts but refuses the reference's sample rows cannot be photographed: that is "not scored", not a 0
+  // (a rule the request gave, such as a serial pattern, can be stricter than the sample). An app that does not start or
+  // build scores 0.
+  const refused = notes.find((n) => n.includes("could not create the sample rows"));
+  const auto = !runsData.length && refused
+    ? { score: null, unscored: refused.replace(/^[^:]*: no probes file \(exit \d+\): /, "").slice(0, 200), parts: {}, missing: [], counts: {} }
+    : automated(runsData, { compact: compactRequested(target) });
   writeFileSync(resultFile, JSON.stringify({ cell, automated: auto, notes }, null, 2) + "\n");
-  console.log(`${cell}: automated ${auto.score}${notes.length ? ` (${notes.length} note(s))` : ""}`);
+  console.log(`${cell}: automated ${auto.score ?? "not scored"}${notes.length ? ` (${notes.length} note(s))` : ""}`);
 }
 
 // ── Judge stage ───────────────────────────────────────────────────────────────
@@ -261,7 +287,7 @@ async function judgePair(runs, results, ledger, runNo, target, model, arms, judg
   for (const c of cells) {
     const files = imageSet(runs, c.cell);
     const auto = join(results, "design", `${c.cell}.json`);
-    const ok = files.length >= 3 && existsSync(auto);
+    const ok = files.length >= 3 && existsSync(auto) && JSON.parse(readFileSync(auto, "utf8")).automated?.score !== null;
     if (ok) have.push({ ...c, files }); else c.none = true;
   }
   const out = {};
@@ -297,6 +323,7 @@ async function judgePair(runs, results, ledger, runNo, target, model, arms, judg
     if (!existsSync(f)) continue;
     const d = JSON.parse(readFileSync(f, "utf8"));
     const good = calls.filter((x) => x.scores?.[c.arm]);
+    if (d.automated.score === null) { d.rubric = null; d.score = null; writeFileSync(f, JSON.stringify(d, null, 2) + "\n"); console.log(`${c.cell}: not scored (${d.automated.unscored})`); continue; }
     const rubric = c.none ? { criteria: Object.fromEntries(CRITERIA.map((k) => [k, 0])), score: 0 } : good.length ? rubricScore(good.map((x) => x.scores[c.arm])) : null;
     d.rubric = rubric ? { ...rubric, calls: good.length, judge: MODELS[judgeModel], blind: true } : { error: "no judge call returned scores", calls: 0 };
     d.judgeNotes = calls.map((x) => ({ order: x.order, notes: x.notes, error: x.error }));
@@ -318,13 +345,20 @@ async function main() {
   const cells = list("--cells") ?? resultFiles;
   if (stage !== "judge") {
     const queue = [...cells];
-    await Promise.all(Array.from({ length: jobs }, async () => { for (let c; (c = queue.shift());) await probeCell(runs, results, c); }));
+    const skip = process.argv.includes("--skip-existing");
+    await Promise.all(Array.from({ length: jobs }, async () => {
+      for (let c; (c = queue.shift());) {
+        if (skip && existsSync(join(results, "design", `${c}.json`))) continue; // --skip-existing: keep what an earlier pass measured
+        await probeCell(runs, results, c);
+      }
+    }));
   }
   if (stage !== "probes") {
     const ledger = join(results, "..", "design-ledger.jsonl");
     const groups = new Map();
+    const done = (c) => { try { const d = JSON.parse(readFileSync(join(results, "design", `${c}.json`), "utf8")); return d.rubric !== undefined || d.automated?.score === null; } catch { return false; } };
     for (const c of cells) { const p = cellParts(c); const k = `${p.target}|${p.model}`; groups.set(k, [...(groups.get(k) ?? []), p.arm]); }
-    const queue = [...groups.keys()];
+    const queue = [...groups.keys()].filter((k) => { const [t, m] = k.split("|"); return !(process.argv.includes("--skip-existing") && groups.get(k).every((a) => done(`${a}-${m}-${t}`))); });
     await Promise.all(Array.from({ length: jobs }, async () => {
       for (let k; (k = queue.shift());) {
         const [target, model] = k.split("|");

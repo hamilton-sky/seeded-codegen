@@ -1,0 +1,378 @@
+{
+  "resources": [
+    {
+      "name": "Person",
+      "path": "people",
+      "title": "fullName",
+      "fields": [
+        {
+          "name": "fullName",
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "format": "email",
+          "unique": true,
+          "ignoreCase": true
+        },
+        {
+          "name": "department",
+          "type": "string",
+          "values": [
+            "engineering",
+            "sales",
+            "finance",
+            "operations"
+          ]
+        },
+        {
+          "name": "laptopCount",
+          "type": "integer",
+          "readOnly": true,
+          "default": 0
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "department"
+      ],
+      "sort": {
+        "field": "fullName",
+        "caseInsensitive": true
+      },
+      "sortable": [
+        "fullName",
+        "department"
+      ],
+      "aggregates": [
+        {
+          "name": "seatCount",
+          "op": "count",
+          "children": "LicenceSeat"
+        }
+      ],
+      "hooks": [
+        "beforeDelete"
+      ],
+      "permissions": {
+        "create": [
+          "anyone"
+        ],
+        "read": [
+          "anyone"
+        ],
+        "update": [
+          "it"
+        ],
+        "delete": [
+          "it"
+        ]
+      },
+      "counters": []
+    },
+    {
+      "name": "Laptop",
+      "path": "laptops",
+      "title": "serial",
+      "fields": [
+        {
+          "name": "serial",
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 30,
+          "unique": true,
+          "ignoreCase": true
+        },
+        {
+          "name": "model",
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        {
+          "name": "purchasedOn",
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "name": "warrantyEnds",
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "name": "assignedToId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "in-stock",
+            "assigned",
+            "repair",
+            "retired"
+          ],
+          "default": "in-stock"
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "status",
+        "assignedToId",
+        {
+          "field": "warrantyEnds",
+          "match": "range"
+        }
+      ],
+      "sort": {
+        "field": "serial",
+        "caseInsensitive": true
+      },
+      "sortable": [
+        "serial",
+        "model",
+        "warrantyEnds"
+      ],
+      "search": {
+        "fields": [
+          "serial",
+          "model"
+        ]
+      },
+      "paginate": {
+        "defaultLimit": 20,
+        "maxLimit": 100
+      },
+      "compare": [
+        {
+          "left": "warrantyEnds",
+          "op": "gt",
+          "right": "purchasedOn",
+          "message": "Warranty must end after the day the laptop was bought"
+        }
+      ],
+      "stateMachine": {
+        "field": "status",
+        "tones": {
+          "in-stock": "success",
+          "assigned": "info",
+          "repair": "warning",
+          "retired": "neutral"
+        },
+        "transitions": [
+          {
+            "name": "repair",
+            "from": [
+              "in-stock",
+              "assigned"
+            ],
+            "to": "repair",
+            "label": "Send to repair"
+          },
+          {
+            "name": "repaired",
+            "from": [
+              "repair"
+            ],
+            "to": "in-stock",
+            "label": "Back from repair",
+            "effect": true
+          },
+          {
+            "name": "retire",
+            "from": [
+              "in-stock"
+            ],
+            "to": "retired",
+            "label": "Retire"
+          }
+        ]
+      },
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate",
+        "beforeDelete"
+      ],
+      "hookSets": [
+        "status"
+      ],
+      "permissions": {
+        "create": [
+          "it"
+        ],
+        "read": [
+          "anyone"
+        ],
+        "update": [
+          "it"
+        ],
+        "delete": [
+          "it"
+        ],
+        "actions": {
+          "repair": [
+            "it"
+          ],
+          "repaired": [
+            "it"
+          ],
+          "retire": [
+            "it"
+          ]
+        }
+      },
+      "counters": []
+    },
+    {
+      "name": "Licence",
+      "path": "licences",
+      "title": "product",
+      "fields": [
+        {
+          "name": "product",
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        {
+          "name": "vendorUrl",
+          "type": "url",
+          "optional": true
+        },
+        {
+          "name": "seats",
+          "type": "integer",
+          "min": 1,
+          "max": 10000
+        },
+        {
+          "name": "expiresOn",
+          "type": "string",
+          "format": "date",
+          "optional": true
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [],
+      "sort": {
+        "field": "product",
+        "caseInsensitive": true
+      },
+      "aggregates": [
+        {
+          "name": "seatsUsed",
+          "op": "count",
+          "children": "LicenceSeat"
+        }
+      ],
+      "hooks": [
+        "beforeUpdate"
+      ],
+      "permissions": {
+        "create": [
+          "it"
+        ],
+        "read": [
+          "anyone"
+        ],
+        "update": [
+          "it"
+        ],
+        "delete": [
+          "it"
+        ]
+      },
+      "counters": []
+    },
+    {
+      "name": "LicenceSeat",
+      "path": "licence-seats",
+      "fields": [],
+      "refs": [
+        {
+          "resource": "Licence",
+          "field": "licenceId",
+          "onDelete": "cascade",
+          "nestedList": true
+        },
+        {
+          "resource": "Person",
+          "field": "personId",
+          "onDelete": "cascade"
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "delete"
+      ],
+      "filters": [
+        "licenceId",
+        "personId"
+      ],
+      "unique": [
+        [
+          "licenceId",
+          "personId"
+        ]
+      ],
+      "capacity": [
+        {
+          "per": "licenceId",
+          "max": {
+            "parent": "seats"
+          },
+          "message": "Every seat this licence pays for is already in use"
+        }
+      ],
+      "permissions": {
+        "create": [
+          "it"
+        ],
+        "read": [
+          "anyone"
+        ],
+        "delete": [
+          "it"
+        ]
+      },
+      "counters": []
+    }
+  ],
+  "ui": {
+    "kit": "panel-frame-ui",
+    "theme": "terminal",
+    "motion": "full"
+  },
+  "auth": {
+    "roles": [
+      "it"
+    ]
+  }
+}

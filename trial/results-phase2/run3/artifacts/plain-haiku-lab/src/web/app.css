@@ -1,0 +1,61 @@
+/* Compact layout for the register. Colours come from the --pf-* tokens. */
+body {
+  margin: 0;
+  background: var(--pf-background, #fff);
+  color: var(--pf-text, #111);
+  font-size: 14px;
+}
+header.app-header {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--pf-border, #ccc);
+  background: var(--pf-surface, #fff);
+}
+header.app-header a { color: var(--pf-accent, #05c); text-decoration: none; }
+main.app-main { padding: 12px; max-width: 1200px; }
+h1 { font-size: 18px; margin: 4px 0 10px; }
+h2 { font-size: 15px; margin: 16px 0 6px; }
+table { border-collapse: collapse; width: 100%; }
+th, td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--pf-border, #ddd);
+  vertical-align: top;
+}
+th { color: var(--pf-muted, #555); font-weight: 600; }
+a { color: var(--pf-accent, #05c); }
+button, select, input, textarea {
+  font: inherit;
+  padding: 3px 6px;
+  color: var(--pf-text, #111);
+  background: var(--pf-surface, #fff);
+  border: 1px solid var(--pf-border, #bbb);
+  border-radius: 3px;
+}
+button { cursor: pointer; background: var(--pf-surface-raised, #eee); }
+button:disabled { opacity: 0.5; cursor: default; }
+textarea { min-height: 56px; width: 100%; box-sizing: border-box; }
+form { display: grid; gap: 8px; }
+form.inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.field { display: grid; gap: 2px; max-width: 480px; }
+.field label, .field-label { color: var(--pf-muted, #555); font-size: 12px; }
+.field-error, [role="alert"] {
+  color: var(--pf-danger, #b00);
+  background: var(--pf-danger-surface, transparent);
+  padding: 4px 6px;
+  border-radius: 3px;
+}
+[aria-invalid="true"] { border-color: var(--pf-danger, #b00); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+dl.detail {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0 0 12px;
+}
+dl.detail dt { color: var(--pf-muted, #555); }
+dl.detail dd { margin: 0; }
+.pagination { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.busy { color: var(--pf-muted, #555); padding: 8px 0; }

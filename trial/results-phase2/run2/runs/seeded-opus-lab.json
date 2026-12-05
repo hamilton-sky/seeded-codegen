@@ -1,0 +1,93 @@
+{
+  "cell": "seeded-opus-lab",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "lab",
+  "status": "cost_capped",
+  "reason": "the run's cost cap is $3: $2.2191 is spent and the next call may cost up to $1, so it was not made (RUN_CAP_USD)\nreview: the spec was revised after 1 warning(s)",
+  "infra": false,
+  "seconds": 141.9,
+  "judgeSeconds": 22,
+  "calls": 4,
+  "costUsd": 2.2190508,
+  "costEstimated": false,
+  "tokens": {
+    "input": 8,
+    "output": 10106,
+    "cacheRead": 78396,
+    "cacheCreation": 94521
+  },
+  "turns": 8,
+  "retries": 2,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T02:03:13.179Z",
+  "spec": "/home/claude/trial-p2/runs/run2/seeded/lab/opus/spec.2.json",
+  "custom": [
+    {
+      "path": "server/handling_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/sample_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_handling_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_sample_custom.py",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 10,
+    "fail": 4,
+    "reason": "4 of 14 failed; first: a sample lists its log in the order things happened, and entries are found by who (Expected values to be strictly deep-equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "lab_chain",
+        "passed": false,
+        "reason": "1 failed of 41 steps; first: step 11 of 41 \"UI: received, in fridge 3, not handled yet\" lab_assert_detail failed (lab_assert_detail: expected {'Number': 'S-2026-00001', 'Kind': 'water', 'Location': 'Fridge 3, shelf B', 'Status': 'received', 'Handling count': '0'}; the page shows {'Number': None, 'Location': None}); log out/stepper-run/01-lab_chain.log"
+      }
+    ],
+    "reason": "lab_chain: 1 failed of 41 steps; first: step 11 of 41 \"UI: received, in fridge 3, not handled yet\" lab_assert_detail failed (lab_assert_detail: expected {'Number': 'S-2026-00001', 'Kind': 'water', 'Location': 'Fridge 3, shelf B', 'Status': 'received', 'Handling count': '0'}; the page shows {'Number': None, 'Location': None}); log out/stepper-run/01-lab_chain.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 1\ntests/test_sample_custom.py:21: error: Missing type arguments for generic type \"dict\"  [type-arg]\ntests/test_sample_custom.py:27: error: Returning Any from function declared to return \"dict[Any, Any]\"  [no-any-return]\ntests/test_handling_custom.py:21: error: Missing type arguments for generic type \"dict\"  [type-arg]\ntests/test_handling_custom.py:27: error: Returning Any from function declared to return \"dict[Any, Any]\"  [no-any-return]\ntests/test_handling_custom.py:30: error: Function is missing a return type annotation  [no-untyped-def]\nFound 5 errors in 2 files (checked 28 source files)"
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 20,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (20)"
+  },
+  "outOfCoverage": null
+}

@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-feedback",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "feedback",
+  "status": "ok",
+  "reason": "1 of 12 failed; first: feedback is triaged once it has a topic, closed, and reopened back to triaged (not triaged yet)",
+  "infra": false,
+  "seconds": 547.6,
+  "judgeSeconds": 38,
+  "calls": 1,
+  "costUsd": 0.28671485,
+  "costEstimated": false,
+  "tokens": {
+    "input": 26,
+    "output": 147094,
+    "cacheRead": 1287421,
+    "cacheCreation": 165808
+  },
+  "turns": 49,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T17:20:55.213Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 11,
+    "fail": 1,
+    "reason": "1 of 12 failed; first: feedback is triaged once it has a topic, closed, and reopened back to triaged (not triaged yet)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "feedback_triage",
+        "passed": false,
+        "reason": "1 failed of 39 steps; first: step 25 of 39 \"UI: two pieces of feedback averaging 6.5\" feedback_assert_detail failed (feedback_assert_detail: expected {'Feedback count': '2', 'Average score': '6.5'}; the page shows {'Average score': '6.50'}); log out/stepper-run/01-feedback_triage.log"
+      }
+    ],
+    "reason": "feedback_triage: 1 failed of 39 steps; first: step 25 of 39 \"UI: two pieces of feedback averaging 6.5\" feedback_assert_detail failed (feedback_assert_detail: expected {'Feedback count': '2', 'Average score': '6.5'}; the page shows {'Average score': '6.50'}); log out/stepper-run/01-feedback_triage.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 1\nserver/routers_feedback.py:128: error: Argument 3 to \"set_areas\" has incompatible type \"list[Literal['billing', 'delivery', 'product', 'support', 'website']]\"; expected \"list[str]\"  [arg-type]\nserver/routers_feedback.py:128: note: \"list\" is invariant -- see https://mypy.readthedocs.io/en/stable/common_issues.html#variance\nserver/routers_feedback.py:128: note: Consider using \"Sequence\" instead, which is covariant\nFound 1 error in 1 file (checked 11 source files)"
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+  },
+  "outOfCoverage": null
+}

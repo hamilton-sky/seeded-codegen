@@ -1,0 +1,26 @@
+{
+  "arm": "seeded",
+  "target": "workorders",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "status": "gate_failed",
+  "reason": "the generator failed (exit 3):\nok 189 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.38572\n  type: 'test'\n  ...\n# Subtest: WorkOrder: the app starts with its hooks loaded\nok 190 - WorkOrder: the app starts with its hooks loaded\n  ---\n  duration_ms: 6635.599485\n  type: 'test'\n  ...\n1..190\n# tests 190\n# suites 0\n# pass 189\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 12858.407305",
+  "seconds": 80.7,
+  "calls": 2,
+  "costUsd": 0.6806806,
+  "costEstimated": false,
+  "tokens": {
+    "input": 4,
+    "output": 5534,
+    "cacheRead": 49555,
+    "cacheCreation": 32350
+  },
+  "turns": 4,
+  "startedAt": "2026-12-04T14:16:55.695Z",
+  "subtype": "success",
+  "isError": false,
+  "retries": 1,
+  "app": "/home/claude/refspec/seeded/workorders/opus/app",
+  "spec": "/home/claude/refspec/seeded/workorders/opus/spec.1.json",
+  "custom": []
+}

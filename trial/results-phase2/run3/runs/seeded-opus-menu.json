@@ -1,0 +1,142 @@
+{
+  "cell": "seeded-opus-menu",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "menu",
+  "status": "cost_capped",
+  "reason": "the run's cost cap is $3: $3.0926 is spent and the next call may cost up to $1, so it was not made (RUN_CAP_USD)\nreview: the spec was revised after 1 warning(s)",
+  "infra": false,
+  "seconds": 240.5,
+  "judgeSeconds": 42,
+  "calls": 4,
+  "costUsd": 3.09261,
+  "costEstimated": false,
+  "tokens": {
+    "input": 8,
+    "output": 22488,
+    "cacheRead": 102481,
+    "cacheCreation": 112414
+  },
+  "turns": 8,
+  "retries": 2,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T00:18:45.378Z",
+  "spec": "/home/claude/trial-p2/runs/run3/seeded/menu/opus/spec.1.json",
+  "custom": [
+    {
+      "path": "server/dish_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/dish_line_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/ingredient_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_dish_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_dish_line_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_ingredient_custom.py",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 14,
+    "fail": 2,
+    "reason": "2 of 16 failed; first: a dish on the menu can be retired, and a retired dish brought back as a draft (only a dish on the menu is retired)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "menu_costing",
+        "passed": false,
+        "reason": "1 failed of 30 steps; first: step 1 of 30 \"UI: add cod, bought by the kilo\" menu_create failed (menu_create: the new ingredient's page does not show {'Id': '93a60f5c-ec3e-428b-b5d5-d984070b72ef', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit': '12.4'}; it shows {'Id': '93a60f5c-ec3e-428b-b5d5-d984070b72ef', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit (EUR)': '12.4'}); log out/stepper-run/01-menu_costing.log"
+      }
+    ],
+    "reason": "menu_costing: 1 failed of 30 steps; first: step 1 of 30 \"UI: add cod, bought by the kilo\" menu_create failed (menu_create: the new ingredient's page does not show {'Id': '93a60f5c-ec3e-428b-b5d5-d984070b72ef', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit': '12.4'}; it shows {'Id': '93a60f5c-ec3e-428b-b5d5-d984070b72ef', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit (EUR)': '12.4'}); log out/stepper-run/01-menu_costing.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n        d = client.get(f\"/dishes/{dish['id']}\").json()\n        assert d[\"cost\"] == 1.25 and d[\"margin\"] == 79.17 and d[\"lineCount\"] == 1\n        r = client.patch(f\"/dish-lines/{line['id']}\", json={\"quantity\": 0.5})\n>       assert r.status_code == 200 and r.json()[\"lineCost\"] == 5\nE       assert (200 == 200 and 1.25 == 5)\nE        +  where 200 = <Response [200 OK]>.status_code\ntests/test_dish_line_custom.py:38: AssertionError\n=============================== warnings summary ===============================\n.venv/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10\n  /home/claude/trial-p2/runs/run3/seeded/menu/opus/app/.venv/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.\n    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_dish_line_custom.py::test_line_cost_and_rules - assert (200...\n1 failed, 105 passed, 1 warning in 2.47s"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 40,
+    "expected": 40,
+    "files": [
+      "screenshots/seeded-opus-menu/home-home-light.png",
+      "screenshots/seeded-opus-menu/home-home-dark.png",
+      "screenshots/seeded-opus-menu/ingredients-list-light.png",
+      "screenshots/seeded-opus-menu/ingredients-list-dark.png",
+      "screenshots/seeded-opus-menu/ingredients-new-light.png",
+      "screenshots/seeded-opus-menu/ingredients-new-dark.png",
+      "screenshots/seeded-opus-menu/ingredients-new-invalid-light.png",
+      "screenshots/seeded-opus-menu/ingredients-new-invalid-dark.png",
+      "screenshots/seeded-opus-menu/ingredients-detail-light.png",
+      "screenshots/seeded-opus-menu/ingredients-detail-dark.png",
+      "screenshots/seeded-opus-menu/ingredients-edit-light.png",
+      "screenshots/seeded-opus-menu/ingredients-edit-dark.png",
+      "screenshots/seeded-opus-menu/ingredients-delete-light.png",
+      "screenshots/seeded-opus-menu/ingredients-delete-dark.png",
+      "screenshots/seeded-opus-menu/dishes-list-light.png",
+      "screenshots/seeded-opus-menu/dishes-list-dark.png",
+      "screenshots/seeded-opus-menu/dishes-new-light.png",
+      "screenshots/seeded-opus-menu/dishes-new-dark.png",
+      "screenshots/seeded-opus-menu/dishes-new-invalid-light.png",
+      "screenshots/seeded-opus-menu/dishes-new-invalid-dark.png",
+      "screenshots/seeded-opus-menu/dishes-detail-light.png",
+      "screenshots/seeded-opus-menu/dishes-detail-dark.png",
+      "screenshots/seeded-opus-menu/dishes-edit-light.png",
+      "screenshots/seeded-opus-menu/dishes-edit-dark.png",
+      "screenshots/seeded-opus-menu/dishes-delete-light.png",
+      "screenshots/seeded-opus-menu/dishes-delete-dark.png",
+      "screenshots/seeded-opus-menu/dishes-tab-light.png",
+      "screenshots/seeded-opus-menu/dishes-tab-dark.png",
+      "screenshots/seeded-opus-menu/dish-lines-list-light.png",
+      "screenshots/seeded-opus-menu/dish-lines-list-dark.png",
+      "screenshots/seeded-opus-menu/dish-lines-new-light.png",
+      "screenshots/seeded-opus-menu/dish-lines-new-dark.png",
+      "screenshots/seeded-opus-menu/dish-lines-new-invalid-light.png",
+      "screenshots/seeded-opus-menu/dish-lines-new-invalid-dark.png",
+      "screenshots/seeded-opus-menu/dish-lines-detail-light.png",
+      "screenshots/seeded-opus-menu/dish-lines-detail-dark.png",
+      "screenshots/seeded-opus-menu/dish-lines-edit-light.png",
+      "screenshots/seeded-opus-menu/dish-lines-edit-dark.png",
+      "screenshots/seeded-opus-menu/dish-lines-delete-light.png",
+      "screenshots/seeded-opus-menu/dish-lines-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Grant review panel</title>
+    <script>
+      (function () {
+        var t = "light";
+        try {
+          var s = localStorage.getItem("panel-frame-theme");
+          if (s === "dark" || s === "light") t = s;
+        } catch (e) {}
+        document.documentElement.dataset.theme = t;
+        document.documentElement.style.colorScheme = t;
+      })();
+    </script>
+    <style>
+      :root { color-scheme: light; --app-bg: #f5f0e6; }
+      :root[data-theme="dark"] { color-scheme: dark; --app-bg: #161412; }
+      html, body { margin: 0; background: var(--app-bg); }
+      dialog::backdrop { background: rgba(30, 24, 16, 0.45); backdrop-filter: blur(2px); }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

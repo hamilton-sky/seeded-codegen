@@ -1,0 +1,1299 @@
+wrote stub: src/server/session.custom.ts
+wrote stub: src/server/speaker.custom.ts
+wrote stub: test/session.custom.test.ts
+wrote stub: test/speaker.custom.test.ts
+GATE FAILED (generated tests):
+TAP version 13
+# Subtest: GET / redirects to /ui/
+ok 1 - GET / redirects to /ui/
+  ---
+  duration_ms: 5187.109207
+  type: 'test'
+  ...
+# Subtest: an unknown path is 404 with a JSON error
+ok 2 - an unknown path is 404 with a JSON error
+  ---
+  duration_ms: 17.291489
+  type: 'test'
+  ...
+# Subtest: a body that is not JSON is 400 with a JSON error
+ok 3 - a body that is not JSON is 400 with a JSON error
+  ---
+  duration_ms: 25.717284
+  type: 'test'
+  ...
+# Subtest: a body that cannot be decompressed is 400 with a JSON error, not 500
+ok 4 - a body that cannot be decompressed is 400 with a JSON error, not 500
+  ---
+  duration_ms: 24.115152
+  type: 'test'
+  ...
+# Subtest: every table exists and starts empty
+ok 5 - every table exists and starts empty
+  ---
+  duration_ms: 9.008177
+  type: 'test'
+  ...
+# Subtest: Speaker: create is 201 with a string id
+ok 6 - Speaker: create is 201 with a string id
+  ---
+  duration_ms: 44.814345
+  type: 'test'
+  ...
+# Subtest: Speaker: GET /:id returns the created row; an unknown id is 404
+ok 7 - Speaker: GET /:id returns the created row; an unknown id is 404
+  ---
+  duration_ms: 32.515071
+  type: 'test'
+  ...
+# Subtest: Speaker: the list contains the created row
+ok 8 - Speaker: the list contains the created row
+  ---
+  duration_ms: 12.199804
+  type: 'test'
+  ...
+# Subtest: Speaker: leaving out fullName is 400
+ok 9 - Speaker: leaving out fullName is 400
+  ---
+  duration_ms: 10.46957
+  type: 'test'
+  ...
+# Subtest: Speaker: leaving out email is 400
+ok 10 - Speaker: leaving out email is 400
+  ---
+  duration_ms: 6.028153
+  type: 'test'
+  ...
+# Subtest: Speaker: a blank fullName is 400
+ok 11 - Speaker: a blank fullName is 400
+  ---
+  duration_ms: 17.457854
+  type: 'test'
+  ...
+# Subtest: Speaker: a blank email is 400
+ok 12 - Speaker: a blank email is 400
+  ---
+  duration_ms: 16.57097
+  type: 'test'
+  ...
+# Subtest: Speaker: fullName rejects 1 characters for minLength 2
+ok 13 - Speaker: fullName rejects 1 characters for minLength 2
+  ---
+  duration_ms: 16.129837
+  type: 'test'
+  ...
+# Subtest: Speaker: fullName rejects 101 characters for maxLength 100
+ok 14 - Speaker: fullName rejects 101 characters for maxLength 100
+  ---
+  duration_ms: 11.901741
+  type: 'test'
+  ...
+# Subtest: Speaker: bio rejects 3001 characters for maxLength 3000
+ok 15 - Speaker: bio rejects 3001 characters for maxLength 3000
+  ---
+  duration_ms: 7.539236
+  type: 'test'
+  ...
+# Subtest: Speaker: website rejects 2049 characters for maxLength 2048
+ok 16 - Speaker: website rejects 2049 characters for maxLength 2048
+  ---
+  duration_ms: 7.13925
+  type: 'test'
+  ...
+# Subtest: Speaker: a website that is not a web address is 400
+ok 17 - Speaker: a website that is not a web address is 400
+  ---
+  duration_ms: 10.278624
+  type: 'test'
+  ...
+# Subtest: Speaker: bio keeps its line breaks
+ok 18 - Speaker: bio keeps its line breaks
+  ---
+  duration_ms: 9.95906
+  type: 'test'
+  ...
+# Subtest: Speaker: a duplicate email is 409
+ok 19 - Speaker: a duplicate email is 409
+  ---
+  duration_ms: 12.476007
+  type: 'test'
+  ...
+# Subtest: Speaker: a duplicate email in PATCH is 409; a row may keep its own email
+ok 20 - Speaker: a duplicate email in PATCH is 409; a row may keep its own email
+  ---
+  duration_ms: 22.534322
+  type: 'test'
+  ...
+# Subtest: Speaker: delete is 204, then 404
+ok 21 - Speaker: delete is 204, then 404
+  ---
+  duration_ms: 23.125274
+  type: 'test'
+  ...
+# Subtest: Speaker: sessionCount is set by the server: a sessionCount sent on create is ignored
+ok 22 - Speaker: sessionCount is set by the server: a sessionCount sent on create is ignored
+  ---
+  duration_ms: 10.089652
+  type: 'test'
+  ...
+# Subtest: Speaker: ?q= finds a row by a word of a search field, ignoring case
+ok 23 - Speaker: ?q= finds a row by a word of a search field, ignoring case
+  ---
+  duration_ms: 24.849849
+  type: 'test'
+  ...
+# Subtest: Speaker: ?q= with several words needs every one of them
+ok 24 - Speaker: ?q= with several words needs every one of them
+  ---
+  duration_ms: 22.896008
+  type: 'test'
+  ...
+# Subtest: Speaker: ?q= takes %, _ and \\ as plain text
+ok 25 - Speaker: ?q= takes %, _ and \\ as plain text
+  ---
+  duration_ms: 21.410074
+  type: 'test'
+  ...
+# Subtest: Speaker: email are unique ignoring case
+ok 26 - Speaker: email are unique ignoring case
+  ---
+  duration_ms: 14.745853
+  type: 'test'
+  ...
+# Subtest: Room: create is 201 with a string id
+ok 27 - Room: create is 201 with a string id
+  ---
+  duration_ms: 6.689588
+  type: 'test'
+  ...
+# Subtest: Room: GET /:id returns the created row; an unknown id is 404
+ok 28 - Room: GET /:id returns the created row; an unknown id is 404
+  ---
+  duration_ms: 12.697796
+  type: 'test'
+  ...
+# Subtest: Room: the list contains the created row
+ok 29 - Room: the list contains the created row
+  ---
+  duration_ms: 9.001936
+  type: 'test'
+  ...
+# Subtest: Room: leaving out name is 400
+ok 30 - Room: leaving out name is 400
+  ---
+  duration_ms: 5.582708
+  type: 'test'
+  ...
+# Subtest: Room: leaving out capacity is 400
+ok 31 - Room: leaving out capacity is 400
+  ---
+  duration_ms: 10.119394
+  type: 'test'
+  ...
+# Subtest: Room: a blank name is 400
+ok 32 - Room: a blank name is 400
+  ---
+  duration_ms: 5.358607
+  type: 'test'
+  ...
+# Subtest: Room: name rejects 0 characters for minLength 1
+ok 33 - Room: name rejects 0 characters for minLength 1
+  ---
+  duration_ms: 23.14235
+  type: 'test'
+  ...
+# Subtest: Room: name rejects 101 characters for maxLength 100
+ok 34 - Room: name rejects 101 characters for maxLength 100
+  ---
+  duration_ms: 16.016008
+  type: 'test'
+  ...
+# Subtest: Room: capacity rejects 9 for min 10
+ok 35 - Room: capacity rejects 9 for min 10
+  ---
+  duration_ms: 18.298835
+  type: 'test'
+  ...
+# Subtest: Room: capacity rejects 2001 for max 2000
+ok 36 - Room: capacity rejects 2001 for max 2000
+  ---
+  duration_ms: 5.753069
+  type: 'test'
+  ...
+# Subtest: Room: a duplicate name is 409
+ok 37 - Room: a duplicate name is 409
+  ---
+  duration_ms: 28.307716
+  type: 'test'
+  ...
+# Subtest: Room: a duplicate name in PATCH is 409; a row may keep its own name
+ok 38 - Room: a duplicate name in PATCH is 409; a row may keep its own name
+  ---
+  duration_ms: 29.281712
+  type: 'test'
+  ...
+# Subtest: Room: delete is 204, then 404
+ok 39 - Room: delete is 204, then 404
+  ---
+  duration_ms: 21.010864
+  type: 'test'
+  ...
+# Subtest: Room: ?q= finds a row by a word of a search field, ignoring case
+ok 40 - Room: ?q= finds a row by a word of a search field, ignoring case
+  ---
+  duration_ms: 29.187126
+  type: 'test'
+  ...
+# Subtest: Room: ?q= with several words needs every one of them
+ok 41 - Room: ?q= with several words needs every one of them
+  ---
+  duration_ms: 18.97762
+  type: 'test'
+  ...
+# Subtest: Room: ?q= takes %, _ and \\ as plain text
+ok 42 - Room: ?q= takes %, _ and \\ as plain text
+  ---
+  duration_ms: 72.481423
+  type: 'test'
+  ...
+# Subtest: Room: name are unique ignoring case
+ok 43 - Room: name are unique ignoring case
+  ---
+  duration_ms: 20.298304
+  type: 'test'
+  ...
+# Subtest: Session: create is 201 with a string id
+ok 44 - Session: create is 201 with a string id
+  ---
+  duration_ms: 37.884163
+  type: 'test'
+  ...
+# Subtest: Session: GET /:id returns the created row; an unknown id is 404
+ok 45 - Session: GET /:id returns the created row; an unknown id is 404
+  ---
+  duration_ms: 20.135023
+  type: 'test'
+  ...
+# Subtest: Session: the list contains the created row
+ok 46 - Session: the list contains the created row
+  ---
+  duration_ms: 20.338012
+  type: 'test'
+  ...
+# Subtest: Session: leaving out title is 400
+ok 47 - Session: leaving out title is 400
+  ---
+  duration_ms: 47.899056
+  type: 'test'
+  ...
+# Subtest: Session: leaving out startsAt is 400
+ok 48 - Session: leaving out startsAt is 400
+  ---
+  duration_ms: 29.075689
+  type: 'test'
+  ...
+# Subtest: Session: leaving out endsAt is 400
+ok 49 - Session: leaving out endsAt is 400
+  ---
+  duration_ms: 22.90394
+  type: 'test'
+  ...
+# Subtest: Session: leaving out level is 400
+ok 50 - Session: leaving out level is 400
+  ---
+  duration_ms: 19.599485
+  type: 'test'
+  ...
+# Subtest: Session: leaving out tracks is 400
+ok 51 - Session: leaving out tracks is 400
+  ---
+  duration_ms: 9.532704
+  type: 'test'
+  ...
+# Subtest: Session: leaving out roomId is 400
+ok 52 - Session: leaving out roomId is 400
+  ---
+  duration_ms: 9.100054
+  type: 'test'
+  ...
+# Subtest: Session: a blank title is 400
+ok 53 - Session: a blank title is 400
+  ---
+  duration_ms: 9.321053
+  type: 'test'
+  ...
+# Subtest: Session: a blank startsAt is 400
+ok 54 - Session: a blank startsAt is 400
+  ---
+  duration_ms: 8.44652
+  type: 'test'
+  ...
+# Subtest: Session: a blank endsAt is 400
+ok 55 - Session: a blank endsAt is 400
+  ---
+  duration_ms: 8.065609
+  type: 'test'
+  ...
+# Subtest: Session: a blank level is 400
+ok 56 - Session: a blank level is 400
+  ---
+  duration_ms: 15.120809
+  type: 'test'
+  ...
+# Subtest: Session: a blank roomId is 400
+ok 57 - Session: a blank roomId is 400
+  ---
+  duration_ms: 14.581253
+  type: 'test'
+  ...
+# Subtest: Session: a startsAt that is not a date and time is 400
+ok 58 - Session: a startsAt that is not a date and time is 400
+  ---
+  duration_ms: 16.565725
+  type: 'test'
+  ...
+# Subtest: Session: a endsAt that is not a date and time is 400
+ok 59 - Session: a endsAt that is not a date and time is 400
+  ---
+  duration_ms: 11.512495
+  type: 'test'
+  ...
+# Subtest: Session: a level outside its values is 400
+ok 60 - Session: a level outside its values is 400
+  ---
+  duration_ms: 7.725734
+  type: 'test'
+  ...
+# Subtest: Session: tracks with a tag outside its values is 400
+ok 61 - Session: tracks with a tag outside its values is 400
+  ---
+  duration_ms: 8.037992
+  type: 'test'
+  ...
+# Subtest: Session: title rejects 4 characters for minLength 5
+ok 62 - Session: title rejects 4 characters for minLength 5
+  ---
+  duration_ms: 8.824269
+  type: 'test'
+  ...
+# Subtest: Session: title rejects 151 characters for maxLength 150
+ok 63 - Session: title rejects 151 characters for maxLength 150
+  ---
+  duration_ms: 11.576795
+  type: 'test'
+  ...
+# Subtest: Session: abstract rejects 5001 characters for maxLength 5000
+ok 64 - Session: abstract rejects 5001 characters for maxLength 5000
+  ---
+  duration_ms: 17.724693
+  type: 'test'
+  ...
+# Subtest: Session: tracks rejects more than 3 tags for maxItems
+ok 65 - Session: tracks rejects more than 3 tags for maxItems
+  ---
+  duration_ms: 13.427963
+  type: 'test'
+  ...
+# Subtest: Session: tracks rejects fewer than 1 tags for minItems
+ok 66 - Session: tracks rejects fewer than 1 tags for minItems
+  ---
+  duration_ms: 18.869514
+  type: 'test'
+  ...
+# Subtest: Session: a startsAt with no time zone is 400
+ok 67 - Session: a startsAt with no time zone is 400
+  ---
+  duration_ms: 9.460162
+  type: 'test'
+  ...
+# Subtest: Session: a endsAt with no time zone is 400
+ok 68 - Session: a endsAt with no time zone is 400
+  ---
+  duration_ms: 8.615444
+  type: 'test'
+  ...
+# Subtest: Session: tracks that is not a list is 400
+ok 69 - Session: tracks that is not a list is 400
+  ---
+  duration_ms: 9.370895
+  type: 'test'
+  ...
+# Subtest: Session: tracks with a tag that is not text is 400
+ok 70 - Session: tracks with a tag that is not text is 400
+  ---
+  duration_ms: 25.640194
+  type: 'test'
+  ...
+# Subtest: Session: startsAt is answered in UTC to the millisecond
+ok 71 - Session: startsAt is answered in UTC to the millisecond
+  ---
+  duration_ms: 28.590251
+  type: 'test'
+  ...
+# Subtest: Session: startsAt may leave out its seconds
+ok 72 - Session: startsAt may leave out its seconds
+  ---
+  duration_ms: 23.298944
+  type: 'test'
+  ...
+# Subtest: Session: startsAt cuts a fraction to milliseconds
+ok 73 - Session: startsAt cuts a fraction to milliseconds
+  ---
+  duration_ms: 15.271274
+  type: 'test'
+  ...
+# Subtest: Session: endsAt is answered in UTC to the millisecond
+ok 74 - Session: endsAt is answered in UTC to the millisecond
+  ---
+  duration_ms: 12.362646
+  type: 'test'
+  ...
+# Subtest: Session: endsAt may leave out its seconds
+ok 75 - Session: endsAt may leave out its seconds
+  ---
+  duration_ms: 12.878238
+  type: 'test'
+  ...
+# Subtest: Session: endsAt cuts a fraction to milliseconds
+ok 76 - Session: endsAt cuts a fraction to milliseconds
+  ---
+  duration_ms: 22.900745
+  type: 'test'
+  ...
+# Subtest: Session: tracks collapses a repeated tag and keeps the order
+ok 77 - Session: tracks collapses a repeated tag and keeps the order
+  ---
+  duration_ms: 17.242423
+  type: 'test'
+  ...
+# Subtest: Session: a body that breaks "endsAt gt startsAt" is 400
+ok 78 - Session: a body that breaks "endsAt gt startsAt" is 400
+  ---
+  duration_ms: 8.170783
+  type: 'test'
+  ...
+# Subtest: Session: a PATCH that crosses "endsAt gt startsAt" is 400
+ok 79 - Session: a PATCH that crosses "endsAt gt startsAt" is 400
+  ---
+  duration_ms: 19.72372
+  type: 'test'
+  ...
+# Subtest: Session: delete is 204, then 404
+ok 80 - Session: delete is 204, then 404
+  ---
+  duration_ms: 17.77026
+  type: 'test'
+  ...
+# Subtest: Session: limit above 100 is 400
+ok 81 - Session: limit above 100 is 400
+  ---
+  duration_ms: 14.503549
+  type: 'test'
+  ...
+# Subtest: Session: a roomId naming a missing Room is 400
+ok 82 - Session: a roomId naming a missing Room is 400
+  ---
+  duration_ms: 12.819161
+  type: 'test'
+  ...
+# Subtest: Session: deleting a Room that still has a Session (restrict) is 409
+ok 83 - Session: deleting a Room that still has a Session (restrict) is 409
+  ---
+  duration_ms: 19.094394
+  type: 'test'
+  ...
+# Subtest: Session: GET /rooms/:id/sessions lists the Room's sessions; an unknown Room is 404
+ok 84 - Session: GET /rooms/:id/sessions lists the Room's sessions; an unknown Room is 404
+  ---
+  duration_ms: 29.510362
+  type: 'test'
+  ...
+# Subtest: Session: status is set by the server: a status sent on create is ignored
+ok 85 - Session: status is set by the server: a status sent on create is ignored
+  ---
+  duration_ms: 31.635252
+  type: 'test'
+  ...
+# Subtest: Session: publish on an unknown id is 404
+ok 86 - Session: publish on an unknown id is 404
+  ---
+  duration_ms: 28.60072
+  type: 'test'
+  ...
+# Subtest: Session: cancel on an unknown id is 404
+ok 87 - Session: cancel on an unknown id is 404
+  ---
+  duration_ms: 7.630625
+  type: 'test'
+  ...
+# Subtest: Session: reopen from draft is 409 and leaves the row as it was
+ok 88 - Session: reopen from draft is 409 and leaves the row as it was
+  ---
+  duration_ms: 15.414423
+  type: 'test'
+  ...
+# Subtest: Session: reopen on an unknown id is 404
+ok 89 - Session: reopen on an unknown id is 404
+  ---
+  duration_ms: 11.408789
+  type: 'test'
+  ...
+# Subtest: Session: ?q= finds a row by a word of a search field, ignoring case
+ok 90 - Session: ?q= finds a row by a word of a search field, ignoring case
+  ---
+  duration_ms: 52.631801
+  type: 'test'
+  ...
+# Subtest: Session: ?q= with several words needs every one of them
+ok 91 - Session: ?q= with several words needs every one of them
+  ---
+  duration_ms: 20.443001
+  type: 'test'
+  ...
+# Subtest: Session: ?q= takes %, _ and \\ as plain text
+ok 92 - Session: ?q= takes %, _ and \\ as plain text
+  ---
+  duration_ms: 38.251308
+  type: 'test'
+  ...
+# Subtest: Session: startsAtMin and startsAtMax are inclusive, and either may be left out
+ok 93 - Session: startsAtMin and startsAtMax are inclusive, and either may be left out
+  ---
+  duration_ms: 32.013471
+  type: 'test'
+  ...
+# Subtest: Session: a startsAtMin or startsAtMax that is not a instant is 400 naming it
+ok 94 - Session: a startsAtMin or startsAtMax that is not a instant is 400 naming it
+  ---
+  duration_ms: 5.111956
+  type: 'test'
+  ...
+# Subtest: Session: ?sort=startsAt and ?sort=-startsAt order the list
+ok 95 - Session: ?sort=startsAt and ?sort=-startsAt order the list
+  ---
+  duration_ms: 35.673535
+  type: 'test'
+  ...
+# Subtest: Session: ?sort=title and ?sort=-title order the list
+ok 96 - Session: ?sort=title and ?sort=-title order the list
+  ---
+  duration_ms: 22.931133
+  type: 'test'
+  ...
+# Subtest: Session: ?sort= with a field that is not sortable is 400 naming sort
+ok 97 - Session: ?sort= with a field that is not sortable is 400 naming sort
+  ---
+  duration_ms: 9.133435
+  type: 'test'
+  ...
+# Subtest: Session: speakerIds on create is answered sorted, without duplicates, on every read
+ok 98 - Session: speakerIds on create is answered sorted, without duplicates, on every read
+  ---
+  duration_ms: 35.098518
+  type: 'test'
+  ...
+# Subtest: Session: an id in speakerIds that is no Speaker is 400 naming speakerIds, and nothing is stored
+ok 99 - Session: an id in speakerIds that is no Speaker is 400 naming speakerIds, and nothing is stored
+  ---
+  duration_ms: 19.884438
+  type: 'test'
+  ...
+# Subtest: Session: speakerIds on PATCH replaces the whole set, and left out it stays
+ok 100 - Session: speakerIds on PATCH replaces the whole set, and left out it stays
+  ---
+  duration_ms: 56.158628
+  type: 'test'
+  ...
+# Subtest: Session: ?speakerIds= lists the rows linked to an id, and /:id/speakers the Speaker rows of one Session
+ok 101 - Session: ?speakerIds= lists the rows linked to an id, and /:id/speakers the Speaker rows of one Session
+  ---
+  duration_ms: 70.567987
+  type: 'test'
+  ...
+# Subtest: Session: deleting a Speaker unlinks it, and deleting a Session leaves the Speaker
+ok 102 - Session: deleting a Speaker unlinks it, and deleting a Session leaves the Speaker
+  ---
+  duration_ms: 39.080821
+  type: 'test'
+  ...
+# Subtest: Session: an overlapping startsAt to endsAt for the same roomId is 409
+ok 103 - Session: an overlapping startsAt to endsAt for the same roomId is 409
+  ---
+  duration_ms: 31.980203
+  type: 'test'
+  ...
+# Subtest: Session: a startsAt that is the other's endsAt for the same roomId is not an overlap
+ok 104 - Session: a startsAt that is the other's endsAt for the same roomId is not an overlap
+  ---
+  duration_ms: 46.628883
+  type: 'test'
+  ...
+# Subtest: Session: two overlapping creates at once, one wins
+not ok 105 - Session: two overlapping creates at once, one wins
+  ---
+  duration_ms: 34.787984
+  type: 'test'
+  location: '/home/claude/refspec/seeded/conference/opus/app/test/app.test.ts:150:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    [{"id":"ce311671-11bd-4656-854c-5145c9872ee7","createdAt":"2026-12-04T14:19:13.140Z","title":"title-1","abstract":"abstract-1","startsAt":"2031-03-01T09:00:00.000Z","endsAt":"2031-03-01T19:00:00.000Z","level":"intro","tracks":["ai","web"],"roomId":"d056972f-96df-453b-a79f-aa16f9b0778d","status":"draft","speakerIds":[]},{"id":"3498c45f-80d8-4dce-8f59-a8fceed0a7d3","createdAt":"2026-12-04T14:19:13.150Z","title":"title-2","abstract":"abstract-2","startsAt":"2031-03-01T14:00:00.000Z","endsAt":"2031-03-02T00:00:00.000Z","level":"intro","tracks":["ai","web"],"roomId":"57995aec-3a02-4034-8a2c-9cc6bfe83e40","status":"draft","speakerIds":[]}]
+    + actual - expected
+    
+      [
+        201,
+    +   201
+    -   409
+      ]
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    0: 201
+    1: 409
+  actual:
+    0: 201
+    1: 201
+  operator: 'deepStrictEqual'
+  stack: |-
+    file:///home/claude/refspec/seeded/conference/opus/app/test/app.test.ts:1106:12
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (file:///home/claude/refspec/seeded/conference/opus/app/test/app.test.ts:153:7)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: Session: an update that makes it overlap another is 409 and changes nothing
+ok 106 - Session: an update that makes it overlap another is 409 and changes nothing
+  ---
+  duration_ms: 65.595319
+  type: 'test'
+  ...
+# Subtest: Session: the same startsAt to endsAt for another roomId is allowed
+ok 107 - Session: the same startsAt to endsAt for another roomId is allowed
+  ---
+  duration_ms: 41.922685
+  type: 'test'
+  ...
+# Subtest: Session: the app starts with its hooks loaded
+ok 108 - Session: the app starts with its hooks loaded
+  ---
+  duration_ms: 5094.706042
+  type: 'test'
+  ...
+# Subtest: Speaker: the app starts with its hooks loaded
+ok 109 - Speaker: the app starts with its hooks loaded
+  ---
+  duration_ms: 5460.537413
+  type: 'test'
+  ...
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <PlainLink>. It was passed a child from ForwardRef(Tooltip). See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <PlainLink>. It was passed a child from ForwardRef(Tooltip). See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <PlainLink>. It was passed a child from ForwardRef(Tooltip). See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <div>. It was passed a child from ForwardRef(motion.div). See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the render method of `Styled(div)`. See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the render method of `Styled(div)`. See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the render method of `Styled(label)`. See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the render method of `Styled(button)`. See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <ForwardRef(Fade)>. It was passed a child from FocusTrap. See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <ForwardRef(Slide)>. It was passed a child from FocusTrap. See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <PlainLink>. It was passed a child from ForwardRef(Tooltip). See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <PlainLink>. It was passed a child from ForwardRef(Tooltip). See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <PlainLink>. It was passed a child from ForwardRef(Tooltip). See https://react.dev/link/warning-keys for more information.
+# Subtest: mui: UiProvider + Shell + ModeControl + PageTransition renders the contract's labels, ids and data-testid values
+ok 110 - mui: UiProvider + Shell + ModeControl + PageTransition renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 54.195248
+  type: 'test'
+  ...
+# Subtest: mui: PageHeader renders the contract's labels, ids and data-testid values
+ok 111 - mui: PageHeader renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 3.832617
+  type: 'test'
+  ...
+# Subtest: mui: Button renders the contract's labels, ids and data-testid values
+ok 112 - mui: Button renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 1.023323
+  type: 'test'
+  ...
+# Subtest: mui: Table renders the contract's labels, ids and data-testid values
+ok 113 - mui: Table renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 4.554016
+  type: 'test'
+  ...
+# Subtest: mui: Badge renders the contract's labels, ids and data-testid values
+ok 114 - mui: Badge renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 3.577203
+  type: 'test'
+  ...
+# Subtest: mui: Skeleton renders the contract's labels, ids and data-testid values
+ok 115 - mui: Skeleton renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 1.201993
+  type: 'test'
+  ...
+# Subtest: mui: EmptyState renders the contract's labels, ids and data-testid values
+ok 116 - mui: EmptyState renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 4.890953
+  type: 'test'
+  ...
+# Subtest: mui: Alert renders the contract's labels, ids and data-testid values
+ok 117 - mui: Alert renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 2.700794
+  type: 'test'
+  ...
+# Subtest: mui: FilterBar renders the contract's labels, ids and data-testid values
+ok 118 - mui: FilterBar renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 8.148642
+  type: 'test'
+  ...
+# Subtest: mui: Pagination renders the contract's labels, ids and data-testid values
+ok 119 - mui: Pagination renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 2.344188
+  type: 'test'
+  ...
+# Subtest: mui: Form renders the contract's labels, ids and data-testid values
+ok 120 - mui: Form renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 3.451933
+  type: 'test'
+  ...
+# Subtest: mui: InlineForm renders the contract's labels, ids and data-testid values
+ok 121 - mui: InlineForm renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 5.96707
+  type: 'test'
+  ...
+# Subtest: mui: TextField renders the contract's labels, ids and data-testid values
+ok 122 - mui: TextField renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 3.940747
+  type: 'test'
+  ...
+# Subtest: mui: TextArea renders the contract's labels, ids and data-testid values
+ok 123 - mui: TextArea renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 2.795162
+  type: 'test'
+  ...
+# Subtest: mui: Checkbox renders the contract's labels, ids and data-testid values
+ok 124 - mui: Checkbox renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 4.931477
+  type: 'test'
+  ...
+# Subtest: mui: SelectField renders the contract's labels, ids and data-testid values
+ok 125 - mui: SelectField renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 4.892744
+  type: 'test'
+  ...
+# Subtest: mui: MultiSelect renders the contract's labels, ids and data-testid values
+ok 126 - mui: MultiSelect renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 2.203174
+  type: 'test'
+  ...
+# Subtest: mui: FilterBar with a search box renders the contract's labels, ids and data-testid values
+ok 127 - mui: FilterBar with a search box renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 14.761167
+  type: 'test'
+  ...
+# Subtest: mui: DescriptionList renders the contract's labels, ids and data-testid values
+ok 128 - mui: DescriptionList renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 1.094963
+  type: 'test'
+  ...
+# Subtest: mui: ConfirmDialog renders the contract's labels, ids and data-testid values
+ok 129 - mui: ConfirmDialog renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 9.317168
+  type: 'test'
+  ...
+# Subtest: mui: Breadcrumbs renders the contract's labels, ids and data-testid values
+ok 130 - mui: Breadcrumbs renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 3.727372
+  type: 'test'
+  ...
+# Subtest: mui: Sheet renders the contract's labels, ids and data-testid values
+ok 131 - mui: Sheet renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 5.820986
+  type: 'test'
+  ...
+# Subtest: mui: Tabs renders the contract's labels, ids and data-testid values
+ok 132 - mui: Tabs renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 7.26037
+  type: 'test'
+  ...
+# Subtest: mui: Board + BoardCard renders the contract's labels, ids and data-testid values
+ok 133 - mui: Board + BoardCard renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 9.570995
+  type: 'test'
+  ...
+# Subtest: mui: StatGrid + StatCard renders the contract's labels, ids and data-testid values
+ok 134 - mui: StatGrid + StatCard renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 3.037187
+  type: 'test'
+  ...
+# Subtest: mui: Toaster renders the contract's labels, ids and data-testid values
+ok 135 - mui: Toaster renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 2.711047
+  type: 'test'
+  ...
+# Subtest: mui: the kit is "mui" and exports every contract component
+ok 136 - mui: the kit is "mui" and exports every contract component
+  ---
+  duration_ms: 0.341268
+  type: 'test'
+  ...
+# Subtest: mui: the Shell has exactly one Main landmark, links that keep their names, and the phone drawer's menu button
+ok 137 - mui: the Shell has exactly one Main landmark, links that keep their names, and the phone drawer's menu button
+  ---
+  duration_ms: 14.778289
+  type: 'test'
+  ...
+# Subtest: mui: the top bar layout has one Main landmark across the top, no collapse toggle, and the same menu button and links
+ok 138 - mui: the top bar layout has one Main landmark across the top, no collapse toggle, and the same menu button and links
+  ---
+  duration_ms: 13.378058
+  type: 'test'
+  ...
+# Subtest: the built index.html applies the stored light/dark choice inline, before paint
+ok 139 - the built index.html applies the stored light/dark choice inline, before paint
+  ---
+  duration_ms: 0.204296
+  type: 'test'
+  ...
+# Subtest: request: sends JSON and parses the answer
+ok 140 - request: sends JSON and parses the answer
+  ---
+  duration_ms: 36.029452
+  type: 'test'
+  ...
+# Subtest: request: a 204 with no body is undefined
+ok 141 - request: a 204 with no body is undefined
+  ---
+  duration_ms: 0.775143
+  type: 'test'
+  ...
+# Subtest: request: a 4xx is an ApiError carrying the status and the server's message
+ok 142 - request: a 4xx is an ApiError carrying the status and the server's message
+  ---
+  duration_ms: 1.262787
+  type: 'test'
+  ...
+# Subtest: request: an error answer without a JSON message still names the status
+ok 143 - request: an error answer without a JSON message still names the status
+  ---
+  duration_ms: 1.858967
+  type: 'test'
+  ...
+# Subtest: request: a network failure is an ApiError with status 0
+ok 144 - request: a network failure is an ApiError with status 0
+  ---
+  duration_ms: 0.737646
+  type: 'test'
+  ...
+# Subtest: resourceApi: list sends the filters that have a value; get, create, edit, remove, children, counter
+ok 145 - resourceApi: list sends the filters that have a value; get, create, edit, remove, children, counter
+  ---
+  duration_ms: 3.212039
+  type: 'test'
+  ...
+# Subtest: resourceApi: edit sends PUT when the resource replaces
+ok 146 - resourceApi: edit sends PUT when the resource replaces
+  ---
+  duration_ms: 0.783173
+  type: 'test'
+  ...
+# Subtest: resourceApi: a paginated list asks for one page of defaultLimit rows and returns its items
+ok 147 - resourceApi: a paginated list asks for one page of defaultLimit rows and returns its items
+  ---
+  duration_ms: 0.828601
+  type: 'test'
+  ...
+# Subtest: resourceApi: listAll reads a paginated list page by page with maxLimit rows each
+ok 148 - resourceApi: listAll reads a paginated list page by page with maxLimit rows each
+  ---
+  duration_ms: 1.622286
+  type: 'test'
+  ...
+# Subtest: resourceApi: listAll of an unpaginated list is one request
+ok 149 - resourceApi: listAll of an unpaginated list is one request
+  ---
+  duration_ms: 1.1177
+  type: 'test'
+  ...
+# Subtest: request: a refusal that names a field carries it on the ApiError, and one that does not has none
+ok 150 - request: a refusal that names a field carries it on the ApiError, and one that does not has none
+  ---
+  duration_ms: 0.974361
+  type: 'test'
+  ...
+# Subtest: keys: every key starts with the resource's path; holds() also finds the nested lists showing its rows
+ok 151 - keys: every key starts with the resource's path; holds() also finds the nested lists showing its rows
+  ---
+  duration_ms: 1.77294
+  type: 'test'
+  ...
+# Subtest: a refused request is not retried
+ok 152 - a refused request is not retried
+  ---
+  duration_ms: 0.46492
+  type: 'test'
+  ...
+# Subtest: optimisticEdit shows the edit in the row and every list holding it; rollback puts it back
+ok 153 - optimisticEdit shows the edit in the row and every list holding it; rollback puts it back
+  ---
+  duration_ms: 2.667379
+  type: 'test'
+  ...
+# Subtest: optimisticRemove takes rows out of every list; rollback brings them back
+ok 154 - optimisticRemove takes rows out of every list; rollback brings them back
+  ---
+  duration_ms: 1.038807
+  type: 'test'
+  ...
+# Subtest: afterChange drops what no page shows, keeps the answered row, and leaves other resources alone
+ok 155 - afterChange drops what no page shows, keeps the answered row, and leaves other resources alone
+  ---
+  duration_ms: 1.011144
+  type: 'test'
+  ...
+# Subtest: afterChange refetches a list a page is showing, and never a deleted row a page still shows
+ok 156 - afterChange refetches a list a page is showing, and never a deleted row a page still shows
+  ---
+  duration_ms: 2.752689
+  type: 'test'
+  ...
+# Subtest: a cascade child is named with its count, and the title names the record
+ok 157 - a cascade child is named with its count, and the title names the record
+  ---
+  duration_ms: 1.030346
+  type: 'test'
+  ...
+# Subtest: one child is singular, none is left out, an unknown count still names the child
+ok 158 - one child is singular, none is left out, an unknown count still names the child
+  ---
+  duration_ms: 0.197965
+  type: 'test'
+  ...
+# Subtest: a restrict child that has rows is named in the dialog as what stops the delete
+ok 159 - a restrict child that has rows is named in the dialog as what stops the delete
+  ---
+  duration_ms: 0.114105
+  type: 'test'
+  ...
+# Subtest: a restrict child whose count is unknown is named in the dialog
+ok 160 - a restrict child whose count is unknown is named in the dialog
+  ---
+  duration_ms: 0.235406
+  type: 'test'
+  ...
+# Subtest: a resource nothing refers to says only that it cannot be undone
+ok 161 - a resource nothing refers to says only that it cannot be undone
+  ---
+  duration_ms: 0.128435
+  type: 'test'
+  ...
+# Subtest: deleting several lists up to three titles, then how many more
+ok 162 - deleting several lists up to three titles, then how many more
+  ---
+  duration_ms: 1.807592
+  type: 'test'
+  ...
+# Subtest: coerce: numbers from text, never NaN; an empty number is left out
+ok 163 - coerce: numbers from text, never NaN; an empty number is left out
+  ---
+  duration_ms: 1.158717
+  type: 'test'
+  ...
+# Subtest: initialValues: defaults on create, the row's values on edit
+ok 164 - initialValues: defaults on create, the row's values on edit
+  ---
+  duration_ms: 0.79458
+  type: 'test'
+  ...
+# Subtest: formBody: create sends every field with a value; an empty optional field is left out, an empty required one is sent blank
+ok 165 - formBody: create sends every field with a value; an empty optional field is left out, an empty required one is sent blank
+  ---
+  duration_ms: 0.189011
+  type: 'test'
+  ...
+# Subtest: formBody: edit never sends an immutable field
+ok 166 - formBody: edit never sends an immutable field
+  ---
+  duration_ms: 0.216339
+  type: 'test'
+  ...
+# Subtest: readOnlyText: an immutable field on edit shows its value as text; a ref by its parent's display value
+ok 167 - readOnlyText: an immutable field on edit shows its value as text; a ref by its parent's display value
+  ---
+  duration_ms: 0.168985
+  type: 'test'
+  ...
+# Subtest: fieldErrors: the first message per field, none for a valid body
+ok 168 - fieldErrors: the first message per field, none for a valid body
+  ---
+  duration_ms: 4.271346
+  type: 'test'
+  ...
+# Subtest: displayOf: the title fields joined, else the resource and the start of the id, never the whole id
+ok 169 - displayOf: the title fields joined, else the resource and the start of the id, never the whole id
+  ---
+  duration_ms: 0.204552
+  type: 'test'
+  ...
+# Subtest: homeUrl: the list when there is one, else the new page
+ok 170 - homeUrl: the list when there is one, else the new page
+  ---
+  duration_ms: 0.141574
+  type: 'test'
+  ...
+# Subtest: openParam, tabParam, viewParam and modeParam read the query and ignore what they do not know
+ok 171 - openParam, tabParam, viewParam and modeParam read the query and ignore what they do not know
+  ---
+  duration_ms: 0.832611
+  type: 'test'
+  ...
+# Subtest: withParams sets and removes keys and keeps the others
+ok 172 - withParams sets and removes keys and keeps the others
+  ---
+  duration_ms: 0.289309
+  type: 'test'
+  ...
+# Subtest: boardable: a state machine with 3 to 7 states, or whenever the spec asks for a board
+ok 173 - boardable: a state machine with 3 to 7 states, or whenever the spec asks for a board
+  ---
+  duration_ms: 0.266037
+  type: 'test'
+  ...
+# Subtest: movesFrom: the transitions that leave a state, and nothing for an action that is not a move
+ok 174 - movesFrom: the transitions that leave a state, and nothing for an action that is not a move
+  ---
+  duration_ms: 0.574464
+  type: 'test'
+  ...
+# Subtest: the overview's numbers: totals by operation, and a count per state in the machine's order
+ok 175 - the overview's numbers: totals by operation, and a count per state in the machine's order
+  ---
+  duration_ms: 1.488821
+  type: 'test'
+  ...
+# Subtest: toasts: newest last, at most three, dismissed by id
+ok 176 - toasts: newest last, at most three, dismissed by id
+  ---
+  duration_ms: 0.307209
+  type: 'test'
+  ...
+# Subtest: toast copy names the thing and cuts a long title
+ok 177 - toast copy names the thing and cuts a long title
+  ---
+  duration_ms: 0.250349
+  type: 'test'
+  ...
+# Subtest: the base is /ui
+ok 178 - the base is /ui
+  ---
+  duration_ms: 0.600491
+  type: 'test'
+  ...
+# Subtest: matchRoute: home, list, new, detail and edit
+ok 179 - matchRoute: home, list, new, detail and edit
+  ---
+  duration_ms: 0.862707
+  type: 'test'
+  ...
+# Subtest: matchRoute: anything else is no route
+ok 180 - matchRoute: anything else is no route
+  ---
+  duration_ms: 0.184841
+  type: 'test'
+  ...
+# Subtest: routeUrl builds what matchRoute reads, with the id encoded
+ok 181 - routeUrl builds what matchRoute reads, with the id encoded
+  ---
+  duration_ms: 0.227466
+  type: 'test'
+  ...
+# Subtest: routeUrl puts the list page in ?page=<n>; page 1 is the bare URL
+ok 182 - routeUrl puts the list page in ?page=<n>; page 1 is the bare URL
+  ---
+  duration_ms: 0.146604
+  type: 'test'
+  ...
+# Subtest: pageParam: a whole number from 1, else page 1
+ok 183 - pageParam: a whole number from 1, else page 1
+  ---
+  duration_ms: 0.243971
+  type: 'test'
+  ...
+# Subtest: GET / redirects to /ui/
+ok 184 - GET / redirects to /ui/
+  ---
+  duration_ms: 1916.103118
+  type: 'test'
+  ...
+# Subtest: GET /ui/ is the built index.html
+ok 185 - GET /ui/ is the built index.html
+  ---
+  duration_ms: 3.980003
+  type: 'test'
+  ...
+# Subtest: a client route answers the same index.html
+ok 186 - a client route answers the same index.html
+  ---
+  duration_ms: 7.995589
+  type: 'test'
+  ...
+# Subtest: a built asset is served as is
+ok 187 - a built asset is served as is
+  ---
+  duration_ms: 5.808194
+  type: 'test'
+  ...
+# Subtest: a missing asset is the JSON 404
+ok 188 - a missing asset is the JSON 404
+  ---
+  duration_ms: 2.471174
+  type: 'test'
+  ...
+# Subtest: a path that tries to leave dist/web never returns a file outside it
+ok 189 - a path that tries to leave dist/web never returns a file outside it
+  ---
+  duration_ms: 4.184828
+  type: 'test'
+  ...
+# Subtest: a POST under /ui/ is not answered with the page
+ok 190 - a POST under /ui/ is not answered with the page
+  ---
+  duration_ms: 1.229415
+  type: 'test'
+  ...
+# Subtest: an API route still answers JSON beside the UI
+ok 191 - an API route still answers JSON beside the UI
+  ---
+  duration_ms: 0.958609
+  type: 'test'
+  ...
+# Subtest: a new store has no filters, nothing ticked and no draft
+ok 192 - a new store has no filters, nothing ticked and no draft
+  ---
+  duration_ms: 0.990078
+  type: 'test'
+  ...
+# Subtest: the filter draft is shown only on apply, and applying clears the selection
+ok 193 - the filter draft is shown only on apply, and applying clears the selection
+  ---
+  duration_ms: 0.195871
+  type: 'test'
+  ...
+# Subtest: ticking toggles a row, setSelected replaces the selection without repeats
+ok 194 - ticking toggles a row, setSelected replaces the selection without repeats
+  ---
+  duration_ms: 0.207582
+  type: 'test'
+  ...
+# Subtest: the new-row draft is kept as a copy and cleared on demand
+ok 195 - the new-row draft is kept as a copy and cleared on demand
+  ---
+  duration_ms: 0.17028
+  type: 'test'
+  ...
+# Subtest: two stores do not share state
+ok 196 - two stores do not share state
+  ---
+  duration_ms: 0.121517
+  type: 'test'
+  ...
+# Subtest: selectedAmong: only ticked rows still shown, in the order shown
+ok 197 - selectedAmong: only ticked rows still shown, in the order shown
+  ---
+  duration_ms: 0.100405
+  type: 'test'
+  ...
+# Subtest: a date and time typed in the person's zone goes to the server as the same UTC instant, and comes back as it was typed
+ok 198 - a date and time typed in the person's zone goes to the server as the same UTC instant, and comes back as it was typed
+  ---
+  duration_ms: 1.333915
+  type: 'test'
+  ...
+# Subtest: text that is not a local date and time stays text, so the form's check names it
+ok 199 - text that is not a local date and time stays text, so the form's check names it
+  ---
+  duration_ms: 0.352877
+  type: 'test'
+  ...
+# Subtest: a moment is shown with its zone named
+ok 200 - a moment is shown with its zone named
+  ---
+  duration_ms: 13.361572
+  type: 'test'
+  ...
+# Subtest: money is shown in its currency at the currency's decimals
+ok 201 - money is shown in its currency at the currency's decimals
+  ---
+  duration_ms: 2.967065
+  type: 'test'
+  ...
+# Subtest: tags are typed as a comma list and sent as a list
+ok 202 - tags are typed as a comma list and sent as a list
+  ---
+  duration_ms: 0.601002
+  type: 'test'
+  ...
+# Subtest: coerce: a datetime goes as UTC, money stays the typed text, a percent is a number
+ok 203 - coerce: a datetime goes as UTC, money stays the typed text, a percent is a number
+  ---
+  duration_ms: 0.168983
+  type: 'test'
+  ...
+# Subtest: initialValues and formBody round-trip a row of the new kinds
+ok 204 - initialValues and formBody round-trip a row of the new kinds
+  ---
+  duration_ms: 0.294645
+  type: 'test'
+  ...
+# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency
+ok 205 - a field that cannot be changed shows the instant with its zone and the amount in its currency
+  ---
+  duration_ms: 0.328107
+  type: 'test'
+  ...
+1..205
+# tests 205
+# suites 0
+# pass 204
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9819.579658
+

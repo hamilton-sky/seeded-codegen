@@ -1,0 +1,2 @@
+GATE FAILED (custom exports):
+- src/server/signup.custom.ts exports settleShift, but no hook, action or transition effect of Signup is exported as settleShift, so it never runs. Either declare it in the spec (an action in Signup's "actions", a hook in its "hooks", or a transition with "effect": true), or stop exporting it (keep helpers unexported). The file's exports the spec calls: beforeCreate, afterCreate, cancel.

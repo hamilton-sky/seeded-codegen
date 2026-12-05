@@ -1,0 +1,60 @@
+{
+  "cell": "seeded-opus-contracts",
+  "automated": {
+    "score": 100,
+    "parts": {
+      "overflow": 100,
+      "axe": 100,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 0,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 2,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2,
+      "hierarchy": 3,
+      "density": 2,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 3.5
+    },
+    "score": 66.1,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: Rows are named and the title and primary action are clear. But the detail page shows a raw UUID as the Id. Long names wrap one word per line and push other columns out. The phone screen splits even short cells like \"Name 1\" over two lines. In light mode the links keep the browser's default blue. The delete dialog only says \"This can't be undone\" and still lets you delete a supplier that has contracts. B: The warm paper styling holds up in light and dark, with matching link colours and a clear tabbed detail page. Long text is cut short neatly with \"…\", but the wide table still loses its right-hand columns on desktop and on the phone. The detail page also shows a raw UUID. The delete dialog names the supplier and explains that its contracts block deletion, yet it still shows an active \"Delete supplier\" button."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: Clean paper look, but links keep the browser's default blue and purple. Long names wrap one word per line and push the table off the right edge. The detail page shows the raw UUID. The delete dialog says \"This can't be undone\" but ignores that the supplier still has a contract. The phone table is cut off. B: The theme is applied consistently, with breadcrumbs, tabs and a delete dialog that names the supplier and says it still has 1 contract, though the Delete supplier button is still offered. Long names are clipped neatly, but the table still overflows on desktop and phone, and the detail page also shows the raw UUID."
+    }
+  ],
+  "score": 79.7
+}

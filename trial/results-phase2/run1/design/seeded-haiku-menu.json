@@ -1,0 +1,60 @@
+{
+  "cell": "seeded-haiku-menu",
+  "automated": {
+    "score": 100,
+    "parts": {
+      "overflow": 100,
+      "axe": 100,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 0,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2.5,
+      "hierarchy": 2.5,
+      "density": 2,
+      "copy": 2.5,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 2
+    },
+    "score": 58.9,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: The paper-like shadcn look holds up in light and dark, the phone layout fits, and the form errors are written for people. Weak points: the delete dialog sits in the top-left corner and doesn't name the record, a raw UUID shows on the detail page, and costs appear as a bare \"1\" with no euro sign. B: The delete confirmation is good (centred, names the record, says it can't be undone). Weak points: the default serif font and an empty checkbox column push the Name column toward the middle, the phone table is cut off at the right edge with names wrapping, \"Dish lines\" is jargon, and a UUID shows on the detail page."
+    },
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: Clear titles and a delete dialog that names the record and explains the consequence, but the generic 'menu' brand, the UUID on the detail page, the wide empty checkbox column, the phone table that wraps 'Name 1' and nearly runs off the edge, and the serif type with plain browser selects pull it away from a shadcn look. B: Tidy, compact, shadcn-like paper theme with helpful error text and a working phone menu, but the detail page shows a UUID, the cost column has no euro sign and isn't right-aligned, and the delete dialog sits in the top-left corner without naming the record."
+    }
+  ],
+  "score": 75.3
+}

@@ -1,0 +1,99 @@
+{
+  "cell": "plain-haiku-menu",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "menu",
+  "status": "ok",
+  "reason": "1 of 16 failed; first: a dish on the menu can be retired, and a retired dish brought back as a draft (only a dish on the menu is retired)",
+  "infra": false,
+  "seconds": 423.5,
+  "judgeSeconds": 310,
+  "calls": 1,
+  "costUsd": 0.21411418000000002,
+  "costEstimated": false,
+  "tokens": {
+    "input": 26,
+    "output": 113164,
+    "cacheRead": 965842,
+    "cacheCreation": 124292
+  },
+  "turns": 50,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T17:48:04.803Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 15,
+    "fail": 1,
+    "reason": "1 of 16 failed; first: a dish on the menu can be retired, and a retired dish brought back as a draft (only a dish on the menu is retired)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "menu_costing",
+        "passed": false,
+        "reason": "1 failed of 30 steps; first: step 16 of 30 \"UI: it costs 3.05 and keeps 66.11%\" menu_assert_detail failed (menu_assert_detail: expected {'Cost': '3.05', 'Margin': '66.11', 'Line count': '2'}; the page shows {'Margin': '66.11%'}); log out/stepper-run/01-menu_costing.log"
+      }
+    ],
+    "reason": "menu_costing: 1 failed of 30 steps; first: step 16 of 30 \"UI: it costs 3.05 and keeps 66.11%\" menu_assert_detail failed (menu_assert_detail: expected {'Cost': '3.05', 'Margin': '66.11', 'Line count': '2'}; the page shows {'Margin': '66.11%'}); log out/stepper-run/01-menu_costing.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 1\nserver/schemas.py:16: error: Unsupported operand types for < (\"Literal['n']\" and \"int\")  [operator]\nserver/schemas.py:16: error: Unsupported operand types for < (\"Literal['N']\" and \"int\")  [operator]\nserver/schemas.py:16: error: Unsupported operand types for < (\"Literal['F']\" and \"int\")  [operator]\nserver/schemas.py:16: note: Left operand is of type \"Literal['n', 'N', 'F'] | int\"\nserver/schemas.py:24: error: Unsupported operand types for < (\"Literal['n']\" and \"int\")  [operator]\nserver/schemas.py:24: error: Unsupported operand types for < (\"Literal['N']\" and \"int\")  [operator]\nserver/schemas.py:24: error: Unsupported operand types for < (\"Literal['F']\" and \"int\")  [operator]\nserver/schemas.py:24: note: Left operand is of type \"Literal['n', 'N', 'F'] | int\"\nFound 6 errors in 1 file (checked 16 source files)"
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 24,
+    "expected": 40,
+    "files": [
+      "screenshots/plain-haiku-menu/ingredients-list-light.png",
+      "screenshots/plain-haiku-menu/ingredients-list-dark.png",
+      "screenshots/plain-haiku-menu/ingredients-new-light.png",
+      "screenshots/plain-haiku-menu/ingredients-new-dark.png",
+      "screenshots/plain-haiku-menu/ingredients-new-invalid-light.png",
+      "screenshots/plain-haiku-menu/ingredients-new-invalid-dark.png",
+      "screenshots/plain-haiku-menu/ingredients-detail-light.png",
+      "screenshots/plain-haiku-menu/ingredients-detail-dark.png",
+      "screenshots/plain-haiku-menu/ingredients-edit-light.png",
+      "screenshots/plain-haiku-menu/ingredients-edit-dark.png",
+      "screenshots/plain-haiku-menu/ingredients-delete-light.png",
+      "screenshots/plain-haiku-menu/ingredients-delete-dark.png",
+      "screenshots/plain-haiku-menu/dishes-list-light.png",
+      "screenshots/plain-haiku-menu/dishes-list-dark.png",
+      "screenshots/plain-haiku-menu/dishes-new-light.png",
+      "screenshots/plain-haiku-menu/dishes-new-dark.png",
+      "screenshots/plain-haiku-menu/dishes-new-invalid-light.png",
+      "screenshots/plain-haiku-menu/dishes-new-invalid-dark.png",
+      "screenshots/plain-haiku-menu/dishes-detail-light.png",
+      "screenshots/plain-haiku-menu/dishes-detail-dark.png",
+      "screenshots/plain-haiku-menu/dishes-edit-light.png",
+      "screenshots/plain-haiku-menu/dishes-edit-dark.png",
+      "screenshots/plain-haiku-menu/dishes-delete-light.png",
+      "screenshots/plain-haiku-menu/dishes-delete-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 24 screenshots"
+  },
+  "outOfCoverage": null
+}

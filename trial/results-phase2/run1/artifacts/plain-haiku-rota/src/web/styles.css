@@ -1,0 +1,119 @@
+/* Layout for the rota app. The components themselves come from panel-frame-ui. */
+
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--pf-border);
+}
+
+.app-title {
+  margin-right: auto;
+}
+
+.app-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.app-nav a {
+  padding: 0.35rem 0.6rem;
+  border-radius: 6px;
+  color: var(--pf-text);
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.app-nav a:hover {
+  background: var(--pf-surface-raised);
+}
+
+.app-nav a[aria-current="page"] {
+  background: var(--pf-accent);
+  color: var(--pf-accent-contrast);
+}
+
+.app-main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 1.25rem;
+}
+
+.session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  transition: opacity 0.2s ease;
+}
+
+.cards[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 1rem;
+}
+
+.stat strong {
+  font-size: 1.8rem;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.loading {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.next-list {
+  padding-left: 1.2rem;
+  line-height: 1.8;
+}
+
+/* Dark values for the panel-frame-ui tokens. The light values come from the library. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #111715;
+  --pf-surface: #19221f;
+  --pf-surface-raised: #222c28;
+  --pf-text: #e4ebe8;
+  --pf-muted: #9fb3aa;
+  --pf-border: #36443f;
+  --pf-accent: #5fb8a0;
+  --pf-accent-contrast: #0d1412;
+  --pf-danger: #ff8a80;
+  --pf-danger-surface: #3b1f1d;
+  --pf-success: #7fd1a8;
+  --pf-success-surface: #1d3a2c;
+  --pf-warning: #f2c46d;
+  --pf-warning-surface: #3d3219;
+  --pf-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-nav a,
+  .cards {
+    transition: none;
+  }
+}

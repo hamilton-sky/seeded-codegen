@@ -1,0 +1,235 @@
+{
+  "ui": {
+    "kit": "panel-frame-ui",
+    "theme": "dark-compact",
+    "motion": "none"
+  },
+  "resources": [
+    {
+      "name": "Sample",
+      "path": "samples",
+      "title": "number",
+      "fields": [
+        {
+          "name": "number",
+          "type": "string",
+          "label": "Sample number"
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "values": [
+            "blood",
+            "tissue",
+            "water",
+            "soil"
+          ]
+        },
+        {
+          "name": "collectedAt",
+          "type": "datetime",
+          "label": "Collected at"
+        },
+        {
+          "name": "location",
+          "type": "string",
+          "label": "Storage place",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        {
+          "name": "temperature",
+          "type": "number",
+          "label": "Storage temperature (°C)",
+          "min": -90,
+          "exclusiveMax": 8
+        },
+        {
+          "name": "notes",
+          "type": "string",
+          "optional": true,
+          "maxLength": 4000
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "received",
+            "in-analysis",
+            "reported",
+            "disposed"
+          ],
+          "default": "received"
+        },
+        {
+          "name": "archivedOn",
+          "type": "datetime",
+          "label": "Archived on",
+          "optional": true,
+          "readOnly": true
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update"
+      ],
+      "filters": [
+        "kind",
+        "status",
+        {
+          "field": "collectedAt",
+          "match": "range"
+        }
+      ],
+      "sort": {
+        "field": "collectedAt"
+      },
+      "sortable": [
+        "collectedAt"
+      ],
+      "search": {
+        "fields": [
+          "number",
+          "location",
+          "notes"
+        ]
+      },
+      "paginate": {
+        "defaultLimit": 25,
+        "maxLimit": 100
+      },
+      "counters": [],
+      "number": {
+        "field": "number",
+        "pattern": "S-{YYYY}-{NNNNN}",
+        "resetYearly": true
+      },
+      "stateMachine": {
+        "field": "status",
+        "tones": {
+          "received": "info",
+          "in-analysis": "warning",
+          "reported": "success",
+          "disposed": "neutral"
+        },
+        "transitions": [
+          {
+            "name": "start",
+            "from": [
+              "received"
+            ],
+            "to": "in-analysis",
+            "label": "Start analysis"
+          },
+          {
+            "name": "report",
+            "from": [
+              "in-analysis"
+            ],
+            "to": "reported",
+            "label": "Report"
+          },
+          {
+            "name": "dispose",
+            "from": [
+              "received",
+              "reported"
+            ],
+            "to": "disposed",
+            "label": "Dispose"
+          }
+        ]
+      },
+      "aggregates": [
+        {
+          "name": "handlingCount",
+          "op": "count",
+          "children": "Handling"
+        }
+      ],
+      "archive": true,
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate"
+      ]
+    },
+    {
+      "name": "Handling",
+      "path": "handlings",
+      "title": "handledBy",
+      "fields": [
+        {
+          "name": "handledBy",
+          "type": "string",
+          "label": "Handled by",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        {
+          "name": "handledAt",
+          "type": "datetime",
+          "label": "Handled at"
+        },
+        {
+          "name": "step",
+          "type": "string",
+          "values": [
+            "received",
+            "moved",
+            "aliquoted",
+            "analysed",
+            "disposed"
+          ]
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "optional": true,
+          "maxLength": 500
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Sample",
+          "field": "sampleId",
+          "onDelete": "restrict",
+          "nestedList": true,
+          "whileParent": {
+            "states": [
+              "received",
+              "in-analysis",
+              "reported"
+            ],
+            "operations": [
+              "create"
+            ]
+          }
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get"
+      ],
+      "filters": [
+        {
+          "field": "handledBy",
+          "match": "contains"
+        }
+      ],
+      "sort": {
+        "field": "handledAt"
+      },
+      "sortable": [
+        "handledAt"
+      ],
+      "counters": [],
+      "hooks": [
+        "beforeCreate"
+      ]
+    }
+  ]
+}

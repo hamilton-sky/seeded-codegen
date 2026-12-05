@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* "Ocean" theme: calm blues, shadcn-style tokens. */
+:root {
+  color-scheme: light;
+  --background: #f4f8fb;
+  --foreground: #0f2433;
+  --card: #ffffff;
+  --card-foreground: #0f2433;
+  --muted: #e8f0f6;
+  --muted-foreground: #557083;
+  --border: #d3e1eb;
+  --input: #c6d7e3;
+  --primary: #0b6aa2;
+  --primary-foreground: #ffffff;
+  --secondary: #e1eef7;
+  --secondary-foreground: #0b4a70;
+  --accent: #dcf0f7;
+  --accent-foreground: #0b4a70;
+  --ring: #3b95cf;
+  --destructive: #c23a3a;
+  --destructive-foreground: #ffffff;
+  --destructive-surface: #fdecec;
+  --success: #17805e;
+  --success-surface: #e3f5ee;
+  --warning: #a26100;
+  --warning-surface: #fdf2df;
+  --shadow: 0 1px 2px rgb(15 36 51 / 0.06), 0 4px 16px rgb(15 36 51 / 0.06);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #08141d;
+  --foreground: #e2eef6;
+  --card: #0e2130;
+  --card-foreground: #e2eef6;
+  --muted: #13293a;
+  --muted-foreground: #8fabbf;
+  --border: #1e3a4f;
+  --input: #2a4a61;
+  --primary: #4aa8e6;
+  --primary-foreground: #04121c;
+  --secondary: #16324a;
+  --secondary-foreground: #cfe6f5;
+  --accent: #123548;
+  --accent-foreground: #cfe6f5;
+  --ring: #4aa8e6;
+  --destructive: #f07171;
+  --destructive-foreground: #1a0606;
+  --destructive-surface: #3a1518;
+  --success: #4fd1a5;
+  --success-surface: #0f3329;
+  --warning: #f2b44f;
+  --warning-surface: #3a2a0e;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px rgb(0 0 0 / 0.3);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-surface: var(--destructive-surface);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --shadow-card: var(--shadow);
+  --radius-lg: 0.75rem;
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+* {
+  border-color: var(--border);
+}
+
+dialog::backdrop {
+  background: rgb(4 18 28 / 0.45);
+  backdrop-filter: blur(2px);
+}
+
+select[multiple] option:checked {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}

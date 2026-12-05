@@ -1,0 +1,51 @@
+{
+  "arm": "seeded",
+  "target": "rota",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "status": "custom_failed",
+  "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\nok 192 - initialValues and formBody round-trip a row of the new kinds\n  ---\n  duration_ms: 0.253151\n  type: 'test'\n  ...\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 193 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.454226\n  type: 'test'\n  ...\n1..193\n# tests 193\n# suites 0\n# pass 175\n# fail 2\n# cancelled 0\n# skipped 16\n# todo 0\n# duration_ms 6749.821945\nreview: the spec was revised after 2 warning(s)",
+  "seconds": 279.4,
+  "calls": 6,
+  "costUsd": 5.362511,
+  "costEstimated": false,
+  "tokens": {
+    "input": 12,
+    "output": 29723,
+    "cacheRead": 203092,
+    "cacheCreation": 132650
+  },
+  "turns": 12,
+  "startedAt": "2026-12-04T14:19:14.640Z",
+  "subtype": "success",
+  "isError": false,
+  "retries": 3,
+  "app": "/home/claude/refspec/seeded/rota/opus/app",
+  "spec": "/home/claude/refspec/seeded/rota/opus/spec.3.json",
+  "custom": [
+    {
+      "path": "src/server/shift.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/signup.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/volunteer.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/shift.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/signup.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/volunteer.custom.test.ts",
+      "written": true
+    }
+  ]
+}

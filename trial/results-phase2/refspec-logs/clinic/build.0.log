@@ -1,0 +1,3 @@
+- Appointment.stateMachine: status is already server-set by the state machine; remove its readOnly.
+- Appointment.noOverlap[0].end: endsAt is set by the server, so a client cannot choose the interval; use fields a client sends.
+- Appointment.noOverlap[1].end: endsAt is set by the server, so a client cannot choose the interval; use fields a client sends.

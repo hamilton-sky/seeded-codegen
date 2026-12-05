@@ -1,0 +1,129 @@
+/* Green-on-black terminal theme. Dark is the default. */
+:root {
+  color-scheme: light;
+  --bg: #f3f8f4;
+  --fg: #0c2615;
+  --muted: #3f6a4e;
+  --line: #8fbca0;
+  --surface: #e4f0e8;
+  --accent: #14703f;
+  --accent-contrast: #ffffff;
+  --danger: #a42121;
+  --danger-surface: #fbe3e3;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --fg: #39ff88;
+  --muted: #26a862;
+  --line: #1d6b3a;
+  --surface: #021a0b;
+  --accent: #7dff9e;
+  --accent-contrast: #001a0a;
+  --danger: #ff6b6b;
+  --danger-surface: #2a0505;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 15px;
+  line-height: 1.45;
+  animation: fade-in 320ms ease-out;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+header.app-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+header.app-bar h1 { margin: 0; font-size: 1.1rem; letter-spacing: 0.08em; }
+header.app-bar h1::after { content: "_"; animation: blink 1s steps(1) infinite; margin-left: 0.25rem; }
+
+nav.main-nav { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+nav.main-nav a { color: var(--accent); text-decoration: none; }
+nav.main-nav a[aria-current="page"] { text-decoration: underline; }
+
+main { padding: 1.25rem; max-width: 1100px; margin: 0 auto; animation: fade-in 260ms ease-out; }
+
+section.panel {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 1rem;
+  margin-bottom: 1.25rem;
+  transition: border-color 200ms ease;
+}
+section.panel:hover { border-color: var(--accent); }
+
+h1, h2 { letter-spacing: 0.04em; }
+h2 { font-size: 1rem; margin-top: 1.5rem; }
+
+a { color: var(--accent); }
+
+button, input, select {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 0.35rem 0.6rem;
+  border-radius: 2px;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+button { cursor: pointer; }
+button:hover:not(:disabled) { background: var(--accent); color: var(--accent-contrast); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.danger:hover:not(:disabled) { background: var(--danger); color: #000; }
+input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--danger); }
+
+.row { display: flex; gap: 0.75rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 1rem 0; }
+.filters { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-end; margin-bottom: 1rem; }
+.filters label, .field label { display: flex; flex-direction: column; gap: 0.25rem; color: var(--muted); font-size: 0.85rem; }
+.field { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.9rem; max-width: 26rem; }
+.field input, .field select { width: 100%; }
+.error, [role="alert"] { color: var(--danger); background: var(--danger-surface); padding: 0.4rem 0.6rem; margin: 0.5rem 0; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: normal; text-transform: lowercase; }
+tbody tr { transition: background-color 160ms ease; }
+tbody tr:hover { background: var(--bg); }
+
+dl.detail { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1.25rem; margin: 0; }
+dl.detail dt { color: var(--muted); }
+dl.detail dd { margin: 0; }
+
+nav.pagination { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
+
+dialog {
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--danger);
+  max-width: 28rem;
+  animation: fade-in 200ms ease-out;
+}
+
+.muted { color: var(--muted); }
+.signin { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: flex-end; }
+.signin label { display: flex; flex-direction: column; color: var(--muted); font-size: 0.8rem; }
