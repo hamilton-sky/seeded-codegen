@@ -1,0 +1,294 @@
+{
+  "resources": [
+    {
+      "name": "Practitioner",
+      "path": "practitioners",
+      "fields": [
+        {
+          "name": "fullName",
+          "type": "string"
+        },
+        {
+          "name": "specialty",
+          "type": "string",
+          "values": [
+            "physio",
+            "dental",
+            "general"
+          ]
+        },
+        {
+          "name": "phone",
+          "type": "phone"
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "title": "fullName",
+      "filters": [
+        "specialty"
+      ],
+      "sort": {
+        "field": "fullName",
+        "caseInsensitive": true
+      },
+      "sortable": [
+        "fullName"
+      ],
+      "counters": [],
+      "permissions": {
+        "create": [
+          "manager"
+        ],
+        "read": [
+          "anyone"
+        ],
+        "update": [
+          "manager"
+        ],
+        "delete": [
+          "manager"
+        ]
+      }
+    },
+    {
+      "name": "Patient",
+      "path": "patients",
+      "fields": [
+        {
+          "name": "fullName",
+          "type": "string"
+        },
+        {
+          "name": "phone",
+          "type": "phone"
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "format": "email",
+          "optional": true
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "maxLength": 2000,
+          "optional": true
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "title": "fullName",
+      "filters": [],
+      "sort": {
+        "field": "fullName",
+        "caseInsensitive": true
+      },
+      "sortable": [
+        "fullName"
+      ],
+      "counters": [],
+      "permissions": {
+        "create": [
+          "anyone"
+        ],
+        "read": [
+          "anyone"
+        ],
+        "update": [
+          "reception",
+          "manager"
+        ],
+        "delete": [
+          "manager"
+        ]
+      }
+    },
+    {
+      "name": "Appointment",
+      "path": "appointments",
+      "fields": [
+        {
+          "name": "startsAt",
+          "type": "datetime"
+        },
+        {
+          "name": "minutes",
+          "type": "integer",
+          "min": 15,
+          "max": 60
+        },
+        {
+          "name": "endsAt",
+          "type": "datetime",
+          "optional": true,
+          "readOnly": true
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "maxLength": 500,
+          "optional": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "booked",
+            "arrived",
+            "done",
+            "cancelled",
+            "no-show"
+          ],
+          "default": "booked"
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Practitioner",
+          "field": "practitionerId",
+          "onDelete": "restrict"
+        },
+        {
+          "resource": "Patient",
+          "field": "patientId",
+          "onDelete": "restrict"
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update"
+      ],
+      "title": "reason",
+      "filters": [
+        "practitionerId",
+        "patientId",
+        "status",
+        {
+          "field": "startsAt",
+          "match": "range"
+        }
+      ],
+      "sort": {
+        "field": "startsAt"
+      },
+      "sortable": [
+        "startsAt"
+      ],
+      "paginate": {
+        "defaultLimit": 20,
+        "maxLimit": 100
+      },
+      "counters": [],
+      "owner": "bookedBy",
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate"
+      ],
+      "hookSets": [
+        "endsAt"
+      ],
+      "stateMachine": {
+        "field": "status",
+        "tones": {
+          "booked": "info",
+          "arrived": "warning",
+          "done": "success",
+          "cancelled": "danger",
+          "no-show": "danger"
+        },
+        "transitions": [
+          {
+            "name": "arrive",
+            "from": [
+              "booked"
+            ],
+            "to": "arrived",
+            "label": "Mark arrived"
+          },
+          {
+            "name": "finish",
+            "from": [
+              "arrived"
+            ],
+            "to": "done",
+            "label": "Mark done"
+          },
+          {
+            "name": "cancel",
+            "from": [
+              "booked"
+            ],
+            "to": "cancelled",
+            "label": "Cancel appointment"
+          },
+          {
+            "name": "no-show",
+            "from": [
+              "booked"
+            ],
+            "to": "no-show",
+            "label": "Mark no-show",
+            "effect": true
+          }
+        ]
+      },
+      "permissions": {
+        "create": [
+          "reception",
+          "manager"
+        ],
+        "read": [
+          "anyone"
+        ],
+        "update": [
+          "reception",
+          "manager"
+        ],
+        "actions": {
+          "arrive": [
+            "reception",
+            "manager"
+          ],
+          "finish": [
+            "practitioner"
+          ],
+          "cancel": [
+            "reception",
+            "manager"
+          ],
+          "no-show": [
+            "reception",
+            "manager"
+          ]
+        }
+      }
+    }
+  ],
+  "auth": {
+    "roles": [
+      "reception",
+      "practitioner",
+      "manager"
+    ]
+  },
+  "ui": {
+    "kit": "mui",
+    "theme": "ocean",
+    "motion": "subtle"
+  }
+}

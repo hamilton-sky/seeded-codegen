@@ -1,0 +1,35 @@
+{
+  "arm": "seeded",
+  "target": "clinic",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "status": "ok",
+  "reason": "review: the spec was revised after 2 warning(s)",
+  "seconds": 162,
+  "calls": 4,
+  "costUsd": 2.335217,
+  "costEstimated": false,
+  "tokens": {
+    "input": 8,
+    "output": 12146,
+    "cacheRead": 80752,
+    "cacheCreation": 96595
+  },
+  "turns": 8,
+  "startedAt": "2026-12-04T14:14:02.334Z",
+  "subtype": "success",
+  "isError": false,
+  "retries": 1,
+  "app": "/home/claude/refspec/seeded/clinic/opus/app",
+  "spec": "/home/claude/refspec/seeded/clinic/opus/spec.2.json",
+  "custom": [
+    {
+      "path": "src/server/appointment.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/appointment.custom.test.ts",
+      "written": true
+    }
+  ]
+}

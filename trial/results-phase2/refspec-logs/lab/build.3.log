@@ -1,0 +1,14 @@
+GATE FAILED (mypy):
+tests/test_sample_custom.py:21: error: Missing type arguments for generic type "dict"  [type-arg]
+tests/test_sample_custom.py:26: error: Returning Any from function declared to return "dict[Any, Any]"  [no-any-return]
+tests/test_handling_custom.py:21: error: Missing type arguments for generic type "dict"  [type-arg]
+tests/test_handling_custom.py:25: error: Returning Any from function declared to return "dict[Any, Any]"  [no-any-return]
+tests/test_handling_custom.py:41: error: "object" has no attribute "status_code"  [attr-defined]
+tests/test_handling_custom.py:45: error: "object" has no attribute "status_code"  [attr-defined]
+tests/test_handling_custom.py:50: error: "object" has no attribute "status_code"  [attr-defined]
+tests/test_handling_custom.py:56: error: "object" has no attribute "status_code"  [attr-defined]
+tests/test_handling_custom.py:57: error: "object" has no attribute "json"  [attr-defined]
+tests/test_handling_custom.py:63: error: "object" has no attribute "status_code"  [attr-defined]
+tests/test_handling_custom.py:69: error: "object" has no attribute "status_code"  [attr-defined]
+Found 11 errors in 2 files (checked 28 source files)
+

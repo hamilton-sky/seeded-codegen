@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-conference",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "conference",
+  "status": "ok",
+  "reason": "conference_programme: 1 failed of 38 steps; first: step 1 of 38 \"UI: add the main hall\" conference_create failed (conference_create: set_value() did not put 'Main hall' into the Name field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-conference_programme.log",
+  "infra": false,
+  "seconds": 384.6,
+  "judgeSeconds": 20,
+  "calls": 1,
+  "costUsd": 0.12751108000000003,
+  "costEstimated": false,
+  "tokens": {
+    "input": 26,
+    "output": 89918,
+    "cacheRead": 966252,
+    "cacheCreation": 108141
+  },
+  "turns": 46,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T23:19:13.263Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 15,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "conference_programme",
+        "passed": false,
+        "reason": "1 failed of 38 steps; first: step 1 of 38 \"UI: add the main hall\" conference_create failed (conference_create: set_value() did not put 'Main hall' into the Name field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-conference_programme.log"
+      }
+    ],
+    "reason": "conference_programme: 1 failed of 38 steps; first: step 1 of 38 \"UI: add the main hall\" conference_create failed (conference_create: set_value() did not put 'Main hall' into the Name field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-conference_programme.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 2\n      Property 'gap' does not exist on type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\nsrc/web/SpeakerSessions.tsx(96,8): error TS2769: No overload matches this call.\n  Overload 1 of 2, '(props: { component: ElementType<any, keyof IntrinsicElements>; } & StackOwnProps & CommonProps & Omit<any, keyof CommonProps | keyof StackOwnProps>): Element | null', gave the following error.\n    Property 'component' is missing in type '{ children: Element[]; direction: \"row\"; gap: number; alignItems: string; sx: { mt: number; }; }' but required in type '{ component: ElementType<any, keyof IntrinsicElements>; }'.\n  Overload 2 of 2, '(props: DefaultComponentProps<StackTypeMap<{}, \"div\">>): Element | null', gave the following error.\n    Type '{ children: Element[]; direction: \"row\"; gap: number; alignItems: string; sx: { mt: number; }; }' is not assignable to type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\n      Property 'gap' does not exist on type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\nsrc/web/SpeakerSessions.tsx(104,11): error TS2322: Type '{ children: (Element | Element[])[]; id: string; select: true; label: string; size: \"small\"; value: string; onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement, Element>) => void; SelectProps: { ...; }; sx: { ...; }; inputProps: { ...; }; }' is not assignable to type 'IntrinsicAttributes & { variant?: TextFieldVariants | undefined; } & Omit<FilledTextFieldProps | OutlinedTextFieldProps | StandardTextFieldProps, \"variant\">'.\n  Property 'SelectProps' does not exist on type 'IntrinsicAttributes & { variant?: TextFieldVariants | undefined; } & Omit<FilledTextFieldProps | OutlinedTextFieldProps | StandardTextFieldProps, \"variant\">'. Did you mean 'slotProps'?\nsrc/web/lib.tsx(33,8): error TS2769: No overload matches this call.\n  Overload 1 of 2, '(props: { component: ElementType<any, keyof IntrinsicElements>; } & StackOwnProps & CommonProps & Omit<any, keyof CommonProps | keyof StackOwnProps>): Element | null', gave the following error.\n    Property 'component' is missing in type '{ children: Element[]; direction: \"row\"; gap: number; flexWrap: string; }' but required in type '{ component: ElementType<any, keyof IntrinsicElements>; }'.\n  Overload 2 of 2, '(props: DefaultComponentProps<StackTypeMap<{}, \"div\">>): Element | null', gave the following error.\n    Type '{ children: Element[]; direction: \"row\"; gap: number; flexWrap: string; }' is not assignable to type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\n      Property 'gap' does not exist on type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'."
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n    1..2\nok 2 - speaker and room input\n  ---\n  duration_ms: 2.348325\n  type: 'suite'\n  ...\n1..2\n# tests 7\n# suites 2\n# pass 6\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 178.755093"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 2"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 38,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (38)"
+  },
+  "outOfCoverage": null
+}

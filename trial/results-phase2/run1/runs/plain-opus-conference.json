@@ -1,0 +1,74 @@
+{
+  "cell": "plain-opus-conference",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "conference",
+  "status": "ok",
+  "reason": "conference_programme: 1 failed of 38 steps; first: step 23 of 38 \"UI: write the abstract\" conference_edit failed (conference_edit: the row's page does not show {'Abstract': 'Why the **boring** choice keeps winning.\\n\\nTen years of picking Postgres.'}; it shows {'Id': '0ae00a95-296f-49f4-8ccf-a700f308f68e', 'Title': 'Keynote: boring technology', 'Abstract': 'Why the boring choice keeps winning.Ten years of picki); log out/stepper-run/01-conference_programme.log",
+  "infra": false,
+  "seconds": 690.2,
+  "judgeSeconds": 55,
+  "calls": 1,
+  "costUsd": 2.6956448,
+  "costEstimated": false,
+  "tokens": {
+    "input": 66,
+    "output": 78877,
+    "cacheRead": 2134964,
+    "cacheCreation": 86356
+  },
+  "turns": 64,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T17:06:23.017Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 15,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "conference_programme",
+        "passed": false,
+        "reason": "1 failed of 38 steps; first: step 23 of 38 \"UI: write the abstract\" conference_edit failed (conference_edit: the row's page does not show {'Abstract': 'Why the **boring** choice keeps winning.\\n\\nTen years of picking Postgres.'}; it shows {'Id': '0ae00a95-296f-49f4-8ccf-a700f308f68e', 'Title': 'Keynote: boring technology', 'Abstract': 'Why the boring choice keeps winning.Ten years of picki); log out/stepper-run/01-conference_programme.log"
+      }
+    ],
+    "reason": "conference_programme: 1 failed of 38 steps; first: step 23 of 38 \"UI: write the abstract\" conference_edit failed (conference_edit: the row's page does not show {'Abstract': 'Why the **boring** choice keeps winning.\\n\\nTen years of picking Postgres.'}; it shows {'Id': '0ae00a95-296f-49f4-8ccf-a700f308f68e', 'Title': 'Keynote: boring technology', 'Abstract': 'Why the boring choice keeps winning.Ten years of picki); log out/stepper-run/01-conference_programme.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 38,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (38)"
+  },
+  "outOfCoverage": null
+}

@@ -1,0 +1,48 @@
+CREATE SEQUENCE "work_order_number" START WITH 1;
+--> statement-breakpoint
+CREATE TABLE "files" (
+	"id" text PRIMARY KEY NOT NULL,
+	"content_type" text NOT NULL,
+	"size" integer NOT NULL,
+	"data" text NOT NULL,
+	"created_at" text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "locations" (
+	"id" text PRIMARY KEY NOT NULL,
+	"name" text NOT NULL,
+	"floor" integer NOT NULL,
+	"created_at" text NOT NULL,
+	CONSTRAINT "locations_name_unique" UNIQUE("name")
+);
+--> statement-breakpoint
+CREATE TABLE "work_orders" (
+	"id" text PRIMARY KEY NOT NULL,
+	"number" text NOT NULL,
+	"location_id" text NOT NULL,
+	"title" text NOT NULL,
+	"details" text,
+	"priority" text NOT NULL,
+	"photo" text,
+	"status" text NOT NULL,
+	"reported_by" text NOT NULL,
+	"assignee_id" text,
+	"created_at" text NOT NULL,
+	"due_by" text NOT NULL,
+	"closed_at" text,
+	CONSTRAINT "work_orders_number_unique" UNIQUE("number")
+);
+--> statement-breakpoint
+CREATE TABLE "comments" (
+	"id" text PRIMARY KEY NOT NULL,
+	"work_order_id" text NOT NULL,
+	"body" text NOT NULL,
+	"author_id" text NOT NULL,
+	"created_at" text NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "work_orders" ADD CONSTRAINT "work_orders_location_id_locations_id_fk" FOREIGN KEY ("location_id") REFERENCES "public"."locations"("id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "work_orders" ADD CONSTRAINT "work_orders_photo_files_id_fk" FOREIGN KEY ("photo") REFERENCES "public"."files"("id") ON DELETE no action ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "comments" ADD CONSTRAINT "comments_work_order_id_work_orders_id_fk" FOREIGN KEY ("work_order_id") REFERENCES "public"."work_orders"("id") ON DELETE cascade ON UPDATE no action;

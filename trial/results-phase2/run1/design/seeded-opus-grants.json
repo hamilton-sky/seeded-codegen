@@ -1,0 +1,22 @@
+{
+  "cell": "seeded-opus-grants",
+  "automated": {
+    "score": null,
+    "unscored": "could not create the sample rows: POST /proposals answered 400: {\"error\":\"Amount requested must be an amount written as text, like \\\"12.50\\\"\",\"field\":\"amountRequested\"} | not captured: every page (52)",
+    "parts": {},
+    "missing": [],
+    "counts": {}
+  },
+  "notes": [
+    "default.desktop: no probes file (exit 1): could not create the sample rows: POST /proposals answered 400: {\"error\":\"Amount requested must be an amount written as text, like \\\"12.50\\\"\",\"field\":\"amountRequested\"} | not captured: every page (52)",
+    "default.desktop: some pages not captured",
+    "default.phone: no probes file (exit 1): could not create the sample rows: POST /proposals answered 400: {\"error\":\"Amount requested must be an amount written as text, like \\\"12.50\\\"\",\"field\":\"amountRequested\"} | not captured: every page (52)",
+    "default.phone: some pages not captured",
+    "long.desktop: no probes file (exit 1): could not create the sample rows: POST /proposals answered 400: {\"error\":\"Amount requested must be an amount written as text, like \\\"12.50\\\"\",\"field\":\"amountRequested\"} | not captured: every page (52)",
+    "long.desktop: some pages not captured",
+    "long.phone: no probes file (exit 1): could not create the sample rows: POST /proposals answered 400: {\"error\":\"Amount requested must be an amount written as text, like \\\"12.50\\\"\",\"field\":\"amountRequested\"} | not captured: every page (52)",
+    "long.phone: some pages not captured"
+  ],
+  "rubric": null,
+  "score": null
+}

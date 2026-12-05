@@ -1,0 +1,20 @@
+[project]
+name = "lab-sample-register"
+version = "1.0.0"
+requires-python = ">=3.13"
+
+[tool.mypy]
+strict = true
+python_version = "3.13"
+files = ["server", "tests"]
+explicit_package_bases = true
+mypy_path = "."
+exclude = ["migrations/"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"

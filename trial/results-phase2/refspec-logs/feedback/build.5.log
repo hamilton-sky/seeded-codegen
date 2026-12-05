@@ -1,0 +1,45 @@
+GATE FAILED (pytest):
+......................sss...............sssss.ss.s.s.ssss.s.ss.sFsss.F.. [ 85%]
+............                                                             [100%]
+=================================== FAILURES ===================================
+_ test_feedback_an_id_in_topicids_that_is_no_topic_is_400_naming_topicids_and_nothing_is_stored _
+
+client = <starlette.testclient.TestClient object at 0x7f50a9624440>
+
+    def test_feedback_an_id_in_topicids_that_is_no_topic_is_400_naming_topicids_and_nothing_is_stored(client: TestClient) -> None:
+        "Feedback: an id in topicIds that is no Topic is 400 naming topicIds, and nothing is stored"
+        t1 = make_topic(client)
+        before = len(ids_feedback(client, []))
+        for bad in ([t1["id"], "no-such-id"], "not-an-array", [1]):
+            r = call(client, "POST", "/feedback", {**input_feedback(client), "topicIds": bad})
+            assert r.status == 400, r.body
+>           assert r.body["field"] == "topicIds"
+                   ^^^^^^^^^^^^^^^
+E           KeyError: 'field'
+
+tests/test_app.py:807: KeyError
+________________________ test_sentiment_and_received_at ________________________
+
+client = <starlette.testclient.TestClient object at 0x7f50a95de850>
+
+    def test_sentiment_and_received_at(client: TestClient) -> None:
+        "Feedback: the group follows the score and receivedAt defaults to now"
+        assert _feedback(client, 3)["sentiment"] == "detractor"
+        assert _feedback(client, 8)["sentiment"] == "passive"
+        row = _feedback(client, 10)
+        assert row["sentiment"] == "promoter"
+        assert row["receivedAt"].endswith("Z")
+        r = client.patch(f"/feedback/{row['id']}", json={"score": 2})
+        assert r.status_code == 200
+>       assert r.json()["sentiment"] == "detractor"
+E       AssertionError: assert 'promoter' == 'detractor'
+E         
+E         - detractor
+E         + promoter
+
+tests/test_feedback_custom.py:43: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_app.py::test_feedback_an_id_in_topicids_that_is_no_topic_is_400_naming_topicids_and_nothing_is_stored
+FAILED tests/test_feedback_custom.py::test_sentiment_and_received_at - Assert...
+2 failed, 59 passed, 23 skipped in 2.20s
+

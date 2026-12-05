@@ -1,0 +1,326 @@
+/* Layout and components. Colours come from the --pf-* tokens, so light and dark both work. */
+
+.shell {
+  min-height: 100vh;
+  background: var(--pf-background, #fff);
+  color: var(--pf-text, #111);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--pf-surface, #f6f6f6);
+  border-bottom: 1px solid var(--pf-border, #ccc);
+  box-shadow: var(--pf-shadow, none);
+}
+
+.brand {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--pf-accent, #0a6);
+}
+
+.nav {
+  display: flex;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+
+.nav a {
+  padding: 0.35rem 0.7rem;
+  border-radius: 4px;
+  color: var(--pf-text, #111);
+  text-decoration: none;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.nav a:hover,
+.nav a.active {
+  background: var(--pf-accent, #0a6);
+  color: var(--pf-accent-contrast, #fff);
+}
+
+.nav a:hover {
+  transform: translateY(-1px);
+}
+
+.who {
+  margin-left: auto;
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.who label {
+  font-size: 0.85rem;
+  color: var(--pf-muted, #666);
+}
+
+.page {
+  padding: 1.25rem;
+  animation: page-in 0.35s ease both;
+}
+
+.panel {
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+.panel h1 {
+  margin: 0.5rem 0 1rem;
+  font-size: 1.4rem;
+}
+
+.child {
+  margin-top: 1.5rem;
+}
+
+.child h2 {
+  font-size: 1.1rem;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.toolbar h1 {
+  margin: 0.5rem 0 1rem;
+}
+
+.filters,
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: flex-end;
+  margin-bottom: 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 11rem;
+}
+
+.form .field {
+  flex: 1 1 18rem;
+}
+
+.field label {
+  font-size: 0.8rem;
+  color: var(--pf-muted, #666);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+input,
+select {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--pf-border, #bbb);
+  border-radius: 4px;
+  background: var(--pf-surface-raised, #fff);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+input:focus,
+select:focus {
+  outline: none;
+  border-color: var(--pf-accent, #0a6);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pf-accent, #0a6) 35%, transparent);
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--pf-danger, #c00);
+}
+
+button {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--pf-accent, #0a6);
+  border-radius: 4px;
+  background: var(--pf-surface-raised, #fff);
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.12s ease, box-shadow 0.18s ease;
+}
+
+button:hover:not(:disabled) {
+  background: var(--pf-accent, #0a6);
+  color: var(--pf-accent-contrast, #fff);
+  box-shadow: var(--pf-shadow, none);
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 0.75rem 0;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  text-align: left;
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--pf-border, #ddd);
+}
+
+.table tbody tr {
+  transition: background 0.15s ease;
+  animation: row-in 0.3s ease both;
+}
+
+.table tbody tr:hover {
+  background: var(--pf-surface-raised, #f0f0f0);
+}
+
+.table a {
+  color: var(--pf-accent, #0a6);
+}
+
+.detail {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1.25rem;
+  padding: 1rem;
+  border: 1px solid var(--pf-border, #ddd);
+  border-radius: 6px;
+  background: var(--pf-surface, #fff);
+  animation: page-in 0.35s ease both;
+}
+
+.detail dt {
+  color: var(--pf-muted, #666);
+}
+
+.detail dd {
+  margin: 0;
+}
+
+.pager {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 0.75rem;
+}
+
+.alert {
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 4px;
+  color: var(--pf-danger, #c00);
+  background: var(--pf-danger-surface, #fee);
+  border: 1px solid var(--pf-danger, #c00);
+  animation: page-in 0.25s ease both;
+}
+
+.field-error {
+  color: var(--pf-danger, #c00);
+  font-size: 0.85rem;
+}
+
+.empty {
+  padding: 1.5rem;
+  text-align: center;
+  color: var(--pf-muted, #666);
+  animation: page-in 0.3s ease both;
+}
+
+.skeleton {
+  height: 8rem;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    var(--pf-surface, #eee) 0%,
+    var(--pf-surface-raised, #f7f7f7) 50%,
+    var(--pf-surface, #eee) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+
+dialog.confirm {
+  border: 1px solid var(--pf-border, #ccc);
+  border-radius: 8px;
+  padding: 1.25rem;
+  background: var(--pf-surface-raised, #fff);
+  color: var(--pf-text, #111);
+  box-shadow: var(--pf-shadow, 0 8px 24px rgba(0, 0, 0, 0.2));
+  animation: page-in 0.25s ease both;
+}
+
+dialog.confirm::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+  animation: fade-in 0.25s ease both;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}

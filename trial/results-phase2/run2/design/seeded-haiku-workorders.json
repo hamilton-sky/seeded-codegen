@@ -1,0 +1,60 @@
+{
+  "cell": "seeded-haiku-workorders",
+  "automated": {
+    "score": 99,
+    "parts": {
+      "overflow": 100,
+      "axe": 95,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 1,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 2,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 2,
+      "density": 2,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 3,
+      "theme": 2
+    },
+    "score": 64.3,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: Rows lead with the name, but a raw UUID column takes up the table and wraps when names get long; the delete dialog sits stuck in the top-left corner and never names the location; and on the phone there is no menu, just a wrapped header. B: Its breadcrumb, named delete confirmation and working phone drawer are clearly better, but a sign-in form sits in the header, native selects and checkboxes are left unstyled, the Name column header is misaligned with its values, and it's a comfortable blue light theme rather than the compact dark shadcn look that was asked for."
+    },
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: Rows are named and the delete dialog names the record, but a bulky sign-in box crowds the header, the table has a lot of empty space, the selects are unstyled browser defaults, and the dialog still offers Delete when it says the location can't be deleted. B: The layout is tight and the error messages are clear, but a raw UUID column shows in the list (and wraps on the phone), the delete dialog doesn't name the record and opens in the top-left corner, and the phone has no menu, so the nav just wraps."
+    }
+  ],
+  "score": 78.2
+}

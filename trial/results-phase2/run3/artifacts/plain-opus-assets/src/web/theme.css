@@ -1,0 +1,161 @@
+/* Green-on-black terminal. The light theme is the same terminal printed on pale phosphor paper. */
+:root {
+  color-scheme: light;
+  --pf-background: #eef5ee;
+  --pf-surface: #f8fcf8;
+  --pf-surface-raised: #ffffff;
+  --pf-text: #0a2a12;
+  --pf-muted: #3c5e45;
+  --pf-border: #a9cdb1;
+  --pf-accent: #0b6b2a;
+  --pf-accent-contrast: #ffffff;
+  --pf-danger: #a3261f;
+  --pf-danger-surface: #fbe9e7;
+  --pf-success: #0b6b2a;
+  --pf-success-surface: #e1f4e5;
+  --pf-warning: #7a5a00;
+  --pf-warning-surface: #fbf3d6;
+  --pf-shadow: 0 10px 30px rgb(10 60 25 / 12%);
+  --pf-font: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --glow: none;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #000000;
+  --pf-surface: #030a04;
+  --pf-surface-raised: #071208;
+  --pf-text: #39ff6a;
+  --pf-muted: #22b14c;
+  --pf-border: #0f4a1c;
+  --pf-accent: #39ff6a;
+  --pf-accent-contrast: #000000;
+  --pf-danger: #ff5f56;
+  --pf-danger-surface: #2a0705;
+  --pf-success: #39ff6a;
+  --pf-success-surface: #04220b;
+  --pf-warning: #ffd23f;
+  --pf-warning-surface: #241c02;
+  --pf-shadow: 0 0 24px rgb(57 255 106 / 12%);
+  --glow: 0 0 6px rgb(57 255 106 / 45%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    --pf-background: #000000;
+    --pf-surface: #030a04;
+    --pf-surface-raised: #071208;
+    --pf-text: #39ff6a;
+    --pf-muted: #22b14c;
+    --pf-border: #0f4a1c;
+    --pf-accent: #39ff6a;
+    --pf-accent-contrast: #000000;
+    --pf-danger: #ff5f56;
+    --pf-danger-surface: #2a0705;
+    --pf-success: #39ff6a;
+    --pf-success-surface: #04220b;
+    --pf-warning: #ffd23f;
+    --pf-warning-surface: #241c02;
+    --pf-shadow: 0 0 24px rgb(57 255 106 / 12%);
+    --glow: 0 0 6px rgb(57 255 106 / 45%);
+  }
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--pf-background);
+  color: var(--pf-text);
+  font-family: var(--pf-font);
+}
+
+body {
+  text-shadow: var(--glow);
+}
+
+/* Faint scanlines over the dark terminal. */
+:root[data-theme="dark"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgb(0 0 0 / 0%) 0 2px, rgb(0 0 0 / 22%) 2px 3px);
+  z-index: 1000;
+}
+
+.brand {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.brand::before {
+  content: "> ";
+  color: var(--pf-accent);
+}
+
+.brand::after {
+  content: "_";
+  animation: blink 1.1s steps(1) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand::after {
+    animation: none;
+  }
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+  justify-content: end;
+  inline-size: 100%;
+}
+
+.toolbar .pf-field {
+  min-inline-size: 8rem;
+}
+
+.stack {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.section-title {
+  margin: 0.5rem 0 0;
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--pf-muted);
+}
+
+.section-title::before {
+  content: "## ";
+}
+
+.skeleton-stack {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.skeleton-line {
+  block-size: 1.4rem;
+}
+
+a {
+  color: var(--pf-accent);
+}

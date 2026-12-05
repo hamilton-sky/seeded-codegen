@@ -1,0 +1,62 @@
+{
+  "cell": "plain-opus-contracts",
+  "automated": {
+    "score": 62,
+    "parts": {
+      "overflow": 45,
+      "axe": 65,
+      "title": 100,
+      "density": 50,
+      "phoneNav": 50
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 11,
+      "axe": 7,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 1,
+      "phoneNav": [
+        "nav-landmark"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2,
+      "hierarchy": 3,
+      "density": 1,
+      "copy": 3,
+      "destructive": 2,
+      "responsive": 2,
+      "theme": 2
+    },
+    "score": 53.6,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "App A: consistent paper theme in light and dark, with name-led rows, labelled contract links, a clear error (\"Enter a name\") and a delete dialog that names the supplier and says it still has 1 contract. However, it still offers the Delete button, it shows a raw Id row, and tables clip their right-hand columns on desktop and phone. App B: a clean sidebar layout with a subtitle and a clear \"Name is required\" error. However, links use the browser's default blue, the contracts table shows document UUIDs, long names wrap one word per line while URLs run off the card, phone cells wrap awkwardly, and the delete dialog doesn't say that this supplier has contracts."
+    },
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: The warm paper theme holds together in light and dark, long names are cut off with an ellipsis, and the delete dialog names the supplier and says it still has a contract (yet still shows a Delete button). Its wide tables cut off columns on the right, and the detail page shows a raw Id. B: The links are left in the browser's default blue in both themes and the contract's document shows up as a UUID. Long names wrap one word per line, URLs run past the edge, and the phone number wraps on the phone. The delete dialog gives a generic warning that doesn't say how many contracts this supplier has, and its Delete button looks no heavier than Cancel."
+    }
+  ],
+  "score": 57
+}

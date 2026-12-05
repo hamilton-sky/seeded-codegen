@@ -1,0 +1,113 @@
+{
+  "cell": "seeded-haiku-conference",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "conference",
+  "status": "gate_failed",
+  "reason": "the generator failed (exit 3):\nok 203 - initialValues and formBody round-trip a row of the new kinds\n  ---\n  duration_ms: 0.639286\n  type: 'test'\n  ...\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 204 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.803583\n  type: 'test'\n  ...\n1..204\n# tests 204\n# suites 0\n# pass 203\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 8067.813552",
+  "infra": false,
+  "seconds": 119,
+  "judgeSeconds": 87,
+  "calls": 3,
+  "costUsd": 0.0474465,
+  "costEstimated": false,
+  "tokens": {
+    "input": 6,
+    "output": 17313,
+    "cacheRead": 103257,
+    "cacheCreation": 43921
+  },
+  "turns": 6,
+  "retries": 2,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T16:01:30.991Z",
+  "spec": "/home/claude/trial-p2/runs/run2/seeded/conference/haiku/spec.2.json",
+  "custom": [],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 5,
+    "fail": 10,
+    "reason": "10 of 15 failed; first: a session starts as a draft; times come back in UTC; tracks and speakers are kept without repeats (Expected values to be strictly equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "conference_programme",
+        "passed": false,
+        "reason": "1 failed of 38 steps; first: step 1 of 38 \"UI: add the main hall\" conference_create failed (conference_create: the new room's page does not show {'Id': '8efe5034-cbed-4c9d-b9ec-af3c079a3802', 'Name': 'Main hall', 'Capacity': '800'}; it shows {'Id': '8efe5034-cbed-4c9d-b9ec-af3c079a3802', 'Room name': 'Main hall', 'Seats': '800'}); log out/stepper-run/01-conference_programme.log"
+      }
+    ],
+    "reason": "conference_programme: 1 failed of 38 steps; first: step 1 of 38 \"UI: add the main hall\" conference_create failed (conference_create: the new room's page does not show {'Id': '8efe5034-cbed-4c9d-b9ec-af3c079a3802', 'Name': 'Main hall', 'Capacity': '800'}; it shows {'Id': '8efe5034-cbed-4c9d-b9ec-af3c079a3802', 'Room name': 'Main hall', 'Seats': '800'}); log out/stepper-run/01-conference_programme.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 204 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.416012\n  type: 'test'\n  ...\n1..204\n# tests 204\n# suites 0\n# pass 203\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 8326.446782"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 36,
+    "expected": 38,
+    "files": [
+      "screenshots/seeded-haiku-conference/speakers-list-light.png",
+      "screenshots/seeded-haiku-conference/speakers-list-dark.png",
+      "screenshots/seeded-haiku-conference/speakers-new-light.png",
+      "screenshots/seeded-haiku-conference/speakers-new-dark.png",
+      "screenshots/seeded-haiku-conference/speakers-new-invalid-light.png",
+      "screenshots/seeded-haiku-conference/speakers-new-invalid-dark.png",
+      "screenshots/seeded-haiku-conference/speakers-detail-light.png",
+      "screenshots/seeded-haiku-conference/speakers-detail-dark.png",
+      "screenshots/seeded-haiku-conference/speakers-edit-light.png",
+      "screenshots/seeded-haiku-conference/speakers-edit-dark.png",
+      "screenshots/seeded-haiku-conference/speakers-delete-light.png",
+      "screenshots/seeded-haiku-conference/speakers-delete-dark.png",
+      "screenshots/seeded-haiku-conference/rooms-list-light.png",
+      "screenshots/seeded-haiku-conference/rooms-list-dark.png",
+      "screenshots/seeded-haiku-conference/rooms-new-light.png",
+      "screenshots/seeded-haiku-conference/rooms-new-dark.png",
+      "screenshots/seeded-haiku-conference/rooms-new-invalid-light.png",
+      "screenshots/seeded-haiku-conference/rooms-new-invalid-dark.png",
+      "screenshots/seeded-haiku-conference/rooms-detail-light.png",
+      "screenshots/seeded-haiku-conference/rooms-detail-dark.png",
+      "screenshots/seeded-haiku-conference/rooms-edit-light.png",
+      "screenshots/seeded-haiku-conference/rooms-edit-dark.png",
+      "screenshots/seeded-haiku-conference/rooms-delete-light.png",
+      "screenshots/seeded-haiku-conference/rooms-delete-dark.png",
+      "screenshots/seeded-haiku-conference/sessions-list-light.png",
+      "screenshots/seeded-haiku-conference/sessions-list-dark.png",
+      "screenshots/seeded-haiku-conference/sessions-new-light.png",
+      "screenshots/seeded-haiku-conference/sessions-new-dark.png",
+      "screenshots/seeded-haiku-conference/sessions-new-invalid-light.png",
+      "screenshots/seeded-haiku-conference/sessions-new-invalid-dark.png",
+      "screenshots/seeded-haiku-conference/sessions-detail-light.png",
+      "screenshots/seeded-haiku-conference/sessions-detail-dark.png",
+      "screenshots/seeded-haiku-conference/sessions-edit-light.png",
+      "screenshots/seeded-haiku-conference/sessions-edit-dark.png",
+      "screenshots/seeded-haiku-conference/sessions-delete-light.png",
+      "screenshots/seeded-haiku-conference/sessions-delete-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 36 screenshots"
+  },
+  "outOfCoverage": null
+}

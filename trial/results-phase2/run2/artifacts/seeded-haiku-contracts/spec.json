@@ -1,0 +1,264 @@
+{
+  "resources": [
+    {
+      "name": "Supplier",
+      "path": "suppliers",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "unique": true
+        },
+        {
+          "name": "website",
+          "type": "url",
+          "optional": true
+        },
+        {
+          "name": "phone",
+          "type": "phone",
+          "optional": true
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [],
+      "counters": [],
+      "sort": {
+        "field": "name",
+        "caseInsensitive": true
+      },
+      "sortable": [
+        "name"
+      ],
+      "aggregates": [
+        {
+          "name": "contractCount",
+          "op": "count",
+          "children": "Contract"
+        },
+        {
+          "name": "activeValue",
+          "op": "sum",
+          "children": "Contract",
+          "field": "annualValue",
+          "where": {
+            "status": "active"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Contract",
+      "path": "contracts",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        {
+          "name": "annualValue",
+          "type": "number",
+          "min": 0,
+          "max": 10000000
+        },
+        {
+          "name": "startDate",
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "name": "endDate",
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "name": "noticeDays",
+          "type": "integer",
+          "min": 0,
+          "max": 365,
+          "default": 60
+        },
+        {
+          "name": "renewalMonths",
+          "type": "integer",
+          "min": 1,
+          "max": 60,
+          "default": 12
+        },
+        {
+          "name": "owner",
+          "type": "string",
+          "format": "email"
+        },
+        {
+          "name": "document",
+          "type": "file",
+          "optional": true,
+          "accept": [
+            "application/pdf"
+          ]
+        },
+        {
+          "name": "notes",
+          "type": "string",
+          "optional": true,
+          "maxLength": 5000
+        },
+        {
+          "name": "reference",
+          "type": "string"
+        },
+        {
+          "name": "noticeBy",
+          "type": "string",
+          "format": "date",
+          "readOnly": true,
+          "optional": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "draft",
+            "active",
+            "terminated",
+            "expired"
+          ],
+          "default": "draft"
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Supplier",
+          "field": "supplierId",
+          "onDelete": "restrict",
+          "nestedList": true
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "supplierId",
+        "status",
+        {
+          "field": "endDate",
+          "match": "range"
+        },
+        {
+          "field": "noticeBy",
+          "match": "range"
+        },
+        {
+          "field": "noticeDays",
+          "match": "range"
+        },
+        {
+          "field": "annualValue",
+          "match": "range"
+        }
+      ],
+      "counters": [],
+      "sort": {
+        "field": "endDate"
+      },
+      "sortable": [
+        "endDate",
+        "noticeBy",
+        "annualValue",
+        "noticeDays",
+        "title"
+      ],
+      "search": {
+        "fields": [
+          "title",
+          "notes"
+        ]
+      },
+      "paginate": {
+        "defaultLimit": 10,
+        "maxLimit": 100
+      },
+      "number": {
+        "field": "reference",
+        "pattern": "CT-{YYYY}-{NNNN}",
+        "resetYearly": true
+      },
+      "compare": [
+        {
+          "left": "endDate",
+          "op": "gt",
+          "right": "startDate",
+          "message": "End date must be after the start date"
+        }
+      ],
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate",
+        "beforeDelete"
+      ],
+      "hookSets": [
+        "noticeBy"
+      ],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          {
+            "name": "activate",
+            "from": [
+              "draft"
+            ],
+            "to": "active",
+            "label": "Activate",
+            "effect": true
+          },
+          {
+            "name": "renew",
+            "from": [
+              "active"
+            ],
+            "to": "active",
+            "label": "Renew",
+            "effect": true
+          },
+          {
+            "name": "terminate",
+            "from": [
+              "active"
+            ],
+            "to": "terminated",
+            "label": "Terminate",
+            "effect": true
+          },
+          {
+            "name": "expire",
+            "from": [
+              "active"
+            ],
+            "to": "expired",
+            "label": "Expire",
+            "effect": true
+          }
+        ]
+      }
+    }
+  ],
+  "ui": {
+    "kit": "panel-frame-ui",
+    "theme": "paper",
+    "motion": "none"
+  }
+}

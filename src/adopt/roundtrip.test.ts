@@ -46,6 +46,7 @@ export const LOSSY_OPENAPI: Record<string, string> = {
   "Field.type money, percent, tags, text, url, phone, datetime, file, image": "only our own x-kind hint (with x-currency, x-min-items, x-max-items, x-accept, x-max-bytes) names them; a third-party document reads as strings and numbers",
   "Resource.filters other than exact, search, sortable, links, title, layout": "query parameters that are not a field's own name (ranges, any-of, contains, ?q=, ?sort=) are reported, not adopted",
   "Resource.unique, noOverlap, capacity, monotonic, number, archive, csv, compare": "business rules and routes; a record number's field comes back optional",
+  "Field.readOnly with no default": "the document marks it readOnly exactly as it marks a server-set field, so it comes back an ordinary optional field",
 };
 
 // ---------- the specs ----------
@@ -86,9 +87,9 @@ const bounds = (f: Field): P => {
   return { min, max, exclusiveMin: strict(f.exclusiveMin, "exclusiveMin"), exclusiveMax: strict(f.exclusiveMax, "exclusiveMax") };
 };
 const fieldDb = (f: Field): P => compact({ name: f.name, type: f.type, optional: f.optional, default: f.default, unique: f.unique, ...bounds(f), minLength: f.minLength, maxLength: f.maxLength });
-const fieldApi = (f: Field): P => compact({ ...fieldDb(f), format: f.format, values: f.values, immutable: f.immutable, readOnly: f.readOnly, currency: f.currency, minItems: f.minItems, maxItems: f.maxItems, accept: f.accept, maxBytes: f.maxBytes, label: f.label });
+const fieldApi = (f: Field): P => compact({ ...fieldDb(f), format: f.format, values: f.values, immutable: f.immutable, readOnly: f.readOnly && f.default !== undefined ? true : undefined, currency: f.currency, minItems: f.minItems, maxItems: f.maxItems, accept: f.accept, maxBytes: f.maxBytes, label: f.label });
 
-/** `owners`: path -> the original's owner field, which comes back as a plain field and is left out of both sides. */
+/** `owners`: path -> the original's owner field, which comes back as a plain field (or, named after a resource, a guessed reference) and is left out of both sides. */
 function project(spec: ApiSpec, kind: "db" | "openapi", dbKind?: "pg" | "sqlite", owners: Map<string, string> = new Map(), numbers: Map<string, string> = new Map()): P[] {
   return [...spec.resources]
     .sort((a, b) => a.path.localeCompare(b.path))
@@ -100,7 +101,7 @@ function project(spec: ApiSpec, kind: "db" | "openapi", dbKind?: "pg" | "sqlite"
         name: r.name,
         path: r.path,
         fields: [...fields].sort((a, b) => String(a.name).localeCompare(String(b.name))),
-        refs: [...r.refs].map((x) => compact({ resource: x.resource, field: x.field, onDelete: x.onDelete, nestedList: kind === "openapi" ? x.nestedList === true : undefined })).sort((a, b) => String(a.field).localeCompare(String(b.field))),
+        refs: [...r.refs].filter((x) => x.field !== owners.get(r.path)).map((x) => compact({ resource: x.resource, field: x.field, onDelete: x.onDelete, nestedList: kind === "openapi" ? x.nestedList === true : undefined })).sort((a, b) => String(a.field).localeCompare(String(b.field))),
       };
       if (kind === "db" && dbKind === "sqlite") return base;
       base.computed = byName(r.computed ?? []).map((c) => compact({ name: c.name, type: c.type, formula: norm(c.formula), currency: c.currency }));

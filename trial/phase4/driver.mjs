@@ -3,9 +3,16 @@
 // and opus, the wired targets), resumably, and merges each cell's run.json and judge.json into
 // <PHASE4_RESULTS>/runs/<cell>.json and <PHASE4_RESULTS>/all-runs.json.
 //
-// usage: node trial/phase4/driver.mjs [--jobs N] [--only <cell>...] [--rejudge <cell>...]
+// usage: node trial/phase4/driver.mjs [--jobs N] [--runs N] [--only <cell>...] [--rejudge <cell>...]
 //        node trial/phase4/driver.mjs --status
 //        node trial/phase4/driver.mjs --validate
+//
+// --runs N (WP2.8, bigger trial): runs the whole matrix N times, one after the other, each as its own driver process with
+// PHASE4_RUNS=<PHASE4_RUNS>/run<k> and PHASE4_RESULTS=<PHASE4_RESULTS>/run<k> (k = 1..N), so a cell's three results never
+// overwrite each other. The spend cap is global: run k gets PHASE4_MAX_TOTAL_USD minus what runs 1..k-1 spent (their
+// spend.jsonl) minus PHASE4_SPENT_EXTRA (spend that is not the driver's: reference specs, design judging). Every run's
+// ledger lines are also appended to <PHASE4_RESULTS>/ledger.jsonl with the run's number. A run that exits 2 stops the loop.
+// --only and --rejudge are passed on to every run. Not allowed with --status or --validate.
 //
 // --validate (spec.md Story 5; alone, no lock, no spend): per wired target in the start order, `node <PHASE4_STEPPER_MJS
 // or trial/stepper.mjs> validate --spec <its reference spec> --name <t> <its workflows>`, with judge.mjs's allowlisted
@@ -77,7 +84,7 @@ export const RULE_WORKFLOWS = Object.freeze({
 });
 const CHECKS = ["acceptance", "workflows", "fits", "screenshots"];
 /** A plain app's artifacts leave out these folders, wherever they are, and database files. */
-const SKIP_DIRS = new Set(["node_modules", "dist", "vendor"]);
+const SKIP_DIRS = new Set(["node_modules", "dist", "vendor", ".venv", ".mypy_cache", ".pytest_cache", ".ruff_cache", "__pycache__"]);
 const DB_FILE = /\.(db|sqlite|sqlite3|db-journal|db-wal|db-shm)$/i;
 /** After the signal, how long an arm runner's tree gets before SIGKILL, and the judge (it waits for trial/stepper.mjs). */
 const ARM_GRACE_MS = 2000;
@@ -90,7 +97,7 @@ const CHILD_SIGNAL = { SIGINT: "SIGINT", SIGTERM: "SIGTERM", SIGHUP: "SIGTERM" }
 /** The most of a child's output kept in memory (its log under <PHASE4_RUNS>/logs/ gets all of it). */
 const KEEP = 64 * 1024;
 const EPSILON = 1e-9;
-const USAGE = "usage: node trial/phase4/driver.mjs [--jobs N] [--only <cell>...] [--rejudge <cell>...] | --status | --validate";
+const USAGE = "usage: node trial/phase4/driver.mjs [--jobs N] [--runs N] [--only <cell>...] [--rejudge <cell>...] | --status | --validate";
 /**
  * judge.mjs's CHILD_ENV (spec.md § Interfaces, "Child environment"), plus the stepper's own two: the only variables of
  * ours `trial/stepper.mjs validate` gets.
@@ -137,11 +144,20 @@ function writeAtomic(p, text) {
 
 // ── Cells ─────────────────────────────────────────────────────────────────────
 
-/** Folders under targets/ holding a target.json and a workflows/ folder (spec.md § Interfaces). */
-export function wiredTargets() {
-  return readdirSync(TARGETS_DIR, { withFileTypes: true })
+/**
+ * Folders under targets/ holding a target.json and a workflows/ folder (spec.md § Interfaces). PHASE4_TARGETS (names,
+ * comma separated) keeps only those, so the bigger trial (WP2.8) can run its twelve held-out apps and not the fifteen
+ * wired targets before them; a name that is not a wired target is a usage error.
+ */
+export function wiredTargets(env = process.env) {
+  const only = (env.PHASE4_TARGETS ?? "").split(",").map((t) => t.trim()).filter(Boolean);
+  const all = readdirSync(TARGETS_DIR, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && only.length === 0 || only.includes(d.name))
     .filter((d) => d.isDirectory() && existsSync(join(TARGETS_DIR, d.name, "target.json")) && existsSync(join(TARGETS_DIR, d.name, "workflows")))
     .map((d) => d.name).sort();
+  const unknown = only.filter((t) => !all.includes(t));
+  if (unknown.length) throw new Error(`PHASE4_TARGETS names ${unknown.join(", ")}, which ${unknown.length === 1 ? "is" : "are"} not wired (no target.json and workflows/)`);
+  return all;
 }
 
 /** spec.md Story 5's start order over the given targets. */
@@ -217,7 +233,7 @@ export function outOfCoverage({ target, arm, status, run, spec, workflows }) {
 // ── Arguments and settings ────────────────────────────────────────────────────
 
 function parseArgs(argv) {
-  const o = { jobs: DEFAULT_JOBS, jobsGiven: false, only: null, rejudge: null, status: false, validate: false };
+  const o = { jobs: DEFAULT_JOBS, jobsGiven: false, runs: 0, only: null, rejudge: null, status: false, validate: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--status") {
@@ -232,6 +248,11 @@ function parseArgs(argv) {
       if (v === undefined || !/^[1-9]\d{0,2}$/.test(v)) throw new Usage(`--jobs needs a whole number from 1 to 999, got ${JSON.stringify(v ?? "")}\n${USAGE}`);
       o.jobs = Number(v);
       o.jobsGiven = true;
+    } else if (a === "--runs") {
+      const v = argv[++i];
+      if (o.runs) throw new Usage(`--runs given twice\n${USAGE}`);
+      if (v === undefined || !/^[1-9]$/.test(v)) throw new Usage(`--runs needs a whole number from 1 to 9, got ${JSON.stringify(v ?? "")}\n${USAGE}`);
+      o.runs = Number(v);
     } else if (a === "--only" || a === "--rejudge") {
       const key = a.slice(2);
       if (o[key]) throw new Usage(`${a} given twice; list its cells after one ${a}\n${USAGE}`);
@@ -246,6 +267,7 @@ function parseArgs(argv) {
   }
   if (o.only && o.rejudge) throw new Usage(`--only and --rejudge do not go together: --rejudge runs only its own cells\n${USAGE}`);
   if (o.status && (o.only || o.rejudge || o.jobsGiven)) throw new Usage(`--status takes no other flag\n${USAGE}`);
+  if (o.runs && (o.status || o.validate)) throw new Usage(`--runs takes neither --status nor --validate\n${USAGE}`);
   if (o.validate && (o.status || o.only || o.rejudge || o.jobsGiven)) throw new Usage(`--validate takes no other flag\n${USAGE}`);
   return o;
 }
@@ -1136,8 +1158,50 @@ function count(s) {
   return CELLS.filter((c) => readResult(s, c)).length;
 }
 
+/** Sum of costUsd over the lines of a spend.jsonl (0 when there is none). */
+function ledgerSum(file) {
+  if (!existsSync(file)) return 0;
+  return readFileSync(file, "utf8").split("\n").filter(Boolean).reduce((n, l) => n + (JSON.parse(l).costUsd ?? 0), 0);
+}
+
+/** --runs N: the matrix N times, each in its own driver process, with one spend cap across all of them (see the header). */
+async function runMany(opts, argv) {
+  const base = resolve(process.env.PHASE4_RUNS || DEFAULT_RUNS);
+  const resBase = resolve(process.env.PHASE4_RESULTS || DEFAULT_RESULTS);
+  const total = process.env.PHASE4_MAX_TOTAL_USD === undefined ? DEFAULT_LIMIT : Number(process.env.PHASE4_MAX_TOTAL_USD);
+  const extra = Number(process.env.PHASE4_SPENT_EXTRA || 0);
+  if (!Number.isFinite(total) || total < 0 || !Number.isFinite(extra) || extra < 0) throw new Usage("PHASE4_MAX_TOTAL_USD and PHASE4_SPENT_EXTRA must be dollars, 0 or more");
+  const pass = [];
+  for (let i = 0; i < argv.length; i++) { if (argv[i] === "--runs") { i++; continue; } pass.push(argv[i]); }
+  mkdirSync(resBase, { recursive: true });
+  let worst = 0;
+  for (let k = 1; k <= opts.runs; k++) {
+    const runs = join(base, `run${k}`);
+    let spent = extra;
+    for (let j = 1; j < k; j++) spent += ledgerSum(join(base, `run${j}`, "spend.jsonl"));
+    const left = Math.max(0, total - spent);
+    console.log(`run ${k} of ${opts.runs}: spent so far ${usd(spent)}, ${usd(left)} left of ${usd(total)}`);
+    const code = await new Promise((res) => {
+      const c = spawn(process.execPath, [fileURLToPath(import.meta.url), ...pass], {
+        stdio: "inherit",
+        env: { ...process.env, PHASE4_RUNS: runs, PHASE4_RESULTS: join(resBase, `run${k}`), PHASE4_MAX_TOTAL_USD: String(left) },
+      });
+      children.add(c);
+      c.on("exit", (code, sig) => { children.delete(c); res(code ?? (sig ? 128 : 1)); });
+    });
+    const file = join(runs, "spend.jsonl");
+    if (existsSync(file)) {
+      for (const l of readFileSync(file, "utf8").split("\n").filter(Boolean)) appendFileSync(join(resBase, "ledger.jsonl"), JSON.stringify({ run: k, ...JSON.parse(l) }) + "\n");
+    }
+    worst = Math.max(worst, code);
+    if (code === 2 || code >= 128 || stopping) return code;
+  }
+  return worst === 2 ? 2 : 0;
+}
+
 async function main(argv) {
   const opts = parseArgs(argv);
+  if (opts.runs) return runMany(opts, argv);
   if (opts.validate) return validateAll();
   const s = settings();
   if (opts.status) {

@@ -1,0 +1,87 @@
+/* Green-on-black terminal. Light: phosphor ink on paper. Dark: phosphor on black. */
+:root {
+  --pf-font: ui-monospace, "JetBrains Mono", "Cascadia Mono", "Fira Code", Menlo, Consolas, monospace;
+  --pf-background: #eef5ee;
+  --pf-surface: #f8fcf8;
+  --pf-surface-raised: #ffffff;
+  --pf-text: #0b3d17;
+  --pf-muted: #3c6b47;
+  --pf-border: #9cc5a4;
+  --pf-accent: #0a7a2c;
+  --pf-accent-contrast: #ffffff;
+  --pf-danger: #b3261e;
+  --pf-danger-surface: #fbe9e7;
+  --pf-success: #0a6b27;
+  --pf-success-surface: #dff3e3;
+  --pf-warning: #7a5a00;
+  --pf-warning-surface: #fbf1d0;
+  --pf-shadow: 0 1px 2px rgb(10 60 20 / 0.12), 0 6px 18px rgb(10 60 20 / 0.08);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #000000;
+  --pf-surface: #050d07;
+  --pf-surface-raised: #0a170d;
+  --pf-text: #33ff66;
+  --pf-muted: #22b84a;
+  --pf-border: #145c26;
+  --pf-accent: #33ff66;
+  --pf-accent-contrast: #000000;
+  --pf-danger: #ff5c5c;
+  --pf-danger-surface: #2a0707;
+  --pf-success: #66ff8f;
+  --pf-success-surface: #062610;
+  --pf-warning: #ffd23f;
+  --pf-warning-surface: #2a2204;
+  --pf-shadow: 0 0 0 1px rgb(51 255 102 / 0.12), 0 0 18px rgb(51 255 102 / 0.08);
+}
+
+body {
+  font-family: var(--pf-font);
+}
+
+:root[data-theme="dark"] body {
+  text-shadow: 0 0 4px rgb(51 255 102 / 0.25);
+}
+
+.app-brand {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.app-brand::before {
+  content: "> ";
+}
+
+.app-signin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.app-signin .pf-field {
+  min-inline-size: 9rem;
+}
+
+.app-stack {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.app-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.app-section-title {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.app-section-title::before {
+  content: "## ";
+  color: var(--pf-muted);
+}

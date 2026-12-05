@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* "ocean" theme: calm blues */
+:root {
+  color-scheme: light;
+  --background: oklch(0.985 0.006 230);
+  --foreground: oklch(0.24 0.04 245);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0.04 245);
+  --muted: oklch(0.955 0.013 230);
+  --muted-foreground: oklch(0.5 0.03 240);
+  --primary: oklch(0.55 0.14 240);
+  --primary-foreground: oklch(0.985 0.005 230);
+  --secondary: oklch(0.94 0.025 225);
+  --secondary-foreground: oklch(0.3 0.06 245);
+  --accent: oklch(0.93 0.035 215);
+  --accent-foreground: oklch(0.28 0.06 240);
+  --destructive: oklch(0.56 0.2 25);
+  --destructive-surface: oklch(0.96 0.03 25);
+  --success: oklch(0.55 0.12 165);
+  --success-surface: oklch(0.95 0.04 165);
+  --warning: oklch(0.62 0.13 70);
+  --warning-surface: oklch(0.96 0.05 85);
+  --border: oklch(0.9 0.018 230);
+  --ring: oklch(0.62 0.13 235);
+  --shadow: 0 1px 2px rgb(15 40 70 / 0.06), 0 4px 16px rgb(15 40 70 / 0.06);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: oklch(0.18 0.025 245);
+  --foreground: oklch(0.94 0.01 230);
+  --card: oklch(0.22 0.03 245);
+  --card-foreground: oklch(0.94 0.01 230);
+  --muted: oklch(0.26 0.03 245);
+  --muted-foreground: oklch(0.72 0.03 235);
+  --primary: oklch(0.7 0.12 230);
+  --primary-foreground: oklch(0.17 0.03 245);
+  --secondary: oklch(0.28 0.04 240);
+  --secondary-foreground: oklch(0.92 0.015 230);
+  --accent: oklch(0.3 0.05 230);
+  --accent-foreground: oklch(0.94 0.01 230);
+  --destructive: oklch(0.7 0.17 25);
+  --destructive-surface: oklch(0.28 0.06 25);
+  --success: oklch(0.74 0.12 165);
+  --success-surface: oklch(0.27 0.05 165);
+  --warning: oklch(0.8 0.12 80);
+  --warning-surface: oklch(0.29 0.05 75);
+  --border: oklch(0.32 0.03 240);
+  --ring: oklch(0.7 0.12 230);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-surface: var(--destructive-surface);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --radius-lg: 0.75rem;
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  border-color: var(--border);
+}
+
+dialog::backdrop {
+  background: rgb(5 20 40 / 0.45);
+  backdrop-filter: blur(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

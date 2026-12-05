@@ -1,0 +1,8 @@
+GATE FAILED (tsc):
+src/server/laptop.custom.ts(44,12): error TS2339: Property 'n' does not exist on type '{ n: number; } | undefined'.
+src/server/laptop.custom.ts(51,12): error TS2339: Property 'n' does not exist on type '{ n: number; } | undefined'.
+src/server/laptop.custom.ts(113,3): error TS2322: Type '{ id: string; createdAt: Date; serial: string; model: string; purchasedOn: string; warrantyEnds: string; assignedToId: string | null; status: string; } | undefined' is not assignable to type '{ id: string; createdAt: Date; serial: string; model: string; purchasedOn: string; warrantyEnds: string; assignedToId: string | null; status: string; }'.
+  Type 'undefined' is not assignable to type '{ id: string; createdAt: Date; serial: string; model: string; purchasedOn: string; warrantyEnds: string; assignedToId: string | null; status: string; }'.
+src/server/licence.custom.ts(13,12): error TS2339: Property 'n' does not exist on type '{ n: number; } | undefined'.
+src/server/person.custom.ts(10,12): error TS2339: Property 'n' does not exist on type '{ n: number; } | undefined'.
+

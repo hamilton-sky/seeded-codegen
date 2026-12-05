@@ -1,0 +1,1343 @@
+GATE FAILED (generated tests):
+TAP version 13
+# Subtest: GET / redirects to /ui/
+ok 1 - GET / redirects to /ui/
+  ---
+  duration_ms: 5036.943662
+  type: 'test'
+  ...
+# Subtest: an unknown path is 404 with a JSON error
+ok 2 - an unknown path is 404 with a JSON error
+  ---
+  duration_ms: 16.547332
+  type: 'test'
+  ...
+# Subtest: a body that is not JSON is 400 with a JSON error
+ok 3 - a body that is not JSON is 400 with a JSON error
+  ---
+  duration_ms: 24.775636
+  type: 'test'
+  ...
+# Subtest: a body that cannot be decompressed is 400 with a JSON error, not 500
+ok 4 - a body that cannot be decompressed is 400 with a JSON error, not 500
+  ---
+  duration_ms: 28.881127
+  type: 'test'
+  ...
+# Subtest: every table exists and starts empty
+ok 5 - every table exists and starts empty
+  ---
+  duration_ms: 23.125973
+  type: 'test'
+  ...
+# Subtest: Person: create is 201 with a string id
+ok 6 - Person: create is 201 with a string id
+  ---
+  duration_ms: 40.234129
+  type: 'test'
+  ...
+# Subtest: Person: GET /:id returns the created row; an unknown id is 404
+ok 7 - Person: GET /:id returns the created row; an unknown id is 404
+  ---
+  duration_ms: 77.404711
+  type: 'test'
+  ...
+# Subtest: Person: the list contains the created row
+ok 8 - Person: the list contains the created row
+  ---
+  duration_ms: 34.08202
+  type: 'test'
+  ...
+# Subtest: Person: leaving out fullName is 400
+ok 9 - Person: leaving out fullName is 400
+  ---
+  duration_ms: 21.445581
+  type: 'test'
+  ...
+# Subtest: Person: leaving out email is 400
+ok 10 - Person: leaving out email is 400
+  ---
+  duration_ms: 16.775197
+  type: 'test'
+  ...
+# Subtest: Person: leaving out department is 400
+ok 11 - Person: leaving out department is 400
+  ---
+  duration_ms: 21.474817
+  type: 'test'
+  ...
+# Subtest: Person: a blank fullName is 400
+ok 12 - Person: a blank fullName is 400
+  ---
+  duration_ms: 5.909185
+  type: 'test'
+  ...
+# Subtest: Person: a blank email is 400
+ok 13 - Person: a blank email is 400
+  ---
+  duration_ms: 15.762106
+  type: 'test'
+  ...
+# Subtest: Person: a blank department is 400
+ok 14 - Person: a blank department is 400
+  ---
+  duration_ms: 12.765215
+  type: 'test'
+  ...
+# Subtest: Person: a department outside its values is 400
+ok 15 - Person: a department outside its values is 400
+  ---
+  duration_ms: 16.120665
+  type: 'test'
+  ...
+# Subtest: Person: fullName rejects 1 characters for minLength 2
+ok 16 - Person: fullName rejects 1 characters for minLength 2
+  ---
+  duration_ms: 68.962169
+  type: 'test'
+  ...
+# Subtest: Person: fullName rejects 101 characters for maxLength 100
+ok 17 - Person: fullName rejects 101 characters for maxLength 100
+  ---
+  duration_ms: 38.520071
+  type: 'test'
+  ...
+# Subtest: Person: a duplicate email is 409
+ok 18 - Person: a duplicate email is 409
+  ---
+  duration_ms: 25.55592
+  type: 'test'
+  ...
+# Subtest: Person: a duplicate email in PATCH is 409; a row may keep its own email
+ok 19 - Person: a duplicate email in PATCH is 409; a row may keep its own email
+  ---
+  duration_ms: 16.317546
+  type: 'test'
+  ...
+# Subtest: Person: delete is 204, then 404
+ok 20 - Person: delete is 204, then 404
+  ---
+  duration_ms: 11.638979
+  type: 'test'
+  ...
+# Subtest: Person: laptopCount is set by the server: a laptopCount sent on create is ignored
+ok 21 - Person: laptopCount is set by the server: a laptopCount sent on create is ignored
+  ---
+  duration_ms: 13.481885
+  type: 'test'
+  ...
+# Subtest: Person: with no children, seatCount is empty
+ok 22 - Person: with no children, seatCount is empty
+  ---
+  duration_ms: 16.852399
+  type: 'test'
+  ...
+# Subtest: Person: seatCount counts its licence-seats
+ok 23 - Person: seatCount counts its licence-seats
+  ---
+  duration_ms: 58.101843
+  type: 'test'
+  ...
+# Subtest: Person: another user without a role cannot delete the row: 403
+ok 24 - Person: another user without a role cannot delete the row: 403
+  ---
+  duration_ms: 8.597759
+  type: 'test'
+  ...
+# Subtest: Person: ?q= finds a row by a word of a search field, ignoring case
+ok 25 - Person: ?q= finds a row by a word of a search field, ignoring case
+  ---
+  duration_ms: 79.397036
+  type: 'test'
+  ...
+# Subtest: Person: ?q= with several words needs every one of them
+ok 26 - Person: ?q= with several words needs every one of them
+  ---
+  duration_ms: 20.990021
+  type: 'test'
+  ...
+# Subtest: Person: ?q= takes %, _ and \\ as plain text
+ok 27 - Person: ?q= takes %, _ and \\ as plain text
+  ---
+  duration_ms: 46.104796
+  type: 'test'
+  ...
+# Subtest: Person: email are unique ignoring case
+ok 28 - Person: email are unique ignoring case
+  ---
+  duration_ms: 11.655714
+  type: 'test'
+  ...
+# Subtest: Laptop: create is 201 with a string id
+ok 29 - Laptop: create is 201 with a string id # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 15.584328
+  type: 'test'
+  ...
+# Subtest: Laptop: GET /:id returns the created row; an unknown id is 404
+ok 30 - Laptop: GET /:id returns the created row; an unknown id is 404 # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 9.803326
+  type: 'test'
+  ...
+# Subtest: Laptop: the list contains the created row
+ok 31 - Laptop: the list contains the created row # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 9.648593
+  type: 'test'
+  ...
+# Subtest: Laptop: leaving out serial is 400
+ok 32 - Laptop: leaving out serial is 400
+  ---
+  duration_ms: 5.225325
+  type: 'test'
+  ...
+# Subtest: Laptop: leaving out model is 400
+ok 33 - Laptop: leaving out model is 400
+  ---
+  duration_ms: 9.442514
+  type: 'test'
+  ...
+# Subtest: Laptop: leaving out purchasedOn is 400
+ok 34 - Laptop: leaving out purchasedOn is 400
+  ---
+  duration_ms: 6.379997
+  type: 'test'
+  ...
+# Subtest: Laptop: leaving out warrantyEnds is 400
+ok 35 - Laptop: leaving out warrantyEnds is 400
+  ---
+  duration_ms: 7.107543
+  type: 'test'
+  ...
+# Subtest: Laptop: a blank serial is 400
+ok 36 - Laptop: a blank serial is 400
+  ---
+  duration_ms: 7.820575
+  type: 'test'
+  ...
+# Subtest: Laptop: a blank model is 400
+ok 37 - Laptop: a blank model is 400
+  ---
+  duration_ms: 6.140389
+  type: 'test'
+  ...
+# Subtest: Laptop: a blank purchasedOn is 400
+ok 38 - Laptop: a blank purchasedOn is 400
+  ---
+  duration_ms: 8.014637
+  type: 'test'
+  ...
+# Subtest: Laptop: a blank warrantyEnds is 400
+ok 39 - Laptop: a blank warrantyEnds is 400
+  ---
+  duration_ms: 4.349403
+  type: 'test'
+  ...
+# Subtest: Laptop: a purchasedOn that is not a date is 400
+ok 40 - Laptop: a purchasedOn that is not a date is 400
+  ---
+  duration_ms: 11.649401
+  type: 'test'
+  ...
+# Subtest: Laptop: a warrantyEnds that is not a date is 400
+ok 41 - Laptop: a warrantyEnds that is not a date is 400
+  ---
+  duration_ms: 16.536697
+  type: 'test'
+  ...
+# Subtest: Laptop: serial rejects 3 characters for minLength 4
+ok 42 - Laptop: serial rejects 3 characters for minLength 4
+  ---
+  duration_ms: 13.182353
+  type: 'test'
+  ...
+# Subtest: Laptop: serial rejects 31 characters for maxLength 30
+ok 43 - Laptop: serial rejects 31 characters for maxLength 30
+  ---
+  duration_ms: 12.795501
+  type: 'test'
+  ...
+# Subtest: Laptop: model rejects 1 characters for minLength 2
+ok 44 - Laptop: model rejects 1 characters for minLength 2
+  ---
+  duration_ms: 10.432888
+  type: 'test'
+  ...
+# Subtest: Laptop: model rejects 81 characters for maxLength 80
+ok 45 - Laptop: model rejects 81 characters for maxLength 80
+  ---
+  duration_ms: 9.012001
+  type: 'test'
+  ...
+# Subtest: Laptop: a body that breaks "warrantyEnds gt purchasedOn" is 400
+ok 46 - Laptop: a body that breaks "warrantyEnds gt purchasedOn" is 400
+  ---
+  duration_ms: 8.804645
+  type: 'test'
+  ...
+# Subtest: Laptop: a PATCH that crosses "warrantyEnds gt purchasedOn" is 400
+ok 47 - Laptop: a PATCH that crosses "warrantyEnds gt purchasedOn" is 400 # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 9.378139
+  type: 'test'
+  ...
+# Subtest: Laptop: a duplicate serial is 409
+ok 48 - Laptop: a duplicate serial is 409 # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 8.932353
+  type: 'test'
+  ...
+# Subtest: Laptop: a duplicate serial in PATCH is 409; a row may keep its own serial
+ok 49 - Laptop: a duplicate serial in PATCH is 409; a row may keep its own serial # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 8.594403
+  type: 'test'
+  ...
+# Subtest: Laptop: delete is 204, then 404
+ok 50 - Laptop: delete is 204, then 404 # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 15.880664
+  type: 'test'
+  ...
+# Subtest: Laptop: limit above 100 is 400
+ok 51 - Laptop: limit above 100 is 400
+  ---
+  duration_ms: 11.34174
+  type: 'test'
+  ...
+# Subtest: Laptop: status is set by the server: a status sent on create is ignored
+ok 52 - Laptop: status is set by the server: a status sent on create is ignored # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 13.100911
+  type: 'test'
+  ...
+# Subtest: Laptop: repair from repair is 409 and leaves the row as it was
+ok 53 - Laptop: repair from repair is 409 and leaves the row as it was # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 9.489307
+  type: 'test'
+  ...
+# Subtest: Laptop: repair moves in-stock to repair
+ok 54 - Laptop: repair moves in-stock to repair # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 12.688931
+  type: 'test'
+  ...
+# Subtest: Laptop: repair on an unknown id is 404
+ok 55 - Laptop: repair on an unknown id is 404
+  ---
+  duration_ms: 37.504463
+  type: 'test'
+  ...
+# Subtest: Laptop: repaired from in-stock is 409 and leaves the row as it was
+ok 56 - Laptop: repaired from in-stock is 409 and leaves the row as it was # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 21.88917
+  type: 'test'
+  ...
+# Subtest: Laptop: repaired on an unknown id is 404
+ok 57 - Laptop: repaired on an unknown id is 404
+  ---
+  duration_ms: 16.371768
+  type: 'test'
+  ...
+# Subtest: Laptop: retire from repair is 409 and leaves the row as it was
+ok 58 - Laptop: retire from repair is 409 and leaves the row as it was # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 12.125494
+  type: 'test'
+  ...
+# Subtest: Laptop: retire moves in-stock to retired
+ok 59 - Laptop: retire moves in-stock to retired # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 18.007222
+  type: 'test'
+  ...
+# Subtest: Laptop: retire on an unknown id is 404
+ok 60 - Laptop: retire on an unknown id is 404
+  ---
+  duration_ms: 8.152714
+  type: 'test'
+  ...
+# Subtest: Laptop: create with no user is 401
+ok 61 - Laptop: create with no user is 401
+  ---
+  duration_ms: 6.798188
+  type: 'test'
+  ...
+# Subtest: Laptop: another user without a role cannot delete the row: 403
+ok 62 - Laptop: another user without a role cannot delete the row: 403 # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 7.321353
+  type: 'test'
+  ...
+# Subtest: Laptop: ?q= finds a row by a word of a search field, ignoring case
+ok 63 - Laptop: ?q= finds a row by a word of a search field, ignoring case # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 22.179742
+  type: 'test'
+  ...
+# Subtest: Laptop: ?q= with several words needs every one of them
+ok 64 - Laptop: ?q= with several words needs every one of them # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 17.454117
+  type: 'test'
+  ...
+# Subtest: Laptop: ?q= takes %, _ and \\ as plain text
+ok 65 - Laptop: ?q= takes %, _ and \\ as plain text # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 5.805139
+  type: 'test'
+  ...
+# Subtest: Laptop: warrantyEndsMin and warrantyEndsMax are inclusive, and either may be left out
+ok 66 - Laptop: warrantyEndsMin and warrantyEndsMax are inclusive, and either may be left out # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 5.348548
+  type: 'test'
+  ...
+# Subtest: Laptop: a warrantyEndsMin or warrantyEndsMax that is not a date is 400 naming it
+ok 67 - Laptop: a warrantyEndsMin or warrantyEndsMax that is not a date is 400 naming it
+  ---
+  duration_ms: 5.467664
+  type: 'test'
+  ...
+# Subtest: Laptop: ?sort=serial and ?sort=-serial order the list
+ok 68 - Laptop: ?sort=serial and ?sort=-serial order the list # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 5.198392
+  type: 'test'
+  ...
+# Subtest: Laptop: ?sort=model and ?sort=-model order the list
+ok 69 - Laptop: ?sort=model and ?sort=-model order the list # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 4.945788
+  type: 'test'
+  ...
+# Subtest: Laptop: ?sort=purchasedOn and ?sort=-purchasedOn order the list
+ok 70 - Laptop: ?sort=purchasedOn and ?sort=-purchasedOn order the list # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 7.015613
+  type: 'test'
+  ...
+# Subtest: Laptop: ?sort=warrantyEnds and ?sort=-warrantyEnds order the list
+ok 71 - Laptop: ?sort=warrantyEnds and ?sort=-warrantyEnds order the list # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 6.097425
+  type: 'test'
+  ...
+# Subtest: Laptop: ?sort= with a field that is not sortable is 400 naming sort
+ok 72 - Laptop: ?sort= with a field that is not sortable is 400 naming sort
+  ---
+  duration_ms: 6.082374
+  type: 'test'
+  ...
+# Subtest: Laptop: serial are unique ignoring case
+ok 73 - Laptop: serial are unique ignoring case # SKIP hook refused: Purchased on can't be in the future
+  ---
+  duration_ms: 5.024873
+  type: 'test'
+  ...
+# Subtest: Licence: create is 201 with a string id
+ok 74 - Licence: create is 201 with a string id
+  ---
+  duration_ms: 8.127561
+  type: 'test'
+  ...
+# Subtest: Licence: GET /:id returns the created row; an unknown id is 404
+ok 75 - Licence: GET /:id returns the created row; an unknown id is 404
+  ---
+  duration_ms: 20.232754
+  type: 'test'
+  ...
+# Subtest: Licence: the list contains the created row
+ok 76 - Licence: the list contains the created row
+  ---
+  duration_ms: 11.242699
+  type: 'test'
+  ...
+# Subtest: Licence: leaving out product is 400
+ok 77 - Licence: leaving out product is 400
+  ---
+  duration_ms: 8.629003
+  type: 'test'
+  ...
+# Subtest: Licence: leaving out seats is 400
+ok 78 - Licence: leaving out seats is 400
+  ---
+  duration_ms: 9.434359
+  type: 'test'
+  ...
+# Subtest: Licence: a blank product is 400
+ok 79 - Licence: a blank product is 400
+  ---
+  duration_ms: 7.040635
+  type: 'test'
+  ...
+# Subtest: Licence: an expiresOn that is not a date is 400
+ok 80 - Licence: an expiresOn that is not a date is 400
+  ---
+  duration_ms: 6.206706
+  type: 'test'
+  ...
+# Subtest: Licence: product rejects 1 characters for minLength 2
+ok 81 - Licence: product rejects 1 characters for minLength 2
+  ---
+  duration_ms: 6.704874
+  type: 'test'
+  ...
+# Subtest: Licence: product rejects 81 characters for maxLength 80
+ok 82 - Licence: product rejects 81 characters for maxLength 80
+  ---
+  duration_ms: 4.700968
+  type: 'test'
+  ...
+# Subtest: Licence: vendorUrl rejects 2049 characters for maxLength 2048
+ok 83 - Licence: vendorUrl rejects 2049 characters for maxLength 2048
+  ---
+  duration_ms: 13.011116
+  type: 'test'
+  ...
+# Subtest: Licence: seats rejects 0 for min 1
+ok 84 - Licence: seats rejects 0 for min 1
+  ---
+  duration_ms: 4.975097
+  type: 'test'
+  ...
+# Subtest: Licence: seats rejects 10001 for max 10000
+ok 85 - Licence: seats rejects 10001 for max 10000
+  ---
+  duration_ms: 4.746257
+  type: 'test'
+  ...
+# Subtest: Licence: a vendorUrl that is not a web address is 400
+ok 86 - Licence: a vendorUrl that is not a web address is 400
+  ---
+  duration_ms: 37.583491
+  type: 'test'
+  ...
+# Subtest: Licence: delete is 204, then 404
+ok 87 - Licence: delete is 204, then 404
+  ---
+  duration_ms: 23.070064
+  type: 'test'
+  ...
+# Subtest: Licence: with no children, seatsUsed is empty
+ok 88 - Licence: with no children, seatsUsed is empty
+  ---
+  duration_ms: 18.951781
+  type: 'test'
+  ...
+# Subtest: Licence: seatsUsed counts its licence-seats
+ok 89 - Licence: seatsUsed counts its licence-seats
+  ---
+  duration_ms: 22.441217
+  type: 'test'
+  ...
+# Subtest: Licence: create with no user is 401
+ok 90 - Licence: create with no user is 401
+  ---
+  duration_ms: 7.044371
+  type: 'test'
+  ...
+# Subtest: Licence: another user without a role cannot delete the row: 403
+ok 91 - Licence: another user without a role cannot delete the row: 403
+  ---
+  duration_ms: 12.139667
+  type: 'test'
+  ...
+# Subtest: Licence: ?q= finds a row by a word of a search field, ignoring case
+ok 92 - Licence: ?q= finds a row by a word of a search field, ignoring case
+  ---
+  duration_ms: 32.783162
+  type: 'test'
+  ...
+# Subtest: Licence: ?q= with several words needs every one of them
+ok 93 - Licence: ?q= with several words needs every one of them
+  ---
+  duration_ms: 19.632441
+  type: 'test'
+  ...
+# Subtest: Licence: ?q= takes %, _ and \\ as plain text
+ok 94 - Licence: ?q= takes %, _ and \\ as plain text
+  ---
+  duration_ms: 36.11009
+  type: 'test'
+  ...
+# Subtest: LicenceSeat: create is 201 with a string id
+ok 95 - LicenceSeat: create is 201 with a string id
+  ---
+  duration_ms: 27.388449
+  type: 'test'
+  ...
+# Subtest: LicenceSeat: GET /:id returns the created row; an unknown id is 404
+ok 96 - LicenceSeat: GET /:id returns the created row; an unknown id is 404
+  ---
+  duration_ms: 42.137039
+  type: 'test'
+  ...
+# Subtest: LicenceSeat: the list contains the created row
+ok 97 - LicenceSeat: the list contains the created row
+  ---
+  duration_ms: 35.992882
+  type: 'test'
+  ...
+# Subtest: LicenceSeat: leaving out licenceId is 400
+ok 98 - LicenceSeat: leaving out licenceId is 400
+  ---
+  duration_ms: 18.201252
+  type: 'test'
+  ...
+# Subtest: LicenceSeat: leaving out personId is 400
+ok 99 - LicenceSeat: leaving out personId is 400
+  ---
+  duration_ms: 32.497028
+  type: 'test'
+  ...
+# Subtest: LicenceSeat: a blank licenceId is 400
+ok 100 - LicenceSeat: a blank licenceId is 400
+  ---
+  duration_ms: 43.086207
+  type: 'test'
+  ...
+# Subtest: LicenceSeat: a blank personId is 400
+ok 101 - LicenceSeat: a blank personId is 400
+  ---
+  duration_ms: 77.575653
+  type: 'test'
+  ...
+# Subtest: LicenceSeat: delete is 204, then 404
+ok 102 - LicenceSeat: delete is 204, then 404
+  ---
+  duration_ms: 47.595736
+  type: 'test'
+  ...
+# Subtest: LicenceSeat: a licenceId naming a missing Licence is 400
+ok 103 - LicenceSeat: a licenceId naming a missing Licence is 400
+  ---
+  duration_ms: 26.318456
+  type: 'test'
+  ...
+# Subtest: LicenceSeat: deleting a Licence deletes its licence-seats (cascade)
+ok 104 - LicenceSeat: deleting a Licence deletes its licence-seats (cascade)
+  ---
+  duration_ms: 64.997895
+  type: 'test'
+  ...
+# Subtest: LicenceSeat: GET /licences/:id/licence-seats lists the Licence's licence-seats; an unknown Licence is 404
+ok 105 - LicenceSeat: GET /licences/:id/licence-seats lists the Licence's licence-seats; an unknown Licence is 404
+  ---
+  duration_ms: 82.829988
+  type: 'test'
+  ...
+# Subtest: LicenceSeat: a personId naming a missing Person is 400
+ok 106 - LicenceSeat: a personId naming a missing Person is 400
+  ---
+  duration_ms: 69.211108
+  type: 'test'
+  ...
+# Subtest: LicenceSeat: deleting a Person deletes its licence-seats (cascade)
+ok 107 - LicenceSeat: deleting a Person deletes its licence-seats (cascade)
+  ---
+  duration_ms: 47.06488
+  type: 'test'
+  ...
+# Subtest: LicenceSeat: GET /people/:id/licence-seats lists the Person's licence-seats; an unknown Person is 404
+ok 108 - LicenceSeat: GET /people/:id/licence-seats lists the Person's licence-seats; an unknown Person is 404
+  ---
+  duration_ms: 35.289743
+  type: 'test'
+  ...
+# Subtest: LicenceSeat: create with no user is 401
+ok 109 - LicenceSeat: create with no user is 401
+  ---
+  duration_ms: 9.6971
+  type: 'test'
+  ...
+# Subtest: LicenceSeat: another user without a role cannot delete the row: 403
+ok 110 - LicenceSeat: another user without a role cannot delete the row: 403
+  ---
+  duration_ms: 14.474988
+  type: 'test'
+  ...
+# Subtest: LicenceSeat: a second row with the same licenceId and personId is 409
+ok 111 - LicenceSeat: a second row with the same licenceId and personId is 409
+  ---
+  duration_ms: 18.601953
+  type: 'test'
+  ...
+# Subtest: LicenceSeat: more than the Licence's seats licence-seats per licenceId is 409
+ok 112 - LicenceSeat: more than the Licence's seats licence-seats per licenceId is 409 # SKIP hook refused: This person already has a seat on this licence
+  ---
+  duration_ms: 16.27023
+  type: 'test'
+  ...
+# Subtest: Laptop: the app starts with its hooks loaded
+ok 113 - Laptop: the app starts with its hooks loaded
+  ---
+  duration_ms: 4913.2281
+  type: 'test'
+  ...
+# Subtest: Laptop: a new laptop with a person is assigned and counted
+ok 114 - Laptop: a new laptop with a person is assigned and counted
+  ---
+  duration_ms: 101.249703
+  type: 'test'
+  ...
+# Subtest: Laptop: a purchase in the future is refused
+ok 115 - Laptop: a purchase in the future is refused
+  ---
+  duration_ms: 30.128406
+  type: 'test'
+  ...
+# Subtest: Laptop: a third laptop for one person is refused
+ok 116 - Laptop: a third laptop for one person is refused
+  ---
+  duration_ms: 94.956863
+  type: 'test'
+  ...
+# Subtest: Laptop: repair and back returns it to its person
+ok 117 - Laptop: repair and back returns it to its person
+  ---
+  duration_ms: 46.310033
+  type: 'test'
+  ...
+# Subtest: Laptop: only a retired laptop can be deleted, and a retired one can't change
+ok 118 - Laptop: only a retired laptop can be deleted, and a retired one can't change
+  ---
+  duration_ms: 107.65117
+  type: 'test'
+  ...
+# Subtest: Licence: the app starts with its hooks loaded
+ok 119 - Licence: the app starts with its hooks loaded
+  ---
+  duration_ms: 4839.573267
+  type: 'test'
+  ...
+# Subtest: Licence: seats can't be lowered below those in use
+ok 120 - Licence: seats can't be lowered below those in use
+  ---
+  duration_ms: 146.893036
+  type: 'test'
+  ...
+# Subtest: Person: the app starts with its hooks loaded
+ok 121 - Person: the app starts with its hooks loaded
+  ---
+  duration_ms: 3342.491745
+  type: 'test'
+  ...
+# Subtest: Person: someone who still has a laptop can't be removed
+not ok 122 - Person: someone who still has a laptop can't be removed
+  ---
+  duration_ms: 92.565268
+  type: 'test'
+  location: '/home/claude/refspec/seeded/assets/opus/app/test/person.custom.test.ts:44:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    400 !== 200
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 200
+  actual: 400
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/claude/refspec/seeded/assets/opus/app/test/person.custom.test.ts:49:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <div>. It was passed a child from ForwardRef(motion.div). See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <TextField>. See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <div>. It was passed a child from ForwardRef(motion.div). See https://react.dev/link/warning-keys for more information.
+# Subtest: panel-frame-ui: UiProvider + Shell + ModeControl + PageTransition renders the contract's labels, ids and data-testid values
+ok 123 - panel-frame-ui: UiProvider + Shell + ModeControl + PageTransition renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 31.093736
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: PageHeader renders the contract's labels, ids and data-testid values
+ok 124 - panel-frame-ui: PageHeader renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.608351
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Button renders the contract's labels, ids and data-testid values
+ok 125 - panel-frame-ui: Button renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.272966
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Table renders the contract's labels, ids and data-testid values
+ok 126 - panel-frame-ui: Table renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.638086
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Badge renders the contract's labels, ids and data-testid values
+ok 127 - panel-frame-ui: Badge renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.325436
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Skeleton renders the contract's labels, ids and data-testid values
+ok 128 - panel-frame-ui: Skeleton renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.283191
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: EmptyState renders the contract's labels, ids and data-testid values
+ok 129 - panel-frame-ui: EmptyState renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.330123
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Alert renders the contract's labels, ids and data-testid values
+ok 130 - panel-frame-ui: Alert renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 4.377048
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: FilterBar renders the contract's labels, ids and data-testid values
+ok 131 - panel-frame-ui: FilterBar renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 1.351741
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Pagination renders the contract's labels, ids and data-testid values
+ok 132 - panel-frame-ui: Pagination renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 15.304458
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Form renders the contract's labels, ids and data-testid values
+ok 133 - panel-frame-ui: Form renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.473325
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: InlineForm renders the contract's labels, ids and data-testid values
+ok 134 - panel-frame-ui: InlineForm renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.69473
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: TextField renders the contract's labels, ids and data-testid values
+ok 135 - panel-frame-ui: TextField renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.352488
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: TextArea renders the contract's labels, ids and data-testid values
+ok 136 - panel-frame-ui: TextArea renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.271061
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Checkbox renders the contract's labels, ids and data-testid values
+ok 137 - panel-frame-ui: Checkbox renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.314291
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: SelectField renders the contract's labels, ids and data-testid values
+ok 138 - panel-frame-ui: SelectField renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.353272
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: MultiSelect renders the contract's labels, ids and data-testid values
+ok 139 - panel-frame-ui: MultiSelect renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.346065
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: FilterBar with a search box renders the contract's labels, ids and data-testid values
+ok 140 - panel-frame-ui: FilterBar with a search box renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.334879
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: DescriptionList renders the contract's labels, ids and data-testid values
+ok 141 - panel-frame-ui: DescriptionList renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.34204
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: ConfirmDialog renders the contract's labels, ids and data-testid values
+ok 142 - panel-frame-ui: ConfirmDialog renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.824976
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Breadcrumbs renders the contract's labels, ids and data-testid values
+ok 143 - panel-frame-ui: Breadcrumbs renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.350546
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Sheet renders the contract's labels, ids and data-testid values
+ok 144 - panel-frame-ui: Sheet renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 1.57964
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Tabs renders the contract's labels, ids and data-testid values
+ok 145 - panel-frame-ui: Tabs renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.897211
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Board + BoardCard renders the contract's labels, ids and data-testid values
+ok 146 - panel-frame-ui: Board + BoardCard renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.55042
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: StatGrid + StatCard renders the contract's labels, ids and data-testid values
+ok 147 - panel-frame-ui: StatGrid + StatCard renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.313243
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Toaster renders the contract's labels, ids and data-testid values
+ok 148 - panel-frame-ui: Toaster renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.336634
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: the kit is "panel-frame-ui" and exports every contract component
+ok 149 - panel-frame-ui: the kit is "panel-frame-ui" and exports every contract component
+  ---
+  duration_ms: 0.150503
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: the Shell has exactly one Main landmark, links that keep their names, and the phone drawer's menu button
+ok 150 - panel-frame-ui: the Shell has exactly one Main landmark, links that keep their names, and the phone drawer's menu button
+  ---
+  duration_ms: 0.728623
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: the top bar layout has one Main landmark across the top, no collapse toggle, and the same menu button and links
+ok 151 - panel-frame-ui: the top bar layout has one Main landmark across the top, no collapse toggle, and the same menu button and links
+  ---
+  duration_ms: 0.698627
+  type: 'test'
+  ...
+# Subtest: the built index.html applies the stored light/dark choice inline, before paint
+ok 152 - the built index.html applies the stored light/dark choice inline, before paint
+  ---
+  duration_ms: 0.195213
+  type: 'test'
+  ...
+# Subtest: request: sends JSON and parses the answer
+ok 153 - request: sends JSON and parses the answer
+  ---
+  duration_ms: 76.220883
+  type: 'test'
+  ...
+# Subtest: request: a 204 with no body is undefined
+ok 154 - request: a 204 with no body is undefined
+  ---
+  duration_ms: 0.305286
+  type: 'test'
+  ...
+# Subtest: request: a 4xx is an ApiError carrying the status and the server's message
+ok 155 - request: a 4xx is an ApiError carrying the status and the server's message
+  ---
+  duration_ms: 0.761632
+  type: 'test'
+  ...
+# Subtest: request: an error answer without a JSON message still names the status
+ok 156 - request: an error answer without a JSON message still names the status
+  ---
+  duration_ms: 0.296794
+  type: 'test'
+  ...
+# Subtest: request: a network failure is an ApiError with status 0
+ok 157 - request: a network failure is an ApiError with status 0
+  ---
+  duration_ms: 0.414303
+  type: 'test'
+  ...
+# Subtest: resourceApi: list sends the filters that have a value; get, create, edit, remove, children, counter
+ok 158 - resourceApi: list sends the filters that have a value; get, create, edit, remove, children, counter
+  ---
+  duration_ms: 10.47785
+  type: 'test'
+  ...
+# Subtest: resourceApi: edit sends PUT when the resource replaces
+ok 159 - resourceApi: edit sends PUT when the resource replaces
+  ---
+  duration_ms: 0.430032
+  type: 'test'
+  ...
+# Subtest: resourceApi: a paginated list asks for one page of defaultLimit rows and returns its items
+ok 160 - resourceApi: a paginated list asks for one page of defaultLimit rows and returns its items
+  ---
+  duration_ms: 0.356511
+  type: 'test'
+  ...
+# Subtest: resourceApi: listAll reads a paginated list page by page with maxLimit rows each
+ok 161 - resourceApi: listAll reads a paginated list page by page with maxLimit rows each
+  ---
+  duration_ms: 0.6091
+  type: 'test'
+  ...
+# Subtest: resourceApi: listAll of an unpaginated list is one request
+ok 162 - resourceApi: listAll of an unpaginated list is one request
+  ---
+  duration_ms: 0.280601
+  type: 'test'
+  ...
+# Subtest: request: a refusal that names a field carries it on the ApiError, and one that does not has none
+ok 163 - request: a refusal that names a field carries it on the ApiError, and one that does not has none
+  ---
+  duration_ms: 0.336832
+  type: 'test'
+  ...
+# Subtest: keys: every key starts with the resource's path; holds() also finds the nested lists showing its rows
+ok 164 - keys: every key starts with the resource's path; holds() also finds the nested lists showing its rows
+  ---
+  duration_ms: 1.103208
+  type: 'test'
+  ...
+# Subtest: a refused request is not retried
+ok 165 - a refused request is not retried
+  ---
+  duration_ms: 7.276429
+  type: 'test'
+  ...
+# Subtest: optimisticEdit shows the edit in the row and every list holding it; rollback puts it back
+ok 166 - optimisticEdit shows the edit in the row and every list holding it; rollback puts it back
+  ---
+  duration_ms: 6.189403
+  type: 'test'
+  ...
+# Subtest: optimisticRemove takes rows out of every list; rollback brings them back
+ok 167 - optimisticRemove takes rows out of every list; rollback brings them back
+  ---
+  duration_ms: 0.687332
+  type: 'test'
+  ...
+# Subtest: afterChange drops what no page shows, keeps the answered row, and leaves other resources alone
+ok 168 - afterChange drops what no page shows, keeps the answered row, and leaves other resources alone
+  ---
+  duration_ms: 0.688794
+  type: 'test'
+  ...
+# Subtest: afterChange refetches a list a page is showing, and never a deleted row a page still shows
+ok 169 - afterChange refetches a list a page is showing, and never a deleted row a page still shows
+  ---
+  duration_ms: 6.435211
+  type: 'test'
+  ...
+# Subtest: a cascade child is named with its count, and the title names the record
+ok 170 - a cascade child is named with its count, and the title names the record
+  ---
+  duration_ms: 0.734886
+  type: 'test'
+  ...
+# Subtest: one child is singular, none is left out, an unknown count still names the child
+ok 171 - one child is singular, none is left out, an unknown count still names the child
+  ---
+  duration_ms: 0.109671
+  type: 'test'
+  ...
+# Subtest: a restrict child that has rows is named in the dialog as what stops the delete
+ok 172 - a restrict child that has rows is named in the dialog as what stops the delete
+  ---
+  duration_ms: 0.076783
+  type: 'test'
+  ...
+# Subtest: a restrict child whose count is unknown is named in the dialog
+ok 173 - a restrict child whose count is unknown is named in the dialog
+  ---
+  duration_ms: 0.114064
+  type: 'test'
+  ...
+# Subtest: a resource nothing refers to says only that it cannot be undone
+ok 174 - a resource nothing refers to says only that it cannot be undone
+  ---
+  duration_ms: 0.081676
+  type: 'test'
+  ...
+# Subtest: deleting several lists up to three titles, then how many more
+ok 175 - deleting several lists up to three titles, then how many more
+  ---
+  duration_ms: 0.687564
+  type: 'test'
+  ...
+# Subtest: coerce: numbers from text, never NaN; an empty number is left out
+ok 176 - coerce: numbers from text, never NaN; an empty number is left out
+  ---
+  duration_ms: 49.579073
+  type: 'test'
+  ...
+# Subtest: initialValues: defaults on create, the row's values on edit
+ok 177 - initialValues: defaults on create, the row's values on edit
+  ---
+  duration_ms: 1.16868
+  type: 'test'
+  ...
+# Subtest: formBody: create sends every field with a value; an empty optional field is left out, an empty required one is sent blank
+ok 178 - formBody: create sends every field with a value; an empty optional field is left out, an empty required one is sent blank
+  ---
+  duration_ms: 0.28104
+  type: 'test'
+  ...
+# Subtest: formBody: edit never sends an immutable field
+ok 179 - formBody: edit never sends an immutable field
+  ---
+  duration_ms: 0.298865
+  type: 'test'
+  ...
+# Subtest: readOnlyText: an immutable field on edit shows its value as text; a ref by its parent's display value
+ok 180 - readOnlyText: an immutable field on edit shows its value as text; a ref by its parent's display value
+  ---
+  duration_ms: 0.284621
+  type: 'test'
+  ...
+# Subtest: fieldErrors: the first message per field, none for a valid body
+ok 181 - fieldErrors: the first message per field, none for a valid body
+  ---
+  duration_ms: 3.793077
+  type: 'test'
+  ...
+# Subtest: displayOf: the title fields joined, else the resource and the start of the id, never the whole id
+ok 182 - displayOf: the title fields joined, else the resource and the start of the id, never the whole id
+  ---
+  duration_ms: 0.46536
+  type: 'test'
+  ...
+# Subtest: homeUrl: the list when there is one, else the new page
+ok 183 - homeUrl: the list when there is one, else the new page
+  ---
+  duration_ms: 0.226073
+  type: 'test'
+  ...
+# Subtest: openParam, tabParam, viewParam and modeParam read the query and ignore what they do not know
+ok 184 - openParam, tabParam, viewParam and modeParam read the query and ignore what they do not know
+  ---
+  duration_ms: 1.480223
+  type: 'test'
+  ...
+# Subtest: withParams sets and removes keys and keeps the others
+ok 185 - withParams sets and removes keys and keeps the others
+  ---
+  duration_ms: 0.285076
+  type: 'test'
+  ...
+# Subtest: boardable: a state machine with 3 to 7 states, or whenever the spec asks for a board
+ok 186 - boardable: a state machine with 3 to 7 states, or whenever the spec asks for a board
+  ---
+  duration_ms: 0.367123
+  type: 'test'
+  ...
+# Subtest: movesFrom: the transitions that leave a state, and nothing for an action that is not a move
+ok 187 - movesFrom: the transitions that leave a state, and nothing for an action that is not a move
+  ---
+  duration_ms: 0.623109
+  type: 'test'
+  ...
+# Subtest: the overview's numbers: totals by operation, and a count per state in the machine's order
+ok 188 - the overview's numbers: totals by operation, and a count per state in the machine's order
+  ---
+  duration_ms: 1.557156
+  type: 'test'
+  ...
+# Subtest: toasts: newest last, at most three, dismissed by id
+ok 189 - toasts: newest last, at most three, dismissed by id
+  ---
+  duration_ms: 0.350322
+  type: 'test'
+  ...
+# Subtest: toast copy names the thing and cuts a long title
+ok 190 - toast copy names the thing and cuts a long title
+  ---
+  duration_ms: 0.20298
+  type: 'test'
+  ...
+# Subtest: the base is /ui
+ok 191 - the base is /ui
+  ---
+  duration_ms: 0.887139
+  type: 'test'
+  ...
+# Subtest: matchRoute: home, list, new, detail and edit
+ok 192 - matchRoute: home, list, new, detail and edit
+  ---
+  duration_ms: 1.243719
+  type: 'test'
+  ...
+# Subtest: matchRoute: anything else is no route
+ok 193 - matchRoute: anything else is no route
+  ---
+  duration_ms: 0.248715
+  type: 'test'
+  ...
+# Subtest: routeUrl builds what matchRoute reads, with the id encoded
+ok 194 - routeUrl builds what matchRoute reads, with the id encoded
+  ---
+  duration_ms: 0.315584
+  type: 'test'
+  ...
+# Subtest: routeUrl puts the list page in ?page=<n>; page 1 is the bare URL
+ok 195 - routeUrl puts the list page in ?page=<n>; page 1 is the bare URL
+  ---
+  duration_ms: 0.113842
+  type: 'test'
+  ...
+# Subtest: pageParam: a whole number from 1, else page 1
+ok 196 - pageParam: a whole number from 1, else page 1
+  ---
+  duration_ms: 0.412079
+  type: 'test'
+  ...
+# Subtest: GET / redirects to /ui/
+ok 197 - GET / redirects to /ui/
+  ---
+  duration_ms: 2300.592315
+  type: 'test'
+  ...
+# Subtest: GET /ui/ is the built index.html
+ok 198 - GET /ui/ is the built index.html
+  ---
+  duration_ms: 6.240479
+  type: 'test'
+  ...
+# Subtest: a client route answers the same index.html
+ok 199 - a client route answers the same index.html
+  ---
+  duration_ms: 10.795134
+  type: 'test'
+  ...
+# Subtest: a built asset is served as is
+ok 200 - a built asset is served as is
+  ---
+  duration_ms: 9.08245
+  type: 'test'
+  ...
+# Subtest: a missing asset is the JSON 404
+ok 201 - a missing asset is the JSON 404
+  ---
+  duration_ms: 3.483728
+  type: 'test'
+  ...
+# Subtest: a path that tries to leave dist/web never returns a file outside it
+ok 202 - a path that tries to leave dist/web never returns a file outside it
+  ---
+  duration_ms: 5.7755
+  type: 'test'
+  ...
+# Subtest: a POST under /ui/ is not answered with the page
+ok 203 - a POST under /ui/ is not answered with the page
+  ---
+  duration_ms: 1.952906
+  type: 'test'
+  ...
+# Subtest: an API route still answers JSON beside the UI
+ok 204 - an API route still answers JSON beside the UI
+  ---
+  duration_ms: 1.442468
+  type: 'test'
+  ...
+# Subtest: a new store has no filters, nothing ticked and no draft
+ok 205 - a new store has no filters, nothing ticked and no draft
+  ---
+  duration_ms: 1.223738
+  type: 'test'
+  ...
+# Subtest: the filter draft is shown only on apply, and applying clears the selection
+ok 206 - the filter draft is shown only on apply, and applying clears the selection
+  ---
+  duration_ms: 0.313658
+  type: 'test'
+  ...
+# Subtest: ticking toggles a row, setSelected replaces the selection without repeats
+ok 207 - ticking toggles a row, setSelected replaces the selection without repeats
+  ---
+  duration_ms: 0.235222
+  type: 'test'
+  ...
+# Subtest: the new-row draft is kept as a copy and cleared on demand
+ok 208 - the new-row draft is kept as a copy and cleared on demand
+  ---
+  duration_ms: 0.279337
+  type: 'test'
+  ...
+# Subtest: two stores do not share state
+ok 209 - two stores do not share state
+  ---
+  duration_ms: 0.23194
+  type: 'test'
+  ...
+# Subtest: selectedAmong: only ticked rows still shown, in the order shown
+ok 210 - selectedAmong: only ticked rows still shown, in the order shown
+  ---
+  duration_ms: 0.181046
+  type: 'test'
+  ...
+# Subtest: a date and time typed in the person's zone goes to the server as the same UTC instant, and comes back as it was typed
+ok 211 - a date and time typed in the person's zone goes to the server as the same UTC instant, and comes back as it was typed
+  ---
+  duration_ms: 1.517491
+  type: 'test'
+  ...
+# Subtest: text that is not a local date and time stays text, so the form's check names it
+ok 212 - text that is not a local date and time stays text, so the form's check names it
+  ---
+  duration_ms: 4.48061
+  type: 'test'
+  ...
+# Subtest: a moment is shown with its zone named
+ok 213 - a moment is shown with its zone named
+  ---
+  duration_ms: 24.79787
+  type: 'test'
+  ...
+# Subtest: money is shown in its currency at the currency's decimals
+ok 214 - money is shown in its currency at the currency's decimals
+  ---
+  duration_ms: 4.420435
+  type: 'test'
+  ...
+# Subtest: tags are typed as a comma list and sent as a list
+ok 215 - tags are typed as a comma list and sent as a list
+  ---
+  duration_ms: 0.954292
+  type: 'test'
+  ...
+# Subtest: coerce: a datetime goes as UTC, money stays the typed text, a percent is a number
+ok 216 - coerce: a datetime goes as UTC, money stays the typed text, a percent is a number
+  ---
+  duration_ms: 0.259517
+  type: 'test'
+  ...
+# Subtest: initialValues and formBody round-trip a row of the new kinds
+ok 217 - initialValues and formBody round-trip a row of the new kinds
+  ---
+  duration_ms: 0.43471
+  type: 'test'
+  ...
+# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency
+ok 218 - a field that cannot be changed shows the instant with its zone and the amount in its currency
+  ---
+  duration_ms: 0.631047
+  type: 'test'
+  ...
+1..218
+# tests 218
+# suites 0
+# pass 193
+# fail 1
+# cancelled 0
+# skipped 24
+# todo 0
+# duration_ms 12381.31953
+

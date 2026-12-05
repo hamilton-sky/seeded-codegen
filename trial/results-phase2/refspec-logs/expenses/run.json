@@ -1,0 +1,43 @@
+{
+  "arm": "seeded",
+  "target": "expenses",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "status": "custom_failed",
+  "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\nok 192 - initialValues and formBody round-trip a row of the new kinds\n  ---\n  duration_ms: 0.522975\n  type: 'test'\n  ...\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 193 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.845785\n  type: 'test'\n  ...\n1..193\n# tests 193\n# suites 0\n# pass 135\n# fail 3\n# cancelled 0\n# skipped 55\n# todo 0\n# duration_ms 12166.891781\nreview: the spec was revised after 1 warning(s)",
+  "seconds": 342.5,
+  "calls": 6,
+  "costUsd": 4.9746636,
+  "costEstimated": false,
+  "tokens": {
+    "input": 12,
+    "output": 29962,
+    "cacheRead": 214486,
+    "cacheCreation": 122275
+  },
+  "turns": 12,
+  "startedAt": "2026-12-04T14:16:55.700Z",
+  "subtype": "success",
+  "isError": false,
+  "retries": 3,
+  "app": "/home/claude/refspec/seeded/expenses/opus/app",
+  "spec": "/home/claude/refspec/seeded/expenses/opus/spec.2.json",
+  "custom": [
+    {
+      "path": "src/server/cost-centre.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/expense.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/cost-centre.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/expense.custom.test.ts",
+      "written": true
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "cell": "plain-opus-workorders",
+  "automated": {
+    "score": 41,
+    "parts": {
+      "overflow": 100,
+      "axe": 60,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 50
+    },
+    "missing": [
+      "long.desktop",
+      "long.phone"
+    ],
+    "counts": {
+      "overflow": 0,
+      "axe": 8,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": [
+        "phone-nav"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: no probes file (exit 1): could not create the sample rows: POST /locations answered 400: {\"error\":\"Name must be at most 100 characters\"} | not captured: every page (40)",
+    "long.desktop: some pages not captured",
+    "long.phone: no probes file (exit 1): could not create the sample rows: POST /locations answered 400: {\"error\":\"Name must be at most 100 characters\"} | not captured: every page (40)",
+    "long.phone: some pages not captured"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 3,
+      "copy": 3,
+      "destructive": 2,
+      "responsive": 2.5,
+      "theme": 3
+    },
+    "score": 69.6,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: The phone layout has a proper drawer menu and the delete dialog names the record and says why it's blocked. But a large sign-in panel crowds the header, the work-order table wraps cells and cuts off a column, the spacing is loose rather than compact, and the select boxes and checkboxes are left unstyled. The dialog also still offers a 'Delete location' button when the location can't be deleted. B: Compact and tidy, and closer to the dark shadcn look that was asked for, with clear error messages. But the delete dialog is generic ('Delete this location?' without the name), the solid red Delete button sits right next to Edit, and the phone uses small text tabs instead of a menu, with small tap targets."
+    },
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: Rows show names and the delete dialog names the record, but a bulky sign-in panel takes over the header, the work-orders table on the detail page is cut off with wrapped cells, and the layout is roomy rather than compact. B: It is tight and compact, has consistent light and dark themes and clear validation copy, but its delete dialog doesn't name the record and the solid red Delete button sits right next to Edit. Both detail pages show a raw UUID in an Id row, and both delete dialogs still offer a Delete button for a location that has work orders."
+    }
+  ],
+  "score": 58.2
+}

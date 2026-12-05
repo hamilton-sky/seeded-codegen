@@ -1,0 +1,155 @@
+{
+  "cell": "seeded-haiku-menu",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "menu",
+  "status": "ok",
+  "reason": "1 of 16 failed; first: dishes are found by section, status, price, margin and below-floor, and searched by a word in the name (margins 60, 60 and 77.27)",
+  "infra": false,
+  "seconds": 437.4,
+  "judgeSeconds": 71,
+  "calls": 5,
+  "costUsd": 0.24880092,
+  "costEstimated": false,
+  "tokens": {
+    "input": 10,
+    "output": 64226,
+    "cacheRead": 191788,
+    "cacheCreation": 176305
+  },
+  "turns": 10,
+  "retries": 2,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T02:03:13.256Z",
+  "spec": "/home/claude/trial-p2/runs/run2/seeded/menu/haiku/spec.1.json",
+  "custom": [
+    {
+      "path": "server/dish_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/dish_line_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/ingredient_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_dish_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_dish_line_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_ingredient_custom.py",
+      "written": true
+    }
+  ],
+  "finish": {
+    "rounds": 0,
+    "failuresByOwner": {
+      "spec": 0,
+      "generator": 0,
+      "custom": 0
+    },
+    "costUsd": 0,
+    "ok": true,
+    "initialFailuresByOwner": {
+      "spec": 0,
+      "generator": 0,
+      "custom": 0
+    }
+  },
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 15,
+    "fail": 1,
+    "reason": "1 of 16 failed; first: dishes are found by section, status, price, margin and below-floor, and searched by a word in the name (margins 60, 60 and 77.27)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "menu_costing",
+        "passed": false,
+        "reason": "1 failed of 30 steps; first: step 1 of 30 \"UI: add cod, bought by the kilo\" menu_create failed (menu_create: the new ingredient's page does not show {'Id': 'c0c2b3f6-d147-4eab-b6f9-04e3c6606e86', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit': '12.4'}; it shows {'Id': 'c0c2b3f6-d147-4eab-b6f9-04e3c6606e86', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit (€)': '12.4'}); log out/stepper-run/01-menu_costing.log"
+      }
+    ],
+    "reason": "menu_costing: 1 failed of 30 steps; first: step 1 of 30 \"UI: add cod, bought by the kilo\" menu_create failed (menu_create: the new ingredient's page does not show {'Id': 'c0c2b3f6-d147-4eab-b6f9-04e3c6606e86', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit': '12.4'}; it shows {'Id': 'c0c2b3f6-d147-4eab-b6f9-04e3c6606e86', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit (€)': '12.4'}); log out/stepper-run/01-menu_costing.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 38,
+    "expected": 40,
+    "files": [
+      "screenshots/seeded-haiku-menu/home-home-light.png",
+      "screenshots/seeded-haiku-menu/home-home-dark.png",
+      "screenshots/seeded-haiku-menu/ingredients-list-light.png",
+      "screenshots/seeded-haiku-menu/ingredients-list-dark.png",
+      "screenshots/seeded-haiku-menu/ingredients-new-light.png",
+      "screenshots/seeded-haiku-menu/ingredients-new-dark.png",
+      "screenshots/seeded-haiku-menu/ingredients-new-invalid-light.png",
+      "screenshots/seeded-haiku-menu/ingredients-new-invalid-dark.png",
+      "screenshots/seeded-haiku-menu/ingredients-detail-light.png",
+      "screenshots/seeded-haiku-menu/ingredients-detail-dark.png",
+      "screenshots/seeded-haiku-menu/ingredients-edit-light.png",
+      "screenshots/seeded-haiku-menu/ingredients-edit-dark.png",
+      "screenshots/seeded-haiku-menu/ingredients-delete-light.png",
+      "screenshots/seeded-haiku-menu/ingredients-delete-dark.png",
+      "screenshots/seeded-haiku-menu/dishes-list-light.png",
+      "screenshots/seeded-haiku-menu/dishes-list-dark.png",
+      "screenshots/seeded-haiku-menu/dishes-new-light.png",
+      "screenshots/seeded-haiku-menu/dishes-new-dark.png",
+      "screenshots/seeded-haiku-menu/dishes-new-invalid-light.png",
+      "screenshots/seeded-haiku-menu/dishes-new-invalid-dark.png",
+      "screenshots/seeded-haiku-menu/dishes-detail-light.png",
+      "screenshots/seeded-haiku-menu/dishes-detail-dark.png",
+      "screenshots/seeded-haiku-menu/dishes-edit-light.png",
+      "screenshots/seeded-haiku-menu/dishes-edit-dark.png",
+      "screenshots/seeded-haiku-menu/dishes-delete-light.png",
+      "screenshots/seeded-haiku-menu/dishes-delete-dark.png",
+      "screenshots/seeded-haiku-menu/dish-lines-list-light.png",
+      "screenshots/seeded-haiku-menu/dish-lines-list-dark.png",
+      "screenshots/seeded-haiku-menu/dish-lines-new-light.png",
+      "screenshots/seeded-haiku-menu/dish-lines-new-dark.png",
+      "screenshots/seeded-haiku-menu/dish-lines-new-invalid-light.png",
+      "screenshots/seeded-haiku-menu/dish-lines-new-invalid-dark.png",
+      "screenshots/seeded-haiku-menu/dish-lines-detail-light.png",
+      "screenshots/seeded-haiku-menu/dish-lines-detail-dark.png",
+      "screenshots/seeded-haiku-menu/dish-lines-edit-light.png",
+      "screenshots/seeded-haiku-menu/dish-lines-edit-dark.png",
+      "screenshots/seeded-haiku-menu/dish-lines-delete-light.png",
+      "screenshots/seeded-haiku-menu/dish-lines-delete-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 38 screenshots"
+  },
+  "outOfCoverage": null
+}

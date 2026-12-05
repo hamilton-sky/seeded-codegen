@@ -1,0 +1,93 @@
+{
+  "cell": "seeded-haiku-feedback",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "feedback",
+  "status": "custom_failed",
+  "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\n        \"Feedback: an id in topicIds that is no Topic is 400 naming topicIds, and nothing is stored\"\n        t1 = make_topic(client)\n        before = len(ids_feedback(client, []))\n        for bad in ([t1[\"id\"], \"no-such-id\"], \"not-an-array\", [1]):\n            r = call(client, \"POST\", \"/feedback\", {**input_feedback(client), \"topicIds\": bad})\n            assert r.status == 400, r.body\n>           assert r.body[\"field\"] == \"topicIds\"\n                   ^^^^^^^^^^^^^^^\nE           KeyError: 'field'\n\ntests/test_app.py:805: KeyError\n=============================== warnings summary ===============================\n.venv/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10\n  /home/claude/trial-p2/runs/run3/seeded/feedback/haiku/app/.venv/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.\n    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_app.py::test_feedback_an_id_in_topicids_that_is_no_topic_is_400_naming_topicids_and_nothing_is_stored\n1 failed, 62 passed, 23 skipped, 1 warning in 2.93s\nreview: the spec was revised after 3 warning(s)",
+  "infra": false,
+  "seconds": 304.9,
+  "judgeSeconds": 26,
+  "calls": 6,
+  "costUsd": 0.24853237,
+  "costEstimated": false,
+  "tokens": {
+    "input": 12,
+    "output": 55449,
+    "cacheRead": 245356,
+    "cacheCreation": 154989
+  },
+  "turns": 12,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T23:42:18.004Z",
+  "spec": "/home/claude/trial-p2/runs/run3/seeded/feedback/haiku/spec.2.json",
+  "custom": [
+    {
+      "path": "server/feedback_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/topic_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_feedback_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_topic_custom.py",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 5,
+    "fail": 7,
+    "reason": "7 of 12 failed; first: a score of 0 to 6 is a detractor, 7 or 8 passive, 9 or 10 a promoter (Expected values to be strictly equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "feedback_triage",
+        "passed": false,
+        "reason": "1 failed of 39 steps; first: step 1 of 39 \"UI: make the topic late driver\" feedback_create failed (feedback_create: the new topic's page does not show {'Id': 'd681983a-8f9f-4476-9d11-5c4cfee0ff1f', 'Name': 'late driver'}; it shows {'Id': 'd681983a-8f9f-4476-9d11-5c4cfee0ff1f', 'Topic': 'late driver', 'Feedback': '0', 'Average score': ''}); log out/stepper-run/01-feedback_triage.log"
+      }
+    ],
+    "reason": "feedback_triage: 1 failed of 39 steps; first: step 1 of 39 \"UI: make the topic late driver\" feedback_create failed (feedback_create: the new topic's page does not show {'Id': 'd681983a-8f9f-4476-9d11-5c4cfee0ff1f', 'Name': 'late driver'}; it shows {'Id': 'd681983a-8f9f-4476-9d11-5c4cfee0ff1f', 'Topic': 'late driver', 'Feedback': '0', 'Average score': ''}); log out/stepper-run/01-feedback_triage.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n        for bad in ([t1[\"id\"], \"no-such-id\"], \"not-an-array\", [1]):\n            r = call(client, \"POST\", \"/feedback\", {**input_feedback(client), \"topicIds\": bad})\n            assert r.status == 400, r.body\n>           assert r.body[\"field\"] == \"topicIds\"\n                   ^^^^^^^^^^^^^^^\nE           KeyError: 'field'\ntests/test_app.py:805: KeyError\n=============================== warnings summary ===============================\n.venv/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10\n  /home/claude/trial-p2/runs/run3/seeded/feedback/haiku/app/.venv/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.\n    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_app.py::test_feedback_an_id_in_topicids_that_is_no_topic_is_400_naming_topicids_and_nothing_is_stored\n1 failed, 62 passed, 23 skipped, 1 warning in 1.84s"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+  },
+  "outOfCoverage": null
+}

@@ -1,0 +1,116 @@
+{
+  "cell": "seeded-haiku-assets",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "assets",
+  "status": "ok",
+  "reason": "5 of 14 failed; first: a laptop is held to its limits: serial, model, a purchase not in the future, a warranty after it ({\"serial\":\"AB-123\"})",
+  "infra": false,
+  "seconds": 333.7,
+  "judgeSeconds": 42,
+  "calls": 5,
+  "costUsd": 0.12867044,
+  "costEstimated": false,
+  "tokens": {
+    "input": 10,
+    "output": 53724,
+    "cacheRead": 188906,
+    "cacheCreation": 104059
+  },
+  "turns": 10,
+  "retries": 2,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T15:44:39.831Z",
+  "spec": "/home/claude/trial-p2/runs/run2/seeded/assets/haiku/spec.1.json",
+  "custom": [
+    {
+      "path": "src/server/laptop.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/licence.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/person.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/laptop.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/licence.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/person.custom.test.ts",
+      "written": true
+    }
+  ],
+  "finish": {
+    "rounds": 0,
+    "failuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    },
+    "costUsd": 0,
+    "ok": false,
+    "initialFailuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    }
+  },
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 9,
+    "fail": 5,
+    "reason": "5 of 14 failed; first: a laptop is held to its limits: serial, model, a purchase not in the future, a warranty after it ({\"serial\":\"AB-123\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "assets_handover",
+        "passed": false,
+        "reason": "1 failed of 37 steps; first: step 14 of 37 \"UI: she has one laptop\" assets_assert_detail failed (assets_assert_detail: expected {'Full name': 'Noor Haddad', 'Laptop count': '1', 'Seat count': '0'}; the page shows {'Laptop count': None}); log out/stepper-run/01-assets_handover.log"
+      }
+    ],
+    "reason": "assets_handover: 1 failed of 37 steps; first: step 14 of 37 \"UI: she has one laptop\" assets_assert_detail failed (assets_assert_detail: expected {'Full name': 'Noor Haddad', 'Laptop count': '1', 'Seat count': '0'}; the page shows {'Laptop count': None}); log out/stepper-run/01-assets_handover.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 48,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (48)"
+  },
+  "outOfCoverage": null
+}

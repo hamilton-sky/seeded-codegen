@@ -1,0 +1,140 @@
+{
+  "cell": "seeded-opus-menu",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "menu",
+  "status": "cost_capped",
+  "reason": "the run's cost cap is $3: $2.2064 is spent and the next call may cost up to $1, so it was not made (RUN_CAP_USD)\nreview: the spec was revised after 1 warning(s)",
+  "infra": false,
+  "seconds": 185.8,
+  "judgeSeconds": 64,
+  "calls": 4,
+  "costUsd": 2.2064042,
+  "costEstimated": false,
+  "tokens": {
+    "input": 8,
+    "output": 17936,
+    "cacheRead": 87367,
+    "cacheCreation": 91431
+  },
+  "turns": 8,
+  "retries": 2,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T06:04:28.041Z",
+  "spec": "/home/claude/trial-p2/runs/run1/seeded/menu/opus/spec.2.json",
+  "custom": [
+    {
+      "path": "server/dish_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/dish_line_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/ingredient_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_dish_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_dish_line_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_ingredient_custom.py",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 14,
+    "fail": 2,
+    "reason": "2 of 16 failed; first: a dish on the menu can be retired, and a retired dish brought back as a draft (only a dish on the menu is retired)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "menu_costing",
+        "passed": false,
+        "reason": "1 failed of 30 steps; first: step 1 of 30 \"UI: add cod, bought by the kilo\" menu_create failed (menu_create: the new ingredient's page does not show {'Id': '9b4901f2-e3ed-4287-866e-b0ac23460062', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit': '12.4'}; it shows {'Id': '9b4901f2-e3ed-4287-866e-b0ac23460062', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit (EUR)': '12.4'}); log out/stepper-run/01-menu_costing.log"
+      }
+    ],
+    "reason": "menu_costing: 1 failed of 30 steps; first: step 1 of 30 \"UI: add cod, bought by the kilo\" menu_create failed (menu_create: the new ingredient's page does not show {'Id': '9b4901f2-e3ed-4287-866e-b0ac23460062', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit': '12.4'}; it shows {'Id': '9b4901f2-e3ed-4287-866e-b0ac23460062', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit (EUR)': '12.4'}); log out/stepper-run/01-menu_costing.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 1\ntests/test_dish_custom.py:21: error: Missing type arguments for generic type \"dict\"  [type-arg]\ntests/test_dish_custom.py:24: error: Returning Any from function declared to return \"dict[Any, Any]\"  [no-any-return]\ntests/test_dish_custom.py:27: error: Missing type arguments for generic type \"dict\"  [type-arg]\ntests/test_dish_custom.py:30: error: Returning Any from function declared to return \"dict[Any, Any]\"  [no-any-return]\nFound 4 errors in 1 file (checked 30 source files)"
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n        assert r.status_code == 409\n        # quantity changes reprice the line and the dish\n        r = client.patch(f\"/dish-lines/{line['id']}\", json={\"quantity\": 0.5})\n>       assert r.status_code == 200 and r.json()[\"lineCost\"] == 4.5\nE       assert (200 == 200 and 1.12 == 4.5)\nE        +  where 200 = <Response [200 OK]>.status_code\ntests/test_dish_line_custom.py:43: AssertionError\n=============================== warnings summary ===============================\n.venv/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10\n  /home/claude/trial-p2/runs/run1/seeded/menu/opus/app/.venv/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.\n    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_dish_line_custom.py::test_line_costs - assert (200 == 200 a...\n1 failed, 105 passed, 1 warning in 1.98s"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 38,
+    "expected": 40,
+    "files": [
+      "screenshots/seeded-opus-menu/home-home-light.png",
+      "screenshots/seeded-opus-menu/home-home-dark.png",
+      "screenshots/seeded-opus-menu/ingredients-list-light.png",
+      "screenshots/seeded-opus-menu/ingredients-list-dark.png",
+      "screenshots/seeded-opus-menu/ingredients-new-light.png",
+      "screenshots/seeded-opus-menu/ingredients-new-dark.png",
+      "screenshots/seeded-opus-menu/ingredients-new-invalid-light.png",
+      "screenshots/seeded-opus-menu/ingredients-new-invalid-dark.png",
+      "screenshots/seeded-opus-menu/ingredients-detail-light.png",
+      "screenshots/seeded-opus-menu/ingredients-detail-dark.png",
+      "screenshots/seeded-opus-menu/ingredients-edit-light.png",
+      "screenshots/seeded-opus-menu/ingredients-edit-dark.png",
+      "screenshots/seeded-opus-menu/ingredients-delete-light.png",
+      "screenshots/seeded-opus-menu/ingredients-delete-dark.png",
+      "screenshots/seeded-opus-menu/dishes-list-light.png",
+      "screenshots/seeded-opus-menu/dishes-list-dark.png",
+      "screenshots/seeded-opus-menu/dishes-new-light.png",
+      "screenshots/seeded-opus-menu/dishes-new-dark.png",
+      "screenshots/seeded-opus-menu/dishes-new-invalid-light.png",
+      "screenshots/seeded-opus-menu/dishes-new-invalid-dark.png",
+      "screenshots/seeded-opus-menu/dishes-detail-light.png",
+      "screenshots/seeded-opus-menu/dishes-detail-dark.png",
+      "screenshots/seeded-opus-menu/dishes-edit-light.png",
+      "screenshots/seeded-opus-menu/dishes-edit-dark.png",
+      "screenshots/seeded-opus-menu/dishes-delete-light.png",
+      "screenshots/seeded-opus-menu/dishes-delete-dark.png",
+      "screenshots/seeded-opus-menu/dish-lines-list-light.png",
+      "screenshots/seeded-opus-menu/dish-lines-list-dark.png",
+      "screenshots/seeded-opus-menu/dish-lines-new-light.png",
+      "screenshots/seeded-opus-menu/dish-lines-new-dark.png",
+      "screenshots/seeded-opus-menu/dish-lines-new-invalid-light.png",
+      "screenshots/seeded-opus-menu/dish-lines-new-invalid-dark.png",
+      "screenshots/seeded-opus-menu/dish-lines-detail-light.png",
+      "screenshots/seeded-opus-menu/dish-lines-detail-dark.png",
+      "screenshots/seeded-opus-menu/dish-lines-edit-light.png",
+      "screenshots/seeded-opus-menu/dish-lines-edit-dark.png",
+      "screenshots/seeded-opus-menu/dish-lines-delete-light.png",
+      "screenshots/seeded-opus-menu/dish-lines-delete-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 38 screenshots"
+  },
+  "outOfCoverage": null
+}

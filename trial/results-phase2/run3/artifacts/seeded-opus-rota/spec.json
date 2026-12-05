@@ -1,0 +1,341 @@
+{
+  "auth": {
+    "roles": [
+      "coordinator"
+    ]
+  },
+  "ui": {
+    "kit": "panel-frame-ui",
+    "theme": "default",
+    "motion": "subtle",
+    "home": "dashboard"
+  },
+  "resources": [
+    {
+      "name": "Volunteer",
+      "path": "volunteers",
+      "title": "fullName",
+      "fields": [
+        {
+          "name": "fullName",
+          "type": "string",
+          "label": "Full name",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        {
+          "name": "phone",
+          "type": "phone"
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "format": "email",
+          "optional": true
+        },
+        {
+          "name": "userName",
+          "type": "string",
+          "label": "User name",
+          "unique": true,
+          "maxLength": 100,
+          "user": true
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "userName"
+      ],
+      "counters": [],
+      "sort": {
+        "field": "fullName",
+        "caseInsensitive": true
+      },
+      "search": {
+        "fields": [
+          "fullName",
+          "userName"
+        ]
+      },
+      "aggregates": [
+        {
+          "name": "shiftCount",
+          "op": "count",
+          "children": "Signup",
+          "where": {
+            "status": "confirmed"
+          }
+        }
+      ],
+      "hooks": [
+        "beforeCreate",
+        "beforeDelete"
+      ],
+      "permissions": {
+        "create": [
+          "user"
+        ],
+        "update": [
+          "coordinator"
+        ],
+        "delete": [
+          "coordinator"
+        ]
+      },
+      "ui": {
+        "childTabs": true
+      }
+    },
+    {
+      "name": "Shift",
+      "path": "shifts",
+      "title": "title",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        {
+          "name": "startsAt",
+          "type": "datetime",
+          "label": "Starts at"
+        },
+        {
+          "name": "endsAt",
+          "type": "datetime",
+          "label": "Ends at"
+        },
+        {
+          "name": "cap",
+          "type": "integer",
+          "label": "People needed",
+          "min": 1,
+          "max": 50
+        },
+        {
+          "name": "spotsLeft",
+          "type": "integer",
+          "label": "Spots left",
+          "readOnly": true,
+          "default": 0,
+          "min": 0,
+          "max": 50
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "open",
+            "cancelled"
+          ],
+          "default": "open",
+          "tones": {
+            "open": "success",
+            "cancelled": "danger"
+          }
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "status",
+        {
+          "field": "startsAt",
+          "match": "range"
+        },
+        {
+          "field": "spotsLeft",
+          "match": "range"
+        }
+      ],
+      "counters": [],
+      "sort": {
+        "field": "startsAt"
+      },
+      "sortable": [
+        "startsAt",
+        "title",
+        "cap",
+        "spotsLeft"
+      ],
+      "aggregates": [
+        {
+          "name": "filled",
+          "op": "count",
+          "children": "Signup",
+          "where": {
+            "status": "confirmed"
+          }
+        }
+      ],
+      "compare": [
+        {
+          "left": "endsAt",
+          "op": "gt",
+          "right": "startsAt",
+          "message": "A shift must end after it starts"
+        }
+      ],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          {
+            "name": "cancel",
+            "from": [
+              "open"
+            ],
+            "to": "cancelled",
+            "label": "Cancel shift",
+            "effect": true
+          }
+        ]
+      },
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate"
+      ],
+      "hookSets": [
+        "spotsLeft"
+      ],
+      "permissions": {
+        "create": [
+          "coordinator"
+        ],
+        "update": [
+          "coordinator"
+        ],
+        "delete": [
+          "coordinator"
+        ],
+        "actions": {
+          "cancel": [
+            "coordinator"
+          ]
+        }
+      },
+      "ui": {
+        "childTabs": true
+      }
+    },
+    {
+      "name": "Signup",
+      "path": "signups",
+      "fields": [
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "confirmed",
+            "cancelled"
+          ],
+          "default": "confirmed",
+          "tones": {
+            "confirmed": "success",
+            "cancelled": "danger"
+          }
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Shift",
+          "field": "shiftId",
+          "onDelete": "restrict",
+          "nestedList": true,
+          "whileParent": {
+            "states": [
+              "open"
+            ],
+            "operations": [
+              "create"
+            ]
+          }
+        },
+        {
+          "resource": "Volunteer",
+          "field": "volunteerId",
+          "onDelete": "cascade",
+          "nestedList": true
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get"
+      ],
+      "filters": [
+        "shiftId",
+        "volunteerId",
+        "status"
+      ],
+      "counters": [],
+      "owner": "signedUpBy",
+      "unique": [
+        {
+          "fields": [
+            "shiftId",
+            "volunteerId"
+          ],
+          "where": {
+            "status": "confirmed"
+          },
+          "message": "This volunteer is already signed up for this shift"
+        }
+      ],
+      "capacity": [
+        {
+          "per": "shiftId",
+          "max": {
+            "parent": "cap"
+          },
+          "where": {
+            "status": "confirmed"
+          },
+          "message": "This shift is full"
+        }
+      ],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          {
+            "name": "cancel",
+            "from": [
+              "confirmed"
+            ],
+            "to": "cancelled",
+            "label": "Cancel sign-up",
+            "effect": true
+          }
+        ]
+      },
+      "hooks": [
+        "beforeCreate",
+        "afterCreate"
+      ],
+      "permissions": {
+        "create": [
+          "user"
+        ],
+        "actions": {
+          "cancel": [
+            "user"
+          ]
+        }
+      }
+    }
+  ]
+}

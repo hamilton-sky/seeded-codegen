@@ -1,0 +1,93 @@
+{
+  "cell": "seeded-opus-expenses",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "expenses",
+  "status": "cost_capped",
+  "reason": "the run's cost cap is $3: $2.5336 is spent and the next call may cost up to $1, so it was not made (RUN_CAP_USD)\nreview: the spec was revised after 2 warning(s)",
+  "infra": false,
+  "seconds": 201.4,
+  "judgeSeconds": 39,
+  "calls": 5,
+  "costUsd": 2.5336446,
+  "costEstimated": false,
+  "tokens": {
+    "input": 10,
+    "output": 17822,
+    "cacheRead": 137464,
+    "cacheCreation": 81999
+  },
+  "turns": 10,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T17:19:26.342Z",
+  "spec": "/home/claude/trial-p2/runs/run1/seeded/expenses/opus/spec.3.json",
+  "custom": [
+    {
+      "path": "src/server/cost-centre.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/expense.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/cost-centre.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/expense.custom.test.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 12,
+    "fail": 4,
+    "reason": "4 of 16 failed; first: an amount is more than zero, at most 5000, and in whole cents (12.345: {\"id\":\"a503adca-d627-4a5e-82df-743b30164cf9\",\"createdAt\":\"2026-12-04T17:24:08.264Z\",\"description\":\"Taxi 8\",\"category\":\"travel\",\"amount\":12.345,\"spentOn\":\"2026-11-03\",\"notes\":null,\"receipt\":null,\"costCentreId\":\"538c040e-3992-445b-a9b7-7a21bb2bdc48\",\"status\":\"draft\",\"claimantId\":\"ann\",\"approvedBy\":null})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "expenses_reimburse",
+        "passed": false,
+        "reason": "1 failed of 46 steps; first: step 6 of 46 \"UI: filing an expense with nobody signed in is refused\" expenses_create failed (expenses_create: set_value() did not put 'CC-104' into the Cost centre field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-expenses_reimburse.log"
+      }
+    ],
+    "reason": "expenses_reimburse: 1 failed of 46 steps; first: step 6 of 46 \"UI: filing an expense with nobody signed in is refused\" expenses_create failed (expenses_create: set_value() did not put 'CC-104' into the Cost centre field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-expenses_reimburse.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 197 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.360767\n  type: 'test'\n  ...\n1..197\n# tests 197\n# suites 0\n# pass 142\n# fail 3\n# cancelled 0\n# skipped 52\n# todo 0\n# duration_ms 9636.11803"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+  },
+  "outOfCoverage": null
+}

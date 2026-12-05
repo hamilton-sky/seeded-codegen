@@ -1,0 +1,76 @@
+{
+  "cell": "seeded-haiku-fleet",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "fleet",
+  "status": "gate_failed",
+  "reason": "the generator failed (exit 3):\n  --> server/routers/reading.py:91:21\n   |\n89 |                     values = body.model_dump(by_alias=True, exclude_unset=True)\n90 |                     check_refs(conn, values)\n91 |                     row = conn.execute(sa.insert(reading_table.readings).values(values).returning(*reading_table.readings.c)).one()\n   |                     ^^^\n92 |                 except Exception as e:\n93 |                     fault = at_line(item.line, e, client_error(e, metadata))\n   |\nhelp: Remove assignment to unused variable `row`\n   |\n90 |                     check_refs(conn, values)\n   -                     row = conn.execute(sa.insert(reading_table.readings).values(values).returning(*reading_table.readings.c)).one()\n91 +                     conn.execute(sa.insert(reading_table.readings).values(values).returning(*reading_table.readings.c)).one()\n92 |                 except Exception as e:\n   |\nnote: This is an unsafe fix and may change runtime behavior\n\nFound 1 error.\n1 unsafe fix available with `--fix --unsafe-fixes`.",
+  "infra": false,
+  "seconds": 54.3,
+  "judgeSeconds": 23,
+  "calls": 1,
+  "costUsd": 0.01093885,
+  "costEstimated": false,
+  "tokens": {
+    "input": 2,
+    "output": 9769,
+    "cacheRead": 11095,
+    "cacheCreation": 29716
+  },
+  "turns": 2,
+  "retries": 0,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T17:31:34.228Z",
+  "spec": "/home/claude/trial-p2/runs/run1/seeded/fleet/haiku/spec.0.json",
+  "custom": [],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 0,
+    "fail": 13,
+    "reason": "13 of 13 failed; first: a van has a plate like AB-123-CD that no other van has, a make, a fuel, and a tank unless it is electric (app exited early:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "fleet_log",
+        "passed": false,
+        "reason": "the app exited before answering; see /home/claude/wt/p2-bigtrial/out/stepper-run/01-fleet_log.app.log"
+      }
+    ],
+    "reason": "fleet_log: the app exited before answering; see /home/claude/wt/p2-bigtrial/out/stepper-run/01-fleet_log.app.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 1\nserver/routers/reading.py:12: error: Module \"server\" has no attribute \"rules\"  [attr-defined]\nFound 1 error in 1 file (checked 27 source files)"
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 2\nserver/routers/reading.py:12: in <module>\n    from server import reading_custom, rules\nE   ImportError: cannot import name 'rules' from 'server' (/home/claude/trial-p2/runs/run1/seeded/fleet/haiku/app/server/__init__.py)\n=============================== warnings summary ===============================\n.venv/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10\n  /home/claude/trial-p2/runs/run1/seeded/fleet/haiku/app/.venv/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.\n    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nERROR tests/test_app.py\nERROR tests/test_reading_custom.py\nERROR tests/test_van_custom.py\nERROR tests/test_web.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 4 errors during collection !!!!!!!!!!!!!!!!!!!!\n1 warning, 4 errors in 0.65s"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 26,
+    "files": [],
+    "reason": "the app exited before answering; see /home/claude/trial-p2/runs/run1/seeded/fleet/haiku/judge/logs/screenshots.app.log"
+  },
+  "outOfCoverage": null
+}

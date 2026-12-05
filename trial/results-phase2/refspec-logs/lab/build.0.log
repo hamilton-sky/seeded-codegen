@@ -1,0 +1,2 @@
+- Sample.search: notes must be a text field (not a number, a boolean or a date).
+- Handling.title: step must be a plain text field (not a number, a date or a field with values).

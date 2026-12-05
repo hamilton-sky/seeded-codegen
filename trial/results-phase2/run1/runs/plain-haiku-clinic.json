@@ -1,0 +1,109 @@
+{
+  "cell": "plain-haiku-clinic",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "clinic",
+  "status": "ok",
+  "reason": "2 of 20 failed; first: only the manager adds a practitioner, with a known specialty and a phone number ({\"fullName\":\"Dr Ana Sousa\",\"specialty\":\"dental\",\"phone\":\"call me\"})",
+  "infra": false,
+  "seconds": 459.9,
+  "judgeSeconds": 75,
+  "calls": 1,
+  "costUsd": 0.31269617,
+  "costEstimated": false,
+  "tokens": {
+    "input": 24,
+    "output": 119902,
+    "cacheRead": 1154277,
+    "cacheCreation": 135572
+  },
+  "turns": 42,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T15:32:41.534Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 18,
+    "fail": 2,
+    "reason": "2 of 20 failed; first: only the manager adds a practitioner, with a known specialty and a phone number ({\"fullName\":\"Dr Ana Sousa\",\"specialty\":\"dental\",\"phone\":\"call me\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "clinic_day",
+        "passed": false,
+        "reason": "1 failed of 41 steps; first: step 6 of 41 \"UI: a patient with a phone that is not a number is refused\" clinic_create failed (clinic_create: expected an error, but the patient was created); log out/stepper-run/01-clinic_day.log"
+      }
+    ],
+    "reason": "clinic_day: 1 failed of 41 steps; first: step 6 of 41 \"UI: a patient with a phone that is not a number is refused\" clinic_create failed (clinic_create: expected an error, but the patient was created); log out/stepper-run/01-clinic_day.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 2\n  Overload 2 of 2, '(props: DefaultComponentProps<StackTypeMap<{}, \"div\">>): Element | null', gave the following error.\n    Type '{ children: Element[]; direction: \"row\"; justifyContent: string; alignItems: string; flexWrap: string; gap: number; }' is not assignable to type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\n      Property 'justifyContent' does not exist on type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\nsrc/web/ResourceList.tsx(146,12): error TS2769: No overload matches this call.\n  Overload 1 of 2, '(props: { component: ElementType<any, keyof IntrinsicElements>; } & StackOwnProps & CommonProps & Omit<any, keyof CommonProps | keyof StackOwnProps>): Element | null', gave the following error.\n    Property 'component' is missing in type '{ children: (Element | Element[])[]; direction: { xs: \"column\"; md: \"row\"; }; spacing: number; alignItems: { md: string; }; flexWrap: string; }' but required in type '{ component: ElementType<any, keyof IntrinsicElements>; }'.\n  Overload 2 of 2, '(props: DefaultComponentProps<StackTypeMap<{}, \"div\">>): Element | null', gave the following error.\n    Type '{ children: (Element | Element[])[]; direction: { xs: \"column\"; md: \"row\"; }; spacing: number; alignItems: { md: string; }; flexWrap: string; }' is not assignable to type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\n      Property 'alignItems' does not exist on type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\nsrc/web/ResourceList.tsx(248,8): error TS2769: No overload matches this call.\n  Overload 1 of 2, '(props: { component: ElementType<any, keyof IntrinsicElements>; } & StackOwnProps & CommonProps & Omit<any, keyof CommonProps | keyof StackOwnProps>): Element | null', gave the following error.\n    Property 'component' is missing in type '{ children: Element[]; direction: \"row\"; justifyContent: string; alignItems: string; spacing: number; \"data-testid\": string; }' but required in type '{ component: ElementType<any, keyof IntrinsicElements>; }'.\n  Overload 2 of 2, '(props: DefaultComponentProps<StackTypeMap<{}, \"div\">>): Element | null', gave the following error.\n    Type '{ children: Element[]; direction: \"row\"; justifyContent: string; alignItems: string; spacing: number; \"data-testid\": string; }' is not assignable to type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\n      Property 'justifyContent' does not exist on type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'."
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 2"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 34,
+    "expected": 36,
+    "files": [
+      "screenshots/plain-haiku-clinic/practitioners-list-light.png",
+      "screenshots/plain-haiku-clinic/practitioners-list-dark.png",
+      "screenshots/plain-haiku-clinic/practitioners-new-light.png",
+      "screenshots/plain-haiku-clinic/practitioners-new-dark.png",
+      "screenshots/plain-haiku-clinic/practitioners-new-invalid-light.png",
+      "screenshots/plain-haiku-clinic/practitioners-new-invalid-dark.png",
+      "screenshots/plain-haiku-clinic/practitioners-detail-light.png",
+      "screenshots/plain-haiku-clinic/practitioners-detail-dark.png",
+      "screenshots/plain-haiku-clinic/practitioners-edit-light.png",
+      "screenshots/plain-haiku-clinic/practitioners-edit-dark.png",
+      "screenshots/plain-haiku-clinic/practitioners-delete-light.png",
+      "screenshots/plain-haiku-clinic/practitioners-delete-dark.png",
+      "screenshots/plain-haiku-clinic/patients-list-light.png",
+      "screenshots/plain-haiku-clinic/patients-list-dark.png",
+      "screenshots/plain-haiku-clinic/patients-new-light.png",
+      "screenshots/plain-haiku-clinic/patients-new-dark.png",
+      "screenshots/plain-haiku-clinic/patients-new-invalid-light.png",
+      "screenshots/plain-haiku-clinic/patients-new-invalid-dark.png",
+      "screenshots/plain-haiku-clinic/patients-detail-light.png",
+      "screenshots/plain-haiku-clinic/patients-detail-dark.png",
+      "screenshots/plain-haiku-clinic/patients-edit-light.png",
+      "screenshots/plain-haiku-clinic/patients-edit-dark.png",
+      "screenshots/plain-haiku-clinic/patients-delete-light.png",
+      "screenshots/plain-haiku-clinic/patients-delete-dark.png",
+      "screenshots/plain-haiku-clinic/appointments-list-light.png",
+      "screenshots/plain-haiku-clinic/appointments-list-dark.png",
+      "screenshots/plain-haiku-clinic/appointments-new-light.png",
+      "screenshots/plain-haiku-clinic/appointments-new-dark.png",
+      "screenshots/plain-haiku-clinic/appointments-new-invalid-light.png",
+      "screenshots/plain-haiku-clinic/appointments-new-invalid-dark.png",
+      "screenshots/plain-haiku-clinic/appointments-detail-light.png",
+      "screenshots/plain-haiku-clinic/appointments-detail-dark.png",
+      "screenshots/plain-haiku-clinic/appointments-edit-light.png",
+      "screenshots/plain-haiku-clinic/appointments-edit-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 34 screenshots"
+  },
+  "outOfCoverage": null
+}

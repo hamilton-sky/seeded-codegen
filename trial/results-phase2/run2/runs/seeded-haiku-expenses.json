@@ -1,0 +1,93 @@
+{
+  "cell": "seeded-haiku-expenses",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "expenses",
+  "status": "custom_failed",
+  "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\nok 190 - initialValues and formBody round-trip a row of the new kinds\n  ---\n  duration_ms: 0.512095\n  type: 'test'\n  ...\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 191 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.754804\n  type: 'test'\n  ...\n1..191\n# tests 191\n# suites 0\n# pass 140\n# fail 3\n# cancelled 0\n# skipped 48\n# todo 0\n# duration_ms 5734.841105\nreview: the revised spec was dropped (exit 2); the spec before it was generated again",
+  "infra": false,
+  "seconds": 244,
+  "judgeSeconds": 33,
+  "calls": 6,
+  "costUsd": 0.15893403,
+  "costEstimated": false,
+  "tokens": {
+    "input": 12,
+    "output": 41669,
+    "cacheRead": 220780,
+    "cacheCreation": 123615
+  },
+  "turns": 12,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T18:34:00.783Z",
+  "spec": "/home/claude/trial-p2/runs/run2/seeded/expenses/haiku/spec.1.json",
+  "custom": [
+    {
+      "path": "src/server/cost-centre.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/expense.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/cost-centre.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/expense.custom.test.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 13,
+    "fail": 3,
+    "reason": "3 of 16 failed; first: a manager approves, never their own expense, and the approval is remembered (Expected values to be strictly equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "expenses_reimburse",
+        "passed": false,
+        "reason": "1 failed of 46 steps; first: step 6 of 46 \"UI: filing an expense with nobody signed in is refused\" expenses_create failed (expenses_create: set_value() did not put 'CC-104' into the Cost centre field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-expenses_reimburse.log"
+      }
+    ],
+    "reason": "expenses_reimburse: 1 failed of 46 steps; first: step 6 of 46 \"UI: filing an expense with nobody signed in is refused\" expenses_create failed (expenses_create: set_value() did not put 'CC-104' into the Cost centre field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-expenses_reimburse.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 191 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.59744\n  type: 'test'\n  ...\n1..191\n# tests 191\n# suites 0\n# pass 140\n# fail 3\n# cancelled 0\n# skipped 48\n# todo 0\n# duration_ms 6284.544752"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+  },
+  "outOfCoverage": null
+}

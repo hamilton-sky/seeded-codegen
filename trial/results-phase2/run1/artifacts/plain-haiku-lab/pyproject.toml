@@ -1,0 +1,10 @@
+[tool.mypy]
+strict = true
+python_version = "3.13"
+files = ["server", "tests"]
+explicit_package_bases = true
+mypy_path = "."
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

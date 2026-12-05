@@ -1,0 +1,58 @@
+{
+  "cell": "seeded-opus-conference",
+  "automated": {
+    "score": 82,
+    "parts": {
+      "overflow": 30,
+      "axe": 80,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 14,
+      "axe": 4,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 1,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 1
+    },
+    "score": 57.1,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A is tidy and uses names well, with a clear delete confirmation; however, it shows the raw ID on the detail page, its table drops and squeezes columns with long text and on the phone, and it uses a custom green look with plain checkboxes instead of MUI's default theme."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A uses names for rows, headings and breadcrumbs, with clear titles and a confirmation dialog that names the speaker. Weaknesses: the detail page shows a raw UUID as its first field, long text wraps names and cuts off emails, the Sessions column drops out of view, and the phone table is clipped at the right edge. The look is a custom green palette with plain browser checkboxes, not MUI's default theme."
+    }
+  ],
+  "score": 67.1
+}

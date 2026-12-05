@@ -1,0 +1,25 @@
+import "panel-frame-ui/styles.css";
+import "./app.css";
+import "./theme-dark.css";
+
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ThemeProvider } from "panel-frame-ui";
+import { App } from "./App";
+
+// One QueryClient for the whole app: every read and change goes through it.
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+const root = document.getElementById("root");
+if (!root) throw new Error("missing #root");
+
+createRoot(root).render(
+  <StrictMode>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
+    </ThemeProvider>
+  </StrictMode>,
+);

@@ -1,0 +1,15 @@
+import path from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle, type PgliteDatabase } from "drizzle-orm/pglite";
+import { migrate } from "drizzle-orm/pglite/migrator";
+import * as schema from "./schema.ts";
+
+export type Db = PgliteDatabase<typeof schema>;
+
+export async function openDatabase(dataDir?: string): Promise<{ db: Db; client: PGlite }> {
+  const client = dataDir ? new PGlite(dataDir) : new PGlite();
+  await client.waitReady;
+  const db = drizzle({ client, schema });
+  await migrate(db, { migrationsFolder: path.resolve(import.meta.dirname, "../../drizzle") });
+  return { db, client };
+}

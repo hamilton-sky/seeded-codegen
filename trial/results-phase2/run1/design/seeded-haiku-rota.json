@@ -1,0 +1,55 @@
+{
+  "cell": "seeded-haiku-rota",
+  "automated": {
+    "score": 100,
+    "parts": {
+      "overflow": 100,
+      "axe": 100,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 0,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 2,
+      "copy": 3,
+      "destructive": 4,
+      "responsive": 2,
+      "theme": 4
+    },
+    "score": 75,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: The panel-frame look is consistent in light and dark, the form errors are written for people, and the delete dialog names the volunteer and says their sign-up goes too. But the detail page shows a raw UUID, long text and the phone view push the table past the screen edge, and the 'Shift count' heading wraps onto two lines. B: Pages fall back to an unstyled serif font with default blue links, form errors are raw validator text ('Too small: expected string to have >=2 characters'), the delete dialog doesn't name the volunteer, and on the phone the sign-in controls take up much of the screen and the phone numbers wrap onto three lines."
+    },
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "App A follows the panel kit closely in light and dark, with breadcrumbs, readable error messages and a delete dialog that names the volunteer and says one sign-up goes too; a UUID shows on the detail page and wide content runs off the right edge on desktop and phone. App B falls back to an unstyled serif font with default blue links, shows machine error text (\"Too small: expected string to have >=2 characters\"), has a generic delete dialog and no Cancel on the form, and on the phone its navigation sits inline (no menu) while phone numbers wrap onto three lines."
+    }
+  ],
+  "score": 85
+}

@@ -1,0 +1,1236 @@
+GATE FAILED (generated tests):
+TAP version 13
+# Subtest: GET / redirects to /ui/
+ok 1 - GET / redirects to /ui/
+  ---
+  duration_ms: 6911.083013
+  type: 'test'
+  ...
+# Subtest: an unknown path is 404 with a JSON error
+ok 2 - an unknown path is 404 with a JSON error
+  ---
+  duration_ms: 35.188666
+  type: 'test'
+  ...
+# Subtest: a body that is not JSON is 400 with a JSON error
+ok 3 - a body that is not JSON is 400 with a JSON error
+  ---
+  duration_ms: 25.194848
+  type: 'test'
+  ...
+# Subtest: a body that cannot be decompressed is 400 with a JSON error, not 500
+ok 4 - a body that cannot be decompressed is 400 with a JSON error, not 500
+  ---
+  duration_ms: 77.307732
+  type: 'test'
+  ...
+# Subtest: every table exists and starts empty
+ok 5 - every table exists and starts empty
+  ---
+  duration_ms: 13.185594
+  type: 'test'
+  ...
+# Subtest: CostCentre: create is 201 with a string id
+ok 6 - CostCentre: create is 201 with a string id # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 17.795976
+  type: 'test'
+  ...
+# Subtest: CostCentre: GET /:id returns the created row; an unknown id is 404
+ok 7 - CostCentre: GET /:id returns the created row; an unknown id is 404 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 17.122785
+  type: 'test'
+  ...
+# Subtest: CostCentre: the list contains the created row
+ok 8 - CostCentre: the list contains the created row # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 14.881627
+  type: 'test'
+  ...
+# Subtest: CostCentre: leaving out code is 400
+ok 9 - CostCentre: leaving out code is 400
+  ---
+  duration_ms: 32.94283
+  type: 'test'
+  ...
+# Subtest: CostCentre: leaving out name is 400
+ok 10 - CostCentre: leaving out name is 400
+  ---
+  duration_ms: 6.148984
+  type: 'test'
+  ...
+# Subtest: CostCentre: leaving out budget is 400
+ok 11 - CostCentre: leaving out budget is 400
+  ---
+  duration_ms: 4.854833
+  type: 'test'
+  ...
+# Subtest: CostCentre: a blank code is 400
+ok 12 - CostCentre: a blank code is 400
+  ---
+  duration_ms: 8.935958
+  type: 'test'
+  ...
+# Subtest: CostCentre: a blank name is 400
+ok 13 - CostCentre: a blank name is 400
+  ---
+  duration_ms: 8.660111
+  type: 'test'
+  ...
+# Subtest: CostCentre: code rejects 5 characters for minLength 6
+ok 14 - CostCentre: code rejects 5 characters for minLength 6
+  ---
+  duration_ms: 16.335443
+  type: 'test'
+  ...
+# Subtest: CostCentre: code rejects 7 characters for maxLength 6
+ok 15 - CostCentre: code rejects 7 characters for maxLength 6
+  ---
+  duration_ms: 18.135772
+  type: 'test'
+  ...
+# Subtest: CostCentre: name rejects 0 characters for minLength 1
+ok 16 - CostCentre: name rejects 0 characters for minLength 1
+  ---
+  duration_ms: 19.602886
+  type: 'test'
+  ...
+# Subtest: CostCentre: name rejects 121 characters for maxLength 120
+ok 17 - CostCentre: name rejects 121 characters for maxLength 120
+  ---
+  duration_ms: 12.745227
+  type: 'test'
+  ...
+# Subtest: CostCentre: budget rejects -1 for min 0
+ok 18 - CostCentre: budget rejects -1 for min 0
+  ---
+  duration_ms: 10.367055
+  type: 'test'
+  ...
+# Subtest: CostCentre: budget rejects 1000001 for max 1000000
+ok 19 - CostCentre: budget rejects 1000001 for max 1000000
+  ---
+  duration_ms: 10.337839
+  type: 'test'
+  ...
+# Subtest: CostCentre: a duplicate code is 409
+ok 20 - CostCentre: a duplicate code is 409 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 11.263863
+  type: 'test'
+  ...
+# Subtest: CostCentre: a duplicate code in PATCH is 409; a row may keep its own code
+ok 21 - CostCentre: a duplicate code in PATCH is 409; a row may keep its own code # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 6.81111
+  type: 'test'
+  ...
+# Subtest: CostCentre: delete is 204, then 404
+ok 22 - CostCentre: delete is 204, then 404 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 10.446598
+  type: 'test'
+  ...
+# Subtest: CostCentre: with no children, approvedTotal is empty
+ok 23 - CostCentre: with no children, approvedTotal is empty # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 3.651778
+  type: 'test'
+  ...
+# Subtest: CostCentre: create with no user is 401
+ok 24 - CostCentre: create with no user is 401
+  ---
+  duration_ms: 15.977434
+  type: 'test'
+  ...
+# Subtest: CostCentre: another user without a role cannot delete the row: 403
+ok 25 - CostCentre: another user without a role cannot delete the row: 403 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 14.128646
+  type: 'test'
+  ...
+# Subtest: CostCentre: ?q= finds a row by a word of a search field, ignoring case
+ok 26 - CostCentre: ?q= finds a row by a word of a search field, ignoring case # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 15.42427
+  type: 'test'
+  ...
+# Subtest: CostCentre: ?q= with several words needs every one of them
+ok 27 - CostCentre: ?q= with several words needs every one of them # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 17.785931
+  type: 'test'
+  ...
+# Subtest: CostCentre: ?q= takes %, _ and \\ as plain text
+ok 28 - CostCentre: ?q= takes %, _ and \\ as plain text # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 31.544596
+  type: 'test'
+  ...
+# Subtest: CostCentre: ?sort=code and ?sort=-code order the list
+ok 29 - CostCentre: ?sort=code and ?sort=-code order the list # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 17.778896
+  type: 'test'
+  ...
+# Subtest: CostCentre: ?sort=name and ?sort=-name order the list
+ok 30 - CostCentre: ?sort=name and ?sort=-name order the list # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 32.148804
+  type: 'test'
+  ...
+# Subtest: CostCentre: ?sort=budget and ?sort=-budget order the list
+ok 31 - CostCentre: ?sort=budget and ?sort=-budget order the list # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 43.264814
+  type: 'test'
+  ...
+# Subtest: CostCentre: ?sort= with a field that is not sortable is 400 naming sort
+ok 32 - CostCentre: ?sort= with a field that is not sortable is 400 naming sort
+  ---
+  duration_ms: 38.295409
+  type: 'test'
+  ...
+# Subtest: Expense: create is 201 with a string id
+ok 33 - Expense: create is 201 with a string id # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 24.603167
+  type: 'test'
+  ...
+# Subtest: Expense: GET /:id returns the created row; an unknown id is 404
+ok 34 - Expense: GET /:id returns the created row; an unknown id is 404 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 69.037663
+  type: 'test'
+  ...
+# Subtest: Expense: the list contains the created row
+ok 35 - Expense: the list contains the created row # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 43.454537
+  type: 'test'
+  ...
+# Subtest: Expense: leaving out description is 400
+ok 36 - Expense: leaving out description is 400 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 33.104604
+  type: 'test'
+  ...
+# Subtest: Expense: leaving out category is 400
+ok 37 - Expense: leaving out category is 400 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 25.438048
+  type: 'test'
+  ...
+# Subtest: Expense: leaving out amount is 400
+ok 38 - Expense: leaving out amount is 400 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 34.705946
+  type: 'test'
+  ...
+# Subtest: Expense: leaving out spentOn is 400
+ok 39 - Expense: leaving out spentOn is 400 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 23.293483
+  type: 'test'
+  ...
+# Subtest: Expense: leaving out costCentreId is 400
+ok 40 - Expense: leaving out costCentreId is 400 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 30.855358
+  type: 'test'
+  ...
+# Subtest: Expense: a blank description is 400
+ok 41 - Expense: a blank description is 400 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 58.56833
+  type: 'test'
+  ...
+# Subtest: Expense: a blank category is 400
+ok 42 - Expense: a blank category is 400 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 12.713091
+  type: 'test'
+  ...
+# Subtest: Expense: a blank spentOn is 400
+ok 43 - Expense: a blank spentOn is 400 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 22.68631
+  type: 'test'
+  ...
+# Subtest: Expense: a blank costCentreId is 400
+ok 44 - Expense: a blank costCentreId is 400 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 11.44127
+  type: 'test'
+  ...
+# Subtest: Expense: a spentOn that is not a date is 400
+ok 45 - Expense: a spentOn that is not a date is 400 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 15.346927
+  type: 'test'
+  ...
+# Subtest: Expense: a category outside its values is 400
+ok 46 - Expense: a category outside its values is 400 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 63.570028
+  type: 'test'
+  ...
+# Subtest: Expense: receipt naming a file nobody uploaded is 400
+ok 47 - Expense: receipt naming a file nobody uploaded is 400 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 42.496735
+  type: 'test'
+  ...
+# Subtest: Expense: description rejects 2 characters for minLength 3
+ok 48 - Expense: description rejects 2 characters for minLength 3 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 15.620441
+  type: 'test'
+  ...
+# Subtest: Expense: description rejects 121 characters for maxLength 120
+ok 49 - Expense: description rejects 121 characters for maxLength 120 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 21.621173
+  type: 'test'
+  ...
+# Subtest: Expense: amount rejects 0 for exclusiveMin 0
+ok 50 - Expense: amount rejects 0 for exclusiveMin 0 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 10.350158
+  type: 'test'
+  ...
+# Subtest: Expense: amount rejects 5001 for max 5000
+ok 51 - Expense: amount rejects 5001 for max 5000 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 39.807262
+  type: 'test'
+  ...
+# Subtest: Expense: notes rejects 2001 characters for maxLength 2000
+ok 52 - Expense: notes rejects 2001 characters for maxLength 2000 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 8.880455
+  type: 'test'
+  ...
+# Subtest: Expense: notes keeps its line breaks
+ok 53 - Expense: notes keeps its line breaks # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 9.19434
+  type: 'test'
+  ...
+# Subtest: Expense: delete is 204, then 404
+ok 54 - Expense: delete is 204, then 404 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 8.520504
+  type: 'test'
+  ...
+# Subtest: Expense: limit above 100 is 400
+ok 55 - Expense: limit above 100 is 400
+  ---
+  duration_ms: 5.047349
+  type: 'test'
+  ...
+# Subtest: Expense: a costCentreId naming a missing CostCentre is 400
+ok 56 - Expense: a costCentreId naming a missing CostCentre is 400 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 8.792194
+  type: 'test'
+  ...
+# Subtest: Expense: deleting a CostCentre that still has a Expense (restrict) is 409
+ok 57 - Expense: deleting a CostCentre that still has a Expense (restrict) is 409 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 5.542462
+  type: 'test'
+  ...
+# Subtest: Expense: GET /cost-centres/:id/expenses lists the CostCentre's expenses; an unknown CostCentre is 404
+ok 58 - Expense: GET /cost-centres/:id/expenses lists the CostCentre's expenses; an unknown CostCentre is 404 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 5.338643
+  type: 'test'
+  ...
+# Subtest: Expense: status is set by the server: a status sent on create is ignored
+ok 59 - Expense: status is set by the server: a status sent on create is ignored # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 16.451749
+  type: 'test'
+  ...
+# Subtest: Expense: claimantId is set by the server: a claimantId sent on create is ignored
+ok 60 - Expense: claimantId is set by the server: a claimantId sent on create is ignored # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 7.286332
+  type: 'test'
+  ...
+# Subtest: Expense: approvedBy is set by the server: an approvedBy sent on create is ignored
+ok 61 - Expense: approvedBy is set by the server: an approvedBy sent on create is ignored # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 7.990349
+  type: 'test'
+  ...
+# Subtest: Expense: submit on an unknown id is 404
+ok 62 - Expense: submit on an unknown id is 404
+  ---
+  duration_ms: 14.280913
+  type: 'test'
+  ...
+# Subtest: Expense: approve from draft is 409 and leaves the row as it was
+ok 63 - Expense: approve from draft is 409 and leaves the row as it was # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 9.238925
+  type: 'test'
+  ...
+# Subtest: Expense: approve on an unknown id is 404
+ok 64 - Expense: approve on an unknown id is 404
+  ---
+  duration_ms: 6.122431
+  type: 'test'
+  ...
+# Subtest: Expense: reject from draft is 409 and leaves the row as it was
+ok 65 - Expense: reject from draft is 409 and leaves the row as it was # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 12.826275
+  type: 'test'
+  ...
+# Subtest: Expense: reject on an unknown id is 404
+ok 66 - Expense: reject on an unknown id is 404
+  ---
+  duration_ms: 5.880749
+  type: 'test'
+  ...
+# Subtest: Expense: reopen from draft is 409 and leaves the row as it was
+ok 67 - Expense: reopen from draft is 409 and leaves the row as it was # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 7.92175
+  type: 'test'
+  ...
+# Subtest: Expense: reopen on an unknown id is 404
+ok 68 - Expense: reopen on an unknown id is 404
+  ---
+  duration_ms: 5.83256
+  type: 'test'
+  ...
+# Subtest: Expense: pay from draft is 409 and leaves the row as it was
+ok 69 - Expense: pay from draft is 409 and leaves the row as it was # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 10.27408
+  type: 'test'
+  ...
+# Subtest: Expense: pay on an unknown id is 404
+ok 70 - Expense: pay on an unknown id is 404
+  ---
+  duration_ms: 5.829879
+  type: 'test'
+  ...
+# Subtest: Expense: create with no user is 401
+ok 71 - Expense: create with no user is 401 # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 6.806438
+  type: 'test'
+  ...
+# Subtest: Expense: ?q= finds a row by a word of a search field, ignoring case
+ok 72 - Expense: ?q= finds a row by a word of a search field, ignoring case # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 16.856989
+  type: 'test'
+  ...
+# Subtest: Expense: ?q= with several words needs every one of them
+ok 73 - Expense: ?q= with several words needs every one of them # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 8.647726
+  type: 'test'
+  ...
+# Subtest: Expense: ?q= takes %, _ and \\ as plain text
+ok 74 - Expense: ?q= takes %, _ and \\ as plain text # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 8.301838
+  type: 'test'
+  ...
+# Subtest: Expense: amountMin and amountMax are inclusive, and either may be left out
+ok 75 - Expense: amountMin and amountMax are inclusive, and either may be left out # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 9.698286
+  type: 'test'
+  ...
+# Subtest: Expense: a amountMin or amountMax that is not a number is 400 naming it
+ok 76 - Expense: a amountMin or amountMax that is not a number is 400 naming it
+  ---
+  duration_ms: 21.438448
+  type: 'test'
+  ...
+# Subtest: Expense: spentOnMin and spentOnMax are inclusive, and either may be left out
+ok 77 - Expense: spentOnMin and spentOnMax are inclusive, and either may be left out # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 37.388563
+  type: 'test'
+  ...
+# Subtest: Expense: a spentOnMin or spentOnMax that is not a date is 400 naming it
+ok 78 - Expense: a spentOnMin or spentOnMax that is not a date is 400 naming it
+  ---
+  duration_ms: 20.079547
+  type: 'test'
+  ...
+# Subtest: Expense: ?sort=spentOn and ?sort=-spentOn order the list
+ok 79 - Expense: ?sort=spentOn and ?sort=-spentOn order the list # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 45.423133
+  type: 'test'
+  ...
+# Subtest: Expense: ?sort=amount and ?sort=-amount order the list
+ok 80 - Expense: ?sort=amount and ?sort=-amount order the list # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 26.89782
+  type: 'test'
+  ...
+# Subtest: Expense: ?sort=description and ?sort=-description order the list
+ok 81 - Expense: ?sort=description and ?sort=-description order the list # SKIP hook refused: Code must be two capital letters, a dash and three digits, like CC-104
+  ---
+  duration_ms: 33.121357
+  type: 'test'
+  ...
+# Subtest: Expense: ?sort= with a field that is not sortable is 400 naming sort
+ok 82 - Expense: ?sort= with a field that is not sortable is 400 naming sort
+  ---
+  duration_ms: 27.330924
+  type: 'test'
+  ...
+# Subtest: files: POST /files answers 201 with the id, name, size and type, and GET /files/:id gives the bytes back
+ok 83 - files: POST /files answers 201 with the id, name, size and type, and GET /files/:id gives the bytes back
+  ---
+  duration_ms: 34.186786
+  type: 'test'
+  ...
+# Subtest: files: GET /files/:id names the file in Content-Disposition and is not sniffed
+ok 84 - files: GET /files/:id names the file in Content-Disposition and is not sniffed
+  ---
+  duration_ms: 37.379438
+  type: 'test'
+  ...
+# Subtest: files: an unknown file id is 404
+ok 85 - files: an unknown file id is 404
+  ---
+  duration_ms: 47.487126
+  type: 'test'
+  ...
+# Subtest: files: an upload with no file part is 400
+ok 86 - files: an upload with no file part is 400
+  ---
+  duration_ms: 35.181597
+  type: 'test'
+  ...
+# Subtest: files: a file whose bytes are not what its type says is 400
+ok 87 - files: a file whose bytes are not what its type says is 400
+  ---
+  duration_ms: 6.602072
+  type: 'test'
+  ...
+# Subtest: files: a file over the largest limit (10485760 bytes) is 413
+ok 88 - files: a file over the largest limit (10485760 bytes) is 413
+  ---
+  duration_ms: 139.054412
+  type: 'test'
+  ...
+# Subtest: files: a file of a type no field takes is 400
+ok 89 - files: a file of a type no field takes is 400
+  ---
+  duration_ms: 7.0598
+  type: 'test'
+  ...
+# Subtest: files: uploading needs a user
+ok 90 - files: uploading needs a user
+  ---
+  duration_ms: 5.288191
+  type: 'test'
+  ...
+# Subtest: Expense: receipt keeps the id of its upload, and the file downloads
+not ok 91 - Expense: receipt keeps the id of its upload, and the file downloads
+  ---
+  duration_ms: 9.413149
+  type: 'test'
+  location: '/home/claude/refspec/seeded/expenses/opus/app/test/app.test.ts:967:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"error":"Code must be two capital letters, a dash and three digits, like CC-104"}
+    
+    400 !== 201
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 201
+  actual: 400
+  operator: 'strictEqual'
+  stack: |-
+    accepted (file:///home/claude/refspec/seeded/expenses/opus/app/test/app.test.ts:168:10)
+    post (file:///home/claude/refspec/seeded/expenses/opus/app/test/app.test.ts:69:3)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async inputExpense (file:///home/claude/refspec/seeded/expenses/opus/app/test/app.test.ts:194:260)
+    async TestContext.<anonymous> (file:///home/claude/refspec/seeded/expenses/opus/app/test/app.test.ts:968:13)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: Expense: GET /expenses.csv is a CSV with a header line and a line per row
+not ok 92 - Expense: GET /expenses.csv is a CSV with a header line and a line per row
+  ---
+  duration_ms: 24.922364
+  type: 'test'
+  location: '/home/claude/refspec/seeded/expenses/opus/app/test/app.test.ts:975:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"error":"Code must be two capital letters, a dash and three digits, like CC-104"}
+    
+    400 !== 201
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 201
+  actual: 400
+  operator: 'strictEqual'
+  stack: |-
+    accepted (file:///home/claude/refspec/seeded/expenses/opus/app/test/app.test.ts:168:10)
+    post (file:///home/claude/refspec/seeded/expenses/opus/app/test/app.test.ts:69:3)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async inputExpense (file:///home/claude/refspec/seeded/expenses/opus/app/test/app.test.ts:194:260)
+    async makeExpense (file:///home/claude/refspec/seeded/expenses/opus/app/test/app.test.ts:198:28)
+    async TestContext.<anonymous> (file:///home/claude/refspec/seeded/expenses/opus/app/test/app.test.ts:977:15)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: Expense: the CSV takes the list's filters
+not ok 93 - Expense: the CSV takes the list's filters
+  ---
+  duration_ms: 9.553341
+  type: 'test'
+  location: '/home/claude/refspec/seeded/expenses/opus/app/test/app.test.ts:987:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"error":"Code must be two capital letters, a dash and three digits, like CC-104"}
+    
+    400 !== 201
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 201
+  actual: 400
+  operator: 'strictEqual'
+  stack: |-
+    accepted (file:///home/claude/refspec/seeded/expenses/opus/app/test/app.test.ts:168:10)
+    post (file:///home/claude/refspec/seeded/expenses/opus/app/test/app.test.ts:69:3)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async inputExpense (file:///home/claude/refspec/seeded/expenses/opus/app/test/app.test.ts:194:260)
+    async makeExpense (file:///home/claude/refspec/seeded/expenses/opus/app/test/app.test.ts:198:28)
+    async TestContext.<anonymous> (file:///home/claude/refspec/seeded/expenses/opus/app/test/app.test.ts:989:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: Expense: GET /expenses.csv needs a user the app lets read
+ok 94 - Expense: GET /expenses.csv needs a user the app lets read
+  ---
+  duration_ms: 8.928041
+  type: 'test'
+  ...
+# Subtest: CostCentre: the app starts with its hooks loaded
+ok 95 - CostCentre: the app starts with its hooks loaded
+  ---
+  duration_ms: 6605.635349
+  type: 'test'
+  ...
+# Subtest: CostCentre: a code like CC-104 is taken, others are refused
+ok 96 - CostCentre: a code like CC-104 is taken, others are refused
+  ---
+  duration_ms: 54.616608
+  type: 'test'
+  ...
+# Subtest: Expense: the app starts with its hooks loaded
+ok 97 - Expense: the app starts with its hooks loaded
+  ---
+  duration_ms: 6434.501613
+  type: 'test'
+  ...
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <div>. It was passed a child from ForwardRef(motion.div). See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <div>. It was passed a child from ForwardRef(motion.div). See https://react.dev/link/warning-keys for more information.
+# Subtest: shadcn: UiProvider + Shell + ModeControl + PageTransition renders the contract's labels, ids and data-testid values
+ok 98 - shadcn: UiProvider + Shell + ModeControl + PageTransition renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 32.127742
+  type: 'test'
+  ...
+# Subtest: shadcn: PageHeader renders the contract's labels, ids and data-testid values
+ok 99 - shadcn: PageHeader renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 7.103197
+  type: 'test'
+  ...
+# Subtest: shadcn: Button renders the contract's labels, ids and data-testid values
+ok 100 - shadcn: Button renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.724115
+  type: 'test'
+  ...
+# Subtest: shadcn: Table renders the contract's labels, ids and data-testid values
+ok 101 - shadcn: Table renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 8.462028
+  type: 'test'
+  ...
+# Subtest: shadcn: Badge renders the contract's labels, ids and data-testid values
+ok 102 - shadcn: Badge renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 1.019601
+  type: 'test'
+  ...
+# Subtest: shadcn: Skeleton renders the contract's labels, ids and data-testid values
+ok 103 - shadcn: Skeleton renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.549749
+  type: 'test'
+  ...
+# Subtest: shadcn: EmptyState renders the contract's labels, ids and data-testid values
+ok 104 - shadcn: EmptyState renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.694047
+  type: 'test'
+  ...
+# Subtest: shadcn: Alert renders the contract's labels, ids and data-testid values
+ok 105 - shadcn: Alert renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.546167
+  type: 'test'
+  ...
+# Subtest: shadcn: FilterBar renders the contract's labels, ids and data-testid values
+ok 106 - shadcn: FilterBar renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 3.056888
+  type: 'test'
+  ...
+# Subtest: shadcn: Pagination renders the contract's labels, ids and data-testid values
+ok 107 - shadcn: Pagination renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 1.317957
+  type: 'test'
+  ...
+# Subtest: shadcn: Form renders the contract's labels, ids and data-testid values
+ok 108 - shadcn: Form renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 1.141461
+  type: 'test'
+  ...
+# Subtest: shadcn: InlineForm renders the contract's labels, ids and data-testid values
+ok 109 - shadcn: InlineForm renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 1.174689
+  type: 'test'
+  ...
+# Subtest: shadcn: TextField renders the contract's labels, ids and data-testid values
+ok 110 - shadcn: TextField renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.676894
+  type: 'test'
+  ...
+# Subtest: shadcn: TextArea renders the contract's labels, ids and data-testid values
+ok 111 - shadcn: TextArea renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.717236
+  type: 'test'
+  ...
+# Subtest: shadcn: Checkbox renders the contract's labels, ids and data-testid values
+ok 112 - shadcn: Checkbox renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.822465
+  type: 'test'
+  ...
+# Subtest: shadcn: SelectField renders the contract's labels, ids and data-testid values
+ok 113 - shadcn: SelectField renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.714326
+  type: 'test'
+  ...
+# Subtest: shadcn: MultiSelect renders the contract's labels, ids and data-testid values
+ok 114 - shadcn: MultiSelect renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.875424
+  type: 'test'
+  ...
+# Subtest: shadcn: FilterBar with a search box renders the contract's labels, ids and data-testid values
+ok 115 - shadcn: FilterBar with a search box renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.761064
+  type: 'test'
+  ...
+# Subtest: shadcn: DescriptionList renders the contract's labels, ids and data-testid values
+ok 116 - shadcn: DescriptionList renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.587327
+  type: 'test'
+  ...
+# Subtest: shadcn: ConfirmDialog renders the contract's labels, ids and data-testid values
+ok 117 - shadcn: ConfirmDialog renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 5.417308
+  type: 'test'
+  ...
+# Subtest: shadcn: Breadcrumbs renders the contract's labels, ids and data-testid values
+ok 118 - shadcn: Breadcrumbs renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.775693
+  type: 'test'
+  ...
+# Subtest: shadcn: Sheet renders the contract's labels, ids and data-testid values
+ok 119 - shadcn: Sheet renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 1.062081
+  type: 'test'
+  ...
+# Subtest: shadcn: Tabs renders the contract's labels, ids and data-testid values
+ok 120 - shadcn: Tabs renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 1.142376
+  type: 'test'
+  ...
+# Subtest: shadcn: Board + BoardCard renders the contract's labels, ids and data-testid values
+ok 121 - shadcn: Board + BoardCard renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 1.15627
+  type: 'test'
+  ...
+# Subtest: shadcn: StatGrid + StatCard renders the contract's labels, ids and data-testid values
+ok 122 - shadcn: StatGrid + StatCard renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.967459
+  type: 'test'
+  ...
+# Subtest: shadcn: Toaster renders the contract's labels, ids and data-testid values
+ok 123 - shadcn: Toaster renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.720332
+  type: 'test'
+  ...
+# Subtest: shadcn: the kit is "shadcn" and exports every contract component
+ok 124 - shadcn: the kit is "shadcn" and exports every contract component
+  ---
+  duration_ms: 0.272764
+  type: 'test'
+  ...
+# Subtest: shadcn: the Shell has exactly one Main landmark, links that keep their names, and the phone drawer's menu button
+ok 125 - shadcn: the Shell has exactly one Main landmark, links that keep their names, and the phone drawer's menu button
+  ---
+  duration_ms: 1.344269
+  type: 'test'
+  ...
+# Subtest: shadcn: the top bar layout has one Main landmark across the top, no collapse toggle, and the same menu button and links
+ok 126 - shadcn: the top bar layout has one Main landmark across the top, no collapse toggle, and the same menu button and links
+  ---
+  duration_ms: 1.014378
+  type: 'test'
+  ...
+# Subtest: the built index.html applies the stored light/dark choice inline, before paint
+ok 127 - the built index.html applies the stored light/dark choice inline, before paint
+  ---
+  duration_ms: 3.272125
+  type: 'test'
+  ...
+# Subtest: request: sends JSON and parses the answer
+ok 128 - request: sends JSON and parses the answer
+  ---
+  duration_ms: 81.050325
+  type: 'test'
+  ...
+# Subtest: request: a 204 with no body is undefined
+ok 129 - request: a 204 with no body is undefined
+  ---
+  duration_ms: 0.32787
+  type: 'test'
+  ...
+# Subtest: request: a 4xx is an ApiError carrying the status and the server's message
+ok 130 - request: a 4xx is an ApiError carrying the status and the server's message
+  ---
+  duration_ms: 1.041429
+  type: 'test'
+  ...
+# Subtest: request: an error answer without a JSON message still names the status
+ok 131 - request: an error answer without a JSON message still names the status
+  ---
+  duration_ms: 0.512319
+  type: 'test'
+  ...
+# Subtest: request: a network failure is an ApiError with status 0
+ok 132 - request: a network failure is an ApiError with status 0
+  ---
+  duration_ms: 0.602908
+  type: 'test'
+  ...
+# Subtest: resourceApi: list sends the filters that have a value; get, create, edit, remove, children, counter
+ok 133 - resourceApi: list sends the filters that have a value; get, create, edit, remove, children, counter
+  ---
+  duration_ms: 2.422058
+  type: 'test'
+  ...
+# Subtest: resourceApi: edit sends PUT when the resource replaces
+ok 134 - resourceApi: edit sends PUT when the resource replaces
+  ---
+  duration_ms: 0.562096
+  type: 'test'
+  ...
+# Subtest: resourceApi: a paginated list asks for one page of defaultLimit rows and returns its items
+ok 135 - resourceApi: a paginated list asks for one page of defaultLimit rows and returns its items
+  ---
+  duration_ms: 5.387128
+  type: 'test'
+  ...
+# Subtest: resourceApi: listAll reads a paginated list page by page with maxLimit rows each
+ok 136 - resourceApi: listAll reads a paginated list page by page with maxLimit rows each
+  ---
+  duration_ms: 6.758379
+  type: 'test'
+  ...
+# Subtest: resourceApi: listAll of an unpaginated list is one request
+ok 137 - resourceApi: listAll of an unpaginated list is one request
+  ---
+  duration_ms: 2.05761
+  type: 'test'
+  ...
+# Subtest: request: a refusal that names a field carries it on the ApiError, and one that does not has none
+ok 138 - request: a refusal that names a field carries it on the ApiError, and one that does not has none
+  ---
+  duration_ms: 0.856126
+  type: 'test'
+  ...
+# Subtest: keys: every key starts with the resource's path; holds() also finds the nested lists showing its rows
+ok 139 - keys: every key starts with the resource's path; holds() also finds the nested lists showing its rows
+  ---
+  duration_ms: 1.20476
+  type: 'test'
+  ...
+# Subtest: a refused request is not retried
+ok 140 - a refused request is not retried
+  ---
+  duration_ms: 0.342755
+  type: 'test'
+  ...
+# Subtest: optimisticEdit shows the edit in the row and every list holding it; rollback puts it back
+ok 141 - optimisticEdit shows the edit in the row and every list holding it; rollback puts it back
+  ---
+  duration_ms: 9.935533
+  type: 'test'
+  ...
+# Subtest: optimisticRemove takes rows out of every list; rollback brings them back
+ok 142 - optimisticRemove takes rows out of every list; rollback brings them back
+  ---
+  duration_ms: 0.695987
+  type: 'test'
+  ...
+# Subtest: afterChange drops what no page shows, keeps the answered row, and leaves other resources alone
+ok 143 - afterChange drops what no page shows, keeps the answered row, and leaves other resources alone
+  ---
+  duration_ms: 0.649593
+  type: 'test'
+  ...
+# Subtest: afterChange refetches a list a page is showing, and never a deleted row a page still shows
+ok 144 - afterChange refetches a list a page is showing, and never a deleted row a page still shows
+  ---
+  duration_ms: 1.96193
+  type: 'test'
+  ...
+# Subtest: a cascade child is named with its count, and the title names the record
+ok 145 - a cascade child is named with its count, and the title names the record
+  ---
+  duration_ms: 0.914419
+  type: 'test'
+  ...
+# Subtest: one child is singular, none is left out, an unknown count still names the child
+ok 146 - one child is singular, none is left out, an unknown count still names the child
+  ---
+  duration_ms: 0.12618
+  type: 'test'
+  ...
+# Subtest: a restrict child that has rows is named in the dialog as what stops the delete
+ok 147 - a restrict child that has rows is named in the dialog as what stops the delete
+  ---
+  duration_ms: 0.079965
+  type: 'test'
+  ...
+# Subtest: a restrict child whose count is unknown is named in the dialog
+ok 148 - a restrict child whose count is unknown is named in the dialog
+  ---
+  duration_ms: 0.170806
+  type: 'test'
+  ...
+# Subtest: a resource nothing refers to says only that it cannot be undone
+ok 149 - a resource nothing refers to says only that it cannot be undone
+  ---
+  duration_ms: 0.078174
+  type: 'test'
+  ...
+# Subtest: deleting several lists up to three titles, then how many more
+ok 150 - deleting several lists up to three titles, then how many more
+  ---
+  duration_ms: 0.589919
+  type: 'test'
+  ...
+# Subtest: coerce: numbers from text, never NaN; an empty number is left out
+ok 151 - coerce: numbers from text, never NaN; an empty number is left out
+  ---
+  duration_ms: 0.775776
+  type: 'test'
+  ...
+# Subtest: initialValues: defaults on create, the row's values on edit
+ok 152 - initialValues: defaults on create, the row's values on edit
+  ---
+  duration_ms: 0.517934
+  type: 'test'
+  ...
+# Subtest: formBody: create sends every field with a value; an empty optional field is left out, an empty required one is sent blank
+ok 153 - formBody: create sends every field with a value; an empty optional field is left out, an empty required one is sent blank
+  ---
+  duration_ms: 0.177314
+  type: 'test'
+  ...
+# Subtest: formBody: edit never sends an immutable field
+ok 154 - formBody: edit never sends an immutable field
+  ---
+  duration_ms: 0.154613
+  type: 'test'
+  ...
+# Subtest: readOnlyText: an immutable field on edit shows its value as text; a ref by its parent's display value
+ok 155 - readOnlyText: an immutable field on edit shows its value as text; a ref by its parent's display value
+  ---
+  duration_ms: 0.130987
+  type: 'test'
+  ...
+# Subtest: fieldErrors: the first message per field, none for a valid body
+ok 156 - fieldErrors: the first message per field, none for a valid body
+  ---
+  duration_ms: 1.905679
+  type: 'test'
+  ...
+# Subtest: displayOf: the title fields joined, else the resource and the start of the id, never the whole id
+ok 157 - displayOf: the title fields joined, else the resource and the start of the id, never the whole id
+  ---
+  duration_ms: 0.151771
+  type: 'test'
+  ...
+# Subtest: homeUrl: the list when there is one, else the new page
+ok 158 - homeUrl: the list when there is one, else the new page
+  ---
+  duration_ms: 0.093904
+  type: 'test'
+  ...
+# Subtest: openParam, tabParam, viewParam and modeParam read the query and ignore what they do not know
+ok 159 - openParam, tabParam, viewParam and modeParam read the query and ignore what they do not know
+  ---
+  duration_ms: 1.277084
+  type: 'test'
+  ...
+# Subtest: withParams sets and removes keys and keeps the others
+ok 160 - withParams sets and removes keys and keeps the others
+  ---
+  duration_ms: 0.503298
+  type: 'test'
+  ...
+# Subtest: boardable: a state machine with 3 to 7 states, or whenever the spec asks for a board
+ok 161 - boardable: a state machine with 3 to 7 states, or whenever the spec asks for a board
+  ---
+  duration_ms: 0.47584
+  type: 'test'
+  ...
+# Subtest: movesFrom: the transitions that leave a state, and nothing for an action that is not a move
+ok 162 - movesFrom: the transitions that leave a state, and nothing for an action that is not a move
+  ---
+  duration_ms: 0.902195
+  type: 'test'
+  ...
+# Subtest: the overview's numbers: totals by operation, and a count per state in the machine's order
+ok 163 - the overview's numbers: totals by operation, and a count per state in the machine's order
+  ---
+  duration_ms: 2.393853
+  type: 'test'
+  ...
+# Subtest: toasts: newest last, at most three, dismissed by id
+ok 164 - toasts: newest last, at most three, dismissed by id
+  ---
+  duration_ms: 0.58472
+  type: 'test'
+  ...
+# Subtest: toast copy names the thing and cuts a long title
+ok 165 - toast copy names the thing and cuts a long title
+  ---
+  duration_ms: 0.325365
+  type: 'test'
+  ...
+# Subtest: the base is /ui
+ok 166 - the base is /ui
+  ---
+  duration_ms: 0.908226
+  type: 'test'
+  ...
+# Subtest: matchRoute: home, list, new, detail and edit
+ok 167 - matchRoute: home, list, new, detail and edit
+  ---
+  duration_ms: 1.475586
+  type: 'test'
+  ...
+# Subtest: matchRoute: anything else is no route
+ok 168 - matchRoute: anything else is no route
+  ---
+  duration_ms: 0.337568
+  type: 'test'
+  ...
+# Subtest: routeUrl builds what matchRoute reads, with the id encoded
+ok 169 - routeUrl builds what matchRoute reads, with the id encoded
+  ---
+  duration_ms: 0.349879
+  type: 'test'
+  ...
+# Subtest: routeUrl puts the list page in ?page=<n>; page 1 is the bare URL
+ok 170 - routeUrl puts the list page in ?page=<n>; page 1 is the bare URL
+  ---
+  duration_ms: 0.138219
+  type: 'test'
+  ...
+# Subtest: pageParam: a whole number from 1, else page 1
+ok 171 - pageParam: a whole number from 1, else page 1
+  ---
+  duration_ms: 0.498484
+  type: 'test'
+  ...
+# Subtest: GET / redirects to /ui/
+ok 172 - GET / redirects to /ui/
+  ---
+  duration_ms: 2733.127552
+  type: 'test'
+  ...
+# Subtest: GET /ui/ is the built index.html
+ok 173 - GET /ui/ is the built index.html
+  ---
+  duration_ms: 3.96642
+  type: 'test'
+  ...
+# Subtest: a client route answers the same index.html
+ok 174 - a client route answers the same index.html
+  ---
+  duration_ms: 6.548001
+  type: 'test'
+  ...
+# Subtest: a built asset is served as is
+ok 175 - a built asset is served as is
+  ---
+  duration_ms: 5.426788
+  type: 'test'
+  ...
+# Subtest: a missing asset is the JSON 404
+ok 176 - a missing asset is the JSON 404
+  ---
+  duration_ms: 2.394208
+  type: 'test'
+  ...
+# Subtest: a path that tries to leave dist/web never returns a file outside it
+ok 177 - a path that tries to leave dist/web never returns a file outside it
+  ---
+  duration_ms: 3.91241
+  type: 'test'
+  ...
+# Subtest: a POST under /ui/ is not answered with the page
+ok 178 - a POST under /ui/ is not answered with the page
+  ---
+  duration_ms: 1.246732
+  type: 'test'
+  ...
+# Subtest: an API route still answers JSON beside the UI
+ok 179 - an API route still answers JSON beside the UI
+  ---
+  duration_ms: 1.058319
+  type: 'test'
+  ...
+# Subtest: a new store has no filters, nothing ticked and no draft
+ok 180 - a new store has no filters, nothing ticked and no draft
+  ---
+  duration_ms: 1.105587
+  type: 'test'
+  ...
+# Subtest: the filter draft is shown only on apply, and applying clears the selection
+ok 181 - the filter draft is shown only on apply, and applying clears the selection
+  ---
+  duration_ms: 0.250523
+  type: 'test'
+  ...
+# Subtest: ticking toggles a row, setSelected replaces the selection without repeats
+ok 182 - ticking toggles a row, setSelected replaces the selection without repeats
+  ---
+  duration_ms: 0.173495
+  type: 'test'
+  ...
+# Subtest: the new-row draft is kept as a copy and cleared on demand
+ok 183 - the new-row draft is kept as a copy and cleared on demand
+  ---
+  duration_ms: 0.218859
+  type: 'test'
+  ...
+# Subtest: two stores do not share state
+ok 184 - two stores do not share state
+  ---
+  duration_ms: 0.102094
+  type: 'test'
+  ...
+# Subtest: selectedAmong: only ticked rows still shown, in the order shown
+ok 185 - selectedAmong: only ticked rows still shown, in the order shown
+  ---
+  duration_ms: 0.100803
+  type: 'test'
+  ...
+# Subtest: a date and time typed in the person's zone goes to the server as the same UTC instant, and comes back as it was typed
+ok 186 - a date and time typed in the person's zone goes to the server as the same UTC instant, and comes back as it was typed
+  ---
+  duration_ms: 1.651938
+  type: 'test'
+  ...
+# Subtest: text that is not a local date and time stays text, so the form's check names it
+ok 187 - text that is not a local date and time stays text, so the form's check names it
+  ---
+  duration_ms: 0.269606
+  type: 'test'
+  ...
+# Subtest: a moment is shown with its zone named
+ok 188 - a moment is shown with its zone named
+  ---
+  duration_ms: 38.002072
+  type: 'test'
+  ...
+# Subtest: money is shown in its currency at the currency's decimals
+ok 189 - money is shown in its currency at the currency's decimals
+  ---
+  duration_ms: 9.383012
+  type: 'test'
+  ...
+# Subtest: tags are typed as a comma list and sent as a list
+ok 190 - tags are typed as a comma list and sent as a list
+  ---
+  duration_ms: 5.46322
+  type: 'test'
+  ...
+# Subtest: coerce: a datetime goes as UTC, money stays the typed text, a percent is a number
+ok 191 - coerce: a datetime goes as UTC, money stays the typed text, a percent is a number
+  ---
+  duration_ms: 0.469637
+  type: 'test'
+  ...
+# Subtest: initialValues and formBody round-trip a row of the new kinds
+ok 192 - initialValues and formBody round-trip a row of the new kinds
+  ---
+  duration_ms: 0.522975
+  type: 'test'
+  ...
+# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency
+ok 193 - a field that cannot be changed shows the instant with its zone and the amount in its currency
+  ---
+  duration_ms: 0.845785
+  type: 'test'
+  ...
+1..193
+# tests 193
+# suites 0
+# pass 135
+# fail 3
+# cancelled 0
+# skipped 55
+# todo 0
+# duration_ms 12166.891781
+

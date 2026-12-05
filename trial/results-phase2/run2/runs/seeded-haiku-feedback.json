@@ -1,0 +1,76 @@
+{
+  "cell": "seeded-haiku-feedback",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "feedback",
+  "status": "gate_failed",
+  "reason": "the generator failed (exit 3):\nwrote stub: server/feedback_custom.py\nwrote stub: server/topic_custom.py\nwrote stub: tests/test_feedback_custom.py\nwrote stub: tests/test_topic_custom.py\nGATE FAILED (mypy):\nserver/routers/feedback.py:12: error: Module \"server\" has no attribute \"rules\"  [attr-defined]\nFound 1 error in 1 file (checked 27 source files)",
+  "infra": false,
+  "seconds": 107.5,
+  "judgeSeconds": 16,
+  "calls": 3,
+  "costUsd": 0.05250376,
+  "costEstimated": false,
+  "tokens": {
+    "input": 6,
+    "output": 20071,
+    "cacheRead": 105212,
+    "cacheCreation": 46975
+  },
+  "turns": 6,
+  "retries": 2,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T18:40:02.256Z",
+  "spec": "/home/claude/trial-p2/runs/run2/seeded/feedback/haiku/spec.2.json",
+  "custom": [],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 0,
+    "fail": 12,
+    "reason": "12 of 12 failed; first: a topic name is 2 to 40 characters, kept in lower case, and taken once whatever its case (app exited early:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "feedback_triage",
+        "passed": false,
+        "reason": "the app exited before answering; see /home/claude/wt/p2-bigtrial/out/stepper-run/01-feedback_triage.app.log"
+      }
+    ],
+    "reason": "feedback_triage: the app exited before answering; see /home/claude/wt/p2-bigtrial/out/stepper-run/01-feedback_triage.app.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 1\nserver/routers/feedback.py:12: error: Module \"server\" has no attribute \"rules\"  [attr-defined]\nFound 1 error in 1 file (checked 27 source files)"
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 2\nserver/routers/feedback.py:12: in <module>\n    from server import feedback_custom, rules\nE   ImportError: cannot import name 'rules' from 'server' (/home/claude/trial-p2/runs/run2/seeded/feedback/haiku/app/server/__init__.py)\n=============================== warnings summary ===============================\n.venv/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10\n  /home/claude/trial-p2/runs/run2/seeded/feedback/haiku/app/.venv/lib/python3.13/site-packages/fastapi/telemetry/_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.\n    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nERROR tests/test_app.py\nERROR tests/test_feedback_custom.py\nERROR tests/test_topic_custom.py\nERROR tests/test_web.py\n!!!!!!!!!!!!!!!!!!! Interrupted: 4 errors during collection !!!!!!!!!!!!!!!!!!!!\n1 warning, 4 errors in 0.58s"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "the app exited before answering; see /home/claude/trial-p2/runs/run2/seeded/feedback/haiku/judge/logs/screenshots.app.log"
+  },
+  "outOfCoverage": null
+}

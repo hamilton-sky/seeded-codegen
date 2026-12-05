@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: #f6f7f9;
+  --foreground: #0f1419;
+  --card: #ffffff;
+  --muted: #eef0f3;
+  --muted-foreground: #5b6472;
+  --border: #dde1e7;
+  --input: #cfd5dd;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --destructive: #dc2626;
+  --destructive-surface: #fdecec;
+  --success: #15803d;
+  --success-surface: #e8f6ee;
+  --warning: #b45309;
+  --warning-surface: #fdf3e2;
+  --ring: #3b82f6;
+
+  --pf-background: var(--background);
+  --pf-surface: var(--card);
+  --pf-surface-raised: #ffffff;
+  --pf-text: var(--foreground);
+  --pf-muted: var(--muted-foreground);
+  --pf-border: var(--border);
+  --pf-accent: var(--primary);
+  --pf-accent-contrast: var(--primary-foreground);
+  --pf-danger: var(--destructive);
+  --pf-danger-surface: var(--destructive-surface);
+  --pf-success: var(--success);
+  --pf-success-surface: var(--success-surface);
+  --pf-warning: var(--warning);
+  --pf-warning-surface: var(--warning-surface);
+  --pf-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0b0e13;
+  --foreground: #e4e8ee;
+  --card: #12161d;
+  --muted: #1a2029;
+  --muted-foreground: #8b95a5;
+  --border: #232a35;
+  --input: #2c3441;
+  --primary: #4f8cff;
+  --primary-foreground: #0b0e13;
+  --destructive: #f87171;
+  --destructive-surface: #2a1215;
+  --success: #4ade80;
+  --success-surface: #0f2418;
+  --warning: #fbbf24;
+  --warning-surface: #2a2010;
+  --ring: #4f8cff;
+
+  --pf-background: var(--background);
+  --pf-surface: var(--card);
+  --pf-surface-raised: #181d26;
+  --pf-text: var(--foreground);
+  --pf-muted: var(--muted-foreground);
+  --pf-border: var(--border);
+  --pf-accent: var(--primary);
+  --pf-accent-contrast: var(--primary-foreground);
+  --pf-danger: var(--destructive);
+  --pf-danger-surface: var(--destructive-surface);
+  --pf-success: var(--success);
+  --pf-success-surface: var(--success-surface);
+  --pf-warning: var(--warning);
+  --pf-warning-surface: var(--warning-surface);
+  --pf-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-surface: var(--destructive-surface);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --color-ring: var(--ring);
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+}
+
+* {
+  border-color: var(--border);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(2px);
+}

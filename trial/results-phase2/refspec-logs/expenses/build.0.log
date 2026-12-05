@@ -1,0 +1,1 @@
+- Expense: filter "claimantId" is not a field. Fields: description, category, amount, spentOn, notes, receipt, status, approvedBy, costCentreId.

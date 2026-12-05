@@ -1,0 +1,60 @@
+{
+  "cell": "plain-haiku-menu",
+  "automated": {
+    "score": 88,
+    "parts": {
+      "overflow": 50,
+      "axe": 90,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 10,
+      "axe": 2,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2.5,
+      "hierarchy": 3,
+      "density": 3,
+      "copy": 2,
+      "destructive": 2,
+      "responsive": 3,
+      "theme": 3
+    },
+    "score": 66.1,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: Warm paper theme with clear wording and a delete dialog that names the record and explains the dish-line rule, but the detail page shows a raw UUID, a wide checkbox column wastes space, the lowercase 'menu' brand is weak, and on the phone the cost column is cut off and the name wraps. B: Tidy, compact shadcn-like layout that fits the phone and handles long names cleanly, but the detail page shows a raw UUID, errors just say 'Required', and the delete dialog sits against the left edge with an awkward 'Delete this name 1?' and no word on what happens."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: A tidy paper-style shadcn look that holds up in dark mode and on the phone, but the detail page shows a UUID, the errors just say \"Required\", prices are bare numbers with no €, and the delete dialog sits stuck to the left edge with the awkward title \"Delete this name 1?\". B: Good copy and a delete dialog that names the record and explains what happens, but the serif type looks like browser defaults rather than shadcn, a checkbox and a UUID weaken identity, and on the phone the table spills sideways and cuts off the cost column."
+    }
+  ],
+  "score": 74.9
+}

@@ -1,0 +1,36 @@
+GATE FAILED (ruff):
+PYI041 [*] Use `float` instead of `int | float`
+  --> server/dish_custom.py:25:21
+   |
+25 | def decimals(value: float | int) -> int:
+   |                     ^^^^^^^^^^^
+26 |     """How many decimals a number is written with: 12.5 has 1, 0.125 has 3."""
+27 |     exponent = Decimal(str(value)).as_tuple().exponent
+   |
+help: Remove redundant type
+   |
+24 |
+   - def decimals(value: float | int) -> int:
+25 + def decimals(value: float) -> int:
+26 |     """How many decimals a number is written with: 12.5 has 1, 0.125 has 3."""
+   |
+
+PYI041 [*] Use `float` instead of `int | float`
+  --> server/dish_custom.py:31:24
+   |
+31 | def check_cents(value: float | int | None, label: str) -> None:
+   |                        ^^^^^^^^^^^^^^^^^^
+32 |     """An amount of euros in whole cents, else a 400."""
+33 |     if value is not None and decimals(value) > 2:
+   |
+help: Remove redundant type
+   |
+30 |
+   - def check_cents(value: float | int | None, label: str) -> None:
+31 + def check_cents(value: float | None, label: str) -> None:
+32 |     """An amount of euros in whole cents, else a 400."""
+   |
+
+Found 2 errors.
+[*] 2 fixable with `--fix`.
+

@@ -1,0 +1,51 @@
+{
+  "arm": "seeded",
+  "target": "assets",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "status": "custom_failed",
+  "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\nok 217 - initialValues and formBody round-trip a row of the new kinds\n  ---\n  duration_ms: 0.29439\n  type: 'test'\n  ...\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 218 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.624893\n  type: 'test'\n  ...\n1..218\n# tests 218\n# suites 0\n# pass 193\n# fail 1\n# cancelled 0\n# skipped 24\n# todo 0\n# duration_ms 7382.920618\nreview: the spec was revised after 3 warning(s)",
+  "seconds": 342.6,
+  "calls": 6,
+  "costUsd": 5.2898872,
+  "costEstimated": false,
+  "tokens": {
+    "input": 12,
+    "output": 33237,
+    "cacheRead": 215731,
+    "cacheCreation": 124350
+  },
+  "turns": 12,
+  "startedAt": "2026-12-04T14:24:32.804Z",
+  "subtype": "success",
+  "isError": false,
+  "retries": 3,
+  "app": "/home/claude/refspec/seeded/assets/opus/app",
+  "spec": "/home/claude/refspec/seeded/assets/opus/spec.2.json",
+  "custom": [
+    {
+      "path": "src/server/laptop.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/licence.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/person.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/laptop.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/licence.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/person.custom.test.ts",
+      "written": true
+    }
+  ]
+}

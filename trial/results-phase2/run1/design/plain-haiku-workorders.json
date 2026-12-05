@@ -1,0 +1,60 @@
+{
+  "cell": "plain-haiku-workorders",
+  "automated": {
+    "score": 79,
+    "parts": {
+      "overflow": 25,
+      "axe": 70,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 15,
+      "axe": 6,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 2,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (14)",
+    "default.phone: not captured (14)",
+    "long.desktop: not captured (14)",
+    "long.phone: not captured (14)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 2,
+      "density": 3,
+      "copy": 2.5,
+      "destructive": 2,
+      "responsive": 3,
+      "theme": 3
+    },
+    "score": 66.1,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: Clean shadcn-style build with a clear page title, a working phone drawer, and a delete dialog that names the record and explains the problem. It falls short of the compact request: the sign-in panel and filter card are bulky, the detail table cuts off its last column and wraps short cells, and the delete button is still offered when deletion is blocked. B: Tight and compact with good validation messages and usable dark and phone views. Hierarchy is weak because the title is small and a filled red Delete sits right next to Edit. Its delete dialog doesn't name the record, list columns are spread out on desktop, and both apps show a raw UUID on the detail page."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: compact and consistent in light and dark and close to the shadcn look, but the detail page shows a UUID, its delete dialog is generic and doesn't name the record, and solid red Delete sits right next to Edit. B: clearer structure, with a breadcrumb, status badges and a delete dialog that names the record and its work-order count, but it is not compact, the detail table clips the Reporter column and wraps cells, the sign-in panel crowds the header, and default browser controls make it look generic rather than shadcn."
+    }
+  ],
+  "score": 71.3
+}

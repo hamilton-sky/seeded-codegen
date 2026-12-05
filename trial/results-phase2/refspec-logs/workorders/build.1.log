@@ -1,0 +1,1169 @@
+wrote stub: src/server/work-order.custom.ts
+wrote stub: test/work-order.custom.test.ts
+GATE FAILED (generated tests):
+TAP version 13
+# Subtest: GET / redirects to /ui/
+ok 1 - GET / redirects to /ui/
+  ---
+  duration_ms: 3504.247962
+  type: 'test'
+  ...
+# Subtest: an unknown path is 404 with a JSON error
+ok 2 - an unknown path is 404 with a JSON error
+  ---
+  duration_ms: 213.68532
+  type: 'test'
+  ...
+# Subtest: a body that is not JSON is 400 with a JSON error
+ok 3 - a body that is not JSON is 400 with a JSON error
+  ---
+  duration_ms: 87.91668
+  type: 'test'
+  ...
+# Subtest: a body that cannot be decompressed is 400 with a JSON error, not 500
+ok 4 - a body that cannot be decompressed is 400 with a JSON error, not 500
+  ---
+  duration_ms: 49.448692
+  type: 'test'
+  ...
+# Subtest: every table exists and starts empty
+ok 5 - every table exists and starts empty
+  ---
+  duration_ms: 62.026469
+  type: 'test'
+  ...
+# Subtest: Location: create is 201 with a string id
+ok 6 - Location: create is 201 with a string id
+  ---
+  duration_ms: 132.297635
+  type: 'test'
+  ...
+# Subtest: Location: GET /:id returns the created row; an unknown id is 404
+ok 7 - Location: GET /:id returns the created row; an unknown id is 404
+  ---
+  duration_ms: 33.699562
+  type: 'test'
+  ...
+# Subtest: Location: the list contains the created row
+ok 8 - Location: the list contains the created row
+  ---
+  duration_ms: 15.012013
+  type: 'test'
+  ...
+# Subtest: Location: leaving out name is 400
+ok 9 - Location: leaving out name is 400
+  ---
+  duration_ms: 7.271947
+  type: 'test'
+  ...
+# Subtest: Location: leaving out floor is 400
+ok 10 - Location: leaving out floor is 400
+  ---
+  duration_ms: 5.827072
+  type: 'test'
+  ...
+# Subtest: Location: a blank name is 400
+ok 11 - Location: a blank name is 400
+  ---
+  duration_ms: 6.566828
+  type: 'test'
+  ...
+# Subtest: Location: name rejects 0 characters for minLength 1
+ok 12 - Location: name rejects 0 characters for minLength 1
+  ---
+  duration_ms: 5.508335
+  type: 'test'
+  ...
+# Subtest: Location: name rejects 121 characters for maxLength 120
+ok 13 - Location: name rejects 121 characters for maxLength 120
+  ---
+  duration_ms: 123.090231
+  type: 'test'
+  ...
+# Subtest: Location: floor rejects -4 for min -3
+ok 14 - Location: floor rejects -4 for min -3
+  ---
+  duration_ms: 105.932131
+  type: 'test'
+  ...
+# Subtest: Location: floor rejects 41 for max 40
+ok 15 - Location: floor rejects 41 for max 40
+  ---
+  duration_ms: 115.974094
+  type: 'test'
+  ...
+# Subtest: Location: a duplicate name is 409
+ok 16 - Location: a duplicate name is 409
+  ---
+  duration_ms: 145.189525
+  type: 'test'
+  ...
+# Subtest: Location: a duplicate name in PATCH is 409; a row may keep its own name
+ok 17 - Location: a duplicate name in PATCH is 409; a row may keep its own name
+  ---
+  duration_ms: 389.110769
+  type: 'test'
+  ...
+# Subtest: Location: delete is 204, then 404
+ok 18 - Location: delete is 204, then 404
+  ---
+  duration_ms: 94.845471
+  type: 'test'
+  ...
+# Subtest: Location: with no children, openCount is empty
+ok 19 - Location: with no children, openCount is empty
+  ---
+  duration_ms: 62.838131
+  type: 'test'
+  ...
+# Subtest: Location: another user without a role cannot delete the row: 403
+ok 20 - Location: another user without a role cannot delete the row: 403
+  ---
+  duration_ms: 205.834513
+  type: 'test'
+  ...
+# Subtest: Location: ?q= finds a row by a word of a search field, ignoring case
+ok 21 - Location: ?q= finds a row by a word of a search field, ignoring case
+  ---
+  duration_ms: 189.716562
+  type: 'test'
+  ...
+# Subtest: Location: ?q= with several words needs every one of them
+ok 22 - Location: ?q= with several words needs every one of them
+  ---
+  duration_ms: 74.674775
+  type: 'test'
+  ...
+# Subtest: Location: ?q= takes %, _ and \\ as plain text
+ok 23 - Location: ?q= takes %, _ and \\ as plain text
+  ---
+  duration_ms: 459.109523
+  type: 'test'
+  ...
+# Subtest: WorkOrder: create is 201 with a string id
+ok 24 - WorkOrder: create is 201 with a string id
+  ---
+  duration_ms: 152.453382
+  type: 'test'
+  ...
+# Subtest: WorkOrder: GET /:id returns the created row; an unknown id is 404
+ok 25 - WorkOrder: GET /:id returns the created row; an unknown id is 404
+  ---
+  duration_ms: 67.917937
+  type: 'test'
+  ...
+# Subtest: WorkOrder: the list contains the created row
+ok 26 - WorkOrder: the list contains the created row
+  ---
+  duration_ms: 64.881678
+  type: 'test'
+  ...
+# Subtest: WorkOrder: leaving out title is 400
+ok 27 - WorkOrder: leaving out title is 400
+  ---
+  duration_ms: 72.304045
+  type: 'test'
+  ...
+# Subtest: WorkOrder: leaving out locationId is 400
+ok 28 - WorkOrder: leaving out locationId is 400
+  ---
+  duration_ms: 93.187198
+  type: 'test'
+  ...
+# Subtest: WorkOrder: a blank title is 400
+ok 29 - WorkOrder: a blank title is 400
+  ---
+  duration_ms: 76.06798
+  type: 'test'
+  ...
+# Subtest: WorkOrder: a blank locationId is 400
+ok 30 - WorkOrder: a blank locationId is 400
+  ---
+  duration_ms: 141.876278
+  type: 'test'
+  ...
+# Subtest: WorkOrder: a priority outside its values is 400
+ok 31 - WorkOrder: a priority outside its values is 400
+  ---
+  duration_ms: 139.181176
+  type: 'test'
+  ...
+# Subtest: WorkOrder: photo naming a file nobody uploaded is 400
+ok 32 - WorkOrder: photo naming a file nobody uploaded is 400
+  ---
+  duration_ms: 49.786746
+  type: 'test'
+  ...
+# Subtest: WorkOrder: title rejects 4 characters for minLength 5
+ok 33 - WorkOrder: title rejects 4 characters for minLength 5
+  ---
+  duration_ms: 33.76833
+  type: 'test'
+  ...
+# Subtest: WorkOrder: title rejects 121 characters for maxLength 120
+ok 34 - WorkOrder: title rejects 121 characters for maxLength 120
+  ---
+  duration_ms: 44.379039
+  type: 'test'
+  ...
+# Subtest: WorkOrder: details rejects 4001 characters for maxLength 4000
+ok 35 - WorkOrder: details rejects 4001 characters for maxLength 4000
+  ---
+  duration_ms: 37.928916
+  type: 'test'
+  ...
+# Subtest: WorkOrder: delete is 204, then 404
+ok 36 - WorkOrder: delete is 204, then 404
+  ---
+  duration_ms: 66.979406
+  type: 'test'
+  ...
+# Subtest: WorkOrder: limit above 100 is 400
+ok 37 - WorkOrder: limit above 100 is 400
+  ---
+  duration_ms: 29.954067
+  type: 'test'
+  ...
+# Subtest: WorkOrder: a locationId naming a missing Location is 400
+ok 38 - WorkOrder: a locationId naming a missing Location is 400
+  ---
+  duration_ms: 40.992026
+  type: 'test'
+  ...
+# Subtest: WorkOrder: deleting a Location that still has a WorkOrder (restrict) is 409
+ok 39 - WorkOrder: deleting a Location that still has a WorkOrder (restrict) is 409
+  ---
+  duration_ms: 67.260155
+  type: 'test'
+  ...
+# Subtest: WorkOrder: GET /locations/:id/work-orders lists the Location's work-orders; an unknown Location is 404
+ok 40 - WorkOrder: GET /locations/:id/work-orders lists the Location's work-orders; an unknown Location is 404
+  ---
+  duration_ms: 66.25236
+  type: 'test'
+  ...
+# Subtest: WorkOrder: status is set by the server: a status sent on create is ignored
+ok 41 - WorkOrder: status is set by the server: a status sent on create is ignored
+  ---
+  duration_ms: 62.544613
+  type: 'test'
+  ...
+# Subtest: WorkOrder: assigneeId is set by the server: an assigneeId sent on create is ignored
+ok 42 - WorkOrder: assigneeId is set by the server: an assigneeId sent on create is ignored
+  ---
+  duration_ms: 19.826866
+  type: 'test'
+  ...
+# Subtest: WorkOrder: take on an unknown id is 404
+ok 43 - WorkOrder: take on an unknown id is 404
+  ---
+  duration_ms: 12.738424
+  type: 'test'
+  ...
+# Subtest: WorkOrder: release from reported is 409 and leaves the row as it was
+ok 44 - WorkOrder: release from reported is 409 and leaves the row as it was
+  ---
+  duration_ms: 37.880556
+  type: 'test'
+  ...
+# Subtest: WorkOrder: release on an unknown id is 404
+ok 45 - WorkOrder: release on an unknown id is 404
+  ---
+  duration_ms: 13.0301
+  type: 'test'
+  ...
+# Subtest: WorkOrder: start from reported is 409 and leaves the row as it was
+ok 46 - WorkOrder: start from reported is 409 and leaves the row as it was
+  ---
+  duration_ms: 22.315828
+  type: 'test'
+  ...
+# Subtest: WorkOrder: start on an unknown id is 404
+ok 47 - WorkOrder: start on an unknown id is 404
+  ---
+  duration_ms: 7.936262
+  type: 'test'
+  ...
+# Subtest: WorkOrder: hold from reported is 409 and leaves the row as it was
+ok 48 - WorkOrder: hold from reported is 409 and leaves the row as it was
+  ---
+  duration_ms: 14.570838
+  type: 'test'
+  ...
+# Subtest: WorkOrder: hold on an unknown id is 404
+ok 49 - WorkOrder: hold on an unknown id is 404
+  ---
+  duration_ms: 5.131755
+  type: 'test'
+  ...
+# Subtest: WorkOrder: resume from reported is 409 and leaves the row as it was
+ok 50 - WorkOrder: resume from reported is 409 and leaves the row as it was
+  ---
+  duration_ms: 28.569628
+  type: 'test'
+  ...
+# Subtest: WorkOrder: resume on an unknown id is 404
+ok 51 - WorkOrder: resume on an unknown id is 404
+  ---
+  duration_ms: 29.930918
+  type: 'test'
+  ...
+# Subtest: WorkOrder: finish from reported is 409 and leaves the row as it was
+ok 52 - WorkOrder: finish from reported is 409 and leaves the row as it was
+  ---
+  duration_ms: 43.627093
+  type: 'test'
+  ...
+# Subtest: WorkOrder: finish on an unknown id is 404
+ok 53 - WorkOrder: finish on an unknown id is 404
+  ---
+  duration_ms: 9.013256
+  type: 'test'
+  ...
+# Subtest: WorkOrder: cancel on an unknown id is 404
+ok 54 - WorkOrder: cancel on an unknown id is 404
+  ---
+  duration_ms: 11.861385
+  type: 'test'
+  ...
+# Subtest: WorkOrder: with no children, commentCount is empty
+ok 55 - WorkOrder: with no children, commentCount is empty
+  ---
+  duration_ms: 60.505922
+  type: 'test'
+  ...
+# Subtest: WorkOrder: commentCount counts its comments
+ok 56 - WorkOrder: commentCount counts its comments
+  ---
+  duration_ms: 77.333369
+  type: 'test'
+  ...
+# Subtest: WorkOrder: create with no user is 401
+ok 57 - WorkOrder: create with no user is 401
+  ---
+  duration_ms: 22.664991
+  type: 'test'
+  ...
+# Subtest: WorkOrder: the row's reportedBy is the user who created it, whatever the body says
+ok 58 - WorkOrder: the row's reportedBy is the user who created it, whatever the body says
+  ---
+  duration_ms: 34.433697
+  type: 'test'
+  ...
+# Subtest: WorkOrder: another user without a role cannot delete the row: 403
+ok 59 - WorkOrder: another user without a role cannot delete the row: 403
+  ---
+  duration_ms: 14.997471
+  type: 'test'
+  ...
+# Subtest: WorkOrder: ?q= finds a row by a word of a search field, ignoring case
+ok 60 - WorkOrder: ?q= finds a row by a word of a search field, ignoring case
+  ---
+  duration_ms: 73.40067
+  type: 'test'
+  ...
+# Subtest: WorkOrder: ?q= with several words needs every one of them
+ok 61 - WorkOrder: ?q= with several words needs every one of them
+  ---
+  duration_ms: 30.224332
+  type: 'test'
+  ...
+# Subtest: WorkOrder: ?q= takes %, _ and \\ as plain text
+ok 62 - WorkOrder: ?q= takes %, _ and \\ as plain text
+  ---
+  duration_ms: 57.217562
+  type: 'test'
+  ...
+# Subtest: WorkOrder: ?sort=priority and ?sort=-priority order the list
+ok 63 - WorkOrder: ?sort=priority and ?sort=-priority order the list
+  ---
+  duration_ms: 51.709216
+  type: 'test'
+  ...
+# Subtest: WorkOrder: ?sort= with a field that is not sortable is 400 naming sort
+ok 64 - WorkOrder: ?sort= with a field that is not sortable is 400 naming sort
+  ---
+  duration_ms: 12.480866
+  type: 'test'
+  ...
+# Subtest: WorkOrder: number is numbered WO-{NNNNN}
+ok 65 - WorkOrder: number is numbered WO-{NNNNN}
+  ---
+  duration_ms: 35.45936
+  type: 'test'
+  ...
+# Subtest: WorkOrder: number sent on create is ignored
+ok 66 - WorkOrder: number sent on create is ignored
+  ---
+  duration_ms: 17.980806
+  type: 'test'
+  ...
+# Subtest: Comment: create is 201 with a string id
+ok 67 - Comment: create is 201 with a string id
+  ---
+  duration_ms: 27.807447
+  type: 'test'
+  ...
+# Subtest: Comment: GET /:id returns the created row; an unknown id is 404
+ok 68 - Comment: GET /:id returns the created row; an unknown id is 404
+  ---
+  duration_ms: 27.621398
+  type: 'test'
+  ...
+# Subtest: Comment: the list contains the created row
+ok 69 - Comment: the list contains the created row
+  ---
+  duration_ms: 26.633006
+  type: 'test'
+  ...
+# Subtest: Comment: leaving out body is 400
+ok 70 - Comment: leaving out body is 400
+  ---
+  duration_ms: 25.281175
+  type: 'test'
+  ...
+# Subtest: Comment: leaving out workOrderId is 400
+ok 71 - Comment: leaving out workOrderId is 400
+  ---
+  duration_ms: 30.986607
+  type: 'test'
+  ...
+# Subtest: Comment: a blank body is 400
+ok 72 - Comment: a blank body is 400
+  ---
+  duration_ms: 19.299827
+  type: 'test'
+  ...
+# Subtest: Comment: a blank workOrderId is 400
+ok 73 - Comment: a blank workOrderId is 400
+  ---
+  duration_ms: 18.327941
+  type: 'test'
+  ...
+# Subtest: Comment: body rejects 0 characters for minLength 1
+ok 74 - Comment: body rejects 0 characters for minLength 1
+  ---
+  duration_ms: 19.239904
+  type: 'test'
+  ...
+# Subtest: Comment: body rejects 2001 characters for maxLength 2000
+ok 75 - Comment: body rejects 2001 characters for maxLength 2000
+  ---
+  duration_ms: 17.724447
+  type: 'test'
+  ...
+# Subtest: Comment: body keeps its line breaks
+ok 76 - Comment: body keeps its line breaks
+  ---
+  duration_ms: 36.804549
+  type: 'test'
+  ...
+# Subtest: Comment: delete is 204, then 404
+ok 77 - Comment: delete is 204, then 404
+  ---
+  duration_ms: 26.31621
+  type: 'test'
+  ...
+# Subtest: Comment: a workOrderId naming a missing WorkOrder is 400
+ok 78 - Comment: a workOrderId naming a missing WorkOrder is 400
+  ---
+  duration_ms: 29.407512
+  type: 'test'
+  ...
+# Subtest: Comment: deleting a WorkOrder deletes its comments (cascade)
+ok 79 - Comment: deleting a WorkOrder deletes its comments (cascade)
+  ---
+  duration_ms: 47.7022
+  type: 'test'
+  ...
+# Subtest: Comment: GET /work-orders/:id/comments lists the WorkOrder's comments; an unknown WorkOrder is 404
+ok 80 - Comment: GET /work-orders/:id/comments lists the WorkOrder's comments; an unknown WorkOrder is 404
+  ---
+  duration_ms: 43.652422
+  type: 'test'
+  ...
+# Subtest: Comment: adding one to a WorkOrder that is done is 409, and nothing is stored
+ok 81 - Comment: adding one to a WorkOrder that is done is 409, and nothing is stored
+  ---
+  duration_ms: 26.89715
+  type: 'test'
+  ...
+# Subtest: Comment: create with no user is 401
+ok 82 - Comment: create with no user is 401
+  ---
+  duration_ms: 18.390352
+  type: 'test'
+  ...
+# Subtest: Comment: the row's authorId is the user who created it, whatever the body says
+ok 83 - Comment: the row's authorId is the user who created it, whatever the body says
+  ---
+  duration_ms: 19.365516
+  type: 'test'
+  ...
+# Subtest: Comment: another user without a role cannot delete the row: 403
+ok 84 - Comment: another user without a role cannot delete the row: 403
+  ---
+  duration_ms: 31.118504
+  type: 'test'
+  ...
+# Subtest: files: POST /files answers 201 with the id, name, size and type, and GET /files/:id gives the bytes back
+ok 85 - files: POST /files answers 201 with the id, name, size and type, and GET /files/:id gives the bytes back
+  ---
+  duration_ms: 11.751639
+  type: 'test'
+  ...
+# Subtest: files: GET /files/:id names the file in Content-Disposition and is not sniffed
+ok 86 - files: GET /files/:id names the file in Content-Disposition and is not sniffed
+  ---
+  duration_ms: 19.176152
+  type: 'test'
+  ...
+# Subtest: files: an unknown file id is 404
+ok 87 - files: an unknown file id is 404
+  ---
+  duration_ms: 7.022297
+  type: 'test'
+  ...
+# Subtest: files: an upload with no file part is 400
+ok 88 - files: an upload with no file part is 400
+  ---
+  duration_ms: 7.129659
+  type: 'test'
+  ...
+# Subtest: files: a file whose bytes are not what its type says is 400
+ok 89 - files: a file whose bytes are not what its type says is 400
+  ---
+  duration_ms: 9.377874
+  type: 'test'
+  ...
+# Subtest: files: a file over the largest limit (10485760 bytes) is 413
+ok 90 - files: a file over the largest limit (10485760 bytes) is 413
+  ---
+  duration_ms: 151.349785
+  type: 'test'
+  ...
+# Subtest: files: a file of a type no field takes is 400
+not ok 91 - files: a file of a type no field takes is 400
+  ---
+  duration_ms: 8.746279
+  type: 'test'
+  location: '/home/claude/refspec/seeded/workorders/opus/app/test/app.test.ts:916:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of undefined (reading 'base64')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (file:///home/claude/refspec/seeded/workorders/opus/app/test/app.test.ts:917:71)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: files: uploading needs a user
+ok 92 - files: uploading needs a user
+  ---
+  duration_ms: 10.261584
+  type: 'test'
+  ...
+# Subtest: WorkOrder: photo keeps the id of its upload, and the file downloads
+ok 93 - WorkOrder: photo keeps the id of its upload, and the file downloads
+  ---
+  duration_ms: 25.051998
+  type: 'test'
+  ...
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <div>. It was passed a child from ForwardRef(motion.div). See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <div>. It was passed a child from ForwardRef(motion.div). See https://react.dev/link/warning-keys for more information.
+# Subtest: shadcn: UiProvider + Shell + ModeControl + PageTransition renders the contract's labels, ids and data-testid values
+ok 94 - shadcn: UiProvider + Shell + ModeControl + PageTransition renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 13.265165
+  type: 'test'
+  ...
+# Subtest: shadcn: PageHeader renders the contract's labels, ids and data-testid values
+ok 95 - shadcn: PageHeader renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.564765
+  type: 'test'
+  ...
+# Subtest: shadcn: Button renders the contract's labels, ids and data-testid values
+ok 96 - shadcn: Button renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.361648
+  type: 'test'
+  ...
+# Subtest: shadcn: Table renders the contract's labels, ids and data-testid values
+ok 97 - shadcn: Table renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.711039
+  type: 'test'
+  ...
+# Subtest: shadcn: Badge renders the contract's labels, ids and data-testid values
+ok 98 - shadcn: Badge renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.495358
+  type: 'test'
+  ...
+# Subtest: shadcn: Skeleton renders the contract's labels, ids and data-testid values
+ok 99 - shadcn: Skeleton renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.224248
+  type: 'test'
+  ...
+# Subtest: shadcn: EmptyState renders the contract's labels, ids and data-testid values
+ok 100 - shadcn: EmptyState renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.312367
+  type: 'test'
+  ...
+# Subtest: shadcn: Alert renders the contract's labels, ids and data-testid values
+ok 101 - shadcn: Alert renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.285533
+  type: 'test'
+  ...
+# Subtest: shadcn: FilterBar renders the contract's labels, ids and data-testid values
+ok 102 - shadcn: FilterBar renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.987947
+  type: 'test'
+  ...
+# Subtest: shadcn: Pagination renders the contract's labels, ids and data-testid values
+ok 103 - shadcn: Pagination renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.609491
+  type: 'test'
+  ...
+# Subtest: shadcn: Form renders the contract's labels, ids and data-testid values
+ok 104 - shadcn: Form renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.405951
+  type: 'test'
+  ...
+# Subtest: shadcn: InlineForm renders the contract's labels, ids and data-testid values
+ok 105 - shadcn: InlineForm renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.475146
+  type: 'test'
+  ...
+# Subtest: shadcn: TextField renders the contract's labels, ids and data-testid values
+ok 106 - shadcn: TextField renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.314332
+  type: 'test'
+  ...
+# Subtest: shadcn: TextArea renders the contract's labels, ids and data-testid values
+ok 107 - shadcn: TextArea renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.320717
+  type: 'test'
+  ...
+# Subtest: shadcn: Checkbox renders the contract's labels, ids and data-testid values
+ok 108 - shadcn: Checkbox renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.264113
+  type: 'test'
+  ...
+# Subtest: shadcn: SelectField renders the contract's labels, ids and data-testid values
+ok 109 - shadcn: SelectField renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.31688
+  type: 'test'
+  ...
+# Subtest: shadcn: MultiSelect renders the contract's labels, ids and data-testid values
+ok 110 - shadcn: MultiSelect renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.371113
+  type: 'test'
+  ...
+# Subtest: shadcn: FilterBar with a search box renders the contract's labels, ids and data-testid values
+ok 111 - shadcn: FilterBar with a search box renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.383038
+  type: 'test'
+  ...
+# Subtest: shadcn: DescriptionList renders the contract's labels, ids and data-testid values
+ok 112 - shadcn: DescriptionList renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.330633
+  type: 'test'
+  ...
+# Subtest: shadcn: ConfirmDialog renders the contract's labels, ids and data-testid values
+ok 113 - shadcn: ConfirmDialog renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.648479
+  type: 'test'
+  ...
+# Subtest: shadcn: Breadcrumbs renders the contract's labels, ids and data-testid values
+ok 114 - shadcn: Breadcrumbs renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.413571
+  type: 'test'
+  ...
+# Subtest: shadcn: Sheet renders the contract's labels, ids and data-testid values
+ok 115 - shadcn: Sheet renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.449453
+  type: 'test'
+  ...
+# Subtest: shadcn: Tabs renders the contract's labels, ids and data-testid values
+ok 116 - shadcn: Tabs renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.596649
+  type: 'test'
+  ...
+# Subtest: shadcn: Board + BoardCard renders the contract's labels, ids and data-testid values
+ok 117 - shadcn: Board + BoardCard renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.480201
+  type: 'test'
+  ...
+# Subtest: shadcn: StatGrid + StatCard renders the contract's labels, ids and data-testid values
+ok 118 - shadcn: StatGrid + StatCard renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.440603
+  type: 'test'
+  ...
+# Subtest: shadcn: Toaster renders the contract's labels, ids and data-testid values
+ok 119 - shadcn: Toaster renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.346078
+  type: 'test'
+  ...
+# Subtest: shadcn: the kit is "shadcn" and exports every contract component
+ok 120 - shadcn: the kit is "shadcn" and exports every contract component
+  ---
+  duration_ms: 0.108889
+  type: 'test'
+  ...
+# Subtest: shadcn: the Shell has exactly one Main landmark, links that keep their names, and the phone drawer's menu button
+ok 121 - shadcn: the Shell has exactly one Main landmark, links that keep their names, and the phone drawer's menu button
+  ---
+  duration_ms: 1.271117
+  type: 'test'
+  ...
+# Subtest: shadcn: the top bar layout has one Main landmark across the top, no collapse toggle, and the same menu button and links
+ok 122 - shadcn: the top bar layout has one Main landmark across the top, no collapse toggle, and the same menu button and links
+  ---
+  duration_ms: 0.621105
+  type: 'test'
+  ...
+# Subtest: the built index.html applies the stored light/dark choice inline, before paint
+ok 123 - the built index.html applies the stored light/dark choice inline, before paint
+  ---
+  duration_ms: 0.128961
+  type: 'test'
+  ...
+# Subtest: request: sends JSON and parses the answer
+ok 124 - request: sends JSON and parses the answer
+  ---
+  duration_ms: 43.902128
+  type: 'test'
+  ...
+# Subtest: request: a 204 with no body is undefined
+ok 125 - request: a 204 with no body is undefined
+  ---
+  duration_ms: 0.384997
+  type: 'test'
+  ...
+# Subtest: request: a 4xx is an ApiError carrying the status and the server's message
+ok 126 - request: a 4xx is an ApiError carrying the status and the server's message
+  ---
+  duration_ms: 0.827957
+  type: 'test'
+  ...
+# Subtest: request: an error answer without a JSON message still names the status
+ok 127 - request: an error answer without a JSON message still names the status
+  ---
+  duration_ms: 0.320376
+  type: 'test'
+  ...
+# Subtest: request: a network failure is an ApiError with status 0
+ok 128 - request: a network failure is an ApiError with status 0
+  ---
+  duration_ms: 0.349343
+  type: 'test'
+  ...
+# Subtest: resourceApi: list sends the filters that have a value; get, create, edit, remove, children, counter
+ok 129 - resourceApi: list sends the filters that have a value; get, create, edit, remove, children, counter
+  ---
+  duration_ms: 1.765733
+  type: 'test'
+  ...
+# Subtest: resourceApi: edit sends PUT when the resource replaces
+ok 130 - resourceApi: edit sends PUT when the resource replaces
+  ---
+  duration_ms: 0.407998
+  type: 'test'
+  ...
+# Subtest: resourceApi: a paginated list asks for one page of defaultLimit rows and returns its items
+ok 131 - resourceApi: a paginated list asks for one page of defaultLimit rows and returns its items
+  ---
+  duration_ms: 4.517133
+  type: 'test'
+  ...
+# Subtest: resourceApi: listAll reads a paginated list page by page with maxLimit rows each
+ok 132 - resourceApi: listAll reads a paginated list page by page with maxLimit rows each
+  ---
+  duration_ms: 0.678117
+  type: 'test'
+  ...
+# Subtest: resourceApi: listAll of an unpaginated list is one request
+ok 133 - resourceApi: listAll of an unpaginated list is one request
+  ---
+  duration_ms: 0.272628
+  type: 'test'
+  ...
+# Subtest: request: a refusal that names a field carries it on the ApiError, and one that does not has none
+ok 134 - request: a refusal that names a field carries it on the ApiError, and one that does not has none
+  ---
+  duration_ms: 0.439198
+  type: 'test'
+  ...
+# Subtest: keys: every key starts with the resource's path; holds() also finds the nested lists showing its rows
+ok 135 - keys: every key starts with the resource's path; holds() also finds the nested lists showing its rows
+  ---
+  duration_ms: 1.409561
+  type: 'test'
+  ...
+# Subtest: a refused request is not retried
+ok 136 - a refused request is not retried
+  ---
+  duration_ms: 0.431104
+  type: 'test'
+  ...
+# Subtest: optimisticEdit shows the edit in the row and every list holding it; rollback puts it back
+ok 137 - optimisticEdit shows the edit in the row and every list holding it; rollback puts it back
+  ---
+  duration_ms: 1.995699
+  type: 'test'
+  ...
+# Subtest: optimisticRemove takes rows out of every list; rollback brings them back
+ok 138 - optimisticRemove takes rows out of every list; rollback brings them back
+  ---
+  duration_ms: 0.821206
+  type: 'test'
+  ...
+# Subtest: afterChange drops what no page shows, keeps the answered row, and leaves other resources alone
+ok 139 - afterChange drops what no page shows, keeps the answered row, and leaves other resources alone
+  ---
+  duration_ms: 0.971154
+  type: 'test'
+  ...
+# Subtest: afterChange refetches a list a page is showing, and never a deleted row a page still shows
+ok 140 - afterChange refetches a list a page is showing, and never a deleted row a page still shows
+  ---
+  duration_ms: 2.933137
+  type: 'test'
+  ...
+# Subtest: a cascade child is named with its count, and the title names the record
+ok 141 - a cascade child is named with its count, and the title names the record
+  ---
+  duration_ms: 0.743692
+  type: 'test'
+  ...
+# Subtest: one child is singular, none is left out, an unknown count still names the child
+ok 142 - one child is singular, none is left out, an unknown count still names the child
+  ---
+  duration_ms: 0.1223
+  type: 'test'
+  ...
+# Subtest: a restrict child that has rows is named in the dialog as what stops the delete
+ok 143 - a restrict child that has rows is named in the dialog as what stops the delete
+  ---
+  duration_ms: 0.080483
+  type: 'test'
+  ...
+# Subtest: a restrict child whose count is unknown is named in the dialog
+ok 144 - a restrict child whose count is unknown is named in the dialog
+  ---
+  duration_ms: 0.115132
+  type: 'test'
+  ...
+# Subtest: a resource nothing refers to says only that it cannot be undone
+ok 145 - a resource nothing refers to says only that it cannot be undone
+  ---
+  duration_ms: 0.074438
+  type: 'test'
+  ...
+# Subtest: deleting several lists up to three titles, then how many more
+ok 146 - deleting several lists up to three titles, then how many more
+  ---
+  duration_ms: 0.623164
+  type: 'test'
+  ...
+# Subtest: coerce: numbers from text, never NaN; an empty number is left out
+ok 147 - coerce: numbers from text, never NaN; an empty number is left out
+  ---
+  duration_ms: 0.842555
+  type: 'test'
+  ...
+# Subtest: initialValues: defaults on create, the row's values on edit
+ok 148 - initialValues: defaults on create, the row's values on edit
+  ---
+  duration_ms: 0.629038
+  type: 'test'
+  ...
+# Subtest: formBody: create sends every field with a value; an empty optional field is left out, an empty required one is sent blank
+ok 149 - formBody: create sends every field with a value; an empty optional field is left out, an empty required one is sent blank
+  ---
+  duration_ms: 0.143425
+  type: 'test'
+  ...
+# Subtest: formBody: edit never sends an immutable field
+ok 150 - formBody: edit never sends an immutable field
+  ---
+  duration_ms: 0.171589
+  type: 'test'
+  ...
+# Subtest: readOnlyText: an immutable field on edit shows its value as text; a ref by its parent's display value
+ok 151 - readOnlyText: an immutable field on edit shows its value as text; a ref by its parent's display value
+  ---
+  duration_ms: 0.142511
+  type: 'test'
+  ...
+# Subtest: fieldErrors: the first message per field, none for a valid body
+ok 152 - fieldErrors: the first message per field, none for a valid body
+  ---
+  duration_ms: 2.097705
+  type: 'test'
+  ...
+# Subtest: displayOf: the title fields joined, else the resource and the start of the id, never the whole id
+ok 153 - displayOf: the title fields joined, else the resource and the start of the id, never the whole id
+  ---
+  duration_ms: 0.180199
+  type: 'test'
+  ...
+# Subtest: homeUrl: the list when there is one, else the new page
+ok 154 - homeUrl: the list when there is one, else the new page
+  ---
+  duration_ms: 0.154458
+  type: 'test'
+  ...
+# Subtest: openParam, tabParam, viewParam and modeParam read the query and ignore what they do not know
+ok 155 - openParam, tabParam, viewParam and modeParam read the query and ignore what they do not know
+  ---
+  duration_ms: 0.861826
+  type: 'test'
+  ...
+# Subtest: withParams sets and removes keys and keeps the others
+ok 156 - withParams sets and removes keys and keeps the others
+  ---
+  duration_ms: 0.297761
+  type: 'test'
+  ...
+# Subtest: boardable: a state machine with 3 to 7 states, or whenever the spec asks for a board
+ok 157 - boardable: a state machine with 3 to 7 states, or whenever the spec asks for a board
+  ---
+  duration_ms: 0.259073
+  type: 'test'
+  ...
+# Subtest: movesFrom: the transitions that leave a state, and nothing for an action that is not a move
+ok 158 - movesFrom: the transitions that leave a state, and nothing for an action that is not a move
+  ---
+  duration_ms: 0.593155
+  type: 'test'
+  ...
+# Subtest: the overview's numbers: totals by operation, and a count per state in the machine's order
+ok 159 - the overview's numbers: totals by operation, and a count per state in the machine's order
+  ---
+  duration_ms: 4.31033
+  type: 'test'
+  ...
+# Subtest: toasts: newest last, at most three, dismissed by id
+ok 160 - toasts: newest last, at most three, dismissed by id
+  ---
+  duration_ms: 4.42473
+  type: 'test'
+  ...
+# Subtest: toast copy names the thing and cuts a long title
+ok 161 - toast copy names the thing and cuts a long title
+  ---
+  duration_ms: 0.219279
+  type: 'test'
+  ...
+# Subtest: the base is /ui
+ok 162 - the base is /ui
+  ---
+  duration_ms: 0.511034
+  type: 'test'
+  ...
+# Subtest: matchRoute: home, list, new, detail and edit
+ok 163 - matchRoute: home, list, new, detail and edit
+  ---
+  duration_ms: 0.653984
+  type: 'test'
+  ...
+# Subtest: matchRoute: anything else is no route
+ok 164 - matchRoute: anything else is no route
+  ---
+  duration_ms: 0.137497
+  type: 'test'
+  ...
+# Subtest: routeUrl builds what matchRoute reads, with the id encoded
+ok 165 - routeUrl builds what matchRoute reads, with the id encoded
+  ---
+  duration_ms: 0.18979
+  type: 'test'
+  ...
+# Subtest: routeUrl puts the list page in ?page=<n>; page 1 is the bare URL
+ok 166 - routeUrl puts the list page in ?page=<n>; page 1 is the bare URL
+  ---
+  duration_ms: 0.138354
+  type: 'test'
+  ...
+# Subtest: pageParam: a whole number from 1, else page 1
+ok 167 - pageParam: a whole number from 1, else page 1
+  ---
+  duration_ms: 0.27224
+  type: 'test'
+  ...
+# Subtest: GET / redirects to /ui/
+ok 168 - GET / redirects to /ui/
+  ---
+  duration_ms: 6284.953668
+  type: 'test'
+  ...
+# Subtest: GET /ui/ is the built index.html
+ok 169 - GET /ui/ is the built index.html
+  ---
+  duration_ms: 8.117588
+  type: 'test'
+  ...
+# Subtest: a client route answers the same index.html
+ok 170 - a client route answers the same index.html
+  ---
+  duration_ms: 18.95689
+  type: 'test'
+  ...
+# Subtest: a built asset is served as is
+ok 171 - a built asset is served as is
+  ---
+  duration_ms: 5.001262
+  type: 'test'
+  ...
+# Subtest: a missing asset is the JSON 404
+ok 172 - a missing asset is the JSON 404
+  ---
+  duration_ms: 2.419569
+  type: 'test'
+  ...
+# Subtest: a path that tries to leave dist/web never returns a file outside it
+ok 173 - a path that tries to leave dist/web never returns a file outside it
+  ---
+  duration_ms: 3.70596
+  type: 'test'
+  ...
+# Subtest: a POST under /ui/ is not answered with the page
+ok 174 - a POST under /ui/ is not answered with the page
+  ---
+  duration_ms: 1.19954
+  type: 'test'
+  ...
+# Subtest: an API route still answers JSON beside the UI
+ok 175 - an API route still answers JSON beside the UI
+  ---
+  duration_ms: 0.880813
+  type: 'test'
+  ...
+# Subtest: a new store has no filters, nothing ticked and no draft
+ok 176 - a new store has no filters, nothing ticked and no draft
+  ---
+  duration_ms: 1.15854
+  type: 'test'
+  ...
+# Subtest: the filter draft is shown only on apply, and applying clears the selection
+ok 177 - the filter draft is shown only on apply, and applying clears the selection
+  ---
+  duration_ms: 0.225462
+  type: 'test'
+  ...
+# Subtest: ticking toggles a row, setSelected replaces the selection without repeats
+ok 178 - ticking toggles a row, setSelected replaces the selection without repeats
+  ---
+  duration_ms: 0.155607
+  type: 'test'
+  ...
+# Subtest: the new-row draft is kept as a copy and cleared on demand
+ok 179 - the new-row draft is kept as a copy and cleared on demand
+  ---
+  duration_ms: 0.213868
+  type: 'test'
+  ...
+# Subtest: two stores do not share state
+ok 180 - two stores do not share state
+  ---
+  duration_ms: 0.089034
+  type: 'test'
+  ...
+# Subtest: selectedAmong: only ticked rows still shown, in the order shown
+ok 181 - selectedAmong: only ticked rows still shown, in the order shown
+  ---
+  duration_ms: 0.094375
+  type: 'test'
+  ...
+# Subtest: a date and time typed in the person's zone goes to the server as the same UTC instant, and comes back as it was typed
+ok 182 - a date and time typed in the person's zone goes to the server as the same UTC instant, and comes back as it was typed
+  ---
+  duration_ms: 1.026769
+  type: 'test'
+  ...
+# Subtest: text that is not a local date and time stays text, so the form's check names it
+ok 183 - text that is not a local date and time stays text, so the form's check names it
+  ---
+  duration_ms: 0.162251
+  type: 'test'
+  ...
+# Subtest: a moment is shown with its zone named
+ok 184 - a moment is shown with its zone named
+  ---
+  duration_ms: 21.358302
+  type: 'test'
+  ...
+# Subtest: money is shown in its currency at the currency's decimals
+ok 185 - money is shown in its currency at the currency's decimals
+  ---
+  duration_ms: 8.407802
+  type: 'test'
+  ...
+# Subtest: tags are typed as a comma list and sent as a list
+ok 186 - tags are typed as a comma list and sent as a list
+  ---
+  duration_ms: 0.703335
+  type: 'test'
+  ...
+# Subtest: coerce: a datetime goes as UTC, money stays the typed text, a percent is a number
+ok 187 - coerce: a datetime goes as UTC, money stays the typed text, a percent is a number
+  ---
+  duration_ms: 0.192725
+  type: 'test'
+  ...
+# Subtest: initialValues and formBody round-trip a row of the new kinds
+ok 188 - initialValues and formBody round-trip a row of the new kinds
+  ---
+  duration_ms: 0.244581
+  type: 'test'
+  ...
+# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency
+ok 189 - a field that cannot be changed shows the instant with its zone and the amount in its currency
+  ---
+  duration_ms: 0.38572
+  type: 'test'
+  ...
+# Subtest: WorkOrder: the app starts with its hooks loaded
+ok 190 - WorkOrder: the app starts with its hooks loaded
+  ---
+  duration_ms: 6635.599485
+  type: 'test'
+  ...
+1..190
+# tests 190
+# suites 0
+# pass 189
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 12858.407305
+

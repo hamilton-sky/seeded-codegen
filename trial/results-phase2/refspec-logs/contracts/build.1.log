@@ -1,0 +1,1156 @@
+wrote stub: src/server/contract.custom.ts
+wrote stub: test/contract.custom.test.ts
+GATE FAILED (generated tests):
+TAP version 13
+# Subtest: GET / redirects to /ui/
+ok 1 - GET / redirects to /ui/
+  ---
+  duration_ms: 6052.877237
+  type: 'test'
+  ...
+# Subtest: an unknown path is 404 with a JSON error
+ok 2 - an unknown path is 404 with a JSON error
+  ---
+  duration_ms: 37.326224
+  type: 'test'
+  ...
+# Subtest: a body that is not JSON is 400 with a JSON error
+ok 3 - a body that is not JSON is 400 with a JSON error
+  ---
+  duration_ms: 31.126338
+  type: 'test'
+  ...
+# Subtest: a body that cannot be decompressed is 400 with a JSON error, not 500
+ok 4 - a body that cannot be decompressed is 400 with a JSON error, not 500
+  ---
+  duration_ms: 13.864702
+  type: 'test'
+  ...
+# Subtest: every table exists and starts empty
+ok 5 - every table exists and starts empty
+  ---
+  duration_ms: 16.934744
+  type: 'test'
+  ...
+# Subtest: Supplier: create is 201 with a string id
+ok 6 - Supplier: create is 201 with a string id
+  ---
+  duration_ms: 33.302216
+  type: 'test'
+  ...
+# Subtest: Supplier: GET /:id returns the created row; an unknown id is 404
+ok 7 - Supplier: GET /:id returns the created row; an unknown id is 404
+  ---
+  duration_ms: 57.392487
+  type: 'test'
+  ...
+# Subtest: Supplier: the list contains the created row
+ok 8 - Supplier: the list contains the created row
+  ---
+  duration_ms: 29.313632
+  type: 'test'
+  ...
+# Subtest: Supplier: leaving out name is 400
+ok 9 - Supplier: leaving out name is 400
+  ---
+  duration_ms: 21.79674
+  type: 'test'
+  ...
+# Subtest: Supplier: a blank name is 400
+ok 10 - Supplier: a blank name is 400
+  ---
+  duration_ms: 5.128283
+  type: 'test'
+  ...
+# Subtest: Supplier: name rejects 0 characters for minLength 1
+ok 11 - Supplier: name rejects 0 characters for minLength 1
+  ---
+  duration_ms: 4.514186
+  type: 'test'
+  ...
+# Subtest: Supplier: name rejects 201 characters for maxLength 200
+ok 12 - Supplier: name rejects 201 characters for maxLength 200
+  ---
+  duration_ms: 4.527962
+  type: 'test'
+  ...
+# Subtest: Supplier: website rejects 2049 characters for maxLength 2048
+ok 13 - Supplier: website rejects 2049 characters for maxLength 2048
+  ---
+  duration_ms: 4.093796
+  type: 'test'
+  ...
+# Subtest: Supplier: a website that is not a web address is 400
+ok 14 - Supplier: a website that is not a web address is 400
+  ---
+  duration_ms: 41.770365
+  type: 'test'
+  ...
+# Subtest: Supplier: a phone that is not a phone number is 400
+ok 15 - Supplier: a phone that is not a phone number is 400
+  ---
+  duration_ms: 7.555477
+  type: 'test'
+  ...
+# Subtest: Supplier: a duplicate name is 409
+ok 16 - Supplier: a duplicate name is 409
+  ---
+  duration_ms: 20.25384
+  type: 'test'
+  ...
+# Subtest: Supplier: a duplicate name in PATCH is 409; a row may keep its own name
+ok 17 - Supplier: a duplicate name in PATCH is 409; a row may keep its own name
+  ---
+  duration_ms: 31.166367
+  type: 'test'
+  ...
+# Subtest: Supplier: delete is 204, then 404
+ok 18 - Supplier: delete is 204, then 404
+  ---
+  duration_ms: 18.123072
+  type: 'test'
+  ...
+# Subtest: Supplier: with no children, contractCount, activeValue are empty
+ok 19 - Supplier: with no children, contractCount, activeValue are empty
+  ---
+  duration_ms: 10.7349
+  type: 'test'
+  ...
+# Subtest: Supplier: contractCount counts its contracts
+ok 20 - Supplier: contractCount counts its contracts
+  ---
+  duration_ms: 58.459373
+  type: 'test'
+  ...
+# Subtest: Supplier: ?q= finds a row by a word of a search field, ignoring case
+ok 21 - Supplier: ?q= finds a row by a word of a search field, ignoring case
+  ---
+  duration_ms: 28.766252
+  type: 'test'
+  ...
+# Subtest: Supplier: ?q= with several words needs every one of them
+ok 22 - Supplier: ?q= with several words needs every one of them
+  ---
+  duration_ms: 15.535229
+  type: 'test'
+  ...
+# Subtest: Supplier: ?q= takes %, _ and \\ as plain text
+ok 23 - Supplier: ?q= takes %, _ and \\ as plain text
+  ---
+  duration_ms: 70.983854
+  type: 'test'
+  ...
+# Subtest: Contract: create is 201 with a string id
+ok 24 - Contract: create is 201 with a string id
+  ---
+  duration_ms: 22.05533
+  type: 'test'
+  ...
+# Subtest: Contract: GET /:id returns the created row; an unknown id is 404
+ok 25 - Contract: GET /:id returns the created row; an unknown id is 404
+  ---
+  duration_ms: 16.940581
+  type: 'test'
+  ...
+# Subtest: Contract: the list contains the created row
+ok 26 - Contract: the list contains the created row
+  ---
+  duration_ms: 23.692958
+  type: 'test'
+  ...
+# Subtest: Contract: leaving out title is 400
+ok 27 - Contract: leaving out title is 400
+  ---
+  duration_ms: 11.966805
+  type: 'test'
+  ...
+# Subtest: Contract: leaving out annualValue is 400
+ok 28 - Contract: leaving out annualValue is 400
+  ---
+  duration_ms: 12.940533
+  type: 'test'
+  ...
+# Subtest: Contract: leaving out startDate is 400
+ok 29 - Contract: leaving out startDate is 400
+  ---
+  duration_ms: 22.105857
+  type: 'test'
+  ...
+# Subtest: Contract: leaving out endDate is 400
+ok 30 - Contract: leaving out endDate is 400
+  ---
+  duration_ms: 13.07093
+  type: 'test'
+  ...
+# Subtest: Contract: leaving out owner is 400
+ok 31 - Contract: leaving out owner is 400
+  ---
+  duration_ms: 10.563568
+  type: 'test'
+  ...
+# Subtest: Contract: leaving out supplierId is 400
+ok 32 - Contract: leaving out supplierId is 400
+  ---
+  duration_ms: 13.031087
+  type: 'test'
+  ...
+# Subtest: Contract: a blank title is 400
+ok 33 - Contract: a blank title is 400
+  ---
+  duration_ms: 17.832639
+  type: 'test'
+  ...
+# Subtest: Contract: a blank startDate is 400
+ok 34 - Contract: a blank startDate is 400
+  ---
+  duration_ms: 10.534394
+  type: 'test'
+  ...
+# Subtest: Contract: a blank endDate is 400
+ok 35 - Contract: a blank endDate is 400
+  ---
+  duration_ms: 14.691816
+  type: 'test'
+  ...
+# Subtest: Contract: a blank owner is 400
+ok 36 - Contract: a blank owner is 400
+  ---
+  duration_ms: 20.982212
+  type: 'test'
+  ...
+# Subtest: Contract: a blank supplierId is 400
+ok 37 - Contract: a blank supplierId is 400
+  ---
+  duration_ms: 24.522107
+  type: 'test'
+  ...
+# Subtest: Contract: a startDate that is not a date is 400
+ok 38 - Contract: a startDate that is not a date is 400
+  ---
+  duration_ms: 22.072988
+  type: 'test'
+  ...
+# Subtest: Contract: an endDate that is not a date is 400
+ok 39 - Contract: an endDate that is not a date is 400
+  ---
+  duration_ms: 28.56186
+  type: 'test'
+  ...
+# Subtest: Contract: document naming a file nobody uploaded is 400
+ok 40 - Contract: document naming a file nobody uploaded is 400
+  ---
+  duration_ms: 21.772869
+  type: 'test'
+  ...
+# Subtest: Contract: title rejects 2 characters for minLength 3
+ok 41 - Contract: title rejects 2 characters for minLength 3
+  ---
+  duration_ms: 14.434653
+  type: 'test'
+  ...
+# Subtest: Contract: title rejects 121 characters for maxLength 120
+ok 42 - Contract: title rejects 121 characters for maxLength 120
+  ---
+  duration_ms: 25.011126
+  type: 'test'
+  ...
+# Subtest: Contract: annualValue rejects -1 for min 0
+ok 43 - Contract: annualValue rejects -1 for min 0
+  ---
+  duration_ms: 34.65627
+  type: 'test'
+  ...
+# Subtest: Contract: annualValue rejects 10000001 for max 10000000
+ok 44 - Contract: annualValue rejects 10000001 for max 10000000
+  ---
+  duration_ms: 31.117808
+  type: 'test'
+  ...
+# Subtest: Contract: noticeDays rejects -1 for min 0
+ok 45 - Contract: noticeDays rejects -1 for min 0
+  ---
+  duration_ms: 32.031453
+  type: 'test'
+  ...
+# Subtest: Contract: noticeDays rejects 366 for max 365
+ok 46 - Contract: noticeDays rejects 366 for max 365
+  ---
+  duration_ms: 38.900419
+  type: 'test'
+  ...
+# Subtest: Contract: renewalMonths rejects 0 for min 1
+ok 47 - Contract: renewalMonths rejects 0 for min 1
+  ---
+  duration_ms: 59.717599
+  type: 'test'
+  ...
+# Subtest: Contract: renewalMonths rejects 61 for max 60
+ok 48 - Contract: renewalMonths rejects 61 for max 60
+  ---
+  duration_ms: 50.927757
+  type: 'test'
+  ...
+# Subtest: Contract: notes rejects 5001 characters for maxLength 5000
+ok 49 - Contract: notes rejects 5001 characters for maxLength 5000
+  ---
+  duration_ms: 87.951853
+  type: 'test'
+  ...
+# Subtest: Contract: a body that breaks "endDate gt startDate" is 400
+ok 50 - Contract: a body that breaks "endDate gt startDate" is 400
+  ---
+  duration_ms: 66.552368
+  type: 'test'
+  ...
+# Subtest: Contract: a PATCH that crosses "endDate gt startDate" is 400
+ok 51 - Contract: a PATCH that crosses "endDate gt startDate" is 400
+  ---
+  duration_ms: 38.330702
+  type: 'test'
+  ...
+# Subtest: Contract: delete is 204, then 404
+ok 52 - Contract: delete is 204, then 404
+  ---
+  duration_ms: 28.167434
+  type: 'test'
+  ...
+# Subtest: Contract: limit above 100 is 400
+ok 53 - Contract: limit above 100 is 400
+  ---
+  duration_ms: 3.54799
+  type: 'test'
+  ...
+# Subtest: Contract: a supplierId naming a missing Supplier is 400
+ok 54 - Contract: a supplierId naming a missing Supplier is 400
+  ---
+  duration_ms: 44.550683
+  type: 'test'
+  ...
+# Subtest: Contract: deleting a Supplier that still has a Contract (restrict) is 409
+ok 55 - Contract: deleting a Supplier that still has a Contract (restrict) is 409
+  ---
+  duration_ms: 63.195009
+  type: 'test'
+  ...
+# Subtest: Contract: GET /suppliers/:id/contracts lists the Supplier's contracts; an unknown Supplier is 404
+ok 56 - Contract: GET /suppliers/:id/contracts lists the Supplier's contracts; an unknown Supplier is 404
+  ---
+  duration_ms: 41.934155
+  type: 'test'
+  ...
+# Subtest: Contract: noticeBy is set by the server: a noticeBy sent on create is ignored
+ok 57 - Contract: noticeBy is set by the server: a noticeBy sent on create is ignored # SKIP hook refused: Last notice day must be a real date, written like 2030-01-31
+  ---
+  duration_ms: 14.865298
+  type: 'test'
+  ...
+# Subtest: Contract: status is set by the server: a status sent on create is ignored
+ok 58 - Contract: status is set by the server: a status sent on create is ignored
+  ---
+  duration_ms: 46.113873
+  type: 'test'
+  ...
+# Subtest: Contract: activate on an unknown id is 404
+ok 59 - Contract: activate on an unknown id is 404
+  ---
+  duration_ms: 14.544421
+  type: 'test'
+  ...
+# Subtest: Contract: renew from draft is 409 and leaves the row as it was
+ok 60 - Contract: renew from draft is 409 and leaves the row as it was
+  ---
+  duration_ms: 14.554112
+  type: 'test'
+  ...
+# Subtest: Contract: renew on an unknown id is 404
+ok 61 - Contract: renew on an unknown id is 404
+  ---
+  duration_ms: 5.294009
+  type: 'test'
+  ...
+# Subtest: Contract: terminate from draft is 409 and leaves the row as it was
+ok 62 - Contract: terminate from draft is 409 and leaves the row as it was
+  ---
+  duration_ms: 19.048582
+  type: 'test'
+  ...
+# Subtest: Contract: terminate on an unknown id is 404
+ok 63 - Contract: terminate on an unknown id is 404
+  ---
+  duration_ms: 19.761476
+  type: 'test'
+  ...
+# Subtest: Contract: expire from draft is 409 and leaves the row as it was
+ok 64 - Contract: expire from draft is 409 and leaves the row as it was
+  ---
+  duration_ms: 104.993733
+  type: 'test'
+  ...
+# Subtest: Contract: expire on an unknown id is 404
+ok 65 - Contract: expire on an unknown id is 404
+  ---
+  duration_ms: 131.887609
+  type: 'test'
+  ...
+# Subtest: Contract: ?q= finds a row by a word of a search field, ignoring case
+ok 66 - Contract: ?q= finds a row by a word of a search field, ignoring case
+  ---
+  duration_ms: 278.403068
+  type: 'test'
+  ...
+# Subtest: Contract: ?q= with several words needs every one of them
+ok 67 - Contract: ?q= with several words needs every one of them
+  ---
+  duration_ms: 67.94847
+  type: 'test'
+  ...
+# Subtest: Contract: ?q= takes %, _ and \\ as plain text
+ok 68 - Contract: ?q= takes %, _ and \\ as plain text
+  ---
+  duration_ms: 244.063868
+  type: 'test'
+  ...
+# Subtest: Contract: endDateMin and endDateMax are inclusive, and either may be left out
+ok 69 - Contract: endDateMin and endDateMax are inclusive, and either may be left out
+  ---
+  duration_ms: 254.20208
+  type: 'test'
+  ...
+# Subtest: Contract: a endDateMin or endDateMax that is not a date is 400 naming it
+ok 70 - Contract: a endDateMin or endDateMax that is not a date is 400 naming it
+  ---
+  duration_ms: 13.069965
+  type: 'test'
+  ...
+# Subtest: Contract: annualValueMin and annualValueMax are inclusive, and either may be left out
+ok 71 - Contract: annualValueMin and annualValueMax are inclusive, and either may be left out
+  ---
+  duration_ms: 42.115809
+  type: 'test'
+  ...
+# Subtest: Contract: a annualValueMin or annualValueMax that is not a number is 400 naming it
+ok 72 - Contract: a annualValueMin or annualValueMax that is not a number is 400 naming it
+  ---
+  duration_ms: 34.82744
+  type: 'test'
+  ...
+# Subtest: Contract: ?sort=endDate and ?sort=-endDate order the list
+ok 73 - Contract: ?sort=endDate and ?sort=-endDate order the list
+  ---
+  duration_ms: 260.249896
+  type: 'test'
+  ...
+# Subtest: Contract: ?sort=annualValue and ?sort=-annualValue order the list
+ok 74 - Contract: ?sort=annualValue and ?sort=-annualValue order the list
+  ---
+  duration_ms: 65.35763
+  type: 'test'
+  ...
+# Subtest: Contract: ?sort=title and ?sort=-title order the list
+ok 75 - Contract: ?sort=title and ?sort=-title order the list
+  ---
+  duration_ms: 60.968213
+  type: 'test'
+  ...
+# Subtest: Contract: ?sort=startDate and ?sort=-startDate order the list
+ok 76 - Contract: ?sort=startDate and ?sort=-startDate order the list
+  ---
+  duration_ms: 78.884176
+  type: 'test'
+  ...
+# Subtest: Contract: ?sort= with a field that is not sortable is 400 naming sort
+ok 77 - Contract: ?sort= with a field that is not sortable is 400 naming sort
+  ---
+  duration_ms: 15.081313
+  type: 'test'
+  ...
+# Subtest: Contract: reference is numbered CT-{YYYY}-{NNNN}
+ok 78 - Contract: reference is numbered CT-{YYYY}-{NNNN}
+  ---
+  duration_ms: 56.619757
+  type: 'test'
+  ...
+# Subtest: Contract: reference sent on create is ignored
+ok 79 - Contract: reference sent on create is ignored
+  ---
+  duration_ms: 36.297894
+  type: 'test'
+  ...
+# Subtest: files: POST /files answers 201 with the id, name, size and type, and GET /files/:id gives the bytes back
+not ok 80 - files: POST /files answers 201 with the id, name, size and type, and GET /files/:id gives the bytes back
+  ---
+  duration_ms: 23.925128
+  type: 'test'
+  location: '/home/claude/refspec/seeded/contracts/opus/app/test/app.test.ts:857:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"error":"This app does not take image/png files","field":"file"}
+    
+    400 !== 201
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 201
+  actual: 400
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/claude/refspec/seeded/contracts/opus/app/test/app.test.ts:860:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: files: GET /files/:id names the file in Content-Disposition and is not sniffed
+not ok 81 - files: GET /files/:id names the file in Content-Disposition and is not sniffed
+  ---
+  duration_ms: 51.581159
+  type: 'test'
+  location: '/home/claude/refspec/seeded/contracts/opus/app/test/app.test.ts:871:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /^inline; filename="/. Input:
+    
+    ''
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: ''
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (file:///home/claude/refspec/seeded/contracts/opus/app/test/app.test.ts:875:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: files: an unknown file id is 404
+ok 82 - files: an unknown file id is 404
+  ---
+  duration_ms: 183.732353
+  type: 'test'
+  ...
+# Subtest: files: an upload with no file part is 400
+ok 83 - files: an upload with no file part is 400
+  ---
+  duration_ms: 20.230388
+  type: 'test'
+  ...
+# Subtest: files: a file whose bytes are not what its type says is 400
+ok 84 - files: a file whose bytes are not what its type says is 400
+  ---
+  duration_ms: 10.249137
+  type: 'test'
+  ...
+# Subtest: files: a file over the largest limit (10485760 bytes) is 413
+ok 85 - files: a file over the largest limit (10485760 bytes) is 413
+  ---
+  duration_ms: 260.559201
+  type: 'test'
+  ...
+# Subtest: files: a file of a type no field takes is 400
+ok 86 - files: a file of a type no field takes is 400
+  ---
+  duration_ms: 9.680243
+  type: 'test'
+  ...
+# Subtest: Contract: document keeps the id of its upload, and the file downloads
+ok 87 - Contract: document keeps the id of its upload, and the file downloads
+  ---
+  duration_ms: 59.280523
+  type: 'test'
+  ...
+# Subtest: Contract: the app starts with its hooks loaded
+ok 88 - Contract: the app starts with its hooks loaded
+  ---
+  duration_ms: 6140.537133
+  type: 'test'
+  ...
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <TextField>. See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <div>. It was passed a child from ForwardRef(motion.div). See https://react.dev/link/warning-keys for more information.
+# Subtest: panel-frame-ui: UiProvider + Shell + ModeControl + PageTransition renders the contract's labels, ids and data-testid values
+ok 89 - panel-frame-ui: UiProvider + Shell + ModeControl + PageTransition renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 15.260281
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: PageHeader renders the contract's labels, ids and data-testid values
+ok 90 - panel-frame-ui: PageHeader renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.815786
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Button renders the contract's labels, ids and data-testid values
+ok 91 - panel-frame-ui: Button renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.547579
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Table renders the contract's labels, ids and data-testid values
+ok 92 - panel-frame-ui: Table renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 2.379295
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Badge renders the contract's labels, ids and data-testid values
+ok 93 - panel-frame-ui: Badge renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.627141
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Skeleton renders the contract's labels, ids and data-testid values
+ok 94 - panel-frame-ui: Skeleton renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.664338
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: EmptyState renders the contract's labels, ids and data-testid values
+ok 95 - panel-frame-ui: EmptyState renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 1.964521
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Alert renders the contract's labels, ids and data-testid values
+ok 96 - panel-frame-ui: Alert renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.423603
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: FilterBar renders the contract's labels, ids and data-testid values
+ok 97 - panel-frame-ui: FilterBar renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 1.647787
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Pagination renders the contract's labels, ids and data-testid values
+ok 98 - panel-frame-ui: Pagination renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 43.525607
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Form renders the contract's labels, ids and data-testid values
+ok 99 - panel-frame-ui: Form renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.746409
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: InlineForm renders the contract's labels, ids and data-testid values
+ok 100 - panel-frame-ui: InlineForm renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 24.380105
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: TextField renders the contract's labels, ids and data-testid values
+ok 101 - panel-frame-ui: TextField renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.934931
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: TextArea renders the contract's labels, ids and data-testid values
+ok 102 - panel-frame-ui: TextArea renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.553891
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Checkbox renders the contract's labels, ids and data-testid values
+ok 103 - panel-frame-ui: Checkbox renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 11.337126
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: SelectField renders the contract's labels, ids and data-testid values
+ok 104 - panel-frame-ui: SelectField renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.522942
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: MultiSelect renders the contract's labels, ids and data-testid values
+ok 105 - panel-frame-ui: MultiSelect renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.53139
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: FilterBar with a search box renders the contract's labels, ids and data-testid values
+ok 106 - panel-frame-ui: FilterBar with a search box renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.463295
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: DescriptionList renders the contract's labels, ids and data-testid values
+ok 107 - panel-frame-ui: DescriptionList renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.491134
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: ConfirmDialog renders the contract's labels, ids and data-testid values
+ok 108 - panel-frame-ui: ConfirmDialog renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 26.317028
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Breadcrumbs renders the contract's labels, ids and data-testid values
+ok 109 - panel-frame-ui: Breadcrumbs renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.484376
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Sheet renders the contract's labels, ids and data-testid values
+ok 110 - panel-frame-ui: Sheet renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.474067
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Tabs renders the contract's labels, ids and data-testid values
+ok 111 - panel-frame-ui: Tabs renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.684334
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Board + BoardCard renders the contract's labels, ids and data-testid values
+ok 112 - panel-frame-ui: Board + BoardCard renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.662836
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: StatGrid + StatCard renders the contract's labels, ids and data-testid values
+ok 113 - panel-frame-ui: StatGrid + StatCard renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.361089
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Toaster renders the contract's labels, ids and data-testid values
+ok 114 - panel-frame-ui: Toaster renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 4.879992
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: the kit is "panel-frame-ui" and exports every contract component
+ok 115 - panel-frame-ui: the kit is "panel-frame-ui" and exports every contract component
+  ---
+  duration_ms: 0.190421
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: the Shell has exactly one Main landmark, links that keep their names, and the phone drawer's menu button
+ok 116 - panel-frame-ui: the Shell has exactly one Main landmark, links that keep their names, and the phone drawer's menu button
+  ---
+  duration_ms: 0.806179
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: the top bar layout has one Main landmark across the top, no collapse toggle, and the same menu button and links
+ok 117 - panel-frame-ui: the top bar layout has one Main landmark across the top, no collapse toggle, and the same menu button and links
+  ---
+  duration_ms: 0.730987
+  type: 'test'
+  ...
+# Subtest: the built index.html applies the stored light/dark choice inline, before paint
+ok 118 - the built index.html applies the stored light/dark choice inline, before paint
+  ---
+  duration_ms: 0.172144
+  type: 'test'
+  ...
+# Subtest: request: sends JSON and parses the answer
+ok 119 - request: sends JSON and parses the answer
+  ---
+  duration_ms: 70.524939
+  type: 'test'
+  ...
+# Subtest: request: a 204 with no body is undefined
+ok 120 - request: a 204 with no body is undefined
+  ---
+  duration_ms: 0.313986
+  type: 'test'
+  ...
+# Subtest: request: a 4xx is an ApiError carrying the status and the server's message
+ok 121 - request: a 4xx is an ApiError carrying the status and the server's message
+  ---
+  duration_ms: 0.888494
+  type: 'test'
+  ...
+# Subtest: request: an error answer without a JSON message still names the status
+ok 122 - request: an error answer without a JSON message still names the status
+  ---
+  duration_ms: 0.505789
+  type: 'test'
+  ...
+# Subtest: request: a network failure is an ApiError with status 0
+ok 123 - request: a network failure is an ApiError with status 0
+  ---
+  duration_ms: 0.455079
+  type: 'test'
+  ...
+# Subtest: resourceApi: list sends the filters that have a value; get, create, edit, remove, children, counter
+ok 124 - resourceApi: list sends the filters that have a value; get, create, edit, remove, children, counter
+  ---
+  duration_ms: 30.352289
+  type: 'test'
+  ...
+# Subtest: resourceApi: edit sends PUT when the resource replaces
+ok 125 - resourceApi: edit sends PUT when the resource replaces
+  ---
+  duration_ms: 0.746688
+  type: 'test'
+  ...
+# Subtest: resourceApi: a paginated list asks for one page of defaultLimit rows and returns its items
+ok 126 - resourceApi: a paginated list asks for one page of defaultLimit rows and returns its items
+  ---
+  duration_ms: 0.50521
+  type: 'test'
+  ...
+# Subtest: resourceApi: listAll reads a paginated list page by page with maxLimit rows each
+ok 127 - resourceApi: listAll reads a paginated list page by page with maxLimit rows each
+  ---
+  duration_ms: 0.730105
+  type: 'test'
+  ...
+# Subtest: resourceApi: listAll of an unpaginated list is one request
+ok 128 - resourceApi: listAll of an unpaginated list is one request
+  ---
+  duration_ms: 0.320996
+  type: 'test'
+  ...
+# Subtest: request: a refusal that names a field carries it on the ApiError, and one that does not has none
+ok 129 - request: a refusal that names a field carries it on the ApiError, and one that does not has none
+  ---
+  duration_ms: 0.575864
+  type: 'test'
+  ...
+# Subtest: keys: every key starts with the resource's path; holds() also finds the nested lists showing its rows
+ok 130 - keys: every key starts with the resource's path; holds() also finds the nested lists showing its rows
+  ---
+  duration_ms: 1.16395
+  type: 'test'
+  ...
+# Subtest: a refused request is not retried
+ok 131 - a refused request is not retried
+  ---
+  duration_ms: 0.377767
+  type: 'test'
+  ...
+# Subtest: optimisticEdit shows the edit in the row and every list holding it; rollback puts it back
+ok 132 - optimisticEdit shows the edit in the row and every list holding it; rollback puts it back
+  ---
+  duration_ms: 1.828941
+  type: 'test'
+  ...
+# Subtest: optimisticRemove takes rows out of every list; rollback brings them back
+ok 133 - optimisticRemove takes rows out of every list; rollback brings them back
+  ---
+  duration_ms: 0.698222
+  type: 'test'
+  ...
+# Subtest: afterChange drops what no page shows, keeps the answered row, and leaves other resources alone
+ok 134 - afterChange drops what no page shows, keeps the answered row, and leaves other resources alone
+  ---
+  duration_ms: 1.006038
+  type: 'test'
+  ...
+# Subtest: afterChange refetches a list a page is showing, and never a deleted row a page still shows
+ok 135 - afterChange refetches a list a page is showing, and never a deleted row a page still shows
+  ---
+  duration_ms: 5.131666
+  type: 'test'
+  ...
+# Subtest: a cascade child is named with its count, and the title names the record
+ok 136 - a cascade child is named with its count, and the title names the record
+  ---
+  duration_ms: 0.803609
+  type: 'test'
+  ...
+# Subtest: one child is singular, none is left out, an unknown count still names the child
+ok 137 - one child is singular, none is left out, an unknown count still names the child
+  ---
+  duration_ms: 0.182401
+  type: 'test'
+  ...
+# Subtest: a restrict child that has rows is named in the dialog as what stops the delete
+ok 138 - a restrict child that has rows is named in the dialog as what stops the delete
+  ---
+  duration_ms: 0.116876
+  type: 'test'
+  ...
+# Subtest: a restrict child whose count is unknown is named in the dialog
+ok 139 - a restrict child whose count is unknown is named in the dialog
+  ---
+  duration_ms: 0.14179
+  type: 'test'
+  ...
+# Subtest: a resource nothing refers to says only that it cannot be undone
+ok 140 - a resource nothing refers to says only that it cannot be undone
+  ---
+  duration_ms: 0.083926
+  type: 'test'
+  ...
+# Subtest: deleting several lists up to three titles, then how many more
+ok 141 - deleting several lists up to three titles, then how many more
+  ---
+  duration_ms: 0.750136
+  type: 'test'
+  ...
+# Subtest: coerce: numbers from text, never NaN; an empty number is left out
+ok 142 - coerce: numbers from text, never NaN; an empty number is left out
+  ---
+  duration_ms: 0.900069
+  type: 'test'
+  ...
+# Subtest: initialValues: defaults on create, the row's values on edit
+ok 143 - initialValues: defaults on create, the row's values on edit
+  ---
+  duration_ms: 0.659018
+  type: 'test'
+  ...
+# Subtest: formBody: create sends every field with a value; an empty optional field is left out, an empty required one is sent blank
+ok 144 - formBody: create sends every field with a value; an empty optional field is left out, an empty required one is sent blank
+  ---
+  duration_ms: 0.149891
+  type: 'test'
+  ...
+# Subtest: formBody: edit never sends an immutable field
+ok 145 - formBody: edit never sends an immutable field
+  ---
+  duration_ms: 0.171929
+  type: 'test'
+  ...
+# Subtest: readOnlyText: an immutable field on edit shows its value as text; a ref by its parent's display value
+ok 146 - readOnlyText: an immutable field on edit shows its value as text; a ref by its parent's display value
+  ---
+  duration_ms: 0.141738
+  type: 'test'
+  ...
+# Subtest: fieldErrors: the first message per field, none for a valid body
+ok 147 - fieldErrors: the first message per field, none for a valid body
+  ---
+  duration_ms: 10.651323
+  type: 'test'
+  ...
+# Subtest: displayOf: the title fields joined, else the resource and the start of the id, never the whole id
+ok 148 - displayOf: the title fields joined, else the resource and the start of the id, never the whole id
+  ---
+  duration_ms: 0.166799
+  type: 'test'
+  ...
+# Subtest: homeUrl: the list when there is one, else the new page
+ok 149 - homeUrl: the list when there is one, else the new page
+  ---
+  duration_ms: 0.102346
+  type: 'test'
+  ...
+# Subtest: openParam, tabParam, viewParam and modeParam read the query and ignore what they do not know
+ok 150 - openParam, tabParam, viewParam and modeParam read the query and ignore what they do not know
+  ---
+  duration_ms: 7.38361
+  type: 'test'
+  ...
+# Subtest: withParams sets and removes keys and keeps the others
+ok 151 - withParams sets and removes keys and keeps the others
+  ---
+  duration_ms: 0.528089
+  type: 'test'
+  ...
+# Subtest: boardable: a state machine with 3 to 7 states, or whenever the spec asks for a board
+ok 152 - boardable: a state machine with 3 to 7 states, or whenever the spec asks for a board
+  ---
+  duration_ms: 0.340182
+  type: 'test'
+  ...
+# Subtest: movesFrom: the transitions that leave a state, and nothing for an action that is not a move
+ok 153 - movesFrom: the transitions that leave a state, and nothing for an action that is not a move
+  ---
+  duration_ms: 0.665792
+  type: 'test'
+  ...
+# Subtest: the overview's numbers: totals by operation, and a count per state in the machine's order
+ok 154 - the overview's numbers: totals by operation, and a count per state in the machine's order
+  ---
+  duration_ms: 4.802323
+  type: 'test'
+  ...
+# Subtest: toasts: newest last, at most three, dismissed by id
+ok 155 - toasts: newest last, at most three, dismissed by id
+  ---
+  duration_ms: 0.363314
+  type: 'test'
+  ...
+# Subtest: toast copy names the thing and cuts a long title
+ok 156 - toast copy names the thing and cuts a long title
+  ---
+  duration_ms: 0.239101
+  type: 'test'
+  ...
+# Subtest: the base is /ui
+ok 157 - the base is /ui
+  ---
+  duration_ms: 1.103755
+  type: 'test'
+  ...
+# Subtest: matchRoute: home, list, new, detail and edit
+ok 158 - matchRoute: home, list, new, detail and edit
+  ---
+  duration_ms: 1.125322
+  type: 'test'
+  ...
+# Subtest: matchRoute: anything else is no route
+ok 159 - matchRoute: anything else is no route
+  ---
+  duration_ms: 0.301736
+  type: 'test'
+  ...
+# Subtest: routeUrl builds what matchRoute reads, with the id encoded
+ok 160 - routeUrl builds what matchRoute reads, with the id encoded
+  ---
+  duration_ms: 0.385709
+  type: 'test'
+  ...
+# Subtest: routeUrl puts the list page in ?page=<n>; page 1 is the bare URL
+ok 161 - routeUrl puts the list page in ?page=<n>; page 1 is the bare URL
+  ---
+  duration_ms: 0.151487
+  type: 'test'
+  ...
+# Subtest: pageParam: a whole number from 1, else page 1
+ok 162 - pageParam: a whole number from 1, else page 1
+  ---
+  duration_ms: 6.802467
+  type: 'test'
+  ...
+# Subtest: GET / redirects to /ui/
+ok 163 - GET / redirects to /ui/
+  ---
+  duration_ms: 4578.471447
+  type: 'test'
+  ...
+# Subtest: GET /ui/ is the built index.html
+ok 164 - GET /ui/ is the built index.html
+  ---
+  duration_ms: 17.686379
+  type: 'test'
+  ...
+# Subtest: a client route answers the same index.html
+ok 165 - a client route answers the same index.html
+  ---
+  duration_ms: 40.81638
+  type: 'test'
+  ...
+# Subtest: a built asset is served as is
+ok 166 - a built asset is served as is
+  ---
+  duration_ms: 22.706679
+  type: 'test'
+  ...
+# Subtest: a missing asset is the JSON 404
+ok 167 - a missing asset is the JSON 404
+  ---
+  duration_ms: 17.868124
+  type: 'test'
+  ...
+# Subtest: a path that tries to leave dist/web never returns a file outside it
+ok 168 - a path that tries to leave dist/web never returns a file outside it
+  ---
+  duration_ms: 11.135722
+  type: 'test'
+  ...
+# Subtest: a POST under /ui/ is not answered with the page
+ok 169 - a POST under /ui/ is not answered with the page
+  ---
+  duration_ms: 2.667049
+  type: 'test'
+  ...
+# Subtest: an API route still answers JSON beside the UI
+ok 170 - an API route still answers JSON beside the UI
+  ---
+  duration_ms: 1.939021
+  type: 'test'
+  ...
+# Subtest: a new store has no filters, nothing ticked and no draft
+ok 171 - a new store has no filters, nothing ticked and no draft
+  ---
+  duration_ms: 1.046343
+  type: 'test'
+  ...
+# Subtest: the filter draft is shown only on apply, and applying clears the selection
+ok 172 - the filter draft is shown only on apply, and applying clears the selection
+  ---
+  duration_ms: 0.212732
+  type: 'test'
+  ...
+# Subtest: ticking toggles a row, setSelected replaces the selection without repeats
+ok 173 - ticking toggles a row, setSelected replaces the selection without repeats
+  ---
+  duration_ms: 0.158714
+  type: 'test'
+  ...
+# Subtest: the new-row draft is kept as a copy and cleared on demand
+ok 174 - the new-row draft is kept as a copy and cleared on demand
+  ---
+  duration_ms: 0.153932
+  type: 'test'
+  ...
+# Subtest: two stores do not share state
+ok 175 - two stores do not share state
+  ---
+  duration_ms: 0.135554
+  type: 'test'
+  ...
+# Subtest: selectedAmong: only ticked rows still shown, in the order shown
+ok 176 - selectedAmong: only ticked rows still shown, in the order shown
+  ---
+  duration_ms: 0.107264
+  type: 'test'
+  ...
+# Subtest: a date and time typed in the person's zone goes to the server as the same UTC instant, and comes back as it was typed
+ok 177 - a date and time typed in the person's zone goes to the server as the same UTC instant, and comes back as it was typed
+  ---
+  duration_ms: 56.453596
+  type: 'test'
+  ...
+# Subtest: text that is not a local date and time stays text, so the form's check names it
+ok 178 - text that is not a local date and time stays text, so the form's check names it
+  ---
+  duration_ms: 0.267249
+  type: 'test'
+  ...
+# Subtest: a moment is shown with its zone named
+ok 179 - a moment is shown with its zone named
+  ---
+  duration_ms: 41.656594
+  type: 'test'
+  ...
+# Subtest: money is shown in its currency at the currency's decimals
+ok 180 - money is shown in its currency at the currency's decimals
+  ---
+  duration_ms: 7.229971
+  type: 'test'
+  ...
+# Subtest: tags are typed as a comma list and sent as a list
+ok 181 - tags are typed as a comma list and sent as a list
+  ---
+  duration_ms: 0.72204
+  type: 'test'
+  ...
+# Subtest: coerce: a datetime goes as UTC, money stays the typed text, a percent is a number
+ok 182 - coerce: a datetime goes as UTC, money stays the typed text, a percent is a number
+  ---
+  duration_ms: 4.414381
+  type: 'test'
+  ...
+# Subtest: initialValues and formBody round-trip a row of the new kinds
+ok 183 - initialValues and formBody round-trip a row of the new kinds
+  ---
+  duration_ms: 0.401603
+  type: 'test'
+  ...
+# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency
+ok 184 - a field that cannot be changed shows the instant with its zone and the amount in its currency
+  ---
+  duration_ms: 0.45376
+  type: 'test'
+  ...
+1..184
+# tests 184
+# suites 0
+# pass 181
+# fail 2
+# cancelled 0
+# skipped 1
+# todo 0
+# duration_ms 13790.113789
+

@@ -1,21 +1,21 @@
 {
   "name": "feedback \u2014 a detractor tagged, triaged and closed, with the topic's average following along",
-  "description": "Written from targets/feedback/requests.md only. The UI makes a topic, kept in lower case, and refuses the same name in capitals. Over HTTP a detractor arrives with a repeated area and a +01:00 time, a promoter arrives already tagged, and a score of 11 is refused. The UI shows the detractor new and refuses Triage with no topic; once tagged over HTTP the UI triages it, and the topic shows two pieces of feedback averaging 6.5. Closed, it can't be changed or lose its topic; the UI lists it as closed. Deleting the untriaged promoter leaves the topic at one, averaging 3.",
+  "description": "Written from targets/feedback/requests.md only. The UI makes a topic (typed in lower case: the create step checks the page shows what was typed) and refuses the same name in capitals. Over HTTP a detractor arrives with a repeated area and a +01:00 time, a promoter arrives already tagged, and a score of 11 is refused. The UI shows the detractor new and refuses Triage with no topic; once tagged over HTTP the UI triages it, and the topic shows two pieces of feedback averaging 6.5. Closed, it can't be changed or lose its topic; the UI lists it as closed. Deleting the untriaged promoter leaves the topic at one, averaging 3.",
   "steps": [
     {
       "action": "feedback_create",
-      "description": "UI: make the topic Late driver",
+      "description": "UI: make the topic late driver",
       "extra": {
         "resource": "topics",
         "values": {
-          "Name": "Late driver"
+          "Name": "late driver"
         },
         "store_id_as": "late_id"
       }
     },
     {
       "action": "feedback_assert_detail",
-      "description": "UI: kept in lower case, with no feedback yet",
+      "description": "UI: it shows with no feedback yet",
       "extra": {
         "resource": "topics",
         "values": {

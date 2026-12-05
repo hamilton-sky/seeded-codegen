@@ -1,0 +1,5 @@
+wrote stub: src/server/cost-centre.custom.ts
+wrote stub: src/server/expense.custom.ts
+wrote stub: test/cost-centre.custom.test.ts
+wrote stub: test/expense.custom.test.ts
+ok: 2 resources, UI "expenses" built, strict tsc clean (server and web), generated tests passed -> /home/claude/refspec/seeded/expenses/opus/app

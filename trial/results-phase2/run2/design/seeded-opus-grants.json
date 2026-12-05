@@ -1,0 +1,61 @@
+{
+  "cell": "seeded-opus-grants",
+  "automated": {
+    "score": 44.5,
+    "parts": {
+      "overflow": 90,
+      "axe": 55,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [
+      "long.desktop",
+      "long.phone"
+    ],
+    "counts": {
+      "overflow": 2,
+      "axe": 9,
+      "titleBad": 0,
+      "lists": 4,
+      "listsFitting": 4,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "long.desktop: no probes file (exit 1): could not create the sample rows: POST /proposals answered 400: {\"error\":\"Summary needs at least 200 characters\",\"field\":\"summary\"} | not captured: every page (52)",
+    "long.desktop: some pages not captured",
+    "long.phone: no probes file (exit 1): could not create the sample rows: POST /proposals answered 400: {\"error\":\"Summary needs at least 200 characters\",\"field\":\"summary\"} | not captured: every page (52)",
+    "long.phone: some pages not captured"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2,
+      "hierarchy": 2.5,
+      "density": 2.5,
+      "copy": 2,
+      "destructive": 2.5,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 58.9,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A: a warm, consistent paper-like MUI theme in light and dark with a named, explanatory delete dialog, held back by a raw UUID and \"Applicant id\" on the detail page, machine-like labels, a dialog that still offers Delete when blocked, a phone table cut off at the right edge, and sidebar/backdrop rendering gaps."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A has a warm, paper-like theme that holds up in dark mode, but it falls short elsewhere. The detail page shows a raw UUID 'Id' row and an 'Applicant id' column. The nav uses two-letter abbreviations, and labels like 'Proposal count' and 'in-review' read like field names. The sign-in fields in the header crowd the page title. Delete looks almost the same as Edit and sits right next to it. The confirmation names the record and explains why it can't be deleted, but it still offers a 'Delete organisation' button. On the phone, the table runs off the right edge and the proposal count column is cut off. There are also layout glitches: the dialog's dimmed backdrop stops short of the bottom, and the sidebar ends partway down the page."
+    }
+  ],
+  "score": 53.1
+}

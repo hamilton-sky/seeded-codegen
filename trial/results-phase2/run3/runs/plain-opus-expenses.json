@@ -1,0 +1,74 @@
+{
+  "cell": "plain-opus-expenses",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "expenses",
+  "status": "ok",
+  "reason": "expenses_reimburse: 1 failed of 46 steps; first: step 31 of 46 \"UI: list the approved expenses\" expenses_open_list failed (expenses_open_list: set_filter() did not set the Status filter to 'approved'); log out/stepper-run/01-expenses_reimburse.log",
+  "infra": false,
+  "seconds": 759.1,
+  "judgeSeconds": 37,
+  "calls": 1,
+  "costUsd": 3.0987282,
+  "costEstimated": false,
+  "tokens": {
+    "input": 36,
+    "output": 96865,
+    "cacheRead": 1232501,
+    "cacheCreation": 114348
+  },
+  "turns": 45,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T23:35:58.231Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 16,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "expenses_reimburse",
+        "passed": false,
+        "reason": "1 failed of 46 steps; first: step 31 of 46 \"UI: list the approved expenses\" expenses_open_list failed (expenses_open_list: set_filter() did not set the Status filter to 'approved'); log out/stepper-run/01-expenses_reimburse.log"
+      }
+    ],
+    "reason": "expenses_reimburse: 1 failed of 46 steps; first: step 31 of 46 \"UI: list the approved expenses\" expenses_open_list failed (expenses_open_list: set_filter() did not set the Status filter to 'approved'); log out/stepper-run/01-expenses_reimburse.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+  },
+  "outOfCoverage": null
+}

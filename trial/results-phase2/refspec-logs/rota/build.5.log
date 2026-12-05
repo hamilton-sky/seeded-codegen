@@ -1,0 +1,1210 @@
+GATE FAILED (generated tests):
+TAP version 13
+# Subtest: GET / redirects to /ui/
+ok 1 - GET / redirects to /ui/
+  ---
+  duration_ms: 2625.480819
+  type: 'test'
+  ...
+# Subtest: an unknown path is 404 with a JSON error
+ok 2 - an unknown path is 404 with a JSON error
+  ---
+  duration_ms: 11.861098
+  type: 'test'
+  ...
+# Subtest: a body that is not JSON is 400 with a JSON error
+ok 3 - a body that is not JSON is 400 with a JSON error
+  ---
+  duration_ms: 16.724603
+  type: 'test'
+  ...
+# Subtest: a body that cannot be decompressed is 400 with a JSON error, not 500
+ok 4 - a body that cannot be decompressed is 400 with a JSON error, not 500
+  ---
+  duration_ms: 13.793982
+  type: 'test'
+  ...
+# Subtest: every table exists and starts empty
+ok 5 - every table exists and starts empty
+  ---
+  duration_ms: 11.831524
+  type: 'test'
+  ...
+# Subtest: Volunteer: create is 201 with a string id
+ok 6 - Volunteer: create is 201 with a string id
+  ---
+  duration_ms: 12.767987
+  type: 'test'
+  ...
+# Subtest: Volunteer: GET /:id returns the created row; an unknown id is 404
+ok 7 - Volunteer: GET /:id returns the created row; an unknown id is 404
+  ---
+  duration_ms: 21.096611
+  type: 'test'
+  ...
+# Subtest: Volunteer: the list contains the created row
+ok 8 - Volunteer: the list contains the created row
+  ---
+  duration_ms: 13.633787
+  type: 'test'
+  ...
+# Subtest: Volunteer: leaving out fullName is 400
+ok 9 - Volunteer: leaving out fullName is 400
+  ---
+  duration_ms: 5.768748
+  type: 'test'
+  ...
+# Subtest: Volunteer: leaving out phone is 400
+ok 10 - Volunteer: leaving out phone is 400
+  ---
+  duration_ms: 4.902948
+  type: 'test'
+  ...
+# Subtest: Volunteer: leaving out userName is 400
+ok 11 - Volunteer: leaving out userName is 400
+  ---
+  duration_ms: 5.045382
+  type: 'test'
+  ...
+# Subtest: Volunteer: a blank fullName is 400
+ok 12 - Volunteer: a blank fullName is 400
+  ---
+  duration_ms: 5.114727
+  type: 'test'
+  ...
+# Subtest: Volunteer: a blank phone is 400
+ok 13 - Volunteer: a blank phone is 400
+  ---
+  duration_ms: 4.711992
+  type: 'test'
+  ...
+# Subtest: Volunteer: a blank userName is 400
+ok 14 - Volunteer: a blank userName is 400
+  ---
+  duration_ms: 4.460363
+  type: 'test'
+  ...
+# Subtest: Volunteer: fullName rejects 1 characters for minLength 2
+ok 15 - Volunteer: fullName rejects 1 characters for minLength 2
+  ---
+  duration_ms: 4.47888
+  type: 'test'
+  ...
+# Subtest: Volunteer: fullName rejects 101 characters for maxLength 100
+ok 16 - Volunteer: fullName rejects 101 characters for maxLength 100
+  ---
+  duration_ms: 4.433468
+  type: 'test'
+  ...
+# Subtest: Volunteer: userName rejects 101 characters for maxLength 100
+ok 17 - Volunteer: userName rejects 101 characters for maxLength 100
+  ---
+  duration_ms: 7.753626
+  type: 'test'
+  ...
+# Subtest: Volunteer: a phone that is not a phone number is 400
+ok 18 - Volunteer: a phone that is not a phone number is 400
+  ---
+  duration_ms: 20.935081
+  type: 'test'
+  ...
+# Subtest: Volunteer: a duplicate userName is 409
+ok 19 - Volunteer: a duplicate userName is 409
+  ---
+  duration_ms: 10.473242
+  type: 'test'
+  ...
+# Subtest: Volunteer: a duplicate userName in PATCH is 409; a row may keep its own userName
+ok 20 - Volunteer: a duplicate userName in PATCH is 409; a row may keep its own userName
+  ---
+  duration_ms: 16.645097
+  type: 'test'
+  ...
+# Subtest: Volunteer: delete is 204, then 404
+ok 21 - Volunteer: delete is 204, then 404
+  ---
+  duration_ms: 10.372675
+  type: 'test'
+  ...
+# Subtest: Volunteer: with no children, shiftCount is empty
+ok 22 - Volunteer: with no children, shiftCount is empty
+  ---
+  duration_ms: 8.291783
+  type: 'test'
+  ...
+# Subtest: Volunteer: create with no user is 401
+ok 23 - Volunteer: create with no user is 401
+  ---
+  duration_ms: 5.427025
+  type: 'test'
+  ...
+# Subtest: Volunteer: another user without a role cannot delete the row: 403
+ok 24 - Volunteer: another user without a role cannot delete the row: 403
+  ---
+  duration_ms: 10.248644
+  type: 'test'
+  ...
+# Subtest: Volunteer: ?q= finds a row by a word of a search field, ignoring case
+ok 25 - Volunteer: ?q= finds a row by a word of a search field, ignoring case
+  ---
+  duration_ms: 60.342982
+  type: 'test'
+  ...
+# Subtest: Volunteer: ?q= with several words needs every one of them
+ok 26 - Volunteer: ?q= with several words needs every one of them
+  ---
+  duration_ms: 33.188448
+  type: 'test'
+  ...
+# Subtest: Volunteer: ?q= takes %, _ and \\ as plain text
+ok 27 - Volunteer: ?q= takes %, _ and \\ as plain text
+  ---
+  duration_ms: 19.167641
+  type: 'test'
+  ...
+# Subtest: Volunteer: ?userName=me lists only the rows of the signed-in user
+ok 28 - Volunteer: ?userName=me lists only the rows of the signed-in user
+  ---
+  duration_ms: 22.167408
+  type: 'test'
+  ...
+# Subtest: Shift: create is 201 with a string id
+ok 29 - Shift: create is 201 with a string id
+  ---
+  duration_ms: 12.16057
+  type: 'test'
+  ...
+# Subtest: Shift: GET /:id returns the created row; an unknown id is 404
+ok 30 - Shift: GET /:id returns the created row; an unknown id is 404
+  ---
+  duration_ms: 9.281364
+  type: 'test'
+  ...
+# Subtest: Shift: the list contains the created row
+ok 31 - Shift: the list contains the created row
+  ---
+  duration_ms: 7.26032
+  type: 'test'
+  ...
+# Subtest: Shift: leaving out title is 400
+ok 32 - Shift: leaving out title is 400
+  ---
+  duration_ms: 5.00998
+  type: 'test'
+  ...
+# Subtest: Shift: leaving out startsAt is 400
+ok 33 - Shift: leaving out startsAt is 400
+  ---
+  duration_ms: 6.02338
+  type: 'test'
+  ...
+# Subtest: Shift: leaving out endsAt is 400
+ok 34 - Shift: leaving out endsAt is 400
+  ---
+  duration_ms: 4.73059
+  type: 'test'
+  ...
+# Subtest: Shift: leaving out cap is 400
+ok 35 - Shift: leaving out cap is 400
+  ---
+  duration_ms: 8.115033
+  type: 'test'
+  ...
+# Subtest: Shift: a blank title is 400
+ok 36 - Shift: a blank title is 400
+  ---
+  duration_ms: 4.830834
+  type: 'test'
+  ...
+# Subtest: Shift: a blank startsAt is 400
+ok 37 - Shift: a blank startsAt is 400
+  ---
+  duration_ms: 4.829939
+  type: 'test'
+  ...
+# Subtest: Shift: a blank endsAt is 400
+ok 38 - Shift: a blank endsAt is 400
+  ---
+  duration_ms: 5.53492
+  type: 'test'
+  ...
+# Subtest: Shift: a startsAt that is not a date and time is 400
+ok 39 - Shift: a startsAt that is not a date and time is 400
+  ---
+  duration_ms: 7.19245
+  type: 'test'
+  ...
+# Subtest: Shift: a endsAt that is not a date and time is 400
+ok 40 - Shift: a endsAt that is not a date and time is 400
+  ---
+  duration_ms: 21.852922
+  type: 'test'
+  ...
+# Subtest: Shift: title rejects 2 characters for minLength 3
+ok 41 - Shift: title rejects 2 characters for minLength 3
+  ---
+  duration_ms: 5.59534
+  type: 'test'
+  ...
+# Subtest: Shift: title rejects 81 characters for maxLength 80
+ok 42 - Shift: title rejects 81 characters for maxLength 80
+  ---
+  duration_ms: 4.893923
+  type: 'test'
+  ...
+# Subtest: Shift: cap rejects 0 for min 1
+ok 43 - Shift: cap rejects 0 for min 1
+  ---
+  duration_ms: 5.134337
+  type: 'test'
+  ...
+# Subtest: Shift: cap rejects 51 for max 50
+ok 44 - Shift: cap rejects 51 for max 50
+  ---
+  duration_ms: 5.075156
+  type: 'test'
+  ...
+# Subtest: Shift: a startsAt with no time zone is 400
+ok 45 - Shift: a startsAt with no time zone is 400
+  ---
+  duration_ms: 7.711334
+  type: 'test'
+  ...
+# Subtest: Shift: a endsAt with no time zone is 400
+ok 46 - Shift: a endsAt with no time zone is 400
+  ---
+  duration_ms: 9.351944
+  type: 'test'
+  ...
+# Subtest: Shift: startsAt is answered in UTC to the millisecond
+ok 47 - Shift: startsAt is answered in UTC to the millisecond # SKIP hook refused: Ends at must be after starts at
+  ---
+  duration_ms: 4.111003
+  type: 'test'
+  ...
+# Subtest: Shift: startsAt may leave out its seconds
+ok 48 - Shift: startsAt may leave out its seconds # SKIP hook refused: Ends at must be after starts at
+  ---
+  duration_ms: 4.414356
+  type: 'test'
+  ...
+# Subtest: Shift: startsAt cuts a fraction to milliseconds
+ok 49 - Shift: startsAt cuts a fraction to milliseconds # SKIP hook refused: Ends at must be after starts at
+  ---
+  duration_ms: 6.066331
+  type: 'test'
+  ...
+# Subtest: Shift: endsAt is answered in UTC to the millisecond
+ok 50 - Shift: endsAt is answered in UTC to the millisecond # SKIP hook refused: A shift can be at most 12 hours long
+  ---
+  duration_ms: 3.941637
+  type: 'test'
+  ...
+# Subtest: Shift: endsAt may leave out its seconds
+ok 51 - Shift: endsAt may leave out its seconds # SKIP hook refused: A shift can be at most 12 hours long
+  ---
+  duration_ms: 4.598349
+  type: 'test'
+  ...
+# Subtest: Shift: endsAt cuts a fraction to milliseconds
+ok 52 - Shift: endsAt cuts a fraction to milliseconds # SKIP hook refused: A shift can be at most 12 hours long
+  ---
+  duration_ms: 4.15196
+  type: 'test'
+  ...
+# Subtest: Shift: delete is 204, then 404
+ok 53 - Shift: delete is 204, then 404
+  ---
+  duration_ms: 12.667226
+  type: 'test'
+  ...
+# Subtest: Shift: filled is set by the server: a filled sent on create is ignored
+ok 54 - Shift: filled is set by the server: a filled sent on create is ignored
+  ---
+  duration_ms: 6.228379
+  type: 'test'
+  ...
+# Subtest: Shift: spotsLeft is set by the server: a spotsLeft sent on create is ignored
+ok 55 - Shift: spotsLeft is set by the server: a spotsLeft sent on create is ignored
+  ---
+  duration_ms: 8.513854
+  type: 'test'
+  ...
+# Subtest: Shift: status is set by the server: a status sent on create is ignored
+ok 56 - Shift: status is set by the server: a status sent on create is ignored
+  ---
+  duration_ms: 4.990729
+  type: 'test'
+  ...
+# Subtest: Shift: cancel on an unknown id is 404
+ok 57 - Shift: cancel on an unknown id is 404
+  ---
+  duration_ms: 4.486154
+  type: 'test'
+  ...
+# Subtest: Shift: create with no user is 401
+ok 58 - Shift: create with no user is 401
+  ---
+  duration_ms: 3.670906
+  type: 'test'
+  ...
+# Subtest: Shift: another user without a role cannot delete the row: 403
+ok 59 - Shift: another user without a role cannot delete the row: 403
+  ---
+  duration_ms: 6.913113
+  type: 'test'
+  ...
+# Subtest: Shift: ?q= finds a row by a word of a search field, ignoring case
+ok 60 - Shift: ?q= finds a row by a word of a search field, ignoring case
+  ---
+  duration_ms: 12.130363
+  type: 'test'
+  ...
+# Subtest: Shift: ?q= with several words needs every one of them
+ok 61 - Shift: ?q= with several words needs every one of them
+  ---
+  duration_ms: 7.939181
+  type: 'test'
+  ...
+# Subtest: Shift: ?q= takes %, _ and \\ as plain text
+ok 62 - Shift: ?q= takes %, _ and \\ as plain text
+  ---
+  duration_ms: 19.920253
+  type: 'test'
+  ...
+# Subtest: Shift: startsAtMin and startsAtMax are inclusive, and either may be left out
+ok 63 - Shift: startsAtMin and startsAtMax are inclusive, and either may be left out
+  ---
+  duration_ms: 14.894912
+  type: 'test'
+  ...
+# Subtest: Shift: a startsAtMin or startsAtMax that is not a instant is 400 naming it
+ok 64 - Shift: a startsAtMin or startsAtMax that is not a instant is 400 naming it
+  ---
+  duration_ms: 4.210737
+  type: 'test'
+  ...
+# Subtest: Shift: ?sort=startsAt and ?sort=-startsAt order the list
+ok 65 - Shift: ?sort=startsAt and ?sort=-startsAt order the list
+  ---
+  duration_ms: 10.085442
+  type: 'test'
+  ...
+# Subtest: Shift: ?sort=title and ?sort=-title order the list
+ok 66 - Shift: ?sort=title and ?sort=-title order the list
+  ---
+  duration_ms: 9.539882
+  type: 'test'
+  ...
+# Subtest: Shift: ?sort= with a field that is not sortable is 400 naming sort
+ok 67 - Shift: ?sort= with a field that is not sortable is 400 naming sort
+  ---
+  duration_ms: 5.179454
+  type: 'test'
+  ...
+# Subtest: Signup: create is 201 with a string id
+ok 68 - Signup: create is 201 with a string id # SKIP hook refused: You can only sign yourself up
+  ---
+  duration_ms: 26.456624
+  type: 'test'
+  ...
+# Subtest: Signup: GET /:id returns the created row; an unknown id is 404
+ok 69 - Signup: GET /:id returns the created row; an unknown id is 404 # SKIP hook refused: You can only sign yourself up
+  ---
+  duration_ms: 20.767054
+  type: 'test'
+  ...
+# Subtest: Signup: the list contains the created row
+ok 70 - Signup: the list contains the created row # SKIP hook refused: You can only sign yourself up
+  ---
+  duration_ms: 14.961318
+  type: 'test'
+  ...
+# Subtest: Signup: leaving out shiftId is 400
+ok 71 - Signup: leaving out shiftId is 400
+  ---
+  duration_ms: 10.151686
+  type: 'test'
+  ...
+# Subtest: Signup: leaving out volunteerId is 400
+ok 72 - Signup: leaving out volunteerId is 400
+  ---
+  duration_ms: 22.016092
+  type: 'test'
+  ...
+# Subtest: Signup: a blank shiftId is 400
+ok 73 - Signup: a blank shiftId is 400
+  ---
+  duration_ms: 11.150076
+  type: 'test'
+  ...
+# Subtest: Signup: a blank volunteerId is 400
+ok 74 - Signup: a blank volunteerId is 400
+  ---
+  duration_ms: 10.999407
+  type: 'test'
+  ...
+# Subtest: Signup: a shiftId naming a missing Shift is 400
+ok 75 - Signup: a shiftId naming a missing Shift is 400
+  ---
+  duration_ms: 12.56982
+  type: 'test'
+  ...
+# Subtest: Signup: deleting a Shift that still has a Signup (restrict) is 409
+ok 76 - Signup: deleting a Shift that still has a Signup (restrict) is 409 # SKIP hook refused: You can only sign yourself up
+  ---
+  duration_ms: 15.081142
+  type: 'test'
+  ...
+# Subtest: Signup: GET /shifts/:id/signups lists the Shift's signups; an unknown Shift is 404
+ok 77 - Signup: GET /shifts/:id/signups lists the Shift's signups; an unknown Shift is 404 # SKIP hook refused: You can only sign yourself up
+  ---
+  duration_ms: 30.742297
+  type: 'test'
+  ...
+# Subtest: Signup: a volunteerId naming a missing Volunteer is 400
+ok 78 - Signup: a volunteerId naming a missing Volunteer is 400
+  ---
+  duration_ms: 19.312231
+  type: 'test'
+  ...
+# Subtest: Signup: deleting a Volunteer deletes its signups (cascade)
+ok 79 - Signup: deleting a Volunteer deletes its signups (cascade) # SKIP hook refused: You can only sign yourself up
+  ---
+  duration_ms: 15.098148
+  type: 'test'
+  ...
+# Subtest: Signup: GET /volunteers/:id/signups lists the Volunteer's signups; an unknown Volunteer is 404
+ok 80 - Signup: GET /volunteers/:id/signups lists the Volunteer's signups; an unknown Volunteer is 404 # SKIP hook refused: You can only sign yourself up
+  ---
+  duration_ms: 19.125736
+  type: 'test'
+  ...
+# Subtest: Signup: status is set by the server: a status sent on create is ignored
+ok 81 - Signup: status is set by the server: a status sent on create is ignored # SKIP hook refused: You can only sign yourself up
+  ---
+  duration_ms: 22.78252
+  type: 'test'
+  ...
+# Subtest: Signup: cancel on an unknown id is 404
+ok 82 - Signup: cancel on an unknown id is 404
+  ---
+  duration_ms: 7.5877
+  type: 'test'
+  ...
+# Subtest: Signup: adding one to a Shift that is cancelled is 409, and nothing is stored
+ok 83 - Signup: adding one to a Shift that is cancelled is 409, and nothing is stored
+  ---
+  duration_ms: 14.680657
+  type: 'test'
+  ...
+# Subtest: Signup: create with no user is 401
+ok 84 - Signup: create with no user is 401
+  ---
+  duration_ms: 9.387924
+  type: 'test'
+  ...
+# Subtest: Signup: the row's signedUpBy is the user who created it, whatever the body says
+ok 85 - Signup: the row's signedUpBy is the user who created it, whatever the body says # SKIP hook refused: You can only sign yourself up
+  ---
+  duration_ms: 17.87323
+  type: 'test'
+  ...
+# Subtest: Signup: a second row with the same shiftId and volunteerId is 409
+ok 86 - Signup: a second row with the same shiftId and volunteerId is 409 # SKIP hook refused: You can only sign yourself up
+  ---
+  duration_ms: 30.129535
+  type: 'test'
+  ...
+# Subtest: Shift: the app starts with its hooks loaded
+ok 87 - Shift: the app starts with its hooks loaded
+  ---
+  duration_ms: 2676.565689
+  type: 'test'
+  ...
+# Subtest: Shift: a new shift can't start in the past
+ok 88 - Shift: a new shift can't start in the past
+  ---
+  duration_ms: 28.545202
+  type: 'test'
+  ...
+# Subtest: Shift: ends after it starts and lasts at most 12 hours
+ok 89 - Shift: ends after it starts and lasts at most 12 hours
+  ---
+  duration_ms: 32.870655
+  type: 'test'
+  ...
+# Subtest: Shift: a new shift has every spot free
+ok 90 - Shift: a new shift has every spot free
+  ---
+  duration_ms: 11.384569
+  type: 'test'
+  ...
+# Subtest: Shift: with sign-ups, times are fixed, cap can't drop below them; cancel frees everyone
+not ok 91 - Shift: with sign-ups, times are fixed, cap can't drop below them; cancel frees everyone
+  ---
+  duration_ms: 40.42475
+  type: 'test'
+  location: '/home/claude/refspec/seeded/rota/opus/app/test/shift.custom.test.ts:61:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    403 !== 201
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 201
+  actual: 403
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/claude/refspec/seeded/rota/opus/app/test/shift.custom.test.ts:64:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: Signup: the app starts with its hooks loaded
+ok 92 - Signup: the app starts with its hooks loaded
+  ---
+  duration_ms: 2413.188415
+  type: 'test'
+  ...
+# Subtest: Signup: counts follow sign-ups, overlaps are refused, a cancelled spot is free again
+not ok 93 - Signup: counts follow sign-ups, overlaps are refused, a cancelled spot is free again
+  ---
+  duration_ms: 49.649602
+  type: 'test'
+  location: '/home/claude/refspec/seeded/rota/opus/app/test/signup.custom.test.ts:47:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    403 !== 201
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 201
+  actual: 403
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/claude/refspec/seeded/rota/opus/app/test/signup.custom.test.ts:53:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: Signup: a volunteer can't sign up someone else
+ok 94 - Signup: a volunteer can't sign up someone else
+  ---
+  duration_ms: 45.67381
+  type: 'test'
+  ...
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <div>. It was passed a child from ForwardRef(motion.div). See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <TextField>. See https://react.dev/link/warning-keys for more information.
+# Each child in a list should have a unique "key" prop.
+# Check the top-level render call using <div>. It was passed a child from ForwardRef(motion.div). See https://react.dev/link/warning-keys for more information.
+# Subtest: panel-frame-ui: UiProvider + Shell + ModeControl + PageTransition renders the contract's labels, ids and data-testid values
+ok 95 - panel-frame-ui: UiProvider + Shell + ModeControl + PageTransition renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 12.016755
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: PageHeader renders the contract's labels, ids and data-testid values
+ok 96 - panel-frame-ui: PageHeader renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.620531
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Button renders the contract's labels, ids and data-testid values
+ok 97 - panel-frame-ui: Button renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.372489
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Table renders the contract's labels, ids and data-testid values
+ok 98 - panel-frame-ui: Table renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.725329
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Badge renders the contract's labels, ids and data-testid values
+ok 99 - panel-frame-ui: Badge renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.343061
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Skeleton renders the contract's labels, ids and data-testid values
+ok 100 - panel-frame-ui: Skeleton renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.269955
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: EmptyState renders the contract's labels, ids and data-testid values
+ok 101 - panel-frame-ui: EmptyState renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.321194
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Alert renders the contract's labels, ids and data-testid values
+ok 102 - panel-frame-ui: Alert renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.229915
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: FilterBar renders the contract's labels, ids and data-testid values
+ok 103 - panel-frame-ui: FilterBar renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 1.171261
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Pagination renders the contract's labels, ids and data-testid values
+ok 104 - panel-frame-ui: Pagination renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 11.11797
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Form renders the contract's labels, ids and data-testid values
+ok 105 - panel-frame-ui: Form renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 1.044767
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: InlineForm renders the contract's labels, ids and data-testid values
+ok 106 - panel-frame-ui: InlineForm renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.758893
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: TextField renders the contract's labels, ids and data-testid values
+ok 107 - panel-frame-ui: TextField renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.374897
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: TextArea renders the contract's labels, ids and data-testid values
+ok 108 - panel-frame-ui: TextArea renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.423923
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Checkbox renders the contract's labels, ids and data-testid values
+ok 109 - panel-frame-ui: Checkbox renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.492248
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: SelectField renders the contract's labels, ids and data-testid values
+ok 110 - panel-frame-ui: SelectField renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.479627
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: MultiSelect renders the contract's labels, ids and data-testid values
+ok 111 - panel-frame-ui: MultiSelect renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.444961
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: FilterBar with a search box renders the contract's labels, ids and data-testid values
+ok 112 - panel-frame-ui: FilterBar with a search box renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.558239
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: DescriptionList renders the contract's labels, ids and data-testid values
+ok 113 - panel-frame-ui: DescriptionList renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.459138
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: ConfirmDialog renders the contract's labels, ids and data-testid values
+ok 114 - panel-frame-ui: ConfirmDialog renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.978624
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Breadcrumbs renders the contract's labels, ids and data-testid values
+ok 115 - panel-frame-ui: Breadcrumbs renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.350299
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Sheet renders the contract's labels, ids and data-testid values
+ok 116 - panel-frame-ui: Sheet renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.470782
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Tabs renders the contract's labels, ids and data-testid values
+ok 117 - panel-frame-ui: Tabs renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.606162
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Board + BoardCard renders the contract's labels, ids and data-testid values
+ok 118 - panel-frame-ui: Board + BoardCard renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.50622
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: StatGrid + StatCard renders the contract's labels, ids and data-testid values
+ok 119 - panel-frame-ui: StatGrid + StatCard renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.303161
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: Toaster renders the contract's labels, ids and data-testid values
+ok 120 - panel-frame-ui: Toaster renders the contract's labels, ids and data-testid values
+  ---
+  duration_ms: 0.33187
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: the kit is "panel-frame-ui" and exports every contract component
+ok 121 - panel-frame-ui: the kit is "panel-frame-ui" and exports every contract component
+  ---
+  duration_ms: 0.156632
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: the Shell has exactly one Main landmark, links that keep their names, and the phone drawer's menu button
+ok 122 - panel-frame-ui: the Shell has exactly one Main landmark, links that keep their names, and the phone drawer's menu button
+  ---
+  duration_ms: 0.744667
+  type: 'test'
+  ...
+# Subtest: panel-frame-ui: the top bar layout has one Main landmark across the top, no collapse toggle, and the same menu button and links
+ok 123 - panel-frame-ui: the top bar layout has one Main landmark across the top, no collapse toggle, and the same menu button and links
+  ---
+  duration_ms: 0.61672
+  type: 'test'
+  ...
+# Subtest: the built index.html applies the stored light/dark choice inline, before paint
+ok 124 - the built index.html applies the stored light/dark choice inline, before paint
+  ---
+  duration_ms: 0.13078
+  type: 'test'
+  ...
+# Subtest: Volunteer: the app starts with its hooks loaded
+ok 125 - Volunteer: the app starts with its hooks loaded
+  ---
+  duration_ms: 1796.777095
+  type: 'test'
+  ...
+# Subtest: Volunteer: a coordinator adds anyone, a user name is taken once
+ok 126 - Volunteer: a coordinator adds anyone, a user name is taken once
+  ---
+  duration_ms: 33.121378
+  type: 'test'
+  ...
+# Subtest: Volunteer: a signed-in user adds themselves
+ok 127 - Volunteer: a signed-in user adds themselves
+  ---
+  duration_ms: 26.007124
+  type: 'test'
+  ...
+# Subtest: request: sends JSON and parses the answer
+ok 128 - request: sends JSON and parses the answer
+  ---
+  duration_ms: 25.164261
+  type: 'test'
+  ...
+# Subtest: request: a 204 with no body is undefined
+ok 129 - request: a 204 with no body is undefined
+  ---
+  duration_ms: 0.261838
+  type: 'test'
+  ...
+# Subtest: request: a 4xx is an ApiError carrying the status and the server's message
+ok 130 - request: a 4xx is an ApiError carrying the status and the server's message
+  ---
+  duration_ms: 1.473886
+  type: 'test'
+  ...
+# Subtest: request: an error answer without a JSON message still names the status
+ok 131 - request: an error answer without a JSON message still names the status
+  ---
+  duration_ms: 0.604271
+  type: 'test'
+  ...
+# Subtest: request: a network failure is an ApiError with status 0
+ok 132 - request: a network failure is an ApiError with status 0
+  ---
+  duration_ms: 0.574357
+  type: 'test'
+  ...
+# Subtest: resourceApi: list sends the filters that have a value; get, create, edit, remove, children, counter
+ok 133 - resourceApi: list sends the filters that have a value; get, create, edit, remove, children, counter
+  ---
+  duration_ms: 2.98535
+  type: 'test'
+  ...
+# Subtest: resourceApi: edit sends PUT when the resource replaces
+ok 134 - resourceApi: edit sends PUT when the resource replaces
+  ---
+  duration_ms: 0.427139
+  type: 'test'
+  ...
+# Subtest: resourceApi: a paginated list asks for one page of defaultLimit rows and returns its items
+ok 135 - resourceApi: a paginated list asks for one page of defaultLimit rows and returns its items
+  ---
+  duration_ms: 0.425766
+  type: 'test'
+  ...
+# Subtest: resourceApi: listAll reads a paginated list page by page with maxLimit rows each
+ok 136 - resourceApi: listAll reads a paginated list page by page with maxLimit rows each
+  ---
+  duration_ms: 0.644598
+  type: 'test'
+  ...
+# Subtest: resourceApi: listAll of an unpaginated list is one request
+ok 137 - resourceApi: listAll of an unpaginated list is one request
+  ---
+  duration_ms: 0.382974
+  type: 'test'
+  ...
+# Subtest: request: a refusal that names a field carries it on the ApiError, and one that does not has none
+ok 138 - request: a refusal that names a field carries it on the ApiError, and one that does not has none
+  ---
+  duration_ms: 0.516324
+  type: 'test'
+  ...
+# Subtest: keys: every key starts with the resource's path; holds() also finds the nested lists showing its rows
+ok 139 - keys: every key starts with the resource's path; holds() also finds the nested lists showing its rows
+  ---
+  duration_ms: 1.227118
+  type: 'test'
+  ...
+# Subtest: a refused request is not retried
+ok 140 - a refused request is not retried
+  ---
+  duration_ms: 0.415401
+  type: 'test'
+  ...
+# Subtest: optimisticEdit shows the edit in the row and every list holding it; rollback puts it back
+ok 141 - optimisticEdit shows the edit in the row and every list holding it; rollback puts it back
+  ---
+  duration_ms: 1.754564
+  type: 'test'
+  ...
+# Subtest: optimisticRemove takes rows out of every list; rollback brings them back
+ok 142 - optimisticRemove takes rows out of every list; rollback brings them back
+  ---
+  duration_ms: 0.756434
+  type: 'test'
+  ...
+# Subtest: afterChange drops what no page shows, keeps the answered row, and leaves other resources alone
+ok 143 - afterChange drops what no page shows, keeps the answered row, and leaves other resources alone
+  ---
+  duration_ms: 0.706699
+  type: 'test'
+  ...
+# Subtest: afterChange refetches a list a page is showing, and never a deleted row a page still shows
+ok 144 - afterChange refetches a list a page is showing, and never a deleted row a page still shows
+  ---
+  duration_ms: 1.92821
+  type: 'test'
+  ...
+# Subtest: a cascade child is named with its count, and the title names the record
+ok 145 - a cascade child is named with its count, and the title names the record
+  ---
+  duration_ms: 0.726713
+  type: 'test'
+  ...
+# Subtest: one child is singular, none is left out, an unknown count still names the child
+ok 146 - one child is singular, none is left out, an unknown count still names the child
+  ---
+  duration_ms: 0.125318
+  type: 'test'
+  ...
+# Subtest: a restrict child that has rows is named in the dialog as what stops the delete
+ok 147 - a restrict child that has rows is named in the dialog as what stops the delete
+  ---
+  duration_ms: 0.077556
+  type: 'test'
+  ...
+# Subtest: a restrict child whose count is unknown is named in the dialog
+ok 148 - a restrict child whose count is unknown is named in the dialog
+  ---
+  duration_ms: 0.151471
+  type: 'test'
+  ...
+# Subtest: a resource nothing refers to says only that it cannot be undone
+ok 149 - a resource nothing refers to says only that it cannot be undone
+  ---
+  duration_ms: 0.071646
+  type: 'test'
+  ...
+# Subtest: deleting several lists up to three titles, then how many more
+ok 150 - deleting several lists up to three titles, then how many more
+  ---
+  duration_ms: 0.551629
+  type: 'test'
+  ...
+# Subtest: coerce: numbers from text, never NaN; an empty number is left out
+ok 151 - coerce: numbers from text, never NaN; an empty number is left out
+  ---
+  duration_ms: 0.861373
+  type: 'test'
+  ...
+# Subtest: initialValues: defaults on create, the row's values on edit
+ok 152 - initialValues: defaults on create, the row's values on edit
+  ---
+  duration_ms: 0.526726
+  type: 'test'
+  ...
+# Subtest: formBody: create sends every field with a value; an empty optional field is left out, an empty required one is sent blank
+ok 153 - formBody: create sends every field with a value; an empty optional field is left out, an empty required one is sent blank
+  ---
+  duration_ms: 0.173624
+  type: 'test'
+  ...
+# Subtest: formBody: edit never sends an immutable field
+ok 154 - formBody: edit never sends an immutable field
+  ---
+  duration_ms: 0.16018
+  type: 'test'
+  ...
+# Subtest: readOnlyText: an immutable field on edit shows its value as text; a ref by its parent's display value
+ok 155 - readOnlyText: an immutable field on edit shows its value as text; a ref by its parent's display value
+  ---
+  duration_ms: 0.126307
+  type: 'test'
+  ...
+# Subtest: fieldErrors: the first message per field, none for a valid body
+ok 156 - fieldErrors: the first message per field, none for a valid body
+  ---
+  duration_ms: 1.842961
+  type: 'test'
+  ...
+# Subtest: displayOf: the title fields joined, else the resource and the start of the id, never the whole id
+ok 157 - displayOf: the title fields joined, else the resource and the start of the id, never the whole id
+  ---
+  duration_ms: 0.148822
+  type: 'test'
+  ...
+# Subtest: homeUrl: the list when there is one, else the new page
+ok 158 - homeUrl: the list when there is one, else the new page
+  ---
+  duration_ms: 0.159137
+  type: 'test'
+  ...
+# Subtest: openParam, tabParam, viewParam and modeParam read the query and ignore what they do not know
+ok 159 - openParam, tabParam, viewParam and modeParam read the query and ignore what they do not know
+  ---
+  duration_ms: 0.986659
+  type: 'test'
+  ...
+# Subtest: withParams sets and removes keys and keeps the others
+ok 160 - withParams sets and removes keys and keeps the others
+  ---
+  duration_ms: 0.249568
+  type: 'test'
+  ...
+# Subtest: boardable: a state machine with 3 to 7 states, or whenever the spec asks for a board
+ok 161 - boardable: a state machine with 3 to 7 states, or whenever the spec asks for a board
+  ---
+  duration_ms: 0.261526
+  type: 'test'
+  ...
+# Subtest: movesFrom: the transitions that leave a state, and nothing for an action that is not a move
+ok 162 - movesFrom: the transitions that leave a state, and nothing for an action that is not a move
+  ---
+  duration_ms: 0.706167
+  type: 'test'
+  ...
+# Subtest: the overview's numbers: totals by operation, and a count per state in the machine's order
+ok 163 - the overview's numbers: totals by operation, and a count per state in the machine's order
+  ---
+  duration_ms: 2.065634
+  type: 'test'
+  ...
+# Subtest: toasts: newest last, at most three, dismissed by id
+ok 164 - toasts: newest last, at most three, dismissed by id
+  ---
+  duration_ms: 0.396542
+  type: 'test'
+  ...
+# Subtest: toast copy names the thing and cuts a long title
+ok 165 - toast copy names the thing and cuts a long title
+  ---
+  duration_ms: 0.203316
+  type: 'test'
+  ...
+# Subtest: the base is /ui
+ok 166 - the base is /ui
+  ---
+  duration_ms: 0.56013
+  type: 'test'
+  ...
+# Subtest: matchRoute: home, list, new, detail and edit
+ok 167 - matchRoute: home, list, new, detail and edit
+  ---
+  duration_ms: 0.629275
+  type: 'test'
+  ...
+# Subtest: matchRoute: anything else is no route
+ok 168 - matchRoute: anything else is no route
+  ---
+  duration_ms: 0.192154
+  type: 'test'
+  ...
+# Subtest: routeUrl builds what matchRoute reads, with the id encoded
+ok 169 - routeUrl builds what matchRoute reads, with the id encoded
+  ---
+  duration_ms: 0.205704
+  type: 'test'
+  ...
+# Subtest: routeUrl puts the list page in ?page=<n>; page 1 is the bare URL
+ok 170 - routeUrl puts the list page in ?page=<n>; page 1 is the bare URL
+  ---
+  duration_ms: 0.079138
+  type: 'test'
+  ...
+# Subtest: pageParam: a whole number from 1, else page 1
+ok 171 - pageParam: a whole number from 1, else page 1
+  ---
+  duration_ms: 0.309662
+  type: 'test'
+  ...
+# Subtest: GET / redirects to /ui/
+ok 172 - GET / redirects to /ui/
+  ---
+  duration_ms: 1862.096543
+  type: 'test'
+  ...
+# Subtest: GET /ui/ is the built index.html
+ok 173 - GET /ui/ is the built index.html
+  ---
+  duration_ms: 4.068061
+  type: 'test'
+  ...
+# Subtest: a client route answers the same index.html
+ok 174 - a client route answers the same index.html
+  ---
+  duration_ms: 9.400665
+  type: 'test'
+  ...
+# Subtest: a built asset is served as is
+ok 175 - a built asset is served as is
+  ---
+  duration_ms: 4.764876
+  type: 'test'
+  ...
+# Subtest: a missing asset is the JSON 404
+ok 176 - a missing asset is the JSON 404
+  ---
+  duration_ms: 2.503603
+  type: 'test'
+  ...
+# Subtest: a path that tries to leave dist/web never returns a file outside it
+ok 177 - a path that tries to leave dist/web never returns a file outside it
+  ---
+  duration_ms: 4.037521
+  type: 'test'
+  ...
+# Subtest: a POST under /ui/ is not answered with the page
+ok 178 - a POST under /ui/ is not answered with the page
+  ---
+  duration_ms: 1.298875
+  type: 'test'
+  ...
+# Subtest: an API route still answers JSON beside the UI
+ok 179 - an API route still answers JSON beside the UI
+  ---
+  duration_ms: 0.935162
+  type: 'test'
+  ...
+# Subtest: a new store has no filters, nothing ticked and no draft
+ok 180 - a new store has no filters, nothing ticked and no draft
+  ---
+  duration_ms: 4.012143
+  type: 'test'
+  ...
+# Subtest: the filter draft is shown only on apply, and applying clears the selection
+ok 181 - the filter draft is shown only on apply, and applying clears the selection
+  ---
+  duration_ms: 0.253272
+  type: 'test'
+  ...
+# Subtest: ticking toggles a row, setSelected replaces the selection without repeats
+ok 182 - ticking toggles a row, setSelected replaces the selection without repeats
+  ---
+  duration_ms: 0.163797
+  type: 'test'
+  ...
+# Subtest: the new-row draft is kept as a copy and cleared on demand
+ok 183 - the new-row draft is kept as a copy and cleared on demand
+  ---
+  duration_ms: 0.147834
+  type: 'test'
+  ...
+# Subtest: two stores do not share state
+ok 184 - two stores do not share state
+  ---
+  duration_ms: 0.125631
+  type: 'test'
+  ...
+# Subtest: selectedAmong: only ticked rows still shown, in the order shown
+ok 185 - selectedAmong: only ticked rows still shown, in the order shown
+  ---
+  duration_ms: 0.094054
+  type: 'test'
+  ...
+# Subtest: a date and time typed in the person's zone goes to the server as the same UTC instant, and comes back as it was typed
+ok 186 - a date and time typed in the person's zone goes to the server as the same UTC instant, and comes back as it was typed
+  ---
+  duration_ms: 1.211222
+  type: 'test'
+  ...
+# Subtest: text that is not a local date and time stays text, so the form's check names it
+ok 187 - text that is not a local date and time stays text, so the form's check names it
+  ---
+  duration_ms: 0.234178
+  type: 'test'
+  ...
+# Subtest: a moment is shown with its zone named
+ok 188 - a moment is shown with its zone named
+  ---
+  duration_ms: 10.547458
+  type: 'test'
+  ...
+# Subtest: money is shown in its currency at the currency's decimals
+ok 189 - money is shown in its currency at the currency's decimals
+  ---
+  duration_ms: 2.978395
+  type: 'test'
+  ...
+# Subtest: tags are typed as a comma list and sent as a list
+ok 190 - tags are typed as a comma list and sent as a list
+  ---
+  duration_ms: 0.629178
+  type: 'test'
+  ...
+# Subtest: coerce: a datetime goes as UTC, money stays the typed text, a percent is a number
+ok 191 - coerce: a datetime goes as UTC, money stays the typed text, a percent is a number
+  ---
+  duration_ms: 0.170589
+  type: 'test'
+  ...
+# Subtest: initialValues and formBody round-trip a row of the new kinds
+ok 192 - initialValues and formBody round-trip a row of the new kinds
+  ---
+  duration_ms: 0.253151
+  type: 'test'
+  ...
+# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency
+ok 193 - a field that cannot be changed shows the instant with its zone and the amount in its currency
+  ---
+  duration_ms: 0.454226
+  type: 'test'
+  ...
+1..193
+# tests 193
+# suites 0
+# pass 175
+# fail 2
+# cancelled 0
+# skipped 16
+# todo 0
+# duration_ms 6749.821945
+

@@ -1,0 +1,313 @@
+{
+  "ui": {
+    "kit": "shadcn",
+    "theme": "paper",
+    "motion": "subtle"
+  },
+  "resources": [
+    {
+      "name": "Ingredient",
+      "path": "ingredients",
+      "title": "name",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "unique": true,
+          "ignoreCase": true,
+          "minLength": 1,
+          "maxLength": 120
+        },
+        {
+          "name": "unit",
+          "type": "string",
+          "values": [
+            "kg",
+            "l",
+            "each"
+          ],
+          "label": "Unit"
+        },
+        {
+          "name": "costPerUnit",
+          "type": "number",
+          "exclusiveMin": 0,
+          "max": 1000,
+          "label": "Cost per unit (EUR)"
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "unit"
+      ],
+      "search": {
+        "fields": [
+          "name"
+        ]
+      },
+      "sort": {
+        "field": "name",
+        "caseInsensitive": true
+      },
+      "sortable": [
+        "name",
+        "costPerUnit"
+      ],
+      "counters": [],
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate",
+        "afterUpdate"
+      ]
+    },
+    {
+      "name": "Dish",
+      "path": "dishes",
+      "title": "name",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "unique": true,
+          "ignoreCase": true,
+          "minLength": 1,
+          "maxLength": 120
+        },
+        {
+          "name": "section",
+          "type": "string",
+          "values": [
+            "starter",
+            "main",
+            "dessert",
+            "drink"
+          ]
+        },
+        {
+          "name": "price",
+          "type": "number",
+          "exclusiveMin": 0,
+          "max": 500,
+          "label": "Menu price (EUR)"
+        },
+        {
+          "name": "cost",
+          "type": "number",
+          "default": 0,
+          "readOnly": true,
+          "label": "Cost (EUR)"
+        },
+        {
+          "name": "margin",
+          "type": "number",
+          "default": 100,
+          "readOnly": true,
+          "label": "Margin (%)"
+        },
+        {
+          "name": "lowMargin",
+          "type": "boolean",
+          "default": false,
+          "readOnly": true,
+          "label": "Below 65% floor"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "draft",
+            "on-menu",
+            "retired"
+          ],
+          "default": "draft",
+          "tones": {
+            "draft": "info",
+            "on-menu": "success",
+            "retired": "neutral"
+          }
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "section",
+        "status",
+        "lowMargin",
+        {
+          "field": "price",
+          "match": "range"
+        },
+        {
+          "field": "margin",
+          "match": "range"
+        }
+      ],
+      "search": {
+        "fields": [
+          "name"
+        ]
+      },
+      "sort": {
+        "field": "name",
+        "caseInsensitive": true
+      },
+      "sortable": [
+        "name",
+        "price",
+        "cost",
+        "margin"
+      ],
+      "counters": [],
+      "aggregates": [
+        {
+          "name": "lineCount",
+          "op": "count",
+          "children": "DishLine"
+        }
+      ],
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate",
+        "beforeDelete"
+      ],
+      "hookSets": [
+        "cost",
+        "margin",
+        "lowMargin"
+      ],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          {
+            "name": "publish",
+            "from": [
+              "draft"
+            ],
+            "to": "on-menu",
+            "label": "Put on menu",
+            "effect": true,
+            "guards": [
+              {
+                "children": "DishLine",
+                "min": 1,
+                "message": "Add at least one recipe line before putting the dish on the menu"
+              }
+            ]
+          },
+          {
+            "name": "retire",
+            "from": [
+              "on-menu"
+            ],
+            "to": "retired",
+            "label": "Retire"
+          },
+          {
+            "name": "rework",
+            "from": [
+              "on-menu",
+              "retired"
+            ],
+            "to": "draft",
+            "label": "Back to draft"
+          }
+        ]
+      },
+      "ui": {
+        "childTabs": true
+      }
+    },
+    {
+      "name": "DishLine",
+      "path": "dish-lines",
+      "title": "ingredientName",
+      "fields": [
+        {
+          "name": "ingredientName",
+          "type": "string",
+          "default": "",
+          "readOnly": true,
+          "label": "Ingredient"
+        },
+        {
+          "name": "quantity",
+          "type": "number",
+          "exclusiveMin": 0,
+          "max": 100,
+          "label": "Quantity"
+        },
+        {
+          "name": "lineCost",
+          "type": "number",
+          "default": 0,
+          "readOnly": true,
+          "label": "Line cost (EUR)"
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Dish",
+          "field": "dishId",
+          "onDelete": "cascade",
+          "nestedList": true,
+          "whileParent": {
+            "states": [
+              "draft",
+              "retired"
+            ]
+          }
+        },
+        {
+          "resource": "Ingredient",
+          "field": "ingredientId",
+          "onDelete": "restrict"
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "dishId",
+        "ingredientId"
+      ],
+      "counters": [],
+      "unique": [
+        {
+          "fields": [
+            "dishId",
+            "ingredientId"
+          ],
+          "message": "This ingredient is already in the recipe"
+        }
+      ],
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate",
+        "afterCreate",
+        "afterUpdate",
+        "beforeDelete"
+      ],
+      "hookSets": [
+        "lineCost",
+        "ingredientName"
+      ]
+    }
+  ]
+}

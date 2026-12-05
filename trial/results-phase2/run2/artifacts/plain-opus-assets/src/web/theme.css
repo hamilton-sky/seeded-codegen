@@ -1,0 +1,112 @@
+/* Green-on-black terminal. Light mode is a pale phosphor-paper variant of the same look. */
+:root {
+  --pf-font: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+  --pf-background: #eef6ee;
+  --pf-surface: #f7fbf7;
+  --pf-surface-raised: #ffffff;
+  --pf-text: #0b2e13;
+  --pf-muted: #3d6147;
+  --pf-border: #9cc5a4;
+  --pf-accent: #0a7a2c;
+  --pf-accent-contrast: #ffffff;
+  --pf-danger: #b3261e;
+  --pf-danger-surface: #fbe9e7;
+  --pf-success: #0a6b27;
+  --pf-success-surface: #e1f4e5;
+  --pf-warning: #7a5a00;
+  --pf-warning-surface: #fbf3d9;
+  --pf-shadow: 0 1px 2px rgb(10 60 25 / 0.12), 0 4px 14px rgb(10 60 25 / 0.08);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #000000;
+  --pf-surface: #050d07;
+  --pf-surface-raised: #0a160d;
+  --pf-text: #33ff66;
+  --pf-muted: #22b84a;
+  --pf-border: #145c26;
+  --pf-accent: #39ff6a;
+  --pf-accent-contrast: #001a07;
+  --pf-danger: #ff5f56;
+  --pf-danger-surface: #2a0b09;
+  --pf-success: #39ff6a;
+  --pf-success-surface: #04240e;
+  --pf-warning: #ffd23f;
+  --pf-warning-surface: #2a2204;
+  --pf-shadow: 0 0 0 1px rgb(57 255 106 / 0.08), 0 0 18px rgb(57 255 106 / 0.08);
+}
+
+body {
+  font-family: var(--pf-font);
+}
+
+:root[data-theme="dark"] body {
+  text-shadow: 0 0 2px rgb(51 255 102 / 0.35);
+}
+
+.app-brand::before {
+  content: "> ";
+  color: var(--pf-accent);
+}
+
+.app-brand::after {
+  content: "_";
+  animation: app-blink 1.1s steps(1) infinite;
+}
+
+@keyframes app-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.app-row {
+  animation: app-row-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes app-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.app-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.app-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.app-signin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: end;
+}
+
+.app-signin .pf-field {
+  min-inline-size: 8rem;
+}
+
+.app-filters .pf-field {
+  min-inline-size: 10rem;
+}
+
+.app-section-title {
+  margin: 1rem 0 0.25rem;
+  font-size: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-row,
+  .app-brand::after {
+    animation: none;
+  }
+}

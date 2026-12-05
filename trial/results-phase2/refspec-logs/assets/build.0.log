@@ -1,0 +1,3 @@
+- Person: hookSets names the fields a hook sets, but the resource has no beforeCreate, afterCreate, beforeUpdate or afterUpdate hook; add one or remove hookSets.
+- LicenceSeat.title names "licenceId", which is not a field of LicenceSeat. A ref cannot be a title: name a field of this resource.
+- LicenceSeat.title names "personId", which is not a field of LicenceSeat. A ref cannot be a title: name a field of this resource.

@@ -1,0 +1,53 @@
+{
+  "cell": "plain-haiku-contracts",
+  "automated": {
+    "score": 0,
+    "parts": {
+      "overflow": 0,
+      "axe": 0,
+      "title": 0,
+      "density": 0,
+      "phoneNav": 0
+    },
+    "missing": [
+      "default.desktop",
+      "default.phone",
+      "long.desktop",
+      "long.phone"
+    ],
+    "counts": {}
+  },
+  "notes": [
+    "no app or no reference to probe"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 0,
+      "hierarchy": 0,
+      "density": 0,
+      "copy": 0,
+      "destructive": 0,
+      "responsive": 0,
+      "theme": 0
+    },
+    "score": 0,
+    "calls": 0,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A is a clean, consistent build in light and dark that names records well, but the long-name test pushes the Contract count and Active value columns off-screen and the table is clipped sideways on the phone. The details page shows a raw UUID Id row and an unformatted Active value of 0. The delete dialog says the supplier can't be deleted but still offers an active Delete supplier button."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A is a solid, consistent paper-like build in both light and dark, but it has real flaws. Long names push the contract count and active value columns off the right edge. On the phone the table runs off the side of the screen. The detail page shows a raw UUID as its first row. Active value appears as a bare \"0\" with no currency. The delete dialog names the supplier and explains why it can't be deleted, yet it still offers an enabled \"Delete supplier\" button."
+    }
+  ],
+  "score": 0
+}

@@ -1,0 +1,63 @@
+{
+  "cell": "plain-haiku-workorders",
+  "automated": {
+    "score": 41,
+    "parts": {
+      "overflow": 40,
+      "axe": 65,
+      "title": 100,
+      "density": 0,
+      "phoneNav": 0
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 12,
+      "axe": 7,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 0,
+      "phoneNav": [
+        "nav-landmark",
+        "phone-nav"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (14)",
+    "default.phone: not captured (14)",
+    "long.desktop: not captured (14)",
+    "long.phone: not captured (14)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2.5,
+      "hierarchy": 2.5,
+      "density": 3,
+      "copy": 1.5,
+      "destructive": 2,
+      "responsive": 1,
+      "theme": 2
+    },
+    "score": 51.8,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: The UI is clean and consistent in both themes, with a drawer menu on the phone and a delete dialog that names the record and warns it can't be undone. Its rows and header feel roomy rather than compact, and the detail page shows a UUID Id row. B: The rows are tight, which suits the compact brief. But its errors read like machine text ('name is required'), the delete dialog sits unstyled in the top-left corner, and on the phone there's no menu, just a wrapped header with tiny tap targets."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "App A: The rows are tight and compact, as requested, but it has real problems. The detail page starts with a raw UUID. Error messages read like system text (\"name is required\"). The delete dialog is stuck in the top-left corner and doesn't say the action is permanent. On the phone, the header controls wrap with no menu. App B: It has breadcrumbs, friendly errors (\"Enter a name\") and a centred delete dialog that names the location and says it can't be undone. It also has a proper phone menu. But the large sign-in panel crowds the top of every page, the spacing is roomy rather than compact, the detail page still shows the UUID, and the dropdowns are unstyled browser defaults."
+    }
+  ],
+  "score": 47.5
+}

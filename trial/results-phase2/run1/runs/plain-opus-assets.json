@@ -1,0 +1,74 @@
+{
+  "cell": "plain-opus-assets",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "assets",
+  "status": "ok",
+  "reason": "assets_handover: 1 failed of 37 steps; first: step 25 of 37 \"UI: list the laptops people have\" assets_open_list failed (assets_open_list: set_filter() did not set the Status filter to 'assigned'); log out/stepper-run/01-assets_handover.log",
+  "infra": false,
+  "seconds": 623.7,
+  "judgeSeconds": 38,
+  "calls": 1,
+  "costUsd": 2.6947902,
+  "costEstimated": false,
+  "tokens": {
+    "input": 78,
+    "output": 66775,
+    "cacheRead": 2539851,
+    "cacheCreation": 106376
+  },
+  "turns": 86,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T15:26:10.643Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 14,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "assets_handover",
+        "passed": false,
+        "reason": "1 failed of 37 steps; first: step 25 of 37 \"UI: list the laptops people have\" assets_open_list failed (assets_open_list: set_filter() did not set the Status filter to 'assigned'); log out/stepper-run/01-assets_handover.log"
+      }
+    ],
+    "reason": "assets_handover: 1 failed of 37 steps; first: step 25 of 37 \"UI: list the laptops people have\" assets_open_list failed (assets_open_list: set_filter() did not set the Status filter to 'assigned'); log out/stepper-run/01-assets_handover.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 48,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (48)"
+  },
+  "outOfCoverage": null
+}

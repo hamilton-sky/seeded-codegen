@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+/* Ocean theme: calm blues. Light values on :root, dark values under data-theme="dark". */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-fg);
+  --color-accent: var(--accent);
+  --color-danger: var(--danger);
+  --color-danger-surface: var(--danger-surface);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-warn: var(--warn);
+  --color-warn-surface: var(--warn-surface);
+}
+
+:root {
+  color-scheme: light;
+  --bg: #eef5fb;
+  --surface: #ffffff;
+  --fg: #0c2539;
+  --muted: #557089;
+  --line: #d5e4f0;
+  --primary: #1f6fb2;
+  --primary-fg: #ffffff;
+  --accent: #e3f0fb;
+  --danger: #b3261e;
+  --danger-surface: #fdecea;
+  --success: #17704a;
+  --success-surface: #e6f6ee;
+  --warn: #8a5a00;
+  --warn-surface: #fff4dc;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0a1826;
+  --surface: #10263b;
+  --fg: #e3f0fb;
+  --muted: #9bb6cc;
+  --line: #23415d;
+  --primary: #4aa3e8;
+  --primary-fg: #06182a;
+  --accent: #15324d;
+  --danger: #ff8a80;
+  --danger-surface: #3a1714;
+  --success: #6fd49c;
+  --success-surface: #123024;
+  --warn: #f2c46d;
+  --warn-surface: #3a2c10;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

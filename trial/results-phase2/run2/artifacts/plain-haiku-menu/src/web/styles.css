@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-accent: var(--accent);
+  --color-ring: var(--ring);
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+
+/* Light: warm paper. */
+:root {
+  color-scheme: light;
+  --background: #f6f1e6;
+  --card: #fffdf7;
+  --foreground: #2b2620;
+  --muted: #efe8d8;
+  --muted-foreground: #6e6456;
+  --border: #ddd3bf;
+  --primary: #3f5a3a;
+  --primary-foreground: #fbf8f1;
+  --destructive: #a63d2a;
+  --destructive-foreground: #fff8f5;
+  --accent: #ebe3cf;
+  --ring: #3f5a3a;
+}
+
+/* Dark: the same paper, at night. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #161514;
+  --card: #1f1d1b;
+  --foreground: #ece6da;
+  --muted: #2a2723;
+  --muted-foreground: #a79d8d;
+  --border: #3a352f;
+  --primary: #9fbf94;
+  --primary-foreground: #142012;
+  --destructive: #e07a64;
+  --destructive-foreground: #2a0f09;
+  --accent: #2e2a25;
+  --ring: #9fbf94;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

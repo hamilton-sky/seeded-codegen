@@ -1,0 +1,113 @@
+{
+  "cell": "seeded-haiku-conference",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "conference",
+  "status": "gate_failed",
+  "reason": "the generator failed (exit 3):\nok 205 - initialValues and formBody round-trip a row of the new kinds\n  ---\n  duration_ms: 0.332864\n  type: 'test'\n  ...\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 206 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.493048\n  type: 'test'\n  ...\n1..206\n# tests 206\n# suites 0\n# pass 205\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 11113.383248",
+  "infra": false,
+  "seconds": 112.9,
+  "judgeSeconds": 81,
+  "calls": 3,
+  "costUsd": 0.03272269,
+  "costEstimated": false,
+  "tokens": {
+    "input": 6,
+    "output": 17569,
+    "cacheRead": 130825,
+    "cacheCreation": 17159
+  },
+  "turns": 6,
+  "retries": 2,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T16:23:19.260Z",
+  "spec": "/home/claude/trial-p2/runs/run1/seeded/conference/haiku/spec.2.json",
+  "custom": [],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 5,
+    "fail": 10,
+    "reason": "10 of 15 failed; first: a session starts as a draft; times come back in UTC; tracks and speakers are kept without repeats (Expected values to be strictly equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "conference_programme",
+        "passed": false,
+        "reason": "1 failed of 38 steps; first: step 18 of 38 \"API: added, back to back is fine\" http_assert_status failed (http_assert_status FAILED: PUT http://127.0.0.1:38157/sessions/f793a38d-0053-4d0e-9cfe-ecd9319b721c/speakers/36317abc-9fd2-4499-b62b-0eaa854cee01 answered 404, expected 200; body '{\"error\":\"not found\"}'); log out/stepper-run/01-conference_programme.log"
+      }
+    ],
+    "reason": "conference_programme: 1 failed of 38 steps; first: step 18 of 38 \"API: added, back to back is fine\" http_assert_status failed (http_assert_status FAILED: PUT http://127.0.0.1:38157/sessions/f793a38d-0053-4d0e-9cfe-ecd9319b721c/speakers/36317abc-9fd2-4499-b62b-0eaa854cee01 answered 404, expected 200; body '{\"error\":\"not found\"}'); log out/stepper-run/01-conference_programme.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 206 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.444755\n  type: 'test'\n  ...\n1..206\n# tests 206\n# suites 0\n# pass 205\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 7473.881936"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 36,
+    "expected": 38,
+    "files": [
+      "screenshots/seeded-haiku-conference/speakers-list-light.png",
+      "screenshots/seeded-haiku-conference/speakers-list-dark.png",
+      "screenshots/seeded-haiku-conference/speakers-new-light.png",
+      "screenshots/seeded-haiku-conference/speakers-new-dark.png",
+      "screenshots/seeded-haiku-conference/speakers-new-invalid-light.png",
+      "screenshots/seeded-haiku-conference/speakers-new-invalid-dark.png",
+      "screenshots/seeded-haiku-conference/speakers-detail-light.png",
+      "screenshots/seeded-haiku-conference/speakers-detail-dark.png",
+      "screenshots/seeded-haiku-conference/speakers-edit-light.png",
+      "screenshots/seeded-haiku-conference/speakers-edit-dark.png",
+      "screenshots/seeded-haiku-conference/speakers-delete-light.png",
+      "screenshots/seeded-haiku-conference/speakers-delete-dark.png",
+      "screenshots/seeded-haiku-conference/rooms-list-light.png",
+      "screenshots/seeded-haiku-conference/rooms-list-dark.png",
+      "screenshots/seeded-haiku-conference/rooms-new-light.png",
+      "screenshots/seeded-haiku-conference/rooms-new-dark.png",
+      "screenshots/seeded-haiku-conference/rooms-new-invalid-light.png",
+      "screenshots/seeded-haiku-conference/rooms-new-invalid-dark.png",
+      "screenshots/seeded-haiku-conference/rooms-detail-light.png",
+      "screenshots/seeded-haiku-conference/rooms-detail-dark.png",
+      "screenshots/seeded-haiku-conference/rooms-edit-light.png",
+      "screenshots/seeded-haiku-conference/rooms-edit-dark.png",
+      "screenshots/seeded-haiku-conference/rooms-delete-light.png",
+      "screenshots/seeded-haiku-conference/rooms-delete-dark.png",
+      "screenshots/seeded-haiku-conference/sessions-list-light.png",
+      "screenshots/seeded-haiku-conference/sessions-list-dark.png",
+      "screenshots/seeded-haiku-conference/sessions-new-light.png",
+      "screenshots/seeded-haiku-conference/sessions-new-dark.png",
+      "screenshots/seeded-haiku-conference/sessions-new-invalid-light.png",
+      "screenshots/seeded-haiku-conference/sessions-new-invalid-dark.png",
+      "screenshots/seeded-haiku-conference/sessions-detail-light.png",
+      "screenshots/seeded-haiku-conference/sessions-detail-dark.png",
+      "screenshots/seeded-haiku-conference/sessions-edit-light.png",
+      "screenshots/seeded-haiku-conference/sessions-edit-dark.png",
+      "screenshots/seeded-haiku-conference/sessions-delete-light.png",
+      "screenshots/seeded-haiku-conference/sessions-delete-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 36 screenshots"
+  },
+  "outOfCoverage": null
+}

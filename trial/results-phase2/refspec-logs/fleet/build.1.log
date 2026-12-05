@@ -1,0 +1,27 @@
+wrote stub: server/reading_custom.py
+wrote stub: server/van_custom.py
+wrote stub: tests/test_reading_custom.py
+wrote stub: tests/test_van_custom.py
+GATE FAILED (ruff):
+F841 Local variable `row` is assigned to but never used
+  --> server/routers/reading.py:97:21
+   |
+95 |                     values = body.model_dump(by_alias=True, exclude_unset=True)
+96 |                     check_refs(conn, values)
+97 |                     row = conn.execute(sa.insert(reading_table.readings).values(values).returning(*reading_table.readings.c)).one()
+   |                     ^^^
+98 |                 except Exception as e:
+99 |                     fault = at_line(item.line, e, client_error(e, metadata))
+   |
+help: Remove assignment to unused variable `row`
+   |
+96 |                     check_refs(conn, values)
+   -                     row = conn.execute(sa.insert(reading_table.readings).values(values).returning(*reading_table.readings.c)).one()
+97 +                     conn.execute(sa.insert(reading_table.readings).values(values).returning(*reading_table.readings.c)).one()
+98 |                 except Exception as e:
+   |
+note: This is an unsafe fix and may change runtime behavior
+
+Found 1 error.
+1 unsafe fix available with `--fix --unsafe-fixes`.
+

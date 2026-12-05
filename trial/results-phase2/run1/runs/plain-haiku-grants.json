@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-grants",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "grants",
+  "status": "ok",
+  "reason": "typecheck: exit 2",
+  "infra": false,
+  "seconds": 513.3,
+  "judgeSeconds": 55,
+  "calls": 1,
+  "costUsd": 0.34108158,
+  "costEstimated": false,
+  "tokens": {
+    "input": 42,
+    "output": 130376,
+    "cacheRead": 2217578,
+    "cacheCreation": 143771
+  },
+  "turns": 47,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T17:35:53.419Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 15,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "grants_round",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\nsrc/server/proposals.ts(156,44): error TS2345: Argument of type 'string | string[]' is not assignable to parameter of type 'string'.\n  Type 'string[]' is not assignable to type 'string'."
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 2"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 52,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (52)"
+  },
+  "outOfCoverage": null
+}

@@ -1,0 +1,51 @@
+{
+  "arm": "seeded",
+  "target": "menu",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "status": "ok",
+  "reason": "review: the spec was revised after 1 warning(s)",
+  "seconds": 311.1,
+  "calls": 6,
+  "costUsd": 5.3700142,
+  "costEstimated": false,
+  "tokens": {
+    "input": 12,
+    "output": 32393,
+    "cacheRead": 236454,
+    "cacheCreation": 136359
+  },
+  "turns": 12,
+  "startedAt": "2026-12-04T14:18:16.462Z",
+  "subtype": "success",
+  "isError": false,
+  "retries": 3,
+  "app": "/home/claude/refspec/seeded/menu/opus/app",
+  "spec": "/home/claude/refspec/seeded/menu/opus/spec.2.json",
+  "custom": [
+    {
+      "path": "server/dish_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/dish_line_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/ingredient_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_dish_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_dish_line_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_ingredient_custom.py",
+      "written": true
+    }
+  ]
+}

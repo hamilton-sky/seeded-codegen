@@ -1,0 +1,5 @@
+GATE FAILED (mypy):
+tests/test_feedback_custom.py:21: error: Missing type arguments for generic type "dict"  [type-arg]
+tests/test_feedback_custom.py:24: error: Returning Any from function declared to return "dict[Any, Any]"  [no-any-return]
+Found 2 errors in 1 file (checked 26 source files)
+

@@ -1,0 +1,93 @@
+{
+  "cell": "seeded-haiku-expenses",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "expenses",
+  "status": "custom_failed",
+  "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\nok 184 - initialValues and formBody round-trip a row of the new kinds\n  ---\n  duration_ms: 0.633935\n  type: 'test'\n  ...\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 185 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.796081\n  type: 'test'\n  ...\n1..185\n# tests 185\n# suites 0\n# pass 135\n# fail 3\n# cancelled 0\n# skipped 47\n# todo 0\n# duration_ms 8609.47643\nreview: the revised spec was dropped (exit 2); the spec before it was generated again",
+  "infra": false,
+  "seconds": 346.7,
+  "judgeSeconds": 43,
+  "calls": 6,
+  "costUsd": 0.24790026,
+  "costEstimated": false,
+  "tokens": {
+    "input": 14,
+    "output": 60070,
+    "cacheRead": 288749,
+    "cacheCreation": 147962
+  },
+  "turns": 16,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T23:35:57.472Z",
+  "spec": "/home/claude/trial-p2/runs/run3/seeded/expenses/haiku/spec.1.json",
+  "custom": [
+    {
+      "path": "src/server/cost-centre.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/expense.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/cost-centre.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/expense.custom.test.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 11,
+    "fail": 5,
+    "reason": "5 of 16 failed; first: an amount is more than zero, at most 5000, and in whole cents (12.345: {\"id\":\"de5f1ebe-53c5-4a10-944f-30452a739607\",\"createdAt\":\"2026-12-04T23:41:49.326Z\",\"description\":\"Taxi 8\",\"category\":\"travel\",\"amount\":12.345,\"spentOn\":\"2026-11-03\",\"notes\":null,\"receipt\":null,\"costCentreId\":\"79c773d1-25a0-42db-ad81-e80fdcb99acf\",\"status\":\"draft\",\"approvedBy\":null,\"claimantId\":\"ann\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "expenses_reimburse",
+        "passed": false,
+        "reason": "1 failed of 46 steps; first: step 6 of 46 \"UI: filing an expense with nobody signed in is refused\" expenses_create failed (expenses_create: set_value() did not put 'CC-104' into the Cost centre field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-expenses_reimburse.log"
+      }
+    ],
+    "reason": "expenses_reimburse: 1 failed of 46 steps; first: step 6 of 46 \"UI: filing an expense with nobody signed in is refused\" expenses_create failed (expenses_create: set_value() did not put 'CC-104' into the Cost centre field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-expenses_reimburse.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 185 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.566522\n  type: 'test'\n  ...\n1..185\n# tests 185\n# suites 0\n# pass 135\n# fail 3\n# cancelled 0\n# skipped 47\n# todo 0\n# duration_ms 8180.591607"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+  },
+  "outOfCoverage": null
+}

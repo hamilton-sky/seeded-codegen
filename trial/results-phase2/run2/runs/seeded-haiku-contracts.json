@@ -1,0 +1,101 @@
+{
+  "cell": "seeded-haiku-contracts",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "contracts",
+  "status": "gate_failed",
+  "reason": "the generator failed (exit 3):\nok 185 - initialValues and formBody round-trip a row of the new kinds\n  ---\n  duration_ms: 0.244097\n  type: 'test'\n  ...\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 186 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 5.328501\n  type: 'test'\n  ...\n1..186\n# tests 186\n# suites 0\n# pass 183\n# fail 2\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 9724.348331",
+  "infra": false,
+  "seconds": 94.9,
+  "judgeSeconds": 95,
+  "calls": 2,
+  "costUsd": 0.03264167,
+  "costEstimated": false,
+  "tokens": {
+    "input": 5,
+    "output": 15427,
+    "cacheRead": 103093,
+    "cacheCreation": 43159
+  },
+  "turns": 5,
+  "retries": 1,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T16:06:07.292Z",
+  "spec": "/home/claude/trial-p2/runs/run2/seeded/contracts/haiku/spec.1.json",
+  "custom": [],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 3,
+    "fail": 12,
+    "reason": "12 of 15 failed; first: a supplier has a name no other supplier has, and a website only if it starts with http:// or https:// (the answer names website under fields: {\"error\":\"Website must be a web address starting with http:// or https://\",\"field\":\"website\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "contracts_notice",
+        "passed": false,
+        "reason": "1 failed of 34 steps; first: step 8 of 34 \"API: notice is due 60 days before the end\" http_assert_json failed (http_assert_json FAILED: 'noticeBy' is None, expected '2031-05-01'); log out/stepper-run/01-contracts_notice.log"
+      }
+    ],
+    "reason": "contracts_notice: 1 failed of 34 steps; first: step 8 of 34 \"API: notice is due 60 days before the end\" http_assert_json failed (http_assert_json FAILED: 'noticeBy' is None, expected '2031-05-01'); log out/stepper-run/01-contracts_notice.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 186 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.333765\n  type: 'test'\n  ...\n1..186\n# tests 186\n# suites 0\n# pass 183\n# fail 2\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 4812.927549"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 24,
+    "expected": 28,
+    "files": [
+      "screenshots/seeded-haiku-contracts/suppliers-list-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-list-dark.png",
+      "screenshots/seeded-haiku-contracts/suppliers-new-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-new-dark.png",
+      "screenshots/seeded-haiku-contracts/suppliers-new-invalid-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-new-invalid-dark.png",
+      "screenshots/seeded-haiku-contracts/suppliers-detail-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-detail-dark.png",
+      "screenshots/seeded-haiku-contracts/suppliers-edit-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-edit-dark.png",
+      "screenshots/seeded-haiku-contracts/suppliers-delete-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-delete-dark.png",
+      "screenshots/seeded-haiku-contracts/contracts-list-light.png",
+      "screenshots/seeded-haiku-contracts/contracts-list-dark.png",
+      "screenshots/seeded-haiku-contracts/contracts-new-light.png",
+      "screenshots/seeded-haiku-contracts/contracts-new-dark.png",
+      "screenshots/seeded-haiku-contracts/contracts-new-invalid-light.png",
+      "screenshots/seeded-haiku-contracts/contracts-new-invalid-dark.png",
+      "screenshots/seeded-haiku-contracts/contracts-detail-light.png",
+      "screenshots/seeded-haiku-contracts/contracts-detail-dark.png",
+      "screenshots/seeded-haiku-contracts/contracts-edit-light.png",
+      "screenshots/seeded-haiku-contracts/contracts-edit-dark.png",
+      "screenshots/seeded-haiku-contracts/contracts-delete-light.png",
+      "screenshots/seeded-haiku-contracts/contracts-delete-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 24 screenshots"
+  },
+  "outOfCoverage": null
+}

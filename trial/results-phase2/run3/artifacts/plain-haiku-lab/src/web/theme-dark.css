@@ -1,0 +1,18 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #111715;
+  --pf-surface: #19211e;
+  --pf-surface-raised: #222c28;
+  --pf-text: #e4ebe8;
+  --pf-muted: #9aa9a3;
+  --pf-border: #33413c;
+  --pf-accent: #4fb89a;
+  --pf-accent-contrast: #0b1310;
+  --pf-danger: #ff7b72;
+  --pf-danger-surface: #3a1d1b;
+  --pf-success: #6fd3a8;
+  --pf-success-surface: #163228;
+  --pf-warning: #e3b341;
+  --pf-warning-surface: #3a2f12;
+  --pf-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}

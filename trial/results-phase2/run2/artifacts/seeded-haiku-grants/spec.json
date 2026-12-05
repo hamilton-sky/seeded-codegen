@@ -1,0 +1,389 @@
+{
+  "auth": {
+    "roles": [
+      "chair",
+      "reviewer"
+    ]
+  },
+  "ui": {
+    "kit": "mui",
+    "theme": "paper",
+    "motion": "subtle",
+    "home": "dashboard"
+  },
+  "resources": [
+    {
+      "name": "Organisation",
+      "path": "organisations",
+      "title": "name",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "unique": true
+        },
+        {
+          "name": "website",
+          "type": "url",
+          "optional": true
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [],
+      "counters": [],
+      "aggregates": [
+        {
+          "name": "proposalCount",
+          "op": "count",
+          "children": "Proposal"
+        }
+      ],
+      "sort": {
+        "field": "name",
+        "caseInsensitive": true
+      },
+      "sortable": [
+        "name"
+      ],
+      "permissions": {
+        "create": [
+          "anyone"
+        ],
+        "read": [
+          "anyone"
+        ],
+        "update": [
+          "chair"
+        ],
+        "delete": [
+          "chair"
+        ]
+      }
+    },
+    {
+      "name": "Reviewer",
+      "path": "reviewers",
+      "title": "fullName",
+      "fields": [
+        {
+          "name": "userName",
+          "type": "string",
+          "unique": true
+        },
+        {
+          "name": "fullName",
+          "type": "string"
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Organisation",
+          "field": "organisationId",
+          "onDelete": "restrict"
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "organisationId"
+      ],
+      "counters": [],
+      "hooks": [
+        "beforeDelete"
+      ],
+      "sort": {
+        "field": "fullName",
+        "caseInsensitive": true
+      },
+      "sortable": [
+        "fullName",
+        "userName"
+      ],
+      "permissions": {
+        "create": [
+          "chair"
+        ],
+        "read": [
+          "anyone"
+        ],
+        "update": [
+          "chair"
+        ],
+        "delete": [
+          "chair"
+        ]
+      }
+    },
+    {
+      "name": "Proposal",
+      "path": "proposals",
+      "title": "title",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 150
+        },
+        {
+          "name": "summary",
+          "type": "string",
+          "minLength": 200
+        },
+        {
+          "name": "amountRequested",
+          "type": "number",
+          "min": 1000,
+          "max": 250000
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "draft",
+            "submitted",
+            "in-review",
+            "funded",
+            "declined",
+            "withdrawn"
+          ],
+          "default": "draft"
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Organisation",
+          "field": "organisationId",
+          "onDelete": "restrict"
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "status",
+        "organisationId",
+        {
+          "field": "amountRequested",
+          "match": "range"
+        }
+      ],
+      "counters": [],
+      "owner": "applicantId",
+      "search": {
+        "fields": [
+          "title",
+          "summary"
+        ]
+      },
+      "sort": {
+        "field": "title",
+        "caseInsensitive": true
+      },
+      "sortable": [
+        "title",
+        "amountRequested",
+        "status"
+      ],
+      "paginate": {
+        "defaultLimit": 10,
+        "maxLimit": 100
+      },
+      "aggregates": [
+        {
+          "name": "reviewCount",
+          "op": "count",
+          "children": "Review"
+        },
+        {
+          "name": "averageScore",
+          "op": "avg",
+          "children": "Review",
+          "field": "score"
+        }
+      ],
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate",
+        "beforeDelete"
+      ],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          {
+            "name": "submit",
+            "from": [
+              "draft"
+            ],
+            "to": "submitted",
+            "label": "Submit"
+          },
+          {
+            "name": "review",
+            "from": [
+              "submitted"
+            ],
+            "to": "in-review",
+            "label": "Send for review"
+          },
+          {
+            "name": "fund",
+            "from": [
+              "in-review"
+            ],
+            "to": "funded",
+            "label": "Fund",
+            "effect": true,
+            "guards": [
+              {
+                "children": "Review",
+                "min": 3,
+                "max": 3,
+                "message": "Three scores are needed before funding"
+              }
+            ]
+          },
+          {
+            "name": "decline",
+            "from": [
+              "in-review"
+            ],
+            "to": "declined",
+            "label": "Decline",
+            "guards": [
+              {
+                "children": "Review",
+                "min": 3,
+                "max": 3,
+                "message": "Three scores are needed before declining"
+              }
+            ]
+          },
+          {
+            "name": "withdraw",
+            "from": [
+              "draft",
+              "submitted"
+            ],
+            "to": "withdrawn",
+            "label": "Withdraw"
+          }
+        ]
+      },
+      "permissions": {
+        "create": [
+          "user"
+        ],
+        "read": [
+          "anyone"
+        ],
+        "update": [
+          "owner"
+        ],
+        "delete": [
+          "owner"
+        ],
+        "actions": {
+          "submit": [
+            "owner"
+          ],
+          "review": [
+            "chair"
+          ],
+          "fund": [
+            "chair"
+          ],
+          "decline": [
+            "chair"
+          ],
+          "withdraw": [
+            "owner"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Review",
+      "path": "reviews",
+      "fields": [
+        {
+          "name": "score",
+          "type": "integer",
+          "min": 1,
+          "max": 10
+        },
+        {
+          "name": "comments",
+          "type": "text",
+          "optional": true,
+          "maxLength": 5000
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Proposal",
+          "field": "proposalId",
+          "onDelete": "restrict",
+          "nestedList": true,
+          "whileParent": {
+            "states": [
+              "in-review"
+            ]
+          }
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "proposalId"
+      ],
+      "counters": [],
+      "owner": "reviewerId",
+      "capacity": [
+        {
+          "per": "proposalId",
+          "max": 3,
+          "message": "An application gets three scores and no more"
+        }
+      ],
+      "hooks": [
+        "beforeCreate"
+      ],
+      "permissions": {
+        "create": [
+          "reviewer"
+        ],
+        "read": [
+          "anyone"
+        ],
+        "update": [
+          "owner"
+        ],
+        "delete": [
+          "owner"
+        ]
+      }
+    }
+  ]
+}

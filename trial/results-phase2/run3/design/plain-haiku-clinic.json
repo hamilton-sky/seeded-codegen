@@ -1,0 +1,63 @@
+{
+  "cell": "plain-haiku-clinic",
+  "automated": {
+    "score": 42,
+    "parts": {
+      "overflow": 35,
+      "axe": 75,
+      "title": 100,
+      "density": 0,
+      "phoneNav": 0
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 13,
+      "axe": 5,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 0,
+      "phoneNav": [
+        "nav-landmark",
+        "phone-nav"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2,
+      "hierarchy": 2,
+      "density": 2,
+      "copy": 1,
+      "destructive": 2,
+      "responsive": 1.5,
+      "theme": 2
+    },
+    "score": 44.6,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: I'd ship this with small fixes. It's a well-built MUI ocean app with name-based headings, human error messages and a delete dialog that names the record and explains the appointment rule. It loses points for these issues: the detail page shows a raw UUID, the phone table is cut off on the right, the header uses a mix of rounded and underlined field styles, and the Delete practitioner button in the dialog is outlined, not filled red. B: This one is weaker on almost every count. The detail heading says only \"Practitioner\" and the page shows a UUID. Error messages read like code (\"fullName is required\"). The delete dialog doesn't name the record and the Delete button sits right next to Edit. On the phone the menu items wrap across the header with no menu button, and the role picker is a plain browser dropdown that clashes with the theme."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: Rows are named, but it doesn't hold up. The detail heading is just \"Practitioner\" over a UUID. The errors read like machine text (\"fullName is required\"). The delete confirmation doesn't name the record. Selects are browser-default. On the phone there's no menu: the links wrap into the header. B: Much more polished. The detail heading is the person's name with a breadcrumb, the error messages are written for people, the delete confirmation names the record and explains the appointment rule, and both themes are consistent. It loses points for the UUID row on the detail page, a cluttered sign-in area in the header, and a phone table that runs off the side."
+    }
+  ],
+  "score": 43.6
+}

@@ -1,0 +1,74 @@
+{
+  "cell": "plain-opus-fleet",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "fleet",
+  "status": "ok",
+  "reason": "fleet_log: 1 failed of 31 steps; first: step 29 of 31 \"UI: list the diesel vans\" fleet_open_list failed (fleet_open_list: set_filter() did not set the Fuel filter to 'diesel'); log out/stepper-run/01-fleet_log.log",
+  "infra": false,
+  "seconds": 451.3,
+  "judgeSeconds": 19,
+  "calls": 1,
+  "costUsd": 2.2540988000000004,
+  "costEstimated": false,
+  "tokens": {
+    "input": 74,
+    "output": 57728,
+    "cacheRead": 2013734,
+    "cacheCreation": 87062
+  },
+  "turns": 61,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T18:51:17.203Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 13,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "fleet_log",
+        "passed": false,
+        "reason": "1 failed of 31 steps; first: step 29 of 31 \"UI: list the diesel vans\" fleet_open_list failed (fleet_open_list: set_filter() did not set the Fuel filter to 'diesel'); log out/stepper-run/01-fleet_log.log"
+      }
+    ],
+    "reason": "fleet_log: 1 failed of 31 steps; first: step 29 of 31 \"UI: list the diesel vans\" fleet_open_list failed (fleet_open_list: set_filter() did not set the Fuel filter to 'diesel'); log out/stepper-run/01-fleet_log.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 26,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (26)"
+  },
+  "outOfCoverage": null
+}

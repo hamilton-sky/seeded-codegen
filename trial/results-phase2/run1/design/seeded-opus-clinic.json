@@ -1,0 +1,60 @@
+{
+  "cell": "seeded-opus-clinic",
+  "automated": {
+    "score": 95,
+    "parts": {
+      "overflow": 90,
+      "axe": 85,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 2,
+      "axe": 3,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 2,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 67.9,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "App A looks like a proper MUI app on the ocean theme, with chips, breadcrumbs and a clear delete dialog that names the practitioner and explains the appointment block. Its weak spots are the raw UUID on the detail page, an appointments table cut off at the right edge, a crowded sign-in header, and a phone table that runs off the side of the screen. App B is tidy and compact but less polished: it also shows the UUID, puts Edit and Delete right beside the title, uses an unstyled native select and some stiff error text ('must be physio, dental or general'), lets phone numbers wrap onto two lines, and has no phone menu (the nav just wraps into the header)."
+    },
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: Looks like real MUI on the ocean theme, with chips, outlined fields, a working dark mode and a hamburger drawer. The delete dialog names the record and says it can't be deleted while it has an appointment. The weak spots are: the detail page shows a raw UUID, the appointments table on the detail page is clipped on the right, the Delete button stays active even though deletion is blocked, the list table overflows sideways on the phone, and a sign-in form clutters the header. B: Clean and compact, names are links, and the phone layout doesn't overflow. But it doesn't look like MUI (native select, plain-text specialties), the detail page shows a raw UUID, Delete sits right next to Edit, the dialog doesn't mention the rule about practitioners with appointments, phone numbers wrap onto two lines, and 'Specialty must be physio, dental or general' reads like a validator message."
+    }
+  ],
+  "score": 78.7
+}

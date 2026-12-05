@@ -1,0 +1,63 @@
+{
+  "cell": "seeded-haiku-grants",
+  "automated": {
+    "score": 45,
+    "parts": {
+      "overflow": 90,
+      "axe": 60,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [
+      "long.desktop",
+      "long.phone"
+    ],
+    "counts": {
+      "overflow": 2,
+      "axe": 8,
+      "titleBad": 0,
+      "lists": 4,
+      "listsFitting": 4,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: no probes file (exit 1): could not create the sample rows: POST /proposals answered 400: {\"error\":\"Summary needs at least 200 characters\",\"field\":\"summary\"} | not captured: every page (52)",
+    "long.desktop: some pages not captured",
+    "long.phone: no probes file (exit 1): could not create the sample rows: POST /proposals answered 400: {\"error\":\"Summary needs at least 200 characters\",\"field\":\"summary\"} | not captured: every page (52)",
+    "long.phone: some pages not captured"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2.5,
+      "hierarchy": 3,
+      "density": 2.5,
+      "copy": 3,
+      "destructive": 2,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 64.3,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A has a consistent warm paper theme in light and dark, but loses points for showing a raw UUID on the detail page, a Delete button that sits next to Edit and looks the same, a confirmation that blocks deletion yet still offers 'Delete organisation', a phone table that cuts off the Proposal count column, and a sign-in strip in the header that is bulky and pulls attention."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A has a warm, paper-like MUI theme with a matching dark mode, clear page titles and name-linked rows. However, the detail page shows a raw UUID 'Id' row and an empty gap before the Name column. The sign-in controls in the header are cramped and push 'Sign in' onto its own line. Delete sits right next to Edit with almost the same style. The confirmation dialog names the record but says it can't be deleted while still offering 'Delete organisation'. On the phone the table runs off the right edge and cuts off the count column."
+    }
+  ],
+  "score": 56.6
+}

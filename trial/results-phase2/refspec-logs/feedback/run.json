@@ -1,0 +1,43 @@
+{
+  "arm": "seeded",
+  "target": "feedback",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "status": "custom_failed",
+  "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\n    def test_sentiment_and_received_at(client: TestClient) -> None:\n        \"Feedback: the group follows the score and receivedAt defaults to now\"\n        assert _feedback(client, 3)[\"sentiment\"] == \"detractor\"\n        assert _feedback(client, 8)[\"sentiment\"] == \"passive\"\n        row = _feedback(client, 10)\n        assert row[\"sentiment\"] == \"promoter\"\n        assert row[\"receivedAt\"].endswith(\"Z\")\n        r = client.patch(f\"/feedback/{row['id']}\", json={\"score\": 2})\n        assert r.status_code == 200\n>       assert r.json()[\"sentiment\"] == \"detractor\"\nE       AssertionError: assert 'promoter' == 'detractor'\nE         \nE         - detractor\nE         + promoter\n\ntests/test_feedback_custom.py:43: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_app.py::test_feedback_an_id_in_topicids_that_is_no_topic_is_400_naming_topicids_and_nothing_is_stored\nFAILED tests/test_feedback_custom.py::test_sentiment_and_received_at - Assert...\n2 failed, 59 passed, 23 skipped in 2.20s\nreview: the spec was revised after 3 warning(s)",
+  "seconds": 266.9,
+  "calls": 6,
+  "costUsd": 4.949603,
+  "costEstimated": false,
+  "tokens": {
+    "input": 12,
+    "output": 26625,
+    "cacheRead": 224717,
+    "cacheCreation": 124908
+  },
+  "turns": 12,
+  "startedAt": "2026-12-04T14:24:53.997Z",
+  "subtype": "success",
+  "isError": false,
+  "retries": 3,
+  "app": "/home/claude/refspec/seeded/feedback/opus/app",
+  "spec": "/home/claude/refspec/seeded/feedback/opus/spec.2.json",
+  "custom": [
+    {
+      "path": "server/feedback_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/topic_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_feedback_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_topic_custom.py",
+      "written": true
+    }
+  ]
+}

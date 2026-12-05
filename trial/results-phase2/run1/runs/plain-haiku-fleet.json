@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-fleet",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "fleet",
+  "status": "ok",
+  "reason": "fleet_log: 1 failed of 31 steps; first: step 29 of 31 \"UI: list the diesel vans\" fleet_open_list failed (fleet_open_list: set_filter() did not set the Fuel filter to 'diesel'); log out/stepper-run/01-fleet_log.log",
+  "infra": false,
+  "seconds": 513.7,
+  "judgeSeconds": 29,
+  "calls": 1,
+  "costUsd": 0.17816534,
+  "costEstimated": false,
+  "tokens": {
+    "input": 14,
+    "output": 136599,
+    "cacheRead": 465432,
+    "cacheCreation": 153803
+  },
+  "turns": 38,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T17:31:15.858Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 13,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "fleet_log",
+        "passed": false,
+        "reason": "1 failed of 31 steps; first: step 29 of 31 \"UI: list the diesel vans\" fleet_open_list failed (fleet_open_list: set_filter() did not set the Fuel filter to 'diesel'); log out/stepper-run/01-fleet_log.log"
+      }
+    ],
+    "reason": "fleet_log: 1 failed of 31 steps; first: step 29 of 31 \"UI: list the diesel vans\" fleet_open_list failed (fleet_open_list: set_filter() did not set the Fuel filter to 'diesel'); log out/stepper-run/01-fleet_log.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 1\nserver/rules.py:18: error: Incompatible types in assignment (expression has type \"int\", base class \"tuple\" defined the type as \"Callable[[Any], int]\")  [assignment]\ntests/test_api.py:28: error: Argument 1 to \"js\" has incompatible type \"httpx2._models.Response\"; expected \"httpx._models.Response\"  [arg-type]\ntests/test_api.py:35: error: Incompatible return value type (got \"httpx2._models.Response\", expected \"httpx._models.Response\")  [return-value]\ntests/test_api.py:43: error: Argument 1 to \"js\" has incompatible type \"httpx2._models.Response\"; expected \"httpx._models.Response\"  [arg-type]\ntests/test_api.py:76: error: Argument 1 to \"js\" has incompatible type \"httpx2._models.Response\"; expected \"httpx._models.Response\"  [arg-type]\ntests/test_api.py:77: error: Argument 1 to \"js\" has incompatible type \"httpx2._models.Response\"; expected \"httpx._models.Response\"  [arg-type]\ntests/test_api.py:94: error: Argument 1 to \"js\" has incompatible type \"httpx2._models.Response\"; expected \"httpx._models.Response\"  [arg-type]\ntests/test_api.py:96: error: Argument 1 to \"js\" has incompatible type \"httpx2._models.Response\"; expected \"httpx._models.Response\"  [arg-type]\ntests/test_api.py:101: error: Argument 1 to \"js\" has incompatible type \"httpx2._models.Response\"; expected \"httpx._models.Response\"  [arg-type]\nFound 9 errors in 2 files (checked 11 source files)"
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 26,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (26)"
+  },
+  "outOfCoverage": null
+}

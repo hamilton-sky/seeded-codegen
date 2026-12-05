@@ -1,0 +1,62 @@
+{
+  "cell": "plain-opus-contracts",
+  "automated": {
+    "score": 64,
+    "parts": {
+      "overflow": 55,
+      "axe": 65,
+      "title": 100,
+      "density": 50,
+      "phoneNav": 50
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 9,
+      "axe": 7,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 1,
+      "phoneNav": [
+        "nav-landmark"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 1,
+      "copy": 3,
+      "destructive": 2,
+      "responsive": 2.5,
+      "theme": 2
+    },
+    "score": 58.9,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: The paper theme is applied evenly in light and dark mode, and the delete dialog names the supplier and explains why it is blocked. But long text pushes columns off the edge of the table, the detail page shows a raw UUID, and the phone table is cut off sideways. B: The copy is clear (\"Name is required\", a hint for the web address, a short page subtitle), but links use the browser's default blue and are never styled to the theme. Long names wrap one word per line, Delete sits right next to Edit, and the delete dialog offers a Delete button that cannot work. It also shows a raw UUID on the detail page."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: The paper theme is mostly in place. But links use the browser's default blue and purple. Long names wrap one word per line and push the other columns off the page. Delete sits right next to Edit. The confirmation says this supplier can't be removed yet still offers the Delete button. B: Rows and links are cleanly themed, with breadcrumbs, truncated long text and a confirmation that names the supplier and explains why it can't be deleted. It still shows a raw Id on the detail page and offers 'Delete supplier' for a supplier it says can't be deleted. Columns are cut off on desktop and phone."
+    }
+  ],
+  "score": 60.9
+}

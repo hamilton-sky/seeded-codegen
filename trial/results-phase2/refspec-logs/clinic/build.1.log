@@ -1,0 +1,3 @@
+wrote stub: src/server/appointment.custom.ts
+wrote stub: test/appointment.custom.test.ts
+ok: 3 resources, UI "clinic" built, strict tsc clean (server and web), generated tests passed -> /home/claude/refspec/seeded/clinic/opus/app

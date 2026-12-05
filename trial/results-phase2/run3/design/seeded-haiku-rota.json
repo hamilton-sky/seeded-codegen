@@ -1,0 +1,60 @@
+{
+  "cell": "seeded-haiku-rota",
+  "automated": {
+    "score": 100,
+    "parts": {
+      "overflow": 100,
+      "axe": 100,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 0,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 2,
+      "copy": 3,
+      "destructive": 4,
+      "responsive": 3,
+      "theme": 3
+    },
+    "score": 75,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: The detail heading just says \"Volunteer\" and the UUID is the first row. \"New\" and \"Edit\" look like highlighted text, not buttons. The form error is raw validation output (\"fullName: Too small…\"). The delete dialog doesn't name the volunteer, and Cancel is the green primary button. On the phone the page scrolls sideways, cells wrap one word per line and there is no menu. B: The page title, breadcrumb, primary button and the Delete button's danger colour are all clear. The delete dialog names the volunteer and says their 1 signup will go too. The form errors are written for people, and the theme is consistent in light and dark. Weak spots: the UUID still shows first on the detail page, long text pushes table columns off the edge, and on the phone the table is cut off at the right."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: The list leads with the volunteer's name, but the detail page is titled just \"Volunteer\" and shows the raw ID first. The New and Edit buttons look broken, and the empty-form error is machine text (\"fullName: Too small…\"). The delete dialog doesn't name the volunteer and makes Cancel the green primary button. On the phone the header is narrower than the page, the table wraps into one-word cells, and opening the menu changes nothing on screen. B: The page title, breadcrumb, field errors and delete dialog are all clear, and the dialog names the volunteer and says their 1 sign-up goes too; light and dark themes match. It loses points because long names push the email column off the edge, the phone table is cut off on the right, a raw ID still heads the detail page, sign-ups are linked by the generic text \"Sign-up\", and the menu shows two-letter initials as icons."
+    }
+  ],
+  "score": 85
+}

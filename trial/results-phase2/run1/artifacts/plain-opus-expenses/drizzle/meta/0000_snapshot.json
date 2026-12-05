@@ -1,0 +1,89 @@
+{
+  "id": "5b0f8a52-3c1e-4d8e-9a4f-6f1b2c3d4e50",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.cost_centres": {
+      "name": "cost_centres",
+      "schema": "",
+      "columns": {
+        "id": { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
+        "seq": { "name": "seq", "type": "serial", "primaryKey": false, "notNull": true },
+        "code": { "name": "code", "type": "text", "primaryKey": false, "notNull": true },
+        "name": { "name": "name", "type": "text", "primaryKey": false, "notNull": true },
+        "budget_cents": { "name": "budget_cents", "type": "integer", "primaryKey": false, "notNull": true }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "cost_centres_code_unique": { "name": "cost_centres_code_unique", "nullsNotDistinct": false, "columns": ["code"] }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.expenses": {
+      "name": "expenses",
+      "schema": "",
+      "columns": {
+        "id": { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
+        "seq": { "name": "seq", "type": "serial", "primaryKey": false, "notNull": true },
+        "cost_centre_id": { "name": "cost_centre_id", "type": "text", "primaryKey": false, "notNull": true },
+        "description": { "name": "description", "type": "text", "primaryKey": false, "notNull": true },
+        "category": { "name": "category", "type": "text", "primaryKey": false, "notNull": true },
+        "amount_cents": { "name": "amount_cents", "type": "integer", "primaryKey": false, "notNull": true },
+        "spent_on": { "name": "spent_on", "type": "text", "primaryKey": false, "notNull": true },
+        "notes": { "name": "notes", "type": "text", "primaryKey": false, "notNull": false },
+        "receipt": { "name": "receipt", "type": "text", "primaryKey": false, "notNull": false },
+        "status": { "name": "status", "type": "text", "primaryKey": false, "notNull": true, "default": "'draft'" },
+        "claimant_id": { "name": "claimant_id", "type": "text", "primaryKey": false, "notNull": true },
+        "approved_by": { "name": "approved_by", "type": "text", "primaryKey": false, "notNull": false }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "expenses_cost_centre_id_cost_centres_id_fk": {
+          "name": "expenses_cost_centre_id_cost_centres_id_fk",
+          "tableFrom": "expenses",
+          "tableTo": "cost_centres",
+          "columnsFrom": ["cost_centre_id"],
+          "columnsTo": ["id"],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.files": {
+      "name": "files",
+      "schema": "",
+      "columns": {
+        "id": { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
+        "seq": { "name": "seq", "type": "serial", "primaryKey": false, "notNull": true },
+        "name": { "name": "name", "type": "text", "primaryKey": false, "notNull": true },
+        "size": { "name": "size", "type": "integer", "primaryKey": false, "notNull": true },
+        "content_type": { "name": "content_type", "type": "text", "primaryKey": false, "notNull": true },
+        "data": { "name": "data", "type": "text", "primaryKey": false, "notNull": true }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": { "columns": {}, "schemas": {}, "tables": {} }
+}

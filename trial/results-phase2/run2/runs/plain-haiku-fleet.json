@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-fleet",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "fleet",
+  "status": "ok",
+  "reason": "fleet_log: 1 failed of 31 steps; first: step 29 of 31 \"UI: list the diesel vans\" fleet_open_list failed (fleet_open_list: set_filter() did not set the Fuel filter to 'diesel'); log out/stepper-run/01-fleet_log.log",
+  "infra": false,
+  "seconds": 507.3,
+  "judgeSeconds": 33,
+  "calls": 1,
+  "costUsd": 0.34203395999999997,
+  "costEstimated": false,
+  "tokens": {
+    "input": 22,
+    "output": 131309,
+    "cacheRead": 1055634,
+    "cacheCreation": 145779
+  },
+  "turns": 41,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T18:47:17.803Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 13,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "fleet_log",
+        "passed": false,
+        "reason": "1 failed of 31 steps; first: step 29 of 31 \"UI: list the diesel vans\" fleet_open_list failed (fleet_open_list: set_filter() did not set the Fuel filter to 'diesel'); log out/stepper-run/01-fleet_log.log"
+      }
+    ],
+    "reason": "fleet_log: 1 failed of 31 steps; first: step 29 of 31 \"UI: list the diesel vans\" fleet_open_list failed (fleet_open_list: set_filter() did not set the Fuel filter to 'diesel'); log out/stepper-run/01-fleet_log.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 2\n  Overload 2 of 2, '(props: DefaultComponentProps<StackTypeMap<{}, \"div\">>): Element | null', gave the following error.\n    Type '{ children: Element[]; direction: \"row\"; justifyContent: string; alignItems: string; spacing: number; sx: { mb: number; flexWrap: \"wrap\"; }; }' is not assignable to type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\n      Property 'justifyContent' does not exist on type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\nsrc/web/ui.tsx(115,8): error TS2769: No overload matches this call.\n  Overload 1 of 2, '(props: { component: ElementType<any, keyof IntrinsicElements>; } & StackOwnProps & CommonProps & Omit<any, keyof CommonProps | keyof StackOwnProps>): Element | null', gave the following error.\n    Property 'component' is missing in type '{ children: ReactNode; direction: \"row\"; spacing: number; alignItems: string; }' but required in type '{ component: ElementType<any, keyof IntrinsicElements>; }'.\n  Overload 2 of 2, '(props: DefaultComponentProps<StackTypeMap<{}, \"div\">>): Element | null', gave the following error.\n    Type '{ children: ReactNode; direction: \"row\"; spacing: number; alignItems: string; }' is not assignable to type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\n      Property 'alignItems' does not exist on type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\nsrc/web/ui.tsx(191,8): error TS2769: No overload matches this call.\n  Overload 1 of 2, '(props: { component: ElementType<any, keyof IntrinsicElements>; } & StackOwnProps & CommonProps & Omit<any, keyof CommonProps | keyof StackOwnProps>): Element | null', gave the following error.\n    Property 'component' is missing in type '{ children: Element[]; direction: \"row\"; spacing: number; justifyContent: string; }' but required in type '{ component: ElementType<any, keyof IntrinsicElements>; }'.\n  Overload 2 of 2, '(props: DefaultComponentProps<StackTypeMap<{}, \"div\">>): Element | null', gave the following error.\n    Type '{ children: Element[]; direction: \"row\"; spacing: number; justifyContent: string; }' is not assignable to type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\n      Property 'justifyContent' does not exist on type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'."
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 2"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 26,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (26)"
+  },
+  "outOfCoverage": null
+}

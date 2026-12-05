@@ -1,0 +1,62 @@
+{
+  "cell": "plain-opus-workorders",
+  "automated": {
+    "score": 61.7,
+    "parts": {
+      "overflow": 60,
+      "axe": 65,
+      "title": 100,
+      "density": 33.3,
+      "phoneNav": 50
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 8,
+      "axe": 7,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 1,
+      "phoneNav": [
+        "phone-nav"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 3,
+      "copy": 2.5,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 69.6,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: Names are used in rows and links, but a large sign-in panel crowds the header, the spacing is roomy rather than compact, the detail table cuts off and wraps cells, the selects are left unstyled, a raw UUID shows on the detail page, and the delete dialog still offers Delete for a location that can't be removed. B: A tight, consistent shadcn-like layout with clear validation messages and a confirmation that names the record, but it also shows a raw UUID, the WO logo spills out of its badge, and on the phone the nav just wraps onto two rows instead of opening a real menu."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "App A: a tight, consistent compact theme in light and dark, but the detail page shows the raw ID, labels are uppercase field names (OPEN COUNT), and the phone has no menu, only a squeezed nav. App B: a working hamburger menu and clear messages (Enter a name; the delete dialog names the location and says why it can't be removed), but the sign-in panel dominates the header, the detail table cuts off columns and wraps cells, select menus and checkboxes are browser defaults, and the spacing is roomy rather than compact."
+    }
+  ],
+  "score": 66.4
+}

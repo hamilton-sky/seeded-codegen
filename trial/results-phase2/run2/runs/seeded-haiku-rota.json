@@ -1,0 +1,136 @@
+{
+  "cell": "seeded-haiku-rota",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "rota",
+  "status": "custom_failed",
+  "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\nok 196 - initialValues and formBody round-trip a row of the new kinds\n  ---\n  duration_ms: 0.361232\n  type: 'test'\n  ...\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 197 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.502519\n  type: 'test'\n  ...\n1..197\n# tests 197\n# suites 0\n# pass 190\n# fail 1\n# cancelled 0\n# skipped 6\n# todo 0\n# duration_ms 8092.450957\nreview: the spec was revised after 1 warning(s)",
+  "infra": false,
+  "seconds": 343.5,
+  "judgeSeconds": 104,
+  "calls": 6,
+  "costUsd": 0.27573438,
+  "costEstimated": false,
+  "tokens": {
+    "input": 18,
+    "output": 57313,
+    "cacheRead": 418360,
+    "cacheCreation": 167607
+  },
+  "turns": 14,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T02:07:01.083Z",
+  "spec": "/home/claude/trial-p2/runs/run2/seeded/rota/haiku/spec.2.json",
+  "custom": [
+    {
+      "path": "src/server/shift.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/signup.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/volunteer.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/shift.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/signup.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/volunteer.custom.test.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 8,
+    "fail": 4,
+    "reason": "4 of 12 failed; first: a volunteer adds only themselves; a coordinator adds anyone; a user name is taken once ({\"id\":\"7b44c1b1-a081-4820-98ac-7359d49670b5\",\"createdAt\":\"2026-12-05T02:12:47.889Z\",\"fullName\":\"Priya Shah\",\"phone\":\"07700 900123\",\"email\":null,\"userName\":\"priya1796436765599\",\"shiftCount\":0})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "rota_saturday",
+        "passed": false,
+        "reason": "1 failed of 50 steps; first: step 20 of 50 \"API: forbidden\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:41453/signups answered 201, expected 403; body '{\"id\":\"4a56edfb-f401-47aa-8e8e-93a42f0f8795\",\"createdAt\":\"2026-12-05T02:12:56.238Z\",\"shiftId\":\"9e2a77a4-3b0c-4478-9fab-46e3c30a679e\",\"volunteerId\":\"aa1207b2-b663-4dc6-87c7-034e7b637066\",\"title\":\"Amy B...); log out/stepper-run/01-rota_saturday.log"
+      }
+    ],
+    "reason": "rota_saturday: 1 failed of 50 steps; first: step 20 of 50 \"API: forbidden\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:41453/signups answered 201, expected 403; body '{\"id\":\"4a56edfb-f401-47aa-8e8e-93a42f0f8795\",\"createdAt\":\"2026-12-05T02:12:56.238Z\",\"shiftId\":\"9e2a77a4-3b0c-4478-9fab-46e3c30a679e\",\"volunteerId\":\"aa1207b2-b663-4dc6-87c7-034e7b637066\",\"title\":\"Amy B...); log out/stepper-run/01-rota_saturday.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 197 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 1.403847\n  type: 'test'\n  ...\n1..197\n# tests 197\n# suites 0\n# pass 190\n# fail 1\n# cancelled 0\n# skipped 6\n# todo 0\n# duration_ms 8114.431351"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 34,
+    "expected": 38,
+    "files": [
+      "screenshots/seeded-haiku-rota/home-home-light.png",
+      "screenshots/seeded-haiku-rota/home-home-dark.png",
+      "screenshots/seeded-haiku-rota/volunteers-list-light.png",
+      "screenshots/seeded-haiku-rota/volunteers-list-dark.png",
+      "screenshots/seeded-haiku-rota/volunteers-new-light.png",
+      "screenshots/seeded-haiku-rota/volunteers-new-dark.png",
+      "screenshots/seeded-haiku-rota/volunteers-new-invalid-light.png",
+      "screenshots/seeded-haiku-rota/volunteers-new-invalid-dark.png",
+      "screenshots/seeded-haiku-rota/volunteers-detail-light.png",
+      "screenshots/seeded-haiku-rota/volunteers-detail-dark.png",
+      "screenshots/seeded-haiku-rota/volunteers-edit-light.png",
+      "screenshots/seeded-haiku-rota/volunteers-edit-dark.png",
+      "screenshots/seeded-haiku-rota/volunteers-delete-light.png",
+      "screenshots/seeded-haiku-rota/volunteers-delete-dark.png",
+      "screenshots/seeded-haiku-rota/shifts-list-light.png",
+      "screenshots/seeded-haiku-rota/shifts-list-dark.png",
+      "screenshots/seeded-haiku-rota/shifts-new-light.png",
+      "screenshots/seeded-haiku-rota/shifts-new-dark.png",
+      "screenshots/seeded-haiku-rota/shifts-new-invalid-light.png",
+      "screenshots/seeded-haiku-rota/shifts-new-invalid-dark.png",
+      "screenshots/seeded-haiku-rota/shifts-detail-light.png",
+      "screenshots/seeded-haiku-rota/shifts-detail-dark.png",
+      "screenshots/seeded-haiku-rota/shifts-edit-light.png",
+      "screenshots/seeded-haiku-rota/shifts-edit-dark.png",
+      "screenshots/seeded-haiku-rota/shifts-delete-light.png",
+      "screenshots/seeded-haiku-rota/shifts-delete-dark.png",
+      "screenshots/seeded-haiku-rota/signups-list-light.png",
+      "screenshots/seeded-haiku-rota/signups-list-dark.png",
+      "screenshots/seeded-haiku-rota/signups-new-light.png",
+      "screenshots/seeded-haiku-rota/signups-new-dark.png",
+      "screenshots/seeded-haiku-rota/signups-new-invalid-light.png",
+      "screenshots/seeded-haiku-rota/signups-new-invalid-dark.png",
+      "screenshots/seeded-haiku-rota/signups-detail-light.png",
+      "screenshots/seeded-haiku-rota/signups-detail-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 34 screenshots"
+  },
+  "outOfCoverage": null
+}

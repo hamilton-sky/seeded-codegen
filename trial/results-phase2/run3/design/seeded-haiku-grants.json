@@ -1,0 +1,63 @@
+{
+  "cell": "seeded-haiku-grants",
+  "automated": {
+    "score": 45,
+    "parts": {
+      "overflow": 90,
+      "axe": 60,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [
+      "long.desktop",
+      "long.phone"
+    ],
+    "counts": {
+      "overflow": 2,
+      "axe": 8,
+      "titleBad": 0,
+      "lists": 4,
+      "listsFitting": 4,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: no probes file (exit 1): could not create the sample rows: POST /proposals answered 400: {\"error\":\"Project summary needs at least 200 characters\",\"field\":\"summary\"} | not captured: every page (52)",
+    "long.desktop: some pages not captured",
+    "long.phone: no probes file (exit 1): could not create the sample rows: POST /proposals answered 400: {\"error\":\"Project summary needs at least 200 characters\",\"field\":\"summary\"} | not captured: every page (52)",
+    "long.phone: some pages not captured"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 2.5,
+      "density": 2.5,
+      "copy": 3,
+      "destructive": 2,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 64.3,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A: Rows, headings, breadcrumbs and the delete dialog use the organisation name, but the detail page leads with a raw UUID \"Id\" field. The sign-in bar at the top is cluttered and Delete looks about the same as Edit. The delete dialog names the record and says why it can't be deleted, yet it still offers the Delete organisation button. On the phone the table is cut off at the side, so the Proposal count column disappears. The warm paper MUI theme holds up in both light and dark, apart from a mix of outlined and underlined fields."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A: Records are named in rows, headings, breadcrumbs and the delete dialog, and the warm paper theme holds up in light and dark, but several things pull it down: the detail page opens with a raw UUID 'Id' row, the header crowds a sign-in form into the top bar, Delete sits right beside Edit with almost the same weight, the dialog still shows an active-looking Delete button even though it says the record can't be deleted, the phone table overflows sideways and cuts off the website and count columns, and the two-letter nav badges (OV/OR/RE) read like machine text."
+    }
+  ],
+  "score": 56.6
+}

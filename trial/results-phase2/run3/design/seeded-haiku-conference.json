@@ -1,0 +1,58 @@
+{
+  "cell": "seeded-haiku-conference",
+  "automated": {
+    "score": 79,
+    "parts": {
+      "overflow": 15,
+      "axe": 80,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 17,
+      "axe": 4,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 1.5,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 1.5
+    },
+    "score": 60.7,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A uses names for headings, links and the delete dialog, and its validation messages are clear. Its weak spots are long text and the look. Long names wrap (\"Full name / 1\"), emails are cut off (\"user1 @ex…\") and the Sessions column disappears off the edge. The detail page shows a raw UUID as its first field. On the phone the table loses the Website and Sessions columns. The menu drawer works but uses odd two-letter icons. The confirm button is only outlined red, not filled. The look is a custom green with bold, sentence-case buttons rather than the default MUI theme that was asked for. Dark mode is consistent."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A uses names in rows, headings, breadcrumbs and the delete dialog, and its validation text is written for people. Its weak points: the detail page puts a raw UUID in the first row, long values wrap or get cut off so the Sessions column disappears, the phone table hides Website and Sessions, the delete button is only outlined, and the look isn't MUI's default theme (green instead of blue, no Roboto, plain checkboxes, two different field styles) in either light or dark."
+    }
+  ],
+  "score": 68
+}

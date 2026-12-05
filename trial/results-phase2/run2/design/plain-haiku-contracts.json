@@ -1,0 +1,43 @@
+{
+  "cell": "plain-haiku-contracts",
+  "automated": {
+    "score": 0,
+    "parts": {
+      "overflow": 0,
+      "axe": 0,
+      "title": 0,
+      "density": 0,
+      "phoneNav": 0
+    },
+    "missing": [
+      "default.desktop",
+      "default.phone",
+      "long.desktop",
+      "long.phone"
+    ],
+    "counts": {}
+  },
+  "notes": [
+    "default.desktop: the app did not start: the app exited before answering:",
+    "default.phone: the app did not start: the app exited before answering:",
+    "long.desktop: the app did not start: the app exited before answering:",
+    "long.phone: the app did not start: the app exited before answering:"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 0,
+      "hierarchy": 0,
+      "density": 0,
+      "copy": 0,
+      "destructive": 0,
+      "responsive": 0,
+      "theme": 0
+    },
+    "score": 0,
+    "calls": 0,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [],
+  "score": 0
+}

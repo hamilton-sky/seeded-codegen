@@ -1,0 +1,28 @@
+GATE FAILED (pytest):
+........................................................................ [ 70%]
+...................F..........                                           [100%]
+=================================== FAILURES ===================================
+__________________________________ test_lines __________________________________
+
+client = <starlette.testclient.TestClient object at 0x7f4684437750>
+
+    def test_lines(client: TestClient) -> None:
+        "DishLine: three decimals at most, costed, re-costing the dish on change and delete"
+        ing = client.post("/ingredients", json={"name": "Flour", "unit": "kg", "costPerUnit": 2}).json()
+        dish = client.post("/dishes", json={"name": "Bread", "section": "starter", "price": 10}).json()
+        r = client.post("/dish-lines", json={"dishId": dish["id"], "ingredientId": ing["id"], "quantity": 0.1234})
+        assert r.status_code == 400
+        line = client.post("/dish-lines", json={"dishId": dish["id"], "ingredientId": ing["id"], "quantity": 0.5}).json()
+        assert line["lineCost"] == 1
+        dup = client.post("/dish-lines", json={"dishId": dish["id"], "ingredientId": ing["id"], "quantity": 1})
+        assert dup.status_code == 409
+        r = client.patch(f"/dish-lines/{line['id']}", json={"quantity": 1.5})
+>       assert r.status_code == 200 and r.json()["lineCost"] == 3
+E       assert (200 == 200 and 1 == 3)
+E        +  where 200 = <Response [200 OK]>.status_code
+
+tests/test_dish_line_custom.py:37: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_dish_line_custom.py::test_lines - assert (200 == 200 and 1 ...
+1 failed, 101 passed in 3.00s
+

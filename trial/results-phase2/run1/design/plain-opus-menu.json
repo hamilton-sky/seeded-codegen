@@ -1,0 +1,60 @@
+{
+  "cell": "plain-opus-menu",
+  "automated": {
+    "score": 91,
+    "parts": {
+      "overflow": 60,
+      "axe": 95,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 8,
+      "axe": 1,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 3,
+      "copy": 3,
+      "destructive": 2,
+      "responsive": 4,
+      "theme": 3.5
+    },
+    "score": 76.8,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: A good named delete confirmation, but default serif text, plain browser dropdowns, a checkbox first column, a UUID on the detail page and a cut-off phone table make it look half-styled. B: A clean, consistent paper theme that works on the phone and in dark mode, but the delete dialog doesn't name the record and the detail page still shows a UUID."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: The paper theme looks polished in both light and dark, the phone layout works and the error messages are clear, but the delete confirmation doesn't name the ingredient and the detail page shows a raw UUID. B: The delete confirmation names the ingredient and explains what happens, but default Times type and plain native controls make it look unstyled, and on the phone the table is cut off on the right and the names wrap."
+    }
+  ],
+  "score": 82.5
+}

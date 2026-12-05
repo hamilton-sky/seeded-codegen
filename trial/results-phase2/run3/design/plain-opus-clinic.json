@@ -1,0 +1,63 @@
+{
+  "cell": "plain-opus-clinic",
+  "automated": {
+    "score": 69,
+    "parts": {
+      "overflow": 50,
+      "axe": 95,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 0
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 10,
+      "axe": 1,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": [
+        "nav-landmark",
+        "phone-nav"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2.5,
+      "hierarchy": 3,
+      "density": 2,
+      "copy": 2,
+      "destructive": 2,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 58.9,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: The delete dialog is excellent: it names the record and explains that the practitioner's appointments block deletion. Its weak points are the sign-in controls cluttering the top bar, the raw UUID and the \"Appointment 808B4D\" label on the detail page, and a phone table that overflows sideways. B: The ocean-themed top bar is clean and the hierarchy is clear. Its weak points are the raw UUID on the detail page, phone numbers wrapping onto two lines in the long-text list, the machine-style error \"must be one of physio, dental, general\", a generic \"cannot be undone\" delete dialog that doesn't name the record, and a phone menu that is not open in the menu-open screenshot."
+    },
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: The ocean MUI theme is consistent and the delete dialog names the record and explains the appointment block, but the header is crowded with sign-in controls, the detail page shows a raw UUID and an 'Appointment 808B4D' link, the dialog still offers a Delete button even though deletion is blocked, and the phone table overflows sideways. B: The app bar and hierarchy are clean and calm in both themes, but the detail page shows a raw UUID, the specialty error reads like machine text, phone numbers wrap in the long-text test, the delete dialog doesn't name the practitioner, and the phone menu didn't open in the screenshot."
+    }
+  ],
+  "score": 62.9
+}

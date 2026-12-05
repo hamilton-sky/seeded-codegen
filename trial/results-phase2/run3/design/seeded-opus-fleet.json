@@ -1,0 +1,53 @@
+{
+  "cell": "seeded-opus-fleet",
+  "automated": {
+    "score": 92,
+    "parts": {
+      "overflow": 80,
+      "axe": 80,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 4,
+      "axe": 4,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 2,
+      "phoneNav": []
+    }
+  },
+  "notes": [],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 3,
+      "copy": 2.5,
+      "destructive": 2.5,
+      "responsive": 2,
+      "theme": 2
+    },
+    "score": 64.3,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A has a clear page structure and uses plates as record names in rows, headings and the dialog, but the detail page lists the raw UUID first. Numbers show no units, currency or thousands separators. The delete dialog names the van and says it is blocked, yet still offers a live \"Delete van\" button. On the phone the table spills off the side and plates break onto two lines. The theme opens in light mode and only loosely looks like MUI, which misses the dark, compact look that was asked for."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A: The plate leads every row and heading, and the layout is tight and orderly. The weak spots: the detail page shows a raw UUID, numbers have no units or formatting (cost has no currency, the odometer is unformatted), and column labels read like field names. The delete dialog says the van can't be deleted but still offers an active 'Delete van' button, and Delete sits right next to Edit. On the phone the table is cut off and wraps 'Plate 1', and native browser checkboxes and non-MUI buttons weaken the MUI dark look."
+    }
+  ],
+  "score": 75.4
+}

@@ -1,0 +1,47 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #161513;
+  --pf-surface: #1f1d1a;
+  --pf-surface-raised: #282521;
+  --pf-text: #ece7df;
+  --pf-muted: #b3aca1;
+  --pf-border: #3a3631;
+  --pf-accent: #e58a5a;
+  --pf-accent-contrast: #1a0f08;
+  --pf-focus: #e58a5a;
+  --pf-danger: #f07a6e;
+  --pf-danger-surface: #3a201c;
+  --pf-success: #5cc98a;
+  --pf-success-surface: #17321f;
+  --pf-warning: #e9b14f;
+  --pf-warning-surface: #3a2d14;
+  --pf-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+.app-brand {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.app-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block: 1rem;
+}
+
+.app-section {
+  margin-block-start: 2rem;
+}
+
+.app-muted {
+  color: var(--pf-muted);
+}
+
+.app-file-current {
+  margin-block-start: 0.25rem;
+}
+
+.app-nowrap {
+  white-space: nowrap;
+}

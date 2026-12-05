@@ -1,0 +1,124 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #111715;
+  --pf-surface: #18201d;
+  --pf-surface-raised: #202a26;
+  --pf-text: #e4ebe8;
+  --pf-muted: #9fb0a9;
+  --pf-border: #31403a;
+  --pf-accent: #5fc9a0;
+  --pf-accent-contrast: #0b1311;
+  --pf-danger: #ff8a80;
+  --pf-danger-surface: #3a1c1a;
+  --pf-success: #7ddba6;
+  --pf-success-surface: #17321f;
+  --pf-warning: #f2c46d;
+  --pf-warning-surface: #3a2f14;
+  --pf-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+.app-page {
+  display: grid;
+  gap: 1rem;
+}
+
+.app-loading {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.app-skeleton {
+  block-size: 2.25rem;
+}
+
+.app-toolbar,
+.app-session {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.app-session-who {
+  color: var(--pf-muted);
+  font-size: 0.9rem;
+}
+
+.app-signin {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.app-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.app-section-title {
+  font-size: 1.05rem;
+  margin: 0.5rem 0 0;
+}
+
+.app-muted {
+  color: var(--pf-muted);
+}
+
+.app-need {
+  color: var(--pf-warning);
+  font-weight: 600;
+}
+
+.app-counts {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+}
+
+.app-count {
+  display: grid;
+  gap: 0.25rem;
+  align-content: start;
+}
+
+.app-count-title {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--pf-muted);
+  margin: 0;
+}
+
+.app-count-value {
+  font-size: 2rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.app-count-states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--pf-muted);
+}
+
+.app-next-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.app-next-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  padding-block: 0.4rem;
+  border-block-end: 1px solid var(--pf-border);
+}
+
+.app-row-link {
+  color: var(--pf-accent);
+  font-weight: 600;
+}

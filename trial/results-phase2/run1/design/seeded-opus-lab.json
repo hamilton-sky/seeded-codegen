@@ -1,0 +1,58 @@
+{
+  "cell": "seeded-opus-lab",
+  "automated": {
+    "score": 100,
+    "parts": {
+      "overflow": 100,
+      "axe": 100,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 0,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 2,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 2,
+      "density": 1.5,
+      "copy": 2,
+      "destructive": 1,
+      "responsive": 3,
+      "theme": 2
+    },
+    "score": 51.8,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A: Samples are identified by their S-number in rows and headings, but the detail page opens with a raw UUID. The detail page has six equal-weight action buttons, and the irreversible 'Dispose of sample' sits right next to Edit with no confirmation shown. The filters are large and loosely spaced for a compact request, and long text pushes the Status column off the right edge on desktop. Some labels read like machine text ('Enter a collected at', lowercase status and kind values). The phone layout and menu drawer work, but the app opens in light instead of the requested dark theme."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A uses the sample number for the list rows, heading and breadcrumb, but it opens the detail page with a raw UUID. It is not compact: the filters are tall and loose, and with long text the columns get cut off and wrap. The labels read like code (\"Enter a collected at\", lowercase values). \"Dispose of sample\" and \"Archive\" look the same as Edit and sit next to it. The phone menu works, and the dark theme is consistent but starts in light mode, so it does not match the dark, compact look that was asked for."
+    }
+  ],
+  "score": 71.1
+}

@@ -1,0 +1,89 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --pf-background: #0f1413;
+  --pf-surface: #161d1b;
+  --pf-surface-raised: #1d2624;
+  --pf-text: #e4ebe8;
+  --pf-muted: #93a29d;
+  --pf-border: #2b3633;
+  --pf-accent: #5cc4a0;
+  --pf-accent-contrast: #06140f;
+  --pf-danger: #f08a80;
+  --pf-danger-surface: #3a1c1a;
+  --pf-success: #74d39f;
+  --pf-success-surface: #15301f;
+  --pf-warning: #e8c071;
+  --pf-warning-surface: #33290f;
+  --pf-shadow: 0 10px 28px rgb(0 0 0 / 45%);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--pf-background);
+  color: var(--pf-text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+}
+
+*,
+*::before,
+*::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+a {
+  color: var(--pf-accent);
+}
+
+.app-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.app-nav a {
+  display: block;
+  padding: 6px 10px;
+  border-radius: var(--pf-radius-sm);
+  color: var(--pf-text);
+  text-decoration: none;
+}
+
+.app-nav a[aria-current="page"] {
+  background: var(--pf-surface-raised);
+  color: var(--pf-accent);
+  font-weight: 600;
+}
+
+.app-brand {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.app-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.app-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.app-section-title {
+  margin: 8px 0 0;
+  font-size: 1rem;
+}
+
+.app-mono {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}

@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* Ocean theme, light. */
+:root {
+  color-scheme: light;
+  --background: #f3f8fc;
+  --foreground: #0f2a40;
+  --card: #ffffff;
+  --card-foreground: #0f2a40;
+  --primary: #1f6fb2;
+  --primary-foreground: #ffffff;
+  --secondary: #e1eef8;
+  --muted: #e9f1f8;
+  --muted-foreground: #4f6b80;
+  --accent: #d6e9f7;
+  --border: #c9dcea;
+  --input: #c9dcea;
+  --ring: #3b8fd6;
+  --danger: #b42318;
+  --danger-foreground: #ffffff;
+  --success: #17794b;
+  --success-foreground: #ffffff;
+}
+
+/* Ocean theme, dark. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0b1b2b;
+  --foreground: #e3eef7;
+  --card: #12283c;
+  --card-foreground: #e3eef7;
+  --primary: #5aa9e6;
+  --primary-foreground: #06192a;
+  --secondary: #173450;
+  --muted: #173450;
+  --muted-foreground: #9fb8cc;
+  --accent: #1d3f5e;
+  --border: #2a4a68;
+  --input: #2a4a68;
+  --ring: #5aa9e6;
+  --danger: #ff8a80;
+  --danger-foreground: #2a0a07;
+  --success: #6fd3a0;
+  --success-foreground: #072414;
+}
+
+@keyframes pf-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pf-rise {
+  animation: pf-rise 0.25s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-rise {
+    animation: none;
+  }
+}

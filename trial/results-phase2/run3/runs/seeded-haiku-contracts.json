@@ -1,0 +1,103 @@
+{
+  "cell": "seeded-haiku-contracts",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "contracts",
+  "status": "gate_failed",
+  "reason": "the generator failed (exit 3):\nok 182 - initialValues and formBody round-trip a row of the new kinds\n  ---\n  duration_ms: 0.382279\n  type: 'test'\n  ...\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 183 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.575164\n  type: 'test'\n  ...\n1..183\n# tests 183\n# suites 0\n# pass 180\n# fail 2\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 11032.029217",
+  "infra": false,
+  "seconds": 100.2,
+  "judgeSeconds": 84,
+  "calls": 2,
+  "costUsd": 0.0279578,
+  "costEstimated": false,
+  "tokens": {
+    "input": 4,
+    "output": 14495,
+    "cacheRead": 46295,
+    "cacheCreation": 41210
+  },
+  "turns": 4,
+  "retries": 1,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T23:26:17.037Z",
+  "spec": "/home/claude/trial-p2/runs/run3/seeded/contracts/haiku/spec.1.json",
+  "custom": [],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 3,
+    "fail": 12,
+    "reason": "12 of 15 failed; first: a supplier has a name no other supplier has, and a website only if it starts with http:// or https:// (the answer names website under fields: {\"error\":\"Website must be a web address starting with http:// or https://\",\"field\":\"website\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "contracts_notice",
+        "passed": false,
+        "reason": "1 failed of 34 steps; first: step 1 of 34 \"UI: add the laundry supplier\" contracts_create failed (contracts_create: the new supplier's page does not show {'Id': '13e75ab8-03e3-44fa-9503-046ce1fb51b6', 'Name': 'Lavandaria Sol', 'Website': 'https://lavandaria-sol.example.pt', 'Phone': '+351 21 444 0101'}; it shows {'Id': '13e75ab8-03e3-44fa-9503-046ce1fb51b6', 'Supplier name': 'Lavandaria Sol', 'W); log out/stepper-run/01-contracts_notice.log"
+      }
+    ],
+    "reason": "contracts_notice: 1 failed of 34 steps; first: step 1 of 34 \"UI: add the laundry supplier\" contracts_create failed (contracts_create: the new supplier's page does not show {'Id': '13e75ab8-03e3-44fa-9503-046ce1fb51b6', 'Name': 'Lavandaria Sol', 'Website': 'https://lavandaria-sol.example.pt', 'Phone': '+351 21 444 0101'}; it shows {'Id': '13e75ab8-03e3-44fa-9503-046ce1fb51b6', 'Supplier name': 'Lavandaria Sol', 'W); log out/stepper-run/01-contracts_notice.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 183 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.826423\n  type: 'test'\n  ...\n1..183\n# tests 183\n# suites 0\n# pass 180\n# fail 2\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 10473.380295"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 26,
+    "expected": 28,
+    "files": [
+      "screenshots/seeded-haiku-contracts/suppliers-list-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-list-dark.png",
+      "screenshots/seeded-haiku-contracts/suppliers-new-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-new-dark.png",
+      "screenshots/seeded-haiku-contracts/suppliers-new-invalid-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-new-invalid-dark.png",
+      "screenshots/seeded-haiku-contracts/suppliers-detail-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-detail-dark.png",
+      "screenshots/seeded-haiku-contracts/suppliers-edit-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-edit-dark.png",
+      "screenshots/seeded-haiku-contracts/suppliers-delete-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-delete-dark.png",
+      "screenshots/seeded-haiku-contracts/suppliers-tab-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-tab-dark.png",
+      "screenshots/seeded-haiku-contracts/contracts-list-light.png",
+      "screenshots/seeded-haiku-contracts/contracts-list-dark.png",
+      "screenshots/seeded-haiku-contracts/contracts-new-light.png",
+      "screenshots/seeded-haiku-contracts/contracts-new-dark.png",
+      "screenshots/seeded-haiku-contracts/contracts-new-invalid-light.png",
+      "screenshots/seeded-haiku-contracts/contracts-new-invalid-dark.png",
+      "screenshots/seeded-haiku-contracts/contracts-detail-light.png",
+      "screenshots/seeded-haiku-contracts/contracts-detail-dark.png",
+      "screenshots/seeded-haiku-contracts/contracts-edit-light.png",
+      "screenshots/seeded-haiku-contracts/contracts-edit-dark.png",
+      "screenshots/seeded-haiku-contracts/contracts-delete-light.png",
+      "screenshots/seeded-haiku-contracts/contracts-delete-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 26 screenshots"
+  },
+  "outOfCoverage": null
+}

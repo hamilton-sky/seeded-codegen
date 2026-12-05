@@ -190,7 +190,8 @@ function targetSpecificProblems(text: string): string[] {
   const paths = [...new Set(names.flatMap(resourcePaths))];
   assert.ok(names.length > 0 && paths.length > 0, "targets/ should hold wired targets with resource paths");
   const problems: string[] = [];
-  for (const n of names) if (new RegExp(`(?<![A-Za-z0-9_])${esc(n)}(?![A-Za-z0-9_])`, "i").test(text)) problems.push(`target name "${n}"`);
+  // A target named like a UI word ("menu") is not named by `nav-menu-button`: a hyphen joins words, so it is no boundary.
+  for (const n of names) if (new RegExp(`(?<![A-Za-z0-9_-])${esc(n)}(?![A-Za-z0-9_-])`, "i").test(text)) problems.push(`target name "${n}"`);
   for (const p of paths) {
     if (new RegExp(`/${esc(p)}(?![A-Za-z0-9-])`).test(text)) problems.push(`route "/${p}"`);
     if (new RegExp(`(?<![A-Za-z0-9-])${esc(p)}-`).test(text)) problems.push(`testid "${p}-"`);

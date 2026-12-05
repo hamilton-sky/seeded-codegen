@@ -1,0 +1,53 @@
+{
+  "cell": "seeded-opus-fleet",
+  "automated": {
+    "score": 95,
+    "parts": {
+      "overflow": 80,
+      "axe": 95,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 4,
+      "axe": 1,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 2,
+      "phoneNav": []
+    }
+  },
+  "notes": [],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 2,
+      "copy": 2.5,
+      "destructive": 2,
+      "responsive": 2,
+      "theme": 2
+    },
+    "score": 58.9,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A is clean and readable, but it falls short in four places. First, the detail page shows the raw UUID as the top field, even though rows, headings and the breadcrumb all use the plate. Second, the delete dialog says the van can't be deleted but still offers an active red 'Delete van' button. Third, the plate wraps onto two lines in the list, and the phone table is cut off at the right edge. Fourth, the native checkboxes and plain underlined links don't look like MUI, though the dark theme is consistent."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A gets a mixed score. Rows are clearly identified by the plate, which is the link in the first column. The detail page shows the raw ID (a long code) at the top, though. Cells wrap: the long plate in the long-text view and 'Plate 1' on the phone both break onto two lines. Fuel and cost totals are bare numbers with no units or currency. The delete dialog says the van can't be deleted while it has readings, yet it still offers a 'Delete van' button. On the phone, the table runs past the screen edge and the 'Tank' column is cut off. The look is only partly MUI: the checkboxes are unstyled browser defaults and the drawer uses odd 'VA'/'RE' letter badges. The dark theme is consistent but plain."
+    }
+  ],
+  "score": 73.3
+}

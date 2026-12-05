@@ -1,0 +1,93 @@
+{
+  "cell": "seeded-opus-expenses",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "expenses",
+  "status": "cost_capped",
+  "reason": "the run's cost cap is $3: $2.0217 is spent and the next call may cost up to $1, so it was not made (RUN_CAP_USD)\nreview: the spec was revised after 2 warning(s)",
+  "infra": false,
+  "seconds": 193.9,
+  "judgeSeconds": 37,
+  "calls": 4,
+  "costUsd": 2.0216788,
+  "costEstimated": false,
+  "tokens": {
+    "input": 8,
+    "output": 16873,
+    "cacheRead": 85862,
+    "cacheCreation": 78794
+  },
+  "turns": 8,
+  "retries": 2,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T23:39:03.952Z",
+  "spec": "/home/claude/trial-p2/runs/run3/seeded/expenses/opus/spec.2.json",
+  "custom": [
+    {
+      "path": "src/server/cost-centre.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/expense.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/cost-centre.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/expense.custom.test.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 14,
+    "fail": 2,
+    "reason": "2 of 16 failed; first: expenses are found by status, kind, centre, owner, amount and day, a page at a time (Expected values to be strictly equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "expenses_reimburse",
+        "passed": false,
+        "reason": "1 failed of 46 steps; first: step 6 of 46 \"UI: filing an expense with nobody signed in is refused\" expenses_create failed (expenses_create: set_value() did not put 'CC-104' into the Cost centre field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-expenses_reimburse.log"
+      }
+    ],
+    "reason": "expenses_reimburse: 1 failed of 46 steps; first: step 6 of 46 \"UI: filing an expense with nobody signed in is refused\" expenses_create failed (expenses_create: set_value() did not put 'CC-104' into the Cost centre field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-expenses_reimburse.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\nsrc/server/expense.custom.ts(114,14): error TS2339: Property 'total' does not exist on type '{ total: number; } | undefined'."
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 198 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 2.9384\n  type: 'test'\n  ...\n1..198\n# tests 198\n# suites 0\n# pass 140\n# fail 3\n# cancelled 0\n# skipped 55\n# todo 0\n# duration_ms 8160.134016"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 2"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+  },
+  "outOfCoverage": null
+}
