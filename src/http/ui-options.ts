@@ -20,8 +20,11 @@ export const LAYOUT_IDS: readonly LayoutId[] = ["auto", "sidebar", "topbar"];
 export const HOME_IDS: readonly HomeId[] = ["auto", "list", "dashboard"];
 export const DEFAULT_UI: UiOptions = { kit: "panel-frame-ui", theme: "default", motion: "subtle", layout: "auto", home: "auto" };
 
-/** What a resource's `ui` asks for (every part optional): how its rows are shown, how its detail opens, and whether its nested lists are tabs. */
-export type ResourceUi = { view?: "table" | "board"; detail?: "page" | "sheet"; childTabs?: boolean };
+/**
+ * What a resource's `ui` asks for (every part optional): how its rows are shown, how its detail opens, whether its
+ * nested lists are tabs, and its icon (a Lucide name, on its navigation link and its empty list).
+ */
+export type ResourceUi = { view?: "table" | "board"; detail?: "page" | "sheet"; childTabs?: boolean; icon?: string };
 export const VIEW_IDS: readonly NonNullable<ResourceUi["view"]>[] = ["table", "board"];
 export const DETAIL_IDS: readonly NonNullable<ResourceUi["detail"]>[] = ["page", "sheet"];
 

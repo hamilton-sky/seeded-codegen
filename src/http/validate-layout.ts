@@ -5,13 +5,13 @@ import type { ApiSpec, Resource } from "./spec";
 import { DETAIL_IDS, VIEW_IDS } from "./ui-options";
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const KEYS = ["view", "detail", "childTabs"];
+const KEYS = ["view", "detail", "childTabs", "icon"];
 
 /** Why one resource's `ui` cannot be built, as messages. */
 function resourceUiErrors(r: Resource, spec: ApiSpec): string[] {
   const raw = (r as unknown as { ui?: unknown }).ui;
   if (raw === undefined) return [];
-  if (!isObject(raw)) return [`${r.name}.ui must be an object { view?, detail?, childTabs? }.`];
+  if (!isObject(raw)) return [`${r.name}.ui must be an object { view?, detail?, childTabs?, icon? }.`];
   const errors: string[] = [];
   for (const key of Object.keys(raw)) if (!KEYS.includes(key)) errors.push(`${r.name}.ui.${key} is not a resource ui option (${KEYS.join(", ")}).`);
   const ops = Array.isArray(r.operations) ? r.operations : [];

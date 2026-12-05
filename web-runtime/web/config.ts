@@ -76,6 +76,8 @@ export type ActionConfig = {
   to?: string;
   /** The archive's own buttons: `false` (Archive) is enabled on a live row, `true` (Restore) on an archived one. */
   archived?: boolean;
+  /** A Lucide icon name for its button (the spec's `icon`). */
+  icon?: string;
 };
 
 /** What a number aggregate of the row is, for the dashboard's totals. */
@@ -88,6 +90,8 @@ export type ResourceConfig = {
   path: string;
   /** The plural heading and navigation label, e.g. "Blog posts". */
   title: string;
+  /** A Lucide icon name (the spec's `ui.icon`): beside its navigation link and above its empty list. */
+  icon?: string;
   singular: string;
   /** The fields that name a record (at most 3, joined with " · "); empty for a resource with no text field. */
   display: string[];

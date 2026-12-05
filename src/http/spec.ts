@@ -15,6 +15,7 @@ import { deprecatedErrors } from "./validate-deprecated";
 import { storageErrors } from "./validate-storage";
 import { hookAndActionValidator } from "./validate-hooks";
 import { fileErrors } from "./validate-files";
+import { iconErrors } from "./icons";
 
 /**
  * `datetime`, `text`, `money`, `url`, `phone`, `percent` and `tags`, and the `file` and `image` of attachments, are the
@@ -288,6 +289,8 @@ export type Transition = {
   to: string;
   /** The button text; default: the name, capitalised. */
   label?: string;
+  /** House stack only, with --ui. A Lucide icon name shown on its button, e.g. "check" or "send". */
+  icon?: string;
   /** Conditions on the row's children that must all hold, checked after `from`; else 409 with the guard's message. */
   guards?: Guard[];
   /**
@@ -401,7 +404,8 @@ export type UiSpec = { kit?: "panel-frame-ui" | "shadcn" | "mui"; theme?: string
 
 export type HookName = "beforeCreate" | "afterCreate" | "beforeUpdate" | "afterUpdate" | "beforeDelete";
 /** A custom action: `name` matches ^[a-z][a-z0-9-]*$; `label` is the button text. */
-export type CustomAction = { name: string; label?: string };
+/** `icon`: a Lucide icon name for its button (src/http/icons.ts). */
+export type CustomAction = { name: string; label?: string; icon?: string };
 export const HOOK_NAMES: readonly HookName[] = ["beforeCreate", "afterCreate", "beforeUpdate", "afterUpdate", "beforeDelete"];
 
 const fieldSchema = {
@@ -571,7 +575,7 @@ const specUiOptionErrors = Object.defineProperty(
 );
 
 /** The house stack's validators, in the order validateHouseSpec reports their messages. A spec feature adds one. */
-export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors, kindErrors, fileErrors, layoutErrors, ruleErrors, deprecatedErrors, storageErrors];
+export const HOUSE_VALIDATORS: readonly ((spec: ApiSpec) => string[])[] = [validateApiSpec, businessErrors, resourceOptionErrors, checkErrors, specUiOptionErrors, limitErrors, presentationErrors, kindErrors, fileErrors, layoutErrors, iconErrors, ruleErrors, deprecatedErrors, storageErrors];
 
 /**
  * validateApiSpec plus the house stack's checks of `hooks`, `actions`, `checks` and the field options (`format: "date"`,

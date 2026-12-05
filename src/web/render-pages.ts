@@ -107,14 +107,14 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     .filter(({ ref }) => ref.nestedList)
     .map(({ child, ref }) => `{ child: ${q(model.resources.find((c) => c.name === child)!.path)}, field: ${q(ref.field)} }`);
   const actions = [
-    ...(r.actions ?? []).map((a) => `{ name: ${q(a.name)}, label: ${q(a.label ?? label(a.name))} }`),
+    ...(r.actions ?? []).map((a) => `{ name: ${q(a.name)}, label: ${q(a.label ?? label(a.name))}${a.icon ? `, icon: ${q(a.icon)}` : ""} }`),
     ...(r.sm?.transitions ?? []).map(
-      (t) => `{ name: ${q(t.name)}, label: ${q(t.label ?? label(t.name))}, field: ${q(r.sm!.field)}, from: [${t.from.map(q).join(", ")}], to: ${q(t.to)} }`,
+      (t) => `{ name: ${q(t.name)}, label: ${q(t.label ?? label(t.name))}, field: ${q(r.sm!.field)}, from: [${t.from.map(q).join(", ")}], to: ${q(t.to)}${t.icon ? `, icon: ${q(t.icon)}` : ""} }`,
     ),
   ];
   // The archive: Archive and Restore buttons (each enabled on the right rows), and the column that says when.
   if (r.archive) {
-    actions.push(`{ name: "archive", label: "Archive", archived: false }`, `{ name: "restore", label: "Restore", archived: true }`);
+    actions.push(`{ name: "archive", label: "Archive", archived: false, icon: "archive" }`, `{ name: "restore", label: "Restore", archived: true, icon: "archive-restore" }`);
   }
   // Aggregates are read-only numbers the server adds to every row.
   const aggregates = r.aggs.map(
@@ -149,6 +149,7 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     `export const ${configName(r)}: ResourceConfig = {`,
     `  path: ${q(r.path)},`,
     `  title: ${q(titleOf(r))},`,
+    ...(r.ui?.icon ? [`  icon: ${q(r.ui.icon)},`] : []),
     `  singular: ${q(label(r.name))},`,
     `  display: ${list(display.map(q))},`,
     `  fields: [`,

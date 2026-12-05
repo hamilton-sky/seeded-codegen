@@ -1,5 +1,5 @@
 -- drizzle-kit 0.31.11 'generate' output for targets/orders/spec.json (generator renderBackend), unedited below this line.
--- spec-sha256: 5a10d184f7cae9b0e1f68c37cbb518920e9353ca69caca295d74b15672a32b63
+-- spec-sha256: 4c9105ece62a759365d4b5bc4c4a749d7dd67621abe760ed1bb7d3f3ba9eb676
 CREATE TABLE "products" (
 	"id" text PRIMARY KEY NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,

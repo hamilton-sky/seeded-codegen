@@ -20,6 +20,8 @@ import { RULES_JSON_SCHEMA } from "./validate-rules";
 
 // COMPARE_OPS is spec.ts's, handed in as a literal so this file never imports spec.ts at run time.
 const COMPARE_OPS = ["lt", "lte", "gt", "gte", "ne"] as const;
+/** A Lucide icon name; the validator (src/http/icons.ts) checks it is a real one. */
+const ICON_SCHEMA = { type: "string", pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" };
 
 type SchemaObject = Record<string, unknown>;
 const properties = (schema: unknown): SchemaObject => (schema as { properties: SchemaObject }).properties;
@@ -64,7 +66,7 @@ export function houseSpecJsonSchema(apiSchema: object, hookNames: readonly strin
   resource.ui = {
     type: "object",
     additionalProperties: false,
-    properties: { view: { enum: [...VIEW_IDS] }, detail: { enum: [...DETAIL_IDS] }, childTabs: { type: "boolean" } },
+    properties: { view: { enum: [...VIEW_IDS] }, detail: { enum: [...DETAIL_IDS] }, childTabs: { type: "boolean" }, icon: ICON_SCHEMA },
   };
   // Lists: a filter is a name (exact) or { field, match }; ?sort=, ?q= and many-to-many links.
   resource.filters = {
@@ -96,7 +98,7 @@ export function houseSpecJsonSchema(apiSchema: object, hookNames: readonly strin
       type: "object",
       additionalProperties: false,
       required: ["name"],
-      properties: { name: { type: "string", pattern: ACTION_NAME.source }, label: { type: "string" } },
+      properties: { name: { type: "string", pattern: ACTION_NAME.source }, label: { type: "string" }, icon: ICON_SCHEMA },
     },
   };
   // Attachments and CSV (src/http/validate-files.ts).

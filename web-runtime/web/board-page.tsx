@@ -86,12 +86,12 @@ export function BoardPage({ resource, resources }: { resource: ResourceConfig; r
     return { id: value, label: value, tone: field.tones?.[value] ?? ("neutral" as const), count: here.length, testId: `${p}-column-${value}`, children: here.map(card) };
   });
   const switchView = (
-    <Button data-testid={`${p}-view-table`} onClick={() => navigate(withParams(pathname, search, { view: "table", open: null, mode: null }))} variant="secondary">
+    <Button data-testid={`${p}-view-table`} icon="table" onClick={() => navigate(withParams(pathname, search, { view: "table", open: null, mode: null }))} variant="secondary">
       Table
     </Button>
   );
   const newButton = (
-    <Button data-testid={`${p}-new`} onClick={() => navigate(routeUrl({ page: "new", path: p }))}>
+    <Button data-testid={`${p}-new`} icon="plus" onClick={() => navigate(routeUrl({ page: "new", path: p }))}>
       New
     </Button>
   );

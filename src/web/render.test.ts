@@ -7,7 +7,7 @@ import { buildApiModel, type ApiModel } from "../http/generate";
 import { renderBackend } from "../backend/render";
 import { renderApp } from "../backend/render-express";
 import { renderTests } from "../backend/render-tests";
-import { KIT_IDS, KITS, modeBootstrapScript, type UiOptions } from "./kits";
+import { KIT_IDS, KITS, LUCIDE_VERSION, modeBootstrapScript, type UiOptions } from "./kits";
 import { RESERVED_UI_NAMES, renderWeb, uiNameErrors, uiSpecErrors } from "./render";
 import { THEMES } from "./themes";
 import { PFU_TARBALL_NAME } from "./vendor";
@@ -125,7 +125,7 @@ test("package.json: Phase 1's, plus React, the kit's packages (panel-frame-ui fr
   /** In every kit: server state (TanStack Query) and per-page UI state (Zustand). */
   const state = { "@tanstack/react-query": "5.108.4", zustand: "5.1.0" };
   const pfu = pkg();
-  assert.deepEqual(pfu.dependencies, { ...before.dependencies, ...state, "panel-frame-ui": `file:vendor/${PFU_TARBALL_NAME}`, react: "19.3.1", "react-dom": "19.3.1" });
+  assert.deepEqual(pfu.dependencies, { ...before.dependencies, ...state, "lucide-react": LUCIDE_VERSION, "panel-frame-ui": `file:vendor/${PFU_TARBALL_NAME}`, react: "19.3.1", "react-dom": "19.3.1" });
   assert.deepEqual(pfu.devDependencies, { ...before.devDependencies, ...react });
   assert.deepEqual(pfu.scripts, {
     ...before.scripts,
@@ -250,7 +250,7 @@ test("kits: src/web/ui/ holds the contract, the kit's adapter and its shared fil
     const ui = [...files.keys()].filter((p) => p.startsWith("src/web/ui/")).sort();
     const own = readdirSync(join(__dirname, "..", "..", "web-ui", kit)).map((f) => `src/web/ui/${f}`);
     const shared = KITS[kit].shared.map((f) => `src/web/ui/${f}`);
-    assert.deepEqual(ui, [...own, ...shared, "src/web/ui/contract.ts", "src/web/ui/theme.css", "src/web/ui/theme.ts"].sort(), kit);
+    assert.deepEqual(ui, [...own, ...shared, "src/web/ui/contract.ts", "src/web/ui/icons.ts", "src/web/ui/theme.css", "src/web/ui/theme.ts"].sort(), kit);
     assert.match(file(files, "src/web/ui/index.tsx"), new RegExp(`name: "${kit}",[\\s\\S]*\\} satisfies UiKit;`));
   }
 });

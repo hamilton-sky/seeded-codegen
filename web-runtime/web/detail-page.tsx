@@ -116,6 +116,7 @@ export function DetailPage({ resource, resources, id, sheet = false }: { resourc
     <Button
       data-testid={`${p}-action-${a.name}`}
       disabled={busy || (a.field !== undefined && a.from !== undefined && !a.from.includes(String(row[a.field]))) || (a.archived !== undefined && (row.archivedAt != null) !== a.archived)}
+      icon={a.icon}
       key={a.name}
       onClick={() => void runAction(a)}
       variant="secondary"
@@ -133,12 +134,12 @@ export function DetailPage({ resource, resources, id, sheet = false }: { resourc
       {resource.edit || resource.delete ? (
         <div aria-label="Change this record" data-group="changes" role="group">
           {resource.edit ? (
-            <Button data-testid={`${p}-edit`} onClick={() => navigate(sheet ? withParams(pathname, search, { mode: "edit" }) : routeUrl({ page: "edit", path: p, id }))} variant="secondary">
+            <Button data-testid={`${p}-edit`} icon="pencil" onClick={() => navigate(sheet ? withParams(pathname, search, { mode: "edit" }) : routeUrl({ page: "edit", path: p, id }))} variant="secondary">
               Edit
             </Button>
           ) : null}
           {resource.delete ? (
-            <Button data-testid={`${p}-delete`} disabled={busy} onClick={() => setConfirming(true)} variant="danger">
+            <Button data-testid={`${p}-delete`} disabled={busy} icon="trash-2" onClick={() => setConfirming(true)} variant="danger">
               Delete
             </Button>
           ) : null}

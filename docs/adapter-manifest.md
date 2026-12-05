@@ -72,7 +72,8 @@ Every generated app pins these exact versions in its `package.json`.
 | `@types/express` | 5.0.6 | devDependency |
 | `react` | 19.3.1 | dependency (with `--ui`) |
 | `react-dom` | 19.3.1 | dependency (with `--ui`) |
-| `panel-frame-ui` | 0.2.5 from commit `2bf131c`, `file:vendor/panel-frame-ui-0.2.5-2bf131c.tgz` (sha256 pinned in `src/web/vendor.ts`) | dependency (with `--ui`, kit `panel-frame-ui`) |
+| `lucide-react` | 1.87.0 (ISC), icons in every kit; `web-ui/lucide-icons.json` lists its names | dependency (with `--ui`) |
+| `panel-frame-ui` | 0.2.5 from commit `9a38c04`, `file:vendor/panel-frame-ui-0.2.5-9a38c04.tgz` (sha256 pinned in `src/web/vendor.ts`) | dependency (with `--ui`, kit `panel-frame-ui`) |
 | `motion` | 12.43.0 | dependency (with `--ui` and kit `shadcn` or `mui`; panel-frame-ui brings its own) |
 | `tailwindcss`, `@tailwindcss/vite` | 4.3.5 | devDependency (kit `shadcn`) |
 | `class-variance-authority` / `clsx` / `tailwind-merge` | 0.7.1 / 2.1.1 / 3.7.0 | dependency (kit `shadcn`) |
@@ -132,7 +133,7 @@ With `--ui <name>` the app also has (web runtime files are copied as they are fr
 ```
 tsconfig.web.json   strict, jsx react-jsx, bundler resolution, DOM + node types, include src/web
 vite.config.ts      root src/web, base /ui/, outDir dist/web; inlines the theme bootstrap in <head>
-vendor/panel-frame-ui-0.2.5-2bf131c.tgz   the vendored panel-frame-ui tarball (panel-frame-ui kit only)
+vendor/panel-frame-ui-0.2.5-9a38c04.tgz   the vendored panel-frame-ui tarball (panel-frame-ui kit only)
 ui-pages.json       every page URL pattern per resource and one valid sample body each (generated)
 src/server/web.ts   serves dist/web at /ui, index.html for client routes                (runtime)
 src/web/index.html, src/web/main.tsx   the shell: the kit's Shell, nav links, ModeControl   (generated)

@@ -15,6 +15,7 @@ import { kebab } from "../shared/naming";
 import { RESERVED_PAGE_FILES, renderResourcePage, renderRoutes, titleOf } from "./render-pages";
 import { renderStepperSite } from "./render-stepper";
 import { uiPages } from "./samples";
+import { iconNamesOf, iconsTs } from "./icons";
 import { kitFiles, resolveUi, themeTs, themeCss, uiOptions, viteConfig, type ResolvedUi, type UiOptions } from "./kits";
 import { uiPackages } from "./packages";
 import { themeById } from "./themes";
@@ -159,8 +160,8 @@ function App() {
       LinkComponent={Link}
       nav={{
         items: [
-          ...(HOME === "dashboard" ? [{ current: current === HOME_PATH, href: "/ui/", label: "Overview", testId: "nav-home" }] : []),
-          ...RESOURCES.filter((r) => r.list).map((r) => ({ current: r.path === current, href: homeUrl(r), label: r.title, testId: \`nav-\${r.path}\` })),${workspaces ? `\n          { current: pathname === WORKSPACES_PATH, href: WORKSPACES_PATH, label: "Workspaces", testId: "nav-workspaces" },` : ""}
+          ...(HOME === "dashboard" ? [{ current: current === HOME_PATH, href: "/ui/", icon: "layout-dashboard", label: "Overview", testId: "nav-home" }] : []),
+          ...RESOURCES.filter((r) => r.list).map((r) => ({ current: r.path === current, href: homeUrl(r), icon: r.icon, label: r.title, testId: \`nav-\${r.path}\` })),${workspaces ? `\n          { current: pathname === WORKSPACES_PATH, href: WORKSPACES_PATH, icon: "building-2", label: "Workspaces", testId: "nav-workspaces" },` : ""}
         ],
       }}
       toolbar={${auth ? "<>\n          <SignIn />\n          <ModeControl />\n        </>" : login ? `<>\n          ${workspaces ? "<WorkspaceSwitcher />\n          " : ""}<UserMenu />\n          <ModeControl />\n        </>` : "<ModeControl />"}}
@@ -549,6 +550,7 @@ export function renderUi(model: ApiModel, name: string, checks: Check[] = [], ui
   files.set("test/ui-components.test.ts", componentTest(model, name, options));
   for (const [path, text] of kitFiles(options.kit)) files.set(path, text);
   files.set("src/web/ui/theme.ts", themeTs(options, resolved));
+  files.set("src/web/ui/icons.ts", iconsTs(iconNamesOf(model)));
   files.set("src/web/ui/theme.css", themeCss(themeById(options.theme)!));
   for (const [path, text] of renderStepperSite(model, name, checks, resolved)) files.set(path, text);
   for (const [from, to] of RUNTIME_FOLDERS) {
