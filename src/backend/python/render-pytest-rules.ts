@@ -46,7 +46,7 @@ function body(model: ApiModel, name: string, set: Record<string, V>, out: string
   ];
 }
 
-function step(model: ApiModel, s: Step): string[] {
+export function step(model: ApiModel, s: Step): string[] {
   const res = (name: string): ModelResource => model.resources.find((x) => x.name === name)!;
   const at = (name: string, row: string): string => `${pyStr(`/${res(name).path}/`)} + rows[${pyStr(row)}]["id"]`;
   const keep = (as: string | undefined): string[] => (as ? [`rows[${pyStr(as)}] = r.body`] : []);

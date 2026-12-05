@@ -35,9 +35,26 @@ export function found<T>(row: T | undefined, what: string): T {
  * `router.param("id", idParam("Author"))`: an id holding NUL cannot be a row (Postgres text cannot store NUL,
  * and the query would fail), so it is that resource's 404 before any query runs.
  */
-export function idParam(what: string): RequestParamHandler {
+export function idParam(what: string, kind: "text" | "uuid" | "integer" = "text"): RequestParamHandler {
+  // An integer or a uuid key cannot hold anything else: a value of another shape is that resource's 404 too (the database would answer 22P02).
+  const shape = kind === "integer" ? /^(0|[1-9][0-9]{0,9})$/ : kind === "uuid" ? /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/ : null;
   return (_req, _res, next, id: unknown) => {
-    next(typeof id === "string" && id.includes("\0") ? new HttpError(404, `${what} not found`) : undefined);
+    const bad = typeof id === "string" && (id.includes("\0") || (shape !== null && !shape.test(id)));
+    next(bad ? new HttpError(404, `${what} not found`) : undefined);
+  };
+}
+
+/** Leaves the named keys out of every JSON answer of a router (a list's `items` too): what a deprecated field keeps in the database but no longer shows. */
+export function hideFields(names: readonly string[]): RequestHandler {
+  const strip = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(strip);
+    if (typeof value !== "object" || value === null || value instanceof Date) return value;
+    return Object.fromEntries(Object.entries(value).filter(([key]) => !names.includes(key)).map(([key, v]) => [key, key === "items" ? strip(v) : v]));
+  };
+  return (_req, res, next) => {
+    const json = res.json.bind(res);
+    res.json = (body?: unknown) => json(strip(body));
+    next();
   };
 }
 
@@ -109,7 +126,7 @@ function dbError(err: unknown): (DbError & { code: string }) | undefined {
 /** Only SQL identifiers are taken from the driver's error, never values or SQL text. */
 const ident = (v: unknown, re: RegExp): string | undefined => {
   const m = typeof v === "string" ? re.exec(v) : null;
-  return m?.[1] !== undefined && /^[a-z][a-z0-9_]*$/.test(m[1]) ? m[1] : undefined;
+  return m?.[1] !== undefined && /^[A-Za-z_][A-Za-z0-9_]*$/.test(m[1]) ? m[1] : undefined;
 };
 /** `team_id` -> `teamId` (the generator's column names are the field names in snake case). */
 const fieldName = (column: string): string => column.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
@@ -121,7 +138,8 @@ const known = (key: string | undefined): DbMessage | undefined => (key === undef
 
 /** A message for a mapped database error that names the field or resource when the error tells it. */
 function dbMessage(e: DbError & { code: string }): DbMessage {
-  const column = ident(e.detail, /^Key \(([^)]*)\)=/);
+  // A unique value per workspace is the key (workspace_id, <column>): the column is the one the person typed. Postgres quotes a name that has capitals ("EMAIL_ADDR").
+  const column = ident(e.detail, /^Key \((?:"?workspace_id"?, )?"?([^)"]*)"?\)=/);
   const table = ident(e.table, /^(.*)$/);
   switch (e.code) {
     case "23505": {
@@ -148,7 +166,7 @@ function dbMessage(e: DbError & { code: string }): DbMessage {
       return known(constraint ? `check:${constraint}` : undefined) ?? { message: "A value is out of range" };
     }
     case "54000": {
-      const name = table ? ident(e.constraint, new RegExp(`^${table}_(.*)_unique$`)) : undefined;
+      const name = table ? ident(e.constraint, new RegExp(`^${table}_(?:workspace_id_)?(.*)_unique$`)) : undefined;
       return name ? { message: `${sentence(fieldName(name))} is too long`, field: fieldName(name) } : { message: "A value is too long" };
     }
     case "23001": {

@@ -1,0 +1,150 @@
+{
+  "name": "workspaces \u2014 two workspaces of one person never mix their rows",
+  "description": "Written from targets/workspaces/requests.md only. Ann, a workspace admin, creates the Acme workspace, which opens empty, and adds a project there. The workspace she started in does not show it, Acme does, and the switcher lists both.",
+  "steps": [
+    {
+      "action": "workspaces_sign_in_as",
+      "description": "UI: Ann signs in as an admin (test sign-in)",
+      "extra": {
+        "user": "ann",
+        "role": "admin"
+      }
+    },
+    {
+      "action": "workspaces_assert_workspace",
+      "description": "UI: she starts in the shared test workspace",
+      "extra": {
+        "open": "test-workspace"
+      }
+    },
+    {
+      "action": "workspaces_create_workspace",
+      "description": "UI: Ann creates the Acme workspace, which opens",
+      "extra": {
+        "name": "Acme"
+      }
+    },
+    {
+      "action": "workspaces_assert_workspace",
+      "description": "UI: both workspaces are in the switcher",
+      "extra": {
+        "open": "Acme",
+        "has": [
+          "Acme",
+          "test-workspace"
+        ]
+      }
+    },
+    {
+      "action": "workspaces_create",
+      "description": "UI: Ann adds the Alpha project in Acme",
+      "extra": {
+        "resource": "projects",
+        "values": {
+          "Name": "Alpha",
+          "Budget": 5
+        },
+        "store_id_as": "alpha_id"
+      }
+    },
+    {
+      "action": "workspaces_open_list",
+      "description": "UI: the projects list",
+      "extra": {
+        "resource": "projects"
+      }
+    },
+    {
+      "action": "workspaces_assert_row",
+      "description": "UI: Acme shows Alpha",
+      "extra": {
+        "resource": "projects",
+        "values": {
+          "Name": "Alpha"
+        }
+      }
+    },
+    {
+      "action": "workspaces_switch_workspace",
+      "description": "UI: Ann switches back to the test workspace",
+      "extra": {
+        "name": "test-workspace"
+      }
+    },
+    {
+      "action": "workspaces_open_list",
+      "description": "UI: the projects list there",
+      "extra": {
+        "resource": "projects"
+      }
+    },
+    {
+      "action": "workspaces_assert_row",
+      "description": "UI: Alpha is not in this workspace",
+      "extra": {
+        "resource": "projects",
+        "values": {
+          "Name": "Alpha"
+        },
+        "present": false
+      }
+    },
+    {
+      "action": "workspaces_create",
+      "description": "UI: the same name is free here",
+      "extra": {
+        "resource": "projects",
+        "values": {
+          "Name": "Alpha"
+        },
+        "store_id_as": "other_alpha_id"
+      }
+    },
+    {
+      "action": "workspaces_switch_workspace",
+      "description": "UI: Ann switches to Acme again",
+      "extra": {
+        "name": "Acme"
+      }
+    },
+    {
+      "action": "workspaces_open_detail",
+      "description": "UI: Acme's Alpha opens",
+      "extra": {
+        "resource": "projects",
+        "id": "{{alpha_id}}"
+      }
+    },
+    {
+      "action": "workspaces_assert_detail",
+      "description": "UI: it is the one with the budget",
+      "extra": {
+        "resource": "projects",
+        "values": {
+          "Name": "Alpha",
+          "Budget": 5
+        }
+      }
+    },
+    {
+      "action": "workspaces_sign_out",
+      "description": "UI: Ann signs out",
+      "extra": {}
+    },
+    {
+      "action": "http_request",
+      "description": "API: with nobody signed in the projects are refused",
+      "extra": {
+        "method": "GET",
+        "path": "/projects"
+      }
+    },
+    {
+      "action": "http_assert_status",
+      "description": "API: sign in first",
+      "extra": {
+        "expected": 401
+      }
+    }
+  ]
+}

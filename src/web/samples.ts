@@ -12,7 +12,7 @@ import { scaleFor } from "../model/kinds/money";
 import type { HomeId } from "../http/ui-options";
 import { boardable, editMethod, tabsOf } from "./render-pages";
 
-export type UiPage = { resource: string; page: "list" | "new" | "new-invalid" | "detail" | "edit" | "delete" | "home" | "board" | "sheet" | "tab"; url: string };
+export type UiPage = { resource: string; page: "list" | "new" | "new-invalid" | "detail" | "edit" | "delete" | "home" | "board" | "sheet" | "tab" | "sign-in"; url: string };
 export type Sample = {
   resource: string;
   body: Record<string, SampleValue>;
@@ -227,5 +227,7 @@ export function samplesFor(model: ApiModel, profile: SampleProfile): Sample[] {
 /** The contents of ui-pages.json: every page, the ordinary samples and the long profile's samples. */
 export function uiPages(model: ApiModel, home: HomeId = "list"): UiPages {
   const overview: UiPage[] = home === "dashboard" ? [{ resource: "home", page: "home", url: "/ui/" }] : [];
-  return { pages: [...overview, ...model.resources.flatMap((r) => resourcePages(r, model))], samples: samplesFor(model, "default"), longSamples: samplesFor(model, "long") };
+  // An app with real sign-in has its sign-in page too: shot signed out (screenshots.py), under the resource name "auth".
+  const signIn: UiPage[] = model.auth?.providers !== undefined ? [{ resource: "auth", page: "sign-in", url: "/ui/sign-in" }] : [];
+  return { pages: [...overview, ...model.resources.flatMap((r) => resourcePages(r, model)), ...signIn], samples: samplesFor(model, "default"), longSamples: samplesFor(model, "long") };
 }

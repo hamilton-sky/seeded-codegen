@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { SPEC_FEATURES } from "../model/features";
 import { uiPackages } from "../web/packages";
 import { renderUi } from "../web/render";
+import { writeMigrations } from "../migrate/drizzle";
 import { renderBackend } from "./render";
 import { customExportProblems, renderCustomStubs } from "./render-custom";
 import { type BackendTarget, type GateContext, gateFailure, gateStep } from "./target";
@@ -72,7 +73,9 @@ export const TYPESCRIPT_TARGET: BackendTarget = {
   customPattern: "*.custom.ts",
   sourceExtensions: [".ts"],
   customDirs: ["src/server"],
-  ignored: { dirs: ["node_modules", "dist", "drizzle", ".git"], paths: [], files: ["package-lock.json"], anyDepthDirs: [], suffixes: [".tsbuildinfo"] },
+  ignored: { dirs: ["node_modules", "dist", "drizzle", ".git", ".codegen"], paths: [], files: ["package-lock.json"], anyDepthDirs: [], suffixes: [".tsbuildinfo"] },
   gate,
+  writeMigrations,
+  migrationHistory: true,
   webHost: TYPESCRIPT_WEB_HOST,
 };

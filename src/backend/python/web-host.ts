@@ -5,6 +5,7 @@
 // has them (python-backend spec.md § Decisions, "The UI keeps its TypeScript type sources"). The UI's own files are
 // renderUi's (src/web/render.ts).
 import { readFileSync } from "node:fs";
+import { hasWorkspaces, type ApiModel } from "../../model/api-model";
 import { join } from "node:path";
 import { repoAsset } from "../../shared/assets";
 import type { WebHost } from "../../web/host";
@@ -43,7 +44,7 @@ const TYPE_SOURCE_PACKAGES = {
 export const PYTHON_HOST_REPLACES: ReadonlySet<string> = new Set(["package.json", "pyproject.toml"]);
 
 /** What the host is given of the Python app it adds to: python/render.ts's package.json and pyproject.toml. */
-export type PythonApp = { package: { name: string; private: boolean; scripts: Record<string, string> }; pyproject: string };
+export type PythonApp = { package: { name: string; private: boolean; scripts: Record<string, string> }; pyproject: (model: ApiModel) => string };
 
 /**
  * The Python host for `app`. Its compose returns the two files it replaces (PYTHON_HOST_REPLACES) and the ones it adds;
@@ -67,19 +68,25 @@ export function pythonWebHost(app: PythonApp): WebHost {
       );
       // stepper-site/ is the stepper's code, installed into a stepper checkout and checked there, as in the TypeScript app.
       const exclude = `extend-exclude = ["migrations/versions"]`;
-      if (!app.pyproject.includes(exclude)) throw new Error(`the Python app's pyproject.toml has no ${exclude} line to add stepper-site to`);
-      files.set("pyproject.toml", app.pyproject.replace(exclude, `extend-exclude = ["migrations/versions", "stepper-site"]`));
+      const pyproject = app.pyproject(model);
+      if (!pyproject.includes(exclude)) throw new Error(`the Python app's pyproject.toml has no ${exclude} line to add stepper-site to`);
+      files.set("pyproject.toml", pyproject.replace(exclude, `extend-exclude = ["migrations/versions", "stepper-site"]`));
       const add = (path: string, text: string, from: string): void => {
         if (files.has(path) || ui.has(path)) throw new Error(`${from} would overwrite the generated ${path}`);
         files.set(path, text);
       };
       add("server/web.py", readFileSync(join(RUNTIME_DIR, "optional", "web.py"), "utf8"), "python-runtime/optional/web.py");
-      add("tests/test_web.py", renderPytestWeb(), "the UI's serving tests");
+      add("tests/test_web.py", renderPytestWeb(model), "the UI's serving tests");
       for (const r of model.resources) {
         add(`src/shared/${kebab(r.name)}.ts`, renderZod(r, model), "renderZod");
         add(`src/db/${kebab(r.name)}-schema.ts`, renderDrizzle(r, model), "renderDrizzle");
       }
       add("src/db/columns.ts", readFileSync(join(BACKEND_RUNTIME_DIR, "columns.ts"), "utf8"), "backend-runtime/columns.ts");
+      // With workspaces each drizzle schema refers to the workspace table, which refers to the user and session tables.
+      if (hasWorkspaces(model)) {
+        add("src/db/auth-schema.ts", readFileSync(join(BACKEND_RUNTIME_DIR, "optional", "auth-schema.ts"), "utf8"), "backend-runtime/optional/auth-schema.ts");
+        add("src/db/workspace-schema.ts", readFileSync(join(BACKEND_RUNTIME_DIR, "optional", "workspace-schema.ts"), "utf8"), "backend-runtime/optional/workspace-schema.ts");
+      }
       // The zod schemas and the drizzle row types of the kinds beyond text, number and date import these two.
       if (usesRuntimeKinds(model)) {
         add("src/shared/kinds.ts", readFileSync(join(BACKEND_RUNTIME_DIR, "optional", "kinds.ts"), "utf8"), "backend-runtime/optional/kinds.ts");

@@ -1,14 +1,15 @@
 // Renders test/app.test.ts: node:test checks against the app on an in-memory database and a free port. Besides the
 // runtime checks, every resource gets v2's HTTP contract (spec.md § Story 4 and 5) for the operations it declares,
 // so the CLI's gate proves each generated app matches its spec, as v2's renderTests does for v2.
-import type { ApiModel, ModelResource, ModelField } from "../model/api-model";
+import { hasWorkspaces, type ApiModel, type ModelResource, type ModelField } from "../model/api-model";
 import { kindOf, REJECTION_FAMILIES, rejectionTs } from "../model/field-kinds";
 import { compareRules } from "../model/compare";
 import { counterBounds, holdsTwo, type Literal, stepRange, violation } from "../model/sampling";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
 import { usesFiles } from "../model/files";
-import { tableConst, tableSqlName } from "./names";
+import { tableConst, tableNameOf } from "./names";
 import { filesHelpers, filesTests } from "./render-tests-files";
+import { workspaceHelpers, workspaceResourceTests } from "./render-tests-workspaces";
 import { hookAwareTs, hookHelpersTs } from "./hook-tests";
 import { declaresCustom } from "./render-custom";
 import { listTests } from "./render-tests-lists";
@@ -419,6 +420,8 @@ function rootTests(ui: boolean): string[] {
 export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): string {
   const resourceLines = hookAwareTs(model.resources.flatMap((r) => [...resourceTests(r), ...refTests(r, model), ...counterTests(r), ...rulesTests(r, model), ...listTests(r, model), ...constraintTests(r, model)]), model);
   const hooked = resourceLines.tolerant.length > 0;
+  const login = model.auth?.providers !== undefined;
+  const wsBody = hasWorkspaces(model) ? `, workspace: user["x-workspace"]` : "";
   const out: string[] = [
     HEADER,
     `import { after, before, beforeEach, test${hooked ? ", type TestContext" : ""} } from "node:test";`,
@@ -431,6 +434,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `import { createApp } from "../src/server/app.ts";`,
     ...rulesImports(model),
     ...(usesFiles(model) ? [`import { mkdtempSync, rmSync } from "node:fs";`, `import { tmpdir } from "node:os";`, `import { join } from "node:path";`] : []),
+    ...(login ? [`import { testEnv } from "./support/env.ts";`] : []),
     ``,
     `type Row = { id: string } & Record<string, unknown>;`,
     ``,
@@ -445,7 +449,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     ...(usesFiles(model) ? [`const filesDir = mkdtempSync(join(tmpdir(), "app-test-files-"));`, `process.env.FILES_DIR = filesDir;`, ``] : []),
     `before(async () => {`,
     `  db = await openDb();`,
-    `  server = createApp(db).listen(0, "127.0.0.1");`,
+    `  server = createApp(db${login ? ", testEnv()" : ""}).listen(0, "127.0.0.1");`,
     `  await once(server, "listening");`,
     `  base = \`http://127.0.0.1:\${(server.address() as AddressInfo).port}\`;`,
     `});`,
@@ -459,7 +463,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `// Every test starts on empty tables, so a unique field with few values (a boolean, a small integer range) never`,
     `// meets a row an earlier test left behind.`,
     `beforeEach(async () => {`,
-    `  await db.$client.exec(${q(`TRUNCATE ${[...model.resources.map((r) => `"${tableSqlName(r.path)}"`), ...extraTables(model).map((t) => `"${t}"`)].join(", ")}`)});`,
+    `  await db.$client.exec(${q(`TRUNCATE ${[...model.resources.map((r) => `"${tableNameOf(r)}"`), ...extraTables(model).map((t) => `"${t}"`)].join(", ")}`)});`,
     `  seq.clear();`,
     `  parents.clear();`,
     `});`,
@@ -470,7 +474,40 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `  return n;`,
     `}`,
     ``,
-    ...(model.auth
+    ...(login
+      ? [
+          `/** Calls as the test's user for that operation (see userFor). */`,
+          `async function call(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {`,
+          `  return callAs(userFor(method, path), method, path, body);`,
+          `}`,
+          ``,
+          `/** Calls as the user the headers name ({} for nobody): signed in through test sign-in, the session cookie is what identifies them. */`,
+          `async function callAs(user: Record<string, string>, method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {`,
+          `  const headers: Record<string, string> = body === undefined ? {} : { "content-type": "application/json" };`,
+          `  const id = user["x-user-id"];`,
+          `  if (id !== undefined) {`,
+          `    const signedIn = await fetch(base + "/api/auth/test/sign-in", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, role: user["x-user-role"] ?? ""${wsBody} }) });`,
+          `    assert.equal(signedIn.status, 200, await signedIn.text());`,
+          `    headers.cookie = signedIn.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");`,
+          `  }`,
+          `  const r = await fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });`,
+          `  const text = await r.text();`,
+          `  return { status: r.status, body: text ? JSON.parse(text) : undefined };`,
+          `}`,
+          ``,
+          `/** fetch, with the x-user-* headers of a call turned into the signed-in session (test sign-in): a login app does not read them. */`,
+          `async function fetch(input: string | URL, init: RequestInit = {}): Promise<Response> {`,
+          `  const headers = new Headers(init.headers);`,
+          `  const id = headers.get("x-user-id");`,
+          `  if (id === null) return globalThis.fetch(input, init);`,
+          `  const signedIn = await globalThis.fetch(base + "/api/auth/test/sign-in", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, role: headers.get("x-user-role") ?? ""${hasWorkspaces(model) ? ', workspace: headers.get("x-workspace") ?? undefined' : ""} }) });`,
+          `  assert.equal(signedIn.status, 200, await signedIn.text());`,
+          `  for (const name of ["x-user-id", "x-user-role", "x-workspace"]) headers.delete(name);`,
+          `  headers.set("cookie", signedIn.headers.getSetCookie().map((c) => c.split(";")[0]).join("; "));`,
+          `  return globalThis.fetch(input, { ...init, headers });`,
+          `}`,
+        ]
+      : model.auth
       ? [
           `/** Calls as the test's user for that operation (see userFor). */`,
           `async function call(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {`,
@@ -504,6 +541,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     ...model.resources.flatMap((r) => helpers(r, model)),
     ...rulesHelpers(model),
     ...filesHelpers(model),
+    ...workspaceHelpers(model),
     ``,
     ...rootTests(options.ui === true),
     ``,
@@ -525,6 +563,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     ...model.resources.map((r) => `  assert.deepEqual(await db.select().from(schema.${tableConst(r.path)}), []);`),
     `});`,
     ...resourceLines.lines,
+    ...workspaceResourceTests(model),
     ...jobTests(model),
     ...filesTests(model),
   ];

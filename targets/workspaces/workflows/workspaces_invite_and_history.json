@@ -1,0 +1,221 @@
+{
+  "name": "workspaces \u2014 an admin adds a colleague; the history says who did what; a member cannot read it",
+  "description": "Written from targets/workspaces/requests.md only. Ann and Bob each sign up for real and get a workspace of their own. Ann adds a project and a task, changes the task, and its page shows both changes in the History panel. She adds Bob by his email (an unknown email is refused); Bob switches to Ann's workspace, sees the project, cannot read the history and cannot delete the project.",
+  "steps": [
+    {
+      "action": "workspaces_sign_up",
+      "description": "UI: Ann creates an account",
+      "extra": {
+        "name": "Ann",
+        "email": "ann.history@example.test",
+        "password": "correct horse battery",
+        "expect_user": "Ann"
+      }
+    },
+    {
+      "action": "workspaces_sign_out",
+      "description": "UI: Ann signs out",
+      "extra": {}
+    },
+    {
+      "action": "workspaces_sign_up",
+      "description": "UI: Bob creates an account",
+      "extra": {
+        "name": "Bob",
+        "email": "bob.history@example.test",
+        "password": "correct horse battery",
+        "expect_user": "Bob"
+      }
+    },
+    {
+      "action": "workspaces_assert_workspace",
+      "description": "UI: Bob has a workspace of his own, open",
+      "extra": {
+        "open": "Bob's workspace"
+      }
+    },
+    {
+      "action": "workspaces_sign_out",
+      "description": "UI: Bob signs out",
+      "extra": {}
+    },
+    {
+      "action": "workspaces_sign_in",
+      "description": "UI: Ann signs in again",
+      "extra": {
+        "email": "ann.history@example.test",
+        "password": "correct horse battery",
+        "expect_user": "Ann"
+      }
+    },
+    {
+      "action": "workspaces_assert_workspace",
+      "description": "UI: Ann's workspace is open",
+      "extra": {
+        "open": "Ann's workspace",
+        "has": "Ann's workspace"
+      }
+    },
+    {
+      "action": "workspaces_create",
+      "description": "UI: Ann adds the Roadmap project",
+      "extra": {
+        "resource": "projects",
+        "values": {
+          "Name": "Roadmap"
+        },
+        "store_id_as": "project_id"
+      }
+    },
+    {
+      "action": "workspaces_create",
+      "description": "UI: and a task on it",
+      "extra": {
+        "resource": "tasks",
+        "values": {
+          "Title": "Plan",
+          "Project": "Roadmap"
+        },
+        "store_id_as": "task_id"
+      }
+    },
+    {
+      "action": "workspaces_open_detail",
+      "description": "UI: the task's page",
+      "extra": {
+        "resource": "tasks",
+        "id": "{{task_id}}"
+      }
+    },
+    {
+      "action": "workspaces_assert_history",
+      "description": "UI: the history has the creation, by Ann",
+      "extra": {
+        "contains": [
+          "create"
+        ],
+        "count": 1
+      }
+    },
+    {
+      "action": "workspaces_edit",
+      "description": "UI: Ann renames the task",
+      "extra": {
+        "resource": "tasks",
+        "id": "{{task_id}}",
+        "values": {
+          "Title": "Plan the quarter"
+        }
+      }
+    },
+    {
+      "action": "workspaces_open_detail",
+      "description": "UI: the task's page again",
+      "extra": {
+        "resource": "tasks",
+        "id": "{{task_id}}"
+      }
+    },
+    {
+      "action": "workspaces_assert_history",
+      "description": "UI: the history now has the rename, with the title before and after",
+      "extra": {
+        "contains": [
+          "update",
+          "title: Plan -> Plan the quarter"
+        ],
+        "count": 2
+      }
+    },
+    {
+      "action": "workspaces_add_member",
+      "description": "UI: an account that does not exist is refused",
+      "extra": {
+        "email": "nobody.history@example.test",
+        "expect_error": "sign up first"
+      }
+    },
+    {
+      "action": "workspaces_add_member",
+      "description": "UI: Ann adds Bob as a member",
+      "extra": {
+        "email": "bob.history@example.test",
+        "role": "member"
+      }
+    },
+    {
+      "action": "workspaces_assert_workspace",
+      "description": "UI: Bob is among the people",
+      "extra": {
+        "people": "bob.history@example.test"
+      }
+    },
+    {
+      "action": "workspaces_sign_out",
+      "description": "UI: Ann signs out",
+      "extra": {}
+    },
+    {
+      "action": "workspaces_sign_in",
+      "description": "UI: Bob signs in",
+      "extra": {
+        "email": "bob.history@example.test",
+        "password": "correct horse battery",
+        "expect_user": "Bob"
+      }
+    },
+    {
+      "action": "workspaces_switch_workspace",
+      "description": "UI: Bob opens Ann's workspace",
+      "extra": {
+        "name": "Ann's workspace"
+      }
+    },
+    {
+      "action": "workspaces_open_list",
+      "description": "UI: the projects list",
+      "extra": {
+        "resource": "projects"
+      }
+    },
+    {
+      "action": "workspaces_assert_row",
+      "description": "UI: Bob sees the Roadmap",
+      "extra": {
+        "resource": "projects",
+        "values": {
+          "Name": "Roadmap"
+        }
+      }
+    },
+    {
+      "action": "workspaces_open_detail",
+      "description": "UI: Bob opens the task",
+      "extra": {
+        "resource": "tasks",
+        "id": "{{task_id}}"
+      }
+    },
+    {
+      "action": "workspaces_assert_history",
+      "description": "UI: a member may not read the history",
+      "extra": {
+        "denied": true
+      }
+    },
+    {
+      "action": "workspaces_delete",
+      "description": "UI: a member cannot delete a project",
+      "extra": {
+        "resource": "projects",
+        "id": "{{project_id}}",
+        "expect_error": true
+      }
+    },
+    {
+      "action": "workspaces_sign_out",
+      "description": "UI: Bob signs out",
+      "extra": {}
+    }
+  ]
+}

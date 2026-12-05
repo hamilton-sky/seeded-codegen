@@ -76,6 +76,10 @@ class HttpError(Exception):
         return {"error": self.message} if self.field is None else {"error": self.message, "field": self.field}
 
 
+class StartupError(Exception):
+    """The app cannot start with what it was given (its environment): the message says what to change, and main prints it."""
+
+
 # ---------- Rules: the zod checks of the TypeScript app, as functions the generated models call ----------
 
 
@@ -426,7 +430,7 @@ def _field(column: str) -> str:
     return re.sub(r"_([a-z0-9])", lambda m: m.group(1).upper(), column)
 
 
-_IDENT = re.compile(r"[a-z][a-z0-9_]*")
+_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
 def _integrity(exc: IntegrityError, metadata: MetaData) -> tuple[int, str, str | None] | None:
@@ -441,18 +445,18 @@ def _integrity(exc: IntegrityError, metadata: MetaData) -> tuple[int, str, str |
         return (entry["message"], entry.get("field")) if entry else (fallback, field)
 
     if code in (2067, 1555):  # SQLITE_CONSTRAINT_UNIQUE, _PRIMARYKEY: "UNIQUE constraint failed: teams.name"
-        m = re.fullmatch(r"UNIQUE constraint failed: ([a-z0-9_]+)\.([a-z0-9_]+)", text)
+        m = re.fullmatch(r"UNIQUE constraint failed: ([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)", text)
         if m and _IDENT.fullmatch(m.group(2)):
             field = _field(m.group(2))
             message, named = say(f"unique:{m.group(1)}.{m.group(2)}", f"{sentence(field)} is already taken", field)
             return 409, message, named
         # A unique index on an expression names itself (`index 'bookings_guest_uq'`); one on columns lists them
         # (`bookings.guest, bookings.starts_on`): the app's message is under `unique:<index>` or `unique:<table>.<a>,<b>`.
-        named_index = re.fullmatch(r"UNIQUE constraint failed: index '([a-z0-9_]+)'", text)
+        named_index = re.fullmatch(r"UNIQUE constraint failed: index '([A-Za-z0-9_]+)'", text)
         if named_index:
             message, named = say(f"unique:{named_index.group(1)}", "A value that must be unique is already taken")
             return 409, message, named
-        listed = re.fullmatch(r"UNIQUE constraint failed: ([a-z0-9_]+)\.([a-z0-9_]+(?:, [a-z0-9_]+\.[a-z0-9_]+)+)", text)
+        listed = re.fullmatch(r"UNIQUE constraint failed: ([A-Za-z0-9_]+)\.([A-Za-z0-9_]+(?:, [A-Za-z0-9_]+\.[A-Za-z0-9_]+)+)", text)
         if listed:
             columns = [listed.group(2).split(", ")[0], *(part.split(".", 1)[1] for part in listed.group(2).split(", ")[1:])]
             message, named = say(f"unique:{listed.group(1)}.{','.join(columns)}", "A value that must be unique is already taken")
@@ -463,7 +467,7 @@ def _integrity(exc: IntegrityError, metadata: MetaData) -> tuple[int, str, str |
     if code == 1811:  # SQLITE_CONSTRAINT_TRIGGER: a RESTRICT foreign key refused a delete
         return 409, "This can't be deleted while other records depend on it", None
     if code == 275:  # SQLITE_CONSTRAINT_CHECK: "CHECK constraint failed: players_age_min"
-        m = re.fullmatch(r"CHECK constraint failed: ([a-z0-9_]+)", text)
+        m = re.fullmatch(r"CHECK constraint failed: ([A-Za-z0-9_]+)", text)
         if m and m.group(1).endswith("_computed"):
             # A computed column Postgres could not work out: its data exception, as the TypeScript app says.
             return 400, "A value is not valid for the database", None

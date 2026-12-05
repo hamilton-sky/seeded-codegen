@@ -269,14 +269,14 @@ test("the spec schema is API_SPEC_JSON_SCHEMA whose resources also allow hooks a
   const rules = require(join(repo, "dist", "http", "business.js")).BUSINESS_JSON_SCHEMA;
   assert.deepEqual(item.properties.stateMachine, rules.resource.stateMachine, "the copy allows the business rules");
   assert.deepEqual(schema.properties.webhooks, rules.top.webhooks);
-  const { values: _v, readOnly: _ro, label: _lb, tones: _tn, exclusiveMin: _xn, exclusiveMax: _xx, minLength: _ml, maxLength: _xl, currency: _cur, minItems: _mi, maxItems: _xi, accept: _ac, maxBytes: _mb, ignoreCase: _ic, user: _us, ...fieldRest } = field.properties;
-  const { title: _tt, hooks: _h, hookSets: _hs, actions: _a, compare: _cmp, stateMachine: _sm, computed: _c, aggregates: _ag, owner: _o, permissions: _p, csv: _csv, ui: _ui, sortable: _so, search: _se, links: _li, filters: houseFilters, unique: _uq, noOverlap: _no, number: _nm, archive: _ar, capacity: _cp, monotonic: _mo, ...rest } = item.properties;
+  const { values: _v, readOnly: _ro, label: _lb, tones: _tn, exclusiveMin: _xn, exclusiveMax: _xx, minLength: _ml, maxLength: _xl, currency: _cur, minItems: _mi, maxItems: _xi, accept: _ac, maxBytes: _mb, ignoreCase: _ic, user: _us, renamedFrom: _rf, deprecated: _dp, backfillFrom: _bf, column: _col, ...fieldRest } = field.properties;
+  const { title: _tt, hooks: _h, hookSets: _hs, actions: _a, compare: _cmp, stateMachine: _sm, computed: _c, aggregates: _ag, owner: _o, permissions: _p, csv: _csv, ui: _ui, sortable: _so, search: _se, links: _li, filters: houseFilters, unique: _uq, noOverlap: _no, number: _nm, archive: _ar, capacity: _cp, monotonic: _mo, renamedFrom: _rn, table: _tb, id: _id, ...rest } = item.properties;
   assert.deepEqual(Object.keys(item.properties.ui.properties).sort(), ["childTabs", "detail", "view"], "the copy allows a resource's ui");
   // The list keys the house schema adds: sortable, search, links, and filters that may also be { field, match }.
   assert.deepEqual(houseFilters.items.oneOf[0], { type: "string" }, "a filter is still a field name");
   assert.deepEqual(Object.keys(houseFilters.items.oneOf[1].properties).sort(), ["field", "match"]);
   const moduleFilters = mod.API_SPEC_JSON_SCHEMA.properties.resources.items.properties.filters;
-  const { whileParent: _wp, ...refRest } = rest.refs.items.properties;
+  const { whileParent: _wp, column: _rcol, ...refRest } = rest.refs.items.properties;
   const fields = { ...rest.fields, items: { ...field, properties: { ...fieldRest, type: moduleField.properties.type, format: moduleField.properties.format } } };
   const refs = { ...rest.refs, items: { ...rest.refs.items, properties: refRest } };
   const top = schema.properties;

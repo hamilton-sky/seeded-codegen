@@ -1,0 +1,143 @@
+{
+  "resources": [
+    {
+      "name": "Customer",
+      "path": "customers",
+      "table": "tbl_customers",
+      "id": {
+        "type": "integer",
+        "column": "customer_id"
+      },
+      "fields": [
+        {
+          "name": "email",
+          "type": "string",
+          "unique": true,
+          "column": "EMAIL_ADDR",
+          "maxLength": 120
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "age",
+          "type": "integer",
+          "optional": true,
+          "min": 18,
+          "max": 120
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "replace",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "name"
+      ],
+      "counters": []
+    },
+    {
+      "name": "Order",
+      "path": "orders",
+      "table": "Orders",
+      "id": {
+        "type": "uuid",
+        "column": "order_uuid"
+      },
+      "fields": [
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "open",
+            "paid"
+          ],
+          "default": "open"
+        },
+        {
+          "name": "postTitle",
+          "type": "string",
+          "column": "ttl",
+          "optional": true
+        },
+        {
+          "name": "qty",
+          "type": "integer",
+          "default": 1,
+          "min": 1
+        },
+        {
+          "name": "price",
+          "type": "number",
+          "default": 2
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Customer",
+          "field": "customerId",
+          "column": "cust_id",
+          "onDelete": "restrict",
+          "nestedList": true
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "replace",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "status",
+        "customerId"
+      ],
+      "counters": [],
+      "computed": [
+        {
+          "name": "total",
+          "type": "number",
+          "formula": "qty * price"
+        }
+      ],
+      "links": [
+        {
+          "resource": "Product",
+          "field": "productIds"
+        }
+      ]
+    },
+    {
+      "name": "Product",
+      "path": "products",
+      "id": {
+        "type": "text",
+        "column": "sku"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "string"
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "replace",
+        "update",
+        "delete"
+      ],
+      "filters": [],
+      "counters": []
+    }
+  ]
+}

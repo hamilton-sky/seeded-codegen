@@ -269,11 +269,11 @@ The same spec renders to more than one server: \`typescript\` (Express, zod, dri
 
 ${table(["Feature", ...TARGETS.map((t) => t.id)], rows)}
 
-\`ui\` means the build can write the React UI with \`--ui\`. A Python build that needs a feature it lacks is a refusal, never a silent drop.
+\`ui\` means the build can write the React UI with \`--ui\`. A build that needs a feature the chosen backend lacks is a refusal, never a silent drop.
 
 ## Pitfalls
 
-- A request for Python that also needs \`auth\`, owners, permissions, jobs or webhooks cannot be built on Python today; say so in your answer and build on typescript. (error ${code("backend_unsupported_feature")})
+- Both backends render every feature in the matrix today. A feature a backend does not render (the matrix says which, if one is added later) cannot be built on it: say so in your answer and build on a backend that has it. (error ${code("backend_unsupported_feature")})
 - Custom files are \`*.custom.ts\` on TypeScript and \`*_custom.py\` on Python: the build writes the stub for the backend it was run with. (\`book hooks\`)
 
 ## Related
@@ -294,6 +294,9 @@ const FAMILY: { see: string; title: string }[] = [
   { see: "business-rules", title: "Rules between rows" },
   { see: "computed", title: "Computed fields and aggregates" },
   { see: "permissions", title: "Auth and permissions" },
+  { see: "login", title: "Real sign-in" },
+  { see: "workspaces", title: "Workspaces" },
+  { see: "audit", title: "Audit log" },
   { see: "jobs-webhooks", title: "Jobs and webhooks" },
   { see: "attachments", title: "Attachments" },
   { see: "csv", title: "CSV export and import" },
@@ -303,6 +306,7 @@ const FAMILY: { see: string; title: string }[] = [
   { see: "style", title: "UI options" },
   { see: "layout", title: "Layout and views" },
   { see: "backends", title: "Build" },
+  { see: "adopt", title: "Existing databases (table, column, id)" },
   { see: "patches", title: "Regeneration and layout" },
   { see: "errors", title: "Environment" },
 ];

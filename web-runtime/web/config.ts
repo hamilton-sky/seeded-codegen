@@ -117,6 +117,8 @@ export type ResourceConfig = {
   nested: { child: string; field: string }[];
   /** The child resources that refer to this one, for the delete dialog; absent when none does. */
   consequences?: Consequence[];
+  /** A panel the detail page shows under the record (the History panel of an audited resource); absent when none. */
+  panel?: (props: { id: string }) => unknown;
   /** How the list is shown by default: a table, or a board with a column per state (needs `stateField`). */
   view: "table" | "board";
   /** How a row opens from the list: its own page, or a side sheet over the list (`?open=<id>`). */

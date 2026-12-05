@@ -9,7 +9,7 @@ import type { ApiModel, ModelField, ModelResource } from "./api-model";
 import { kindOf } from "./field-kinds";
 import { fieldRange } from "./sampling";
 import { archiveMessages, archivedParentMessage, capacityRules, monotonicRules, numberRegex, numberRule, overlapRules, uniqueRules, userFields } from "./rules";
-import { snake } from "../shared/naming";
+import { tableNameOf } from "../shared/naming";
 
 /** A value in a step: a literal, or a field of a row an earlier step made (`upper`: in capitals). */
 export type V = { lit: unknown } | { of: string; field: string; upper?: boolean };
@@ -109,7 +109,7 @@ export function ruleScenarios(r: ModelResource, model: ApiModel): Scenario[] {
   const out: Scenario[] = [];
   const add = (title: string, steps: Step[]): void => void out.push({ title, resource: T, steps });
   const ops = new Set(r.operations);
-  const sqlName = snake(r.path);
+  const sqlName = tableNameOf(r);
 
   // ---- unique together
   const uniques = uniqueRules(r, sqlName);

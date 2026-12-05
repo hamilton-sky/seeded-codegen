@@ -69,7 +69,7 @@ const MIXED_TODAY = [
 test("HOUSE_VALIDATORS and RESOURCE_VALIDATORS are the named validators, in order", () => {
   assert.deepEqual(
     HOUSE_VALIDATORS.map((v) => v.name),
-    ["validateApiSpec", "businessErrors", "resourceOptionErrors", "checkErrors", "uiOptionErrors", "limitErrors", "presentationErrors", "kindErrors", "fileErrors", "layoutErrors", "ruleErrors"],
+    ["validateApiSpec", "businessErrors", "resourceOptionErrors", "checkErrors", "uiOptionErrors", "limitErrors", "presentationErrors", "kindErrors", "fileErrors", "layoutErrors", "ruleErrors", "deprecatedErrors", "storageErrors"],
   );
   assert.deepEqual(
     RESOURCE_VALIDATORS.map((v) => v.name),

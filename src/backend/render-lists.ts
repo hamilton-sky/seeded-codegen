@@ -89,8 +89,12 @@ export function listQuery(r: ModelResource, model: ApiModel, query = "req.query"
 /** Whether the resource has anything a response adds to its rows: aggregates, link ids. */
 export const decorates = (r: ModelResource): boolean => r.aggs.length > 0 || r.joins.length > 0;
 
-/** The code of the join helpers at the top of the router: one `set<Link>` per many-to-many link. */
-export function linkHelpers(r: ModelResource, model: ApiModel): string[] {
+/**
+ * The code of the join helpers at the top of the router: one `set<Link>` per many-to-many link. With workspaces the ids
+ * must be rows of the caller's workspace (a link never joins two workspaces); it answers the ids it replaced, sorted,
+ * for the audit log.
+ */
+export function linkHelpers(r: ModelResource, model: ApiModel, workspaces = false): string[] {
   const out: string[] = [];
   for (const j of r.joins) {
     const target = model.resources.find((x) => x.name === j.target)!;
@@ -98,14 +102,16 @@ export function linkHelpers(r: ModelResource, model: ApiModel): string[] {
     const jt = joinTable(j.table);
     out.push(
       ``,
-      `/** Replaces the ${j.label} of one ${r.name} with \`ids\` in the caller's transaction: an id that is not a ${target.name} is a 400 naming ${j.field}, and nothing changes. */`,
-      `async function set${r.name}${j.field[0]!.toUpperCase()}${j.field.slice(1)}(q: Db | Tx, id: string, ids: string[]): Promise<void> {`,
+      `/** Replaces the ${j.label} of one ${r.name} with \`ids\` in the caller's transaction: an id that is not a ${target.name}${workspaces ? " of the workspace" : ""} is a 400 naming ${j.field}, and nothing changes. Answers the ids it replaced. */`,
+      `async function set${r.name}${j.field[0]!.toUpperCase()}${j.field.slice(1)}(q: Db | Tx, ${workspaces ? "ws: string, " : ""}id: string, ids: string[]): Promise<string[]> {`,
       `  if (ids.length) {`,
-      `    const known = new Set((await q.select({ id: ${t}.id }).from(${t}).where(inArray(${t}.id, ids))).map((x) => x.id));`,
+      `    const known = new Set((await q.select({ id: ${t}.id }).from(${t}).where(${workspaces ? `scoped(${t}, ws, inArray(${t}.id, ids))` : `inArray(${t}.id, ids)`})).map((x) => x.id));`,
       `    if (ids.some((x) => !known.has(x))) throw new HttpError(400, ${q(msg.noParent(target))}, ${q(j.field)});`,
       `  }`,
+      `  const was = (await q.select({ id: ${jt}.${j.otherProp} }).from(${jt}).where(eq(${jt}.${j.ownProp}, id))).map((x) => x.id).sort();`,
       `  await q.delete(${jt}).where(eq(${jt}.${j.ownProp}, id));`,
-      `  if (ids.length) await q.insert(${jt}).values(ids.map((${j.otherProp}) => ({ ${j.ownProp}: id, ${j.otherProp} })));`,
+      `  if (ids.length) await q.insert(${jt}).values([...new Set(ids)].map((${j.otherProp}) => ({ ${j.ownProp}: id, ${j.otherProp} })));`,
+      `  return was;`,
       `}`,
     );
   }

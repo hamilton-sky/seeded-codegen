@@ -103,7 +103,7 @@ export const PYTHON_TARGET: BackendTarget = {
   sourceExtensions: [".py"],
   customDirs: ["server"],
   ignored: {
-    dirs: [".venv", ".mypy_cache", ".ruff_cache", ".pytest_cache"],
+    dirs: [".codegen", ".venv", ".mypy_cache", ".ruff_cache", ".pytest_cache"],
     paths: ["migrations/versions"],
     files: [],
     anyDepthDirs: ["__pycache__"],

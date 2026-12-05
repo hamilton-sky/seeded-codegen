@@ -58,6 +58,8 @@ the build (exit 4). Exit codes: `0` ok, `1` usage, `2` invalid spec, `3` gate fa
 | Custom code | `src/server/<resource>.custom.ts` | `server/<module>_custom.py` |
 | Gate | `npm install`, drizzle-kit, strict `tsc`, generated tests | venv, pip, Alembic, ruff, strict mypy, pytest |
 
+Real sign-in (`auth.providers`: email and password, "Continue with Google"; Better Auth, a sign-in page in every UI kit) is on both backends (Better Auth on TypeScript; Argon2id and Authlib on Python, with the same routes, cookies and tests) ([docs/business-rules.md](docs/business-rules.md#real-sign-in)). Workspaces (`auth.workspaces`: many teams, a role per workspace, every query scoped) and an append-only audit log (`audit`) are on both backends, with the same routes and generated test titles ([docs/business-rules.md](docs/business-rules.md#workspaces)).
+
 A spec that uses a feature the chosen backend does not render is refused before anything is written, with one line
 naming the features and a backend that has them. Each backend declares what it renders in its target
 (`supports`), so the check is the same for every backend.
@@ -147,8 +149,7 @@ to a commit SHA. No job uses a secret, and the paid model runs (`trial/phase4/`)
 Each accept job is a matrix over `backend: [typescript, python]`; the two legs run side by side and one failing
 does not cancel the other. The Python legs set up Python 3.13 with the same pinned `actions/setup-python` (the
 `accept:ui` leg keeps 3.11 for the stepper's venv), pass it to the gate as `CODEGEN_PYTHON`, and cache pip keyed on
-`src/backend/python/render.ts`, where the pins live. The helpdesk example uses auth, jobs and webhooks, which the
-Python backend refuses, so only the TypeScript leg builds it.
+`src/backend/python/render.ts`, where the pins live. The helpdesk example uses auth, jobs and webhooks; both legs build it.
 
 `accept:ui` checks out `hamilton-sky/playwright-stepper-framework` pinned to commit `44b0d51` (its main, after the
 491814f layout move to `stepper/domains/`), the commit the local stepper checkout is on, so CI runs the workflows

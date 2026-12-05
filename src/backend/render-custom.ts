@@ -4,7 +4,7 @@
 import { declaresCustom, type ApiModel, type ModelResource } from "../model/api-model";
 import { exportName } from "../http/business";
 import { actionExportName, HOOK_NAMES, type HookName } from "../http/spec";
-import { kebab, tableSqlName } from "./names";
+import { kebab, tableNameOf } from "./names";
 import { JOBS_CUSTOM, renderJobsStub } from "./render-jobs";
 
 export { declaresCustom };
@@ -177,7 +177,7 @@ function renderTestStub(r: ModelResource): string {
     `});`,
     ``,
     `beforeEach(async () => {`,
-    `  await db.$client.exec(${JSON.stringify(`TRUNCATE "${tableSqlName(r.path)}" CASCADE`)});`,
+    `  await db.$client.exec(${JSON.stringify(`TRUNCATE "${tableNameOf(r)}" CASCADE`)});`,
     `});`,
     ``,
     `/** Calls the app and reads the JSON answer. */`,

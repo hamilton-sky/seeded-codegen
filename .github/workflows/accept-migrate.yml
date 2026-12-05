@@ -1,0 +1,63 @@
+name: accept:migrate
+
+# Safe migrations, proven on a running app: build a target, seed rows, change the spec, regenerate, and check the
+# rows survive and a destructive change is refused (exit 7) unless --allow-destructive. Once per backend.
+on:
+  pull_request:
+    paths:
+      - "src/migrate/**"
+      - "src/backend/**"
+      - "src/http/**"
+      - "python-runtime/**"
+      - "trial/accept-migrate*.mjs"
+      - ".github/workflows/accept-migrate.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: accept-migrate-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  accept-migrate:
+    name: accept:migrate (${{ matrix.backend }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [typescript, python]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Set up Python 3.13
+        if: matrix.backend == 'python'
+        id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: src/backend/python/render.ts
+      - run: npm ci
+      - run: npm run build
+      - if: matrix.backend == 'typescript'
+        run: node trial/accept-migrate.mjs
+      - if: matrix.backend == 'python'
+        run: node trial/accept-migrate.mjs --backend python
+        env:
+          CODEGEN_PYTHON: ${{ steps.python.outputs.python-path }}
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: accept-migrate-logs-${{ matrix.backend }}
+          path: out/accept-migrate*/**/*.log
+          if-no-files-found: ignore
+          retention-days: 7

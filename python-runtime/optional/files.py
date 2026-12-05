@@ -26,7 +26,7 @@ import re
 import tempfile
 import urllib.parse
 import uuid
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
@@ -182,6 +182,26 @@ def too_big(limit: int, file_id: str) -> bool:
     return meta is not None and int(meta.get("size", 0)) > limit
 
 
+def files_in(ws: str, names: dict[str, str], values: dict[str, Any]) -> None:
+    """
+    With workspaces: each upload a body names must have been made in workspace ``ws``, else the same 400 as for an id
+    that was never uploaded (an id from another workspace is not told apart from a made-up one). ``names`` maps each
+    file field's column to its "no such file" message; ``values`` is the row about to be written.
+    """
+    for column, message in names.items():
+        file_id = values.get(column)
+        if not isinstance(file_id, str):
+            continue
+        meta = describe(file_id)
+        if meta is None or meta.get("workspaceId") != ws:
+            raise HttpError(400, message, _field_of(column))
+
+
+def _field_of(column: str) -> str:
+    """``cover_image`` -> ``coverImage``: the generator's column names are the field names in snake case."""
+    return re.sub(r"_([a-z0-9])", lambda m: m.group(1).upper(), column)
+
+
 def megabytes(size: int) -> str:
     """``10 MB``, ``1.5 MB``, ``300 KB``: sizes in the messages, as the TypeScript app writes them."""
     if size >= 1048576:
@@ -243,14 +263,25 @@ def _disposition(meta: dict[str, Any]) -> str:
     return f"{'inline' if inline else 'attachment'}; filename=\"{fallback}\"; filename*=UTF-8''{encoded}"
 
 
-def files_router(accept: list[str], max_bytes: int) -> APIRouter:
-    """The routes of /files. ``accept``: the types any field of the app takes; ``max_bytes``: the largest file any field takes."""
+def files_router(accept: list[str], max_bytes: int, workspace: Callable[[Request], str] | None = None) -> APIRouter:
+    """
+    The routes of /files. ``accept``: the types any field of the app takes; ``max_bytes``: the largest file any field
+    takes. With workspaces, ``workspace`` is the caller's open workspace (a 401 or 403 when there is none): an upload is
+    kept in it, and only it may read the upload.
+    """
     routes = APIRouter()
+
+    def visible(request: Request, file_id: str) -> dict[str, Any] | None:
+        """The upload ``file_id``, or None: none, or (with workspaces) one made in another workspace."""
+        ws = workspace(request) if workspace is not None else None
+        meta = describe(file_id)
+        return meta if meta is not None and (ws is None or meta.get("workspaceId") == ws) else None
     limit = max_bytes + 4096  # the multipart envelope is a little larger than the file
 
     @routes.post("/files")
     async def upload(request: Request) -> JSONResponse:
         """POST /files: 201 and the upload's id, name, size and type."""
+        ws = workspace(request) if workspace is not None else None
         content_type = request.headers.get("content-type", "")
         boundary = re.search(r'boundary=(?:"([^"]+)"|([^;\s]+))', content_type, re.IGNORECASE)
         if re.match(r"multipart/form-data\s*;", content_type, re.IGNORECASE) is None or boundary is None:
@@ -277,22 +308,23 @@ def files_router(accept: list[str], max_bytes: int) -> APIRouter:
             "size": len(data),
             "contentType": found,
             "createdAt": datetime.now(UTC).isoformat(),
+            **({} if ws is None else {"workspaceId": ws}),
         }
         file_store().put(meta, data)
         return JSONResponse({k: meta[k] for k in ("id", "name", "size", "contentType")}, status_code=201)
 
     @routes.get("/files/{file_id}/info")
-    def info(file_id: str) -> JSONResponse:
+    def info(request: Request, file_id: str) -> JSONResponse:
         """GET /files/:id/info: the upload's id, name, size and type, or 404."""
-        meta = describe(file_id)
+        meta = visible(request, file_id)
         if meta is None:
             raise HttpError(404, "File not found")
         return JSONResponse({k: meta[k] for k in ("id", "name", "size", "contentType")})
 
     @routes.api_route("/files/{file_id}", methods=["GET", "HEAD"])
-    def download(file_id: str) -> Response:
+    def download(request: Request, file_id: str) -> Response:
         """GET /files/:id: the bytes, with their type and a Content-Disposition naming the file."""
-        meta = describe(file_id)
+        meta = visible(request, file_id)
         target = file_store().path(file_id) if meta is not None else None
         if meta is None or target is None:
             raise HttpError(404, "File not found")

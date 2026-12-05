@@ -5,8 +5,11 @@
 import type { Request, RequestHandler, Response } from "express";
 import { HttpError } from "./http.ts";
 
-/** The signed-in caller: their id, and their role (null when they have none). */
-export type User = { id: string; role: string | null };
+/**
+ * The signed-in caller: their id, and their role (null when they have none). In an app with workspaces the role is the
+ * one they have in the workspace they have open (`workspaceId`), and `sessionId` is the session that opened it.
+ */
+export type User = { id: string; role: string | null; workspaceId?: string | null; sessionId?: string };
 
 /** How the app learns who is calling: a user, or null for nobody. */
 export type Identify = (req: Request) => Promise<User | null> | User | null;

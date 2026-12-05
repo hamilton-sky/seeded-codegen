@@ -68,6 +68,7 @@ import net from "node:net";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { loginEnv, stopFakeOidc } from "./app-env.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = join(repo, "out");
@@ -421,7 +422,7 @@ const freePort = () => new Promise((res, rej) => {
 async function startApp(appDir, logFile) {
   const port = await freePort();
   let log = "";
-  const env = { ...process.env, PORT: String(port) };
+  const env = { ...process.env, PORT: String(port), ...(await loginEnv(appDir, port)) };
   delete env.NODE_TEST_CONTEXT;
   const proc = spawn("npm", ["start", "--silent"], { cwd: appDir, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
   children.add(proc);
@@ -777,4 +778,5 @@ try {
   process.exitCode = e instanceof UsageError ? 2 : 1;
 } finally {
   for (const proc of [...children]) killGroup(proc);
+  await stopFakeOidc();
 }

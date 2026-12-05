@@ -42,6 +42,8 @@ export type ModelResource = Resource & {
   sortFields: string[];
   /** The many-to-many links, each with its join table (the spec's `links`, worked out). */
   joins: Join[];
+  /** The fields marked `deprecated`: columns that stay in the database (nullable) while the API, the forms and the tests no longer know them. */
+  deprecatedFields: ModelField[];
 };
 
 /** The names a record is most often called by, in the order they are preferred as its title. */
@@ -68,7 +70,20 @@ export function titleFieldsOf(r: Resource): { fields: string[]; declared: boolea
 // which reads the kinds).
 export { declaresCustom } from "./declares";
 
-export type ApiModel = { resources: ModelResource[]; auth?: Auth; jobs: Job[]; webhooks: Webhook[] };
+/** `audit` as the renderers read it: who may read the log, and the resources it covers. */
+export type ModelAudit = { readers: string[]; resources: string[] };
+
+/**
+ * `auth.roles` of a workspace app include `admin`: the role of whoever creates a workspace (added here when the spec
+ * does not name it).
+ */
+export type ApiModel = { resources: ModelResource[]; auth?: Auth; audit?: ModelAudit; jobs: Job[]; webhooks: Webhook[] };
+
+/** Whether every row belongs to a workspace (`auth.workspaces`). */
+export const hasWorkspaces = (model: ApiModel): boolean => model.auth?.workspaces === true;
+
+/** Whether writes to the resource go in the audit log. */
+export const isAudited = (model: ApiModel, r: { name: string }): boolean => model.audit?.resources.includes(r.name) === true;
 
 /** The one ref field of resource `child` that points at `parent` (validateHouseSpec makes sure there is exactly one). */
 const refField = (byName: Map<string, Resource>, child: string, parent: string): string => byName.get(child)!.refs.find((r) => r.resource === parent)!.field;
@@ -85,7 +100,9 @@ export function buildApiModel(spec: ApiSpec): ApiModel {
     ordered.push(r);
   };
   spec.resources.forEach(visit);
-  const resources: ModelResource[] = ordered.map((r) => {
+  const resources: ModelResource[] = ordered.map((full) => {
+    // A deprecated field is out of the API: the rest of the model never sees it (only the database keeps its column).
+    const r: Resource = full.fields.some((f) => f.deprecated === true) ? { ...full, fields: full.fields.filter((f) => f.deprecated !== true) } : full;
     const stateField = r.stateMachine?.field;
     const serverOf = (f: Field): ModelField["server"] => (f.name === stateField ? "state" : f.name === r.number?.field ? "number" : f.readOnly ? "readOnly" : undefined);
     const sm = r.stateMachine;
@@ -94,7 +111,7 @@ export function buildApiModel(spec: ApiSpec): ApiModel {
       ...r,
       allFields: [
         ...r.fields.filter((f) => !serverOf(f)).map((f) => ({ ...f, required: !f.optional && f.default === undefined })),
-        ...r.refs.map((ref) => ({ name: ref.field, type: "string" as const, required: true, isRef: ref })),
+        ...r.refs.map((ref) => ({ name: ref.field, type: "string" as const, required: true, isRef: ref, ...(ref.column !== undefined ? { column: ref.column } : {}) })),
       ],
       serverFields: [
         ...r.fields.filter((f) => serverOf(f)).map((f) => ({ ...f, required: false, server: serverOf(f) })),
@@ -125,6 +142,7 @@ export function buildApiModel(spec: ApiSpec): ApiModel {
       searchFields: [],
       sortFields: sortableOf(r),
       joins: (r.links ?? []).map((l) => joinOf(r, byName.get(l.resource)!, l.field, l.label)),
+      deprecatedFields: full.fields.filter((f) => f.deprecated === true).map((f) => ({ ...f, optional: true, default: undefined, unique: undefined, required: false })),
     };
   });
   for (const r of resources) {
@@ -134,5 +152,10 @@ export function buildApiModel(spec: ApiSpec): ApiModel {
   }
   for (const r of resources)
     for (const ref of r.refs) resources.find((p) => p.name === ref.resource)!.children.push({ child: r.name, ref });
-  return { resources, auth: spec.auth, jobs: spec.jobs ?? [], webhooks: spec.webhooks ?? [] };
+  const auth = spec.auth?.workspaces === true && !spec.auth.roles.includes("admin") ? { ...spec.auth, roles: [...spec.auth.roles, "admin"] } : spec.auth;
+  const audit: ModelAudit | undefined =
+    spec.audit === undefined
+      ? undefined
+      : { readers: (spec.audit === true ? undefined : spec.audit.readers) ?? ["admin"], resources: (spec.audit === true ? undefined : spec.audit.resources) ?? resources.map((r) => r.name) };
+  return { resources, auth, audit, jobs: spec.jobs ?? [], webhooks: spec.webhooks ?? [] };
 }

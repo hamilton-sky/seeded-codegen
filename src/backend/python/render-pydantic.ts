@@ -3,7 +3,7 @@
 // field by field in declaration order (fields, then refs), the first failing rule first. The type checks are exact
 // JSON ones, written as the model's own validator rather than Pydantic's strict mode (which refuses 1.0 for an int,
 // as zod does not): a bool is not a number, 1.0 is the integer 1, null is a wrong type.
-import type { ApiModel, ModelResource, ModelField } from "../../model/api-model";
+import { hasWorkspaces, type ApiModel, type ModelResource, type ModelField } from "../../model/api-model";
 import { INT_MAX, INT_MIN } from "../../shared/constants";
 import { compareRules, PY_BREAKS } from "../../model/compare";
 import { kindOf, msg } from "../../model/field-kinds";
@@ -140,7 +140,7 @@ function inputModel(r: ModelResource, mode: Mode): string[] {
 }
 
 /** The row model: every column, read from a query row (column names) and written as the API's JSON (field names). */
-function rowModel(r: ModelResource): string[] {
+function rowModel(r: ModelResource, workspaces: boolean): string[] {
   // Every column: the client fields, then the server-set ones (state, readOnly, computed), as the table has them.
   const columns = [...r.allFields, ...r.serverFields];
   const numbers = columns.filter((f) => f.type === "number" || f.type === "percent");
@@ -154,6 +154,8 @@ function rowModel(r: ModelResource): string[] {
     ``,
     `    id: str`,
     `    created_at: datetime.datetime = pydantic.Field(serialization_alias="createdAt")`,
+    // With workspaces every row says which workspace it belongs to, as the TypeScript app's rows do.
+    ...(workspaces ? [`    workspace_id: str = pydantic.Field(serialization_alias="workspaceId")`] : []),
   ];
   for (const f of columns) {
     const attr = attrName(f.name);
@@ -187,7 +189,7 @@ function rowModel(r: ModelResource): string[] {
   return out;
 }
 
-export function renderPydantic(r: ModelResource, _model: ApiModel): string {
+export function renderPydantic(r: ModelResource, model: ApiModel): string {
   const checks = [...r.allFields, ...checkedServerFields(r)].flatMap((f) => checkFunction(f));
   // The value rules of the kinds beyond text, number and date (server/kinds.py), only when a check function calls them.
   const kinds = checks.some((l) => /\bkinds\.[a-z_]+\(/.test(l));
@@ -210,7 +212,7 @@ export function renderPydantic(r: ModelResource, _model: ApiModel): string {
   ];
   out.push(...checks);
   out.push(...crossedFunction(r));
-  out.push(...rowModel(r));
+  out.push(...rowModel(r, hasWorkspaces(model)));
   for (const mode of ["create", "replace", "update"] as const) out.push(...inputModel(r, mode));
   return `${out.join("\n")}\n`;
 }

@@ -229,6 +229,43 @@ neither header: **it starts with nobody signed in**, never as a built-in default
 browser acts as nobody and the server's refusal (401 or 403) shows in `<path>-alert`. The page objects sign in by
 setting those two keys before the page loads. The UI may also offer its own control to set them.
 
+## Real sign-in
+
+Only when the request says people **sign in for real** (an account with an email and a password, or "Continue with
+Google"), instead of the headers above. The session is a cookie the server sets; the UI never sends `x-user-id`.
+`/ui/sign-in` is the sign-in page, and every other page's top bar shows who is signed in:
+
+| data-testid | Page | Element |
+|---|---|---|
+| `sign-in-google` | sign-in | The **Continue with Google** button (only when Google sign-in is offered). |
+| `sign-in-name` | sign-in | The name control of the create-an-account form (shown only while creating an account). |
+| `sign-in-email` | sign-in | The email control. |
+| `sign-in-password` | sign-in | The password control (`type="password"`). |
+| `sign-in-submit` | sign-in | The form's submit button: **Sign in**, or **Create account** while creating one. |
+| `sign-in-toggle` | sign-in | The button that switches between signing in and creating an account. |
+| `sign-in-error` | sign-in | The form's error message (a wrong password, a taken email). |
+| `sign-in-google-error` | sign-in | The error of the Google button when it cannot start. |
+| `sign-in-already` | sign-in | A notice shown instead of the forms when someone is already signed in. |
+| `sign-in-as-user` | sign-in | Test sign-in only: the user id control. |
+| `sign-in-as-role` | sign-in | Test sign-in only: the role `<select>`, with a "No role" option first. |
+| `sign-in-as-apply` | sign-in | Test sign-in only: the **Sign in as** button. |
+| `sign-in-as-error` | sign-in | Test sign-in only: its error message. |
+| `sign-in-link` | every page | The top bar's **Sign in** link, shown when nobody is signed in. |
+| `session-user` | every page | The top bar's text for the signed-in person: their name, and their role in brackets when they have one. |
+| `sign-out` | every page | The top bar's **Sign out** button, shown when someone is signed in. |
+| `workspace-select` | every page | Teams only: the top bar's `<select>` of the person's teams; choosing one opens it and reloads. |
+| `workspace-table` | team page | Teams only: the table of the person's teams (name, their role, which is open). |
+| `workspace-name` | team page | Teams only: the new workspace's name control. |
+| `workspace-create` | team page | Teams only: the **Create workspace** button. |
+| `workspace-members` | team page | Teams only: the table of the open team's people. |
+| `workspace-member-email` | team page | Teams only, for an admin: the email of the account to add. |
+| `workspace-member-role` | team page | Teams only, for an admin: the role `<select>` of the person to add. |
+| `workspace-add-member` | team page | Teams only, for an admin: the **Add a person** button. |
+| `workspace-notice` | team page | Teams only: the success message after a person is added. |
+| `workspace-error` | team page | Teams only: the error message of creating a team or adding a person. |
+| `history-table` | detail | Audit only: the History panel's table of changes, newest first (when, who, what, changes). |
+| `history-error` | detail | Audit only: the note shown instead of the table when the person may not read the log. |
+
 ## Loading
 
 While a page waits for a request, show an element with `aria-busy="true"` (for example around loading
