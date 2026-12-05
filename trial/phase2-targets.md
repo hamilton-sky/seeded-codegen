@@ -119,3 +119,17 @@ HTTP:
 
 Where a rule could be read two ways, the check accepts both: a reporter cancelling a work order someone has taken
 may be 403 or 409; an upload of the wrong file type may be refused at upload (400) or when attached (400).
+
+## Status after the generator fixes (p4/genfix)
+
+All twelve reference specs build on their own backend, and the eight TypeScript ones on `--backend python` too, with the
+whole gate green (strict tsc or ruff and strict mypy, the web build, the generated tests). They stay
+`target.pending.json`: wired, `accept:backend` passes 54 of 179 acceptance tests and `accept:ui` passes 0 of 12 workflows,
+and the failures that were read (all 125 by kind, the first failing step of every workflow by hand) are the rules the
+reference specs leave to hooks and custom actions. A hook's stub does nothing or answers 501, and no
+`targets/<t>/custom/` or `custom-python/` exists for these twelve yet. Wire a target with the `git mv` above once its
+custom files are written and its acceptance file and workflow pass.
+
+Two things in the requests are also not in the house contract, so no custom file reaches them: contracts asks for a 400 to
+name every bad field under `fields` (the app answers `{error, field}`), and conference asks for `PUT` and `DELETE
+/sessions/<id>/speakers/<speakerId>` (a link field is set whole, or by a custom action at `POST /sessions/<id>/<action>`).
