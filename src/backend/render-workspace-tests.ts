@@ -263,7 +263,7 @@ export function renderAuditTests(model: ApiModel): string {
     `import { codegenAuditLog as log } from "../src/db/audit-schema.ts";`,
     ``,
     `const READER = ${q(reader)};`,
-    `const NOT_READERS = ${JSON.stringify(auth.roles.filter((r) => !audit.readers.includes(r)))};`,
+    `const NOT_READERS: string[] = ${JSON.stringify(auth.roles.filter((r) => !audit.readers.includes(r)))};`,
     `const row = (n: number) => ({ id: \`row-\${n}\`, name: \`Row \${n}\`, size: n${W ? `, workspaceId: ${q("test-workspace")}` : ""} });`,
     ``,
     `test(${q(AUDIT_TITLES.entry)}, async () => {`,
