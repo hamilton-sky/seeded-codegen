@@ -15,7 +15,7 @@
 
 **The codegen arm did not beat the plain agent on behaviour in this trial.** Same model, same run, codegen was 22 points worse than plain for Haiku and 38 points worse for Opus on acceptance. It won on design score (+27 Haiku, +15 Opus on the pairs that were scored on both sides), on build time (2.5-3.6 min vs 7.6-10.3), and on silent success (0 vs 11).
 
-The main reason is the generator and its gate, not the models: 36 of 72 codegen builds died at the generator gate (`gate_failed` 35 of 72, see below) and 14 Opus builds hit the per-run cost cap while retrying the gate. A cell that never produced an app scores 0% acceptance, so the codegen averages are dominated by those.
+The main reason is the generator and its gate, not the models: 33 of 72 codegen builds died at the generator gate (`gate_failed`; a further 10 Haiku cells were `custom_failed` at the same gate; see below) and 14 Opus builds hit the per-run cost cap while retrying the gate. A cell that never produced an app scores 0% acceptance, so the codegen averages are dominated by those.
 
 ## Setup
 
@@ -101,7 +101,7 @@ Not fixed in this branch, per instructions. All seen in `build.N.log` under `/ho
 4. **Generator crash on a spec field: `Error: 'field'`** (feedback, haiku run 3): a KeyError in the generator rather than a spec diagnostic.
 5. **Gate retries are not convergent for Opus.** 14 Opus cells ran into `RUN_CAP_USD` ($3 x call cap) retrying a gate that failed for one of the generator bugs above, which the model cannot fix because the failure is not in its spec or hook. The retry loop should stop when the same failure repeats.
 
-Bugs 1-4 mean the 36-cell gate_failed + custom_failed total is not all model error.
+Bugs 1-4 mean the 43-cell gate_failed + custom_failed total is not all model error.
 
 ## Bars from the plan
 
