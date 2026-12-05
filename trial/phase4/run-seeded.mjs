@@ -7,7 +7,9 @@
 // contents of those files only; the app is generated again, and a gate failure (exit 3) after that goes back to the
 // model too, unless it is `GATE FAILED (stepper validate)`: that ends the run as gate_failed. A `GATE FAILED (custom
 // exports)` (a custom file exports a function the spec never calls) asks for the spec first, once, since the spec may be
-// what forgot the rule; the files come after. One budget of 3 retries covers all of it. targets/<t>/custom/ is never copied in: the model writes its own.
+// what forgot the rule; the files come after. One budget of 3 retries covers all of it, and the same gate failure twice in a row
+// (the same step and the same failed tests or errors, whatever their numbers) ends the run at once as custom_failed with the
+// failed items in `reason` (gate-signature.mjs): a failure the model's files do not own would only spend the cost cap. targets/<t>/custom/ is never copied in: the model writes its own.
 // The custom-file prompts also show, read from the app each time, its hooks.ts, HttpError's export line of http.ts,
 // every module the stubs import and every src/db/<x>-schema.ts. Before the first call, the runner reads the stepper
 // book's chapters for spec `checks` (BOOK_CHAPTERS, a site rendered from src/fixtures/hooks.spec.json under the
@@ -41,6 +43,7 @@ import { fileURLToPath } from "node:url";
 import { readFileSync as readBytes } from "node:fs";
 import { CALL_CAP, MODELS, lastLines, runCapUsd, runClaude, spawnGroup, streamUserMessage } from "./claude.mjs";
 import { targetStack } from "./stack.mjs";
+import { failureSummary, gateSignature } from "./gate-signature.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
@@ -526,7 +529,20 @@ async function runCell(target, model) {
       : r.spawnError ?? (r.exitCode === null ? `killed by ${r.signal}` : `exit ${r.exitCode}`);
     return { code: r.exitCode, timedOut: r.timedOut, how, output, stubs, problems };
   }
-  const failed = (b) => `the generator failed (${b.how}):\n${lastLines(b.output.trim() || "(no output)", 20)}`;
+  // The failed items come first: the output's tail alone loses the name of the test that failed.
+  const failed = (b) => `the generator failed (${b.how}):\n${[failureSummary(b.output), lastLines(b.output.trim() || "(no output)", 20)].filter(Boolean).join("\n")}`;
+  /**
+   * The signature of the last gate failure sent back to the model. A failure with the same signature after the model
+   * changed its files is a repeat: the run ends then, so a failure the files do not own cannot spend the run's cost cap.
+   */
+  let lastGateSignature = null;
+  const repeated = (b) => {
+    const now = gateSignature(b.output);
+    const same = lastGateSignature === now;
+    lastGateSignature = now;
+    return same;
+  };
+  const repeatReason = (b) => `the same gate failure came back after the model changed its files (retry ${run.retries} of ${MAX_RETRIES}), so no further call was made: a repeat means the failure is probably not in files the model can change. ${failed(b)}`;
 
   /**
    * SEEDED_PROMPT=book: the spec checker's warnings go back once. A revised spec the generator accepts replaces the
@@ -614,6 +630,8 @@ async function runCell(target, model) {
         if (b.code === 0) break;
         const fixable = b.code === 2 || (b.code === 3 && !b.output.trimStart().startsWith("GATE FAILED (stepper validate)"));
         if (!fixable) { return end("gate_failed", failed(b)); }
+        // The spec was what changed this time, so the same failure is not yet a repeat of the files' (it is noted).
+        if (b.code === 3) repeated(b);
         if (run.retries >= MAX_RETRIES) {
           return end(b.code === 2 ? "spec_invalid" : "custom_failed", `still failing after ${MAX_RETRIES} retries: ${b.code === 2 ? b.problems || b.output.trim() : failed(b)}`);
         }
@@ -644,6 +662,7 @@ async function runCell(target, model) {
       // The stepper could not validate the checks this time (it passed the first generation): not the model's to fix.
       const stepperDown = b.output.trimStart().startsWith("GATE FAILED (stepper validate)");
       if (b.code === 3 && !stepperDown && run.custom.some((e) => e.written)) {
+        if (repeated(b)) return end("custom_failed", repeatReason(b));
         if (run.retries >= MAX_RETRIES) { return end("custom_failed", `the gate still failed after ${MAX_RETRIES} retries: ${failed(b)}`); }
         run.retries++;
         if (!specAsked && b.output.trimStart().startsWith("GATE FAILED (custom exports)")) {
