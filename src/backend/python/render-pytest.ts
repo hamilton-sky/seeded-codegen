@@ -227,7 +227,8 @@ function resourceTests(r: ModelResource, used: Set<string>): string[] {
           ...rej.values.flatMap((v) => [`b${key(f.name)} = ${rejectionPy(v)}`, status(`call(client, "POST", ${P}, b)`, 400)]),
         ]);
   // What a kind stores and answers where that is not what was sent, as render-tests.ts has them.
-  for (const f of r.allFields)
+  // A field a hook may set (the spec's hookSets) is not asserted: the hook may replace what was sent (an end time worked out from the start).
+  for (const f of r.allFields.filter((x) => !hookMaySet(r, x)))
     for (const n of kindOf(f).normalizations?.(f, r) ?? [])
       t(`${T}: ${n.title}`, [
         `b = input_${m}(client)`,
@@ -861,7 +862,10 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
   const used = new Set<string>();
   const fileHead = fileTests(model, used, options.ui === true);
   const resourceLines = hookAwarePy(model.resources.flatMap((r) => [...resourceTests(r, used), ...refTests(r, model, used), ...counterTests(r, used), ...rulesTests(r, model, used), ...listTests(r, model, used, pyTest), ...constraintTests(r, model, used)]), model);
-  const hooked = resourceLines.tolerant.length > 0;
+  // The attachment and CSV tests make the same rows, so a before-hook may refuse them the same way.
+  const fileLines = hookAwarePy(filesTestsPy(model, used, pyTest), model);
+  const tolerant = [...resourceLines.tolerant, ...fileLines.tolerant];
+  const hooked = tolerant.length > 0;
   const byModule = [...model.resources].sort((a, b) => (moduleName(a) < moduleName(b) ? -1 : 1));
   const dates = model.resources.some((r) => dateFields(r).length > 0 || datetimeFields(r).length > 0);
   const needs = scenarioNeeds(model);
@@ -982,13 +986,13 @@ export function renderPytest(model: ApiModel, options: { ui?: boolean } = {}): s
     `    row: Row = r.body`,
     `    assert isinstance(row["id"], str)`,
     `    return row`,
-    ...(hooked ? hookHelpersPy(resourceLines.tolerant) : []),
+    ...(hooked ? hookHelpersPy(tolerant) : []),
     ...model.resources.flatMap((r) => helpers(r, model)),
     ...filesHelpersPy(model),
     ...pyWorkspaceHelpers(model),
     ...fileHead,
     ...resourceLines.lines,
-    ...filesTestsPy(model, used, pyTest),
+    ...fileLines.lines,
     ...pyWorkspaceResourceTests(model, used),
     ...jobTests(model, used),
   ];

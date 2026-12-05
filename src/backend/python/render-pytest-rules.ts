@@ -57,7 +57,7 @@ export function step(model: ApiModel, s: Step): string[] {
       return [...body(model, s.resource, s.set, "b"), `r = call(client, "POST", ${pyStr(`/${res(s.resource).path}`)}, b)`, ...expects(s.expect), ...keep(s.as)];
     case "race":
       return [
-        ...s.sets.flatMap((set, k) => body(model, s.resource, set, `b${k}`)),
+        ...s.sets.flatMap((set, k) => [...body(model, s.resource, set, `b${k}`), ...(k > 0 ? (s.shared ?? []).map((f) => `b${k}[${pyStr(f)}] = b0[${pyStr(f)}]`) : [])]),
         `with concurrent.futures.ThreadPoolExecutor(max_workers=${s.sets.length}) as pool:`,
         `    answers = list(pool.map(lambda sent: call(client, "POST", ${pyStr(`/${res(s.resource).path}`)}, sent), [${s.sets.map((_, k) => `b${k}`).join(", ")}]))`,
         `assert sorted(a.status for a in answers) == ${JSON.stringify(s.statuses)}, [a.body for a in answers]`,

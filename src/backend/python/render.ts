@@ -111,6 +111,15 @@ exclude = ["^migrations/versions/"]
 explicit_package_bases = true
 mypy_path = "."
 
+# Tests are not the app: a test reads r.json() (typed Any) and returns pieces of it, and a model or a person writing a hook's
+# test does not fail the gate for that. The server's own code stays strict.
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+warn_return_any = false
+disallow_any_generics = false
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
@@ -383,7 +392,7 @@ export function renderPythonBackend(model: ApiModel, options: PythonRenderOption
   if (usesFiles(model)) files.set("server/files.py", readFileSync(join(RUNTIME_DIR, "optional", "files.py"), "utf8"));
   if (model.resources.some((r) => r.csv !== undefined)) files.set("server/csvio.py", readFileSync(join(RUNTIME_DIR, "optional", "csvio.py"), "utf8"));
   // The rules runtime when a router imports it, and the record numbers' table when a resource has a `number`.
-  if (routers.some((t) => t.includes("from server import rules"))) files.set("server/rules.py", readFileSync(join(RUNTIME_DIR, "optional", "rules.py"), "utf8"));
+  if (routers.some((t) => /^from server import (?:\w+, )*rules(?:, \w+)*$/m.test(t))) files.set("server/rules.py", readFileSync(join(RUNTIME_DIR, "optional", "rules.py"), "utf8"));
   if (model.resources.some((r) => r.number !== undefined)) files.set("server/tables/number_sequences.py", readFileSync(join(RUNTIME_DIR, "optional", "number_sequences.py"), "utf8"));
   if (web !== undefined) {
     // The host's files replace package.json and pyproject.toml; neither they nor renderUi's write over any other.

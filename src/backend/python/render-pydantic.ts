@@ -204,9 +204,8 @@ export function renderPydantic(r: ModelResource, model: ApiModel): string {
     ``,
     `import pydantic`,
     ``,
-    ...(fileFieldsOf(r).length ? [`from server import files`] : []),
-    `from server import http as rules`,
-    ...(kinds ? [`from server import kinds`] : []),
+    // ruff's isort joins the plain imports of one module when an `as` import sits between them.
+    ...(fileFieldsOf(r).length && kinds ? [`from server import files, kinds`, `from server import http as rules`] : [...(fileFieldsOf(r).length ? [`from server import files`] : []), `from server import http as rules`, ...(kinds ? [`from server import kinds`] : [])]),
     ``,
     `_CONFIG = pydantic.ConfigDict(validate_by_name=True, validate_by_alias=True, protected_namespaces=())`,
   ];

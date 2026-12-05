@@ -4,6 +4,7 @@
 import { hasWorkspaces, type ApiModel, type ModelResource } from "../../model/api-model";
 import {
   appAccept,
+  appType,
   appMaxBytes,
   csvRuleOf,
   csvBlankField,
@@ -137,37 +138,40 @@ export function filesTestsPy(model: ApiModel, used: Set<string>, pyTest: typeof 
   return [...appFilesTests(model, used, pyTest), ...model.resources.flatMap((r) => [...fieldFileTests(r, model, used, pyTest), ...csvTests(r, model, used, pyTest)])];
 }
 
-const PNG = `SAMPLE_FILES["image/png"][1]`;
-
 function appFilesTests(model: ApiModel, used: Set<string>, pyTest: typeof PyTest): string[] {
   if (!usesFiles(model)) return [];
   const W = hasWorkspaces(model);
   /** With workspaces a request names who asks (the upload's workspace is the one that may read it). */
   const DL = W ? ", headers=headers_of(client, FILE_USER)" : "";
   const max = appMaxBytes(model);
+  const main = appType(model);
+  const ext = SAMPLE_FILES[main]?.ext ?? "bin";
+  const sample = `SAMPLE_FILES[${pyStr(main)}][1]`;
+  /** Bytes that are not what the type says: words for a picture or a PDF, NUL bytes for a text type. */
+  const fake = main.startsWith("text/") ? `bytes(8)` : `b"just words"`;
   const out: string[] = [
     ...pyTest("files: POST /files answers 201 with the id, name, size and type, and GET /files/:id gives the bytes back", ["client"], [
-      `data = ${PNG}`,
-      `r = upload(client, data, "lunch.png", "image/png")`,
+      `data = ${sample}`,
+      `r = upload(client, data, "lunch.${ext}", ${pyStr(main)})`,
       `assert r.status == 201, r.body`,
       `assert isinstance(r.body["id"], str)`,
-      `assert r.body["name"] == "lunch.png"`,
+      `assert r.body["name"] == "lunch.${ext}"`,
       `assert r.body["size"] == len(data)`,
-      `assert r.body["contentType"] == "image/png"`,
+      `assert r.body["contentType"] == ${pyStr(main)}`,
       `got = client.get("/files/" + r.body["id"]${DL})`,
       `assert got.status_code == 200`,
-      `assert got.headers["content-type"] == "image/png"`,
+      `assert got.headers["content-type"] == ${pyStr(main)}`,
       `assert got.content == data`,
     ], used),
     ...pyTest("files: GET /files/:id names the file in Content-Disposition and is not sniffed", ["client"], [
-      `r = upload(client, ${PNG}, "my lunch ü.png", "image/png")`,
+      `r = upload(client, ${sample}, "my lunch ü.${ext}", ${pyStr(main)})`,
       `got = client.get("/files/" + r.body["id"]${DL})`,
       `disposition = got.headers.get("content-disposition", "")`,
       `assert disposition.startswith('inline; filename="')`,
-      `assert "my%20lunch%20%C3%BC.png" in disposition, disposition`,
+      `assert "my%20lunch%20%C3%BC.${ext}" in disposition, disposition`,
       `assert got.headers.get("x-content-type-options") == "nosniff"`,
       `info = client.get("/files/" + r.body["id"] + "/info"${DL})`,
-      `assert info.json() == {"id": r.body["id"], "name": "my lunch ü.png", "size": len(${PNG}), "contentType": "image/png"}`,
+      `assert info.json() == {"id": r.body["id"], "name": "my lunch ü.${ext}", "size": len(${sample}), "contentType": ${pyStr(main)}}`,
     ], used),
     ...pyTest("files: an unknown file id is 404", ["client"], [
       `assert client.get("/files/missing"${DL}).status_code == 404`,
@@ -182,13 +186,13 @@ function appFilesTests(model: ApiModel, used: Set<string>, pyTest: typeof PyTest
       `assert plain.status_code == 400`,
     ], used),
     ...pyTest("files: a file whose bytes are not what its type says is 400", ["client"], [
-      `r = upload(client, b"just words", "fake.png", "image/png")`,
+      `r = upload(client, ${fake}, "fake.${ext}", ${pyStr(main)})`,
       `assert r.status == 400, r.body`,
       `assert isinstance(r.body["error"], str)`,
     ], used),
     ...pyTest(`files: a file over the largest limit (${max} bytes) is 413`, ["client"], [
-      `data = ${PNG}`,
-      `r = upload(client, data + bytes(${max + 1} - len(data)), "big.png", "image/png")`,
+      `data = ${sample}`,
+      `r = upload(client, data + bytes(${max + 1} - len(data)), "big.${ext}", ${pyStr(main)})`,
       `assert r.status == 413, r.body`,
       `assert isinstance(r.body["error"], str)`,
     ], used),

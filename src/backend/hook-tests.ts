@@ -21,8 +21,11 @@ function usesStart(r: ModelResource, body: string[]): boolean {
 
 /** The statement a test makes of a status it expects, going through accepted() so a hook's refusal is reported. */
 function acceptStatuses(line: string): string {
-  const a = /^(\s*)assert\.equal\(r\.status, (20[014]), JSON\.stringify\(r\.body\)\);$/.exec(line);
+  // A refusal a test expects (a 4xx and the message or field it names) is as open to an earlier hook's refusal as a 201 is.
+  const a = /^(\s*)assert\.equal\(r\.status, (20[014]|4\d\d), JSON\.stringify\(r\.body\)\);$/.exec(line);
   if (a) return `${a[1]}accepted(r, ${a[2]});`;
+  const m = /^(\s*)assert\.equal\(\(r\.body as \{ (error|field)\?: (?:unknown|string) \}\)\.(?:error|field), (.*)\);$/.exec(line);
+  if (m) return `${m[1]}refusedWith(r, ${q(m[2]!)}, ${m[3]});`;
   const b = /^(\s*)assert\.equal\(\(await (call\(.*\))\)\.status, (20[014])(?:, ("(?:[^"\\]|\\.)*"))?\);$/.exec(line);
   if (b) return `${b[1]}accepted(await ${b[2]}, ${b[3]}${b[4] ? `, ${b[4]}` : ""});`;
   return line;
@@ -98,6 +101,13 @@ export function hookHelpersTs(tolerant: string[]): string[] {
     `  const error = (r.body as { error?: unknown } | undefined)?.error;`,
     `  if (r.status !== want && HOOK_TOLERANT.has(current) && r.status >= 400 && r.status < 500 && typeof error === "string") throw new HookRefused(error);`,
     `  assert.equal(r.status, want, why === undefined ? JSON.stringify(r.body) : \`\${why}: \${JSON.stringify(r.body)}\`);`,
+    `}`,
+    ``,
+    `/** The refusal's \`error\` or \`field\` must be \`want\`; in a tolerant test a before-hook may have refused first, with its own words. */`,
+    `function refusedWith(r: { status: number; body: unknown }, key: "error" | "field", want: unknown): void {`,
+    `  const body = (r.body ?? {}) as { error?: unknown; field?: unknown };`,
+    `  if (body[key] !== want && HOOK_TOLERANT.has(current) && r.status >= 400 && r.status < 500 && typeof body.error === "string") throw new HookRefused(body.error);`,
+    `  assert.equal(body[key], want);`,
     `}`,
   ];
 }

@@ -22,7 +22,7 @@ export type Step =
   /** POST a sample body of `resource` with `set` over it (a ref the body names is given to a hook-aware input). */
   | { kind: "create"; as?: string; resource: string; set: Record<string, V>; expect: Expect }
   /** Two creates at the same moment: the statuses, sorted. */
-  | { kind: "race"; resource: string; sets: Record<string, V>[]; statuses: number[] }
+  | { kind: "race"; resource: string; sets: Record<string, V>[]; statuses: number[]; /** Fields every body after the first copies from the first: the scope the rows race for. */ shared?: string[] }
   /** PATCH row `row` with `set`; when refused (`unchanged`) it is read back and `fields` must be what they were. */
   | { kind: "patch"; as?: string; row: string; resource: string; set: Record<string, V>; expect: Expect; unchanged?: string[] }
   /** POST /<path>/<id>/<action>. */
@@ -182,7 +182,7 @@ export function ruleScenarios(r: ModelResource, model: ApiModel): Scenario[] {
       { kind: "create", resource: T, set: { ...scope("first"), ...span(10, 20) }, expect: { status: 201 } },
     ]);
     add(`${T}: two overlapping creates at once, one wins${tail}`, [
-      { kind: "race", resource: T, sets: [span(0, 10), span(5, 15)].map((x) => ({ ...x })), statuses: [201, 409] },
+      { kind: "race", resource: T, sets: [span(0, 10), span(5, 15)].map((x) => ({ ...x })), statuses: [201, 409], shared: o.per.map((f) => f.name) },
     ]);
     if (ops.has("update") && ops.has("get"))
       add(`${T}: an update that makes it overlap another is 409 and changes nothing${tail}`, [
@@ -242,25 +242,30 @@ export function ruleScenarios(r: ModelResource, model: ApiModel): Scenario[] {
       ...(typeof c.max === "number" ? {} : { [c.per.name]: of("parent", "id") }),
       ...(field && value !== undefined ? { [field.name]: lit(value) } : {}),
     });
+    // A fixed limit has no parent row to make: the rows share the first one's `per` value. Left to the samples, each row
+    // gets its own (a hook on the resource gives each its own parent, see render-tests.ts freshParent, and a plain text
+    // field counts up), and nothing would ever be counted together.
+    const share = typeof c.max === "number";
+    const later = (set: Record<string, V>): Record<string, V> => (share ? { ...set, [c.per.name]: of("first", c.per.name) } : set);
     const limitText = typeof c.max === "number" ? `${c.max}` : `the ${parentModel!.name}'s ${c.max.field}`;
     if (c.op === "count") {
       if (limit > 10 || limit < 1) continue;
-      const ok: Step[] = Array.from({ length: limit }, () => ({ kind: "create", resource: T, set: mine(), expect: { status: 201 } }));
+      const ok: Step[] = Array.from({ length: limit }, (_, i) => ({ kind: "create", ...(share && i === 0 ? { as: "first" } : {}), resource: T, set: i === 0 ? mine() : later(mine()), expect: { status: 201 } }) as Step);
       add(`${T}: more than ${limitText} ${r.path} per ${c.per.name} is 409${tail}`, [
         ...setup,
         ...ok,
-        { kind: "create", resource: T, set: mine(), expect: { status: 409, message: fill(c.message, limit, limit + 1), field: c.per.name } },
+        { kind: "create", resource: T, set: later(mine()), expect: { status: 409, message: fill(c.message, limit, limit + 1), field: c.per.name } },
       ]);
     } else if (c.op === "sum" && field) {
       const first = typeof c.max === "number" ? limit : unit;
       if (!fits(first) || !fits(unit) || !settable(r, field)) continue;
-      const ok: Step[] = typeof c.max === "number" ? [{ kind: "create", resource: T, set: mine(first), expect: { status: 201 } }] : [1, 2].map(() => ({ kind: "create", resource: T, set: mine(unit), expect: { status: 201 } }) as Step);
+      const ok: Step[] = typeof c.max === "number" ? [{ kind: "create", ...(share ? { as: "first" } : {}), resource: T, set: mine(first), expect: { status: 201 } } as Step] : [1, 2].map(() => ({ kind: "create", resource: T, set: mine(unit), expect: { status: 201 } }) as Step);
       const over = unit;
       const total = (typeof c.max === "number" ? first : 2 * unit) + over;
       add(`${T}: ${field.name} adding up to more than ${limitText} per ${c.per.name} is 409${tail}`, [
         ...setup,
         ...ok,
-        { kind: "create", resource: T, set: mine(over), expect: { status: 409, message: fill(c.message, limit, total), field: field.name } },
+        { kind: "create", resource: T, set: later(mine(over)), expect: { status: 409, message: fill(c.message, limit, total), field: field.name } },
       ]);
       if (ops.has("update") && ops.has("get") && fits(total))
         add(`${T}: raising ${field.name} past ${limitText} per ${c.per.name} is 409 and changes nothing${tail}`, [

@@ -30,6 +30,19 @@ export const usesFiles = (model: ApiModel): boolean => model.resources.some((r) 
 /** The types any field of the app takes, in the order the fields list them, without repeats: what POST /files takes at all. */
 export const appAccept = (model: ApiModel): string[] => [...new Set(model.resources.flatMap((r) => fileFieldsOf(r).flatMap(acceptOf)))];
 
+/**
+ * The type the app-level tests upload: the first type some field takes that has a sample (a PDF-only app uploads a PDF, not a
+ * PNG that no field takes), else the sample of the first family, else a PNG.
+ */
+export function appType(model: ApiModel): string {
+  const accept = appAccept(model);
+  const concrete = accept.find((t) => t in SAMPLE_FILES);
+  if (concrete) return concrete;
+  const family = accept.find((t) => t.endsWith("/*"));
+  if (family) return family === "text/*" ? "text/plain" : "image/png";
+  return "image/png";
+}
+
 /** The largest file any field takes. */
 export const appMaxBytes = (model: ApiModel): number => Math.max(...model.resources.flatMap((r) => fileFieldsOf(r).map(maxBytesOf)));
 

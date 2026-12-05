@@ -45,7 +45,7 @@ function step(model: ApiModel, s: Step, i: number): string[] {
     case "race":
       return [
         `{`,
-        ...s.sets.flatMap((set, k) => body(model, s.resource, set, `b${k}`).map((l) => `  ${l}`)),
+        ...s.sets.flatMap((set, k) => [...body(model, s.resource, set, `b${k}`), ...(k > 0 ? (s.shared ?? []).map((f) => `b${k}.${f} = b0.${f};`) : [])].map((l) => `  ${l}`)),
         `  const rs = await Promise.all([${s.sets.map((_, k) => `call("POST", ${q(`/${res(s.resource).path}`)}, b${k})`).join(", ")}]);`,
         `  assert.deepEqual(rs.map((x) => x.status).sort((a, b) => a - b), ${JSON.stringify(s.statuses)}, JSON.stringify(rs.map((x) => x.body)));`,
         `}`,
