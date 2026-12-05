@@ -674,9 +674,14 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
           `values = body.model_dump(by_alias=True, exclude_unset=True)`,
           ...workspaceValue("values"),
           ...refChecks("values"),
-          `row = conn.execute(sa.insert(${tableRef(r)}).values(values).returning(*${tableRef(r)}.c)).one()`,
-          ...(hook("afterCreate") ? [`${C}.after_create(${rowModel("row")}, ctx)`] : []),
-          ...auditLine("create", "None", "answer(row)"),
+          // `row` only when something reads it: an unused binding fails the ruff gate (F841).
+          ...(hook("afterCreate") || audited
+            ? [
+                `row = conn.execute(sa.insert(${tableRef(r)}).values(values).returning(*${tableRef(r)}.c)).one()`,
+                ...(hook("afterCreate") ? [`${C}.after_create(${rowModel("row")}, ctx)`] : []),
+                ...auditLine("create", "None", "answer(row)"),
+              ]
+            : [`conn.execute(sa.insert(${tableRef(r)}).values(values))`]),
         ]
       : [
           `values = check_body(${modelMod(r)}.Create${T}, cells).model_dump(by_alias=True, exclude_unset=True)`,
