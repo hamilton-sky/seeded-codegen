@@ -45,6 +45,9 @@
 //   `children` (state badges) follow.
 // - Toaster: a region with role="status" and aria-live="polite" holding one element per toast (data-testid="toast", its
 //   message as text and a dismiss button, data-testid="toast-dismiss"). Errors are never toasts: they stay Alerts.
+// - Icon: an <svg> drawn from Lucide (ISC). Without a `label` it is decoration (aria-hidden="true", no role, no text), so a
+//   Button, EmptyState or nav link that has one keeps the same accessible name, text and data-testid as without it.
+//   With a `label` it is role="img" named by it. A name the app's icons.ts does not hold draws nothing.
 // - ModeControl: a control labelled "Theme" inside data-testid="theme", offering System, Light and Dark. The choice
 //   is kept in localStorage "panel-frame-theme" and applied as <html data-theme="light|dark|system"> before paint.
 import type { AnchorHTMLAttributes, ChangeEvent, ComponentType, CSSProperties, FormEvent, Key, ReactNode } from "react";
@@ -91,12 +94,21 @@ export type Theme = {
 
 export type UiProviderProps = { children: ReactNode };
 
+/**
+ * A Lucide icon's kebab-case name ("calendar", "shopping-cart"). The generator writes src/web/ui/icons.ts with exactly
+ * the names the app uses; the spec's names are checked against the pinned Lucide release.
+ */
+export type IconName = string;
+
+/** sm 14px, md 16px (default, beside 13-14px text), lg 20px, xl 32px. */
+export type IconProps = { name: IconName; size?: "sm" | "md" | "lg" | "xl"; label?: string };
+
 /** One navigation link. */
 export type NavItem = {
   href: string;
   label: string;
-  /** Shown in the collapsed rail instead of the label's initials. */
-  icon?: ReactNode;
+  /** Beside the label, and alone in the collapsed rail, instead of the label's initials. */
+  icon?: IconName;
   current: boolean;
   /** The link's data-testid. */
   testId?: string;
@@ -129,6 +141,8 @@ export type ButtonProps = TestId & {
   type?: "button" | "submit";
   variant?: "primary" | "secondary" | "danger";
   disabled?: boolean;
+  /** A decorative icon before the text. */
+  icon?: IconName;
 };
 
 export type PageHeaderProps = { title: string; actions?: ReactNode };
@@ -149,7 +163,8 @@ export type TableProps<Row> = TestId & {
 /** `info` is for a state that is neither good nor bad news (new, draft, planned). */
 export type BadgeProps = TestId & { tone: "success" | "neutral" | "warning" | "danger" | "info"; children: ReactNode };
 export type SkeletonProps = { style?: CSSProperties };
-export type EmptyStateProps = { title: string; description?: ReactNode; action?: ReactNode };
+/** `icon`: a decorative icon above the title. */
+export type EmptyStateProps = { title: string; description?: ReactNode; action?: ReactNode; icon?: IconName };
 export type AlertProps = TestId & { tone: "error" | "info" | "success" | "warning"; children: ReactNode };
 
 export type FilterBarProps = {
@@ -275,6 +290,7 @@ export type UiKit = {
   UiProvider: (props: UiProviderProps) => ReactNode;
   Shell: (props: ShellProps) => ReactNode;
   ModeControl: () => ReactNode;
+  Icon: (props: IconProps) => ReactNode;
   PageTransition: (props: PageTransitionProps) => ReactNode;
   PageHeader: (props: PageHeaderProps) => ReactNode;
   Button: (props: ButtonProps) => ReactNode;

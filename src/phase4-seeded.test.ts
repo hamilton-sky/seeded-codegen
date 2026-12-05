@@ -260,7 +260,7 @@ test("the spec schema is API_SPEC_JSON_SCHEMA whose resources also allow hooks a
   assert.deepEqual(item.properties.hooks, { type: "array", items: { enum: [...mod.HOOK_NAMES] } });
   assert.equal(item.properties.actions.type, "array");
   assert.deepEqual(item.properties.actions.items.required, ["name"]);
-  assert.deepEqual(Object.keys(item.properties.actions.items.properties).sort(), ["label", "name"]);
+  assert.deepEqual(Object.keys(item.properties.actions.items.properties).sort(), ["icon", "label", "name"]);
   const field = item.properties.fields.items;
   assert.equal(field.additionalProperties, false);
   assert.deepEqual(field.properties.format, { enum: ["email", "date"] });
@@ -271,7 +271,7 @@ test("the spec schema is API_SPEC_JSON_SCHEMA whose resources also allow hooks a
   assert.deepEqual(schema.properties.webhooks, rules.top.webhooks);
   const { values: _v, readOnly: _ro, label: _lb, tones: _tn, exclusiveMin: _xn, exclusiveMax: _xx, minLength: _ml, maxLength: _xl, currency: _cur, minItems: _mi, maxItems: _xi, accept: _ac, maxBytes: _mb, ignoreCase: _ic, user: _us, renamedFrom: _rf, deprecated: _dp, backfillFrom: _bf, column: _col, ...fieldRest } = field.properties;
   const { title: _tt, hooks: _h, hookSets: _hs, actions: _a, compare: _cmp, stateMachine: _sm, computed: _c, aggregates: _ag, owner: _o, permissions: _p, csv: _csv, ui: _ui, sortable: _so, search: _se, links: _li, filters: houseFilters, unique: _uq, noOverlap: _no, number: _nm, archive: _ar, capacity: _cp, monotonic: _mo, renamedFrom: _rn, table: _tb, id: _id, ...rest } = item.properties;
-  assert.deepEqual(Object.keys(item.properties.ui.properties).sort(), ["childTabs", "detail", "view"], "the copy allows a resource's ui");
+  assert.deepEqual(Object.keys(item.properties.ui.properties).sort(), ["childTabs", "detail", "icon", "view"], "the copy allows a resource's ui");
   // The list keys the house schema adds: sortable, search, links, and filters that may also be { field, match }.
   assert.deepEqual(houseFilters.items.oneOf[0], { type: "string" }, "a filter is still a field name");
   assert.deepEqual(Object.keys(houseFilters.items.oneOf[1].properties).sort(), ["field", "match"]);

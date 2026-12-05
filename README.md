@@ -89,7 +89,7 @@ regeneration all read the registry. [docs/architecture.md](docs/architecture.md#
 | Part | Today |
 | --- | --- |
 | Backend | TypeScript or Python, see [Backends](#backends) |
-| UI | React 19 + Vite; kits `panel-frame-ui` ([our fork](https://github.com/hamilton-sky/hamilton-sky-panel-frame-ui)), `shadcn` (Tailwind), `mui`; TanStack Query + Zustand. The same UI runs on either backend |
+| UI | React 19 + Vite; kits `panel-frame-ui` ([our fork](https://github.com/hamilton-sky/hamilton-sky-panel-frame-ui)), `shadcn` (Tailwind), `mui`; TanStack Query + Zustand; [Lucide](https://lucide.dev) icons in every kit (ISC, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). The same UI runs on either backend |
 | Checks | Generated contract tests; HTTP acceptance tests and stepper workflows from each target's request |
 
 ## Does it work?

@@ -13,6 +13,7 @@ import type { ColorMode, TableProps, UiKit } from "./contract.ts";
 import { useColorMode } from "./mode.ts";
 import { enterMotion, motion, MotionLevelProvider, MotionPage, useMotionLevel } from "./motion.tsx";
 import { Board, BoardCard, Breadcrumbs, Sheet, StatCard, StatGrid, Tabs, Toaster } from "./layout-parts.tsx";
+import { Icon } from "./icon.tsx";
 import { NavShell } from "./nav-shell.tsx";
 import { MOTION, THEME } from "./theme.ts";
 import { createContext, useContext } from "react";
@@ -85,8 +86,9 @@ export const buttonVariants = cva(
   },
 );
 
-const Button: UiKit["Button"] = ({ variant, type = "button", children, ...props }) => (
+const Button: UiKit["Button"] = ({ variant, type = "button", icon, children, ...props }) => (
   <button className={buttonVariants({ variant })} type={type} {...props}>
+    {icon ? <Icon name={icon} /> : null}
     {children}
   </button>
 );
@@ -172,8 +174,13 @@ function Enter({ className, children, ...props }: { className: string; children:
   );
 }
 
-const EmptyState: UiKit["EmptyState"] = ({ title, description, action }) => (
+const EmptyState: UiKit["EmptyState"] = ({ title, description, action, icon }) => (
   <Enter className="flex flex-col items-center gap-3 rounded-lg border border-dashed bg-card px-6 py-10 text-center">
+    {icon ? (
+      <span className="inline-flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
+        <Icon name={icon} size="xl" />
+      </span>
+    ) : null}
     <h2 className="text-lg font-semibold">{title}</h2>
     {description ? <div className="text-sm text-muted-foreground">{description}</div> : null}
     {action ? <div>{action}</div> : null}
@@ -358,6 +365,7 @@ export const kit = {
   UiProvider,
   Shell,
   ModeControl,
+  Icon,
   PageTransition,
   PageHeader,
   Button,
@@ -400,6 +408,7 @@ export {
   EmptyState,
   FilterBar,
   Form,
+  Icon,
   InlineForm,
   ModeControl,
   MultiSelect,

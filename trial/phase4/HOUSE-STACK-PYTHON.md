@@ -55,8 +55,10 @@ The judge works in your app folder. It changes nothing in it but the two install
   under `/ui/` that has no file extension.
 - **panel-frame-ui** for every component: layout, tables, forms, buttons, dialogs, alerts and the theme.
   It is not on the npm registry. Install it from the tarball the run has already put in your app folder,
-  `vendor/panel-frame-ui-0.2.5-2bf131c.tgz`, exactly as the `package.json` below does. Import its styles
+  `vendor/panel-frame-ui-0.2.5-9a38c04.tgz`, exactly as the `package.json` below does. Import its styles
   once: `import "panel-frame-ui/styles.css";`.
+- **Lucide** (`lucide-react`, ISC) for icons, through panel-frame-ui's `Icon` and the `icon` prop of its
+  `Button` and `EmptyState`. Import each glyph you use (`import { Calendar } from "lucide-react"`).
 - **TanStack Query** (`@tanstack/react-query`) for server state: every read from and change to the API goes
   through one `QueryClient`, so pages share a cache, refetch what a change made stale and can update
   optimistically.
@@ -97,7 +99,8 @@ You may add packages, but do not swap these out.
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",
-    "panel-frame-ui": "file:vendor/panel-frame-ui-0.2.5-2bf131c.tgz",
+    "lucide-react": "1.87.0",
+    "panel-frame-ui": "file:vendor/panel-frame-ui-0.2.5-9a38c04.tgz",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zustand": "5.1.0"
@@ -145,7 +148,7 @@ tests/                 test_*.py, run with pytest (FastAPI's TestClient)
 tsconfig.web.json      the UI: src/web, with "jsx": "react-jsx", "strict": true, "noEmit": true
 vite.config.ts         root src/web, base /ui/, build.outDir ../../dist/web
 src/web/               index.html, main.tsx and the pages
-vendor/                panel-frame-ui-0.2.5-2bf131c.tgz (already there)
+vendor/                panel-frame-ui-0.2.5-9a38c04.tgz (already there)
 ```
 
 ## Before you finish

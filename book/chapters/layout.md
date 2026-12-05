@@ -3,10 +3,10 @@ id: layout
 order: 40
 title: Layout & style
 read_when: the request names a look or a screen size ("compact", "dark", "on a phone", "collapsible menu", "side navigation"), a different structure ("menu across the top", "a board of tickets", "an overview page", "tabs", "slide-in details"), or long names, ids or text must not break a page
-keys: [ui, kit, theme, motion, layout, home, view, detail, childTabs]
-triggers: [dark, compact, dense, phone, mobile, menu, sidebar, side panel, navigation, collapse, theme, kit, long text, top bar, topbar, dashboard, overview, board, kanban, columns, tabs, sheet, side sheet, slide-in, breadcrumbs, toast]
+keys: [ui, kit, theme, motion, layout, home, view, detail, childTabs, icon]
+triggers: [icon, icons, dark, compact, dense, phone, mobile, menu, sidebar, side panel, navigation, collapse, theme, kit, long text, top bar, topbar, dashboard, overview, board, kanban, columns, tabs, sheet, side sheet, slide-in, breadcrumbs, toast]
 related: [start-here, state-machines, relations, fields, mistakes]
-tokens: 2200
+tokens: 2700
 ---
 # Layout & style
 
@@ -33,6 +33,7 @@ what the request names.
 | "a board", "kanban", "a column per status" | `ui.view`: `board` on the resource that has the state machine |
 | "details slide in beside the list" | `ui.detail`: `sheet` on that resource |
 | "a team's tickets on its page, in tabs" | `ui.childTabs`: `true` on the parent |
+| "icons in the menu", "a calendar icon for bookings" | `ui.icon` on the resource, `icon` on an action or transition (Lucide names) |
 
 ## Spec example
 
@@ -40,13 +41,13 @@ what the request names.
 { "ui": { "kit": "shadcn", "theme": "dark-compact", "motion": "subtle", "layout": "topbar", "home": "dashboard" },
   "resources": [
     { "name": "Team", "path": "teams", "fields": [ { "name": "name", "type": "string" } ], "refs": [], "operations": ["create","list","get","delete"], "filters": [], "counters": [],
-      "ui": { "childTabs": true } },
+      "ui": { "childTabs": true, "icon": "users" } },
     { "name": "Ticket", "path": "tickets",
       "fields": [ { "name": "title", "type": "string" }, { "name": "status", "type": "string", "values": ["new", "triaged", "done"], "default": "new" } ],
       "refs": [ { "resource": "Team", "field": "teamId", "onDelete": "restrict", "nestedList": true } ],
       "operations": ["create","list","get","update","delete"], "filters": [], "counters": [],
-      "stateMachine": { "field": "status", "transitions": [ { "name": "triage", "from": ["new"], "to": "triaged", "label": "Triage" }, { "name": "finish", "from": ["triaged"], "to": "done", "label": "Finish" } ] },
-      "ui": { "view": "board", "detail": "sheet" } } ] }
+      "stateMachine": { "field": "status", "transitions": [ { "name": "triage", "from": ["new"], "to": "triaged", "label": "Triage", "icon": "list-checks" }, { "name": "finish", "from": ["triaged"], "to": "done", "label": "Finish" } ] },
+      "ui": { "view": "board", "detail": "sheet", "icon": "ticket" } } ] }
 ```
 
 ## Keys
@@ -61,6 +62,8 @@ what the request names.
 | `resources[].ui.view` | `table`, `board` | `board` shows the list as one column per state, a card per row. Needs a `stateMachine` and a `list`. A table is always one click away. |
 | `resources[].ui.detail` | `page`, `sheet` | `sheet` opens a row beside the list; needs `get` and `list`. |
 | `resources[].ui.childTabs` | `true`, `false` | The detail page shows the row's nested lists (refs with `nestedList`) as tabs. Needs `get` and a child with `nestedList`. |
+| `resources[].ui.icon` | a Lucide icon name | The resource's icon: beside its navigation link (and alone in the folded rail) and above its empty list. |
+| `actions[].icon`, `stateMachine.transitions[].icon` | a Lucide icon name | An icon before the button's text. |
 
 ## What it generates
 
@@ -82,10 +85,17 @@ Every kit gets the same behaviour, so a request never needs a kit to get it:
   deleted, a move made) is a toast that closes itself after five seconds and pauses under the pointer and focus; an
   error stays on the page as an alert.
 
+- **Icons.** Every kit draws [Lucide](https://lucide.dev) icons (ISC licence). The built-in buttons have their own
+  (New `plus`, Edit `pencil`, Delete `trash-2`, Export `download`, Import `upload`, Board `kanban`, Table `table`,
+  Overview `layout-dashboard`, Workspaces `building-2`); the spec adds one per resource, action and transition. Names
+  are kebab-case as on lucide.dev/icons, checked against the release the app pins; a typo is refused with the nearest
+  names. Icons are decoration (`aria-hidden`): a button's name and every `data-testid` stay what they were, and only
+  the icons the app uses are bundled.
+
 - **Navigation is a real landmark.** One `<nav aria-label="Main">` holds one link per resource that has a list page,
   with `aria-current="page"` on the current one. The links keep their `data-testid="nav-<path>"`.
 - **The side panel folds to a rail.** A toggle (`data-testid="nav-collapse-toggle"`, with `aria-expanded`) collapses
-  the 15rem panel to a 4rem rail of initials. The labels stay in the page, visually hidden, so every link keeps its
+  the 15rem panel to a 4rem rail of icons (initials for a resource without `ui.icon`). The labels stay in the page, visually hidden, so every link keeps its
   accessible name, and a tooltip shows the name on hover and focus. The choice is kept in `localStorage`
   (`codegen-nav-collapsed`).
 - **On a phone (under 768px) the panel is a drawer.** A top bar shows a menu button (`data-testid="nav-menu-button"`,
@@ -108,6 +118,7 @@ Every kit gets the same behaviour, so a request never needs a kit to get it:
 - `ui.view`, `ui.detail` and `ui.childTabs` belong to a resource, not to the top-level `ui`. (errors `resource_ui_key_unknown`)
 - A request that names a board, an overview or a menu across the top needs the key; without it the default look is built. (lint `request_layout_ignored`)
 - Put long text in a field, not in a label. Labels and nav links are one line and are truncated with a `title`.
+- An icon name is Lucide's kebab-case name (`shopping-cart`, `trash-2`), not a component name (`ShoppingCart`) or an emoji. An unknown one is refused with the nearest names. (errors `icon_unknown`, `icon_shape`)
 - `ui` only changes the web app. The API, the database and the generated API tests are identical for every `ui`.
 
 <!-- gen:pitfalls layout -->

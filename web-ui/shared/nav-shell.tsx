@@ -5,6 +5,7 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import "./shell.css";
 import type { MotionLevel, NavLinkProps, ShellProps } from "./contract.ts";
+import { Icon } from "./icon.tsx";
 import { navInitial, useModalDrawer, useNavCollapsed, usePhone } from "./shell-state.ts";
 
 const PlainLink = ({ to, ...props }: NavLinkProps) => <a href={to} {...props} />;
@@ -68,7 +69,7 @@ export function NavShell({ brand, nav, layout, LinkComponent = PlainLink, toolba
             to={item.href}
           >
             <span aria-hidden="true" className="cg-link-icon">
-              {item.icon ?? navInitial(item.label)}
+              {item.icon ? <Icon name={item.icon} /> : navInitial(item.label)}
             </span>
             <span className="cg-link-label">{item.label}</span>
           </LinkComponent>
