@@ -21,3 +21,21 @@ Against the old codegen arm on the same apps (rerun, Haiku 55% / Opus 70% overal
 - The CLI harness (`trial/phase4/driver.mjs`) was not used: the Claude CLI is not signed in in this container. Wire the hybrid arm into the driver (plain isolation + the scaffold step) before a full 12-app run.
 
 **Next, in order:** (1) wire the arm into the driver and rerun the 12 apps with cost and design scored; (2) decide the default kit for the hybrid brief (panel-frame-ui, to keep the design lead); (3) if it holds, shrink the spec to structure and retire the hook machinery.
+
+## Rerun on 6 apps (rota, clinic, expenses, workorders, conference, grants), Sonnet, 2026-12-07
+
+Same method as above, every app built fresh by both arms; the hybrid brief now says to use the panel-frame-ui kit. Held-out acceptance run afterwards.
+
+| App | Plain | Hybrid | Time plain / hybrid | Tokens plain / hybrid |
+|---|---|---|---|---|
+| rota | 12/12 | 12/12 | 485 s / 347 s | 158k / 149k |
+| clinic | 18/20 | 20/20 | 435 s / 283 s | 147k / 146k |
+| expenses | 16/16 | 16/16 | 470 s / 389 s | 163k / 154k |
+| workorders | 17/17 | 17/17 | 646 s / 266 s | 181k / 154k |
+| conference | 15/15 | 15/15 | 633 s / 518 s | 187k / 198k |
+| grants | 15/15 | 15/15 | 611 s / 328 s | 181k / 155k |
+| **All** | **93/95** | **95/95** | **3279 s / 2130 s (-35%)** | **1.017M / 0.956M (-6%)** |
+
+**Cost, how it was measured.** It was not billed per run: the subagent runner reports one total token count per agent, with no input/output/cache split. Dollars are therefore an estimate: tokens x $1 to $3 per million (a blended guess for a cache-heavy agent run) gives $1.0 to $3.0 plain and $1.0 to $2.9 hybrid. Treat the two arms as equal in cost; the 60%-of-plain bar is not shown. The whole rerun used about 2M tokens.
+**Design** was not scored (no judge available). Screenshots of all 12 apps (first three pages, empty database) are in the artifact https://claude.ai/artifact/H9rSgrzHHWQv9S4pTeZrGg.
+**Caveats.** One run per app, one model. Agents ran in the same container and could in principle read the repo; the briefs forbid it. None of the agents opened every page in a browser.
