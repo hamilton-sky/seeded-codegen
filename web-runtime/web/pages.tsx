@@ -49,7 +49,7 @@ export function Pages({ resources, home = "list" }: { resources: ResourceConfig[
     pathname,
     resources.map((r) => r.path),
   );
-  const notFound = <EmptyState description="Choose a page from the navigation." title="Page not found" />;
+  const notFound = <EmptyState description="Choose a page from the navigation." icon="compass" title="Page not found" />;
   if (route === null) return notFound;
   if (route.page === "home" && home === "dashboard") return <DashboardPage resources={resources} />;
   const resource = route.page === "home" ? resources[0] : resources.find((r) => r.path === route.path);

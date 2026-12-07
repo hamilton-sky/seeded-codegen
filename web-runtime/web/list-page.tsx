@@ -43,19 +43,19 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
   const selected = selectedAmong(ticked, rows);
   const copy = deleteManyCopy(resource, rows.filter((r) => selected.includes(r.id)));
   const newButton = (
-    <Button data-testid={`${p}-new`} onClick={() => navigate(routeUrl({ page: "new", path: p }))}>
+    <Button data-testid={`${p}-new`} icon="plus" onClick={() => navigate(routeUrl({ page: "new", path: p }))}>
       New
     </Button>
   );
   // A resource with a state machine can also be seen as a board.
   const boardButton = boardable(resource) ? (
-    <Button data-testid={`${p}-view-board`} onClick={() => navigate(withParams(pathname, search, { view: "board", open: null, mode: null }))} variant="secondary">
+    <Button data-testid={`${p}-view-board`} icon="kanban" onClick={() => navigate(withParams(pathname, search, { view: "board", open: null, mode: null }))} variant="secondary">
       Board
     </Button>
   ) : null;
   const deleteSelected =
     resource.delete && selected.length > 0 ? (
-      <Button data-testid={`${p}-delete-selected`} disabled={busy} onClick={() => setConfirming(true)} variant="danger">
+      <Button data-testid={`${p}-delete-selected`} disabled={busy} icon="trash-2" onClick={() => setConfirming(true)} variant="danger">
         {`Delete ${selected.length} selected`}
       </Button>
     ) : null;
@@ -234,10 +234,11 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
                   Clear filters
                 </Button>
               }
+              icon="search-x"
               title={`No ${resource.title.toLowerCase()} match these filters`}
             />
           ) : (
-            <EmptyState action={newButton} title="No records yet" />
+            <EmptyState action={newButton} icon={resource.icon ?? "inbox"} title="No records yet" />
           )}
         </div>
       ) : null}

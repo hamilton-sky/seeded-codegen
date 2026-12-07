@@ -11,6 +11,7 @@ import {
   EmptyState as PfEmptyState,
   FilterBar as PfFilterBar,
   Form as PfForm,
+  Icon as PfIcon,
   MotionProvider,
   PageHeader as PfPageHeader,
   PageTransition as PfPageTransition,
@@ -30,6 +31,7 @@ import "./text.css";
 import "./kit.css";
 import type { UiKit } from "./contract.ts";
 import { Board, BoardCard, Breadcrumbs, Sheet, StatCard, StatGrid, Tabs, Toaster } from "./layout-parts.tsx";
+import { glyphOf } from "./icon.tsx";
 import { NavShell } from "./nav-shell.tsx";
 import { MOTION, THEME } from "./theme.ts";
 
@@ -60,7 +62,12 @@ const PageTransition: UiKit["PageTransition"] = ({ transitionKey, children }) =>
 
 /** The title in a span with a title, so a heading clamped to three lines still shows its full text on hover. */
 const PageHeader: UiKit["PageHeader"] = ({ title, actions }) => <PfPageHeader actions={actions} title={<span title={title}>{title}</span>} />;
-const Button: UiKit["Button"] = ({ variant = "primary", type = "button", ...props }) => <PfButton type={type} variant={variant} {...props} />;
+/** panel-frame-ui's Icon over the app's Lucide glyphs (icons.ts); an unknown name draws nothing. */
+const Icon: UiKit["Icon"] = ({ name, size, label }) => {
+  const glyph = glyphOf(name);
+  return glyph ? <PfIcon icon={glyph} label={label} size={size} /> : null;
+};
+const Button: UiKit["Button"] = ({ variant = "primary", type = "button", icon, ...props }) => <PfButton icon={glyphOf(icon)} type={type} variant={variant} {...props} />;
 /** In a keyboard-scrollable region named by the caption: a wide table scrolls inside it (WCAG 1.4.10). */
 const Table: UiKit["Table"] = ({ caption, ...props }) => (
   <div aria-label={caption} className="ui-table-region" role="region" tabIndex={0}>
@@ -74,7 +81,7 @@ const Badge: UiKit["Badge"] = ({ children, tone, ...props }) => (
   </PfBadge>
 );
 const Skeleton: UiKit["Skeleton"] = (props) => <PfSkeleton {...props} />;
-const EmptyState: UiKit["EmptyState"] = (props) => <PfEmptyState {...props} />;
+const EmptyState: UiKit["EmptyState"] = ({ icon, ...props }) => <PfEmptyState icon={glyphOf(icon)} {...props} />;
 const Alert: UiKit["Alert"] = (props) => <PfAlert {...props} />;
 /** A search bar is wrapped in a search landmark: the kit's own bar is a labelled form. */
 const FilterBar: UiKit["FilterBar"] = ({ search, ...props }) =>
@@ -116,6 +123,7 @@ export const kit = {
   UiProvider,
   Shell,
   ModeControl,
+  Icon,
   PageTransition,
   PageHeader,
   Button,
@@ -158,6 +166,7 @@ export {
   EmptyState,
   FilterBar,
   Form,
+  Icon,
   InlineForm,
   ModeControl,
   MultiSelect,

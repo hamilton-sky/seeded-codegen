@@ -427,9 +427,9 @@ function stateMachineErrors(r: Resource, resources: Resource[], usedRoutes: Map<
   for (const a of list(r.actions) ?? []) if (isObject(a) && typeof a.name === "string") seenExports.set(exportName(a.name), `action "${a.name}"`);
   transitions.forEach((t, i) => {
     const tat = `${at}.transitions[${i}]`;
-    if (!isObject(t)) return errors.push(`${tat} must be an object { name, from, to, label?, guards?, effect? }.`);
+    if (!isObject(t)) return errors.push(`${tat} must be an object { name, from, to, label?, icon?, guards?, effect? }.`);
     for (const key of Object.keys(t))
-      if (!["name", "from", "to", "label", "guards", "effect"].includes(key)) errors.push(`${tat} has the key "${key}"; a transition has name, from, to, label, guards and effect.`);
+      if (!["name", "from", "to", "label", "icon", "guards", "effect"].includes(key)) errors.push(`${tat} has the key "${key}"; a transition has name, from, to, label, icon, guards and effect.`);
     if (typeof t.name !== "string" || !NAME.test(t.name)) return errors.push(`${tat}.name must match ${NAME.source}.`);
     const name = t.name;
     const clash = usedRoutes.get(name);
@@ -805,6 +805,7 @@ export const BUSINESS_JSON_SCHEMA = {
               from: { type: "array", minItems: 1, items: { type: "string" } },
               to: { type: "string" },
               label: { type: "string" },
+              icon: { type: "string", pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" },
               effect: { type: "boolean" },
               guards: {
                 type: "array",

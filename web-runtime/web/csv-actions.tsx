@@ -70,7 +70,7 @@ export function useCsv(resource: ResourceConfig, filters: Record<string, string>
     buttons: (
       <>
         {csv.export ? (
-          <Button data-testid={`${p}-export`} disabled={busy} onClick={() => void download()} variant="secondary">
+          <Button data-testid={`${p}-export`} disabled={busy} icon="download" onClick={() => void download()} variant="secondary">
             Export CSV
           </Button>
         ) : null}
@@ -90,7 +90,7 @@ export function useCsv(resource: ResourceConfig, filters: Record<string, string>
               ref={input}
               type="file"
             />
-            <Button data-testid={`${p}-import`} disabled={busy} onClick={() => input.current?.click()} variant="secondary">
+            <Button data-testid={`${p}-import`} disabled={busy} icon="upload" onClick={() => input.current?.click()} variant="secondary">
               Import CSV
             </Button>
           </>

@@ -12,7 +12,7 @@
         { "name": "ticketCount", "op": "count", "children": "Ticket" },
         { "name": "totalPoints", "op": "sum", "children": "Ticket", "field": "points" }
       ],
-      "ui": { "childTabs": true }
+      "ui": { "childTabs": true, "icon": "users" }
     },
     {
       "name": "Ticket",
@@ -29,13 +29,13 @@
       "stateMachine": {
         "field": "status",
         "transitions": [
-          { "name": "triage", "from": ["new"], "to": "triaged", "label": "Triage" },
+          { "name": "triage", "from": ["new"], "to": "triaged", "label": "Triage", "icon": "list-checks" },
           { "name": "start", "from": ["triaged"], "to": "in-progress", "label": "Start" },
           { "name": "resolve", "from": ["in-progress"], "to": "resolved", "label": "Resolve" },
           { "name": "reopen", "from": ["resolved"], "to": "new", "label": "Reopen" }
         ]
       },
-      "ui": { "view": "board", "detail": "sheet" }
+      "ui": { "view": "board", "detail": "sheet", "icon": "ticket" }
     }
   ],
   "ui": { "kit": "shadcn", "theme": "default", "motion": "subtle", "layout": "topbar", "home": "dashboard" }

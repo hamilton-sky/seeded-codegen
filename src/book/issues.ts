@@ -64,8 +64,10 @@ export const ISSUES: readonly IssueDef[] = [
   { code: "ui_motion_unknown", re: /^ui\.motion must be one of/, see: "style", fix: "none, subtle or full" },
   { code: "ui_layout_unknown", re: /^ui\.layout must be one of/, see: "style", fix: "auto, sidebar or topbar" },
   { code: "ui_home_unknown", re: /^ui\.home must be one of/, see: "layout", fix: "auto, list or dashboard" },
-  { code: "resource_ui_shape", re: /^\w+\.ui must be an object/, see: "layout", fix: "a resource's ui is { view?, detail?, childTabs? }" },
-  { code: "resource_ui_key_unknown", re: /^\w+\.ui\.\w+ is not a resource ui option/, see: "layout", fix: "use view, detail or childTabs" },
+  { code: "resource_ui_shape", re: /^\w+\.ui must be an object/, see: "layout", fix: "a resource's ui is { view?, detail?, childTabs?, icon? }" },
+  { code: "resource_ui_key_unknown", re: /^\w+\.ui\.\w+ is not a resource ui option/, see: "layout", fix: "use view, detail, childTabs or icon" },
+  { code: "icon_unknown", re: /: ".*" is not a Lucide icon/, see: "layout", fix: "use a kebab-case name from lucide.dev/icons, such as one did_you_mean lists, or leave icon out" },
+  { code: "icon_shape", re: / must be the name of a Lucide icon/, see: "layout", fix: `icon is a string: "calendar", "shopping-cart"` },
   { code: "resource_ui_value", re: /^\w+\.ui\.(view|detail|childTabs) must be/, see: "layout", fix: "view is table or board, detail is page or sheet, childTabs is true or false" },
   { code: "resource_ui_needs", re: /^\w+\.ui\.(view|detail|childTabs) is /, see: "layout", fix: "a board needs a stateMachine and a list, a sheet a get and a list, childTabs a nestedList child and a get" },
 

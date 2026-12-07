@@ -26,30 +26,32 @@ type Kit = {
 };
 
 const MOTION = "12.43.0";
+/** The Lucide release every kit draws icons from; web-ui/lucide-icons.json lists its names (scripts/lucide-icons.mjs). */
+export const LUCIDE_VERSION = "1.87.0";
 
 export const KITS: Record<KitId, Kit> = {
   "panel-frame-ui": {
     // panel-frame-ui depends on motion itself; the app does not import it.
-    dependencies: { "panel-frame-ui": `file:vendor/${PFU_TARBALL_NAME}` },
+    dependencies: { "lucide-react": LUCIDE_VERSION, "panel-frame-ui": `file:vendor/${PFU_TARBALL_NAME}` },
     devDependencies: {},
     tarball: true,
-    shared: ["layout-parts.tsx", "layout-parts.css", "nav-shell.tsx", "shell-state.ts", "shell.css", "text.css"],
+    shared: ["icon.tsx", "layout-parts.tsx", "layout-parts.css", "nav-shell.tsx", "shell-state.ts", "shell.css", "text.css"],
     viteImports: [],
     vitePlugins: [],
   },
   shadcn: {
-    dependencies: { "class-variance-authority": "0.7.1", clsx: "2.1.1", motion: MOTION, "tailwind-merge": "3.7.0" },
+    dependencies: { "class-variance-authority": "0.7.1", clsx: "2.1.1", "lucide-react": LUCIDE_VERSION, motion: MOTION, "tailwind-merge": "3.7.0" },
     devDependencies: { "@tailwindcss/vite": "4.3.5", tailwindcss: "4.3.5" },
     tarball: false,
-    shared: ["layout-parts.tsx", "layout-parts.css", "mode.ts", "motion.tsx", "nav-shell.tsx", "shell-state.ts", "shell.css", "text.css"],
+    shared: ["icon.tsx", "layout-parts.tsx", "layout-parts.css", "mode.ts", "motion.tsx", "nav-shell.tsx", "shell-state.ts", "shell.css", "text.css"],
     viteImports: [`import tailwindcss from "@tailwindcss/vite";`],
     vitePlugins: ["tailwindcss()"],
   },
   mui: {
-    dependencies: { "@emotion/react": "11.14.0", "@emotion/styled": "11.14.1", "@mui/material": "9.5.0", motion: MOTION },
+    dependencies: { "@emotion/react": "11.14.0", "@emotion/styled": "11.14.1", "@mui/material": "9.5.0", "lucide-react": LUCIDE_VERSION, motion: MOTION },
     devDependencies: {},
     tarball: false,
-    shared: ["mode.ts", "motion.tsx", "shell-state.ts", "text.css"],
+    shared: ["icon.tsx", "mode.ts", "motion.tsx", "shell-state.ts", "text.css"],
     viteImports: [],
     vitePlugins: [],
   },
@@ -63,7 +65,7 @@ export function kitFiles(kit: KitId): Map<string, string> {
   files.set("src/web/ui/contract.ts", readFileSync(join(WEB_UI_DIR, "contract.ts"), "utf8"));
   for (const f of KITS[kit].shared) files.set(`src/web/ui/${f}`, readFileSync(join(WEB_UI_DIR, "shared", f), "utf8"));
   for (const f of readdirSync(join(WEB_UI_DIR, kit)).sort()) {
-    if (files.has(`src/web/ui/${f}`) || f === "theme.ts" || f === "theme.css") throw new Error(`web-ui/${kit}/${f} would overwrite a shared or generated file`);
+    if (files.has(`src/web/ui/${f}`) || f === "theme.ts" || f === "theme.css" || f === "icons.ts") throw new Error(`web-ui/${kit}/${f} would overwrite a shared or generated file`);
     files.set(`src/web/ui/${f}`, readFileSync(join(WEB_UI_DIR, kit, f), "utf8"));
   }
   return files;

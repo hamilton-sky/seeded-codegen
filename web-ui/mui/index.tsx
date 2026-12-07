@@ -51,6 +51,7 @@ import "./text.css";
 import type { ColorMode, NavLinkProps, TableProps, ThemeColors, UiKit } from "./contract.ts";
 import { useColorMode } from "./mode.ts";
 import { enterMotion, motion, MotionLevelProvider, MotionPage, useMotionLevel } from "./motion.tsx";
+import { Icon } from "./icon.tsx";
 import { navInitial, useNavCollapsed } from "./shell-state.ts";
 import { MOTION, THEME } from "./theme.ts";
 
@@ -227,7 +228,7 @@ const Shell: UiKit["Shell"] = ({ brand, nav, layout, LinkComponent = PlainLink, 
             <Tooltip disableFocusListener={!rail} disableHoverListener={!rail} disableTouchListener key={item.href} placement="right" title={item.label}>
               <LinkComponent aria-current={item.current ? "page" : undefined} className={navLinkClass} data-testid={item.testId} to={item.href}>
                 <span aria-hidden="true" className="mui-nav-icon">
-                  {item.icon ?? navInitial(item.label)}
+                  {item.icon ? <Icon name={item.icon} /> : navInitial(item.label)}
                 </span>
                 <span className="mui-nav-label">{item.label}</span>
               </LinkComponent>
@@ -309,11 +310,12 @@ const PageHeader: UiKit["PageHeader"] = ({ title, actions }) => (
   </Stack>
 );
 
-const Button: UiKit["Button"] = ({ variant = "primary", type = "button", children, onClick, disabled, ...props }) => (
+const Button: UiKit["Button"] = ({ variant = "primary", type = "button", icon, children, onClick, disabled, ...props }) => (
   <MuiButton
     color={variant === "danger" ? "error" : "primary"}
     disabled={disabled}
     onClick={onClick}
+    startIcon={icon ? <Icon name={icon} /> : undefined}
     type={type}
     variant={variant === "primary" ? "contained" : "outlined"}
     {...props}
@@ -384,10 +386,15 @@ function Enter({ children }: { children: ReactNode }) {
   return enter ? <motion.div {...enter}>{children}</motion.div> : <>{children}</>;
 }
 
-const EmptyState: UiKit["EmptyState"] = ({ title, description, action }) => (
+const EmptyState: UiKit["EmptyState"] = ({ title, description, action, icon }) => (
   <Enter>
     <Paper sx={{ p: 5, textAlign: "center", borderStyle: "dashed" }}>
       <Stack spacing={1.5} sx={{ alignItems: "center" }}>
+        {icon ? (
+          <Box sx={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 56, height: 56, borderRadius: "50%", color: "primary.main", bgcolor: "action.selected" }}>
+            <Icon name={icon} size="xl" />
+          </Box>
+        ) : null}
         <Typography component="h2" sx={{ fontWeight: 700 }} variant="h6">
           {title}
         </Typography>
@@ -788,6 +795,7 @@ export const kit = {
   UiProvider,
   Shell,
   ModeControl,
+  Icon,
   PageTransition,
   PageHeader,
   Button,
@@ -830,6 +838,7 @@ export {
   EmptyState,
   FilterBar,
   Form,
+  Icon,
   InlineForm,
   ModeControl,
   MultiSelect,

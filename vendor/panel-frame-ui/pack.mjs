@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Rebuilds panel-frame-ui-0.2.5-2bf131c.tgz from the pinned commit of a local panel-frame-ui clone.
+// Rebuilds panel-frame-ui-0.2.5-9a38c04.tgz from the pinned commit of a local panel-frame-ui clone.
 //
 //   node vendor/panel-frame-ui/pack.mjs           writes the tarball beside this script and prints its sha256
 //   node vendor/panel-frame-ui/pack.mjs --check   rebuilds into a temp folder; prints "tarball matches <sha256>"
@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const COMMIT = "2bf131c";
+const COMMIT = "9a38c04";
 const NAME = `panel-frame-ui-0.2.5-${COMMIT}.tgz`;
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "..", "..");

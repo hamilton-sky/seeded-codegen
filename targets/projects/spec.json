@@ -1,12 +1,13 @@
 { "resources": [
   { "name": "Project", "path": "projects", "fields": [ { "name": "name", "type": "string" }, { "name": "status", "type": "string", "values": ["open", "closed"], "default": "open" } ], "refs": [], "operations": ["create","list","get","delete"], "filters": [], "counters": [],
     "stateMachine": { "field": "status", "transitions": [
-      { "name": "close", "from": ["open"], "to": "closed", "guards": [ { "children": "Task", "where": { "status": { "not": "done" } }, "max": 0, "message": "every task of the project must be done before it closes" } ] },
-      { "name": "reopen", "from": ["closed"], "to": "open" } ] },
+      { "name": "close", "from": ["open"], "to": "closed", "icon": "lock", "guards": [ { "children": "Task", "where": { "status": { "not": "done" } }, "max": 0, "message": "every task of the project must be done before it closes" } ] },
+      { "name": "reopen", "from": ["closed"], "to": "open", "icon": "lock-open" } ] },
+    "ui": { "icon": "folder-kanban" },
     "aggregates": [ { "name": "taskCount", "op": "count", "children": "Task" }, { "name": "doneCount", "op": "count", "children": "Task", "where": { "status": "done" } } ] },
   { "name": "Task", "path": "tasks", "fields": [ { "name": "title", "type": "string" }, { "name": "status", "type": "string", "values": ["todo", "doing", "done"], "default": "todo" } ], "refs": [ { "resource": "Project", "field": "projectId", "onDelete": "restrict", "nestedList": true, "whileParent": { "states": ["open"], "operations": ["create"] } } ], "operations": ["create","list","get","update","delete"], "filters": [], "counters": [],
     "stateMachine": { "field": "status", "editable": true, "transitions": [
-      { "name": "start", "from": ["todo"], "to": "doing" },
-      { "name": "finish", "from": ["doing"], "to": "done" },
+      { "name": "start", "from": ["todo"], "to": "doing", "icon": "play" },
+      { "name": "finish", "from": ["doing"], "to": "done", "icon": "check" },
       { "name": "stop", "from": ["doing"], "to": "todo", "label": "Back to do" } ] } } ],
   "ui": {"kit": "panel-frame-ui", "theme": "paper", "motion": "full"} }
