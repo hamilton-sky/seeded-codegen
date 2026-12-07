@@ -1,0 +1,60 @@
+{
+  "cell": "plain-opus-rota",
+  "automated": {
+    "score": 69,
+    "parts": {
+      "overflow": 0,
+      "axe": 95,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 50
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 45,
+      "axe": 1,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": [
+        "nav-landmark"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 2,
+      "copy": 3,
+      "destructive": 2,
+      "responsive": 3,
+      "theme": 2
+    },
+    "score": 64.3,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A: Rows, headings and links use people's names, but the detail page opens with a raw UUID \"Id\" row. The page title and the green \"New\" button stand out clearly. Long values wrap into a thin name column, phone numbers wrap and the last columns are cut off. Labels and errors read well, though \"New\" and lowercase \"confirmed\" are thin. Delete is tinted red, but it sits right next to Edit, and the confirmation says what happens without naming the volunteer. The phone menu works, but the header is cramped and \"Sign out\" wraps. Light and dark themes are consistent, but the whole app falls back to a default serif font, so it looks partly unstyled rather than like the requested kit."
+    },
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A uses names in rows and headings and has a clear title, primary action and working dark mode and phone menu, but several things hold it back: the detail page shows a raw UUID 'Id' row; with long names the table wraps the name and phone into narrow stacks and cuts off columns; the delete dialog doesn't name the volunteer it removes; and the type falls back to the browser's default serif font, so it doesn't fully look like the requested UI kit."
+    }
+  ],
+  "score": 66.2
+}

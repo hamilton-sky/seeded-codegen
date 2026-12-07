@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-assets",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "assets",
+  "status": "ok",
+  "reason": "10 of 14 failed; first: anyone adds a person, with an email no other person has; only IT changes one ({\"error\":\"say who you are with the x-user-id header\"})",
+  "infra": false,
+  "seconds": 473.3,
+  "judgeSeconds": 73,
+  "calls": 1,
+  "costUsd": 0.29095358000000004,
+  "costEstimated": false,
+  "tokens": {
+    "input": 16,
+    "output": 124140,
+    "cacheRead": 577502,
+    "cacheCreation": 141629
+  },
+  "turns": 42,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T23:02:47.368Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 4,
+    "fail": 10,
+    "reason": "10 of 14 failed; first: anyone adds a person, with an email no other person has; only IT changes one ({\"error\":\"say who you are with the x-user-id header\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "assets_handover",
+        "passed": false,
+        "reason": "1 failed of 37 steps; first: step 1 of 37 \"UI: Noor adds herself on her first day\" assets_create failed (assets_create: the form did not submit; it shows: say who you are with the x-user-id header); log out/stepper-run/01-assets_handover.log"
+      }
+    ],
+    "reason": "assets_handover: 1 failed of 37 steps; first: step 1 of 37 \"UI: Noor adds herself on her first day\" assets_create failed (assets_create: the form did not submit; it shows: say who you are with the x-user-id header); log out/stepper-run/01-assets_handover.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 2\ntest/api.test.ts(49,54): error TS18046: 'created.body' is of type 'unknown'.\ntest/api.test.ts(69,21): error TS18046: 'person' is of type 'unknown'.\ntest/api.test.ts(74,18): error TS18046: 'first.body' is of type 'unknown'.\ntest/api.test.ts(91,73): error TS18046: 'lic' is of type 'unknown'.\ntest/api.test.ts(91,91): error TS18046: 'a' is of type 'unknown'.\ntest/api.test.ts(92,73): error TS18046: 'lic' is of type 'unknown'.\ntest/api.test.ts(92,91): error TS18046: 'b' is of type 'unknown'.\ntest/api.test.ts(93,56): error TS18046: 'lic' is of type 'unknown'.\ntest/api.test.ts(101,54): error TS18046: 'laptop' is of type 'unknown'.\ntest/api.test.ts(102,54): error TS18046: 'laptop' is of type 'unknown'.\ntest/api.test.ts(103,53): error TS18046: 'laptop' is of type 'unknown'.\ntest/api.test.ts(104,18): error TS18046: 'back.body' is of type 'unknown'.\ntest/api.test.ts(105,18): error TS2571: Object is of type 'unknown'.\ntest/api.test.ts(105,54): error TS18046: 'laptop' is of type 'unknown'.\ntest/api.test.ts(106,56): error TS18046: 'laptop' is of type 'unknown'."
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 2"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 48,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (48)"
+  },
+  "outOfCoverage": null
+}

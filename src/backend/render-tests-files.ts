@@ -4,6 +4,7 @@
 import { hasWorkspaces, type ApiModel, type ModelResource } from "../model/api-model";
 import {
   appAccept,
+  appType,
   appMaxBytes,
   csvBlankField,
   csvColumnsOf,
@@ -109,29 +110,34 @@ function appFilesTests(model: ApiModel): string[] {
   const DL = hasWorkspaces(model) ? ", { headers: FILE_USER }" : "";
   const rule = uploadRule(model);
   const max = appMaxBytes(model);
+  const main = appType(model);
+  const ext = SAMPLE_FILES[main]?.ext ?? "bin";
+  const sample = `SAMPLE_FILES[${q(main)}]!.base64`;
+  /** Bytes that are not what the type says: words for a picture or a PDF, NUL bytes for a text type. */
+  const fake = main.startsWith("text/") ? `Buffer.alloc(8)` : `Buffer.from("just words")`;
   const out: string[] = [
     ...block("files: POST /files answers 201 with the id, name, size and type, and GET /files/:id gives the bytes back", [
-      `const bytes = Buffer.from(SAMPLE_FILES["image/png"]!.base64, "base64");`,
-      `const r = await upload(bytes, "lunch.png", "image/png");`,
+      `const bytes = Buffer.from(${sample}, "base64");`,
+      `const r = await upload(bytes, "lunch.${ext}", ${q(main)});`,
       `assert.equal(r.status, 201, JSON.stringify(r.body));`,
       `assert.equal(typeof r.body.id, "string");`,
-      `assert.equal(r.body.name, "lunch.png");`,
+      `assert.equal(r.body.name, "lunch.${ext}");`,
       `assert.equal(r.body.size, bytes.length);`,
-      `assert.equal(r.body.contentType, "image/png");`,
+      `assert.equal(r.body.contentType, ${q(main)});`,
       `const got = await fetch(\`\${base}/files/\${r.body.id}\`${DL});`,
       `assert.equal(got.status, 200);`,
-      `assert.equal(got.headers.get("content-type"), "image/png");`,
+      `assert.equal(got.headers.get("content-type"), ${q(main)});`,
       `assert.deepEqual(Buffer.from(await got.arrayBuffer()), bytes);`,
     ]),
     ...block("files: GET /files/:id names the file in Content-Disposition and is not sniffed", [
-      `const r = await upload(Buffer.from(SAMPLE_FILES["image/png"]!.base64, "base64"), "my lunch ü.png", "image/png");`,
+      `const r = await upload(Buffer.from(${sample}, "base64"), "my lunch ü.${ext}", ${q(main)});`,
       `const got = await fetch(\`\${base}/files/\${r.body.id}\`${DL});`,
       `const disposition = got.headers.get("content-disposition") ?? "";`,
       `assert.match(disposition, /^inline; filename="/);`,
-      `assert.ok(disposition.includes(encodeURIComponent("my lunch ü.png")), disposition);`,
+      `assert.ok(disposition.includes(encodeURIComponent("my lunch ü.${ext}")), disposition);`,
       `assert.equal(got.headers.get("x-content-type-options"), "nosniff");`,
       `const info = await fetch(\`\${base}/files/\${r.body.id}/info\`${DL});`,
-      `assert.deepEqual(await info.json(), { id: r.body.id, name: "my lunch ü.png", size: Buffer.from(SAMPLE_FILES["image/png"]!.base64, "base64").length, contentType: "image/png" });`,
+      `assert.deepEqual(await info.json(), { id: r.body.id, name: "my lunch ü.${ext}", size: Buffer.from(${sample}, "base64").length, contentType: ${q(main)} });`,
     ]),
     ...block("files: an unknown file id is 404", [
       `assert.equal((await fetch(\`\${base}/files/missing\`${DL})).status, 404);`,
@@ -148,14 +154,14 @@ function appFilesTests(model: ApiModel): string[] {
       `assert.equal(plain.status, 400);`,
     ]),
     ...block("files: a file whose bytes are not what its type says is 400", [
-      `const r = await upload(Buffer.from("just words"), "fake.png", "image/png");`,
+      `const r = await upload(${fake}, "fake.${ext}", ${q(main)});`,
       `assert.equal(r.status, 400, JSON.stringify(r.body));`,
       `assert.equal(typeof r.body.error, "string");`,
     ]),
     ...block(`files: a file over the largest limit (${max} bytes) is 413`, [
       `const bytes = Buffer.alloc(${max + 1});`,
-      `Buffer.from(SAMPLE_FILES["image/png"]!.base64, "base64").copy(bytes);`,
-      `const r = await upload(bytes, "big.png", "image/png");`,
+      `Buffer.from(${sample}, "base64").copy(bytes);`,
+      `const r = await upload(bytes, "big.${ext}", ${q(main)});`,
       `assert.equal(r.status, 413, JSON.stringify(r.body));`,
       `assert.equal(typeof r.body.error, "string");`,
     ]),
@@ -173,12 +179,12 @@ function appFilesTests(model: ApiModel): string[] {
   if (rule !== undefined && !opensToEveryone(rule))
     out.push(
       ...block("files: uploading needs a user the app lets write", [
-        `assert.equal((await upload(Buffer.from(SAMPLE_FILES["image/png"]!.base64, "base64"), "a.png", "image/png", {})).status, 401);`,
-        ...(rule.some((w) => model.auth!.roles.includes(w)) ? [`assert.equal((await upload(Buffer.from(SAMPLE_FILES["image/png"]!.base64, "base64"), "a.png", "image/png", { "x-user-id": "nobody" })).status, 403);`] : []),
+        `assert.equal((await upload(Buffer.from(${sample}, "base64"), "a.${ext}", ${q(main)}, {})).status, 401);`,
+        ...(rule.some((w) => model.auth!.roles.includes(w)) ? [`assert.equal((await upload(Buffer.from(${sample}, "base64"), "a.${ext}", ${q(main)}, { "x-user-id": "nobody" })).status, 403);`] : []),
       ]),
     );
   else if (rule !== undefined)
-    out.push(...block("files: uploading needs a user", [`assert.equal((await upload(Buffer.from(SAMPLE_FILES["image/png"]!.base64, "base64"), "a.png", "image/png", {})).status, 401);`]));
+    out.push(...block("files: uploading needs a user", [`assert.equal((await upload(Buffer.from(${sample}, "base64"), "a.${ext}", ${q(main)}, {})).status, 401);`]));
   return out;
 }
 

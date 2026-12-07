@@ -1,0 +1,55 @@
+{
+  "cell": "seeded-haiku-workorders",
+  "automated": {
+    "score": 98,
+    "parts": {
+      "overflow": 100,
+      "axe": 90,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 2,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 2,
+      "phoneNav": []
+    }
+  },
+  "notes": [],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 2.5,
+      "density": 2,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 3,
+      "theme": 2.5
+    },
+    "score": 67.9,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: Rows lead with the name, but a raw UUID column fills the list and wraps. The delete dialog sits stuck in the top-left corner and never names the record. On the phone the nav and theme buttons just wrap with no menu, and the \"menu open\" shot looks the same as the closed one. B: The list stays clean, with a breadcrumb, a delete confirmation that names the record and says it can't be undone, and a working hamburger drawer. But an always-visible sign-in panel crowds the header, the Name header is misaligned with its column, the native selects and checkboxes are unstyled, and the spacing is comfortable rather than the compact shadcn look that was asked for."
+    },
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: Rows are identified by name and the delete dialog names the record and says the delete can't be undone, but the detail page lists the raw ID first, the Name column is pushed out into the middle of the table, a large sign-in panel crowds the header, and the native dropdowns aren't styled. B: The layout is tight and the form errors are well written, but every list row shows a raw ID column, the delete dialog sits in the top-left corner and doesn't name the record, and on the phone there is no menu, so the header and table cells wrap awkwardly."
+    }
+  ],
+  "score": 79.9
+}

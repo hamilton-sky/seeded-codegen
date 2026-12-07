@@ -1,0 +1,60 @@
+{
+  "cell": "plain-opus-rota",
+  "automated": {
+    "score": 55,
+    "parts": {
+      "overflow": 25,
+      "axe": 100,
+      "title": 0,
+      "density": 100,
+      "phoneNav": 50
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 15,
+      "axe": 0,
+      "titleBad": 5,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": [
+        "nav-landmark"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2,
+      "hierarchy": 3,
+      "density": 1,
+      "copy": 3,
+      "destructive": 2,
+      "responsive": 3,
+      "theme": 2
+    },
+    "score": 57.1,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A: List rows lead with the volunteer's name and the page has a clear title and primary action. But the detail page shows a raw UUID 'Id' row and lists sign-ups by UUID. Long text squeezes the name and phone into narrow wrapped columns and cuts off the user name column. The delete dialog explains that sign-ups go too, but it doesn't name the volunteer, and its Delete button is pale. The phone layout has a working drawer menu, but the sign-in toolbar takes up a lot of room. The app falls back to the browser's default serif font, and light-theme links stay plain blue and underlined, so it doesn't look fully themed."
+    },
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A: List rows lead with the volunteer's name, but the detail page shows a raw Id row and the sign-ups table uses UUIDs as its first column. Long text wraps word by word, and columns spill off the right edge. The red Delete opens a dialog that says what happens but doesn't name the volunteer. Text is in a fallback serif font and links are browser-default blue, so the kit's styling looks only partly applied in light mode. The phone layout has a working menu but a crowded top bar."
+    }
+  ],
+  "score": 56.3
+}

@@ -1,0 +1,20 @@
+{
+  "cell": "plain-opus-fleet",
+  "automated": {
+    "score": null,
+    "unscored": "could not create the sample rows: POST /vans answered 400: {\"error\":\"plate: String should match pattern '^[A-Z0-9-]{2,10}$'\"} | not captured: every page (26)",
+    "parts": {},
+    "missing": [],
+    "counts": {}
+  },
+  "notes": [
+    "default.desktop: no probes file (exit 1): could not create the sample rows: POST /vans answered 400: {\"error\":\"plate: String should match pattern '^[A-Z0-9-]{2,10}$'\"} | not captured: every page (26)",
+    "default.desktop: some pages not captured",
+    "default.phone: no probes file (exit 1): could not create the sample rows: POST /vans answered 400: {\"error\":\"plate: String should match pattern '^[A-Z0-9-]{2,10}$'\"} | not captured: every page (26)",
+    "default.phone: some pages not captured",
+    "long.desktop: no probes file (exit 1): could not create the sample rows: POST /vans answered 400: {\"error\":\"plate: String should match pattern '^[A-Z0-9-]{2,10}$'\"} | not captured: every page (26)",
+    "long.desktop: some pages not captured",
+    "long.phone: no probes file (exit 1): could not create the sample rows: POST /vans answered 400: {\"error\":\"plate: String should match pattern '^[A-Z0-9-]{2,10}$'\"} | not captured: every page (26)",
+    "long.phone: some pages not captured"
+  ]
+}

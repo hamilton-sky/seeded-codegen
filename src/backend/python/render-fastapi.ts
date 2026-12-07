@@ -590,7 +590,8 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     }
     if (readRule) {
       authNames.add("read_scope");
-      lines.push(`scope = read_scope(user, ${pyTuple(readRule)})`);
+      // The scope is bound only when an owner column uses it (ruff F841); the call itself still refuses a user the rule keeps out.
+      lines.push(`${owner ? "scope = " : ""}read_scope(user, ${pyTuple(readRule)})`);
       if (owner) lines.push(...(query.hasWhere || archive ? [] : [`where: sa.ColumnElement[bool] = sa.true()`]), `if scope is not None:`, `    where = sa.and_(where, ${col(r, owner)} == scope)`);
     }
     // Every row the list holds is in the open workspace; the filters, the search, the archive and the read scope narrow it further.
@@ -846,14 +847,15 @@ export function renderRouter(r: ModelResource, model: ApiModel): string {
     const childRead = ruleFor(child, "read");
     // A user who may read only their own children sees only those (scope: their id), as the list does.
     if (childRead) authNames.add("read_scope");
+    const parentRead = readCheck("parent");
     body.push(
       ...handle(get(`/${r.path}/{id}/${child.path}`), `nested_${moduleName(child)}`, "JSONResponse", `GET /${r.path}/:id/${child.path}: the ${T}'s ${child.path}, in order.`, [
         `row_id = path_id(request, ${pyStr(T)})`,
         `with db.transaction() as conn:`,
-        ...(ruleFor(r, "read") ? [`    parent = ${loadCall("row_id")}`, ...indent(readCheck("parent"))] : [`    ${loadCall("row_id")}`]),
+        ...(parentRead.some((l) => /\bparent\b/.test(l)) ? [`    parent = ${loadCall("row_id")}`, ...indent(parentRead)] : [`    ${loadCall("row_id")}`, ...indent(parentRead)]),
         ...(childRead
           ? [
-              `    scope = read_scope(user, ${pyTuple(childRead)})`,
+              `    ${child.owner ? "scope = " : ""}read_scope(user, ${pyTuple(childRead)})`,
               ...(child.owner ? [`    where: sa.ColumnElement[bool] = ${child.archive ? `sa.and_(${col(child, ref.field)} == row_id, ${col(child, "archivedAt")}.is_(None))` : `${col(child, ref.field)} == row_id`}`, `    if scope is not None:`, `        where = sa.and_(where, ${col(child, child.owner)} == scope)`] : []),
             ]
           : []),

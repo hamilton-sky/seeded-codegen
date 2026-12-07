@@ -1,0 +1,63 @@
+{
+  "cell": "seeded-haiku-grants",
+  "automated": {
+    "score": 45,
+    "parts": {
+      "overflow": 90,
+      "axe": 60,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [
+      "long.desktop",
+      "long.phone"
+    ],
+    "counts": {
+      "overflow": 2,
+      "axe": 8,
+      "titleBad": 0,
+      "lists": 4,
+      "listsFitting": 4,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: no probes file (exit 1): could not create the sample rows: POST /proposals answered 400: {\"error\":\"Project summary needs at least 200 characters\",\"field\":\"summary\"} | not captured: every page (52)",
+    "long.desktop: some pages not captured",
+    "long.phone: no probes file (exit 1): could not create the sample rows: POST /proposals answered 400: {\"error\":\"Project summary needs at least 200 characters\",\"field\":\"summary\"} | not captured: every page (52)",
+    "long.phone: some pages not captured"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 2,
+      "density": 2,
+      "copy": 2,
+      "destructive": 2,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 57.1,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A: identity is good, with names in rows, breadcrumbs and headings, but the detail page shows a raw UUID 'Id' row. Hierarchy suffers from a cluttered sign-in strip in the header that wraps awkwardly, and Edit and Delete have the same weight. Density is loose: there is a wide empty gap between the checkbox and Name columns and the filter panel is oversized. Copy is uneven: the 'Enter a name' error and the delete dialog explanation are well written, but there are 'Proposal count' and 'Default order' labels and two-letter nav badges like 'OV' and 'RE'. Delete sits right next to Edit. The confirmation names the record and explains it is blocked, yet it still offers a 'Delete organisation' button. On the phone the drawer menu works, but the table overflows sideways and cuts off the Website column. The warm paper theme with serif type carries over consistently to dark mode, though the nav badges look unfinished."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A gets a warm, paper-like MUI theme that holds up in dark mode, and rows and headings use the organisation's name. Its weaknesses are a crowded sign-in header with the Sign in button wrapped below the fields, a raw UUID shown as the 'Id' field on the detail page, a Delete button that looks just like Edit and sits right next to it, a dialog that says the organisation can't be deleted but still offers 'Delete organisation', and a phone table that cuts off the Proposal count column."
+    }
+  ],
+  "score": 52.3
+}

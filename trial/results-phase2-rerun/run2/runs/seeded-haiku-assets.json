@@ -1,0 +1,125 @@
+{
+  "cell": "seeded-haiku-assets",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "assets",
+  "status": "gate_failed",
+  "reason": "the generator failed (exit 3):\ntsc: 2 failed: test/audit.test.ts: TS7005: Variable 'NOT_READERS' implicitly has an 'any[]' type.; test/audit.test.ts: TS7034: Variable 'NOT_READERS' implicitly has type 'any[]' in some locations where its type cannot be determined.\nwrote stub: src/server/laptop.custom.ts\nwrote stub: src/server/licence.custom.ts\nwrote stub: src/server/person.custom.ts\nwrote stub: test/laptop.custom.test.ts\nwrote stub: test/licence.custom.test.ts\nwrote stub: test/person.custom.test.ts\nGATE FAILED (tsc):\ntest/audit.test.ts(55,7): error TS7034: Variable 'NOT_READERS' implicitly has type 'any[]' in some locations where its type cannot be determined.\ntest/audit.test.ts(130,17): error TS7005: Variable 'NOT_READERS' implicitly has an 'any[]' type.",
+  "infra": false,
+  "seconds": 95.7,
+  "judgeSeconds": 53,
+  "calls": 1,
+  "costUsd": 0.01027448,
+  "costEstimated": false,
+  "tokens": {
+    "input": 2,
+    "output": 19429,
+    "cacheRead": 36858,
+    "cacheCreation": 956
+  },
+  "turns": 2,
+  "retries": 0,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T19:48:42.385Z",
+  "spec": "/home/claude/trial-p4/runs/run2/seeded/assets/haiku/spec.0.json",
+  "custom": [],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 4,
+    "fail": 10,
+    "reason": "10 of 14 failed; first: a laptop is held to its limits: serial, model, a purchase not in the future, a warranty after it ({\"serial\":\"AB-123\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "assets_handover",
+        "passed": false,
+        "reason": "1 failed of 37 steps; first: step 1 of 37 \"UI: Noor adds herself on her first day\" assets_create failed (assets_create: the new person's page does not show {'Id': 'f6483691-83b9-4cd9-9d76-fb06ec9d7e02', 'Full name': 'Noor Haddad', 'Email': 'noor.haddad@corp.example', 'Department': 'sales'}; it shows {'Id': 'f6483691-83b9-4cd9-9d76-fb06ec9d7e02', 'Full name': 'Noor Haddad', 'Work email': 'noor.haddad@co); log out/stepper-run/01-assets_handover.log"
+      }
+    ],
+    "reason": "assets_handover: 1 failed of 37 steps; first: step 1 of 37 \"UI: Noor adds herself on her first day\" assets_create failed (assets_create: the new person's page does not show {'Id': 'f6483691-83b9-4cd9-9d76-fb06ec9d7e02', 'Full name': 'Noor Haddad', 'Email': 'noor.haddad@corp.example', 'Department': 'sales'}; it shows {'Id': 'f6483691-83b9-4cd9-9d76-fb06ec9d7e02', 'Full name': 'Noor Haddad', 'Work email': 'noor.haddad@co); log out/stepper-run/01-assets_handover.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\ntest/audit.test.ts(55,7): error TS7034: Variable 'NOT_READERS' implicitly has type 'any[]' in some locations where its type cannot be determined.\ntest/audit.test.ts(130,17): error TS7005: Variable 'NOT_READERS' implicitly has an 'any[]' type."
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 2"
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 48,
+    "expected": 48,
+    "files": [
+      "screenshots/seeded-haiku-assets/home-home-light.png",
+      "screenshots/seeded-haiku-assets/home-home-dark.png",
+      "screenshots/seeded-haiku-assets/people-list-light.png",
+      "screenshots/seeded-haiku-assets/people-list-dark.png",
+      "screenshots/seeded-haiku-assets/people-new-light.png",
+      "screenshots/seeded-haiku-assets/people-new-dark.png",
+      "screenshots/seeded-haiku-assets/people-new-invalid-light.png",
+      "screenshots/seeded-haiku-assets/people-new-invalid-dark.png",
+      "screenshots/seeded-haiku-assets/people-detail-light.png",
+      "screenshots/seeded-haiku-assets/people-detail-dark.png",
+      "screenshots/seeded-haiku-assets/people-edit-light.png",
+      "screenshots/seeded-haiku-assets/people-edit-dark.png",
+      "screenshots/seeded-haiku-assets/people-delete-light.png",
+      "screenshots/seeded-haiku-assets/people-delete-dark.png",
+      "screenshots/seeded-haiku-assets/laptops-list-light.png",
+      "screenshots/seeded-haiku-assets/laptops-list-dark.png",
+      "screenshots/seeded-haiku-assets/laptops-new-light.png",
+      "screenshots/seeded-haiku-assets/laptops-new-dark.png",
+      "screenshots/seeded-haiku-assets/laptops-new-invalid-light.png",
+      "screenshots/seeded-haiku-assets/laptops-new-invalid-dark.png",
+      "screenshots/seeded-haiku-assets/laptops-detail-light.png",
+      "screenshots/seeded-haiku-assets/laptops-detail-dark.png",
+      "screenshots/seeded-haiku-assets/laptops-edit-light.png",
+      "screenshots/seeded-haiku-assets/laptops-edit-dark.png",
+      "screenshots/seeded-haiku-assets/laptops-delete-light.png",
+      "screenshots/seeded-haiku-assets/laptops-delete-dark.png",
+      "screenshots/seeded-haiku-assets/licences-list-light.png",
+      "screenshots/seeded-haiku-assets/licences-list-dark.png",
+      "screenshots/seeded-haiku-assets/licences-new-light.png",
+      "screenshots/seeded-haiku-assets/licences-new-dark.png",
+      "screenshots/seeded-haiku-assets/licences-new-invalid-light.png",
+      "screenshots/seeded-haiku-assets/licences-new-invalid-dark.png",
+      "screenshots/seeded-haiku-assets/licences-detail-light.png",
+      "screenshots/seeded-haiku-assets/licences-detail-dark.png",
+      "screenshots/seeded-haiku-assets/licences-edit-light.png",
+      "screenshots/seeded-haiku-assets/licences-edit-dark.png",
+      "screenshots/seeded-haiku-assets/licences-delete-light.png",
+      "screenshots/seeded-haiku-assets/licences-delete-dark.png",
+      "screenshots/seeded-haiku-assets/licence-seats-list-light.png",
+      "screenshots/seeded-haiku-assets/licence-seats-list-dark.png",
+      "screenshots/seeded-haiku-assets/licence-seats-new-light.png",
+      "screenshots/seeded-haiku-assets/licence-seats-new-dark.png",
+      "screenshots/seeded-haiku-assets/licence-seats-new-invalid-light.png",
+      "screenshots/seeded-haiku-assets/licence-seats-new-invalid-dark.png",
+      "screenshots/seeded-haiku-assets/licence-seats-detail-light.png",
+      "screenshots/seeded-haiku-assets/licence-seats-detail-dark.png",
+      "screenshots/seeded-haiku-assets/licence-seats-delete-light.png",
+      "screenshots/seeded-haiku-assets/licence-seats-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

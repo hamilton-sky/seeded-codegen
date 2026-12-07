@@ -1,0 +1,20 @@
+{
+  "cell": "seeded-haiku-expenses",
+  "automated": {
+    "score": null,
+    "unscored": "could not create the sample rows: POST /cost-centres answered 400: {\"error\":\"Budget must be an amount written as text, like \\\"12.50\\\"\",\"field\":\"budget\"} | not captured: every page (28)",
+    "parts": {},
+    "missing": [],
+    "counts": {}
+  },
+  "notes": [
+    "default.desktop: no probes file (exit 1): could not create the sample rows: POST /cost-centres answered 400: {\"error\":\"Budget must be an amount written as text, like \\\"12.50\\\"\",\"field\":\"budget\"} | not captured: every page (28)",
+    "default.desktop: some pages not captured",
+    "default.phone: no probes file (exit 1): could not create the sample rows: POST /cost-centres answered 400: {\"error\":\"Budget must be an amount written as text, like \\\"12.50\\\"\",\"field\":\"budget\"} | not captured: every page (28)",
+    "default.phone: some pages not captured",
+    "long.desktop: no probes file (exit 1): could not create the sample rows: POST /cost-centres answered 400: {\"error\":\"Budget must be an amount written as text, like \\\"12.50\\\"\",\"field\":\"budget\"} | not captured: every page (28)",
+    "long.desktop: some pages not captured",
+    "long.phone: no probes file (exit 1): could not create the sample rows: POST /cost-centres answered 400: {\"error\":\"Budget must be an amount written as text, like \\\"12.50\\\"\",\"field\":\"budget\"} | not captured: every page (28)",
+    "long.phone: some pages not captured"
+  ]
+}

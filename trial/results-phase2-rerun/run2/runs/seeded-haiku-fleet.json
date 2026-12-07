@@ -1,0 +1,93 @@
+{
+  "cell": "seeded-haiku-fleet",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "fleet",
+  "status": "custom_failed",
+  "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\nmypy: 1 failed: server/reading_custom.py: Incompatible return value type (got \"Row[Any, Any]\", expected \"Row[Any]\")  [return-value]\nmigration plan: no database changes\nGATE FAILED (mypy):\nserver/reading_custom.py:27: error: Incompatible return value type (got \"Row[Any, Any]\", expected \"Row[Any]\")  [return-value]\nFound 1 error in 1 file (checked 28 source files)\nreview: the spec was revised after 3 warning(s)",
+  "infra": false,
+  "seconds": 218.2,
+  "judgeSeconds": 19,
+  "calls": 6,
+  "costUsd": 0.16905279,
+  "costEstimated": false,
+  "tokens": {
+    "input": 14,
+    "output": 40873,
+    "cacheRead": 322541,
+    "cacheCreation": 113626
+  },
+  "turns": 13,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T19:53:48.389Z",
+  "spec": "/home/claude/trial-p4/runs/run2/seeded/fleet/haiku/spec.2.json",
+  "custom": [
+    {
+      "path": "server/reading_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/van_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_reading_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_van_custom.py",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 8,
+    "fail": 5,
+    "reason": "5 of 13 failed; first: the odometer only goes up: never below an earlier reading, never above a later one ({\"error\":\"Odometer must not go down: it has to fit between the readings before and after it\",\"field\":\"odometerKm\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "fleet_log",
+        "passed": false,
+        "reason": "1 failed of 31 steps; first: step 1 of 31 \"UI: add the diesel van\" fleet_create failed (fleet_create: the new van's page does not show {'Id': 'a0ca6a8d-9321-4b3c-ba28-97a17e05b580', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', 'Tank litres': '80'}; it shows {'Id': 'a0ca6a8d-9321-4b3c-ba28-97a17e05b580', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', ); log out/stepper-run/01-fleet_log.log"
+      }
+    ],
+    "reason": "fleet_log: 1 failed of 31 steps; first: step 1 of 31 \"UI: add the diesel van\" fleet_create failed (fleet_create: the new van's page does not show {'Id': 'a0ca6a8d-9321-4b3c-ba28-97a17e05b580', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', 'Tank litres': '80'}; it shows {'Id': 'a0ca6a8d-9321-4b3c-ba28-97a17e05b580', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', ); log out/stepper-run/01-fleet_log.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 1\nserver/reading_custom.py:27: error: Incompatible return value type (got \"Row[Any, Any]\", expected \"Row[Any]\")  [return-value]\nFound 1 error in 1 file (checked 28 source files)"
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n        r = client.post(\n            '/readings',\n            json={'vanId': van['id'], 'readAt': '2026-03-02T07:45:00Z', 'odometerKm': 1000,\n                  'litres': 20, 'cost': 30, 'driver': 'Ana'},\n        )\n        assert r.status_code == 201\n        r = client.patch(f\"/vans/{van['id']}\", json={'fuel': 'electric', 'tankLitres': None})\n>       assert r.status_code == 409\nE       assert 400 == 409\nE        +  where 400 = <Response [400 Bad Request]>.status_code\ntests/test_van_custom.py:55: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_reading_custom.py::test_electric_van_takes_no_litres - Asse...\nFAILED tests/test_van_custom.py::test_van_with_fuel_readings_cannot_turn_electric\n2 failed, 39 passed, 49 skipped in 1.24s"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 26,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (26)"
+  },
+  "outOfCoverage": null
+}

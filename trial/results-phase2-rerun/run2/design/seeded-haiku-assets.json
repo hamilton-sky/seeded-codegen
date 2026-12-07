@@ -1,0 +1,53 @@
+{
+  "cell": "seeded-haiku-assets",
+  "automated": {
+    "score": 97,
+    "parts": {
+      "overflow": 100,
+      "axe": 85,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 3,
+      "titleBad": 0,
+      "lists": 4,
+      "listsFitting": 4,
+      "phoneNav": []
+    }
+  },
+  "notes": [],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 2,
+      "copy": 2.5,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 66.1,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A has a strong green-on-black monospace terminal look and a delete confirmation that names the person and says the licence seat goes too, but it falls short elsewhere. The detail page puts a raw UUID in the first row. Its text reads machine-made in places: \"Seat count\", \"nobody\", \"create/created\", and \"its\" used for a person. On long text and on the phone, the table cuts its columns off at the right edge, and the sign-in bar takes up the top of the phone screen."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A has a convincing green-on-black monospace dark theme. Rows and headings use people's names, and the delete dialog names the person and says what happens to their seat. Weak points: the detail page leads with a raw UUID, and long text pushes the Department, Laptops and Seat count columns off screen on desktop. On the phone, the table cuts off after Work email, and the sign-in bar takes up most of the header."
+    }
+  ],
+  "score": 78.5
+}

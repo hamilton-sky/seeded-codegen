@@ -1,0 +1,251 @@
+{
+  "resources": [
+    {
+      "name": "Topic",
+      "path": "topics",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "label": "Name",
+          "minLength": 2,
+          "maxLength": 40,
+          "unique": true,
+          "ignoreCase": true
+        },
+        {
+          "name": "feedbackCount",
+          "type": "integer",
+          "label": "Feedback count",
+          "min": 0,
+          "default": 0,
+          "readOnly": true
+        },
+        {
+          "name": "averageScore",
+          "type": "number",
+          "label": "Average score",
+          "min": 0,
+          "max": 10,
+          "optional": true,
+          "readOnly": true
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [],
+      "counters": [],
+      "sort": {
+        "field": "name",
+        "caseInsensitive": true
+      },
+      "sortable": [
+        "name"
+      ],
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate",
+        "beforeDelete"
+      ],
+      "hookSets": [
+        "name",
+        "feedbackCount",
+        "averageScore"
+      ]
+    },
+    {
+      "name": "Feedback",
+      "path": "feedback",
+      "title": "comment",
+      "fields": [
+        {
+          "name": "score",
+          "type": "integer",
+          "label": "Score",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "name": "comment",
+          "type": "string",
+          "label": "What the customer said",
+          "minLength": 1,
+          "maxLength": 5000
+        },
+        {
+          "name": "channel",
+          "type": "string",
+          "label": "Channel",
+          "values": [
+            "email",
+            "app",
+            "phone",
+            "store"
+          ]
+        },
+        {
+          "name": "areas",
+          "type": "tags",
+          "label": "Areas",
+          "values": [
+            "billing",
+            "delivery",
+            "product",
+            "support",
+            "website"
+          ],
+          "maxItems": 5,
+          "optional": true
+        },
+        {
+          "name": "customerEmail",
+          "type": "string",
+          "label": "Customer email",
+          "format": "email",
+          "optional": true
+        },
+        {
+          "name": "receivedAt",
+          "type": "datetime",
+          "label": "Received at",
+          "optional": true
+        },
+        {
+          "name": "sentiment",
+          "type": "string",
+          "label": "Sentiment",
+          "values": [
+            "detractor",
+            "passive",
+            "promoter"
+          ],
+          "default": "passive",
+          "readOnly": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "label": "Status",
+          "values": [
+            "new",
+            "triaged",
+            "closed"
+          ],
+          "default": "new"
+        }
+      ],
+      "refs": [],
+      "links": [
+        {
+          "resource": "Topic",
+          "field": "topicIds",
+          "label": "Topics"
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "channel",
+        {
+          "field": "topicIds",
+          "match": "any"
+        },
+        "status",
+        "sentiment",
+        {
+          "field": "score",
+          "match": "range"
+        },
+        {
+          "field": "receivedAt",
+          "match": "range"
+        }
+      ],
+      "search": {
+        "fields": [
+          "comment",
+          "customerEmail"
+        ]
+      },
+      "sort": {
+        "field": "receivedAt"
+      },
+      "sortable": [
+        "receivedAt"
+      ],
+      "paginate": {
+        "defaultLimit": 20,
+        "maxLimit": 100
+      },
+      "counters": [],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          {
+            "name": "triage",
+            "from": [
+              "new"
+            ],
+            "to": "triaged",
+            "label": "Triage",
+            "effect": true
+          },
+          {
+            "name": "close",
+            "from": [
+              "triaged"
+            ],
+            "to": "closed",
+            "label": "Close"
+          },
+          {
+            "name": "reopen",
+            "from": [
+              "closed"
+            ],
+            "to": "triaged",
+            "label": "Reopen"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "name": "add-topic",
+          "label": "Add topic"
+        },
+        {
+          "name": "remove-topic",
+          "label": "Remove topic"
+        }
+      ],
+      "hooks": [
+        "beforeCreate",
+        "afterCreate",
+        "beforeUpdate",
+        "afterUpdate",
+        "beforeDelete"
+      ],
+      "hookSets": [
+        "receivedAt",
+        "sentiment"
+      ]
+    }
+  ],
+  "ui": {
+    "kit": "shadcn",
+    "theme": "ocean",
+    "motion": "subtle",
+    "home": "dashboard"
+  }
+}

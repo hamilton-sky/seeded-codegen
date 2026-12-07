@@ -1,0 +1,53 @@
+{
+  "cell": "seeded-haiku-assets",
+  "automated": {
+    "score": 98,
+    "parts": {
+      "overflow": 100,
+      "axe": 90,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 2,
+      "titleBad": 0,
+      "lists": 4,
+      "listsFitting": 4,
+      "phoneNav": []
+    }
+  },
+  "notes": [],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 2,
+      "copy": 2,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 64.3,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A is a consistent monospace green-on-black build: the delete confirmation names the person and says what happens to their seat, and the empty-form errors are clear. Weak points: the detail page opens with a raw UUID and a machine-written history (\"nobody / create / created\"). Lowercase values (\"engineering\", \"it\") and a wide empty checkbox column add clutter. With long text the table cuts off its columns, and on the phone the table runs off the side of the screen. The phone menu does work."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A works and the terminal theme is solid, but it has weak spots. Long names push the columns off the right edge, and on the phone the table runs off the side of the screen. The record page leads with a raw UUID (a machine ID, not a name). Some text is machine-like: \"Seat count\", \"nobody\", \"create\" in the history and lowercase department values. The delete confirmation is good: it names the person and says the seat will be removed."
+    }
+  ],
+  "score": 77.8
+}

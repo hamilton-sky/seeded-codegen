@@ -1,0 +1,74 @@
+{
+  "cell": "plain-opus-fleet",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "fleet",
+  "status": "ok",
+  "reason": "1 of 13 failed; first: the tank rule holds when a van is changed (an electric van with a tank: {\"id\":\"fe4acc36-d535-41ad-b76a-b9f926cca11f\",\"plate\":\"V28-9711\",\"make\":\"Ford Transit\",\"fuel\":\"electric\",\"tankLitres\":null,\"odometerKm\":null,\"readingCount\":0,\"litresTotal\":0,\"costTotal\":0})",
+  "infra": false,
+  "seconds": 524.4,
+  "judgeSeconds": 21,
+  "calls": 1,
+  "costUsd": 2.4304449999999997,
+  "costEstimated": false,
+  "tokens": {
+    "input": 66,
+    "output": 64486,
+    "cacheRead": 2045985,
+    "cacheCreation": 91408
+  },
+  "turns": 77,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T17:32:28.539Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 12,
+    "fail": 1,
+    "reason": "1 of 13 failed; first: the tank rule holds when a van is changed (an electric van with a tank: {\"id\":\"fe4acc36-d535-41ad-b76a-b9f926cca11f\",\"plate\":\"V28-9711\",\"make\":\"Ford Transit\",\"fuel\":\"electric\",\"tankLitres\":null,\"odometerKm\":null,\"readingCount\":0,\"litresTotal\":0,\"costTotal\":0})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "fleet_log",
+        "passed": false,
+        "reason": "1 failed of 31 steps; first: step 29 of 31 \"UI: list the diesel vans\" fleet_open_list failed (fleet_open_list: set_filter() did not set the Fuel filter to 'diesel'); log out/stepper-run/01-fleet_log.log"
+      }
+    ],
+    "reason": "fleet_log: 1 failed of 31 steps; first: step 29 of 31 \"UI: list the diesel vans\" fleet_open_list failed (fleet_open_list: set_filter() did not set the Fuel filter to 'diesel'); log out/stepper-run/01-fleet_log.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 26,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (26)"
+  },
+  "outOfCoverage": null
+}

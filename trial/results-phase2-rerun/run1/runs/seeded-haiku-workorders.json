@@ -1,0 +1,126 @@
+{
+  "cell": "seeded-haiku-workorders",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "workorders",
+  "status": "custom_failed",
+  "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\ntsc: 2 failed: src/server/work-order.custom.ts: TS18048: 'hours' is possibly 'undefined'.; src/server/work-order.custom.ts: TS2322: Type '{ id: string; createdAt: Date; title: string; details: string | null; priority: string; photo: string | null; locationId: string; number: string | null; status: string; assigneeId: string | null; dueBy: string | null; closedAt: string | null; reportedBy: string; } | undefined' is not assignable to type '{ number: string | null; id: string; createdAt: Date; title: string; details: string | null; priority: string; photo: string | null; locationId: string; status: string; assigneeId: string | null; dueBy: string | null; closedAt: string | null; reportedBy: string; }'.\nmigration plan: no database changes\nGATE FAILED (tsc):\nsrc/server/work-order.custom.ts(19,37): error TS18048: 'hours' is possibly 'undefined'.\nsrc/server/work-order.custom.ts(71,3): error TS2322: Type '{ id: string; createdAt: Date; title: string; details: string | null; priority: string; photo: string | null; locationId: string; number: string | null; status: string; assigneeId: string | null; dueBy: string | null; closedAt: string | null; reportedBy: string; } | undefined' is not assignable to type '{ number: string | null; id: string; createdAt: Date; title: string; details: string | null; priority: string; photo: string | null; locationId: string; status: string; assigneeId: string | null; dueBy: string | null; closedAt: string | null; reportedBy: string; }'.\n  Type 'undefined' is not assignable to type '{ number: string | null; id: string; createdAt: Date; title: string; details: string | null; priority: string; photo: string | null; locationId: string; status: string; assigneeId: string | null; dueBy: string | null; closedAt: string | null; reportedBy: string; }'.\nreview: the spec was revised after 3 warning(s)",
+  "infra": false,
+  "seconds": 207.6,
+  "judgeSeconds": 44,
+  "calls": 6,
+  "costUsd": 0.12927485,
+  "costEstimated": false,
+  "tokens": {
+    "input": 12,
+    "output": 38638,
+    "cacheRead": 269470,
+    "cacheCreation": 88369
+  },
+  "turns": 12,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T19:32:18.121Z",
+  "spec": "/home/claude/trial-p4/runs/run1/seeded/workorders/haiku/spec.4.json",
+  "custom": [
+    {
+      "path": "src/server/work-order.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/work-order.custom.test.ts",
+      "written": false
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 7,
+    "fail": 10,
+    "reason": "10 of 17 failed; first: the due time is 4 hours for urgent, 3 days for normal, 10 days for low, from when it was reported (normal is due 72 hours after it was reported)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "workorders_fix",
+        "passed": false,
+        "reason": "1 failed of 45 steps; first: step 18 of 45 \"API: accepted\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:37747/work-orders/97d319ca-b465-462a-8a6e-8625e164863e/take answered 501, expected 200; body '{\"error\":\"take needs the caller\\'s id to set assigneeId: the hook context does not carry the caller yet\"}'); log out/stepper-run/01-workorders_fix.log"
+      }
+    ],
+    "reason": "workorders_fix: 1 failed of 45 steps; first: step 18 of 45 \"API: accepted\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:37747/work-orders/97d319ca-b465-462a-8a6e-8625e164863e/take answered 501, expected 200; body '{\"error\":\"take needs the caller\\'s id to set assigneeId: the hook context does not carry the caller yet\"}'); log out/stepper-run/01-workorders_fix.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\nsrc/server/work-order.custom.ts(19,37): error TS18048: 'hours' is possibly 'undefined'.\nsrc/server/work-order.custom.ts(71,3): error TS2322: Type '{ id: string; createdAt: Date; title: string; details: string | null; priority: string; photo: string | null; locationId: string; number: string | null; status: string; assigneeId: string | null; dueBy: string | null; closedAt: string | null; reportedBy: string; } | undefined' is not assignable to type '{ number: string | null; id: string; createdAt: Date; title: string; details: string | null; priority: string; photo: string | null; locationId: string; status: string; assigneeId: string | null; dueBy: string | null; closedAt: string | null; reportedBy: string; }'.\n  Type 'undefined' is not assignable to type '{ number: string | null; id: string; createdAt: Date; title: string; details: string | null; priority: string; photo: string | null; locationId: string; status: string; assigneeId: string | null; dueBy: string | null; closedAt: string | null; reportedBy: string; }'."
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n# Subtest: WorkOrder: the app starts with its hooks loaded\nok 188 - WorkOrder: the app starts with its hooks loaded\n  ---\n  duration_ms: 3816.738965\n  type: 'test'\n  ...\n1..188\n# tests 188\n# suites 0\n# pass 187\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 10109.668067"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 2"
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 40,
+    "expected": 40,
+    "files": [
+      "screenshots/seeded-haiku-workorders/home-home-light.png",
+      "screenshots/seeded-haiku-workorders/home-home-dark.png",
+      "screenshots/seeded-haiku-workorders/locations-list-light.png",
+      "screenshots/seeded-haiku-workorders/locations-list-dark.png",
+      "screenshots/seeded-haiku-workorders/locations-new-light.png",
+      "screenshots/seeded-haiku-workorders/locations-new-dark.png",
+      "screenshots/seeded-haiku-workorders/locations-new-invalid-light.png",
+      "screenshots/seeded-haiku-workorders/locations-new-invalid-dark.png",
+      "screenshots/seeded-haiku-workorders/locations-detail-light.png",
+      "screenshots/seeded-haiku-workorders/locations-detail-dark.png",
+      "screenshots/seeded-haiku-workorders/locations-edit-light.png",
+      "screenshots/seeded-haiku-workorders/locations-edit-dark.png",
+      "screenshots/seeded-haiku-workorders/locations-delete-light.png",
+      "screenshots/seeded-haiku-workorders/locations-delete-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-list-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-list-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-new-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-new-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-new-invalid-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-new-invalid-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-detail-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-detail-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-edit-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-edit-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-delete-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-delete-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-board-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-board-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-tab-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-tab-dark.png",
+      "screenshots/seeded-haiku-workorders/comments-list-light.png",
+      "screenshots/seeded-haiku-workorders/comments-list-dark.png",
+      "screenshots/seeded-haiku-workorders/comments-new-light.png",
+      "screenshots/seeded-haiku-workorders/comments-new-dark.png",
+      "screenshots/seeded-haiku-workorders/comments-new-invalid-light.png",
+      "screenshots/seeded-haiku-workorders/comments-new-invalid-dark.png",
+      "screenshots/seeded-haiku-workorders/comments-detail-light.png",
+      "screenshots/seeded-haiku-workorders/comments-detail-dark.png",
+      "screenshots/seeded-haiku-workorders/comments-delete-light.png",
+      "screenshots/seeded-haiku-workorders/comments-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

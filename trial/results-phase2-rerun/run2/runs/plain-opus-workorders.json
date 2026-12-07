@@ -1,0 +1,111 @@
+{
+  "cell": "plain-opus-workorders",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "workorders",
+  "status": "ok",
+  "reason": "17 of 17 failed; first: anyone adds a location with a name no other has, on a floor from -3 to 40; only a supervisor changes it ({\"error\":\"Sign in first: send your user name in x-user-id\"})",
+  "infra": false,
+  "seconds": 653.1,
+  "judgeSeconds": 119,
+  "calls": 1,
+  "costUsd": 2.4716587999999993,
+  "costEstimated": false,
+  "tokens": {
+    "input": 54,
+    "output": 71840,
+    "cacheRead": 1511774,
+    "cacheCreation": 91536
+  },
+  "turns": 57,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T22:40:55.301Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 0,
+    "fail": 17,
+    "reason": "17 of 17 failed; first: anyone adds a location with a name no other has, on a floor from -3 to 40; only a supervisor changes it ({\"error\":\"Sign in first: send your user name in x-user-id\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "workorders_fix",
+        "passed": false,
+        "reason": "1 failed of 45 steps; first: step 1 of 45 \"UI: add the chemistry lab as a location\" workorders_create failed (workorders_create: the form did not submit; it shows: Sign in first: send your user name in x-user-id); log out/stepper-run/01-workorders_fix.log"
+      }
+    ],
+    "reason": "workorders_fix: 1 failed of 45 steps; first: step 1 of 45 \"UI: add the chemistry lab as a location\" workorders_create failed (workorders_create: the form did not submit; it shows: Sign in first: send your user name in x-user-id); log out/stepper-run/01-workorders_fix.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 36,
+    "expected": 40,
+    "files": [
+      "screenshots/plain-opus-workorders/locations-list-light.png",
+      "screenshots/plain-opus-workorders/locations-list-dark.png",
+      "screenshots/plain-opus-workorders/locations-new-light.png",
+      "screenshots/plain-opus-workorders/locations-new-dark.png",
+      "screenshots/plain-opus-workorders/locations-new-invalid-light.png",
+      "screenshots/plain-opus-workorders/locations-new-invalid-dark.png",
+      "screenshots/plain-opus-workorders/locations-detail-light.png",
+      "screenshots/plain-opus-workorders/locations-detail-dark.png",
+      "screenshots/plain-opus-workorders/locations-edit-light.png",
+      "screenshots/plain-opus-workorders/locations-edit-dark.png",
+      "screenshots/plain-opus-workorders/locations-delete-light.png",
+      "screenshots/plain-opus-workorders/locations-delete-dark.png",
+      "screenshots/plain-opus-workorders/work-orders-list-light.png",
+      "screenshots/plain-opus-workorders/work-orders-list-dark.png",
+      "screenshots/plain-opus-workorders/work-orders-new-light.png",
+      "screenshots/plain-opus-workorders/work-orders-new-dark.png",
+      "screenshots/plain-opus-workorders/work-orders-new-invalid-light.png",
+      "screenshots/plain-opus-workorders/work-orders-new-invalid-dark.png",
+      "screenshots/plain-opus-workorders/work-orders-detail-light.png",
+      "screenshots/plain-opus-workorders/work-orders-detail-dark.png",
+      "screenshots/plain-opus-workorders/work-orders-edit-light.png",
+      "screenshots/plain-opus-workorders/work-orders-edit-dark.png",
+      "screenshots/plain-opus-workorders/work-orders-delete-light.png",
+      "screenshots/plain-opus-workorders/work-orders-delete-dark.png",
+      "screenshots/plain-opus-workorders/work-orders-board-light.png",
+      "screenshots/plain-opus-workorders/work-orders-board-dark.png",
+      "screenshots/plain-opus-workorders/comments-list-light.png",
+      "screenshots/plain-opus-workorders/comments-list-dark.png",
+      "screenshots/plain-opus-workorders/comments-new-light.png",
+      "screenshots/plain-opus-workorders/comments-new-dark.png",
+      "screenshots/plain-opus-workorders/comments-new-invalid-light.png",
+      "screenshots/plain-opus-workorders/comments-new-invalid-dark.png",
+      "screenshots/plain-opus-workorders/comments-detail-light.png",
+      "screenshots/plain-opus-workorders/comments-detail-dark.png",
+      "screenshots/plain-opus-workorders/comments-delete-light.png",
+      "screenshots/plain-opus-workorders/comments-delete-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 36 screenshots"
+  },
+  "outOfCoverage": null
+}

@@ -1,0 +1,61 @@
+{
+  "cell": "plain-opus-clinic",
+  "automated": {
+    "score": 67,
+    "parts": {
+      "overflow": 50,
+      "axe": 85,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 0
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 10,
+      "axe": 3,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": [
+        "nav-landmark",
+        "phone-nav"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 2,
+      "copy": 2,
+      "destructive": 2,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 60.7,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A is a clean, consistent ocean-blue MUI build with names as links. But it shows a raw UUID on the detail page, wraps phone numbers when names are long, uses code-like validation text and lowercase specialty values, has a delete dialog that doesn't name the practitioner, and its phone menu screenshot shows no open menu."
+    },
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A has a clean MUI ocean look that holds up in light and dark, but it has several problems: the detail page leads with a raw UUID \"Id\" row, the long-text list wraps phone numbers across two lines, labels use raw enum text (\"physio\", \"must be one of physio, dental, general\"), the delete dialog never names the practitioner, and in the phone screenshot labelled \"menu open\" no menu is showing."
+    }
+  ],
+  "score": 63.2
+}

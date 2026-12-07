@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-expenses",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "expenses",
+  "status": "ok",
+  "reason": "trial/screenshots.py exit 1: not captured: every page (28)",
+  "infra": false,
+  "seconds": 590.5,
+  "judgeSeconds": 36,
+  "calls": 1,
+  "costUsd": 0.40324565,
+  "costEstimated": false,
+  "tokens": {
+    "input": 44,
+    "output": 139880,
+    "cacheRead": 2501325,
+    "cacheCreation": 162593
+  },
+  "turns": 61,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T18:25:11.205Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 16,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "expenses_reimburse",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+  },
+  "outOfCoverage": null
+}

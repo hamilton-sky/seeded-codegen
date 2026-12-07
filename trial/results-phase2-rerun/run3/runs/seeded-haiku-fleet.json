@@ -1,0 +1,108 @@
+{
+  "cell": "seeded-haiku-fleet",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "fleet",
+  "status": "ok",
+  "reason": "8 of 13 failed; first: a van has a plate like AB-123-CD that no other van has, a make, a fuel, and a tank unless it is electric ({\"plate\":\"ab-123-cd\"})",
+  "infra": false,
+  "seconds": 221.8,
+  "judgeSeconds": 22,
+  "calls": 4,
+  "costUsd": 0.07382621,
+  "costEstimated": false,
+  "tokens": {
+    "input": 8,
+    "output": 30024,
+    "cacheRead": 137174,
+    "cacheCreation": 88165
+  },
+  "turns": 8,
+  "retries": 1,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T20:15:20.607Z",
+  "spec": "/home/claude/trial-p4/runs/run3/seeded/fleet/haiku/spec.1.json",
+  "custom": [
+    {
+      "path": "server/reading_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/van_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_reading_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_van_custom.py",
+      "written": true
+    }
+  ],
+  "finish": {
+    "rounds": 0,
+    "failuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    },
+    "costUsd": 0,
+    "ok": false,
+    "initialFailuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    }
+  },
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 5,
+    "fail": 8,
+    "reason": "8 of 13 failed; first: a van has a plate like AB-123-CD that no other van has, a make, a fuel, and a tank unless it is electric ({\"plate\":\"ab-123-cd\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "fleet_log",
+        "passed": false,
+        "reason": "1 failed of 31 steps; first: step 1 of 31 \"UI: add the diesel van\" fleet_create failed (fleet_create: the new van's page does not show {'Id': 'd6873880-c44c-4491-a364-a7a915c5e719', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', 'Tank litres': '80'}; it shows {'Id': 'd6873880-c44c-4491-a364-a7a915c5e719', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', ); log out/stepper-run/01-fleet_log.log"
+      }
+    ],
+    "reason": "fleet_log: 1 failed of 31 steps; first: step 1 of 31 \"UI: add the diesel van\" fleet_create failed (fleet_create: the new van's page does not show {'Id': 'd6873880-c44c-4491-a364-a7a915c5e719', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', 'Tank litres': '80'}; it shows {'Id': 'd6873880-c44c-4491-a364-a7a915c5e719', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', ); log out/stepper-run/01-fleet_log.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 26,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (26)"
+  },
+  "outOfCoverage": null
+}

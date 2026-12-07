@@ -15,8 +15,11 @@ function usesStart(r: ModelResource, body: string[]): boolean {
 }
 
 function acceptStatuses(line: string): string {
-  const a = /^(\s*)assert r\.status == (20[014]), r\.body$/.exec(line);
+  // A refusal a test expects (a 4xx and the message or field it names) is as open to an earlier hook's refusal as a 201 is.
+  const a = /^(\s*)assert r\.status == (20[014]|4\d\d), r\.body$/.exec(line);
   if (a) return `${a[1]}accepted(r, ${a[2]})`;
+  const m = /^(\s*)assert r\.body(?:\[("error"|"field")\]|\.get\(("error"|"field")\)) == (.*)$/.exec(line);
+  if (m) return `${m[1]}refused_with(r, ${m[2] ?? m[3]}, ${m[4]})`;
   const b = /^(\s*)assert (call\(.*\))\.status == (20[014])$/.exec(line);
   if (b) return `${b[1]}accepted(${b[2]}, ${b[3]})`;
   return line;
@@ -86,5 +89,15 @@ export function hookHelpersPy(tolerant: string[]): string[] {
     `    if r.status != want and current in HOOK_TOLERANT and 400 <= r.status < 500 and isinstance(error, str):`,
     `        pytest.skip(f"hook refused: {error}")`,
     `    assert r.status == want, r.body`,
+    ``,
+    ``,
+    `def refused_with(r: Reply, key: str, want: object) -> None:`,
+    `    """The refusal's \`error\` or \`field\` must be \`want\`; in a tolerant test a before-hook may have refused first, with its own words."""`,
+    `    current = os.environ.get("PYTEST_CURRENT_TEST", "").split("::")[-1].split(" ")[0]`,
+    `    body = r.body if isinstance(r.body, dict) else {}`,
+    `    error = body.get("error")`,
+    `    if body.get(key) != want and current in HOOK_TOLERANT and 400 <= r.status < 500 and isinstance(error, str):`,
+    `        pytest.skip(f"hook refused: {error}")`,
+    `    assert body.get(key) == want, r.body`,
   ];
 }

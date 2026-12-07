@@ -1,0 +1,60 @@
+{
+  "cell": "seeded-haiku-clinic",
+  "automated": {
+    "score": 96,
+    "parts": {
+      "overflow": 90,
+      "axe": 90,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 2,
+      "axe": 2,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 3,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 71.4,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: A polished MUI ocean build. Names are used in headings, and the delete dialog names the record and explains what happens. It loses points for the raw Id shown on the detail page, a cramped sign-in header and a table that runs off the side of the phone screen. B: A plain build with a generic \"Practitioner\" heading, machine error text (\"fullName is required\"), a delete dialog that doesn't name the record, unstyled native selects, wrapped phone numbers and phone navigation that wraps onto two lines with no menu."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: Works but is generic. The detail heading just says \"Practitioner\" and the page shows a raw UUID. Form errors read like code (\"fullName is required\"). The delete dialog doesn't name the record. Phone numbers wrap onto two lines. On the phone, the navigation wraps instead of collapsing into a menu, and the native dropdowns don't match the MUI style. B: A more polished MUI ocean build. It has breadcrumbs, the record name as the page heading, readable form errors and a delete dialog that names the record and explains the appointment rule. Weak spots: the sign-in controls in the header are cramped, the detail page still shows a UUID, and the phone table cuts off the Phone column."
+    }
+  ],
+  "score": 81.2
+}

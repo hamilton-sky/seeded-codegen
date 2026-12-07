@@ -1,0 +1,125 @@
+{
+  "cell": "seeded-haiku-contracts",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "contracts",
+  "status": "ok",
+  "reason": "3 of 15 failed; first: a supplier has a name no other supplier has, and a website only if it starts with http:// or https:// (the answer names website under fields: {\"error\":\"Website must be a web address starting with http:// or https://\",\"field\":\"website\"})",
+  "infra": false,
+  "seconds": 367.7,
+  "judgeSeconds": 100,
+  "calls": 5,
+  "costUsd": 0.08412631,
+  "costEstimated": false,
+  "tokens": {
+    "input": 12,
+    "output": 26552,
+    "cacheRead": 228167,
+    "cacheCreation": 76093
+  },
+  "turns": 11,
+  "retries": 2,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T19:49:57.000Z",
+  "spec": "/home/claude/trial-p4/runs/run2/seeded/contracts/haiku/spec.2.json",
+  "custom": [
+    {
+      "path": "src/server/contract.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/contract.custom.test.ts",
+      "written": true
+    }
+  ],
+  "finish": {
+    "rounds": 0,
+    "failuresByOwner": {
+      "spec": 0,
+      "generator": 4,
+      "custom": 0
+    },
+    "costUsd": 0,
+    "ok": false,
+    "initialFailuresByOwner": {
+      "spec": 0,
+      "generator": 4,
+      "custom": 0
+    }
+  },
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 12,
+    "fail": 3,
+    "reason": "3 of 15 failed; first: a supplier has a name no other supplier has, and a website only if it starts with http:// or https:// (the answer names website under fields: {\"error\":\"Website must be a web address starting with http:// or https://\",\"field\":\"website\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "contracts_notice",
+        "passed": false,
+        "reason": "1 failed of 34 steps; first: step 1 of 34 \"UI: add the laundry supplier\" contracts_create failed (contracts_create: the new supplier's page does not show {'Id': '28928036-a486-461a-9f98-5be7d9302ffd', 'Name': 'Lavandaria Sol', 'Website': 'https://lavandaria-sol.example.pt', 'Phone': '+351 21 444 0101'}; it shows {'Id': '28928036-a486-461a-9f98-5be7d9302ffd', 'Supplier name': 'Lavandaria Sol', 'W); log out/stepper-run/01-contracts_notice.log"
+      }
+    ],
+    "reason": "contracts_notice: 1 failed of 34 steps; first: step 1 of 34 \"UI: add the laundry supplier\" contracts_create failed (contracts_create: the new supplier's page does not show {'Id': '28928036-a486-461a-9f98-5be7d9302ffd', 'Name': 'Lavandaria Sol', 'Website': 'https://lavandaria-sol.example.pt', 'Phone': '+351 21 444 0101'}; it shows {'Id': '28928036-a486-461a-9f98-5be7d9302ffd', 'Supplier name': 'Lavandaria Sol', 'W); log out/stepper-run/01-contracts_notice.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 24,
+    "expected": 28,
+    "files": [
+      "screenshots/seeded-haiku-contracts/suppliers-list-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-list-dark.png",
+      "screenshots/seeded-haiku-contracts/suppliers-new-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-new-dark.png",
+      "screenshots/seeded-haiku-contracts/suppliers-new-invalid-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-new-invalid-dark.png",
+      "screenshots/seeded-haiku-contracts/suppliers-detail-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-detail-dark.png",
+      "screenshots/seeded-haiku-contracts/suppliers-edit-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-edit-dark.png",
+      "screenshots/seeded-haiku-contracts/suppliers-delete-light.png",
+      "screenshots/seeded-haiku-contracts/suppliers-delete-dark.png",
+      "screenshots/seeded-haiku-contracts/contracts-list-light.png",
+      "screenshots/seeded-haiku-contracts/contracts-list-dark.png",
+      "screenshots/seeded-haiku-contracts/contracts-new-light.png",
+      "screenshots/seeded-haiku-contracts/contracts-new-dark.png",
+      "screenshots/seeded-haiku-contracts/contracts-new-invalid-light.png",
+      "screenshots/seeded-haiku-contracts/contracts-new-invalid-dark.png",
+      "screenshots/seeded-haiku-contracts/contracts-detail-light.png",
+      "screenshots/seeded-haiku-contracts/contracts-detail-dark.png",
+      "screenshots/seeded-haiku-contracts/contracts-edit-light.png",
+      "screenshots/seeded-haiku-contracts/contracts-edit-dark.png",
+      "screenshots/seeded-haiku-contracts/contracts-delete-light.png",
+      "screenshots/seeded-haiku-contracts/contracts-delete-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 24 screenshots"
+  },
+  "outOfCoverage": null
+}

@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-conference",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "conference",
+  "status": "ok",
+  "reason": "15 of 15 failed; first: sessions are found by room, speaker, every picked track, level, status and start time, in time order, a page at a time (app did not start in 60s: GET /speakers: answered 500)",
+  "infra": false,
+  "seconds": 605.4,
+  "judgeSeconds": 110,
+  "calls": 1,
+  "costUsd": 0.43023416000000003,
+  "costEstimated": false,
+  "tokens": {
+    "input": 30,
+    "output": 161621,
+    "cacheRead": 1835442,
+    "cacheCreation": 180680
+  },
+  "turns": 50,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T16:00:27.972Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 0,
+    "fail": 15,
+    "reason": "15 of 15 failed; first: sessions are found by room, speaker, every picked track, level, status and start time, in time order, a page at a time (app did not start in 60s: GET /speakers: answered 500)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "conference_programme",
+        "passed": false,
+        "reason": "1 failed of 38 steps; first: step 3 of 38 \"UI: add Grace as a speaker\" conference_create failed (conference_create: the form did not submit; it shows: Something went wrong); log out/stepper-run/01-conference_programme.log"
+      }
+    ],
+    "reason": "conference_programme: 1 failed of 38 steps; first: step 3 of 38 \"UI: add Grace as a speaker\" conference_create failed (conference_create: the form did not submit; it shows: Something went wrong); log out/stepper-run/01-conference_programme.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\nsrc/server/data.ts(49,27): error TS1361: 'sessions' cannot be used as a value because it was imported using 'import type'."
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n  stack: |-\n    TestContext.<anonymous> (file:///home/claude/trial-p2/runs/run2/plain/conference/haiku/app/test/api.test.ts:251:12)\n    process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    async Test.run (node:internal/test_runner/test:1054:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)\n  ...\n1..7\n# tests 7\n# suites 0\n# pass 0\n# fail 7\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 21560.511464"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 2"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 38,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (38)"
+  },
+  "outOfCoverage": null
+}

@@ -1,0 +1,112 @@
+{
+  "cell": "seeded-opus-contracts",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "contracts",
+  "status": "cost_capped",
+  "reason": "the run's cost cap is $3: $3.0825 is spent and the next call may cost up to $1, so it was not made (RUN_CAP_USD)\nreview: the spec was revised after 1 warning(s)",
+  "infra": false,
+  "seconds": 178.5,
+  "judgeSeconds": 65,
+  "calls": 5,
+  "costUsd": 3.082519,
+  "costEstimated": false,
+  "tokens": {
+    "input": 10,
+    "output": 16779,
+    "cacheRead": 138338,
+    "cacheCreation": 93119
+  },
+  "turns": 10,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T19:06:07.661Z",
+  "spec": "/home/claude/trial-p4/runs/run1/seeded/contracts/opus/spec.2.json",
+  "custom": [
+    {
+      "path": "src/server/contract.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/contract.custom.test.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 12,
+    "fail": 3,
+    "reason": "3 of 15 failed; first: a supplier has a name no other supplier has, and a website only if it starts with http:// or https:// (the answer names website under fields: {\"error\":\"Website must be a web address starting with http:// or https://\",\"field\":\"website\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "contracts_notice",
+        "passed": false,
+        "reason": "1 failed of 34 steps; first: step 13 of 34 \"API: the answer names a field\" http_assert_json failed (http_assert_json FAILED: 'fields' is not in the body, expected exists=True); log out/stepper-run/01-contracts_notice.log"
+      }
+    ],
+    "reason": "contracts_notice: 1 failed of 34 steps; first: step 13 of 34 \"API: the answer names a field\" http_assert_json failed (http_assert_json FAILED: 'fields' is not in the body, expected exists=True); log out/stepper-run/01-contracts_notice.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 2\n  Overload 1 of 2, '(year: number, monthIndex?: number | undefined, date?: number | undefined, hours?: number | undefined, minutes?: number | undefined, seconds?: number | undefined, ms?: number | undefined): number', gave the following error.\n    Argument of type 'number | undefined' is not assignable to parameter of type 'number'.\n      Type 'undefined' is not assignable to type 'number'.\n  Overload 2 of 2, '(year: number, monthIndex: number, date?: number | undefined, hours?: number | undefined, minutes?: number | undefined, seconds?: number | undefined, ms?: number | undefined): number', gave the following error.\n    Argument of type 'number | undefined' is not assignable to parameter of type 'number'.\n      Type 'undefined' is not assignable to type 'number'.\nsrc/server/contract.custom.ts(14,31): error TS18048: 'm' is possibly 'undefined'.\nsrc/server/contract.custom.ts(31,28): error TS18048: 'm' is possibly 'undefined'.\nsrc/server/contract.custom.ts(32,14): error TS18048: 'y' is possibly 'undefined'.\nsrc/server/contract.custom.ts(35,55): error TS2345: Argument of type 'number | undefined' is not assignable to parameter of type 'number'.\n  Type 'undefined' is not assignable to type 'number'.\nsrc/server/contract.custom.ts(52,3): error TS2322: Type '{ id: string; createdAt: Date; title: string; annualValue: number; startDate: string; endDate: string; noticeDays: number; renewalMonths: number; owner: string; document: string | null; ... 4 more ...; status: string; } | undefined' is not assignable to type '{ id: string; createdAt: Date; title: string; annualValue: number; startDate: string; endDate: string; noticeDays: number; renewalMonths: number; owner: string; document: string | null; ... 4 more ...; status: string; }'.\n  Type 'undefined' is not assignable to type '{ id: string; createdAt: Date; title: string; annualValue: number; startDate: string; endDate: string; noticeDays: number; renewalMonths: number; owner: string; document: string | null; ... 4 more ...; status: string; }'.\nsrc/server/contract.custom.ts(101,3): error TS2322: Type '{ id: string; createdAt: Date; title: string; annualValue: number; startDate: string; endDate: string; noticeDays: number; renewalMonths: number; owner: string; document: string | null; ... 4 more ...; status: string; } | undefined' is not assignable to type '{ id: string; createdAt: Date; title: string; annualValue: number; startDate: string; endDate: string; noticeDays: number; renewalMonths: number; owner: string; document: string | null; ... 4 more ...; status: string; }'.\n  Type 'undefined' is not assignable to type '{ id: string; createdAt: Date; title: string; annualValue: number; startDate: string; endDate: string; noticeDays: number; renewalMonths: number; owner: string; document: string | null; ... 4 more ...; status: string; }'."
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 2"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 26,
+    "expected": 28,
+    "files": [
+      "screenshots/seeded-opus-contracts/suppliers-list-light.png",
+      "screenshots/seeded-opus-contracts/suppliers-list-dark.png",
+      "screenshots/seeded-opus-contracts/suppliers-new-light.png",
+      "screenshots/seeded-opus-contracts/suppliers-new-dark.png",
+      "screenshots/seeded-opus-contracts/suppliers-new-invalid-light.png",
+      "screenshots/seeded-opus-contracts/suppliers-new-invalid-dark.png",
+      "screenshots/seeded-opus-contracts/suppliers-detail-light.png",
+      "screenshots/seeded-opus-contracts/suppliers-detail-dark.png",
+      "screenshots/seeded-opus-contracts/suppliers-edit-light.png",
+      "screenshots/seeded-opus-contracts/suppliers-edit-dark.png",
+      "screenshots/seeded-opus-contracts/suppliers-delete-light.png",
+      "screenshots/seeded-opus-contracts/suppliers-delete-dark.png",
+      "screenshots/seeded-opus-contracts/suppliers-tab-light.png",
+      "screenshots/seeded-opus-contracts/suppliers-tab-dark.png",
+      "screenshots/seeded-opus-contracts/contracts-list-light.png",
+      "screenshots/seeded-opus-contracts/contracts-list-dark.png",
+      "screenshots/seeded-opus-contracts/contracts-new-light.png",
+      "screenshots/seeded-opus-contracts/contracts-new-dark.png",
+      "screenshots/seeded-opus-contracts/contracts-new-invalid-light.png",
+      "screenshots/seeded-opus-contracts/contracts-new-invalid-dark.png",
+      "screenshots/seeded-opus-contracts/contracts-detail-light.png",
+      "screenshots/seeded-opus-contracts/contracts-detail-dark.png",
+      "screenshots/seeded-opus-contracts/contracts-edit-light.png",
+      "screenshots/seeded-opus-contracts/contracts-edit-dark.png",
+      "screenshots/seeded-opus-contracts/contracts-delete-light.png",
+      "screenshots/seeded-opus-contracts/contracts-delete-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 26 screenshots"
+  },
+  "outOfCoverage": null
+}

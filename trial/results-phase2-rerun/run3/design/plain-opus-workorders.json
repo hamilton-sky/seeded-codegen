@@ -1,0 +1,60 @@
+{
+  "cell": "plain-opus-workorders",
+  "automated": {
+    "score": 61.7,
+    "parts": {
+      "overflow": 60,
+      "axe": 65,
+      "title": 100,
+      "density": 33.3,
+      "phoneNav": 50
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 8,
+      "axe": 7,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 1,
+      "phoneNav": [
+        "phone-nav"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2.5,
+      "hierarchy": 3,
+      "density": 3,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 2.5
+    },
+    "score": 67.9,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A is a clean, compact build in a shadcn style, and the light and dark themes match. Its form errors are written for people, and the delete dialog names the record. Points off: the detail page shows a raw UUID as its first field, the red Delete button sits right next to Edit, and labels like \"OPEN COUNT\" and the bare \"New\" button are terse. On the phone the navigation wraps onto two rows instead of collapsing into a menu, and the opened-menu screenshot looks the same as the plain phone page. The tap targets are small, and the \"WO\" logo badge is clipped."
+    },
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A is clean and compact with good error copy and a confirm dialog that names the record, but it shows a raw UUID on the detail page, has no phone menu, and its blue-primary styling with a clipped logo only loosely matches the shadcn look."
+    }
+  ],
+  "score": 65.4
+}

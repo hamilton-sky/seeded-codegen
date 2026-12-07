@@ -1,0 +1,108 @@
+{
+  "cell": "seeded-haiku-feedback",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "feedback",
+  "status": "ok",
+  "reason": "8 of 12 failed; first: new feedback is new, gets now when no time is given, and is answered in UTC (Expected values to be strictly deep-equal:)",
+  "infra": false,
+  "seconds": 316.5,
+  "judgeSeconds": 22,
+  "calls": 6,
+  "costUsd": 0.19987246,
+  "costEstimated": false,
+  "tokens": {
+    "input": 12,
+    "output": 50547,
+    "cacheRead": 277653,
+    "cacheCreation": 124908
+  },
+  "turns": 12,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T20:15:10.075Z",
+  "spec": "/home/claude/trial-p4/runs/run3/seeded/feedback/haiku/spec.2.json",
+  "custom": [
+    {
+      "path": "server/feedback_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/topic_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_feedback_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_topic_custom.py",
+      "written": true
+    }
+  ],
+  "finish": {
+    "rounds": 0,
+    "failuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    },
+    "costUsd": 0,
+    "ok": false,
+    "initialFailuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    }
+  },
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 4,
+    "fail": 8,
+    "reason": "8 of 12 failed; first: new feedback is new, gets now when no time is given, and is answered in UTC (Expected values to be strictly deep-equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "feedback_triage",
+        "passed": false,
+        "reason": "1 failed of 39 steps; first: step 1 of 39 \"UI: make the topic late driver\" feedback_create failed (feedback_create: the new topic's page does not show {'Id': 'f71fb882-07db-4f44-a51f-2cd55514204e', 'Name': 'late driver'}; it shows {'Id': 'f71fb882-07db-4f44-a51f-2cd55514204e', 'Topic': 'late driver', 'Feedback count': '0', 'Average score': ''}); log out/stepper-run/01-feedback_triage.log"
+      }
+    ],
+    "reason": "feedback_triage: 1 failed of 39 steps; first: step 1 of 39 \"UI: make the topic late driver\" feedback_create failed (feedback_create: the new topic's page does not show {'Id': 'f71fb882-07db-4f44-a51f-2cd55514204e', 'Name': 'late driver'}; it shows {'Id': 'f71fb882-07db-4f44-a51f-2cd55514204e', 'Topic': 'late driver', 'Feedback count': '0', 'Average score': ''}); log out/stepper-run/01-feedback_triage.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+  },
+  "outOfCoverage": null
+}

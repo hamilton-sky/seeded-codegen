@@ -364,12 +364,34 @@ test("gate failures after custom files run out the retry budget as custom_failed
       { json: cliJson({ structured: inventorySpec(), session: "s1" }) },
       ...[2, 3, 4, 5, 6].map((i) => ({ json: cliJson({ structured: files([{ path: STUB, content: `// v${i}\n` }]), session: `s${i}` }) })),
     ],
-    steps: [{ exit: 0, stubs: [STUB] }, { exit: 3, stderr: "GATE FAILED (generated tests): 1 failed" }],
+    // Each answer fails differently (the model is getting somewhere), so the budget is what ends the run.
+    steps: [{ exit: 0, stubs: [STUB] }, ...[1, 2, 3, 4].map((n) => ({ exit: 3, stderr: `GATE FAILED (generated tests):\nnot ok ${n} - Item: case ${n} fails` }))],
   });
   assert.equal(x.claude.calls().length, 5, "a spec call, a custom-file call and 3 retries");
   assert.equal(x.run.status, "custom_failed");
   assert.equal(x.run.retries, 3);
   assert.equal(x.run.calls, 5);
+});
+
+test("the same gate failure twice in a row ends the run at once as custom_failed, naming the failed test, with no further call", LONG, async () => {
+  const x = await seeded({
+    target: "inventory",
+    responses: [
+      { json: cliJson({ structured: inventorySpec(), session: "s1" }) },
+      ...[2, 3, 4, 5, 6].map((i) => ({ json: cliJson({ structured: files([{ path: STUB, content: `// v${i}\n` }]), session: `s${i}` }) })),
+    ],
+    // The test number and the duration change between runs; the failure is the same.
+    steps: [
+      { exit: 0, stubs: [STUB] },
+      { exit: 3, stderr: "GATE FAILED (generated tests):\nnot ok 105 - Session: two overlapping creates at once, one wins\n  duration_ms: 31.3" },
+      { exit: 3, stderr: "GATE FAILED (generated tests):\nnot ok 106 - Session: two overlapping creates at once, one wins\n  duration_ms: 44.9" },
+    ],
+  });
+  assert.equal(x.claude.calls().length, 3, "a spec call, a custom-file call and one retry: the repeat stops the loop");
+  assert.equal(x.run.status, "custom_failed");
+  assert.equal(x.run.retries, 1);
+  assert.match(x.run.reason, /the same gate failure came back/);
+  assert.match(x.run.reason, /Session: two overlapping creates at once, one wins/);
 });
 
 test("a regeneration whose stepper validate fails after custom files is gate_failed with no further model call", LONG, async () => {
@@ -702,7 +724,7 @@ test("a validator line about a check goes back to the model under the shared ret
       { json: cliJson({ structured: inventorySpec(), session: "s2" }) },
       ...[3, 4, 5, 6].map((i) => ({ json: cliJson({ structured: files([{ path: STUB, content: `// v${i}\n` }]), session: `s${i}` }) })),
     ],
-    steps: [{ exit: 2, stdout: line }, { exit: 0, stubs: [STUB] }, { exit: 3, stderr: "GATE FAILED (tsc): still wrong" }],
+    steps: [{ exit: 2, stdout: line }, { exit: 0, stubs: [STUB] }, ...[1, 2, 3].map((n) => ({ exit: 3, stderr: `GATE FAILED (tsc):\nitem.custom.ts(${n},1): error TS2304: wrong ${n}` }))],
   });
   const calls = x.claude.calls();
   assert.ok(calls[1]!.prompt?.includes(line), "the check's line goes back to the model");

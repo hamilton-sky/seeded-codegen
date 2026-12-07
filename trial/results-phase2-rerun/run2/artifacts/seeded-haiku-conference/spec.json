@@ -1,0 +1,284 @@
+{
+  "ui": {
+    "kit": "mui",
+    "theme": "default",
+    "motion": "full"
+  },
+  "resources": [
+    {
+      "name": "Speaker",
+      "path": "speakers",
+      "title": "fullName",
+      "fields": [
+        {
+          "name": "fullName",
+          "type": "string",
+          "label": "Full name",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "format": "email",
+          "label": "Email",
+          "unique": true,
+          "ignoreCase": true
+        },
+        {
+          "name": "bio",
+          "type": "text",
+          "label": "Bio",
+          "optional": true,
+          "maxLength": 3000
+        },
+        {
+          "name": "website",
+          "type": "url",
+          "label": "Website",
+          "optional": true
+        },
+        {
+          "name": "sessionCount",
+          "type": "integer",
+          "label": "Sessions",
+          "readOnly": true,
+          "default": 0,
+          "min": 0
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [],
+      "sort": {
+        "field": "fullName",
+        "caseInsensitive": true
+      },
+      "sortable": [
+        "fullName"
+      ],
+      "counters": [],
+      "hooks": [
+        "beforeDelete"
+      ]
+    },
+    {
+      "name": "Room",
+      "path": "rooms",
+      "title": "name",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "label": "Name",
+          "unique": true
+        },
+        {
+          "name": "capacity",
+          "type": "integer",
+          "label": "Seats",
+          "min": 10,
+          "max": 2000
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [],
+      "sort": {
+        "field": "name",
+        "caseInsensitive": true
+      },
+      "sortable": [
+        "name"
+      ],
+      "counters": []
+    },
+    {
+      "name": "Session",
+      "path": "sessions",
+      "title": "title",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "label": "Title",
+          "minLength": 5,
+          "maxLength": 150
+        },
+        {
+          "name": "abstract",
+          "type": "string",
+          "label": "Abstract",
+          "optional": true,
+          "maxLength": 5000
+        },
+        {
+          "name": "startsAt",
+          "type": "datetime",
+          "label": "Starts"
+        },
+        {
+          "name": "endsAt",
+          "type": "datetime",
+          "label": "Ends"
+        },
+        {
+          "name": "level",
+          "type": "string",
+          "label": "Level",
+          "values": [
+            "intro",
+            "intermediate",
+            "advanced"
+          ]
+        },
+        {
+          "name": "tracks",
+          "type": "tags",
+          "label": "Tracks",
+          "values": [
+            "ai",
+            "web",
+            "data",
+            "security",
+            "design"
+          ],
+          "minItems": 1,
+          "maxItems": 3
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "label": "Status",
+          "values": [
+            "draft",
+            "published",
+            "cancelled"
+          ],
+          "default": "draft",
+          "tones": {
+            "draft": "info",
+            "published": "success",
+            "cancelled": "danger"
+          }
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Room",
+          "field": "roomId",
+          "onDelete": "restrict"
+        }
+      ],
+      "links": [
+        {
+          "resource": "Speaker",
+          "field": "speakerIds",
+          "label": "Speakers"
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "roomId",
+        {
+          "field": "speakerIds",
+          "match": "any"
+        },
+        "level",
+        "status",
+        {
+          "field": "startsAt",
+          "match": "range"
+        }
+      ],
+      "search": {
+        "fields": [
+          "title",
+          "abstract"
+        ]
+      },
+      "sort": {
+        "field": "startsAt"
+      },
+      "sortable": [
+        "startsAt"
+      ],
+      "paginate": {
+        "defaultLimit": 20,
+        "maxLimit": 100
+      },
+      "noOverlap": {
+        "start": "startsAt",
+        "end": "endsAt",
+        "per": [
+          "roomId"
+        ],
+        "where": {
+          "status": {
+            "not": "cancelled"
+          }
+        },
+        "message": "That room already has a session at that time"
+      },
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          {
+            "name": "publish",
+            "from": [
+              "draft"
+            ],
+            "to": "published",
+            "label": "Publish",
+            "effect": true
+          },
+          {
+            "name": "cancel",
+            "from": [
+              "draft",
+              "published"
+            ],
+            "to": "cancelled",
+            "label": "Cancel",
+            "effect": true
+          },
+          {
+            "name": "reopen",
+            "from": [
+              "cancelled"
+            ],
+            "to": "draft",
+            "label": "Reopen",
+            "effect": true
+          }
+        ]
+      },
+      "hooks": [
+        "beforeCreate",
+        "afterCreate",
+        "beforeUpdate",
+        "afterUpdate",
+        "beforeDelete"
+      ],
+      "counters": []
+    }
+  ]
+}

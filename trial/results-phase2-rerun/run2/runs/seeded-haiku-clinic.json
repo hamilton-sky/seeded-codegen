@@ -1,0 +1,111 @@
+{
+  "cell": "seeded-haiku-clinic",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "clinic",
+  "status": "gate_failed",
+  "reason": "the generator failed (exit 3):\ntsc: 2 failed: test/audit.test.ts: TS7005: Variable 'NOT_READERS' implicitly has an 'any[]' type.; test/audit.test.ts: TS7034: Variable 'NOT_READERS' implicitly has type 'any[]' in some locations where its type cannot be determined.\nwrote stub: src/server/appointment.custom.ts\nwrote stub: test/appointment.custom.test.ts\nGATE FAILED (tsc):\ntest/audit.test.ts(55,7): error TS7034: Variable 'NOT_READERS' implicitly has type 'any[]' in some locations where its type cannot be determined.\ntest/audit.test.ts(130,17): error TS7005: Variable 'NOT_READERS' implicitly has an 'any[]' type.",
+  "infra": false,
+  "seconds": 74.5,
+  "judgeSeconds": 78,
+  "calls": 2,
+  "costUsd": 0.01462204,
+  "costEstimated": false,
+  "tokens": {
+    "input": 4,
+    "output": 12009,
+    "cacheRead": 78576,
+    "cacheCreation": 11343
+  },
+  "turns": 4,
+  "retries": 1,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T19:48:42.391Z",
+  "spec": "/home/claude/trial-p4/runs/run2/seeded/clinic/haiku/spec.1.json",
+  "custom": [],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 10,
+    "fail": 10,
+    "reason": "10 of 20 failed; first: reception books: it starts booked, ends after its length, and the server keeps who booked it (expected a UTC time ending in Z, got null)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "clinic_day",
+        "passed": false,
+        "reason": "1 failed of 41 steps; first: step 13 of 41 \"API: it ends 45 minutes later\" http_assert_json failed (http_assert_json FAILED: 'endsAt' is None, not a string, so it cannot contain 'T09:45:00'); log out/stepper-run/01-clinic_day.log"
+      }
+    ],
+    "reason": "clinic_day: 1 failed of 41 steps; first: step 13 of 41 \"API: it ends 45 minutes later\" http_assert_json failed (http_assert_json FAILED: 'endsAt' is None, not a string, so it cannot contain 'T09:45:00'); log out/stepper-run/01-clinic_day.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\ntest/audit.test.ts(55,7): error TS7034: Variable 'NOT_READERS' implicitly has type 'any[]' in some locations where its type cannot be determined.\ntest/audit.test.ts(130,17): error TS7005: Variable 'NOT_READERS' implicitly has an 'any[]' type."
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 196 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.466411\n  type: 'test'\n  ...\n1..196\n# tests 196\n# suites 0\n# pass 195\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 12858.658529"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 2"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 34,
+    "expected": 36,
+    "files": [
+      "screenshots/seeded-haiku-clinic/practitioners-list-light.png",
+      "screenshots/seeded-haiku-clinic/practitioners-list-dark.png",
+      "screenshots/seeded-haiku-clinic/practitioners-new-light.png",
+      "screenshots/seeded-haiku-clinic/practitioners-new-dark.png",
+      "screenshots/seeded-haiku-clinic/practitioners-new-invalid-light.png",
+      "screenshots/seeded-haiku-clinic/practitioners-new-invalid-dark.png",
+      "screenshots/seeded-haiku-clinic/practitioners-detail-light.png",
+      "screenshots/seeded-haiku-clinic/practitioners-detail-dark.png",
+      "screenshots/seeded-haiku-clinic/practitioners-edit-light.png",
+      "screenshots/seeded-haiku-clinic/practitioners-edit-dark.png",
+      "screenshots/seeded-haiku-clinic/practitioners-delete-light.png",
+      "screenshots/seeded-haiku-clinic/practitioners-delete-dark.png",
+      "screenshots/seeded-haiku-clinic/patients-list-light.png",
+      "screenshots/seeded-haiku-clinic/patients-list-dark.png",
+      "screenshots/seeded-haiku-clinic/patients-new-light.png",
+      "screenshots/seeded-haiku-clinic/patients-new-dark.png",
+      "screenshots/seeded-haiku-clinic/patients-new-invalid-light.png",
+      "screenshots/seeded-haiku-clinic/patients-new-invalid-dark.png",
+      "screenshots/seeded-haiku-clinic/patients-detail-light.png",
+      "screenshots/seeded-haiku-clinic/patients-detail-dark.png",
+      "screenshots/seeded-haiku-clinic/patients-edit-light.png",
+      "screenshots/seeded-haiku-clinic/patients-edit-dark.png",
+      "screenshots/seeded-haiku-clinic/patients-delete-light.png",
+      "screenshots/seeded-haiku-clinic/patients-delete-dark.png",
+      "screenshots/seeded-haiku-clinic/appointments-list-light.png",
+      "screenshots/seeded-haiku-clinic/appointments-list-dark.png",
+      "screenshots/seeded-haiku-clinic/appointments-new-light.png",
+      "screenshots/seeded-haiku-clinic/appointments-new-dark.png",
+      "screenshots/seeded-haiku-clinic/appointments-new-invalid-light.png",
+      "screenshots/seeded-haiku-clinic/appointments-new-invalid-dark.png",
+      "screenshots/seeded-haiku-clinic/appointments-detail-light.png",
+      "screenshots/seeded-haiku-clinic/appointments-detail-dark.png",
+      "screenshots/seeded-haiku-clinic/appointments-edit-light.png",
+      "screenshots/seeded-haiku-clinic/appointments-edit-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 34 screenshots"
+  },
+  "outOfCoverage": null
+}

@@ -1,0 +1,60 @@
+{
+  "cell": "plain-opus-menu",
+  "automated": {
+    "score": 75,
+    "parts": {
+      "overflow": 70,
+      "axe": 80,
+      "title": 75,
+      "density": 100,
+      "phoneNav": 50
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 6,
+      "axe": 4,
+      "titleBad": 1,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": [
+        "phone-nav"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2,
+      "hierarchy": 3,
+      "density": 3,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 3,
+      "theme": 3
+    },
+    "score": 71.4,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A has a consistent paper-like look in light and dark mode, a clear title and primary action, and readable error messages that name the field and the record. It loses points for three things: a raw UUID \"Id\" row on the detail page, costs shown as a bare \"1\" with no euro formatting, and a phone header that only wraps the tabs instead of giving a real menu."
+    },
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A: a tidy, warm paper theme with good errors and a delete dialog that names the record, but the detail page shows a raw ID first, costs have no euro formatting, and the phone has no real menu, only wrapped tabs."
+    }
+  ],
+  "score": 72.8
+}

@@ -1,0 +1,20 @@
+{
+  "cell": "seeded-opus-conference",
+  "automated": {
+    "score": null,
+    "unscored": "could not create the sample rows: POST /sessions answered 409: {\"error\":\"A session needs at least one speaker\"} | not captured: every page (38)",
+    "parts": {},
+    "missing": [],
+    "counts": {}
+  },
+  "notes": [
+    "default.desktop: no probes file (exit 1): could not create the sample rows: POST /sessions answered 409: {\"error\":\"A session needs at least one speaker\"} | not captured: every page (38)",
+    "default.desktop: some pages not captured",
+    "default.phone: no probes file (exit 1): could not create the sample rows: POST /sessions answered 409: {\"error\":\"A session needs at least one speaker\"} | not captured: every page (38)",
+    "default.phone: some pages not captured",
+    "long.desktop: no probes file (exit 1): could not create the sample rows: POST /sessions answered 409: {\"error\":\"A session needs at least one speaker\"} | not captured: every page (38)",
+    "long.desktop: some pages not captured",
+    "long.phone: no probes file (exit 1): could not create the sample rows: POST /sessions answered 409: {\"error\":\"A session needs at least one speaker\"} | not captured: every page (38)",
+    "long.phone: some pages not captured"
+  ]
+}

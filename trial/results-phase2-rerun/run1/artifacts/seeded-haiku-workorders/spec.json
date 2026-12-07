@@ -1,0 +1,411 @@
+{
+  "auth": {
+    "roles": [
+      "technician",
+      "supervisor"
+    ]
+  },
+  "ui": {
+    "kit": "shadcn",
+    "theme": "dark-compact",
+    "motion": "full"
+  },
+  "resources": [
+    {
+      "name": "Location",
+      "path": "locations",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "label": "Name",
+          "unique": true
+        },
+        {
+          "name": "floor",
+          "type": "integer",
+          "label": "Floor",
+          "min": -3,
+          "max": 40
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [],
+      "counters": [],
+      "sort": {
+        "field": "name",
+        "caseInsensitive": true
+      },
+      "sortable": [
+        "name",
+        "floor"
+      ],
+      "search": {
+        "fields": [
+          "name"
+        ]
+      },
+      "aggregates": [
+        {
+          "name": "openCount",
+          "op": "count",
+          "children": "WorkOrder",
+          "where": {
+            "status": {
+              "in": [
+                "reported",
+                "assigned",
+                "in-progress",
+                "on-hold"
+              ]
+            }
+          }
+        }
+      ],
+      "permissions": {
+        "create": [
+          "anyone"
+        ],
+        "read": [
+          "anyone"
+        ],
+        "update": [
+          "supervisor"
+        ],
+        "delete": [
+          "supervisor"
+        ]
+      }
+    },
+    {
+      "name": "WorkOrder",
+      "path": "work-orders",
+      "title": [
+        "number",
+        "title"
+      ],
+      "fields": [
+        {
+          "name": "number",
+          "type": "string",
+          "label": "Number",
+          "readOnly": true,
+          "optional": true
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "label": "Title",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        {
+          "name": "details",
+          "type": "string",
+          "label": "Details",
+          "optional": true,
+          "maxLength": 4000
+        },
+        {
+          "name": "priority",
+          "type": "string",
+          "label": "Priority",
+          "values": [
+            "low",
+            "normal",
+            "urgent"
+          ],
+          "default": "normal",
+          "tones": {
+            "urgent": "danger",
+            "low": "info"
+          }
+        },
+        {
+          "name": "photo",
+          "type": "image",
+          "label": "Photo",
+          "optional": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "label": "Status",
+          "values": [
+            "reported",
+            "assigned",
+            "in-progress",
+            "on-hold",
+            "done",
+            "cancelled"
+          ],
+          "default": "reported"
+        },
+        {
+          "name": "assigneeId",
+          "type": "string",
+          "label": "Assignee",
+          "user": true,
+          "readOnly": true,
+          "optional": true
+        },
+        {
+          "name": "dueBy",
+          "type": "datetime",
+          "label": "Due by",
+          "readOnly": true,
+          "optional": true
+        },
+        {
+          "name": "closedAt",
+          "type": "datetime",
+          "label": "Finished at",
+          "readOnly": true,
+          "optional": true
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Location",
+          "field": "locationId",
+          "onDelete": "restrict"
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "status",
+        "priority",
+        "locationId",
+        "assigneeId",
+        {
+          "field": "dueBy",
+          "match": "range"
+        }
+      ],
+      "counters": [],
+      "sort": {
+        "field": "dueBy"
+      },
+      "sortable": [
+        "dueBy"
+      ],
+      "search": {
+        "fields": [
+          "title",
+          "details"
+        ]
+      },
+      "paginate": {
+        "defaultLimit": 25,
+        "maxLimit": 100
+      },
+      "owner": "reportedBy",
+      "aggregates": [
+        {
+          "name": "commentCount",
+          "op": "count",
+          "children": "Comment"
+        }
+      ],
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate"
+      ],
+      "hookSets": [
+        "dueBy",
+        "assigneeId",
+        "closedAt"
+      ],
+      "stateMachine": {
+        "field": "status",
+        "tones": {
+          "reported": "info",
+          "assigned": "neutral",
+          "in-progress": "warning",
+          "on-hold": "warning",
+          "done": "success",
+          "cancelled": "danger"
+        },
+        "transitions": [
+          {
+            "name": "take",
+            "from": [
+              "reported"
+            ],
+            "to": "assigned",
+            "label": "Take",
+            "effect": true
+          },
+          {
+            "name": "release",
+            "from": [
+              "assigned"
+            ],
+            "to": "reported",
+            "label": "Give back",
+            "effect": true
+          },
+          {
+            "name": "start",
+            "from": [
+              "assigned"
+            ],
+            "to": "in-progress",
+            "label": "Start work",
+            "effect": true
+          },
+          {
+            "name": "hold",
+            "from": [
+              "in-progress"
+            ],
+            "to": "on-hold",
+            "label": "Put on hold",
+            "effect": true
+          },
+          {
+            "name": "resume",
+            "from": [
+              "on-hold"
+            ],
+            "to": "in-progress",
+            "label": "Resume",
+            "effect": true
+          },
+          {
+            "name": "finish",
+            "from": [
+              "in-progress"
+            ],
+            "to": "done",
+            "label": "Finish",
+            "effect": true
+          },
+          {
+            "name": "cancel",
+            "from": [
+              "reported",
+              "assigned",
+              "in-progress",
+              "on-hold"
+            ],
+            "to": "cancelled",
+            "label": "Cancel",
+            "effect": true
+          }
+        ]
+      },
+      "permissions": {
+        "create": [
+          "user"
+        ],
+        "read": [
+          "anyone"
+        ],
+        "update": [
+          "owner",
+          "supervisor"
+        ],
+        "delete": [
+          "supervisor"
+        ],
+        "actions": {
+          "take": [
+            "technician"
+          ],
+          "release": [
+            "technician"
+          ],
+          "start": [
+            "technician"
+          ],
+          "hold": [
+            "technician"
+          ],
+          "resume": [
+            "technician"
+          ],
+          "finish": [
+            "technician"
+          ],
+          "cancel": [
+            "supervisor",
+            "owner"
+          ]
+        }
+      },
+      "ui": {
+        "view": "board",
+        "childTabs": true
+      }
+    },
+    {
+      "name": "Comment",
+      "path": "comments",
+      "fields": [
+        {
+          "name": "body",
+          "type": "text",
+          "label": "Comment",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      ],
+      "refs": [
+        {
+          "resource": "WorkOrder",
+          "field": "workOrderId",
+          "onDelete": "cascade",
+          "nestedList": true,
+          "whileParent": {
+            "states": [
+              "reported",
+              "assigned",
+              "in-progress",
+              "on-hold"
+            ],
+            "operations": [
+              "create"
+            ]
+          }
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "delete"
+      ],
+      "filters": [
+        "workOrderId"
+      ],
+      "counters": [],
+      "owner": "authorId",
+      "permissions": {
+        "create": [
+          "user"
+        ],
+        "read": [
+          "anyone"
+        ],
+        "delete": [
+          "owner",
+          "supervisor"
+        ]
+      }
+    }
+  ]
+}

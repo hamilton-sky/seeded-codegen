@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-grants",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "grants",
+  "status": "ok",
+  "reason": "15 of 15 failed; first: anyone adds an organisation with a name no other has; only the chair changes it ({\"error\":\"Say who you are with the x-user-id header\"})",
+  "infra": false,
+  "seconds": 610.7,
+  "judgeSeconds": 38,
+  "calls": 1,
+  "costUsd": 0.44817342000000004,
+  "costEstimated": false,
+  "tokens": {
+    "input": 20,
+    "output": 164326,
+    "cacheRead": 1138278,
+    "cacheCreation": 182408
+  },
+  "turns": 44,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T23:57:05.373Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 0,
+    "fail": 15,
+    "reason": "15 of 15 failed; first: anyone adds an organisation with a name no other has; only the chair changes it ({\"error\":\"Say who you are with the x-user-id header\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "grants_round",
+        "passed": false,
+        "reason": "1 failed of 49 steps; first: step 1 of 49 \"UI: the applicant's organisation signs up\" grants_create failed (grants_create: the form did not submit; it shows: Say who you are with the x-user-id header); log out/stepper-run/01-grants_round.log"
+      }
+    ],
+    "reason": "grants_round: 1 failed of 49 steps; first: step 1 of 49 \"UI: the applicant's organisation signs up\" grants_create failed (grants_create: the form did not submit; it shows: Say who you are with the x-user-id header); log out/stepper-run/01-grants_round.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 2\n  Overload 2 of 2, '(props: DefaultComponentProps<StackTypeMap<{}, \"div\">>): Element | null', gave the following error.\n    Type '{ children: Element[]; direction: \"row\"; gap: number; sx: { justifyContent: \"flex-end\"; mt: number; }; }' is not assignable to type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\n      Property 'gap' does not exist on type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\nsrc/web/pages/ResourceForm.tsx(126,12): error TS2769: No overload matches this call.\n  Overload 1 of 2, '(props: { component: ElementType<any, keyof IntrinsicElements>; } & StackOwnProps & CommonProps & Omit<any, keyof CommonProps | keyof StackOwnProps>): Element | null', gave the following error.\n    Property 'component' is missing in type '{ children: Element[]; direction: \"row\"; gap: number; sx: { alignItems: \"center\"; }; }' but required in type '{ component: ElementType<any, keyof IntrinsicElements>; }'.\n  Overload 2 of 2, '(props: DefaultComponentProps<StackTypeMap<{}, \"div\">>): Element | null', gave the following error.\n    Type '{ children: Element[]; direction: \"row\"; gap: number; sx: { alignItems: \"center\"; }; }' is not assignable to type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\n      Property 'gap' does not exist on type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\nsrc/web/pages/ResourceList.tsx(119,12): error TS2769: No overload matches this call.\n  Overload 1 of 2, '(props: { component: ElementType<any, keyof IntrinsicElements>; } & StackOwnProps & CommonProps & Omit<any, keyof CommonProps | keyof StackOwnProps>): Element | null', gave the following error.\n    Property 'component' is missing in type '{ children: Element[]; direction: \"row\"; gap: number; }' but required in type '{ component: ElementType<any, keyof IntrinsicElements>; }'.\n  Overload 2 of 2, '(props: DefaultComponentProps<StackTypeMap<{}, \"div\">>): Element | null', gave the following error.\n    Type '{ children: Element[]; direction: \"row\"; gap: number; }' is not assignable to type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'.\n      Property 'gap' does not exist on type 'IntrinsicAttributes & StackOwnProps & CommonProps & Omit<DetailedHTMLProps<HTMLAttributes<HTMLDivElement>, HTMLDivElement>, keyof CommonProps | keyof StackOwnProps>'."
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n  stack: |-\n    TestContext.<anonymous> (file:///home/claude/trial-p2/runs/run3/plain/grants/haiku/app/test/api.test.ts:82:12)\n    process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    async Test.run (node:internal/test_runner/test:1054:7)\n    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 0\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 2841.778335"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 2"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 52,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (52)"
+  },
+  "outOfCoverage": null
+}

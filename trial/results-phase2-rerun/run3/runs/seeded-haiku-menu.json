@@ -1,0 +1,140 @@
+{
+  "cell": "seeded-haiku-menu",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "menu",
+  "status": "custom_failed",
+  "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\nmypy: 1 failed: server/dish_line_custom.py: Incompatible return value type (got \"Row[Any, Any, Any]\", expected \"Row[Any]\")  [return-value]\nmigration plan: no database changes\nGATE FAILED (mypy):\nserver/dish_line_custom.py:39: error: Incompatible return value type (got \"Row[Any, Any, Any]\", expected \"Row[Any]\")  [return-value]\nFound 1 error in 1 file (checked 31 source files)\nreview: the spec was revised after 4 warning(s)",
+  "infra": false,
+  "seconds": 322.1,
+  "judgeSeconds": 60,
+  "calls": 6,
+  "costUsd": 0.33833391,
+  "costEstimated": false,
+  "tokens": {
+    "input": 14,
+    "output": 73603,
+    "cacheRead": 376319,
+    "cacheCreation": 144815
+  },
+  "turns": 13,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T20:34:19.782Z",
+  "spec": "/home/claude/trial-p4/runs/run3/seeded/menu/haiku/spec.2.json",
+  "custom": [
+    {
+      "path": "server/dish_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/dish_line_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/ingredient_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_dish_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_dish_line_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_ingredient_custom.py",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 14,
+    "fail": 2,
+    "reason": "2 of 16 failed; first: a price cut on a dish on the menu is allowed, and flags it when the margin drops below the floor ({\"error\":\"A dish on the menu can't go below the 65% margin floor: at this price it keeps 60.00%\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "menu_costing",
+        "passed": false,
+        "reason": "1 failed of 30 steps; first: step 1 of 30 \"UI: add cod, bought by the kilo\" menu_create failed (menu_create: the new ingredient's page does not show {'Id': 'a306079b-001f-47e8-b2b3-60bdd7ec8cde', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit': '12.4'}; it shows {'Id': 'a306079b-001f-47e8-b2b3-60bdd7ec8cde', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit (€)': '12.4'}); log out/stepper-run/01-menu_costing.log"
+      }
+    ],
+    "reason": "menu_costing: 1 failed of 30 steps; first: step 1 of 30 \"UI: add cod, bought by the kilo\" menu_create failed (menu_create: the new ingredient's page does not show {'Id': 'a306079b-001f-47e8-b2b3-60bdd7ec8cde', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit': '12.4'}; it shows {'Id': 'a306079b-001f-47e8-b2b3-60bdd7ec8cde', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit (€)': '12.4'}); log out/stepper-run/01-menu_costing.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 1\nserver/dish_line_custom.py:39: error: Incompatible return value type (got \"Row[Any, Any, Any]\", expected \"Row[Any]\")  [return-value]\nFound 1 error in 1 file (checked 31 source files)"
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 38,
+    "expected": 40,
+    "files": [
+      "screenshots/seeded-haiku-menu/home-home-light.png",
+      "screenshots/seeded-haiku-menu/home-home-dark.png",
+      "screenshots/seeded-haiku-menu/ingredients-list-light.png",
+      "screenshots/seeded-haiku-menu/ingredients-list-dark.png",
+      "screenshots/seeded-haiku-menu/ingredients-new-light.png",
+      "screenshots/seeded-haiku-menu/ingredients-new-dark.png",
+      "screenshots/seeded-haiku-menu/ingredients-new-invalid-light.png",
+      "screenshots/seeded-haiku-menu/ingredients-new-invalid-dark.png",
+      "screenshots/seeded-haiku-menu/ingredients-detail-light.png",
+      "screenshots/seeded-haiku-menu/ingredients-detail-dark.png",
+      "screenshots/seeded-haiku-menu/ingredients-edit-light.png",
+      "screenshots/seeded-haiku-menu/ingredients-edit-dark.png",
+      "screenshots/seeded-haiku-menu/ingredients-delete-light.png",
+      "screenshots/seeded-haiku-menu/ingredients-delete-dark.png",
+      "screenshots/seeded-haiku-menu/dishes-list-light.png",
+      "screenshots/seeded-haiku-menu/dishes-list-dark.png",
+      "screenshots/seeded-haiku-menu/dishes-new-light.png",
+      "screenshots/seeded-haiku-menu/dishes-new-dark.png",
+      "screenshots/seeded-haiku-menu/dishes-new-invalid-light.png",
+      "screenshots/seeded-haiku-menu/dishes-new-invalid-dark.png",
+      "screenshots/seeded-haiku-menu/dishes-detail-light.png",
+      "screenshots/seeded-haiku-menu/dishes-detail-dark.png",
+      "screenshots/seeded-haiku-menu/dishes-edit-light.png",
+      "screenshots/seeded-haiku-menu/dishes-edit-dark.png",
+      "screenshots/seeded-haiku-menu/dishes-delete-light.png",
+      "screenshots/seeded-haiku-menu/dishes-delete-dark.png",
+      "screenshots/seeded-haiku-menu/dish-lines-list-light.png",
+      "screenshots/seeded-haiku-menu/dish-lines-list-dark.png",
+      "screenshots/seeded-haiku-menu/dish-lines-new-light.png",
+      "screenshots/seeded-haiku-menu/dish-lines-new-dark.png",
+      "screenshots/seeded-haiku-menu/dish-lines-new-invalid-light.png",
+      "screenshots/seeded-haiku-menu/dish-lines-new-invalid-dark.png",
+      "screenshots/seeded-haiku-menu/dish-lines-detail-light.png",
+      "screenshots/seeded-haiku-menu/dish-lines-detail-dark.png",
+      "screenshots/seeded-haiku-menu/dish-lines-edit-light.png",
+      "screenshots/seeded-haiku-menu/dish-lines-edit-dark.png",
+      "screenshots/seeded-haiku-menu/dish-lines-delete-light.png",
+      "screenshots/seeded-haiku-menu/dish-lines-delete-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 38 screenshots"
+  },
+  "outOfCoverage": null
+}

@@ -1,0 +1,67 @@
+{
+  "cell": "plain-haiku-rota",
+  "automated": {
+    "score": 36.7,
+    "parts": {
+      "overflow": 50,
+      "axe": 100,
+      "title": 66.7,
+      "density": 100,
+      "phoneNav": 50
+    },
+    "missing": [
+      "long.desktop",
+      "long.phone"
+    ],
+    "counts": {
+      "overflow": 10,
+      "axe": 0,
+      "titleBad": 1,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": [
+        "phone-nav"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: no probes file (exit 1): could not create the sample rows: POST /volunteers answered 400: {\"error\":\"userName: Too big: expected string to have <=50 characters\"} | not captured: every page (38)",
+    "long.desktop: some pages not captured",
+    "long.phone: no probes file (exit 1): could not create the sample rows: POST /volunteers answered 400: {\"error\":\"userName: Too big: expected string to have <=50 characters\"} | not captured: every page (38)",
+    "long.phone: some pages not captured"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2,
+      "hierarchy": 1,
+      "density": 2,
+      "copy": 1,
+      "destructive": 1,
+      "responsive": 0.5,
+      "theme": 2
+    },
+    "score": 33.9,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: The Edit and New buttons look like highlighted text, the detail page is titled with the generic word \"Volunteer\" and puts a UUID first, the empty form shows a raw validation error (\"fullName: Too small…\"), the delete dialog doesn't name the volunteer and makes Cancel the green primary button, and on the phone there's no menu, the page scrolls sideways and table cells wrap to one word per line. B: A polished, consistent shell with the volunteer's name as the page title and breadcrumb, plain-language field errors, a delete dialog that names the volunteer and says their sign-up goes too, and a hamburger menu on the phone; it loses points because the UUID still leads the detail page, sign-up links just say \"Sign-up\", and long text cuts off the right-hand columns on desktop and phone."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: The detail page has a generic \"Volunteer\" heading with the UUID at the top, the New and Edit buttons look unstyled, the error message is raw validator text, the delete dialog doesn't name the volunteer and styles Cancel as the main button, and on the phone the page scrolls sideways with no menu. B: It's a polished kit layout with a name-based heading, a breadcrumb, clear field errors, a delete dialog that names the volunteer and their signups, and a working phone drawer, but the UUID is still the first detail row and long text pushes table columns out of view."
+    }
+  ],
+  "score": 35
+}

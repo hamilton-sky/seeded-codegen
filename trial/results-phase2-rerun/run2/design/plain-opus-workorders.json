@@ -1,0 +1,65 @@
+{
+  "cell": "plain-opus-workorders",
+  "automated": {
+    "score": 41,
+    "parts": {
+      "overflow": 100,
+      "axe": 60,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 50
+    },
+    "missing": [
+      "long.desktop",
+      "long.phone"
+    ],
+    "counts": {
+      "overflow": 0,
+      "axe": 8,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": [
+        "phone-nav"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: no probes file (exit 1): could not create the sample rows: POST /locations answered 400: {\"error\":\"Name must be at most 100 characters\"} | not captured: every page (40)",
+    "long.desktop: some pages not captured",
+    "long.phone: no probes file (exit 1): could not create the sample rows: POST /locations answered 400: {\"error\":\"Name must be at most 100 characters\"} | not captured: every page (40)",
+    "long.phone: some pages not captured"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2,
+      "hierarchy": 3,
+      "density": 3,
+      "copy": 3,
+      "destructive": 2,
+      "responsive": 2.5,
+      "theme": 2.5
+    },
+    "score": 64.3,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A: a tidy, compact shadcn-style build with clear titles, readable error messages and a working dark theme; it loses points because the detail page shows a UUID 'Id' row, the delete dialog doesn't name the location and sits right beside Edit, and the phone tap targets and native select are small or unstyled."
+    },
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A is clean and compact, with clear titles and human validation messages, but has weak spots. Identity: the detail page shows a raw UUID 'Id' row. Destructive: the delete dialog never names the location. Responsive: the phone layout falls back to small wrapped tabs instead of a real menu. Theme: blue-on-grey generic Tailwind rather than a shadcn character, with light mode as the default even though a dark theme was requested."
+    }
+  ],
+  "score": 55
+}

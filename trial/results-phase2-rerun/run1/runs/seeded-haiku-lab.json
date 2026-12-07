@@ -1,0 +1,93 @@
+{
+  "cell": "seeded-haiku-lab",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "lab",
+  "status": "custom_failed",
+  "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\nmypy: 1 failed: tests/test_handling_custom.py: \"object\" has no attribute \"status_code\"  [attr-defined]\nmigration plan: no database changes\nGATE FAILED (mypy):\ntests/test_handling_custom.py:54: error: \"object\" has no attribute \"status_code\"  [attr-defined]\ntests/test_handling_custom.py:59: error: \"object\" has no attribute \"status_code\"  [attr-defined]\ntests/test_handling_custom.py:64: error: \"object\" has no attribute \"status_code\"  [attr-defined]\ntests/test_handling_custom.py:71: error: \"object\" has no attribute \"status_code\"  [attr-defined]\nFound 4 errors in 1 file (checked 28 source files)\nreview: the revised spec was dropped (exit 7); the spec before it was generated again",
+  "infra": false,
+  "seconds": 206.5,
+  "judgeSeconds": 20,
+  "calls": 6,
+  "costUsd": 0.13995817,
+  "costEstimated": false,
+  "tokens": {
+    "input": 16,
+    "output": 40274,
+    "cacheRead": 378368,
+    "cacheCreation": 107378
+  },
+  "turns": 17,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T19:14:53.888Z",
+  "spec": "/home/claude/trial-p4/runs/run1/seeded/lab/haiku/spec.2.json",
+  "custom": [
+    {
+      "path": "server/handling_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/sample_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_handling_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_sample_custom.py",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 10,
+    "fail": 4,
+    "reason": "4 of 14 failed; first: a sample lists its log in the order things happened, and entries are found by who (Expected values to be strictly deep-equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "lab_chain",
+        "passed": false,
+        "reason": "1 failed of 41 steps; first: step 11 of 41 \"UI: received, in fridge 3, not handled yet\" lab_assert_detail failed (lab_assert_detail: expected {'Number': 'S-2026-00001', 'Kind': 'water', 'Location': 'Fridge 3, shelf B', 'Status': 'received', 'Handling count': '0'}; the page shows {'Location': None}); log out/stepper-run/01-lab_chain.log"
+      }
+    ],
+    "reason": "lab_chain: 1 failed of 41 steps; first: step 11 of 41 \"UI: received, in fridge 3, not handled yet\" lab_assert_detail failed (lab_assert_detail: expected {'Number': 'S-2026-00001', 'Kind': 'water', 'Location': 'Fridge 3, shelf B', 'Status': 'received', 'Handling count': '0'}; the page shows {'Location': None}); log out/stepper-run/01-lab_chain.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 1\ntests/test_handling_custom.py:54: error: \"object\" has no attribute \"status_code\"  [attr-defined]\ntests/test_handling_custom.py:59: error: \"object\" has no attribute \"status_code\"  [attr-defined]\ntests/test_handling_custom.py:64: error: \"object\" has no attribute \"status_code\"  [attr-defined]\ntests/test_handling_custom.py:71: error: \"object\" has no attribute \"status_code\"  [attr-defined]\nFound 4 errors in 1 file (checked 28 source files)"
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 20,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (20)"
+  },
+  "outOfCoverage": null
+}

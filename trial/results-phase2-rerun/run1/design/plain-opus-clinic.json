@@ -1,0 +1,63 @@
+{
+  "cell": "plain-opus-clinic",
+  "automated": {
+    "score": 54.7,
+    "parts": {
+      "overflow": 65,
+      "axe": 75,
+      "title": 100,
+      "density": 33.3,
+      "phoneNav": 0
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 7,
+      "axe": 5,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 1,
+      "phoneNav": [
+        "nav-landmark",
+        "phone-nav"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 2,
+      "copy": 2.5,
+      "destructive": 3,
+      "responsive": 3,
+      "theme": 2
+    },
+    "score": 66.1,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: It clearly uses the MUI ocean theme in light and dark. Its weak spots are a cluttered sign-in strip in the header, a raw UUID on the detail page, a delete dialog that says the record can't be deleted but still shows the delete button, and a list table that runs off the right edge on a phone even though the menu opens as a drawer. B: Its layout is tidy and compact, and its delete dialog names the record and warns it can't be undone. Against that, it doesn't look much like MUI (it uses a native select and a custom header), it shows a UUID on the detail page, long names and phone numbers wrap, and one error message reads like machine text (\"Specialty must be physio, dental or general\")."
+    },
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: App A looks clearly like MUI on the ocean theme and works in dark mode. Its delete dialog names the practitioner and explains that the appointment blocks deletion. Against that, the sign-in fields in the header compete with the page title, the input styles don't match each other, cells wrap awkwardly (for example \"screenshot/s\"), the detail page shows the raw ID, and on the phone the table spills sideways (the Phone column is cut off). B: App B is clean and tidy, the phone layout doesn't overflow, the navigation stays reachable as a row of top links, and the errors read well (\"Full name is required\"). But it looks only loosely like MUI (the form uses a plain browser dropdown), the phone numbers wrap onto two lines, the detail page shows the raw ID, and the delete button sits right next to Edit. Its confirmation says only \"This cannot be undone\" and doesn't mention the appointment that blocks deletion."
+    }
+  ],
+  "score": 61.5
+}

@@ -1,0 +1,60 @@
+{
+  "cell": "seeded-opus-rota",
+  "automated": {
+    "score": 100,
+    "parts": {
+      "overflow": 100,
+      "axe": 100,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 0,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2.5,
+      "hierarchy": 3,
+      "density": 2.5,
+      "copy": 3,
+      "destructive": 4,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 71.4,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: The layout is clean, but several things let it down. The text is in a default serif font and the links are plain browser blue, so it barely looks like the requested kit. Sign-ups show up as raw UUID links. Long names squeeze into a narrow column and the user name column gets cut off. The delete dialog doesn't say the volunteer's sign-ups will go too. B: The kit is applied consistently in light and dark, and the delete dialog names the volunteer and says their sign-up goes too. But the detail page still shows a raw Id and sign-ups are labelled with codes like 'Signup 6FD45F'. The sign-in form in the header clutters the page and pushes the content down on a phone. The email column is cut off when text is long."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: Clear titles and good form errors, but sign-ups are listed by raw UUID, long rows crush into one-word columns and push columns out of view, the delete dialog never says sign-ups go too, and the serif fallback font with default blue links looks unstyled. B: Consistent styling in light and dark, sign-ups get short readable labels, and the delete dialog names the volunteer and their sign-up; the dev sign-in form crowds the header (badly on phone), and wide tables still get cut off on the side."
+    }
+  ],
+  "score": 82.8
+}

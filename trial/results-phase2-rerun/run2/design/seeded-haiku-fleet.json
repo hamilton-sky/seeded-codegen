@@ -1,0 +1,20 @@
+{
+  "cell": "seeded-haiku-fleet",
+  "automated": {
+    "score": null,
+    "unscored": "could not create the sample rows: POST /vans answered 400: {\"error\":\"Plate must be capital letters, digits and dashes, like AB-123-CD\"} | not captured: every page (26)",
+    "parts": {},
+    "missing": [],
+    "counts": {}
+  },
+  "notes": [
+    "default.desktop: no probes file (exit 1): could not create the sample rows: POST /vans answered 400: {\"error\":\"Plate must be capital letters, digits and dashes, like AB-123-CD\"} | not captured: every page (26)",
+    "default.desktop: some pages not captured",
+    "default.phone: no probes file (exit 1): could not create the sample rows: POST /vans answered 400: {\"error\":\"Plate must be capital letters, digits and dashes, like AB-123-CD\"} | not captured: every page (26)",
+    "default.phone: some pages not captured",
+    "long.desktop: no probes file (exit 1): could not create the sample rows: POST /vans answered 400: {\"error\":\"Plate must be capital letters, digits and dashes, like AB-123-CD\"} | not captured: every page (26)",
+    "long.desktop: some pages not captured",
+    "long.phone: no probes file (exit 1): could not create the sample rows: POST /vans answered 400: {\"error\":\"Plate must be capital letters, digits and dashes, like AB-123-CD\"} | not captured: every page (26)",
+    "long.phone: some pages not captured"
+  ]
+}

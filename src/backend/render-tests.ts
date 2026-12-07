@@ -6,6 +6,7 @@ import { kindOf, REJECTION_FAMILIES, rejectionTs } from "../model/field-kinds";
 import { compareRules } from "../model/compare";
 import { counterBounds, holdsTwo, type Literal, stepRange, violation } from "../model/sampling";
 import { TS_BACKEND_HEADER as HEADER } from "../shared/headers";
+import { hookMaySet } from "../model/hook-sets";
 import { usesFiles } from "../model/files";
 import { tableConst, tableNameOf } from "./names";
 import { filesHelpers, filesTests } from "./render-tests-files";
@@ -178,7 +179,8 @@ function resourceTests(r: ModelResource): string[] {
           ]),
         );
   // What a kind stores and answers where that is not what was sent (an amount at its scale, an instant in UTC, tags once each).
-  for (const f of r.allFields)
+  // A field a hook may set (the spec's hookSets) is not asserted: the hook may replace what was sent (an end time worked out from the start).
+  for (const f of r.allFields.filter((x) => !hookMaySet(r, x)))
     for (const n of kindOf(f).normalizations?.(f, r) ?? [])
       out.push(
         ...block(`${T}: ${n.title}`, [
@@ -419,7 +421,10 @@ function rootTests(ui: boolean): string[] {
 /** With `ui` (the CLI's `--ui`), the `GET /` block checks the redirect to `/ui/`; every other block is the same. */
 export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): string {
   const resourceLines = hookAwareTs(model.resources.flatMap((r) => [...resourceTests(r), ...refTests(r, model), ...counterTests(r), ...rulesTests(r, model), ...listTests(r, model), ...constraintTests(r, model)]), model);
-  const hooked = resourceLines.tolerant.length > 0;
+  // The attachment and CSV tests make the same rows, so a before-hook may refuse them the same way.
+  const fileLines = hookAwareTs(filesTests(model), model);
+  const tolerant = [...resourceLines.tolerant, ...fileLines.tolerant];
+  const hooked = tolerant.length > 0;
   const login = model.auth?.providers !== undefined;
   const wsBody = hasWorkspaces(model) ? `, workspace: user["x-workspace"]` : "";
   const out: string[] = [
@@ -537,7 +542,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     `  assert.equal(typeof row.id, "string");`,
     `  return row;`,
     `}`,
-    ...(hooked ? hookHelpersTs(resourceLines.tolerant) : []),
+    ...(hooked ? hookHelpersTs(tolerant) : []),
     ...model.resources.flatMap((r) => helpers(r, model)),
     ...rulesHelpers(model),
     ...filesHelpers(model),
@@ -565,7 +570,7 @@ export function renderTests(model: ApiModel, options: { ui?: boolean } = {}): st
     ...resourceLines.lines,
     ...workspaceResourceTests(model),
     ...jobTests(model),
-    ...filesTests(model),
+    ...fileLines.lines,
   ];
   return `${out.join("\n")}\n`;
 }

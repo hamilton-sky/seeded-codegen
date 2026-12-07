@@ -1,0 +1,74 @@
+{
+  "cell": "plain-opus-grants",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "grants",
+  "status": "ok",
+  "reason": "1 of 15 failed; first: anyone signed in applies; it is a draft that belongs to them, with no reviews yet (Expected values to be strictly equal:)",
+  "infra": false,
+  "seconds": 612.7,
+  "judgeSeconds": 46,
+  "calls": 1,
+  "costUsd": 2.3184261999999993,
+  "costEstimated": false,
+  "tokens": {
+    "input": 48,
+    "output": 68242,
+    "cacheRead": 1304291,
+    "cacheCreation": 86567
+  },
+  "turns": 57,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T00:01:00.126Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 14,
+    "fail": 1,
+    "reason": "1 of 15 failed; first: anyone signed in applies; it is a draft that belongs to them, with no reviews yet (Expected values to be strictly equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "grants_round",
+        "passed": false,
+        "reason": "1 failed of 49 steps; first: step 46 of 49 \"UI: list the funded applications\" grants_open_list failed (grants_open_list: set_filter() did not set the Status filter to 'funded'); log out/stepper-run/01-grants_round.log"
+      }
+    ],
+    "reason": "grants_round: 1 failed of 49 steps; first: step 46 of 49 \"UI: list the funded applications\" grants_open_list failed (grants_open_list: set_filter() did not set the Status filter to 'funded'); log out/stepper-run/01-grants_round.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 52,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (52)"
+  },
+  "outOfCoverage": null
+}

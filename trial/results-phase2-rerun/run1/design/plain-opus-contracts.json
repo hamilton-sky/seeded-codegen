@@ -1,0 +1,62 @@
+{
+  "cell": "plain-opus-contracts",
+  "automated": {
+    "score": 62,
+    "parts": {
+      "overflow": 45,
+      "axe": 65,
+      "title": 100,
+      "density": 50,
+      "phoneNav": 50
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 11,
+      "axe": 7,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 1,
+      "phoneNav": [
+        "nav-landmark"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2,
+      "hierarchy": 3,
+      "density": 1,
+      "copy": 3,
+      "destructive": 2,
+      "responsive": 2,
+      "theme": 2
+    },
+    "score": 53.6,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: Consistent paper theme that holds up in light and dark, with clamped long names and a delete dialog that names the supplier and explains the block. It loses points because the detail page shows a raw ID row, the table cuts off its right-hand columns with long text and on the phone, and the dialog still offers a Delete button when deleting is blocked. B: Clear sidebar layout and good error copy, but the links are the browser's default blue (unstyled) in both themes, the detail page shows a raw ID and document IDs in a cut-off table, long names wrap one word per line while URLs run off the edge, phone cells wrap awkwardly, and the generic Delete button sits under text saying the supplier can't be removed."
+    },
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: The paper theme holds together well in light and dark, and long text is cut off neatly. But the detail page shows a UUID, long rows and the phone view push columns off the side, and the delete dialog says the supplier can't be deleted while still offering a Delete supplier button. B: The sidebar and page titles are clear and the form errors are well written. But links keep the browser's default blue, long names wrap one word per line, the contracts table shows document UUIDs, and the delete dialog never says what will happen."
+    }
+  ],
+  "score": 57
+}

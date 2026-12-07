@@ -1,0 +1,281 @@
+{
+  "ui": {
+    "kit": "panel-frame-ui",
+    "theme": "paper",
+    "motion": "none"
+  },
+  "resources": [
+    {
+      "name": "Supplier",
+      "path": "suppliers",
+      "title": "name",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "unique": true,
+          "minLength": 1,
+          "maxLength": 200
+        },
+        {
+          "name": "website",
+          "type": "url",
+          "optional": true
+        },
+        {
+          "name": "phone",
+          "type": "phone",
+          "optional": true
+        }
+      ],
+      "refs": [],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [],
+      "counters": [],
+      "sort": {
+        "field": "name",
+        "caseInsensitive": true
+      },
+      "aggregates": [
+        {
+          "name": "contractCount",
+          "op": "count",
+          "children": "Contract"
+        },
+        {
+          "name": "activeValue",
+          "op": "sum",
+          "children": "Contract",
+          "field": "annualValue",
+          "where": {
+            "status": "active"
+          }
+        }
+      ],
+      "ui": {
+        "childTabs": true
+      }
+    },
+    {
+      "name": "Contract",
+      "path": "contracts",
+      "title": [
+        "reference",
+        "title"
+      ],
+      "fields": [
+        {
+          "name": "reference",
+          "type": "string",
+          "label": "Reference"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        {
+          "name": "annualValue",
+          "type": "number",
+          "min": 0,
+          "max": 10000000,
+          "label": "Yearly value (EUR)"
+        },
+        {
+          "name": "startDate",
+          "type": "string",
+          "format": "date",
+          "label": "Start date"
+        },
+        {
+          "name": "endDate",
+          "type": "string",
+          "format": "date",
+          "label": "End date"
+        },
+        {
+          "name": "noticeDays",
+          "type": "integer",
+          "min": 0,
+          "max": 365,
+          "default": 60,
+          "label": "Notice days"
+        },
+        {
+          "name": "renewalMonths",
+          "type": "integer",
+          "min": 1,
+          "max": 60,
+          "default": 12,
+          "label": "Renewal months"
+        },
+        {
+          "name": "owner",
+          "type": "string",
+          "format": "email",
+          "label": "Owner email"
+        },
+        {
+          "name": "document",
+          "type": "file",
+          "accept": [
+            "application/pdf"
+          ],
+          "optional": true,
+          "label": "Signed contract (PDF)"
+        },
+        {
+          "name": "notes",
+          "type": "string",
+          "maxLength": 5000,
+          "optional": true
+        },
+        {
+          "name": "noticeBy",
+          "type": "string",
+          "format": "date",
+          "readOnly": true,
+          "optional": true,
+          "label": "Last notice day"
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "values": [
+            "draft",
+            "active",
+            "terminated",
+            "expired"
+          ],
+          "default": "draft",
+          "tones": {
+            "draft": "info",
+            "active": "success",
+            "terminated": "danger",
+            "expired": "neutral"
+          }
+        }
+      ],
+      "refs": [
+        {
+          "resource": "Supplier",
+          "field": "supplierId",
+          "onDelete": "restrict",
+          "nestedList": true
+        }
+      ],
+      "operations": [
+        "create",
+        "list",
+        "get",
+        "update",
+        "delete"
+      ],
+      "filters": [
+        "supplierId",
+        "status",
+        {
+          "field": "endDate",
+          "match": "range"
+        },
+        {
+          "field": "noticeBy",
+          "match": "range"
+        },
+        {
+          "field": "annualValue",
+          "match": "range"
+        }
+      ],
+      "counters": [],
+      "search": {
+        "fields": [
+          "title",
+          "notes"
+        ]
+      },
+      "sort": {
+        "field": "endDate"
+      },
+      "sortable": [
+        "endDate",
+        "noticeBy",
+        "annualValue",
+        "title"
+      ],
+      "paginate": {
+        "defaultLimit": 10,
+        "maxLimit": 100
+      },
+      "number": {
+        "field": "reference",
+        "pattern": "CT-{YYYY}-{NNNN}",
+        "resetYearly": true
+      },
+      "compare": [
+        {
+          "left": "endDate",
+          "op": "gt",
+          "right": "startDate",
+          "message": "End date must be after the start date"
+        }
+      ],
+      "hooks": [
+        "beforeCreate",
+        "beforeUpdate",
+        "beforeDelete"
+      ],
+      "hookSets": [
+        "noticeBy"
+      ],
+      "stateMachine": {
+        "field": "status",
+        "transitions": [
+          {
+            "name": "activate",
+            "from": [
+              "draft"
+            ],
+            "to": "active",
+            "label": "Activate",
+            "effect": true
+          },
+          {
+            "name": "renew",
+            "from": [
+              "active"
+            ],
+            "to": "active",
+            "label": "Renew",
+            "effect": true
+          },
+          {
+            "name": "terminate",
+            "from": [
+              "active"
+            ],
+            "to": "terminated",
+            "label": "Terminate",
+            "effect": true
+          },
+          {
+            "name": "expire",
+            "from": [
+              "active"
+            ],
+            "to": "expired",
+            "label": "Mark expired",
+            "effect": true
+          }
+        ]
+      }
+    }
+  ]
+}

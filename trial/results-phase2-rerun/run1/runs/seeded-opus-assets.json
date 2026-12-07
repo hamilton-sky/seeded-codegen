@@ -1,0 +1,101 @@
+{
+  "cell": "seeded-opus-assets",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "assets",
+  "status": "cost_capped",
+  "reason": "the run's cost cap is $3: $2.6474 is spent and the next call may cost up to $1, so it was not made (RUN_CAP_USD)\nreview: the revised spec was dropped (exit 3); the spec before it was generated again",
+  "infra": false,
+  "seconds": 271.4,
+  "judgeSeconds": 54,
+  "calls": 5,
+  "costUsd": 2.6474046,
+  "costEstimated": false,
+  "tokens": {
+    "input": 10,
+    "output": 26355,
+    "cacheRead": 169267,
+    "cacheCreation": 80098
+  },
+  "turns": 10,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T18:59:29.162Z",
+  "spec": "/home/claude/trial-p4/runs/run1/seeded/assets/opus/spec.1.json",
+  "custom": [
+    {
+      "path": "src/server/laptop.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/licence.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/person.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/laptop.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/licence.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/person.custom.test.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 9,
+    "fail": 5,
+    "reason": "5 of 14 failed; first: a laptop is held to its limits: serial, model, a purchase not in the future, a warranty after it ({\"serial\":\"AB-123\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "assets_handover",
+        "passed": false,
+        "reason": "1 failed of 37 steps; first: step 1 of 37 \"UI: Noor adds herself on her first day\" assets_create failed (assets_create: the new person's page does not show {'Id': 'bb1f324c-b0ac-455d-a1d4-64bc0437af96', 'Full name': 'Noor Haddad', 'Email': 'noor.haddad@corp.example', 'Department': 'sales'}; it shows {'Id': 'bb1f324c-b0ac-455d-a1d4-64bc0437af96', 'Full name': 'Noor Haddad', 'Work email': 'noor.haddad@co); log out/stepper-run/01-assets_handover.log"
+      }
+    ],
+    "reason": "assets_handover: 1 failed of 37 steps; first: step 1 of 37 \"UI: Noor adds herself on her first day\" assets_create failed (assets_create: the new person's page does not show {'Id': 'bb1f324c-b0ac-455d-a1d4-64bc0437af96', 'Full name': 'Noor Haddad', 'Email': 'noor.haddad@corp.example', 'Department': 'sales'}; it shows {'Id': 'bb1f324c-b0ac-455d-a1d4-64bc0437af96', 'Full name': 'Noor Haddad', 'Work email': 'noor.haddad@co); log out/stepper-run/01-assets_handover.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 213 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.69434\n  type: 'test'\n  ...\n1..213\n# tests 213\n# suites 0\n# pass 194\n# fail 2\n# cancelled 0\n# skipped 17\n# todo 0\n# duration_ms 9658.91611"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 48,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (48)"
+  },
+  "outOfCoverage": null
+}

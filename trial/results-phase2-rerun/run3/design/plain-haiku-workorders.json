@@ -1,0 +1,63 @@
+{
+  "cell": "plain-haiku-workorders",
+  "automated": {
+    "score": 41,
+    "parts": {
+      "overflow": 40,
+      "axe": 65,
+      "title": 100,
+      "density": 0,
+      "phoneNav": 0
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 12,
+      "axe": 7,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 0,
+      "phoneNav": [
+        "nav-landmark",
+        "phone-nav"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (14)",
+    "default.phone: not captured (14)",
+    "long.desktop: not captured (14)",
+    "long.phone: not captured (14)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 2,
+      "density": 3,
+      "copy": 1.5,
+      "destructive": 2,
+      "responsive": 2,
+      "theme": 2
+    },
+    "score": 55.4,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: A neat build with friendly errors (\"Enter a name\"), a delete dialog that names the location and says what happens, and a proper phone menu, but it is spacious rather than compact, the detail page shows the raw ID, the Name column sits oddly in the middle of the table, and the oversized sign-in box takes over the header. B: Tight and compact as requested, with names in the first column and a strong red Delete, but its errors read like machine text (\"name is required\"), the delete dialog is stuck in the top-left corner and doesn't say what happens, the phone header wraps with no menu and tiny tap targets, and the detail page shows the raw ID."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "App A is properly compact with name-led rows and a working dark mode, but it has lowercase machine-like errors (\"name is required\"), a delete dialog stuck in the top-left corner that doesn't say what happens, no phone menu, and a raw UUID on the detail page. App B has a clear title, breadcrumbs, human error messages, and a delete confirmation that names the record and says it can't be undone, plus a proper phone menu; but it is roomy rather than compact, its large sign-in panel crowds the header, its header labels don't line up with the columns, it shows a UUID on the detail page, and like A it doesn't look like a dark shadcn theme."
+    }
+  ],
+  "score": 49.6
+}

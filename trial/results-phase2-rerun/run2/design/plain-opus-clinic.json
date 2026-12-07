@@ -1,0 +1,61 @@
+{
+  "cell": "plain-opus-clinic",
+  "automated": {
+    "score": 48.3,
+    "parts": {
+      "overflow": 0,
+      "axe": 75,
+      "title": 100,
+      "density": 66.7,
+      "phoneNav": 0
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 42,
+      "axe": 5,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 2,
+      "phoneNav": [
+        "nav-landmark",
+        "phone-nav"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 2,
+      "copy": 2,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 64.3,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A: The calm ocean-blue look holds up in light and dark, with a clear title, a strong New button and records named in lists and headings. But the detail page shows a raw UUID Id row, and the specialty error reads like system output (\"must be one of physio, dental, general\"). Phone numbers wrap onto two lines even on desktop. On the phone, the \"Clinic desk\" title and the name column wrap awkwardly, and the menu-open screenshot looks the same as the closed one. The delete confirmation names the record but sits right next to Edit."
+    },
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A uses a consistent ocean-blue theme in light and dark mode, gives each page a clear title, and asks for delete confirmation by name. It loses points elsewhere. The detail page shows the raw UUID 'Id' as its first field. The specialty error reads like machine text ('must be one of physio, dental, general'). Phone numbers wrap onto two lines when a name is long. On the phone, the 'Clinic desk' title wraps, and the menu-open screenshot looks the same as the closed one, so the menu can't be shown to work."
+    }
+  ],
+  "score": 57.9
+}

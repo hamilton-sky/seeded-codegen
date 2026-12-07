@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-conference",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "conference",
+  "status": "ok",
+  "reason": "1 of 15 failed; first: speakers are added and taken off one at a time; repeating either changes nothing (ok(...).some is not a function)",
+  "infra": false,
+  "seconds": 574.8,
+  "judgeSeconds": 38,
+  "calls": 1,
+  "costUsd": 0.37962711,
+  "costEstimated": false,
+  "tokens": {
+    "input": 58,
+    "output": 125996,
+    "cacheRead": 3333059,
+    "cacheCreation": 154319
+  },
+  "turns": 64,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T16:20:13.940Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 14,
+    "fail": 1,
+    "reason": "1 of 15 failed; first: speakers are added and taken off one at a time; repeating either changes nothing (ok(...).some is not a function)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "conference_programme",
+        "passed": false,
+        "reason": "1 failed of 38 steps; first: step 23 of 38 \"UI: write the abstract\" conference_edit failed (conference_edit: set_value() did not put 'Why the **boring** choice keeps winning.\\n\\nTen years of picking Postgres.' into the Abstract field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-conference_programme.log"
+      }
+    ],
+    "reason": "conference_programme: 1 failed of 38 steps; first: step 23 of 38 \"UI: write the abstract\" conference_edit failed (conference_edit: set_value() did not put 'Why the **boring** choice keeps winning.\\n\\nTen years of picking Postgres.' into the Abstract field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-conference_programme.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 38,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (38)"
+  },
+  "outOfCoverage": null
+}

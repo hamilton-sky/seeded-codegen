@@ -1,0 +1,60 @@
+{
+  "cell": "seeded-haiku-rota",
+  "automated": {
+    "score": 99,
+    "parts": {
+      "overflow": 100,
+      "axe": 95,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 1,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 2,
+      "copy": 3,
+      "destructive": 4,
+      "responsive": 3,
+      "theme": 3
+    },
+    "score": 75,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: Looks like the requested kit with a strong delete dialog that names the volunteer and their sign-up; let down by the ID row, the repeated shift column and tables cut off at the right edge. B: Mostly unstyled, with code field names in error messages, a delete prompt that doesn't name the volunteer, and a phone page wider than the screen with squeezed cells."
+    },
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: A consistent panel-frame shell with a named delete confirmation that says what happens, a hamburger menu and human-readable errors; it loses points for the raw UUID in the detail view, two identical 'Shift' columns, and long rows that push the email column off the edge and hide the user name and shift-count columns. B: The errors are machine text ('fullName must be 2 to 100 characters'), the delete popover doesn't name the volunteer or mention their sign-ups, the phone layout overflows sideways with no menu and wraps nearly every cell, and the header input and checkbox plus the default blue links are left unstyled, so it doesn't look like panel-frame."
+    }
+  ],
+  "score": 84.6
+}

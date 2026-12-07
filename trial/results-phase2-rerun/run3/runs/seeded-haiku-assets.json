@@ -1,0 +1,116 @@
+{
+  "cell": "seeded-haiku-assets",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "assets",
+  "status": "ok",
+  "reason": "8 of 14 failed; first: anyone adds a person, with an email no other person has; only IT changes one (Expected values to be strictly equal:)",
+  "infra": false,
+  "seconds": 300.7,
+  "judgeSeconds": 49,
+  "calls": 4,
+  "costUsd": 0.10950945,
+  "costEstimated": false,
+  "tokens": {
+    "input": 8,
+    "output": 49642,
+    "cacheRead": 128491,
+    "cacheCreation": 98879
+  },
+  "turns": 8,
+  "retries": 1,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T20:10:06.338Z",
+  "spec": "/home/claude/trial-p4/runs/run3/seeded/assets/haiku/spec.1.json",
+  "custom": [
+    {
+      "path": "src/server/laptop.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/licence.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/person.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/laptop.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/licence.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/person.custom.test.ts",
+      "written": true
+    }
+  ],
+  "finish": {
+    "rounds": 0,
+    "failuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    },
+    "costUsd": 0,
+    "ok": false,
+    "initialFailuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    }
+  },
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 6,
+    "fail": 8,
+    "reason": "8 of 14 failed; first: anyone adds a person, with an email no other person has; only IT changes one (Expected values to be strictly equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "assets_handover",
+        "passed": false,
+        "reason": "1 failed of 37 steps; first: step 1 of 37 \"UI: Noor adds herself on her first day\" assets_create failed (assets_create: the new person's page does not show {'Id': '23eb353e-3abe-417b-817e-e127af1cc599', 'Full name': 'Noor Haddad', 'Email': 'noor.haddad@corp.example', 'Department': 'sales'}; it shows {'Id': '23eb353e-3abe-417b-817e-e127af1cc599', 'Full name': 'Noor Haddad', 'Work email': 'noor.haddad@co); log out/stepper-run/01-assets_handover.log"
+      }
+    ],
+    "reason": "assets_handover: 1 failed of 37 steps; first: step 1 of 37 \"UI: Noor adds herself on her first day\" assets_create failed (assets_create: the new person's page does not show {'Id': '23eb353e-3abe-417b-817e-e127af1cc599', 'Full name': 'Noor Haddad', 'Email': 'noor.haddad@corp.example', 'Department': 'sales'}; it shows {'Id': '23eb353e-3abe-417b-817e-e127af1cc599', 'Full name': 'Noor Haddad', 'Work email': 'noor.haddad@co); log out/stepper-run/01-assets_handover.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 48,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (48)"
+  },
+  "outOfCoverage": null
+}
