@@ -138,7 +138,7 @@ export const THEMES: readonly Theme[] = [
       warning: "#f0c060",
       warningSurface: "#33270f",
     },
-    radius: { sm: 999, md: 18, lg: 24 },
+    radius: { sm: 8, md: 12, lg: 16 },
     density: 1.05,
     font: `ui-rounded, "SF Pro Rounded", Nunito, ${SYSTEM_FONT}`,
   },

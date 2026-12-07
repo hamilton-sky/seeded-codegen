@@ -23,11 +23,36 @@ export const BUILTIN_ICONS = {
   notFound: "compass",
 } as const;
 
+/**
+ * What a resource with no `ui.icon` is drawn with: a Lucide icon picked from its name (the first rule whose word the
+ * name contains), else `calendar-days` for a resource that has a date-time field, else `folder`. A person who wants
+ * another says so in the spec. Every name here is in web-ui/lucide-icons.json (icons.test.ts holds it).
+ */
+const ICON_RULES: [RegExp, string][] = [
+  [/volunteer|person|people|user|member|employee|staff|speaker|reviewer|claimant|technician|patient|practitioner|contact|customer|client|author|student|teacher|supplier|vendor/, "users"],
+  [/shift|appointment|session|booking|reservation|event|schedule|meeting/, "calendar-days"],
+  [/room|location|venue|site|building|facility|warehouse/, "map-pin"],
+  [/expense|invoice|payment|receipt|cost|budget|price|order/, "receipt"],
+  [/grant|proposal|application|organisation|organization|company|team|department/, "building-2"],
+  [/review|score|rating|feedback|comment|note|message/, "message-square"],
+  [/sign-?up|signup|enrol|registration|attendance/, "clipboard-check"],
+  [/work-?order|task|ticket|issue|job|request/, "wrench"],
+  [/product|item|asset|stock|inventory|part|equipment|van|vehicle/, "package"],
+  [/doc|file|attachment|contract|report|post|article|book/, "file-text"],
+  [/track|tag|categor|label|topic/, "tag"],
+];
+export function iconOf(r: ApiModel["resources"][number]): string {
+  if (r.ui?.icon) return r.ui.icon;
+  const name = `${r.name} ${r.path}`.toLowerCase();
+  for (const [re, icon] of ICON_RULES) if (re.test(name)) return icon;
+  return r.fields.some((f) => f.type === "datetime") ? "calendar-days" : "folder";
+}
+
 /** Every icon name the app draws: the built-in ones and the spec's, sorted, each once. */
 export function iconNamesOf(model: ApiModel): string[] {
   const names = new Set<string>(Object.values(BUILTIN_ICONS));
   for (const r of model.resources) {
-    if (r.ui?.icon) names.add(r.ui.icon);
+    names.add(iconOf(r));
     for (const a of r.actions ?? []) if (a.icon) names.add(a.icon);
     for (const t of r.sm?.transitions ?? []) if (t.icon) names.add(t.icon);
   }

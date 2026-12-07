@@ -403,6 +403,7 @@
 /* ── Stats ───────────────────────────────────────────────────────────────────── */
 .cg-stats {
   display: grid;
+  align-items: start;
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
   gap: calc(1rem * var(--cg-density, 1));
 }
