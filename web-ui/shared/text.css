@@ -302,7 +302,8 @@ dialog {
 }
 
 /* The sign-in control in the toolbar (main.tsx): one tidy row, its labels kept for assistive technology and tests but not drawn above the boxes (the user box carries a placeholder instead). */
-.cg-signin label {
+.cg-signin .pf-field-label,
+.cg-signin label:not(:has(input, select, textarea)) {
   position: absolute;
   width: 1px;
   height: 1px;

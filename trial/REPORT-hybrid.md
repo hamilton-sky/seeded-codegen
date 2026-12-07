@@ -39,3 +39,9 @@ Same method as above, every app built fresh by both arms; the hybrid brief now s
 **Cost, how it was measured.** It was not billed per run: the subagent runner reports one total token count per agent, with no input/output/cache split. Dollars are therefore an estimate: tokens x $1 to $3 per million (a blended guess for a cache-heavy agent run) gives $1.0 to $3.0 plain and $1.0 to $2.9 hybrid. Treat the two arms as equal in cost; the 60%-of-plain bar is not shown. The whole rerun used about 2M tokens.
 **Design** was not scored (no judge available). Screenshots of all 12 apps (first three pages, empty database) are in the artifact https://claude.ai/artifact/H9rSgrzHHWQv9S4pTeZrGg.
 **Caveats.** One run per app, one model. Agents ran in the same container and could in principle read the repo; the briefs forbid it. None of the agents opened every page in a browser.
+
+## Design fixes and a 4-app rerun (rota, clinic, conference, grants), 2026-12-07
+
+A blind designer pass on the 6-app screenshots scored plain 61 and hybrid 53. The scaffold UI was then changed: icons picked from resource names (no more two-letter chips), the nav brand written as words, a hint line under "No records yet", spacing between section titles and cards, stat cards no longer stretched to the tallest card, a one-row sign-in with a placeholder instead of labels stacked above the boxes, and a softer corner radius in the `ocean` theme (it was pill-shaped). Hybrid was rebuilt on four apps (plain builds reused); all 62 of 62 acceptance tests pass.
+
+Blind design score, same method, one designer pass on the new screenshots: **plain 56.8, hybrid 55.5** (rota 50/56, clinic 47/56, conference 62/53, grants 68/57, plain/hybrid). The same judge scored the plain apps 5 to 19 points differently from the first pass (clinic 66 then 47), so the pass-to-pass noise is about 10 points: read this as parity, not a win. Tokens for the four rebuilds: 648k.
