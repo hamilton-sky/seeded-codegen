@@ -66,7 +66,7 @@ export function DashboardPage({ resources }: { resources: ResourceConfig[] }) {
               <h2 className="ui-section-title">Totals</h2>
               <StatGrid data-testid="home-totals" label="Totals">
                 {totals.map(({ r, agg, total }) => (
-                  <StatCard data-testid={`home-total-${r.path}-${agg.name}`} key={`${r.path}-${agg.name}`} label={`${TOTAL_PREFIX[agg.op]}${TOTAL_PREFIX[agg.op] ? agg.label.toLowerCase() : agg.label} · ${r.title}`} value={<span data-testid={`home-total-${r.path}-${agg.name}-value`}>{total === null ? "–" : shown(total)}</span>} />
+                  <StatCard data-testid={`home-total-${r.path}-${agg.name}`} key={`${r.path}-${agg.name}`} label={`${r.title} · ${TOTAL_PREFIX[agg.op]}${TOTAL_PREFIX[agg.op] ? agg.label.toLowerCase() : agg.label}`} value={<span data-testid={`home-total-${r.path}-${agg.name}-value`}>{total === null ? "–" : shown(total)}</span>} />
                 ))}
               </StatGrid>
             </>

@@ -238,7 +238,7 @@ export function ListPage({ resource, resources }: { resource: ResourceConfig; re
               title={`No ${resource.title.toLowerCase()} match these filters`}
             />
           ) : (
-            <EmptyState action={newButton} icon={resource.icon ?? "inbox"} title="No records yet" />
+            <EmptyState action={newButton} description={`Nothing has been added to ${resource.title.toLowerCase()} yet. Choose New to add the first one.`} icon={resource.icon ?? "inbox"} title="No records yet" />
           )}
         </div>
       ) : null}

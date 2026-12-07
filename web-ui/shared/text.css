@@ -295,8 +295,18 @@ dialog {
 
 /* A section heading on a page of the runtime's own (the dashboard's "At a glance", "Totals", "Latest orders"). */
 .ui-section-title {
-  margin: 0.5rem 0 0;
+  margin: 1.5rem 0 0.75rem;
   font-size: 1.125rem;
   line-height: 1.3;
   overflow-wrap: anywhere;
+}
+
+/* The sign-in control in the toolbar (main.tsx): one tidy row, its labels kept for assistive technology and tests but not drawn above the boxes (the user box carries a placeholder instead). */
+.cg-signin label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

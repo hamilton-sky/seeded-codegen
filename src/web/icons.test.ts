@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { buildApiModel } from "../http/generate";
 import { isIconName } from "../http/icons";
 import type { ApiSpec } from "../http/spec";
-import { BUILTIN_ICONS, iconNamesOf, iconsTs } from "./icons";
+import { BUILTIN_ICONS, iconNamesOf, iconOf, iconsTs } from "./icons";
 import { renderWeb } from "./render";
 import { KIT_IDS } from "./kits";
 
@@ -77,4 +77,16 @@ test("a generated app carries icons.ts, its spec icons in the page config, and t
     assert.match(main, /icon: r\.icon, label: r\.title/);
     assert.match(files.get("src/web/ui/index.tsx")!, /\n {2}Icon,\n/, `${kit} exports Icon in its kit`);
   }
+});
+
+test("a resource with no ui.icon gets one from its name, else a calendar for a date-time field, else a folder; every one is a real Lucide icon", () => {
+  const res = (name: string, path: string, fields: { name: string; type: string }[] = [], icon?: string) =>
+    ({ name, path, fields, ...(icon ? { ui: { icon } } : {}) }) as unknown as Parameters<typeof iconOf>[0];
+  assert.equal(iconOf(res("Volunteer", "volunteers")), "users");
+  assert.equal(iconOf(res("Shift", "shifts")), "calendar-days");
+  assert.equal(iconOf(res("Room", "rooms")), "map-pin");
+  assert.equal(iconOf(res("Gadget", "gadgets", [{ name: "at", type: "datetime" }])), "calendar-days");
+  assert.equal(iconOf(res("Gadget", "gadgets", [{ name: "n", type: "string" }])), "folder");
+  assert.equal(iconOf(res("Volunteer", "volunteers", [], "star")), "star");
+  for (const n of ["users", "calendar-days", "map-pin", "receipt", "building-2", "message-square", "clipboard-check", "wrench", "package", "file-text", "tag", "folder"]) assert.ok(isIconName(n), n);
 });

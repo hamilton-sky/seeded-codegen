@@ -221,7 +221,7 @@ test("main.tsx: the kit's shell, provider, mode control and page transition, wit
     "<UiProvider>",
     "<Shell",
     "<PageTransition transitionKey={pathname}>",
-    `brand="blog"`,
+    `brand="Blog"`,
     `import { ModeControl, PageTransition, Shell, UiProvider } from "./ui/index.tsx";`,
     `import { HOME, LAYOUT } from "./ui/theme.ts";`,
   ]) {

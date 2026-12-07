@@ -11,7 +11,10 @@ import type { Check } from "../http/spec";
 import { TYPESCRIPT_WEB_HOST } from "../backend/typescript-web-host";
 import { repoAsset } from "../shared/assets";
 import { TS_WEB_HEADER as HEADER } from "../shared/headers";
-import { kebab } from "../shared/naming";
+import { kebab, label } from "../shared/naming";
+
+/** The name shown at the top of the navigation: the --ui name as words (`volunteer-rota` -> `Volunteer rota`). */
+export const brandOf = (name: string): string => label(name);
 import { RESERVED_PAGE_FILES, renderResourcePage, renderRoutes, titleOf } from "./render-pages";
 import { renderStepperSite } from "./render-stepper";
 import { uiPages } from "./samples";
@@ -107,6 +110,9 @@ function signInTsx(roles: string[]): string {
 function SignIn() {
   const [id, setId] = useState(() => localStorage.getItem(USER_KEYS.id) ?? "");
   const [role, setRole] = useState(() => localStorage.getItem(USER_KEYS.role) ?? "");
+  useEffect(() => {
+    document.querySelector('#sign-in-user, input[data-testid="sign-in-user"], [data-testid="sign-in-user"] input')?.setAttribute("placeholder", "User name");
+  }, []);
   const apply = () => {
     if (id.trim()) localStorage.setItem(USER_KEYS.id, id.trim());
     else localStorage.removeItem(USER_KEYS.id);
@@ -115,7 +121,7 @@ function SignIn() {
     window.location.reload();
   };
   return (
-    <div data-testid="sign-in">
+    <div className="cg-signin" data-testid="sign-in">
       <InlineForm
         actions={
           <Button data-testid="sign-in-apply" onClick={apply} variant="secondary">
@@ -138,7 +144,7 @@ ${roles.map((r) => `          <option value=${q(r)}>${r}</option>`).join("\n")}
 function mainTsx(name: string, roles?: string[], login = false, workspaces = false): string {
   const auth = roles !== undefined && !login;
   return `${HEADER}
-import { ${auth ? "useState, " : ""}StrictMode } from "react";
+import { ${auth ? "useEffect, useState, " : ""}StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RESOURCES } from "./routes.tsx";${auth ? `\nimport { USER_KEYS } from "./runtime/api.ts";` : ""}
@@ -155,7 +161,7 @@ function App() {
   const { pathname } = useLocation();
   return (
     <Shell
-      brand=${q(name)}
+      brand=${q(brandOf(name))}
       layout={LAYOUT}
       LinkComponent={Link}
       nav={{

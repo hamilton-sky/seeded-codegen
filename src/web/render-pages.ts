@@ -12,6 +12,7 @@ import { fieldLabel as messageLabel, lower } from "../model/messages";
 import { acceptOf, isFileField } from "../model/files";
 import { scaleOf } from "../model/formats";
 import { BOARD_MAX_STATES, BOARD_MIN_STATES } from "../http/ui-options";
+import { iconOf } from "./icons";
 import { tonesFor } from "./tones";
 
 export { LONG_TEXT_NAMES };
@@ -149,7 +150,7 @@ export function renderResourcePage(r: ModelResource, model: ApiModel): string {
     `export const ${configName(r)}: ResourceConfig = {`,
     `  path: ${q(r.path)},`,
     `  title: ${q(titleOf(r))},`,
-    ...(r.ui?.icon ? [`  icon: ${q(r.ui.icon)},`] : []),
+    `  icon: ${q(iconOf(r))},`,
     `  singular: ${q(label(r.name))},`,
     `  display: ${list(display.map(q))},`,
     `  fields: [`,
