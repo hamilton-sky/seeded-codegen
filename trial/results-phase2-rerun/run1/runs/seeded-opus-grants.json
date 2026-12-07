@@ -1,0 +1,116 @@
+{
+  "cell": "seeded-opus-grants",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "grants",
+  "status": "ok",
+  "reason": "13 of 15 failed; first: anyone signed in applies; it is a draft that belongs to them, with no reviews yet ({\"error\":\"Amount requested must be an amount written as text, like \\\"12.50\\\"\",\"field\":\"amountRequested\"})",
+  "infra": false,
+  "seconds": 245.7,
+  "judgeSeconds": 37,
+  "calls": 4,
+  "costUsd": 2.3192234,
+  "costEstimated": false,
+  "tokens": {
+    "input": 8,
+    "output": 19520,
+    "cacheRead": 91377,
+    "cacheCreation": 88596
+  },
+  "turns": 8,
+  "retries": 1,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T19:14:49.455Z",
+  "spec": "/home/claude/trial-p4/runs/run1/seeded/grants/opus/spec.1.json",
+  "custom": [
+    {
+      "path": "src/server/proposal.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/review.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/reviewer.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/proposal.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/review.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/reviewer.custom.test.ts",
+      "written": true
+    }
+  ],
+  "finish": {
+    "rounds": 0,
+    "failuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    },
+    "costUsd": 0,
+    "ok": false,
+    "initialFailuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    }
+  },
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 2,
+    "fail": 13,
+    "reason": "13 of 15 failed; first: anyone signed in applies; it is a draft that belongs to them, with no reviews yet ({\"error\":\"Amount requested must be an amount written as text, like \\\"12.50\\\"\",\"field\":\"amountRequested\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "grants_round",
+        "passed": false,
+        "reason": "1 failed of 49 steps; first: step 17 of 49 \"API: applied\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:37161/proposals answered 400, expected 201; body '{\"error\":\"Amount requested must be an amount written as text, like \\\\\"12.50\\\\\"\",\"field\":\"amountRequested\"}'); log out/stepper-run/01-grants_round.log"
+      }
+    ],
+    "reason": "grants_round: 1 failed of 49 steps; first: step 17 of 49 \"API: applied\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:37161/proposals answered 400, expected 201; body '{\"error\":\"Amount requested must be an amount written as text, like \\\\\"12.50\\\\\"\",\"field\":\"amountRequested\"}'); log out/stepper-run/01-grants_round.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 52,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (52)"
+  },
+  "outOfCoverage": null
+}

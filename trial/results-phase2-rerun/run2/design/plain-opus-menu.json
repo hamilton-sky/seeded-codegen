@@ -1,0 +1,60 @@
+{
+  "cell": "plain-opus-menu",
+  "automated": {
+    "score": 75,
+    "parts": {
+      "overflow": 55,
+      "axe": 70,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 50
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 9,
+      "axe": 6,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": [
+        "nav-landmark"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2.5,
+      "hierarchy": 3,
+      "density": 3,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 4,
+      "theme": 3
+    },
+    "score": 76.8,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A has a well-kept paper theme with a clear title, a primary action, a delete confirmation that names the ingredient and a working phone menu. It loses points because the detail page opens on a raw UUID \"Id\" field, prices show as a bare \"1\" or \"1000\" instead of euros, the \"Cost per unit\" header wraps onto two lines, and the unit filter is an unlabeled empty text box."
+    },
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A is a clean, consistent paper-themed build with good validation copy and a phone menu that works, but it shows a raw UUID on the detail page, prices without a euro sign or decimals, and a delete confirmation that doesn't say an ingredient used in a dish can't be removed."
+    }
+  ],
+  "score": 76.1
+}

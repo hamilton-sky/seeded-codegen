@@ -1,0 +1,63 @@
+{
+  "cell": "seeded-haiku-grants",
+  "automated": {
+    "score": 45,
+    "parts": {
+      "overflow": 90,
+      "axe": 60,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [
+      "long.desktop",
+      "long.phone"
+    ],
+    "counts": {
+      "overflow": 2,
+      "axe": 8,
+      "titleBad": 0,
+      "lists": 4,
+      "listsFitting": 4,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: no probes file (exit 1): could not create the sample rows: POST /proposals answered 400: {\"error\":\"Project summary needs at least 200 characters\",\"field\":\"summary\"} | not captured: every page (52)",
+    "long.desktop: some pages not captured",
+    "long.phone: no probes file (exit 1): could not create the sample rows: POST /proposals answered 400: {\"error\":\"Project summary needs at least 200 characters\",\"field\":\"summary\"} | not captured: every page (52)",
+    "long.phone: some pages not captured"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 2,
+      "density": 2,
+      "copy": 2,
+      "destructive": 2,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 57.1,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A gets a warm, paper-like MUI theme that holds up in light and dark, and rows and headings use the organisation's name. But it lists a raw UUID 'Id' on the detail page and uses developer labels ('Proposal count' instead of applications, 'Default order', lowercase 'grants' and 'chair'). Its sign-in header is cluttered and takes too much space. Edit and Delete look almost the same and sit side by side. The delete dialog says the organisation can't be deleted but still shows an active 'Delete organisation' button. On the phone the table runs off the right edge and the count column is cut off."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A has a warm, paper-like MUI theme that holds up in dark mode and uses names throughout, but a crowded header, a UUID on the detail page, machine-style labels, a delete dialog that offers delete for a record it says can't be deleted, and a table that overflows on the phone keep it at acceptable."
+    }
+  ],
+  "score": 52.3
+}

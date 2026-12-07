@@ -1,0 +1,141 @@
+{
+  "cell": "seeded-opus-workorders",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "workorders",
+  "status": "ok",
+  "reason": "2 of 17 failed; first: a technician lists their own work orders with assigneeId=me (Expected values to be strictly deep-equal:)",
+  "infra": false,
+  "seconds": 290.6,
+  "judgeSeconds": 55,
+  "calls": 6,
+  "costUsd": 2.971757,
+  "costEstimated": false,
+  "tokens": {
+    "input": 12,
+    "output": 24934,
+    "cacheRead": 222723,
+    "cacheCreation": 80531
+  },
+  "turns": 12,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T19:35:45.865Z",
+  "spec": "/home/claude/trial-p4/runs/run1/seeded/workorders/opus/spec.3.json",
+  "custom": [
+    {
+      "path": "src/server/work-order.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/work-order.custom.test.ts",
+      "written": true
+    }
+  ],
+  "finish": {
+    "rounds": 0,
+    "failuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    },
+    "costUsd": 0,
+    "ok": false,
+    "initialFailuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    }
+  },
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 15,
+    "fail": 2,
+    "reason": "2 of 17 failed; first: a technician lists their own work orders with assigneeId=me (Expected values to be strictly deep-equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "workorders_fix",
+        "passed": false,
+        "reason": "1 failed of 45 steps; first: step 13 of 45 \"UI: urgent, reported, at the lab\" workorders_assert_detail failed (workorders_assert_detail: expected {'Title': 'Gas smell near fume hood', 'Location': 'Chemistry lab 2.14', 'Priority': 'urgent', 'Status': 'reported', 'Comment count': '0'}; the page shows {'Priority': None}); log out/stepper-run/01-workorders_fix.log"
+      }
+    ],
+    "reason": "workorders_fix: 1 failed of 45 steps; first: step 13 of 45 \"UI: urgent, reported, at the lab\" workorders_assert_detail failed (workorders_assert_detail: expected {'Title': 'Gas smell near fume hood', 'Location': 'Chemistry lab 2.14', 'Priority': 'urgent', 'Status': 'reported', 'Comment count': '0'}; the page shows {'Priority': None}); log out/stepper-run/01-workorders_fix.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 40,
+    "expected": 40,
+    "files": [
+      "screenshots/seeded-opus-workorders/home-home-light.png",
+      "screenshots/seeded-opus-workorders/home-home-dark.png",
+      "screenshots/seeded-opus-workorders/locations-list-light.png",
+      "screenshots/seeded-opus-workorders/locations-list-dark.png",
+      "screenshots/seeded-opus-workorders/locations-new-light.png",
+      "screenshots/seeded-opus-workorders/locations-new-dark.png",
+      "screenshots/seeded-opus-workorders/locations-new-invalid-light.png",
+      "screenshots/seeded-opus-workorders/locations-new-invalid-dark.png",
+      "screenshots/seeded-opus-workorders/locations-detail-light.png",
+      "screenshots/seeded-opus-workorders/locations-detail-dark.png",
+      "screenshots/seeded-opus-workorders/locations-edit-light.png",
+      "screenshots/seeded-opus-workorders/locations-edit-dark.png",
+      "screenshots/seeded-opus-workorders/locations-delete-light.png",
+      "screenshots/seeded-opus-workorders/locations-delete-dark.png",
+      "screenshots/seeded-opus-workorders/work-orders-list-light.png",
+      "screenshots/seeded-opus-workorders/work-orders-list-dark.png",
+      "screenshots/seeded-opus-workorders/work-orders-new-light.png",
+      "screenshots/seeded-opus-workorders/work-orders-new-dark.png",
+      "screenshots/seeded-opus-workorders/work-orders-new-invalid-light.png",
+      "screenshots/seeded-opus-workorders/work-orders-new-invalid-dark.png",
+      "screenshots/seeded-opus-workorders/work-orders-detail-light.png",
+      "screenshots/seeded-opus-workorders/work-orders-detail-dark.png",
+      "screenshots/seeded-opus-workorders/work-orders-edit-light.png",
+      "screenshots/seeded-opus-workorders/work-orders-edit-dark.png",
+      "screenshots/seeded-opus-workorders/work-orders-delete-light.png",
+      "screenshots/seeded-opus-workorders/work-orders-delete-dark.png",
+      "screenshots/seeded-opus-workorders/work-orders-board-light.png",
+      "screenshots/seeded-opus-workorders/work-orders-board-dark.png",
+      "screenshots/seeded-opus-workorders/work-orders-tab-light.png",
+      "screenshots/seeded-opus-workorders/work-orders-tab-dark.png",
+      "screenshots/seeded-opus-workorders/comments-list-light.png",
+      "screenshots/seeded-opus-workorders/comments-list-dark.png",
+      "screenshots/seeded-opus-workorders/comments-new-light.png",
+      "screenshots/seeded-opus-workorders/comments-new-dark.png",
+      "screenshots/seeded-opus-workorders/comments-new-invalid-light.png",
+      "screenshots/seeded-opus-workorders/comments-new-invalid-dark.png",
+      "screenshots/seeded-opus-workorders/comments-detail-light.png",
+      "screenshots/seeded-opus-workorders/comments-detail-dark.png",
+      "screenshots/seeded-opus-workorders/comments-delete-light.png",
+      "screenshots/seeded-opus-workorders/comments-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

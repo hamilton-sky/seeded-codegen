@@ -1,0 +1,141 @@
+{
+  "cell": "seeded-haiku-workorders",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "workorders",
+  "status": "ok",
+  "reason": "9 of 17 failed; first: only a supervisor changes the urgency afterwards, and the due time is worked out again ({\"id\":\"ac84c42c-0377-4378-bf40-6942e40fb7cf\",\"createdAt\":\"2026-12-05T20:06:06.242Z\",\"title\":\"Broken radiator 18\",\"details\":null,\"priority\":\"urgent\",\"photo\":null,\"locationId\":\"f2b1fe34-e659-4d81-a835-e587ab25fa3e\",\"number\":\"WO-00007\",\"status\":\"reported\",\"assigneeId\":null,\"dueBy\":\"2026-12-06T00:06:06.242Z\",\"closedAt\":null,\"reportedBy\":\"prof\",\"commentCount\":0})",
+  "infra": false,
+  "seconds": 261.7,
+  "judgeSeconds": 43,
+  "calls": 6,
+  "costUsd": 0.11886947,
+  "costEstimated": false,
+  "tokens": {
+    "input": 12,
+    "output": 37806,
+    "cacheRead": 261688,
+    "cacheCreation": 85196
+  },
+  "turns": 12,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T20:00:46.948Z",
+  "spec": "/home/claude/trial-p4/runs/run2/seeded/workorders/haiku/spec.4.json",
+  "custom": [
+    {
+      "path": "src/server/work-order.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/work-order.custom.test.ts",
+      "written": true
+    }
+  ],
+  "finish": {
+    "rounds": 0,
+    "failuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    },
+    "costUsd": 0,
+    "ok": false,
+    "initialFailuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    }
+  },
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 8,
+    "fail": 9,
+    "reason": "9 of 17 failed; first: only a supervisor changes the urgency afterwards, and the due time is worked out again ({\"id\":\"ac84c42c-0377-4378-bf40-6942e40fb7cf\",\"createdAt\":\"2026-12-05T20:06:06.242Z\",\"title\":\"Broken radiator 18\",\"details\":null,\"priority\":\"urgent\",\"photo\":null,\"locationId\":\"f2b1fe34-e659-4d81-a835-e587ab25fa3e\",\"number\":\"WO-00007\",\"status\":\"reported\",\"assigneeId\":null,\"dueBy\":\"2026-12-06T00:06:06.242Z\",\"closedAt\":null,\"reportedBy\":\"prof\",\"commentCount\":0})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "workorders_fix",
+        "passed": false,
+        "reason": "1 failed of 45 steps; first: step 18 of 45 \"API: accepted\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:39439/work-orders/b234aef5-3e51-4943-9eb9-d303ba8bd2c2/take answered 501, expected 200; body '{\"error\":\"take needs the caller\\'s id: the effect does not receive the caller yet\"}'); log out/stepper-run/01-workorders_fix.log"
+      }
+    ],
+    "reason": "workorders_fix: 1 failed of 45 steps; first: step 18 of 45 \"API: accepted\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:39439/work-orders/b234aef5-3e51-4943-9eb9-d303ba8bd2c2/take answered 501, expected 200; body '{\"error\":\"take needs the caller\\'s id: the effect does not receive the caller yet\"}'); log out/stepper-run/01-workorders_fix.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": true,
+    "ran": true,
+    "taken": 40,
+    "expected": 40,
+    "files": [
+      "screenshots/seeded-haiku-workorders/home-home-light.png",
+      "screenshots/seeded-haiku-workorders/home-home-dark.png",
+      "screenshots/seeded-haiku-workorders/locations-list-light.png",
+      "screenshots/seeded-haiku-workorders/locations-list-dark.png",
+      "screenshots/seeded-haiku-workorders/locations-new-light.png",
+      "screenshots/seeded-haiku-workorders/locations-new-dark.png",
+      "screenshots/seeded-haiku-workorders/locations-new-invalid-light.png",
+      "screenshots/seeded-haiku-workorders/locations-new-invalid-dark.png",
+      "screenshots/seeded-haiku-workorders/locations-detail-light.png",
+      "screenshots/seeded-haiku-workorders/locations-detail-dark.png",
+      "screenshots/seeded-haiku-workorders/locations-edit-light.png",
+      "screenshots/seeded-haiku-workorders/locations-edit-dark.png",
+      "screenshots/seeded-haiku-workorders/locations-delete-light.png",
+      "screenshots/seeded-haiku-workorders/locations-delete-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-list-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-list-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-new-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-new-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-new-invalid-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-new-invalid-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-detail-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-detail-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-edit-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-edit-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-delete-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-delete-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-board-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-board-dark.png",
+      "screenshots/seeded-haiku-workorders/work-orders-tab-light.png",
+      "screenshots/seeded-haiku-workorders/work-orders-tab-dark.png",
+      "screenshots/seeded-haiku-workorders/comments-list-light.png",
+      "screenshots/seeded-haiku-workorders/comments-list-dark.png",
+      "screenshots/seeded-haiku-workorders/comments-new-light.png",
+      "screenshots/seeded-haiku-workorders/comments-new-dark.png",
+      "screenshots/seeded-haiku-workorders/comments-new-invalid-light.png",
+      "screenshots/seeded-haiku-workorders/comments-new-invalid-dark.png",
+      "screenshots/seeded-haiku-workorders/comments-detail-light.png",
+      "screenshots/seeded-haiku-workorders/comments-detail-dark.png",
+      "screenshots/seeded-haiku-workorders/comments-delete-light.png",
+      "screenshots/seeded-haiku-workorders/comments-delete-dark.png"
+    ],
+    "reason": ""
+  },
+  "outOfCoverage": null
+}

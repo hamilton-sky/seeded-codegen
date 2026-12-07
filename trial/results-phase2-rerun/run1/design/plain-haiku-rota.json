@@ -1,0 +1,67 @@
+{
+  "cell": "plain-haiku-rota",
+  "automated": {
+    "score": 31,
+    "parts": {
+      "overflow": 0,
+      "axe": 60,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 50
+    },
+    "missing": [
+      "long.desktop",
+      "long.phone"
+    ],
+    "counts": {
+      "overflow": 31,
+      "axe": 8,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": [
+        "phone-nav"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: no probes file (exit 1): could not create the sample rows: POST /volunteers answered 400: {\"error\":\"userName: Too big: expected string to have <=50 characters\"} | not captured: every page (38)",
+    "long.desktop: some pages not captured",
+    "long.phone: no probes file (exit 1): could not create the sample rows: POST /volunteers answered 400: {\"error\":\"userName: Too big: expected string to have <=50 characters\"} | not captured: every page (38)",
+    "long.phone: some pages not captured"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 2,
+      "density": 2.5,
+      "copy": 1,
+      "destructive": 2,
+      "responsive": 2,
+      "theme": 1.5
+    },
+    "score": 50,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: The kit is applied the same way in light and dark, uses a sidebar with a phone drawer, and has a strong delete confirmation that names the volunteer and their sign-ups; it loses points because long text pushes table columns off the right edge, and because a raw ID row and \"Signup 494AAF\" show on the detail page. B: The text falls back to an unstyled serif font with default blue links, form errors show machine text (\"Too small: expected string to have >=2 characters\"), the form has no Cancel, the delete dialog doesn't name the volunteer, the cluttered header has no phone menu, and phone numbers wrap onto three lines on the phone."
+    },
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: App A looks polished and consistent in both light and dark. Its error messages are written for people (\"Enter a full name\"), and its delete dialog names the volunteer and says how many sign-ups go with them. It loses points for a few things: the detail page shows a raw UUID, sign-up links are labelled with a hex id (\"Signup 494AAF\"), and long text pushes columns out of view on both desktop and phone. B: App B falls back to an unstyled serif browser font and default blue links. Its errors are machine text (\"Too small: expected string to have >=2 characters\"), the form has no Cancel button, and the delete dialog doesn't name the volunteer. On the phone there is no menu: the navigation and sign-in controls stay stacked above the content, and the phone number wraps across three lines."
+    }
+  ],
+  "score": 42.4
+}

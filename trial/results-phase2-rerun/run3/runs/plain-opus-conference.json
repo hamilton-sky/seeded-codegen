@@ -1,0 +1,74 @@
+{
+  "cell": "plain-opus-conference",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "conference",
+  "status": "ok",
+  "reason": "1 of 15 failed; first: a session starts as a draft; times come back in UTC; tracks and speakers are kept without repeats (Expected values to be strictly equal:)",
+  "infra": false,
+  "seconds": 682.3,
+  "judgeSeconds": 68,
+  "calls": 1,
+  "costUsd": 2.8569506000000002,
+  "costEstimated": false,
+  "tokens": {
+    "input": 50,
+    "output": 86724,
+    "cacheRead": 1542393,
+    "cacheCreation": 101724
+  },
+  "turns": 48,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T23:24:35.064Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 14,
+    "fail": 1,
+    "reason": "1 of 15 failed; first: a session starts as a draft; times come back in UTC; tracks and speakers are kept without repeats (Expected values to be strictly equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "conference_programme",
+        "passed": false,
+        "reason": "1 failed of 38 steps; first: step 23 of 38 \"UI: write the abstract\" conference_edit failed (conference_edit: the row's page does not show {'Abstract': 'Why the **boring** choice keeps winning.\\n\\nTen years of picking Postgres.'}; it shows {'Id': '1be38cce-1b6d-4a41-92c8-6f79ea121705', 'Title': 'Keynote: boring technology', 'Abstract': 'Why the boring choice keeps winning.Ten years of picki); log out/stepper-run/01-conference_programme.log"
+      }
+    ],
+    "reason": "conference_programme: 1 failed of 38 steps; first: step 23 of 38 \"UI: write the abstract\" conference_edit failed (conference_edit: the row's page does not show {'Abstract': 'Why the **boring** choice keeps winning.\\n\\nTen years of picking Postgres.'}; it shows {'Id': '1be38cce-1b6d-4a41-92c8-6f79ea121705', 'Title': 'Keynote: boring technology', 'Abstract': 'Why the boring choice keeps winning.Ten years of picki); log out/stepper-run/01-conference_programme.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n  stack: |-\n    TestContext.<anonymous> (file:///home/claude/trial-p2/runs/run3/plain/conference/opus/app/test/api.test.ts:86:10)\n    process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    async Test.run (node:internal/test_runner/test:1054:7)\n    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)\n  ...\n1..1\n# tests 1\n# suites 0\n# pass 0\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 12301.205992"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 38,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (38)"
+  },
+  "outOfCoverage": null
+}

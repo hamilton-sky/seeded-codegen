@@ -1,0 +1,20 @@
+{
+  "cell": "plain-opus-assets",
+  "automated": {
+    "score": null,
+    "unscored": "could not create the sample rows: POST /laptops answered 400: {\"error\":\"serial: must be 4 to 30 letters and digits\"} | not captured: every page (48)",
+    "parts": {},
+    "missing": [],
+    "counts": {}
+  },
+  "notes": [
+    "default.desktop: no probes file (exit 1): could not create the sample rows: POST /laptops answered 400: {\"error\":\"serial: must be 4 to 30 letters and digits\"} | not captured: every page (48)",
+    "default.desktop: some pages not captured",
+    "default.phone: no probes file (exit 1): could not create the sample rows: POST /laptops answered 400: {\"error\":\"serial: must be 4 to 30 letters and digits\"} | not captured: every page (48)",
+    "default.phone: some pages not captured",
+    "long.desktop: no probes file (exit 1): could not create the sample rows: POST /laptops answered 400: {\"error\":\"serial: must be 4 to 30 letters and digits\"} | not captured: every page (48)",
+    "long.desktop: some pages not captured",
+    "long.phone: no probes file (exit 1): could not create the sample rows: POST /laptops answered 400: {\"error\":\"serial: must be 4 to 30 letters and digits\"} | not captured: every page (48)",
+    "long.phone: some pages not captured"
+  ]
+}

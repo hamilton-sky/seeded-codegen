@@ -1,0 +1,108 @@
+{
+  "cell": "seeded-haiku-expenses",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "expenses",
+  "status": "ok",
+  "reason": "3 of 16 failed; first: a manager approves, never their own expense, and the approval is remembered (Expected values to be strictly equal:)",
+  "infra": false,
+  "seconds": 207.1,
+  "judgeSeconds": 34,
+  "calls": 3,
+  "costUsd": 0.04833093,
+  "costEstimated": false,
+  "tokens": {
+    "input": 8,
+    "output": 28708,
+    "cacheRead": 130908,
+    "cacheCreation": 56522
+  },
+  "turns": 7,
+  "retries": 1,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T19:50:18.167Z",
+  "spec": "/home/claude/trial-p4/runs/run2/seeded/expenses/haiku/spec.1.json",
+  "custom": [
+    {
+      "path": "src/server/cost-centre.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/expense.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/cost-centre.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/expense.custom.test.ts",
+      "written": true
+    }
+  ],
+  "finish": {
+    "rounds": 0,
+    "failuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    },
+    "costUsd": 0,
+    "ok": false,
+    "initialFailuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    }
+  },
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 13,
+    "fail": 3,
+    "reason": "3 of 16 failed; first: a manager approves, never their own expense, and the approval is remembered (Expected values to be strictly equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "expenses_reimburse",
+        "passed": false,
+        "reason": "1 failed of 46 steps; first: step 6 of 46 \"UI: filing an expense with nobody signed in is refused\" expenses_create failed (expenses_create: set_value() did not put 'CC-104' into the Cost centre field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-expenses_reimburse.log"
+      }
+    ],
+    "reason": "expenses_reimburse: 1 failed of 46 steps; first: step 6 of 46 \"UI: filing an expense with nobody signed in is refused\" expenses_create failed (expenses_create: set_value() did not put 'CC-104' into the Cost centre field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-expenses_reimburse.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+  },
+  "outOfCoverage": null
+}

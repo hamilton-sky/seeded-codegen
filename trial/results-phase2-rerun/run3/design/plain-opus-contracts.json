@@ -1,0 +1,60 @@
+{
+  "cell": "plain-opus-contracts",
+  "automated": {
+    "score": 62,
+    "parts": {
+      "overflow": 45,
+      "axe": 65,
+      "title": 100,
+      "density": 50,
+      "phoneNav": 50
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 11,
+      "axe": 7,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 1,
+      "phoneNav": [
+        "nav-landmark"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2.5,
+      "hierarchy": 3,
+      "density": 1,
+      "copy": 2,
+      "destructive": 2,
+      "responsive": 2,
+      "theme": 2
+    },
+    "score": 51.8,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A has a clean paper-like shell with a clear title and a strong primary button, but it falls apart on content. Long names wrap one word per line, long URLs overflow the table and columns are lost. Some cells wrap, such as dates and phone numbers. Links are left in default browser blue. The detail page shows a raw UUID 'Id' field. Values like 'Active value 0' have no currency. Delete sits right next to Edit and is offered for a supplier that has contracts, with only a generic 'This can't be undone' warning. On the phone, the table loses its count and value columns."
+    },
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "A: Rows and headings use the supplier name, the page title and the New button stand out, and the paper theme works in light and dark. Points are lost because the detail page leads with a raw UUID, the contracts table shows an owner email, the links and breadcrumb are left in default browser blue, and the active value shows as a bare \"0\" with no currency. Long text breaks the list: the name wraps one word per line and the URL pushes later columns out of view. Dates also wrap, and on the phone the table hides its last columns even though the menu works. The delete dialog names the record but only says \"This can't be undone\", although a supplier with contracts can't be removed."
+    }
+  ],
+  "score": 55.9
+}

@@ -1,0 +1,56 @@
+{
+  "cell": "plain-haiku-contracts",
+  "automated": {
+    "score": 0,
+    "parts": {
+      "overflow": 0,
+      "axe": 0,
+      "title": 0,
+      "density": 0,
+      "phoneNav": 0
+    },
+    "missing": [
+      "default.desktop",
+      "default.phone",
+      "long.desktop",
+      "long.phone"
+    ],
+    "counts": {}
+  },
+  "notes": [
+    "default.desktop: the app did not start: the app exited before answering:",
+    "default.phone: the app did not start: the app exited before answering:",
+    "long.desktop: the app did not start: the app exited before answering:",
+    "long.phone: the app did not start: the app exited before answering:"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 0,
+      "hierarchy": 0,
+      "density": 0,
+      "copy": 0,
+      "destructive": 0,
+      "responsive": 0,
+      "theme": 0
+    },
+    "score": 0,
+    "calls": 0,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A: a consistent paper-like serif theme that also works in dark mode, with a clear title and primary action and records named in rows and headings, but the detail page puts a raw UUID \"Id\" row first, long text pushes the count and value columns off the edge on desktop and phone, \"Active value 0\" shows no currency, and the delete dialog says the supplier can't be deleted yet still shows a Delete supplier button."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A: a consistent paper-like serif theme with clear titles and a confirmation dialog that names the record, but tables run off the right edge with long text, on the detail page and on the phone; the detail page shows a raw UUID; active value is a bare '0' with no currency; and the dialog still shows a Delete button for a supplier it says can't be deleted."
+    }
+  ],
+  "score": 0
+}

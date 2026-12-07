@@ -1,0 +1,55 @@
+{
+  "cell": "seeded-opus-workorders",
+  "automated": {
+    "score": 99,
+    "parts": {
+      "overflow": 100,
+      "axe": 95,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 1,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 2,
+      "phoneNav": []
+    }
+  },
+  "notes": [],
+  "rubric": {
+    "criteria": {
+      "identity": 2.5,
+      "hierarchy": 2,
+      "density": 1,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 3,
+      "theme": 2
+    },
+    "score": 58.9,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: I gave it 3s nearly everywhere and 2 for phone. It has tight, consistent shadcn-style light and dark themes and a delete dialog that names the record, but the detail page shows a raw UUID 'Id' row first, the empty form says 'Floor must be a whole number' instead of saying it's required, the delete dialog says 'will be removed' even though the record has work orders, and the phone view has no menu, so nav links and account controls sit crammed together. B: I scored it lower on density (1), hierarchy, identity and theme (2 each). It has a real phone drawer menu, friendly form errors and a delete dialog that explains why it's blocked, but a sign-in panel and unstyled native dropdowns take over the header, the name column sits behind a checkbox, the detail page shows a UUID and a work-order table that cuts off and wraps cells, and the roomy layout ignores the compact request."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: The compact shadcn-style top-nav build is clean in both light and dark, and its delete dialog names the record and says what happens. It loses points because the detail page shows a raw UUID, an empty floor gets the error \"Floor must be a whole number\", and on the phone the nav just wraps instead of opening a menu (the menu-open screenshot is the same as the phone list). B: The phone menu and the delete copy are good, but the build is not compact. A sign-in form clutters the header, the selects are unstyled native controls, the detail page shows a raw UUID, and its work-orders table cuts off a column and wraps cells like \"Details 1\" and \"WO-00001\"."
+    }
+  ],
+  "score": 74.9
+}

@@ -1,0 +1,60 @@
+{
+  "cell": "plain-haiku-menu",
+  "automated": {
+    "score": 90,
+    "parts": {
+      "overflow": 70,
+      "axe": 80,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 6,
+      "axe": 4,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 2,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (16)",
+    "default.phone: not captured (16)",
+    "long.desktop: not captured (16)",
+    "long.phone: not captured (16)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 3,
+      "copy": 3,
+      "destructive": 2,
+      "responsive": 3,
+      "theme": 3
+    },
+    "score": 71.4,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: A clean, consistent paper theme with clear primary actions and helpful error messages, but the detail page shows a raw UUID and the delete dialog sits in the top-left corner without naming the record. B: The delete dialog names the record and the phone menu is a good drawer, but on the phone the table is cut off and hides the cost column, the wide checkbox column wastes space, and the serif, native-control look is a long way from shadcn style."
+    },
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: The delete dialog names the record and has a breadcrumb, but the serif type with native selects doesn't read as shadcn, the rows are oversized, the empty checkbox column wastes space, the detail page shows a raw UUID, and on the phone the table is cut off and the cost column is lost. B: A tight, consistent shadcn-style look that holds up in light, dark and on the phone, but the delete dialog sits stuck in the top-left corner and doesn't name the ingredient, the solid Delete button sits right next to Edit, and the detail page also shows a raw UUID."
+    }
+  ],
+  "score": 78.8
+}

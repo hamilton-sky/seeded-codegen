@@ -1,0 +1,74 @@
+{
+  "cell": "plain-opus-grants",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "grants",
+  "status": "ok",
+  "reason": "5 of 15 failed; first: anyone signed in applies; it is a draft that belongs to them, with no reviews yet (Expected values to be strictly equal:)",
+  "infra": false,
+  "seconds": 689.3,
+  "judgeSeconds": 59,
+  "calls": 1,
+  "costUsd": 2.969427800000001,
+  "costEstimated": false,
+  "tokens": {
+    "input": 44,
+    "output": 89786,
+    "cacheRead": 1559419,
+    "cacheCreation": 107706
+  },
+  "turns": 52,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T17:41:13.017Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 10,
+    "fail": 5,
+    "reason": "5 of 15 failed; first: anyone signed in applies; it is a draft that belongs to them, with no reviews yet (Expected values to be strictly equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "grants_round",
+        "passed": false,
+        "reason": "1 failed of 49 steps; first: step 42 of 49 \"UI: three reviews averaging 7.67\" grants_assert_detail failed (grants_assert_detail: expected {'Status': 'in-review', 'Review count': '3', 'Average score': '7.67'}; the page shows {'Review count': '0', 'Average score': ''}); log out/stepper-run/01-grants_round.log"
+      }
+    ],
+    "reason": "grants_round: 1 failed of 49 steps; first: step 42 of 49 \"UI: three reviews averaging 7.67\" grants_assert_detail failed (grants_assert_detail: expected {'Status': 'in-review', 'Review count': '3', 'Average score': '7.67'}; the page shows {'Review count': '0', 'Average score': ''}); log out/stepper-run/01-grants_round.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n# Subtest: drafts can be deleted only by their applicant\nok 4 - drafts can be deleted only by their applicant\n  ---\n  duration_ms: 25.790315\n  type: 'test'\n  ...\n1..4\n# tests 4\n# suites 0\n# pass 2\n# fail 2\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 3427.228933"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 52,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (52)"
+  },
+  "outOfCoverage": null
+}

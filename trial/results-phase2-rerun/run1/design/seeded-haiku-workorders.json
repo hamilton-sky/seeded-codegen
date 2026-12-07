@@ -1,0 +1,55 @@
+{
+  "cell": "seeded-haiku-workorders",
+  "automated": {
+    "score": 98,
+    "parts": {
+      "overflow": 100,
+      "axe": 90,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 2,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 2,
+      "phoneNav": []
+    }
+  },
+  "notes": [],
+  "rubric": {
+    "criteria": {
+      "identity": 2.5,
+      "hierarchy": 2.5,
+      "density": 2,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 3,
+      "theme": 2.5
+    },
+    "score": 66.1,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: A tidy shadcn-style shell with a good delete dialog that names the record, but the large sign-in panel wastes space on a compact request and the detail page shows a raw UUID. B: Compact and well themed in light and dark, but the page title is weak, the detail page shows a raw UUID, and the delete dialog never names the record, with a solid red Delete button right next to Edit."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: Tight, consistent shadcn-style UI that fits the compact request and has a working dark theme and phone menu. It falls short on two things: the detail page shows a raw UUID, and the delete dialog doesn't name the record or warn that it can't be undone. B: The delete confirmation is good: it names the record and says it can't be undone. But the large sign-in panel takes over the header, the abbreviation badges (OV/LO/WO/CO) and the checkbox first column weaken hierarchy and identity, and the roomy spacing and wrapping long names don't fit the compact request."
+    }
+  ],
+  "score": 78.9
+}

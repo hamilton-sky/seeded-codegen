@@ -1,0 +1,111 @@
+{
+  "cell": "plain-opus-menu",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "menu",
+  "status": "ok",
+  "reason": "1 of 16 failed; first: a dish on the menu can be retired, and a retired dish brought back as a draft (only a dish on the menu is retired)",
+  "infra": false,
+  "seconds": 463.1,
+  "judgeSeconds": 96,
+  "calls": 1,
+  "costUsd": 1.9101848000000001,
+  "costEstimated": false,
+  "tokens": {
+    "input": 48,
+    "output": 54162,
+    "cacheRead": 1151684,
+    "cacheCreation": 74552
+  },
+  "turns": 53,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T00:17:26.500Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 15,
+    "fail": 1,
+    "reason": "1 of 16 failed; first: a dish on the menu can be retired, and a retired dish brought back as a draft (only a dish on the menu is retired)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "menu_costing",
+        "passed": false,
+        "reason": "1 failed of 30 steps; first: step 26 of 30 \"UI: list the mains on the menu\" menu_open_list failed (menu_open_list: set_filter() did not set the Section filter to 'main'); log out/stepper-run/01-menu_costing.log"
+      }
+    ],
+    "reason": "menu_costing: 1 failed of 30 steps; first: step 26 of 30 \"UI: list the mains on the menu\" menu_open_list failed (menu_open_list: set_filter() did not set the Section filter to 'main'); log out/stepper-run/01-menu_costing.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 36,
+    "expected": 40,
+    "files": [
+      "screenshots/plain-opus-menu/ingredients-list-light.png",
+      "screenshots/plain-opus-menu/ingredients-list-dark.png",
+      "screenshots/plain-opus-menu/ingredients-new-light.png",
+      "screenshots/plain-opus-menu/ingredients-new-dark.png",
+      "screenshots/plain-opus-menu/ingredients-new-invalid-light.png",
+      "screenshots/plain-opus-menu/ingredients-new-invalid-dark.png",
+      "screenshots/plain-opus-menu/ingredients-detail-light.png",
+      "screenshots/plain-opus-menu/ingredients-detail-dark.png",
+      "screenshots/plain-opus-menu/ingredients-edit-light.png",
+      "screenshots/plain-opus-menu/ingredients-edit-dark.png",
+      "screenshots/plain-opus-menu/ingredients-delete-light.png",
+      "screenshots/plain-opus-menu/ingredients-delete-dark.png",
+      "screenshots/plain-opus-menu/dishes-list-light.png",
+      "screenshots/plain-opus-menu/dishes-list-dark.png",
+      "screenshots/plain-opus-menu/dishes-new-light.png",
+      "screenshots/plain-opus-menu/dishes-new-dark.png",
+      "screenshots/plain-opus-menu/dishes-new-invalid-light.png",
+      "screenshots/plain-opus-menu/dishes-new-invalid-dark.png",
+      "screenshots/plain-opus-menu/dishes-detail-light.png",
+      "screenshots/plain-opus-menu/dishes-detail-dark.png",
+      "screenshots/plain-opus-menu/dishes-edit-light.png",
+      "screenshots/plain-opus-menu/dishes-edit-dark.png",
+      "screenshots/plain-opus-menu/dishes-delete-light.png",
+      "screenshots/plain-opus-menu/dishes-delete-dark.png",
+      "screenshots/plain-opus-menu/dish-lines-list-light.png",
+      "screenshots/plain-opus-menu/dish-lines-list-dark.png",
+      "screenshots/plain-opus-menu/dish-lines-new-light.png",
+      "screenshots/plain-opus-menu/dish-lines-new-dark.png",
+      "screenshots/plain-opus-menu/dish-lines-new-invalid-light.png",
+      "screenshots/plain-opus-menu/dish-lines-new-invalid-dark.png",
+      "screenshots/plain-opus-menu/dish-lines-detail-light.png",
+      "screenshots/plain-opus-menu/dish-lines-detail-dark.png",
+      "screenshots/plain-opus-menu/dish-lines-edit-light.png",
+      "screenshots/plain-opus-menu/dish-lines-edit-dark.png",
+      "screenshots/plain-opus-menu/dish-lines-delete-light.png",
+      "screenshots/plain-opus-menu/dish-lines-delete-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 36 screenshots"
+  },
+  "outOfCoverage": null
+}

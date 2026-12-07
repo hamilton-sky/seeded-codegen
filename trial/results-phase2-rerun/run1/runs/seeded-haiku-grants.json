@@ -1,0 +1,167 @@
+{
+  "cell": "seeded-haiku-grants",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "grants",
+  "status": "ok",
+  "reason": "6 of 15 failed; first: an application is held to its limits ({\"summary\":\"ssssssssssssssssssssssssssssssssssssssssssssssss)",
+  "infra": false,
+  "seconds": 256.1,
+  "judgeSeconds": 93,
+  "calls": 5,
+  "costUsd": 0.10251135,
+  "costEstimated": false,
+  "tokens": {
+    "input": 10,
+    "output": 40107,
+    "cacheRead": 199102,
+    "cacheCreation": 78269
+  },
+  "turns": 10,
+  "retries": 2,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T19:13:25.489Z",
+  "spec": "/home/claude/trial-p4/runs/run1/seeded/grants/haiku/spec.3.json",
+  "custom": [
+    {
+      "path": "src/server/proposal.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/review.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/reviewer.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/proposal.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/review.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/reviewer.custom.test.ts",
+      "written": true
+    }
+  ],
+  "finish": {
+    "rounds": 0,
+    "failuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    },
+    "costUsd": 0,
+    "ok": false,
+    "initialFailuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    }
+  },
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 9,
+    "fail": 6,
+    "reason": "6 of 15 failed; first: an application is held to its limits ({\"summary\":\"ssssssssssssssssssssssssssssssssssssssssssssssss)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "grants_round",
+        "passed": false,
+        "reason": "1 failed of 49 steps; first: step 22 of 49 \"UI: a draft with no reviews\" grants_assert_detail failed (grants_assert_detail: expected {'Title': 'Murals for the bus station', 'Organisation': 'Bus Station Arts', 'Amount requested': '18500', 'Status': 'draft', 'Review count': '0'}; the page shows {'Amount requested': None}); log out/stepper-run/01-grants_round.log"
+      }
+    ],
+    "reason": "grants_round: 1 failed of 49 steps; first: step 22 of 49 \"UI: a draft with no reviews\" grants_assert_detail failed (grants_assert_detail: expected {'Title': 'Murals for the bus station', 'Organisation': 'Bus Station Arts', 'Amount requested': '18500', 'Status': 'draft', 'Review count': '0'}; the page shows {'Amount requested': None}); log out/stepper-run/01-grants_round.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 50,
+    "expected": 52,
+    "files": [
+      "screenshots/seeded-haiku-grants/home-home-light.png",
+      "screenshots/seeded-haiku-grants/home-home-dark.png",
+      "screenshots/seeded-haiku-grants/organisations-list-light.png",
+      "screenshots/seeded-haiku-grants/organisations-list-dark.png",
+      "screenshots/seeded-haiku-grants/organisations-new-light.png",
+      "screenshots/seeded-haiku-grants/organisations-new-dark.png",
+      "screenshots/seeded-haiku-grants/organisations-new-invalid-light.png",
+      "screenshots/seeded-haiku-grants/organisations-new-invalid-dark.png",
+      "screenshots/seeded-haiku-grants/organisations-detail-light.png",
+      "screenshots/seeded-haiku-grants/organisations-detail-dark.png",
+      "screenshots/seeded-haiku-grants/organisations-edit-light.png",
+      "screenshots/seeded-haiku-grants/organisations-edit-dark.png",
+      "screenshots/seeded-haiku-grants/organisations-delete-light.png",
+      "screenshots/seeded-haiku-grants/organisations-delete-dark.png",
+      "screenshots/seeded-haiku-grants/reviewers-list-light.png",
+      "screenshots/seeded-haiku-grants/reviewers-list-dark.png",
+      "screenshots/seeded-haiku-grants/reviewers-new-light.png",
+      "screenshots/seeded-haiku-grants/reviewers-new-dark.png",
+      "screenshots/seeded-haiku-grants/reviewers-new-invalid-light.png",
+      "screenshots/seeded-haiku-grants/reviewers-new-invalid-dark.png",
+      "screenshots/seeded-haiku-grants/reviewers-detail-light.png",
+      "screenshots/seeded-haiku-grants/reviewers-detail-dark.png",
+      "screenshots/seeded-haiku-grants/reviewers-edit-light.png",
+      "screenshots/seeded-haiku-grants/reviewers-edit-dark.png",
+      "screenshots/seeded-haiku-grants/reviewers-delete-light.png",
+      "screenshots/seeded-haiku-grants/reviewers-delete-dark.png",
+      "screenshots/seeded-haiku-grants/proposals-list-light.png",
+      "screenshots/seeded-haiku-grants/proposals-list-dark.png",
+      "screenshots/seeded-haiku-grants/proposals-new-light.png",
+      "screenshots/seeded-haiku-grants/proposals-new-dark.png",
+      "screenshots/seeded-haiku-grants/proposals-new-invalid-light.png",
+      "screenshots/seeded-haiku-grants/proposals-new-invalid-dark.png",
+      "screenshots/seeded-haiku-grants/proposals-detail-light.png",
+      "screenshots/seeded-haiku-grants/proposals-detail-dark.png",
+      "screenshots/seeded-haiku-grants/proposals-edit-light.png",
+      "screenshots/seeded-haiku-grants/proposals-edit-dark.png",
+      "screenshots/seeded-haiku-grants/proposals-delete-light.png",
+      "screenshots/seeded-haiku-grants/proposals-delete-dark.png",
+      "screenshots/seeded-haiku-grants/reviews-list-light.png",
+      "screenshots/seeded-haiku-grants/reviews-list-dark.png",
+      "screenshots/seeded-haiku-grants/reviews-new-light.png",
+      "screenshots/seeded-haiku-grants/reviews-new-dark.png",
+      "screenshots/seeded-haiku-grants/reviews-new-invalid-light.png",
+      "screenshots/seeded-haiku-grants/reviews-new-invalid-dark.png",
+      "screenshots/seeded-haiku-grants/reviews-detail-light.png",
+      "screenshots/seeded-haiku-grants/reviews-detail-dark.png",
+      "screenshots/seeded-haiku-grants/reviews-edit-light.png",
+      "screenshots/seeded-haiku-grants/reviews-edit-dark.png",
+      "screenshots/seeded-haiku-grants/reviews-delete-light.png",
+      "screenshots/seeded-haiku-grants/reviews-delete-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 50 screenshots"
+  },
+  "outOfCoverage": null
+}

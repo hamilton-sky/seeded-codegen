@@ -1,0 +1,74 @@
+{
+  "cell": "plain-haiku-expenses",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "expenses",
+  "status": "ok",
+  "reason": "1 of 16 failed; first: a cost centre lists its expenses (listed.map is not a function)",
+  "infra": false,
+  "seconds": 600.9,
+  "judgeSeconds": 32,
+  "calls": 1,
+  "costUsd": 0.38153240000000005,
+  "costEstimated": false,
+  "tokens": {
+    "input": 24,
+    "output": 147278,
+    "cacheRead": 1349824,
+    "cacheCreation": 165935
+  },
+  "turns": 42,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T17:10:54.275Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 15,
+    "fail": 1,
+    "reason": "1 of 16 failed; first: a cost centre lists its expenses (listed.map is not a function)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "expenses_reimburse",
+        "passed": false,
+        "reason": "1 failed of 46 steps; first: step 31 of 46 \"UI: list the approved expenses\" expenses_open_list failed (expenses_open_list: set_filter() did not set the Status filter to 'approved'); log out/stepper-run/01-expenses_reimburse.log"
+      }
+    ],
+    "reason": "expenses_reimburse: 1 failed of 46 steps; first: step 31 of 46 \"UI: list the approved expenses\" expenses_open_list failed (expenses_open_list: set_filter() did not set the Status filter to 'approved'); log out/stepper-run/01-expenses_reimburse.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+  },
+  "outOfCoverage": null
+}

@@ -1,0 +1,1396 @@
+[
+  {
+    "cell": "seeded-haiku-assets",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "assets",
+    "status": "ok",
+    "reason": "8 of 14 failed; first: anyone adds a person, with an email no other person has; only IT changes one (Expected values to be strictly equal:)",
+    "infra": false,
+    "seconds": 300.7,
+    "judgeSeconds": 49,
+    "calls": 4,
+    "costUsd": 0.10950945,
+    "costEstimated": false,
+    "tokens": {
+      "input": 8,
+      "output": 49642,
+      "cacheRead": 128491,
+      "cacheCreation": 98879
+    },
+    "turns": 8,
+    "retries": 1,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T20:10:06.338Z",
+    "spec": "/home/claude/trial-p4/runs/run3/seeded/assets/haiku/spec.1.json",
+    "custom": [
+      {
+        "path": "src/server/laptop.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/licence.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/person.custom.ts",
+        "written": true
+      },
+      {
+        "path": "test/laptop.custom.test.ts",
+        "written": true
+      },
+      {
+        "path": "test/licence.custom.test.ts",
+        "written": true
+      },
+      {
+        "path": "test/person.custom.test.ts",
+        "written": true
+      }
+    ],
+    "finish": {
+      "rounds": 0,
+      "failuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      },
+      "costUsd": 0,
+      "ok": false,
+      "initialFailuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      }
+    },
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 6,
+      "fail": 8,
+      "reason": "8 of 14 failed; first: anyone adds a person, with an email no other person has; only IT changes one (Expected values to be strictly equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "assets_handover",
+          "passed": false,
+          "reason": "1 failed of 37 steps; first: step 1 of 37 \"UI: Noor adds herself on her first day\" assets_create failed (assets_create: the new person's page does not show {'Id': '23eb353e-3abe-417b-817e-e127af1cc599', 'Full name': 'Noor Haddad', 'Email': 'noor.haddad@corp.example', 'Department': 'sales'}; it shows {'Id': '23eb353e-3abe-417b-817e-e127af1cc599', 'Full name': 'Noor Haddad', 'Work email': 'noor.haddad@co); log out/stepper-run/01-assets_handover.log"
+        }
+      ],
+      "reason": "assets_handover: 1 failed of 37 steps; first: step 1 of 37 \"UI: Noor adds herself on her first day\" assets_create failed (assets_create: the new person's page does not show {'Id': '23eb353e-3abe-417b-817e-e127af1cc599', 'Full name': 'Noor Haddad', 'Email': 'noor.haddad@corp.example', 'Department': 'sales'}; it shows {'Id': '23eb353e-3abe-417b-817e-e127af1cc599', 'Full name': 'Noor Haddad', 'Work email': 'noor.haddad@co); log out/stepper-run/01-assets_handover.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 48,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (48)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-clinic",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "clinic",
+    "status": "ok",
+    "reason": "1 of 20 failed; first: the day's list: by practitioner, status and a range of start times, in time order, a page at a time (Expected values to be strictly equal:)",
+    "infra": false,
+    "seconds": 238,
+    "judgeSeconds": 97,
+    "calls": 4,
+    "costUsd": 0.07498393,
+    "costEstimated": false,
+    "tokens": {
+      "input": 12,
+      "output": 33288,
+      "cacheRead": 241949,
+      "cacheCreation": 70805
+    },
+    "turns": 10,
+    "retries": 1,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T20:10:06.338Z",
+    "spec": "/home/claude/trial-p4/runs/run3/seeded/clinic/haiku/spec.1.json",
+    "custom": [
+      {
+        "path": "src/server/appointment.custom.ts",
+        "written": true
+      },
+      {
+        "path": "test/appointment.custom.test.ts",
+        "written": true
+      }
+    ],
+    "finish": {
+      "rounds": 0,
+      "failuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      },
+      "costUsd": 0,
+      "ok": false,
+      "initialFailuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      }
+    },
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 19,
+      "fail": 1,
+      "reason": "1 of 20 failed; first: the day's list: by practitioner, status and a range of start times, in time order, a page at a time (Expected values to be strictly equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "clinic_day",
+          "passed": false,
+          "reason": "1 failed of 41 steps; first: step 23 of 41 \"UI: it shows the physio, the patient, the length and booked\" clinic_assert_detail failed (clinic_assert_detail: expected {'Practitioner': 'Joana Reis', 'Patient': 'Tiago Neves', 'Minutes': '45', 'Status': 'booked'}; the page shows {'Minutes': None}); log out/stepper-run/01-clinic_day.log"
+        }
+      ],
+      "reason": "clinic_day: 1 failed of 41 steps; first: step 23 of 41 \"UI: it shows the physio, the patient, the length and booked\" clinic_assert_detail failed (clinic_assert_detail: expected {'Practitioner': 'Joana Reis', 'Patient': 'Tiago Neves', 'Minutes': '45', 'Status': 'booked'}; the page shows {'Minutes': None}); log out/stepper-run/01-clinic_day.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 34,
+      "expected": 36,
+      "files": [
+        "screenshots/seeded-haiku-clinic/practitioners-list-light.png",
+        "screenshots/seeded-haiku-clinic/practitioners-list-dark.png",
+        "screenshots/seeded-haiku-clinic/practitioners-new-light.png",
+        "screenshots/seeded-haiku-clinic/practitioners-new-dark.png",
+        "screenshots/seeded-haiku-clinic/practitioners-new-invalid-light.png",
+        "screenshots/seeded-haiku-clinic/practitioners-new-invalid-dark.png",
+        "screenshots/seeded-haiku-clinic/practitioners-detail-light.png",
+        "screenshots/seeded-haiku-clinic/practitioners-detail-dark.png",
+        "screenshots/seeded-haiku-clinic/practitioners-edit-light.png",
+        "screenshots/seeded-haiku-clinic/practitioners-edit-dark.png",
+        "screenshots/seeded-haiku-clinic/practitioners-delete-light.png",
+        "screenshots/seeded-haiku-clinic/practitioners-delete-dark.png",
+        "screenshots/seeded-haiku-clinic/patients-list-light.png",
+        "screenshots/seeded-haiku-clinic/patients-list-dark.png",
+        "screenshots/seeded-haiku-clinic/patients-new-light.png",
+        "screenshots/seeded-haiku-clinic/patients-new-dark.png",
+        "screenshots/seeded-haiku-clinic/patients-new-invalid-light.png",
+        "screenshots/seeded-haiku-clinic/patients-new-invalid-dark.png",
+        "screenshots/seeded-haiku-clinic/patients-detail-light.png",
+        "screenshots/seeded-haiku-clinic/patients-detail-dark.png",
+        "screenshots/seeded-haiku-clinic/patients-edit-light.png",
+        "screenshots/seeded-haiku-clinic/patients-edit-dark.png",
+        "screenshots/seeded-haiku-clinic/patients-delete-light.png",
+        "screenshots/seeded-haiku-clinic/patients-delete-dark.png",
+        "screenshots/seeded-haiku-clinic/appointments-list-light.png",
+        "screenshots/seeded-haiku-clinic/appointments-list-dark.png",
+        "screenshots/seeded-haiku-clinic/appointments-new-light.png",
+        "screenshots/seeded-haiku-clinic/appointments-new-dark.png",
+        "screenshots/seeded-haiku-clinic/appointments-new-invalid-light.png",
+        "screenshots/seeded-haiku-clinic/appointments-new-invalid-dark.png",
+        "screenshots/seeded-haiku-clinic/appointments-detail-light.png",
+        "screenshots/seeded-haiku-clinic/appointments-detail-dark.png",
+        "screenshots/seeded-haiku-clinic/appointments-edit-light.png",
+        "screenshots/seeded-haiku-clinic/appointments-edit-dark.png"
+      ],
+      "reason": "trial/screenshots.py exit 1: 34 screenshots"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-conference",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "conference",
+    "status": "custom_failed",
+    "reason": "the same gate failure came back after the model changed its files (retry 3 of 3), so no further call was made: a repeat means the failure is probably not in files the model can change. the generator failed (exit 3):\ngenerated tests: 1 failed: Session: two overlapping creates at once, one wins\nok 197 - initialValues and formBody round-trip a row of the new kinds\n  ---\n  duration_ms: 0.27732\n  type: 'test'\n  ...\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 198 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.364076\n  type: 'test'\n  ...\n1..198\n# tests 198\n# suites 0\n# pass 172\n# fail 1\n# cancelled 0\n# skipped 25\n# todo 0\n# duration_ms 7190.317005",
+    "infra": false,
+    "seconds": 239.4,
+    "judgeSeconds": 36,
+    "calls": 5,
+    "costUsd": 0.11019208,
+    "costEstimated": false,
+    "tokens": {
+      "input": 14,
+      "output": 42144,
+      "cacheRead": 257020,
+      "cacheCreation": 92723
+    },
+    "turns": 11,
+    "retries": 3,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T20:10:06.358Z",
+    "spec": "/home/claude/trial-p4/runs/run3/seeded/conference/haiku/spec.2.json",
+    "custom": [
+      {
+        "path": "src/server/session.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/speaker.custom.ts",
+        "written": true
+      },
+      {
+        "path": "test/session.custom.test.ts",
+        "written": true
+      },
+      {
+        "path": "test/speaker.custom.test.ts",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 10,
+      "fail": 5,
+      "reason": "5 of 15 failed; first: a session is held to its limits: title, length, zone, level, one to three known tracks, one to four known speakers ({\"speakerIds\":[]})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "conference_programme",
+          "passed": false,
+          "reason": "1 failed of 38 steps; first: step 1 of 38 \"UI: add the main hall\" conference_create failed (conference_create: the new room's page does not show {'Id': '52599fdb-699f-4863-9f0d-403416532577', 'Name': 'Main hall', 'Capacity': '800'}; it shows {'Id': '52599fdb-699f-4863-9f0d-403416532577', 'Name': 'Main hall', 'Seats': '800'}); log out/stepper-run/01-conference_programme.log"
+        }
+      ],
+      "reason": "conference_programme: 1 failed of 38 steps; first: step 1 of 38 \"UI: add the main hall\" conference_create failed (conference_create: the new room's page does not show {'Id': '52599fdb-699f-4863-9f0d-403416532577', 'Name': 'Main hall', 'Capacity': '800'}; it shows {'Id': '52599fdb-699f-4863-9f0d-403416532577', 'Name': 'Main hall', 'Seats': '800'}); log out/stepper-run/01-conference_programme.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": false,
+        "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 198 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.440478\n  type: 'test'\n  ...\n1..198\n# tests 198\n# suites 0\n# pass 172\n# fail 1\n# cancelled 0\n# skipped 25\n# todo 0\n# duration_ms 5926.566328"
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "test: exit 1"
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 38,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (38)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-contracts",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "contracts",
+    "status": "spec_invalid",
+    "reason": "the spec was still invalid after 3 retries:\n- Contract.search: notes must be a text field (not a number, a boolean or a date).",
+    "infra": false,
+    "seconds": 74.7,
+    "judgeSeconds": 0,
+    "calls": 4,
+    "costUsd": 0.04124059,
+    "costEstimated": false,
+    "tokens": {
+      "input": 8,
+      "output": 17185,
+      "cacheRead": 181587,
+      "cacheCreation": 16606
+    },
+    "turns": 8,
+    "retries": 3,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T20:14:05.816Z",
+    "spec": "/home/claude/trial-p4/runs/run3/seeded/contracts/haiku/spec.3.json",
+    "custom": [],
+    "acceptance": {
+      "ok": false,
+      "ran": false,
+      "pass": 0,
+      "fail": 0,
+      "reason": "no app"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": false,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "contracts_notice",
+          "passed": false,
+          "reason": "no app"
+        }
+      ],
+      "reason": "no app"
+    },
+    "fits": {
+      "ok": false,
+      "ran": false,
+      "missingDeps": [
+        "express",
+        "zod",
+        "drizzle-orm",
+        "@electric-sql/pglite",
+        "react",
+        "panel-frame-ui"
+      ],
+      "typecheck": {
+        "ok": false,
+        "reason": "no app"
+      },
+      "test": {
+        "ok": false,
+        "reason": "no app"
+      },
+      "build": {
+        "ok": false,
+        "reason": "no app"
+      },
+      "reason": "no app"
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": false,
+      "taken": 0,
+      "expected": 28,
+      "files": [],
+      "reason": "no app"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-expenses",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "expenses",
+    "status": "ok",
+    "reason": "5 of 16 failed; first: a manager approves, never their own expense, and the approval is remembered ({\"error\":\"approve needs the approver's id to refuse self-approval and set approvedBy: not wired yet\"})",
+    "infra": false,
+    "seconds": 209.4,
+    "judgeSeconds": 32,
+    "calls": 3,
+    "costUsd": 0.04680825,
+    "costEstimated": false,
+    "tokens": {
+      "input": 6,
+      "output": 29478,
+      "cacheRead": 80415,
+      "cacheCreation": 57957
+    },
+    "turns": 6,
+    "retries": 1,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T20:14:07.459Z",
+    "spec": "/home/claude/trial-p4/runs/run3/seeded/expenses/haiku/spec.1.json",
+    "custom": [
+      {
+        "path": "src/server/cost-centre.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/expense.custom.ts",
+        "written": true
+      },
+      {
+        "path": "test/cost-centre.custom.test.ts",
+        "written": true
+      },
+      {
+        "path": "test/expense.custom.test.ts",
+        "written": true
+      }
+    ],
+    "finish": {
+      "rounds": 0,
+      "failuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      },
+      "costUsd": 0,
+      "ok": false,
+      "initialFailuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      }
+    },
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 11,
+      "fail": 5,
+      "reason": "5 of 16 failed; first: a manager approves, never their own expense, and the approval is remembered ({\"error\":\"approve needs the approver's id to refuse self-approval and set approvedBy: not wired yet\"})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "expenses_reimburse",
+          "passed": false,
+          "reason": "1 failed of 46 steps; first: step 6 of 46 \"UI: filing an expense with nobody signed in is refused\" expenses_create failed (expenses_create: set_value() did not put 'CC-104' into the Cost centre field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-expenses_reimburse.log"
+        }
+      ],
+      "reason": "expenses_reimburse: 1 failed of 46 steps; first: step 6 of 46 \"UI: filing an expense with nobody signed in is refused\" expenses_create failed (expenses_create: set_value() did not put 'CC-104' into the Cost centre field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-expenses_reimburse.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 28,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-feedback",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "feedback",
+    "status": "ok",
+    "reason": "8 of 12 failed; first: new feedback is new, gets now when no time is given, and is answered in UTC (Expected values to be strictly deep-equal:)",
+    "infra": false,
+    "seconds": 316.5,
+    "judgeSeconds": 22,
+    "calls": 6,
+    "costUsd": 0.19987246,
+    "costEstimated": false,
+    "tokens": {
+      "input": 12,
+      "output": 50547,
+      "cacheRead": 277653,
+      "cacheCreation": 124908
+    },
+    "turns": 12,
+    "retries": 3,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T20:15:10.075Z",
+    "spec": "/home/claude/trial-p4/runs/run3/seeded/feedback/haiku/spec.2.json",
+    "custom": [
+      {
+        "path": "server/feedback_custom.py",
+        "written": true
+      },
+      {
+        "path": "server/topic_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_feedback_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_topic_custom.py",
+        "written": true
+      }
+    ],
+    "finish": {
+      "rounds": 0,
+      "failuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      },
+      "costUsd": 0,
+      "ok": false,
+      "initialFailuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      }
+    },
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 4,
+      "fail": 8,
+      "reason": "8 of 12 failed; first: new feedback is new, gets now when no time is given, and is answered in UTC (Expected values to be strictly deep-equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "feedback_triage",
+          "passed": false,
+          "reason": "1 failed of 39 steps; first: step 1 of 39 \"UI: make the topic late driver\" feedback_create failed (feedback_create: the new topic's page does not show {'Id': 'f71fb882-07db-4f44-a51f-2cd55514204e', 'Name': 'late driver'}; it shows {'Id': 'f71fb882-07db-4f44-a51f-2cd55514204e', 'Topic': 'late driver', 'Feedback count': '0', 'Average score': ''}); log out/stepper-run/01-feedback_triage.log"
+        }
+      ],
+      "reason": "feedback_triage: 1 failed of 39 steps; first: step 1 of 39 \"UI: make the topic late driver\" feedback_create failed (feedback_create: the new topic's page does not show {'Id': 'f71fb882-07db-4f44-a51f-2cd55514204e', 'Name': 'late driver'}; it shows {'Id': 'f71fb882-07db-4f44-a51f-2cd55514204e', 'Topic': 'late driver', 'Feedback count': '0', 'Average score': ''}); log out/stepper-run/01-feedback_triage.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 28,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-fleet",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "fleet",
+    "status": "ok",
+    "reason": "8 of 13 failed; first: a van has a plate like AB-123-CD that no other van has, a make, a fuel, and a tank unless it is electric ({\"plate\":\"ab-123-cd\"})",
+    "infra": false,
+    "seconds": 221.8,
+    "judgeSeconds": 22,
+    "calls": 4,
+    "costUsd": 0.07382621,
+    "costEstimated": false,
+    "tokens": {
+      "input": 8,
+      "output": 30024,
+      "cacheRead": 137174,
+      "cacheCreation": 88165
+    },
+    "turns": 8,
+    "retries": 1,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T20:15:20.607Z",
+    "spec": "/home/claude/trial-p4/runs/run3/seeded/fleet/haiku/spec.1.json",
+    "custom": [
+      {
+        "path": "server/reading_custom.py",
+        "written": true
+      },
+      {
+        "path": "server/van_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_reading_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_van_custom.py",
+        "written": true
+      }
+    ],
+    "finish": {
+      "rounds": 0,
+      "failuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      },
+      "costUsd": 0,
+      "ok": false,
+      "initialFailuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      }
+    },
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 5,
+      "fail": 8,
+      "reason": "8 of 13 failed; first: a van has a plate like AB-123-CD that no other van has, a make, a fuel, and a tank unless it is electric ({\"plate\":\"ab-123-cd\"})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "fleet_log",
+          "passed": false,
+          "reason": "1 failed of 31 steps; first: step 1 of 31 \"UI: add the diesel van\" fleet_create failed (fleet_create: the new van's page does not show {'Id': 'd6873880-c44c-4491-a364-a7a915c5e719', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', 'Tank litres': '80'}; it shows {'Id': 'd6873880-c44c-4491-a364-a7a915c5e719', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', ); log out/stepper-run/01-fleet_log.log"
+        }
+      ],
+      "reason": "fleet_log: 1 failed of 31 steps; first: step 1 of 31 \"UI: add the diesel van\" fleet_create failed (fleet_create: the new van's page does not show {'Id': 'd6873880-c44c-4491-a364-a7a915c5e719', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', 'Tank litres': '80'}; it shows {'Id': 'd6873880-c44c-4491-a364-a7a915c5e719', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', ); log out/stepper-run/01-fleet_log.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 26,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (26)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-grants",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "grants",
+    "status": "gate_failed",
+    "reason": "the generator failed (exit 3):\ntsc: 2 failed: test/audit.test.ts: TS7005: Variable 'NOT_READERS' implicitly has an 'any[]' type.; test/audit.test.ts: TS7034: Variable 'NOT_READERS' implicitly has type 'any[]' in some locations where its type cannot be determined.\nwrote stub: src/server/proposal.custom.ts\nwrote stub: src/server/review.custom.ts\nwrote stub: src/server/reviewer.custom.ts\nwrote stub: test/proposal.custom.test.ts\nwrote stub: test/review.custom.test.ts\nwrote stub: test/reviewer.custom.test.ts\nGATE FAILED (tsc):\ntest/audit.test.ts(55,7): error TS7034: Variable 'NOT_READERS' implicitly has type 'any[]' in some locations where its type cannot be determined.\ntest/audit.test.ts(130,17): error TS7005: Variable 'NOT_READERS' implicitly has an 'any[]' type.",
+    "infra": false,
+    "seconds": 113.3,
+    "judgeSeconds": 94,
+    "calls": 2,
+    "costUsd": 0.02749574,
+    "costEstimated": false,
+    "tokens": {
+      "input": 4,
+      "output": 23178,
+      "cacheRead": 76648,
+      "cacheCreation": 21720
+    },
+    "turns": 4,
+    "retries": 1,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T20:17:39.949Z",
+    "spec": "/home/claude/trial-p4/runs/run3/seeded/grants/haiku/spec.1.json",
+    "custom": [],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 5,
+      "fail": 10,
+      "reason": "10 of 15 failed; first: an application is held to its limits ({\"summary\":\"ssssssssssssssssssssssssssssssssssssssssssssssss)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "grants_round",
+          "passed": false,
+          "reason": "1 failed of 49 steps; first: step 1 of 49 \"UI: the applicant's organisation signs up\" grants_create failed (grants_create: the new organisation's page does not show {'Id': '4247761c-9daa-4b37-8743-f725f436284c', 'Name': 'Bus Station Arts', 'Website': 'https://busarts.example'}; it shows {'Id': '4247761c-9daa-4b37-8743-f725f436284c', 'Organisation name': 'Bus Station Arts', 'Website': 'https://busarts.exam); log out/stepper-run/01-grants_round.log"
+        }
+      ],
+      "reason": "grants_round: 1 failed of 49 steps; first: step 1 of 49 \"UI: the applicant's organisation signs up\" grants_create failed (grants_create: the new organisation's page does not show {'Id': '4247761c-9daa-4b37-8743-f725f436284c', 'Name': 'Bus Station Arts', 'Website': 'https://busarts.example'}; it shows {'Id': '4247761c-9daa-4b37-8743-f725f436284c', 'Organisation name': 'Bus Station Arts', 'Website': 'https://busarts.exam); log out/stepper-run/01-grants_round.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": false,
+        "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\ntest/audit.test.ts(55,7): error TS7034: Variable 'NOT_READERS' implicitly has type 'any[]' in some locations where its type cannot be determined.\ntest/audit.test.ts(130,17): error TS7005: Variable 'NOT_READERS' implicitly has an 'any[]' type."
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "typecheck: exit 2"
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 50,
+      "expected": 52,
+      "files": [
+        "screenshots/seeded-haiku-grants/home-home-light.png",
+        "screenshots/seeded-haiku-grants/home-home-dark.png",
+        "screenshots/seeded-haiku-grants/organisations-list-light.png",
+        "screenshots/seeded-haiku-grants/organisations-list-dark.png",
+        "screenshots/seeded-haiku-grants/organisations-new-light.png",
+        "screenshots/seeded-haiku-grants/organisations-new-dark.png",
+        "screenshots/seeded-haiku-grants/organisations-new-invalid-light.png",
+        "screenshots/seeded-haiku-grants/organisations-new-invalid-dark.png",
+        "screenshots/seeded-haiku-grants/organisations-detail-light.png",
+        "screenshots/seeded-haiku-grants/organisations-detail-dark.png",
+        "screenshots/seeded-haiku-grants/organisations-edit-light.png",
+        "screenshots/seeded-haiku-grants/organisations-edit-dark.png",
+        "screenshots/seeded-haiku-grants/organisations-delete-light.png",
+        "screenshots/seeded-haiku-grants/organisations-delete-dark.png",
+        "screenshots/seeded-haiku-grants/reviewers-list-light.png",
+        "screenshots/seeded-haiku-grants/reviewers-list-dark.png",
+        "screenshots/seeded-haiku-grants/reviewers-new-light.png",
+        "screenshots/seeded-haiku-grants/reviewers-new-dark.png",
+        "screenshots/seeded-haiku-grants/reviewers-new-invalid-light.png",
+        "screenshots/seeded-haiku-grants/reviewers-new-invalid-dark.png",
+        "screenshots/seeded-haiku-grants/reviewers-detail-light.png",
+        "screenshots/seeded-haiku-grants/reviewers-detail-dark.png",
+        "screenshots/seeded-haiku-grants/reviewers-edit-light.png",
+        "screenshots/seeded-haiku-grants/reviewers-edit-dark.png",
+        "screenshots/seeded-haiku-grants/reviewers-delete-light.png",
+        "screenshots/seeded-haiku-grants/reviewers-delete-dark.png",
+        "screenshots/seeded-haiku-grants/proposals-list-light.png",
+        "screenshots/seeded-haiku-grants/proposals-list-dark.png",
+        "screenshots/seeded-haiku-grants/proposals-new-light.png",
+        "screenshots/seeded-haiku-grants/proposals-new-dark.png",
+        "screenshots/seeded-haiku-grants/proposals-new-invalid-light.png",
+        "screenshots/seeded-haiku-grants/proposals-new-invalid-dark.png",
+        "screenshots/seeded-haiku-grants/proposals-detail-light.png",
+        "screenshots/seeded-haiku-grants/proposals-detail-dark.png",
+        "screenshots/seeded-haiku-grants/proposals-edit-light.png",
+        "screenshots/seeded-haiku-grants/proposals-edit-dark.png",
+        "screenshots/seeded-haiku-grants/proposals-delete-light.png",
+        "screenshots/seeded-haiku-grants/proposals-delete-dark.png",
+        "screenshots/seeded-haiku-grants/reviews-list-light.png",
+        "screenshots/seeded-haiku-grants/reviews-list-dark.png",
+        "screenshots/seeded-haiku-grants/reviews-new-light.png",
+        "screenshots/seeded-haiku-grants/reviews-new-dark.png",
+        "screenshots/seeded-haiku-grants/reviews-new-invalid-light.png",
+        "screenshots/seeded-haiku-grants/reviews-new-invalid-dark.png",
+        "screenshots/seeded-haiku-grants/reviews-detail-light.png",
+        "screenshots/seeded-haiku-grants/reviews-detail-dark.png",
+        "screenshots/seeded-haiku-grants/reviews-edit-light.png",
+        "screenshots/seeded-haiku-grants/reviews-edit-dark.png",
+        "screenshots/seeded-haiku-grants/reviews-delete-light.png",
+        "screenshots/seeded-haiku-grants/reviews-delete-dark.png"
+      ],
+      "reason": "trial/screenshots.py exit 1: 50 screenshots"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-lab",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "lab",
+    "status": "ok",
+    "reason": "3 of 14 failed; first: a sample lists its log in the order things happened, and entries are found by who (Expected values to be strictly deep-equal:)",
+    "infra": false,
+    "seconds": 273,
+    "judgeSeconds": 22,
+    "calls": 6,
+    "costUsd": 0.14537711,
+    "costEstimated": false,
+    "tokens": {
+      "input": 18,
+      "output": 52335,
+      "cacheRead": 459186,
+      "cacheCreation": 109444
+    },
+    "turns": 15,
+    "retries": 3,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T20:34:19.762Z",
+    "spec": "/home/claude/trial-p4/runs/run3/seeded/lab/haiku/spec.3.json",
+    "custom": [
+      {
+        "path": "server/handling_custom.py",
+        "written": true
+      },
+      {
+        "path": "server/sample_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_handling_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_sample_custom.py",
+        "written": true
+      }
+    ],
+    "finish": {
+      "rounds": 0,
+      "failuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      },
+      "costUsd": 0,
+      "ok": false,
+      "initialFailuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      }
+    },
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 11,
+      "fail": 3,
+      "reason": "3 of 14 failed; first: a sample lists its log in the order things happened, and entries are found by who (Expected values to be strictly deep-equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "lab_chain",
+          "passed": false,
+          "reason": "1 failed of 41 steps; first: step 11 of 41 \"UI: received, in fridge 3, not handled yet\" lab_assert_detail failed (lab_assert_detail: expected {'Number': 'S-2026-00001', 'Kind': 'water', 'Location': 'Fridge 3, shelf B', 'Status': 'received', 'Handling count': '0'}; the page shows {'Number': None, 'Location': None}); log out/stepper-run/01-lab_chain.log"
+        }
+      ],
+      "reason": "lab_chain: 1 failed of 41 steps; first: step 11 of 41 \"UI: received, in fridge 3, not handled yet\" lab_assert_detail failed (lab_assert_detail: expected {'Number': 'S-2026-00001', 'Kind': 'water', 'Location': 'Fridge 3, shelf B', 'Status': 'received', 'Handling count': '0'}; the page shows {'Number': None, 'Location': None}); log out/stepper-run/01-lab_chain.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 20,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (20)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-menu",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "menu",
+    "status": "custom_failed",
+    "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\nmypy: 1 failed: server/dish_line_custom.py: Incompatible return value type (got \"Row[Any, Any, Any]\", expected \"Row[Any]\")  [return-value]\nmigration plan: no database changes\nGATE FAILED (mypy):\nserver/dish_line_custom.py:39: error: Incompatible return value type (got \"Row[Any, Any, Any]\", expected \"Row[Any]\")  [return-value]\nFound 1 error in 1 file (checked 31 source files)\nreview: the spec was revised after 4 warning(s)",
+    "infra": false,
+    "seconds": 322.1,
+    "judgeSeconds": 60,
+    "calls": 6,
+    "costUsd": 0.33833391,
+    "costEstimated": false,
+    "tokens": {
+      "input": 14,
+      "output": 73603,
+      "cacheRead": 376319,
+      "cacheCreation": 144815
+    },
+    "turns": 13,
+    "retries": 3,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T20:34:19.782Z",
+    "spec": "/home/claude/trial-p4/runs/run3/seeded/menu/haiku/spec.2.json",
+    "custom": [
+      {
+        "path": "server/dish_custom.py",
+        "written": true
+      },
+      {
+        "path": "server/dish_line_custom.py",
+        "written": true
+      },
+      {
+        "path": "server/ingredient_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_dish_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_dish_line_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_ingredient_custom.py",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 14,
+      "fail": 2,
+      "reason": "2 of 16 failed; first: a price cut on a dish on the menu is allowed, and flags it when the margin drops below the floor ({\"error\":\"A dish on the menu can't go below the 65% margin floor: at this price it keeps 60.00%\"})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "menu_costing",
+          "passed": false,
+          "reason": "1 failed of 30 steps; first: step 1 of 30 \"UI: add cod, bought by the kilo\" menu_create failed (menu_create: the new ingredient's page does not show {'Id': 'a306079b-001f-47e8-b2b3-60bdd7ec8cde', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit': '12.4'}; it shows {'Id': 'a306079b-001f-47e8-b2b3-60bdd7ec8cde', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit (€)': '12.4'}); log out/stepper-run/01-menu_costing.log"
+        }
+      ],
+      "reason": "menu_costing: 1 failed of 30 steps; first: step 1 of 30 \"UI: add cod, bought by the kilo\" menu_create failed (menu_create: the new ingredient's page does not show {'Id': 'a306079b-001f-47e8-b2b3-60bdd7ec8cde', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit': '12.4'}; it shows {'Id': 'a306079b-001f-47e8-b2b3-60bdd7ec8cde', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit (€)': '12.4'}); log out/stepper-run/01-menu_costing.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": false,
+        "reason": "exit 1\nserver/dish_line_custom.py:39: error: Incompatible return value type (got \"Row[Any, Any, Any]\", expected \"Row[Any]\")  [return-value]\nFound 1 error in 1 file (checked 31 source files)"
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "typecheck: exit 1"
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 38,
+      "expected": 40,
+      "files": [
+        "screenshots/seeded-haiku-menu/home-home-light.png",
+        "screenshots/seeded-haiku-menu/home-home-dark.png",
+        "screenshots/seeded-haiku-menu/ingredients-list-light.png",
+        "screenshots/seeded-haiku-menu/ingredients-list-dark.png",
+        "screenshots/seeded-haiku-menu/ingredients-new-light.png",
+        "screenshots/seeded-haiku-menu/ingredients-new-dark.png",
+        "screenshots/seeded-haiku-menu/ingredients-new-invalid-light.png",
+        "screenshots/seeded-haiku-menu/ingredients-new-invalid-dark.png",
+        "screenshots/seeded-haiku-menu/ingredients-detail-light.png",
+        "screenshots/seeded-haiku-menu/ingredients-detail-dark.png",
+        "screenshots/seeded-haiku-menu/ingredients-edit-light.png",
+        "screenshots/seeded-haiku-menu/ingredients-edit-dark.png",
+        "screenshots/seeded-haiku-menu/ingredients-delete-light.png",
+        "screenshots/seeded-haiku-menu/ingredients-delete-dark.png",
+        "screenshots/seeded-haiku-menu/dishes-list-light.png",
+        "screenshots/seeded-haiku-menu/dishes-list-dark.png",
+        "screenshots/seeded-haiku-menu/dishes-new-light.png",
+        "screenshots/seeded-haiku-menu/dishes-new-dark.png",
+        "screenshots/seeded-haiku-menu/dishes-new-invalid-light.png",
+        "screenshots/seeded-haiku-menu/dishes-new-invalid-dark.png",
+        "screenshots/seeded-haiku-menu/dishes-detail-light.png",
+        "screenshots/seeded-haiku-menu/dishes-detail-dark.png",
+        "screenshots/seeded-haiku-menu/dishes-edit-light.png",
+        "screenshots/seeded-haiku-menu/dishes-edit-dark.png",
+        "screenshots/seeded-haiku-menu/dishes-delete-light.png",
+        "screenshots/seeded-haiku-menu/dishes-delete-dark.png",
+        "screenshots/seeded-haiku-menu/dish-lines-list-light.png",
+        "screenshots/seeded-haiku-menu/dish-lines-list-dark.png",
+        "screenshots/seeded-haiku-menu/dish-lines-new-light.png",
+        "screenshots/seeded-haiku-menu/dish-lines-new-dark.png",
+        "screenshots/seeded-haiku-menu/dish-lines-new-invalid-light.png",
+        "screenshots/seeded-haiku-menu/dish-lines-new-invalid-dark.png",
+        "screenshots/seeded-haiku-menu/dish-lines-detail-light.png",
+        "screenshots/seeded-haiku-menu/dish-lines-detail-dark.png",
+        "screenshots/seeded-haiku-menu/dish-lines-edit-light.png",
+        "screenshots/seeded-haiku-menu/dish-lines-edit-dark.png",
+        "screenshots/seeded-haiku-menu/dish-lines-delete-light.png",
+        "screenshots/seeded-haiku-menu/dish-lines-delete-dark.png"
+      ],
+      "reason": "trial/screenshots.py exit 1: 38 screenshots"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-rota",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "rota",
+    "status": "ok",
+    "reason": "4 of 12 failed; first: a volunteer adds only themselves; a coordinator adds anyone; a user name is taken once ({\"id\":\"84b10d87-7f53-4c31-98a8-4b2fbb0d2f8b\",\"createdAt\":\"2026-12-05T20:38:34.133Z\",\"fullName\":\"Priya Shah\",\"phone\":\"07700 900123\",\"email\":null,\"userName\":\"priya1796503112060\",\"shiftCount\":0})",
+    "infra": false,
+    "seconds": 248.5,
+    "judgeSeconds": 110,
+    "calls": 5,
+    "costUsd": 0.12021811,
+    "costEstimated": false,
+    "tokens": {
+      "input": 10,
+      "output": 40020,
+      "cacheRead": 197094,
+      "cacheCreation": 99550
+    },
+    "turns": 10,
+    "retries": 2,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T20:34:19.779Z",
+    "spec": "/home/claude/trial-p4/runs/run3/seeded/rota/haiku/spec.2.json",
+    "custom": [
+      {
+        "path": "src/server/shift.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/signup.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/volunteer.custom.ts",
+        "written": true
+      },
+      {
+        "path": "test/shift.custom.test.ts",
+        "written": false
+      },
+      {
+        "path": "test/signup.custom.test.ts",
+        "written": false
+      },
+      {
+        "path": "test/volunteer.custom.test.ts",
+        "written": false
+      }
+    ],
+    "finish": {
+      "rounds": 0,
+      "failuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      },
+      "costUsd": 0,
+      "ok": false,
+      "initialFailuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      }
+    },
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 8,
+      "fail": 4,
+      "reason": "4 of 12 failed; first: a volunteer adds only themselves; a coordinator adds anyone; a user name is taken once ({\"id\":\"84b10d87-7f53-4c31-98a8-4b2fbb0d2f8b\",\"createdAt\":\"2026-12-05T20:38:34.133Z\",\"fullName\":\"Priya Shah\",\"phone\":\"07700 900123\",\"email\":null,\"userName\":\"priya1796503112060\",\"shiftCount\":0})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "rota_saturday",
+          "passed": false,
+          "reason": "1 failed of 50 steps; first: step 20 of 50 \"API: forbidden\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:38781/signups answered 201, expected 403; body '{\"id\":\"76de4b14-8cf0-4a4a-9d25-c0ef35993cfc\",\"createdAt\":\"2026-12-05T20:38:56.500Z\",\"title\":\"Sign-up\",\"shiftId\":\"06efe16e-2ec1-4e29-ab17-359f639ad023\",\"volunteerId\":\"750b7dc2-2861-4e90-9b94-e69dcc6189...); log out/stepper-run/01-rota_saturday.log"
+        }
+      ],
+      "reason": "rota_saturday: 1 failed of 50 steps; first: step 20 of 50 \"API: forbidden\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:38781/signups answered 201, expected 403; body '{\"id\":\"76de4b14-8cf0-4a4a-9d25-c0ef35993cfc\",\"createdAt\":\"2026-12-05T20:38:56.500Z\",\"title\":\"Sign-up\",\"shiftId\":\"06efe16e-2ec1-4e29-ab17-359f639ad023\",\"volunteerId\":\"750b7dc2-2861-4e90-9b94-e69dcc6189...); log out/stepper-run/01-rota_saturday.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 34,
+      "expected": 38,
+      "files": [
+        "screenshots/seeded-haiku-rota/home-home-light.png",
+        "screenshots/seeded-haiku-rota/home-home-dark.png",
+        "screenshots/seeded-haiku-rota/volunteers-list-light.png",
+        "screenshots/seeded-haiku-rota/volunteers-list-dark.png",
+        "screenshots/seeded-haiku-rota/volunteers-new-light.png",
+        "screenshots/seeded-haiku-rota/volunteers-new-dark.png",
+        "screenshots/seeded-haiku-rota/volunteers-new-invalid-light.png",
+        "screenshots/seeded-haiku-rota/volunteers-new-invalid-dark.png",
+        "screenshots/seeded-haiku-rota/volunteers-detail-light.png",
+        "screenshots/seeded-haiku-rota/volunteers-detail-dark.png",
+        "screenshots/seeded-haiku-rota/volunteers-edit-light.png",
+        "screenshots/seeded-haiku-rota/volunteers-edit-dark.png",
+        "screenshots/seeded-haiku-rota/volunteers-delete-light.png",
+        "screenshots/seeded-haiku-rota/volunteers-delete-dark.png",
+        "screenshots/seeded-haiku-rota/shifts-list-light.png",
+        "screenshots/seeded-haiku-rota/shifts-list-dark.png",
+        "screenshots/seeded-haiku-rota/shifts-new-light.png",
+        "screenshots/seeded-haiku-rota/shifts-new-dark.png",
+        "screenshots/seeded-haiku-rota/shifts-new-invalid-light.png",
+        "screenshots/seeded-haiku-rota/shifts-new-invalid-dark.png",
+        "screenshots/seeded-haiku-rota/shifts-detail-light.png",
+        "screenshots/seeded-haiku-rota/shifts-detail-dark.png",
+        "screenshots/seeded-haiku-rota/shifts-edit-light.png",
+        "screenshots/seeded-haiku-rota/shifts-edit-dark.png",
+        "screenshots/seeded-haiku-rota/shifts-delete-light.png",
+        "screenshots/seeded-haiku-rota/shifts-delete-dark.png",
+        "screenshots/seeded-haiku-rota/signups-list-light.png",
+        "screenshots/seeded-haiku-rota/signups-list-dark.png",
+        "screenshots/seeded-haiku-rota/signups-new-light.png",
+        "screenshots/seeded-haiku-rota/signups-new-dark.png",
+        "screenshots/seeded-haiku-rota/signups-new-invalid-light.png",
+        "screenshots/seeded-haiku-rota/signups-new-invalid-dark.png",
+        "screenshots/seeded-haiku-rota/signups-detail-light.png",
+        "screenshots/seeded-haiku-rota/signups-detail-dark.png"
+      ],
+      "reason": "trial/screenshots.py exit 1: 34 screenshots"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-workorders",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "workorders",
+    "status": "gate_failed",
+    "reason": "the generator failed (exit 3):\ngenerated tests: 2 failed: WorkOrder: cancel leaves an entry named cancel that changed status; WorkOrder: take leaves an entry named take that changed status\nok 203 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.397433\n  type: 'test'\n  ...\n# Subtest: WorkOrder: the app starts with its hooks loaded\nok 204 - WorkOrder: the app starts with its hooks loaded\n  ---\n  duration_ms: 1485.741888\n  type: 'test'\n  ...\n1..204\n# tests 204\n# suites 0\n# pass 202\n# fail 2\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 8467.142184",
+    "infra": false,
+    "seconds": 127.1,
+    "judgeSeconds": 51,
+    "calls": 4,
+    "costUsd": 0.06010552,
+    "costEstimated": false,
+    "tokens": {
+      "input": 8,
+      "output": 24929,
+      "cacheRead": 197358,
+      "cacheCreation": 24390
+    },
+    "turns": 8,
+    "retries": 3,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T20:38:31.423Z",
+    "spec": "/home/claude/trial-p4/runs/run3/seeded/workorders/haiku/spec.3.json",
+    "custom": [],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 5,
+      "fail": 12,
+      "reason": "12 of 17 failed; first: anyone signed in reports; it is numbered, normal unless said, and the server keeps who and when (Expected values to be strictly equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "workorders_fix",
+          "passed": false,
+          "reason": "1 failed of 45 steps; first: step 13 of 45 \"UI: urgent, reported, at the lab\" workorders_assert_detail failed (workorders_assert_detail: expected {'Title': 'Gas smell near fume hood', 'Location': 'Chemistry lab 2.14', 'Priority': 'urgent', 'Status': 'reported', 'Comment count': '0'}; the page shows {'Priority': None}); log out/stepper-run/01-workorders_fix.log"
+        }
+      ],
+      "reason": "workorders_fix: 1 failed of 45 steps; first: step 13 of 45 \"UI: urgent, reported, at the lab\" workorders_assert_detail failed (workorders_assert_detail: expected {'Title': 'Gas smell near fume hood', 'Location': 'Chemistry lab 2.14', 'Priority': 'urgent', 'Status': 'reported', 'Comment count': '0'}; the page shows {'Priority': None}); log out/stepper-run/01-workorders_fix.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": false,
+        "reason": "exit 1\n# Subtest: WorkOrder: the app starts with its hooks loaded\nok 204 - WorkOrder: the app starts with its hooks loaded\n  ---\n  duration_ms: 1662.624477\n  type: 'test'\n  ...\n1..204\n# tests 204\n# suites 0\n# pass 202\n# fail 2\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 8013.72607"
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "test: exit 1"
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 40,
+      "expected": 40,
+      "files": [
+        "screenshots/seeded-haiku-workorders/home-home-light.png",
+        "screenshots/seeded-haiku-workorders/home-home-dark.png",
+        "screenshots/seeded-haiku-workorders/locations-list-light.png",
+        "screenshots/seeded-haiku-workorders/locations-list-dark.png",
+        "screenshots/seeded-haiku-workorders/locations-new-light.png",
+        "screenshots/seeded-haiku-workorders/locations-new-dark.png",
+        "screenshots/seeded-haiku-workorders/locations-new-invalid-light.png",
+        "screenshots/seeded-haiku-workorders/locations-new-invalid-dark.png",
+        "screenshots/seeded-haiku-workorders/locations-detail-light.png",
+        "screenshots/seeded-haiku-workorders/locations-detail-dark.png",
+        "screenshots/seeded-haiku-workorders/locations-edit-light.png",
+        "screenshots/seeded-haiku-workorders/locations-edit-dark.png",
+        "screenshots/seeded-haiku-workorders/locations-delete-light.png",
+        "screenshots/seeded-haiku-workorders/locations-delete-dark.png",
+        "screenshots/seeded-haiku-workorders/work-orders-list-light.png",
+        "screenshots/seeded-haiku-workorders/work-orders-list-dark.png",
+        "screenshots/seeded-haiku-workorders/work-orders-new-light.png",
+        "screenshots/seeded-haiku-workorders/work-orders-new-dark.png",
+        "screenshots/seeded-haiku-workorders/work-orders-new-invalid-light.png",
+        "screenshots/seeded-haiku-workorders/work-orders-new-invalid-dark.png",
+        "screenshots/seeded-haiku-workorders/work-orders-detail-light.png",
+        "screenshots/seeded-haiku-workorders/work-orders-detail-dark.png",
+        "screenshots/seeded-haiku-workorders/work-orders-edit-light.png",
+        "screenshots/seeded-haiku-workorders/work-orders-edit-dark.png",
+        "screenshots/seeded-haiku-workorders/work-orders-delete-light.png",
+        "screenshots/seeded-haiku-workorders/work-orders-delete-dark.png",
+        "screenshots/seeded-haiku-workorders/work-orders-board-light.png",
+        "screenshots/seeded-haiku-workorders/work-orders-board-dark.png",
+        "screenshots/seeded-haiku-workorders/work-orders-tab-light.png",
+        "screenshots/seeded-haiku-workorders/work-orders-tab-dark.png",
+        "screenshots/seeded-haiku-workorders/comments-list-light.png",
+        "screenshots/seeded-haiku-workorders/comments-list-dark.png",
+        "screenshots/seeded-haiku-workorders/comments-new-light.png",
+        "screenshots/seeded-haiku-workorders/comments-new-dark.png",
+        "screenshots/seeded-haiku-workorders/comments-new-invalid-light.png",
+        "screenshots/seeded-haiku-workorders/comments-new-invalid-dark.png",
+        "screenshots/seeded-haiku-workorders/comments-detail-light.png",
+        "screenshots/seeded-haiku-workorders/comments-detail-dark.png",
+        "screenshots/seeded-haiku-workorders/comments-delete-light.png",
+        "screenshots/seeded-haiku-workorders/comments-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  }
+]

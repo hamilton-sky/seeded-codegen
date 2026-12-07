@@ -1,0 +1,93 @@
+{
+  "cell": "seeded-opus-conference",
+  "arm": "seeded",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "conference",
+  "status": "cost_capped",
+  "reason": "the run's cost cap is $3: $2.708 is spent and the next call may cost up to $1, so it was not made (RUN_CAP_USD)",
+  "infra": false,
+  "seconds": 190.6,
+  "judgeSeconds": 34,
+  "calls": 4,
+  "costUsd": 2.7080018,
+  "costEstimated": false,
+  "tokens": {
+    "input": 8,
+    "output": 20507,
+    "cacheRead": 94378,
+    "cacheCreation": 90965
+  },
+  "turns": 8,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T19:04:00.642Z",
+  "spec": "/home/claude/trial-p4/runs/run1/seeded/conference/opus/spec.1.json",
+  "custom": [
+    {
+      "path": "src/server/session.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/speaker.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/session.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/speaker.custom.test.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 10,
+    "fail": 5,
+    "reason": "5 of 15 failed; first: a session is held to its limits: title, length, zone, level, one to three known tracks, one to four known speakers ({\"speakerIds\":[]})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "conference_programme",
+        "passed": false,
+        "reason": "1 failed of 38 steps; first: step 18 of 38 \"API: added, back to back is fine\" http_assert_status failed (http_assert_status FAILED: PUT http://127.0.0.1:39619/sessions/0c2a39f1-4749-405b-924c-8cc4ed0a6407/speakers/b0609e88-66c3-4dc0-b3e0-f3546916b5de answered 404, expected 200; body '{\"error\":\"not found\"}'); log out/stepper-run/01-conference_programme.log"
+      }
+    ],
+    "reason": "conference_programme: 1 failed of 38 steps; first: step 18 of 38 \"API: added, back to back is fine\" http_assert_status failed (http_assert_status FAILED: PUT http://127.0.0.1:39619/sessions/0c2a39f1-4749-405b-924c-8cc4ed0a6407/speakers/b0609e88-66c3-4dc0-b3e0-f3546916b5de answered 404, expected 200; body '{\"error\":\"not found\"}'); log out/stepper-run/01-conference_programme.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\nsrc/server/session.custom.ts(63,65): error TS2532: Object is possibly 'undefined'.\nsrc/server/session.custom.ts(81,40): error TS2532: Object is possibly 'undefined'.\nsrc/server/session.custom.ts(81,94): error TS2532: Object is possibly 'undefined'.\nsrc/server/speaker.custom.ts(19,80): error TS2532: Object is possibly 'undefined'."
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 209 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.450015\n  type: 'test'\n  ...\n1..209\n# tests 209\n# suites 0\n# pass 180\n# fail 1\n# cancelled 0\n# skipped 28\n# todo 0\n# duration_ms 8863.062172"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 2"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 38,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (38)"
+  },
+  "outOfCoverage": null
+}

@@ -1,0 +1,2800 @@
+[
+  {
+    "cell": "seeded-haiku-assets",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "assets",
+    "status": "gate_failed",
+    "reason": "the generator failed (exit 3):\ntsc: 2 failed: test/audit.test.ts: TS7005: Variable 'NOT_READERS' implicitly has an 'any[]' type.; test/audit.test.ts: TS7034: Variable 'NOT_READERS' implicitly has type 'any[]' in some locations where its type cannot be determined.\nwrote stub: src/server/laptop.custom.ts\nwrote stub: src/server/licence.custom.ts\nwrote stub: src/server/person.custom.ts\nwrote stub: test/laptop.custom.test.ts\nwrote stub: test/licence.custom.test.ts\nwrote stub: test/person.custom.test.ts\nGATE FAILED (tsc):\ntest/audit.test.ts(55,7): error TS7034: Variable 'NOT_READERS' implicitly has type 'any[]' in some locations where its type cannot be determined.\ntest/audit.test.ts(130,17): error TS7005: Variable 'NOT_READERS' implicitly has an 'any[]' type.",
+    "infra": false,
+    "seconds": 96,
+    "judgeSeconds": 66,
+    "calls": 2,
+    "costUsd": 0.02323013,
+    "costEstimated": false,
+    "tokens": {
+      "input": 4,
+      "output": 19338,
+      "cacheRead": 74675,
+      "cacheCreation": 18442
+    },
+    "turns": 4,
+    "retries": 1,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T18:59:29.158Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/assets/haiku/spec.1.json",
+    "custom": [],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 4,
+      "fail": 10,
+      "reason": "10 of 14 failed; first: a laptop is held to its limits: serial, model, a purchase not in the future, a warranty after it ({\"serial\":\"AB-123\"})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "assets_handover",
+          "passed": false,
+          "reason": "1 failed of 37 steps; first: step 1 of 37 \"UI: Noor adds herself on her first day\" assets_create failed (assets_create: the new person's page does not show {'Id': '02b515e3-3120-410b-a362-4227f43692c1', 'Full name': 'Noor Haddad', 'Email': 'noor.haddad@corp.example', 'Department': 'sales'}; it shows {'Id': '02b515e3-3120-410b-a362-4227f43692c1', 'Full name': 'Noor Haddad', 'Work email': 'noor.haddad@co); log out/stepper-run/01-assets_handover.log"
+        }
+      ],
+      "reason": "assets_handover: 1 failed of 37 steps; first: step 1 of 37 \"UI: Noor adds herself on her first day\" assets_create failed (assets_create: the new person's page does not show {'Id': '02b515e3-3120-410b-a362-4227f43692c1', 'Full name': 'Noor Haddad', 'Email': 'noor.haddad@corp.example', 'Department': 'sales'}; it shows {'Id': '02b515e3-3120-410b-a362-4227f43692c1', 'Full name': 'Noor Haddad', 'Work email': 'noor.haddad@co); log out/stepper-run/01-assets_handover.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": false,
+        "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\ntest/audit.test.ts(55,7): error TS7034: Variable 'NOT_READERS' implicitly has type 'any[]' in some locations where its type cannot be determined.\ntest/audit.test.ts(130,17): error TS7005: Variable 'NOT_READERS' implicitly has an 'any[]' type."
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "typecheck: exit 2"
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 48,
+      "expected": 48,
+      "files": [
+        "screenshots/seeded-haiku-assets/home-home-light.png",
+        "screenshots/seeded-haiku-assets/home-home-dark.png",
+        "screenshots/seeded-haiku-assets/people-list-light.png",
+        "screenshots/seeded-haiku-assets/people-list-dark.png",
+        "screenshots/seeded-haiku-assets/people-new-light.png",
+        "screenshots/seeded-haiku-assets/people-new-dark.png",
+        "screenshots/seeded-haiku-assets/people-new-invalid-light.png",
+        "screenshots/seeded-haiku-assets/people-new-invalid-dark.png",
+        "screenshots/seeded-haiku-assets/people-detail-light.png",
+        "screenshots/seeded-haiku-assets/people-detail-dark.png",
+        "screenshots/seeded-haiku-assets/people-edit-light.png",
+        "screenshots/seeded-haiku-assets/people-edit-dark.png",
+        "screenshots/seeded-haiku-assets/people-delete-light.png",
+        "screenshots/seeded-haiku-assets/people-delete-dark.png",
+        "screenshots/seeded-haiku-assets/laptops-list-light.png",
+        "screenshots/seeded-haiku-assets/laptops-list-dark.png",
+        "screenshots/seeded-haiku-assets/laptops-new-light.png",
+        "screenshots/seeded-haiku-assets/laptops-new-dark.png",
+        "screenshots/seeded-haiku-assets/laptops-new-invalid-light.png",
+        "screenshots/seeded-haiku-assets/laptops-new-invalid-dark.png",
+        "screenshots/seeded-haiku-assets/laptops-detail-light.png",
+        "screenshots/seeded-haiku-assets/laptops-detail-dark.png",
+        "screenshots/seeded-haiku-assets/laptops-edit-light.png",
+        "screenshots/seeded-haiku-assets/laptops-edit-dark.png",
+        "screenshots/seeded-haiku-assets/laptops-delete-light.png",
+        "screenshots/seeded-haiku-assets/laptops-delete-dark.png",
+        "screenshots/seeded-haiku-assets/licences-list-light.png",
+        "screenshots/seeded-haiku-assets/licences-list-dark.png",
+        "screenshots/seeded-haiku-assets/licences-new-light.png",
+        "screenshots/seeded-haiku-assets/licences-new-dark.png",
+        "screenshots/seeded-haiku-assets/licences-new-invalid-light.png",
+        "screenshots/seeded-haiku-assets/licences-new-invalid-dark.png",
+        "screenshots/seeded-haiku-assets/licences-detail-light.png",
+        "screenshots/seeded-haiku-assets/licences-detail-dark.png",
+        "screenshots/seeded-haiku-assets/licences-edit-light.png",
+        "screenshots/seeded-haiku-assets/licences-edit-dark.png",
+        "screenshots/seeded-haiku-assets/licences-delete-light.png",
+        "screenshots/seeded-haiku-assets/licences-delete-dark.png",
+        "screenshots/seeded-haiku-assets/licence-seats-list-light.png",
+        "screenshots/seeded-haiku-assets/licence-seats-list-dark.png",
+        "screenshots/seeded-haiku-assets/licence-seats-new-light.png",
+        "screenshots/seeded-haiku-assets/licence-seats-new-dark.png",
+        "screenshots/seeded-haiku-assets/licence-seats-new-invalid-light.png",
+        "screenshots/seeded-haiku-assets/licence-seats-new-invalid-dark.png",
+        "screenshots/seeded-haiku-assets/licence-seats-detail-light.png",
+        "screenshots/seeded-haiku-assets/licence-seats-detail-dark.png",
+        "screenshots/seeded-haiku-assets/licence-seats-delete-light.png",
+        "screenshots/seeded-haiku-assets/licence-seats-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-clinic",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "clinic",
+    "status": "ok",
+    "reason": "3 of 20 failed; first: an appointment is 15, 30, 45 or 60 minutes, nothing else (20 minutes: {\"id\":\"22205dd8-da23-479c-8e11-c1051aadfe3e\",\"createdAt\":\"2026-12-05T19:02:58.785Z\",\"startsAt\":\"2031-03-05T09:00:00.000Z\",\"minutes\":20,\"reason\":null,\"practitionerId\":\"aeaadf43-cb08-41e2-92c5-25cd7dce964e\",\"patientId\":\"5e2b9ccc-a542-4610-9edb-2e923381d103\",\"endsAt\":\"2031-03-05T09:20:00.000Z\",\"status\":\"booked\",\"bookedBy\":\"rita\"})",
+    "infra": false,
+    "seconds": 203.6,
+    "judgeSeconds": 74,
+    "calls": 4,
+    "costUsd": 0.04976085,
+    "costEstimated": false,
+    "tokens": {
+      "input": 8,
+      "output": 24763,
+      "cacheRead": 130384,
+      "cacheCreation": 62725
+    },
+    "turns": 8,
+    "retries": 1,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T18:59:29.172Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/clinic/haiku/spec.2.json",
+    "custom": [
+      {
+        "path": "src/server/appointment.custom.ts",
+        "written": true
+      },
+      {
+        "path": "test/appointment.custom.test.ts",
+        "written": true
+      }
+    ],
+    "finish": {
+      "rounds": 0,
+      "failuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      },
+      "costUsd": 0,
+      "ok": false,
+      "initialFailuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      }
+    },
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 17,
+      "fail": 3,
+      "reason": "3 of 20 failed; first: an appointment is 15, 30, 45 or 60 minutes, nothing else (20 minutes: {\"id\":\"22205dd8-da23-479c-8e11-c1051aadfe3e\",\"createdAt\":\"2026-12-05T19:02:58.785Z\",\"startsAt\":\"2031-03-05T09:00:00.000Z\",\"minutes\":20,\"reason\":null,\"practitionerId\":\"aeaadf43-cb08-41e2-92c5-25cd7dce964e\",\"patientId\":\"5e2b9ccc-a542-4610-9edb-2e923381d103\",\"endsAt\":\"2031-03-05T09:20:00.000Z\",\"status\":\"booked\",\"bookedBy\":\"rita\"})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "clinic_day",
+          "passed": false,
+          "reason": "1 failed of 41 steps; first: step 21 of 41 \"API: bad length\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:46421/appointments answered 201, expected 400; body '{\"id\":\"d995157b-250b-4bf8-ae59-cc6ce210a128\",\"createdAt\":\"2026-12-05T19:03:07.815Z\",\"startsAt\":\"2031-06-11T09:00:00.000Z\",\"minutes\":20,\"reason\":null,\"practitionerId\":\"8954c7b3-b206-488d-a668-7f39d41); log out/stepper-run/01-clinic_day.log"
+        }
+      ],
+      "reason": "clinic_day: 1 failed of 41 steps; first: step 21 of 41 \"API: bad length\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:46421/appointments answered 201, expected 400; body '{\"id\":\"d995157b-250b-4bf8-ae59-cc6ce210a128\",\"createdAt\":\"2026-12-05T19:03:07.815Z\",\"startsAt\":\"2031-06-11T09:00:00.000Z\",\"minutes\":20,\"reason\":null,\"practitionerId\":\"8954c7b3-b206-488d-a668-7f39d41); log out/stepper-run/01-clinic_day.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 34,
+      "expected": 36,
+      "files": [
+        "screenshots/seeded-haiku-clinic/practitioners-list-light.png",
+        "screenshots/seeded-haiku-clinic/practitioners-list-dark.png",
+        "screenshots/seeded-haiku-clinic/practitioners-new-light.png",
+        "screenshots/seeded-haiku-clinic/practitioners-new-dark.png",
+        "screenshots/seeded-haiku-clinic/practitioners-new-invalid-light.png",
+        "screenshots/seeded-haiku-clinic/practitioners-new-invalid-dark.png",
+        "screenshots/seeded-haiku-clinic/practitioners-detail-light.png",
+        "screenshots/seeded-haiku-clinic/practitioners-detail-dark.png",
+        "screenshots/seeded-haiku-clinic/practitioners-edit-light.png",
+        "screenshots/seeded-haiku-clinic/practitioners-edit-dark.png",
+        "screenshots/seeded-haiku-clinic/practitioners-delete-light.png",
+        "screenshots/seeded-haiku-clinic/practitioners-delete-dark.png",
+        "screenshots/seeded-haiku-clinic/patients-list-light.png",
+        "screenshots/seeded-haiku-clinic/patients-list-dark.png",
+        "screenshots/seeded-haiku-clinic/patients-new-light.png",
+        "screenshots/seeded-haiku-clinic/patients-new-dark.png",
+        "screenshots/seeded-haiku-clinic/patients-new-invalid-light.png",
+        "screenshots/seeded-haiku-clinic/patients-new-invalid-dark.png",
+        "screenshots/seeded-haiku-clinic/patients-detail-light.png",
+        "screenshots/seeded-haiku-clinic/patients-detail-dark.png",
+        "screenshots/seeded-haiku-clinic/patients-edit-light.png",
+        "screenshots/seeded-haiku-clinic/patients-edit-dark.png",
+        "screenshots/seeded-haiku-clinic/patients-delete-light.png",
+        "screenshots/seeded-haiku-clinic/patients-delete-dark.png",
+        "screenshots/seeded-haiku-clinic/appointments-list-light.png",
+        "screenshots/seeded-haiku-clinic/appointments-list-dark.png",
+        "screenshots/seeded-haiku-clinic/appointments-new-light.png",
+        "screenshots/seeded-haiku-clinic/appointments-new-dark.png",
+        "screenshots/seeded-haiku-clinic/appointments-new-invalid-light.png",
+        "screenshots/seeded-haiku-clinic/appointments-new-invalid-dark.png",
+        "screenshots/seeded-haiku-clinic/appointments-detail-light.png",
+        "screenshots/seeded-haiku-clinic/appointments-detail-dark.png",
+        "screenshots/seeded-haiku-clinic/appointments-edit-light.png",
+        "screenshots/seeded-haiku-clinic/appointments-edit-dark.png"
+      ],
+      "reason": "trial/screenshots.py exit 1: 34 screenshots"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-conference",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "conference",
+    "status": "custom_failed",
+    "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\ngenerated tests: 2 failed: Session: publishing needs an abstract; Session: two overlapping creates at once, one wins\nok 207 - initialValues and formBody round-trip a row of the new kinds\n  ---\n  duration_ms: 0.390395\n  type: 'test'\n  ...\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 208 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.388835\n  type: 'test'\n  ...\n1..208\n# tests 208\n# suites 0\n# pass 181\n# fail 2\n# cancelled 0\n# skipped 25\n# todo 0\n# duration_ms 7900.36183",
+    "infra": false,
+    "seconds": 264.4,
+    "judgeSeconds": 41,
+    "calls": 5,
+    "costUsd": 0.12309136,
+    "costEstimated": false,
+    "tokens": {
+      "input": 12,
+      "output": 53886,
+      "cacheRead": 234819,
+      "cacheCreation": 93471
+    },
+    "turns": 11,
+    "retries": 3,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:02:55.807Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/conference/haiku/spec.2.json",
+    "custom": [
+      {
+        "path": "src/server/session.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/speaker.custom.ts",
+        "written": true
+      },
+      {
+        "path": "test/session.custom.test.ts",
+        "written": true
+      },
+      {
+        "path": "test/speaker.custom.test.ts",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 10,
+      "fail": 5,
+      "reason": "5 of 15 failed; first: a session is held to its limits: title, length, zone, level, one to three known tracks, one to four known speakers ({\"speakerIds\":[]})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "conference_programme",
+          "passed": false,
+          "reason": "1 failed of 38 steps; first: step 1 of 38 \"UI: add the main hall\" conference_create failed (conference_create: the new room's page does not show {'Id': '06c9577e-3676-490f-8a06-d71df82f08be', 'Name': 'Main hall', 'Capacity': '800'}; it shows {'Id': '06c9577e-3676-490f-8a06-d71df82f08be', 'Name': 'Main hall', 'Seats': '800'}); log out/stepper-run/01-conference_programme.log"
+        }
+      ],
+      "reason": "conference_programme: 1 failed of 38 steps; first: step 1 of 38 \"UI: add the main hall\" conference_create failed (conference_create: the new room's page does not show {'Id': '06c9577e-3676-490f-8a06-d71df82f08be', 'Name': 'Main hall', 'Capacity': '800'}; it shows {'Id': '06c9577e-3676-490f-8a06-d71df82f08be', 'Name': 'Main hall', 'Seats': '800'}); log out/stepper-run/01-conference_programme.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": false,
+        "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 208 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.393737\n  type: 'test'\n  ...\n1..208\n# tests 208\n# suites 0\n# pass 181\n# fail 2\n# cancelled 0\n# skipped 25\n# todo 0\n# duration_ms 9759.643372"
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "test: exit 1"
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 38,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (38)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-contracts",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "contracts",
+    "status": "spec_invalid",
+    "reason": "the spec was still invalid after 3 retries:\n- Contract.search: notes must be a text field (not a number, a boolean or a date).",
+    "infra": false,
+    "seconds": 85.3,
+    "judgeSeconds": 0,
+    "calls": 4,
+    "costUsd": 0.04605826,
+    "costEstimated": false,
+    "tokens": {
+      "input": 12,
+      "output": 19353,
+      "cacheRead": 241040,
+      "cacheCreation": 19465
+    },
+    "turns": 9,
+    "retries": 3,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:04:42.251Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/contracts/haiku/spec.3.json",
+    "custom": [],
+    "acceptance": {
+      "ok": false,
+      "ran": false,
+      "pass": 0,
+      "fail": 0,
+      "reason": "no app"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": false,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "contracts_notice",
+          "passed": false,
+          "reason": "no app"
+        }
+      ],
+      "reason": "no app"
+    },
+    "fits": {
+      "ok": false,
+      "ran": false,
+      "missingDeps": [
+        "express",
+        "zod",
+        "drizzle-orm",
+        "@electric-sql/pglite",
+        "react",
+        "panel-frame-ui"
+      ],
+      "typecheck": {
+        "ok": false,
+        "reason": "no app"
+      },
+      "test": {
+        "ok": false,
+        "reason": "no app"
+      },
+      "build": {
+        "ok": false,
+        "reason": "no app"
+      },
+      "reason": "no app"
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": false,
+      "taken": 0,
+      "expected": 28,
+      "files": [],
+      "reason": "no app"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-expenses",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "expenses",
+    "status": "gate_failed",
+    "reason": "the generator failed (exit 3):\ntsc: 2 failed: test/audit.test.ts: TS7005: Variable 'NOT_READERS' implicitly has an 'any[]' type.; test/audit.test.ts: TS7034: Variable 'NOT_READERS' implicitly has type 'any[]' in some locations where its type cannot be determined.\nwrote stub: src/server/cost-centre.custom.ts\nwrote stub: src/server/expense.custom.ts\nwrote stub: test/cost-centre.custom.test.ts\nwrote stub: test/expense.custom.test.ts\nGATE FAILED (tsc):\ntest/audit.test.ts(55,7): error TS7034: Variable 'NOT_READERS' implicitly has type 'any[]' in some locations where its type cannot be determined.\ntest/audit.test.ts(130,17): error TS7005: Variable 'NOT_READERS' implicitly has an 'any[]' type.",
+    "infra": false,
+    "seconds": 81.3,
+    "judgeSeconds": 26,
+    "calls": 2,
+    "costUsd": 0.01922211,
+    "costEstimated": false,
+    "tokens": {
+      "input": 4,
+      "output": 15856,
+      "cacheRead": 77380,
+      "cacheCreation": 15170
+    },
+    "turns": 4,
+    "retries": 1,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:07:11.428Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/expenses/haiku/spec.1.json",
+    "custom": [],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 0,
+      "fail": 16,
+      "reason": "16 of 16 failed; first: only finance sets up a cost centre, with a code like CC-104 that no other centre has ({\"error\":\"Budget must be an amount written as text, like \\\"12.50\\\"\",\"field\":\"budget\"})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "expenses_reimburse",
+          "passed": false,
+          "reason": "1 failed of 46 steps; first: step 2 of 46 \"API: set up\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:35043/cost-centres answered 400, expected 201; body '{\"error\":\"Budget must be an amount written as text, like \\\\\"12.50\\\\\"\",\"field\":\"budget\"}'); log out/stepper-run/01-expenses_reimburse.log"
+        }
+      ],
+      "reason": "expenses_reimburse: 1 failed of 46 steps; first: step 2 of 46 \"API: set up\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:35043/cost-centres answered 400, expected 201; body '{\"error\":\"Budget must be an amount written as text, like \\\\\"12.50\\\\\"\",\"field\":\"budget\"}'); log out/stepper-run/01-expenses_reimburse.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": false,
+        "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\ntest/audit.test.ts(55,7): error TS7034: Variable 'NOT_READERS' implicitly has type 'any[]' in some locations where its type cannot be determined.\ntest/audit.test.ts(130,17): error TS7005: Variable 'NOT_READERS' implicitly has an 'any[]' type."
+      },
+      "test": {
+        "ok": false,
+        "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 209 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.450588\n  type: 'test'\n  ...\n1..209\n# tests 209\n# suites 0\n# pass 208\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 11893.137512"
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "typecheck: exit 2"
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 28,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-feedback",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "feedback",
+    "status": "ok",
+    "reason": "7 of 12 failed; first: new feedback is new, gets now when no time is given, and is answered in UTC (Expected values to be strictly deep-equal:)",
+    "infra": false,
+    "seconds": 289.5,
+    "judgeSeconds": 15,
+    "calls": 5,
+    "costUsd": 0.12474819,
+    "costEstimated": false,
+    "tokens": {
+      "input": 10,
+      "output": 51300,
+      "cacheRead": 190097,
+      "cacheCreation": 113753
+    },
+    "turns": 10,
+    "retries": 2,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:08:32.838Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/feedback/haiku/spec.2.json",
+    "custom": [
+      {
+        "path": "server/feedback_custom.py",
+        "written": true
+      },
+      {
+        "path": "server/topic_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_feedback_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_topic_custom.py",
+        "written": true
+      }
+    ],
+    "finish": {
+      "rounds": 0,
+      "failuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      },
+      "costUsd": 0,
+      "ok": false,
+      "initialFailuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      }
+    },
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 5,
+      "fail": 7,
+      "reason": "7 of 12 failed; first: new feedback is new, gets now when no time is given, and is answered in UTC (Expected values to be strictly deep-equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "feedback_triage",
+          "passed": false,
+          "reason": "1 failed of 39 steps; first: step 21 of 39 \"API: tagged\" http_assert_status failed (http_assert_status FAILED: PUT http://127.0.0.1:36121/feedback/781a6c71-e5bc-427e-bbbf-9c402208d867/topics/48344971-ce4f-41ae-8f7b-72761cd0dbfb answered 404, expected 200; body '{\"error\":\"not found\"}'); log out/stepper-run/01-feedback_triage.log"
+        }
+      ],
+      "reason": "feedback_triage: 1 failed of 39 steps; first: step 21 of 39 \"API: tagged\" http_assert_status failed (http_assert_status FAILED: PUT http://127.0.0.1:36121/feedback/781a6c71-e5bc-427e-bbbf-9c402208d867/topics/48344971-ce4f-41ae-8f7b-72761cd0dbfb answered 404, expected 200; body '{\"error\":\"not found\"}'); log out/stepper-run/01-feedback_triage.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 28,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-fleet",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "fleet",
+    "status": "ok",
+    "reason": "2 of 13 failed; first: readings are found by van, driver, time and odometer, in time order, a page at a time; vans by fuel (Expected values to be strictly equal:)",
+    "infra": false,
+    "seconds": 248.3,
+    "judgeSeconds": 24,
+    "calls": 6,
+    "costUsd": 0.16821914,
+    "costEstimated": false,
+    "tokens": {
+      "input": 12,
+      "output": 41463,
+      "cacheRead": 272811,
+      "cacheCreation": 113621
+    },
+    "turns": 12,
+    "retries": 3,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:10:42.390Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/fleet/haiku/spec.2.json",
+    "custom": [
+      {
+        "path": "server/reading_custom.py",
+        "written": true
+      },
+      {
+        "path": "server/van_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_reading_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_van_custom.py",
+        "written": true
+      }
+    ],
+    "finish": {
+      "rounds": 0,
+      "failuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      },
+      "costUsd": 0,
+      "ok": false,
+      "initialFailuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      }
+    },
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 11,
+      "fail": 2,
+      "reason": "2 of 13 failed; first: readings are found by van, driver, time and odometer, in time order, a page at a time; vans by fuel (Expected values to be strictly equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "fleet_log",
+          "passed": false,
+          "reason": "1 failed of 31 steps; first: step 1 of 31 \"UI: add the diesel van\" fleet_create failed (fleet_create: the new van's page does not show {'Id': 'e3401b45-70fd-468f-9aa1-30fd8c04239f', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', 'Tank litres': '80'}; it shows {'Id': 'e3401b45-70fd-468f-9aa1-30fd8c04239f', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', ); log out/stepper-run/01-fleet_log.log"
+        }
+      ],
+      "reason": "fleet_log: 1 failed of 31 steps; first: step 1 of 31 \"UI: add the diesel van\" fleet_create failed (fleet_create: the new van's page does not show {'Id': 'e3401b45-70fd-468f-9aa1-30fd8c04239f', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', 'Tank litres': '80'}; it shows {'Id': 'e3401b45-70fd-468f-9aa1-30fd8c04239f', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', ); log out/stepper-run/01-fleet_log.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 26,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (26)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-grants",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "grants",
+    "status": "ok",
+    "reason": "6 of 15 failed; first: an application is held to its limits ({\"summary\":\"ssssssssssssssssssssssssssssssssssssssssssssssss)",
+    "infra": false,
+    "seconds": 256.1,
+    "judgeSeconds": 93,
+    "calls": 5,
+    "costUsd": 0.10251135,
+    "costEstimated": false,
+    "tokens": {
+      "input": 10,
+      "output": 40107,
+      "cacheRead": 199102,
+      "cacheCreation": 78269
+    },
+    "turns": 10,
+    "retries": 2,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:13:25.489Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/grants/haiku/spec.3.json",
+    "custom": [
+      {
+        "path": "src/server/proposal.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/review.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/reviewer.custom.ts",
+        "written": true
+      },
+      {
+        "path": "test/proposal.custom.test.ts",
+        "written": true
+      },
+      {
+        "path": "test/review.custom.test.ts",
+        "written": true
+      },
+      {
+        "path": "test/reviewer.custom.test.ts",
+        "written": true
+      }
+    ],
+    "finish": {
+      "rounds": 0,
+      "failuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      },
+      "costUsd": 0,
+      "ok": false,
+      "initialFailuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      }
+    },
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 9,
+      "fail": 6,
+      "reason": "6 of 15 failed; first: an application is held to its limits ({\"summary\":\"ssssssssssssssssssssssssssssssssssssssssssssssss)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "grants_round",
+          "passed": false,
+          "reason": "1 failed of 49 steps; first: step 22 of 49 \"UI: a draft with no reviews\" grants_assert_detail failed (grants_assert_detail: expected {'Title': 'Murals for the bus station', 'Organisation': 'Bus Station Arts', 'Amount requested': '18500', 'Status': 'draft', 'Review count': '0'}; the page shows {'Amount requested': None}); log out/stepper-run/01-grants_round.log"
+        }
+      ],
+      "reason": "grants_round: 1 failed of 49 steps; first: step 22 of 49 \"UI: a draft with no reviews\" grants_assert_detail failed (grants_assert_detail: expected {'Title': 'Murals for the bus station', 'Organisation': 'Bus Station Arts', 'Amount requested': '18500', 'Status': 'draft', 'Review count': '0'}; the page shows {'Amount requested': None}); log out/stepper-run/01-grants_round.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 50,
+      "expected": 52,
+      "files": [
+        "screenshots/seeded-haiku-grants/home-home-light.png",
+        "screenshots/seeded-haiku-grants/home-home-dark.png",
+        "screenshots/seeded-haiku-grants/organisations-list-light.png",
+        "screenshots/seeded-haiku-grants/organisations-list-dark.png",
+        "screenshots/seeded-haiku-grants/organisations-new-light.png",
+        "screenshots/seeded-haiku-grants/organisations-new-dark.png",
+        "screenshots/seeded-haiku-grants/organisations-new-invalid-light.png",
+        "screenshots/seeded-haiku-grants/organisations-new-invalid-dark.png",
+        "screenshots/seeded-haiku-grants/organisations-detail-light.png",
+        "screenshots/seeded-haiku-grants/organisations-detail-dark.png",
+        "screenshots/seeded-haiku-grants/organisations-edit-light.png",
+        "screenshots/seeded-haiku-grants/organisations-edit-dark.png",
+        "screenshots/seeded-haiku-grants/organisations-delete-light.png",
+        "screenshots/seeded-haiku-grants/organisations-delete-dark.png",
+        "screenshots/seeded-haiku-grants/reviewers-list-light.png",
+        "screenshots/seeded-haiku-grants/reviewers-list-dark.png",
+        "screenshots/seeded-haiku-grants/reviewers-new-light.png",
+        "screenshots/seeded-haiku-grants/reviewers-new-dark.png",
+        "screenshots/seeded-haiku-grants/reviewers-new-invalid-light.png",
+        "screenshots/seeded-haiku-grants/reviewers-new-invalid-dark.png",
+        "screenshots/seeded-haiku-grants/reviewers-detail-light.png",
+        "screenshots/seeded-haiku-grants/reviewers-detail-dark.png",
+        "screenshots/seeded-haiku-grants/reviewers-edit-light.png",
+        "screenshots/seeded-haiku-grants/reviewers-edit-dark.png",
+        "screenshots/seeded-haiku-grants/reviewers-delete-light.png",
+        "screenshots/seeded-haiku-grants/reviewers-delete-dark.png",
+        "screenshots/seeded-haiku-grants/proposals-list-light.png",
+        "screenshots/seeded-haiku-grants/proposals-list-dark.png",
+        "screenshots/seeded-haiku-grants/proposals-new-light.png",
+        "screenshots/seeded-haiku-grants/proposals-new-dark.png",
+        "screenshots/seeded-haiku-grants/proposals-new-invalid-light.png",
+        "screenshots/seeded-haiku-grants/proposals-new-invalid-dark.png",
+        "screenshots/seeded-haiku-grants/proposals-detail-light.png",
+        "screenshots/seeded-haiku-grants/proposals-detail-dark.png",
+        "screenshots/seeded-haiku-grants/proposals-edit-light.png",
+        "screenshots/seeded-haiku-grants/proposals-edit-dark.png",
+        "screenshots/seeded-haiku-grants/proposals-delete-light.png",
+        "screenshots/seeded-haiku-grants/proposals-delete-dark.png",
+        "screenshots/seeded-haiku-grants/reviews-list-light.png",
+        "screenshots/seeded-haiku-grants/reviews-list-dark.png",
+        "screenshots/seeded-haiku-grants/reviews-new-light.png",
+        "screenshots/seeded-haiku-grants/reviews-new-dark.png",
+        "screenshots/seeded-haiku-grants/reviews-new-invalid-light.png",
+        "screenshots/seeded-haiku-grants/reviews-new-invalid-dark.png",
+        "screenshots/seeded-haiku-grants/reviews-detail-light.png",
+        "screenshots/seeded-haiku-grants/reviews-detail-dark.png",
+        "screenshots/seeded-haiku-grants/reviews-edit-light.png",
+        "screenshots/seeded-haiku-grants/reviews-edit-dark.png",
+        "screenshots/seeded-haiku-grants/reviews-delete-light.png",
+        "screenshots/seeded-haiku-grants/reviews-delete-dark.png"
+      ],
+      "reason": "trial/screenshots.py exit 1: 50 screenshots"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-lab",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "lab",
+    "status": "custom_failed",
+    "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\nmypy: 1 failed: tests/test_handling_custom.py: \"object\" has no attribute \"status_code\"  [attr-defined]\nmigration plan: no database changes\nGATE FAILED (mypy):\ntests/test_handling_custom.py:54: error: \"object\" has no attribute \"status_code\"  [attr-defined]\ntests/test_handling_custom.py:59: error: \"object\" has no attribute \"status_code\"  [attr-defined]\ntests/test_handling_custom.py:64: error: \"object\" has no attribute \"status_code\"  [attr-defined]\ntests/test_handling_custom.py:71: error: \"object\" has no attribute \"status_code\"  [attr-defined]\nFound 4 errors in 1 file (checked 28 source files)\nreview: the revised spec was dropped (exit 7); the spec before it was generated again",
+    "infra": false,
+    "seconds": 206.5,
+    "judgeSeconds": 20,
+    "calls": 6,
+    "costUsd": 0.13995817,
+    "costEstimated": false,
+    "tokens": {
+      "input": 16,
+      "output": 40274,
+      "cacheRead": 378368,
+      "cacheCreation": 107378
+    },
+    "turns": 17,
+    "retries": 3,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:14:53.888Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/lab/haiku/spec.2.json",
+    "custom": [
+      {
+        "path": "server/handling_custom.py",
+        "written": true
+      },
+      {
+        "path": "server/sample_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_handling_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_sample_custom.py",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 10,
+      "fail": 4,
+      "reason": "4 of 14 failed; first: a sample lists its log in the order things happened, and entries are found by who (Expected values to be strictly deep-equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "lab_chain",
+          "passed": false,
+          "reason": "1 failed of 41 steps; first: step 11 of 41 \"UI: received, in fridge 3, not handled yet\" lab_assert_detail failed (lab_assert_detail: expected {'Number': 'S-2026-00001', 'Kind': 'water', 'Location': 'Fridge 3, shelf B', 'Status': 'received', 'Handling count': '0'}; the page shows {'Location': None}); log out/stepper-run/01-lab_chain.log"
+        }
+      ],
+      "reason": "lab_chain: 1 failed of 41 steps; first: step 11 of 41 \"UI: received, in fridge 3, not handled yet\" lab_assert_detail failed (lab_assert_detail: expected {'Number': 'S-2026-00001', 'Kind': 'water', 'Location': 'Fridge 3, shelf B', 'Status': 'received', 'Handling count': '0'}; the page shows {'Location': None}); log out/stepper-run/01-lab_chain.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": false,
+        "reason": "exit 1\ntests/test_handling_custom.py:54: error: \"object\" has no attribute \"status_code\"  [attr-defined]\ntests/test_handling_custom.py:59: error: \"object\" has no attribute \"status_code\"  [attr-defined]\ntests/test_handling_custom.py:64: error: \"object\" has no attribute \"status_code\"  [attr-defined]\ntests/test_handling_custom.py:71: error: \"object\" has no attribute \"status_code\"  [attr-defined]\nFound 4 errors in 1 file (checked 28 source files)"
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "typecheck: exit 1"
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 20,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (20)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-menu",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "menu",
+    "status": "ok",
+    "reason": "1 of 16 failed; first: dishes are found by section, status, price, margin and below-floor, and searched by a word in the name (margins 60, 60 and 77.27)",
+    "infra": false,
+    "seconds": 354,
+    "judgeSeconds": 67,
+    "calls": 4,
+    "costUsd": 0.10963089,
+    "costEstimated": false,
+    "tokens": {
+      "input": 10,
+      "output": 53293,
+      "cacheRead": 211245,
+      "cacheCreation": 103654
+    },
+    "turns": 9,
+    "retries": 1,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:18:20.460Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/menu/haiku/spec.1.json",
+    "custom": [
+      {
+        "path": "server/dish_custom.py",
+        "written": true
+      },
+      {
+        "path": "server/dish_line_custom.py",
+        "written": true
+      },
+      {
+        "path": "server/ingredient_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_dish_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_dish_line_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_ingredient_custom.py",
+        "written": true
+      }
+    ],
+    "finish": {
+      "rounds": 0,
+      "failuresByOwner": {
+        "spec": 0,
+        "generator": 0,
+        "custom": 0
+      },
+      "costUsd": 0,
+      "ok": true,
+      "initialFailuresByOwner": {
+        "spec": 0,
+        "generator": 0,
+        "custom": 0
+      }
+    },
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 15,
+      "fail": 1,
+      "reason": "1 of 16 failed; first: dishes are found by section, status, price, margin and below-floor, and searched by a word in the name (margins 60, 60 and 77.27)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "menu_costing",
+          "passed": false,
+          "reason": "1 failed of 30 steps; first: step 1 of 30 \"UI: add cod, bought by the kilo\" menu_create failed (menu_create: the new ingredient's page does not show {'Id': '63386583-8876-4b8c-a5fa-76e84f67f15a', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit': '12.4'}; it shows {'Id': '63386583-8876-4b8c-a5fa-76e84f67f15a', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit (€)': '12.4'}); log out/stepper-run/01-menu_costing.log"
+        }
+      ],
+      "reason": "menu_costing: 1 failed of 30 steps; first: step 1 of 30 \"UI: add cod, bought by the kilo\" menu_create failed (menu_create: the new ingredient's page does not show {'Id': '63386583-8876-4b8c-a5fa-76e84f67f15a', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit': '12.4'}; it shows {'Id': '63386583-8876-4b8c-a5fa-76e84f67f15a', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit (€)': '12.4'}); log out/stepper-run/01-menu_costing.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 38,
+      "expected": 40,
+      "files": [
+        "screenshots/seeded-haiku-menu/home-home-light.png",
+        "screenshots/seeded-haiku-menu/home-home-dark.png",
+        "screenshots/seeded-haiku-menu/ingredients-list-light.png",
+        "screenshots/seeded-haiku-menu/ingredients-list-dark.png",
+        "screenshots/seeded-haiku-menu/ingredients-new-light.png",
+        "screenshots/seeded-haiku-menu/ingredients-new-dark.png",
+        "screenshots/seeded-haiku-menu/ingredients-new-invalid-light.png",
+        "screenshots/seeded-haiku-menu/ingredients-new-invalid-dark.png",
+        "screenshots/seeded-haiku-menu/ingredients-detail-light.png",
+        "screenshots/seeded-haiku-menu/ingredients-detail-dark.png",
+        "screenshots/seeded-haiku-menu/ingredients-edit-light.png",
+        "screenshots/seeded-haiku-menu/ingredients-edit-dark.png",
+        "screenshots/seeded-haiku-menu/ingredients-delete-light.png",
+        "screenshots/seeded-haiku-menu/ingredients-delete-dark.png",
+        "screenshots/seeded-haiku-menu/dishes-list-light.png",
+        "screenshots/seeded-haiku-menu/dishes-list-dark.png",
+        "screenshots/seeded-haiku-menu/dishes-new-light.png",
+        "screenshots/seeded-haiku-menu/dishes-new-dark.png",
+        "screenshots/seeded-haiku-menu/dishes-new-invalid-light.png",
+        "screenshots/seeded-haiku-menu/dishes-new-invalid-dark.png",
+        "screenshots/seeded-haiku-menu/dishes-detail-light.png",
+        "screenshots/seeded-haiku-menu/dishes-detail-dark.png",
+        "screenshots/seeded-haiku-menu/dishes-edit-light.png",
+        "screenshots/seeded-haiku-menu/dishes-edit-dark.png",
+        "screenshots/seeded-haiku-menu/dishes-delete-light.png",
+        "screenshots/seeded-haiku-menu/dishes-delete-dark.png",
+        "screenshots/seeded-haiku-menu/dish-lines-list-light.png",
+        "screenshots/seeded-haiku-menu/dish-lines-list-dark.png",
+        "screenshots/seeded-haiku-menu/dish-lines-new-light.png",
+        "screenshots/seeded-haiku-menu/dish-lines-new-dark.png",
+        "screenshots/seeded-haiku-menu/dish-lines-new-invalid-light.png",
+        "screenshots/seeded-haiku-menu/dish-lines-new-invalid-dark.png",
+        "screenshots/seeded-haiku-menu/dish-lines-detail-light.png",
+        "screenshots/seeded-haiku-menu/dish-lines-detail-dark.png",
+        "screenshots/seeded-haiku-menu/dish-lines-edit-light.png",
+        "screenshots/seeded-haiku-menu/dish-lines-edit-dark.png",
+        "screenshots/seeded-haiku-menu/dish-lines-delete-light.png",
+        "screenshots/seeded-haiku-menu/dish-lines-delete-dark.png"
+      ],
+      "reason": "trial/screenshots.py exit 1: 38 screenshots"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-rota",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "rota",
+    "status": "ok",
+    "reason": "6 of 12 failed; first: a volunteer adds only themselves; a coordinator adds anyone; a user name is taken once ({\"id\":\"3fc27e59-d9a8-4917-a0b8-2842d7e3925c\",\"createdAt\":\"2026-12-05T19:38:36.792Z\",\"fullName\":\"Priya Shah\",\"phone\":\"07700 900123\",\"email\":null,\"userName\":\"priya1796499514925\",\"shiftCount\":0})",
+    "infra": false,
+    "seconds": 323.1,
+    "judgeSeconds": 92,
+    "calls": 5,
+    "costUsd": 0.12891803,
+    "costEstimated": false,
+    "tokens": {
+      "input": 10,
+      "output": 51304,
+      "cacheRead": 195660,
+      "cacheCreation": 103719
+    },
+    "turns": 10,
+    "retries": 2,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:32:18.118Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/rota/haiku/spec.2.json",
+    "custom": [
+      {
+        "path": "src/server/shift.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/signup.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/volunteer.custom.ts",
+        "written": true
+      },
+      {
+        "path": "test/shift.custom.test.ts",
+        "written": true
+      },
+      {
+        "path": "test/signup.custom.test.ts",
+        "written": true
+      },
+      {
+        "path": "test/volunteer.custom.test.ts",
+        "written": false
+      }
+    ],
+    "finish": {
+      "rounds": 0,
+      "failuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      },
+      "costUsd": 0,
+      "ok": false,
+      "initialFailuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      }
+    },
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 6,
+      "fail": 6,
+      "reason": "6 of 12 failed; first: a volunteer adds only themselves; a coordinator adds anyone; a user name is taken once ({\"id\":\"3fc27e59-d9a8-4917-a0b8-2842d7e3925c\",\"createdAt\":\"2026-12-05T19:38:36.792Z\",\"fullName\":\"Priya Shah\",\"phone\":\"07700 900123\",\"email\":null,\"userName\":\"priya1796499514925\",\"shiftCount\":0})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "rota_saturday",
+          "passed": false,
+          "reason": "1 failed of 50 steps; first: step 5 of 50 \"API: two spots left\" http_assert_json failed (http_assert_json FAILED: 'spotsLeft' is 0, expected 2); log out/stepper-run/01-rota_saturday.log"
+        }
+      ],
+      "reason": "rota_saturday: 1 failed of 50 steps; first: step 5 of 50 \"API: two spots left\" http_assert_json failed (http_assert_json FAILED: 'spotsLeft' is 0, expected 2); log out/stepper-run/01-rota_saturday.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 34,
+      "expected": 38,
+      "files": [
+        "screenshots/seeded-haiku-rota/home-home-light.png",
+        "screenshots/seeded-haiku-rota/home-home-dark.png",
+        "screenshots/seeded-haiku-rota/volunteers-list-light.png",
+        "screenshots/seeded-haiku-rota/volunteers-list-dark.png",
+        "screenshots/seeded-haiku-rota/volunteers-new-light.png",
+        "screenshots/seeded-haiku-rota/volunteers-new-dark.png",
+        "screenshots/seeded-haiku-rota/volunteers-new-invalid-light.png",
+        "screenshots/seeded-haiku-rota/volunteers-new-invalid-dark.png",
+        "screenshots/seeded-haiku-rota/volunteers-detail-light.png",
+        "screenshots/seeded-haiku-rota/volunteers-detail-dark.png",
+        "screenshots/seeded-haiku-rota/volunteers-edit-light.png",
+        "screenshots/seeded-haiku-rota/volunteers-edit-dark.png",
+        "screenshots/seeded-haiku-rota/volunteers-delete-light.png",
+        "screenshots/seeded-haiku-rota/volunteers-delete-dark.png",
+        "screenshots/seeded-haiku-rota/shifts-list-light.png",
+        "screenshots/seeded-haiku-rota/shifts-list-dark.png",
+        "screenshots/seeded-haiku-rota/shifts-new-light.png",
+        "screenshots/seeded-haiku-rota/shifts-new-dark.png",
+        "screenshots/seeded-haiku-rota/shifts-new-invalid-light.png",
+        "screenshots/seeded-haiku-rota/shifts-new-invalid-dark.png",
+        "screenshots/seeded-haiku-rota/shifts-detail-light.png",
+        "screenshots/seeded-haiku-rota/shifts-detail-dark.png",
+        "screenshots/seeded-haiku-rota/shifts-edit-light.png",
+        "screenshots/seeded-haiku-rota/shifts-edit-dark.png",
+        "screenshots/seeded-haiku-rota/shifts-delete-light.png",
+        "screenshots/seeded-haiku-rota/shifts-delete-dark.png",
+        "screenshots/seeded-haiku-rota/signups-list-light.png",
+        "screenshots/seeded-haiku-rota/signups-list-dark.png",
+        "screenshots/seeded-haiku-rota/signups-new-light.png",
+        "screenshots/seeded-haiku-rota/signups-new-dark.png",
+        "screenshots/seeded-haiku-rota/signups-new-invalid-light.png",
+        "screenshots/seeded-haiku-rota/signups-new-invalid-dark.png",
+        "screenshots/seeded-haiku-rota/signups-detail-light.png",
+        "screenshots/seeded-haiku-rota/signups-detail-dark.png"
+      ],
+      "reason": "trial/screenshots.py exit 1: 34 screenshots"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-haiku-workorders",
+    "arm": "seeded",
+    "model": "haiku",
+    "modelId": "claude-haiku-5-5",
+    "target": "workorders",
+    "status": "custom_failed",
+    "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\ntsc: 2 failed: src/server/work-order.custom.ts: TS18048: 'hours' is possibly 'undefined'.; src/server/work-order.custom.ts: TS2322: Type '{ id: string; createdAt: Date; title: string; details: string | null; priority: string; photo: string | null; locationId: string; number: string | null; status: string; assigneeId: string | null; dueBy: string | null; closedAt: string | null; reportedBy: string; } | undefined' is not assignable to type '{ number: string | null; id: string; createdAt: Date; title: string; details: string | null; priority: string; photo: string | null; locationId: string; status: string; assigneeId: string | null; dueBy: string | null; closedAt: string | null; reportedBy: string; }'.\nmigration plan: no database changes\nGATE FAILED (tsc):\nsrc/server/work-order.custom.ts(19,37): error TS18048: 'hours' is possibly 'undefined'.\nsrc/server/work-order.custom.ts(71,3): error TS2322: Type '{ id: string; createdAt: Date; title: string; details: string | null; priority: string; photo: string | null; locationId: string; number: string | null; status: string; assigneeId: string | null; dueBy: string | null; closedAt: string | null; reportedBy: string; } | undefined' is not assignable to type '{ number: string | null; id: string; createdAt: Date; title: string; details: string | null; priority: string; photo: string | null; locationId: string; status: string; assigneeId: string | null; dueBy: string | null; closedAt: string | null; reportedBy: string; }'.\n  Type 'undefined' is not assignable to type '{ number: string | null; id: string; createdAt: Date; title: string; details: string | null; priority: string; photo: string | null; locationId: string; status: string; assigneeId: string | null; dueBy: string | null; closedAt: string | null; reportedBy: string; }'.\nreview: the spec was revised after 3 warning(s)",
+    "infra": false,
+    "seconds": 207.6,
+    "judgeSeconds": 44,
+    "calls": 6,
+    "costUsd": 0.12927485,
+    "costEstimated": false,
+    "tokens": {
+      "input": 12,
+      "output": 38638,
+      "cacheRead": 269470,
+      "cacheCreation": 88369
+    },
+    "turns": 12,
+    "retries": 3,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:32:18.121Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/workorders/haiku/spec.4.json",
+    "custom": [
+      {
+        "path": "src/server/work-order.custom.ts",
+        "written": true
+      },
+      {
+        "path": "test/work-order.custom.test.ts",
+        "written": false
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 7,
+      "fail": 10,
+      "reason": "10 of 17 failed; first: the due time is 4 hours for urgent, 3 days for normal, 10 days for low, from when it was reported (normal is due 72 hours after it was reported)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "workorders_fix",
+          "passed": false,
+          "reason": "1 failed of 45 steps; first: step 18 of 45 \"API: accepted\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:37747/work-orders/97d319ca-b465-462a-8a6e-8625e164863e/take answered 501, expected 200; body '{\"error\":\"take needs the caller\\'s id to set assigneeId: the hook context does not carry the caller yet\"}'); log out/stepper-run/01-workorders_fix.log"
+        }
+      ],
+      "reason": "workorders_fix: 1 failed of 45 steps; first: step 18 of 45 \"API: accepted\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:37747/work-orders/97d319ca-b465-462a-8a6e-8625e164863e/take answered 501, expected 200; body '{\"error\":\"take needs the caller\\'s id to set assigneeId: the hook context does not carry the caller yet\"}'); log out/stepper-run/01-workorders_fix.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": false,
+        "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\nsrc/server/work-order.custom.ts(19,37): error TS18048: 'hours' is possibly 'undefined'.\nsrc/server/work-order.custom.ts(71,3): error TS2322: Type '{ id: string; createdAt: Date; title: string; details: string | null; priority: string; photo: string | null; locationId: string; number: string | null; status: string; assigneeId: string | null; dueBy: string | null; closedAt: string | null; reportedBy: string; } | undefined' is not assignable to type '{ number: string | null; id: string; createdAt: Date; title: string; details: string | null; priority: string; photo: string | null; locationId: string; status: string; assigneeId: string | null; dueBy: string | null; closedAt: string | null; reportedBy: string; }'.\n  Type 'undefined' is not assignable to type '{ number: string | null; id: string; createdAt: Date; title: string; details: string | null; priority: string; photo: string | null; locationId: string; status: string; assigneeId: string | null; dueBy: string | null; closedAt: string | null; reportedBy: string; }'."
+      },
+      "test": {
+        "ok": false,
+        "reason": "exit 1\n# Subtest: WorkOrder: the app starts with its hooks loaded\nok 188 - WorkOrder: the app starts with its hooks loaded\n  ---\n  duration_ms: 3816.738965\n  type: 'test'\n  ...\n1..188\n# tests 188\n# suites 0\n# pass 187\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 10109.668067"
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "typecheck: exit 2"
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 40,
+      "expected": 40,
+      "files": [
+        "screenshots/seeded-haiku-workorders/home-home-light.png",
+        "screenshots/seeded-haiku-workorders/home-home-dark.png",
+        "screenshots/seeded-haiku-workorders/locations-list-light.png",
+        "screenshots/seeded-haiku-workorders/locations-list-dark.png",
+        "screenshots/seeded-haiku-workorders/locations-new-light.png",
+        "screenshots/seeded-haiku-workorders/locations-new-dark.png",
+        "screenshots/seeded-haiku-workorders/locations-new-invalid-light.png",
+        "screenshots/seeded-haiku-workorders/locations-new-invalid-dark.png",
+        "screenshots/seeded-haiku-workorders/locations-detail-light.png",
+        "screenshots/seeded-haiku-workorders/locations-detail-dark.png",
+        "screenshots/seeded-haiku-workorders/locations-edit-light.png",
+        "screenshots/seeded-haiku-workorders/locations-edit-dark.png",
+        "screenshots/seeded-haiku-workorders/locations-delete-light.png",
+        "screenshots/seeded-haiku-workorders/locations-delete-dark.png",
+        "screenshots/seeded-haiku-workorders/work-orders-list-light.png",
+        "screenshots/seeded-haiku-workorders/work-orders-list-dark.png",
+        "screenshots/seeded-haiku-workorders/work-orders-new-light.png",
+        "screenshots/seeded-haiku-workorders/work-orders-new-dark.png",
+        "screenshots/seeded-haiku-workorders/work-orders-new-invalid-light.png",
+        "screenshots/seeded-haiku-workorders/work-orders-new-invalid-dark.png",
+        "screenshots/seeded-haiku-workorders/work-orders-detail-light.png",
+        "screenshots/seeded-haiku-workorders/work-orders-detail-dark.png",
+        "screenshots/seeded-haiku-workorders/work-orders-edit-light.png",
+        "screenshots/seeded-haiku-workorders/work-orders-edit-dark.png",
+        "screenshots/seeded-haiku-workorders/work-orders-delete-light.png",
+        "screenshots/seeded-haiku-workorders/work-orders-delete-dark.png",
+        "screenshots/seeded-haiku-workorders/work-orders-board-light.png",
+        "screenshots/seeded-haiku-workorders/work-orders-board-dark.png",
+        "screenshots/seeded-haiku-workorders/work-orders-tab-light.png",
+        "screenshots/seeded-haiku-workorders/work-orders-tab-dark.png",
+        "screenshots/seeded-haiku-workorders/comments-list-light.png",
+        "screenshots/seeded-haiku-workorders/comments-list-dark.png",
+        "screenshots/seeded-haiku-workorders/comments-new-light.png",
+        "screenshots/seeded-haiku-workorders/comments-new-dark.png",
+        "screenshots/seeded-haiku-workorders/comments-new-invalid-light.png",
+        "screenshots/seeded-haiku-workorders/comments-new-invalid-dark.png",
+        "screenshots/seeded-haiku-workorders/comments-detail-light.png",
+        "screenshots/seeded-haiku-workorders/comments-detail-dark.png",
+        "screenshots/seeded-haiku-workorders/comments-delete-light.png",
+        "screenshots/seeded-haiku-workorders/comments-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-assets",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "assets",
+    "status": "cost_capped",
+    "reason": "the run's cost cap is $3: $2.6474 is spent and the next call may cost up to $1, so it was not made (RUN_CAP_USD)\nreview: the revised spec was dropped (exit 3); the spec before it was generated again",
+    "infra": false,
+    "seconds": 271.4,
+    "judgeSeconds": 54,
+    "calls": 5,
+    "costUsd": 2.6474046,
+    "costEstimated": false,
+    "tokens": {
+      "input": 10,
+      "output": 26355,
+      "cacheRead": 169267,
+      "cacheCreation": 80098
+    },
+    "turns": 10,
+    "retries": 3,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T18:59:29.162Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/assets/opus/spec.1.json",
+    "custom": [
+      {
+        "path": "src/server/laptop.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/licence.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/person.custom.ts",
+        "written": true
+      },
+      {
+        "path": "test/laptop.custom.test.ts",
+        "written": true
+      },
+      {
+        "path": "test/licence.custom.test.ts",
+        "written": true
+      },
+      {
+        "path": "test/person.custom.test.ts",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 9,
+      "fail": 5,
+      "reason": "5 of 14 failed; first: a laptop is held to its limits: serial, model, a purchase not in the future, a warranty after it ({\"serial\":\"AB-123\"})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "assets_handover",
+          "passed": false,
+          "reason": "1 failed of 37 steps; first: step 1 of 37 \"UI: Noor adds herself on her first day\" assets_create failed (assets_create: the new person's page does not show {'Id': 'bb1f324c-b0ac-455d-a1d4-64bc0437af96', 'Full name': 'Noor Haddad', 'Email': 'noor.haddad@corp.example', 'Department': 'sales'}; it shows {'Id': 'bb1f324c-b0ac-455d-a1d4-64bc0437af96', 'Full name': 'Noor Haddad', 'Work email': 'noor.haddad@co); log out/stepper-run/01-assets_handover.log"
+        }
+      ],
+      "reason": "assets_handover: 1 failed of 37 steps; first: step 1 of 37 \"UI: Noor adds herself on her first day\" assets_create failed (assets_create: the new person's page does not show {'Id': 'bb1f324c-b0ac-455d-a1d4-64bc0437af96', 'Full name': 'Noor Haddad', 'Email': 'noor.haddad@corp.example', 'Department': 'sales'}; it shows {'Id': 'bb1f324c-b0ac-455d-a1d4-64bc0437af96', 'Full name': 'Noor Haddad', 'Work email': 'noor.haddad@co); log out/stepper-run/01-assets_handover.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": false,
+        "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 213 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.69434\n  type: 'test'\n  ...\n1..213\n# tests 213\n# suites 0\n# pass 194\n# fail 2\n# cancelled 0\n# skipped 17\n# todo 0\n# duration_ms 9658.91611"
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "test: exit 1"
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 48,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (48)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-clinic",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "clinic",
+    "status": "ok",
+    "reason": "1 of 20 failed; first: the day's list: by practitioner, status and a range of start times, in time order, a page at a time (Expected values to be strictly equal:)",
+    "infra": false,
+    "seconds": 213.8,
+    "judgeSeconds": 85,
+    "calls": 4,
+    "costUsd": 1.1998086,
+    "costEstimated": false,
+    "tokens": {
+      "input": 8,
+      "output": 13368,
+      "cacheRead": 121800,
+      "cacheCreation": 56495
+    },
+    "turns": 8,
+    "retries": 1,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:01:05.313Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/clinic/opus/spec.1.json",
+    "custom": [
+      {
+        "path": "src/server/appointment.custom.ts",
+        "written": true
+      },
+      {
+        "path": "test/appointment.custom.test.ts",
+        "written": true
+      }
+    ],
+    "finish": {
+      "rounds": 0,
+      "failuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      },
+      "costUsd": 0,
+      "ok": false,
+      "initialFailuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      }
+    },
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 19,
+      "fail": 1,
+      "reason": "1 of 20 failed; first: the day's list: by practitioner, status and a range of start times, in time order, a page at a time (Expected values to be strictly equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "clinic_day",
+          "passed": false,
+          "reason": "1 failed of 41 steps; first: step 23 of 41 \"UI: it shows the physio, the patient, the length and booked\" clinic_assert_detail failed (clinic_assert_detail: expected {'Practitioner': 'Joana Reis', 'Patient': 'Tiago Neves', 'Minutes': '45', 'Status': 'booked'}; the page shows {'Minutes': None}); log out/stepper-run/01-clinic_day.log"
+        }
+      ],
+      "reason": "clinic_day: 1 failed of 41 steps; first: step 23 of 41 \"UI: it shows the physio, the patient, the length and booked\" clinic_assert_detail failed (clinic_assert_detail: expected {'Practitioner': 'Joana Reis', 'Patient': 'Tiago Neves', 'Minutes': '45', 'Status': 'booked'}; the page shows {'Minutes': None}); log out/stepper-run/01-clinic_day.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 34,
+      "expected": 36,
+      "files": [
+        "screenshots/seeded-opus-clinic/practitioners-list-light.png",
+        "screenshots/seeded-opus-clinic/practitioners-list-dark.png",
+        "screenshots/seeded-opus-clinic/practitioners-new-light.png",
+        "screenshots/seeded-opus-clinic/practitioners-new-dark.png",
+        "screenshots/seeded-opus-clinic/practitioners-new-invalid-light.png",
+        "screenshots/seeded-opus-clinic/practitioners-new-invalid-dark.png",
+        "screenshots/seeded-opus-clinic/practitioners-detail-light.png",
+        "screenshots/seeded-opus-clinic/practitioners-detail-dark.png",
+        "screenshots/seeded-opus-clinic/practitioners-edit-light.png",
+        "screenshots/seeded-opus-clinic/practitioners-edit-dark.png",
+        "screenshots/seeded-opus-clinic/practitioners-delete-light.png",
+        "screenshots/seeded-opus-clinic/practitioners-delete-dark.png",
+        "screenshots/seeded-opus-clinic/patients-list-light.png",
+        "screenshots/seeded-opus-clinic/patients-list-dark.png",
+        "screenshots/seeded-opus-clinic/patients-new-light.png",
+        "screenshots/seeded-opus-clinic/patients-new-dark.png",
+        "screenshots/seeded-opus-clinic/patients-new-invalid-light.png",
+        "screenshots/seeded-opus-clinic/patients-new-invalid-dark.png",
+        "screenshots/seeded-opus-clinic/patients-detail-light.png",
+        "screenshots/seeded-opus-clinic/patients-detail-dark.png",
+        "screenshots/seeded-opus-clinic/patients-edit-light.png",
+        "screenshots/seeded-opus-clinic/patients-edit-dark.png",
+        "screenshots/seeded-opus-clinic/patients-delete-light.png",
+        "screenshots/seeded-opus-clinic/patients-delete-dark.png",
+        "screenshots/seeded-opus-clinic/appointments-list-light.png",
+        "screenshots/seeded-opus-clinic/appointments-list-dark.png",
+        "screenshots/seeded-opus-clinic/appointments-new-light.png",
+        "screenshots/seeded-opus-clinic/appointments-new-dark.png",
+        "screenshots/seeded-opus-clinic/appointments-new-invalid-light.png",
+        "screenshots/seeded-opus-clinic/appointments-new-invalid-dark.png",
+        "screenshots/seeded-opus-clinic/appointments-detail-light.png",
+        "screenshots/seeded-opus-clinic/appointments-detail-dark.png",
+        "screenshots/seeded-opus-clinic/appointments-edit-light.png",
+        "screenshots/seeded-opus-clinic/appointments-edit-dark.png"
+      ],
+      "reason": "trial/screenshots.py exit 1: 34 screenshots"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-conference",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "conference",
+    "status": "cost_capped",
+    "reason": "the run's cost cap is $3: $2.708 is spent and the next call may cost up to $1, so it was not made (RUN_CAP_USD)",
+    "infra": false,
+    "seconds": 190.6,
+    "judgeSeconds": 34,
+    "calls": 4,
+    "costUsd": 2.7080018,
+    "costEstimated": false,
+    "tokens": {
+      "input": 8,
+      "output": 20507,
+      "cacheRead": 94378,
+      "cacheCreation": 90965
+    },
+    "turns": 8,
+    "retries": 3,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:04:00.642Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/conference/opus/spec.1.json",
+    "custom": [
+      {
+        "path": "src/server/session.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/speaker.custom.ts",
+        "written": true
+      },
+      {
+        "path": "test/session.custom.test.ts",
+        "written": true
+      },
+      {
+        "path": "test/speaker.custom.test.ts",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 10,
+      "fail": 5,
+      "reason": "5 of 15 failed; first: a session is held to its limits: title, length, zone, level, one to three known tracks, one to four known speakers ({\"speakerIds\":[]})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "conference_programme",
+          "passed": false,
+          "reason": "1 failed of 38 steps; first: step 18 of 38 \"API: added, back to back is fine\" http_assert_status failed (http_assert_status FAILED: PUT http://127.0.0.1:39619/sessions/0c2a39f1-4749-405b-924c-8cc4ed0a6407/speakers/b0609e88-66c3-4dc0-b3e0-f3546916b5de answered 404, expected 200; body '{\"error\":\"not found\"}'); log out/stepper-run/01-conference_programme.log"
+        }
+      ],
+      "reason": "conference_programme: 1 failed of 38 steps; first: step 18 of 38 \"API: added, back to back is fine\" http_assert_status failed (http_assert_status FAILED: PUT http://127.0.0.1:39619/sessions/0c2a39f1-4749-405b-924c-8cc4ed0a6407/speakers/b0609e88-66c3-4dc0-b3e0-f3546916b5de answered 404, expected 200; body '{\"error\":\"not found\"}'); log out/stepper-run/01-conference_programme.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": false,
+        "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\nsrc/server/session.custom.ts(63,65): error TS2532: Object is possibly 'undefined'.\nsrc/server/session.custom.ts(81,40): error TS2532: Object is possibly 'undefined'.\nsrc/server/session.custom.ts(81,94): error TS2532: Object is possibly 'undefined'.\nsrc/server/speaker.custom.ts(19,80): error TS2532: Object is possibly 'undefined'."
+      },
+      "test": {
+        "ok": false,
+        "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 209 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.450015\n  type: 'test'\n  ...\n1..209\n# tests 209\n# suites 0\n# pass 180\n# fail 1\n# cancelled 0\n# skipped 28\n# todo 0\n# duration_ms 8863.062172"
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "typecheck: exit 2"
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 38,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (38)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-contracts",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "contracts",
+    "status": "cost_capped",
+    "reason": "the run's cost cap is $3: $3.0825 is spent and the next call may cost up to $1, so it was not made (RUN_CAP_USD)\nreview: the spec was revised after 1 warning(s)",
+    "infra": false,
+    "seconds": 178.5,
+    "judgeSeconds": 65,
+    "calls": 5,
+    "costUsd": 3.082519,
+    "costEstimated": false,
+    "tokens": {
+      "input": 10,
+      "output": 16779,
+      "cacheRead": 138338,
+      "cacheCreation": 93119
+    },
+    "turns": 10,
+    "retries": 3,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:06:07.661Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/contracts/opus/spec.2.json",
+    "custom": [
+      {
+        "path": "src/server/contract.custom.ts",
+        "written": true
+      },
+      {
+        "path": "test/contract.custom.test.ts",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 12,
+      "fail": 3,
+      "reason": "3 of 15 failed; first: a supplier has a name no other supplier has, and a website only if it starts with http:// or https:// (the answer names website under fields: {\"error\":\"Website must be a web address starting with http:// or https://\",\"field\":\"website\"})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "contracts_notice",
+          "passed": false,
+          "reason": "1 failed of 34 steps; first: step 13 of 34 \"API: the answer names a field\" http_assert_json failed (http_assert_json FAILED: 'fields' is not in the body, expected exists=True); log out/stepper-run/01-contracts_notice.log"
+        }
+      ],
+      "reason": "contracts_notice: 1 failed of 34 steps; first: step 13 of 34 \"API: the answer names a field\" http_assert_json failed (http_assert_json FAILED: 'fields' is not in the body, expected exists=True); log out/stepper-run/01-contracts_notice.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": false,
+        "reason": "exit 2\n  Overload 1 of 2, '(year: number, monthIndex?: number | undefined, date?: number | undefined, hours?: number | undefined, minutes?: number | undefined, seconds?: number | undefined, ms?: number | undefined): number', gave the following error.\n    Argument of type 'number | undefined' is not assignable to parameter of type 'number'.\n      Type 'undefined' is not assignable to type 'number'.\n  Overload 2 of 2, '(year: number, monthIndex: number, date?: number | undefined, hours?: number | undefined, minutes?: number | undefined, seconds?: number | undefined, ms?: number | undefined): number', gave the following error.\n    Argument of type 'number | undefined' is not assignable to parameter of type 'number'.\n      Type 'undefined' is not assignable to type 'number'.\nsrc/server/contract.custom.ts(14,31): error TS18048: 'm' is possibly 'undefined'.\nsrc/server/contract.custom.ts(31,28): error TS18048: 'm' is possibly 'undefined'.\nsrc/server/contract.custom.ts(32,14): error TS18048: 'y' is possibly 'undefined'.\nsrc/server/contract.custom.ts(35,55): error TS2345: Argument of type 'number | undefined' is not assignable to parameter of type 'number'.\n  Type 'undefined' is not assignable to type 'number'.\nsrc/server/contract.custom.ts(52,3): error TS2322: Type '{ id: string; createdAt: Date; title: string; annualValue: number; startDate: string; endDate: string; noticeDays: number; renewalMonths: number; owner: string; document: string | null; ... 4 more ...; status: string; } | undefined' is not assignable to type '{ id: string; createdAt: Date; title: string; annualValue: number; startDate: string; endDate: string; noticeDays: number; renewalMonths: number; owner: string; document: string | null; ... 4 more ...; status: string; }'.\n  Type 'undefined' is not assignable to type '{ id: string; createdAt: Date; title: string; annualValue: number; startDate: string; endDate: string; noticeDays: number; renewalMonths: number; owner: string; document: string | null; ... 4 more ...; status: string; }'.\nsrc/server/contract.custom.ts(101,3): error TS2322: Type '{ id: string; createdAt: Date; title: string; annualValue: number; startDate: string; endDate: string; noticeDays: number; renewalMonths: number; owner: string; document: string | null; ... 4 more ...; status: string; } | undefined' is not assignable to type '{ id: string; createdAt: Date; title: string; annualValue: number; startDate: string; endDate: string; noticeDays: number; renewalMonths: number; owner: string; document: string | null; ... 4 more ...; status: string; }'.\n  Type 'undefined' is not assignable to type '{ id: string; createdAt: Date; title: string; annualValue: number; startDate: string; endDate: string; noticeDays: number; renewalMonths: number; owner: string; document: string | null; ... 4 more ...; status: string; }'."
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "typecheck: exit 2"
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 26,
+      "expected": 28,
+      "files": [
+        "screenshots/seeded-opus-contracts/suppliers-list-light.png",
+        "screenshots/seeded-opus-contracts/suppliers-list-dark.png",
+        "screenshots/seeded-opus-contracts/suppliers-new-light.png",
+        "screenshots/seeded-opus-contracts/suppliers-new-dark.png",
+        "screenshots/seeded-opus-contracts/suppliers-new-invalid-light.png",
+        "screenshots/seeded-opus-contracts/suppliers-new-invalid-dark.png",
+        "screenshots/seeded-opus-contracts/suppliers-detail-light.png",
+        "screenshots/seeded-opus-contracts/suppliers-detail-dark.png",
+        "screenshots/seeded-opus-contracts/suppliers-edit-light.png",
+        "screenshots/seeded-opus-contracts/suppliers-edit-dark.png",
+        "screenshots/seeded-opus-contracts/suppliers-delete-light.png",
+        "screenshots/seeded-opus-contracts/suppliers-delete-dark.png",
+        "screenshots/seeded-opus-contracts/suppliers-tab-light.png",
+        "screenshots/seeded-opus-contracts/suppliers-tab-dark.png",
+        "screenshots/seeded-opus-contracts/contracts-list-light.png",
+        "screenshots/seeded-opus-contracts/contracts-list-dark.png",
+        "screenshots/seeded-opus-contracts/contracts-new-light.png",
+        "screenshots/seeded-opus-contracts/contracts-new-dark.png",
+        "screenshots/seeded-opus-contracts/contracts-new-invalid-light.png",
+        "screenshots/seeded-opus-contracts/contracts-new-invalid-dark.png",
+        "screenshots/seeded-opus-contracts/contracts-detail-light.png",
+        "screenshots/seeded-opus-contracts/contracts-detail-dark.png",
+        "screenshots/seeded-opus-contracts/contracts-edit-light.png",
+        "screenshots/seeded-opus-contracts/contracts-edit-dark.png",
+        "screenshots/seeded-opus-contracts/contracts-delete-light.png",
+        "screenshots/seeded-opus-contracts/contracts-delete-dark.png"
+      ],
+      "reason": "trial/screenshots.py exit 1: 26 screenshots"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-expenses",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "expenses",
+    "status": "cost_capped",
+    "reason": "the run's cost cap is $3: $2.1263 is spent and the next call may cost up to $1, so it was not made (RUN_CAP_USD)\nreview: the spec was revised after 2 warning(s)",
+    "infra": false,
+    "seconds": 202,
+    "judgeSeconds": 29,
+    "calls": 4,
+    "costUsd": 2.126253,
+    "costEstimated": false,
+    "tokens": {
+      "input": 8,
+      "output": 19188,
+      "cacheRead": 90738,
+      "cacheCreation": 81814
+    },
+    "turns": 8,
+    "retries": 2,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:07:20.343Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/expenses/opus/spec.2.json",
+    "custom": [
+      {
+        "path": "src/server/cost-centre.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/expense.custom.ts",
+        "written": true
+      },
+      {
+        "path": "test/cost-centre.custom.test.ts",
+        "written": true
+      },
+      {
+        "path": "test/expense.custom.test.ts",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 14,
+      "fail": 2,
+      "reason": "2 of 16 failed; first: expenses are found by status, kind, centre, owner, amount and day, a page at a time (Expected values to be strictly equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "expenses_reimburse",
+          "passed": false,
+          "reason": "1 failed of 46 steps; first: step 6 of 46 \"UI: filing an expense with nobody signed in is refused\" expenses_create failed (expenses_create: set_value() did not put 'CC-104' into the Cost centre field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-expenses_reimburse.log"
+        }
+      ],
+      "reason": "expenses_reimburse: 1 failed of 46 steps; first: step 6 of 46 \"UI: filing an expense with nobody signed in is refused\" expenses_create failed (expenses_create: set_value() did not put 'CC-104' into the Cost centre field — the control is missing, not interactable, or has no such option); log out/stepper-run/01-expenses_reimburse.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": false,
+        "reason": "exit 2\n> typecheck\n> tsc -p tsconfig.json && tsc -p tsconfig.web.json\nsrc/server/expense.custom.ts(116,12): error TS2339: Property 'total' does not exist on type '{ total: number; } | undefined'."
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "typecheck: exit 2"
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 28,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-feedback",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "feedback",
+    "status": "cost_capped",
+    "reason": "the run's cost cap is $3: $2.1001 is spent and the next call may cost up to $1, so it was not made (RUN_CAP_USD)\nreview: the spec was revised after 2 warning(s)",
+    "infra": false,
+    "seconds": 152.7,
+    "judgeSeconds": 23,
+    "calls": 4,
+    "costUsd": 2.1000638,
+    "costEstimated": false,
+    "tokens": {
+      "input": 8,
+      "output": 13741,
+      "cacheRead": 90761,
+      "cacheCreation": 90839
+    },
+    "turns": 8,
+    "retries": 2,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:09:06.213Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/feedback/opus/spec.2.json",
+    "custom": [
+      {
+        "path": "server/feedback_custom.py",
+        "written": true
+      },
+      {
+        "path": "server/topic_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_feedback_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_topic_custom.py",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 4,
+      "fail": 8,
+      "reason": "8 of 12 failed; first: new feedback is new, gets now when no time is given, and is answered in UTC (Expected values to be strictly deep-equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "feedback_triage",
+          "passed": false,
+          "reason": "1 failed of 39 steps; first: step 2 of 39 \"UI: it shows with no feedback yet\" feedback_assert_detail failed (feedback_assert_detail: expected {'Name': 'late driver', 'Feedback count': '0'}; the page shows {'Feedback count': None}); log out/stepper-run/01-feedback_triage.log"
+        }
+      ],
+      "reason": "feedback_triage: 1 failed of 39 steps; first: step 2 of 39 \"UI: it shows with no feedback yet\" feedback_assert_detail failed (feedback_assert_detail: expected {'Name': 'late driver', 'Feedback count': '0'}; the page shows {'Feedback count': None}); log out/stepper-run/01-feedback_triage.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": false,
+        "reason": "exit 1\n        assert _feedback(client, 6)[\"sentiment\"] == \"detractor\"\n        assert _feedback(client, 7)[\"sentiment\"] == \"passive\"\n        row = _feedback(client, 10)\n        assert row[\"sentiment\"] == \"promoter\"\n        r = client.patch(f\"/feedback/{row['id']}\", json={\"score\": 0})\n        assert r.status_code == 200\n>       assert r.json()[\"sentiment\"] == \"detractor\"\nE       AssertionError: assert 'promoter' == 'detractor'\nE\nE         - detractor\nE         + promoter\ntests/test_feedback_custom.py:40: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_feedback_custom.py::test_sentiment_follows_score - Assertio...\n1 failed, 59 passed, 20 skipped in 1.46s"
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "test: exit 1"
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 28,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-fleet",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "fleet",
+    "status": "cost_capped",
+    "reason": "the run's cost cap is $3: $2.7894 is spent and the next call may cost up to $1, so it was not made (RUN_CAP_USD)\nreview: the spec was revised after 3 warning(s)",
+    "infra": false,
+    "seconds": 190.4,
+    "judgeSeconds": 23,
+    "calls": 4,
+    "costUsd": 2.7894476,
+    "costEstimated": false,
+    "tokens": {
+      "input": 8,
+      "output": 16786,
+      "cacheRead": 103281,
+      "cacheCreation": 105560
+    },
+    "turns": 8,
+    "retries": 2,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:11:38.984Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/fleet/opus/spec.1.json",
+    "custom": [
+      {
+        "path": "server/reading_custom.py",
+        "written": true
+      },
+      {
+        "path": "server/van_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_reading_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_van_custom.py",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 10,
+      "fail": 3,
+      "reason": "3 of 13 failed; first: a reading is held to its limits ({\"cost\":10.005})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "fleet_log",
+          "passed": false,
+          "reason": "1 failed of 31 steps; first: step 1 of 31 \"UI: add the diesel van\" fleet_create failed (fleet_create: the new van's page does not show {'Id': 'a5975a7a-4983-443c-b06a-97d6d66ad47a', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', 'Tank litres': '80'}; it shows {'Id': 'a5975a7a-4983-443c-b06a-97d6d66ad47a', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', ); log out/stepper-run/01-fleet_log.log"
+        }
+      ],
+      "reason": "fleet_log: 1 failed of 31 steps; first: step 1 of 31 \"UI: add the diesel van\" fleet_create failed (fleet_create: the new van's page does not show {'Id': 'a5975a7a-4983-443c-b06a-97d6d66ad47a', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', 'Tank litres': '80'}; it shows {'Id': 'a5975a7a-4983-443c-b06a-97d6d66ad47a', 'Plate': 'AB-123-CD', 'Make': 'Ford Transit', 'Fuel': 'diesel', ); log out/stepper-run/01-fleet_log.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": false,
+        "reason": "exit 1\nwant = 201\n    def accepted(r: Reply, want: int) -> None:\n        \"\"\"The answer must be `want`; in a tolerant test a before-hook may instead refuse with a 4xx and {error}.\"\"\"\n        current = os.environ.get(\"PYTEST_CURRENT_TEST\", \"\").split(\"::\")[-1].split(\" \")[0]\n        error = r.body.get(\"error\") if isinstance(r.body, dict) else None\n        if r.status != want and current in HOOK_TOLERANT and 400 <= r.status < 500 and isinstance(error, str):\n            pytest.skip(f\"hook refused: {error}\")\n>       assert r.status == want, r.body\nE       AssertionError: {'error': 'Plate must be 2 to 10 capital letters, digits and dashes, like AB-123-CD'}\nE       assert 400 == 201\nE        +  where 400 = Reply(status=400, body={'error': 'Plate must be 2 to 10 capital letters, digits and dashes, like AB-123-CD'}).status\ntests/test_app.py:160: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_app.py::test_reading_the_csv_takes_the_list_s_filters - Ass...\n1 failed, 39 passed, 49 skipped in 1.12s"
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "test: exit 1"
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 26,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (26)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-grants",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "grants",
+    "status": "ok",
+    "reason": "13 of 15 failed; first: anyone signed in applies; it is a draft that belongs to them, with no reviews yet ({\"error\":\"Amount requested must be an amount written as text, like \\\"12.50\\\"\",\"field\":\"amountRequested\"})",
+    "infra": false,
+    "seconds": 245.7,
+    "judgeSeconds": 37,
+    "calls": 4,
+    "costUsd": 2.3192234,
+    "costEstimated": false,
+    "tokens": {
+      "input": 8,
+      "output": 19520,
+      "cacheRead": 91377,
+      "cacheCreation": 88596
+    },
+    "turns": 8,
+    "retries": 1,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:14:49.455Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/grants/opus/spec.1.json",
+    "custom": [
+      {
+        "path": "src/server/proposal.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/review.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/reviewer.custom.ts",
+        "written": true
+      },
+      {
+        "path": "test/proposal.custom.test.ts",
+        "written": true
+      },
+      {
+        "path": "test/review.custom.test.ts",
+        "written": true
+      },
+      {
+        "path": "test/reviewer.custom.test.ts",
+        "written": true
+      }
+    ],
+    "finish": {
+      "rounds": 0,
+      "failuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      },
+      "costUsd": 0,
+      "ok": false,
+      "initialFailuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      }
+    },
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 2,
+      "fail": 13,
+      "reason": "13 of 15 failed; first: anyone signed in applies; it is a draft that belongs to them, with no reviews yet ({\"error\":\"Amount requested must be an amount written as text, like \\\"12.50\\\"\",\"field\":\"amountRequested\"})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "grants_round",
+          "passed": false,
+          "reason": "1 failed of 49 steps; first: step 17 of 49 \"API: applied\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:37161/proposals answered 400, expected 201; body '{\"error\":\"Amount requested must be an amount written as text, like \\\\\"12.50\\\\\"\",\"field\":\"amountRequested\"}'); log out/stepper-run/01-grants_round.log"
+        }
+      ],
+      "reason": "grants_round: 1 failed of 49 steps; first: step 17 of 49 \"API: applied\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:37161/proposals answered 400, expected 201; body '{\"error\":\"Amount requested must be an amount written as text, like \\\\\"12.50\\\\\"\",\"field\":\"amountRequested\"}'); log out/stepper-run/01-grants_round.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 52,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (52)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-lab",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "lab",
+    "status": "ok",
+    "reason": "4 of 14 failed; first: a sample lists its log in the order things happened, and entries are found by who (Expected values to be strictly deep-equal:)",
+    "infra": false,
+    "seconds": 168.7,
+    "judgeSeconds": 23,
+    "calls": 4,
+    "costUsd": 1.9575462,
+    "costEstimated": false,
+    "tokens": {
+      "input": 8,
+      "output": 9753,
+      "cacheRead": 93538,
+      "cacheCreation": 86717
+    },
+    "turns": 8,
+    "retries": 1,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:17:44.687Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/lab/opus/spec.2.json",
+    "custom": [
+      {
+        "path": "server/handling_custom.py",
+        "written": true
+      },
+      {
+        "path": "server/sample_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_handling_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_sample_custom.py",
+        "written": true
+      }
+    ],
+    "finish": {
+      "rounds": 0,
+      "failuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      },
+      "costUsd": 0,
+      "ok": false,
+      "initialFailuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      }
+    },
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 10,
+      "fail": 4,
+      "reason": "4 of 14 failed; first: a sample lists its log in the order things happened, and entries are found by who (Expected values to be strictly deep-equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "lab_chain",
+          "passed": false,
+          "reason": "1 failed of 41 steps; first: step 11 of 41 \"UI: received, in fridge 3, not handled yet\" lab_assert_detail failed (lab_assert_detail: expected {'Number': 'S-2026-00001', 'Kind': 'water', 'Location': 'Fridge 3, shelf B', 'Status': 'received', 'Handling count': '0'}; the page shows {'Number': None, 'Location': None}); log out/stepper-run/01-lab_chain.log"
+        }
+      ],
+      "reason": "lab_chain: 1 failed of 41 steps; first: step 11 of 41 \"UI: received, in fridge 3, not handled yet\" lab_assert_detail failed (lab_assert_detail: expected {'Number': 'S-2026-00001', 'Kind': 'water', 'Location': 'Fridge 3, shelf B', 'Status': 'received', 'Handling count': '0'}; the page shows {'Number': None, 'Location': None}); log out/stepper-run/01-lab_chain.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 0,
+      "expected": 20,
+      "files": [],
+      "reason": "trial/screenshots.py exit 1: not captured: every page (20)"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-menu",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "menu",
+    "status": "cost_capped",
+    "reason": "the run's cost cap is $3: $3.3191 is spent and the next call may cost up to $1, so it was not made (RUN_CAP_USD)\nreview: the spec was revised after 1 warning(s)",
+    "infra": false,
+    "seconds": 243.9,
+    "judgeSeconds": 77,
+    "calls": 4,
+    "costUsd": 3.3190666,
+    "costEstimated": false,
+    "tokens": {
+      "input": 8,
+      "output": 26150,
+      "cacheRead": 107106,
+      "cacheCreation": 118675
+    },
+    "turns": 8,
+    "retries": 2,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:18:58.162Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/menu/opus/spec.1.json",
+    "custom": [
+      {
+        "path": "server/dish_custom.py",
+        "written": true
+      },
+      {
+        "path": "server/dish_line_custom.py",
+        "written": true
+      },
+      {
+        "path": "server/ingredient_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_dish_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_dish_line_custom.py",
+        "written": true
+      },
+      {
+        "path": "tests/test_ingredient_custom.py",
+        "written": true
+      }
+    ],
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 14,
+      "fail": 2,
+      "reason": "2 of 16 failed; first: a dish on the menu can be retired, and a retired dish brought back as a draft (only a dish on the menu is retired)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "menu_costing",
+          "passed": false,
+          "reason": "1 failed of 30 steps; first: step 1 of 30 \"UI: add cod, bought by the kilo\" menu_create failed (menu_create: the new ingredient's page does not show {'Id': 'f5e11e44-2725-4524-85e2-109c8f49a859', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit': '12.4'}; it shows {'Id': 'f5e11e44-2725-4524-85e2-109c8f49a859', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit (EUR)': '12.4'}); log out/stepper-run/01-menu_costing.log"
+        }
+      ],
+      "reason": "menu_costing: 1 failed of 30 steps; first: step 1 of 30 \"UI: add cod, bought by the kilo\" menu_create failed (menu_create: the new ingredient's page does not show {'Id': 'f5e11e44-2725-4524-85e2-109c8f49a859', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit': '12.4'}; it shows {'Id': 'f5e11e44-2725-4524-85e2-109c8f49a859', 'Name': 'Salt cod', 'Unit': 'kg', 'Cost per unit (EUR)': '12.4'}); log out/stepper-run/01-menu_costing.log"
+    },
+    "fits": {
+      "ok": false,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": false,
+        "reason": "exit 1\nserver/dish_line_custom.py:42: error: Returning Any from function declared to return \"str | None\"  [no-any-return]\nFound 1 error in 1 file (checked 30 source files)"
+      },
+      "test": {
+        "ok": false,
+        "reason": "exit 1\n        dish = client.post(\"/dishes\", json={\"name\": \"Paella\", \"section\": \"main\", \"price\": 20}).json()[\"id\"]\n        r = client.post(\"/dish-lines\", json={\"dishId\": dish, \"ingredientId\": ing, \"quantity\": 0.125})\n        assert r.status_code == 201, r.text\n        line = r.json()\n        assert line[\"lineCost\"] == 1.25\n        d = client.get(f\"/dishes/{dish}\").json()\n        assert d[\"cost\"] == 1.25 and d[\"margin\"] == 93.75 and d[\"lineCount\"] == 1\n        r = client.patch(f\"/dish-lines/{line['id']}\", json={\"quantity\": 1})\n>       assert r.status_code == 200 and r.json()[\"lineCost\"] == 9.99\nE       assert (200 == 200 and 1.25 == 9.99)\nE        +  where 200 = <Response [200 OK]>.status_code\ntests/test_dish_line_custom.py:37: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_dish_line_custom.py::test_line_cost_and_dish_totals - asser...\n1 failed, 105 passed in 1.99s"
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": "typecheck: exit 1"
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 38,
+      "expected": 40,
+      "files": [
+        "screenshots/seeded-opus-menu/home-home-light.png",
+        "screenshots/seeded-opus-menu/home-home-dark.png",
+        "screenshots/seeded-opus-menu/ingredients-list-light.png",
+        "screenshots/seeded-opus-menu/ingredients-list-dark.png",
+        "screenshots/seeded-opus-menu/ingredients-new-light.png",
+        "screenshots/seeded-opus-menu/ingredients-new-dark.png",
+        "screenshots/seeded-opus-menu/ingredients-new-invalid-light.png",
+        "screenshots/seeded-opus-menu/ingredients-new-invalid-dark.png",
+        "screenshots/seeded-opus-menu/ingredients-detail-light.png",
+        "screenshots/seeded-opus-menu/ingredients-detail-dark.png",
+        "screenshots/seeded-opus-menu/ingredients-edit-light.png",
+        "screenshots/seeded-opus-menu/ingredients-edit-dark.png",
+        "screenshots/seeded-opus-menu/ingredients-delete-light.png",
+        "screenshots/seeded-opus-menu/ingredients-delete-dark.png",
+        "screenshots/seeded-opus-menu/dishes-list-light.png",
+        "screenshots/seeded-opus-menu/dishes-list-dark.png",
+        "screenshots/seeded-opus-menu/dishes-new-light.png",
+        "screenshots/seeded-opus-menu/dishes-new-dark.png",
+        "screenshots/seeded-opus-menu/dishes-new-invalid-light.png",
+        "screenshots/seeded-opus-menu/dishes-new-invalid-dark.png",
+        "screenshots/seeded-opus-menu/dishes-detail-light.png",
+        "screenshots/seeded-opus-menu/dishes-detail-dark.png",
+        "screenshots/seeded-opus-menu/dishes-edit-light.png",
+        "screenshots/seeded-opus-menu/dishes-edit-dark.png",
+        "screenshots/seeded-opus-menu/dishes-delete-light.png",
+        "screenshots/seeded-opus-menu/dishes-delete-dark.png",
+        "screenshots/seeded-opus-menu/dish-lines-list-light.png",
+        "screenshots/seeded-opus-menu/dish-lines-list-dark.png",
+        "screenshots/seeded-opus-menu/dish-lines-new-light.png",
+        "screenshots/seeded-opus-menu/dish-lines-new-dark.png",
+        "screenshots/seeded-opus-menu/dish-lines-new-invalid-light.png",
+        "screenshots/seeded-opus-menu/dish-lines-new-invalid-dark.png",
+        "screenshots/seeded-opus-menu/dish-lines-detail-light.png",
+        "screenshots/seeded-opus-menu/dish-lines-detail-dark.png",
+        "screenshots/seeded-opus-menu/dish-lines-edit-light.png",
+        "screenshots/seeded-opus-menu/dish-lines-edit-dark.png",
+        "screenshots/seeded-opus-menu/dish-lines-delete-light.png",
+        "screenshots/seeded-opus-menu/dish-lines-delete-dark.png"
+      ],
+      "reason": "trial/screenshots.py exit 1: 38 screenshots"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-rota",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "rota",
+    "status": "ok",
+    "reason": "5 of 12 failed; first: a volunteer adds only themselves; a coordinator adds anyone; a user name is taken once ({\"id\":\"19dfb60b-2c5f-44fc-bd80-0745bf9c4486\",\"createdAt\":\"2026-12-05T19:37:22.909Z\",\"fullName\":\"Priya Shah\",\"phone\":\"07700 900123\",\"email\":null,\"userName\":\"priya1796499440372\",\"shiftCount\":0})",
+    "infra": false,
+    "seconds": 298.4,
+    "judgeSeconds": 75,
+    "calls": 5,
+    "costUsd": 2.6558962,
+    "costEstimated": false,
+    "tokens": {
+      "input": 10,
+      "output": 25992,
+      "cacheRead": 179160,
+      "cacheCreation": 81868
+    },
+    "turns": 10,
+    "retries": 2,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:32:18.157Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/rota/opus/spec.2.json",
+    "custom": [
+      {
+        "path": "src/server/shift.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/signup.custom.ts",
+        "written": true
+      },
+      {
+        "path": "src/server/volunteer.custom.ts",
+        "written": true
+      },
+      {
+        "path": "test/shift.custom.test.ts",
+        "written": true
+      },
+      {
+        "path": "test/signup.custom.test.ts",
+        "written": true
+      },
+      {
+        "path": "test/volunteer.custom.test.ts",
+        "written": true
+      }
+    ],
+    "finish": {
+      "rounds": 0,
+      "failuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      },
+      "costUsd": 0,
+      "ok": false,
+      "initialFailuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      }
+    },
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 7,
+      "fail": 5,
+      "reason": "5 of 12 failed; first: a volunteer adds only themselves; a coordinator adds anyone; a user name is taken once ({\"id\":\"19dfb60b-2c5f-44fc-bd80-0745bf9c4486\",\"createdAt\":\"2026-12-05T19:37:22.909Z\",\"fullName\":\"Priya Shah\",\"phone\":\"07700 900123\",\"email\":null,\"userName\":\"priya1796499440372\",\"shiftCount\":0})"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "rota_saturday",
+          "passed": false,
+          "reason": "1 failed of 50 steps; first: step 20 of 50 \"API: forbidden\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:41451/signups answered 201, expected 403; body '{\"id\":\"e0c0e593-8133-4419-9aae-12b437a345c7\",\"createdAt\":\"2026-12-05T19:37:37.014Z\",\"shiftId\":\"f560820c-53c7-41c2-abd9-36b6f3ccec76\",\"volunteerId\":\"b05d74a6-9dc1-43ce-a3fa-02348a0dc9cc\",\"status\":\"conf...); log out/stepper-run/01-rota_saturday.log"
+        }
+      ],
+      "reason": "rota_saturday: 1 failed of 50 steps; first: step 20 of 50 \"API: forbidden\" http_assert_status failed (http_assert_status FAILED: POST http://127.0.0.1:41451/signups answered 201, expected 403; body '{\"id\":\"e0c0e593-8133-4419-9aae-12b437a345c7\",\"createdAt\":\"2026-12-05T19:37:37.014Z\",\"shiftId\":\"f560820c-53c7-41c2-abd9-36b6f3ccec76\",\"volunteerId\":\"b05d74a6-9dc1-43ce-a3fa-02348a0dc9cc\",\"status\":\"conf...); log out/stepper-run/01-rota_saturday.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": false,
+      "ran": true,
+      "taken": 36,
+      "expected": 38,
+      "files": [
+        "screenshots/seeded-opus-rota/home-home-light.png",
+        "screenshots/seeded-opus-rota/home-home-dark.png",
+        "screenshots/seeded-opus-rota/volunteers-list-light.png",
+        "screenshots/seeded-opus-rota/volunteers-list-dark.png",
+        "screenshots/seeded-opus-rota/volunteers-new-light.png",
+        "screenshots/seeded-opus-rota/volunteers-new-dark.png",
+        "screenshots/seeded-opus-rota/volunteers-new-invalid-light.png",
+        "screenshots/seeded-opus-rota/volunteers-new-invalid-dark.png",
+        "screenshots/seeded-opus-rota/volunteers-detail-light.png",
+        "screenshots/seeded-opus-rota/volunteers-detail-dark.png",
+        "screenshots/seeded-opus-rota/volunteers-edit-light.png",
+        "screenshots/seeded-opus-rota/volunteers-edit-dark.png",
+        "screenshots/seeded-opus-rota/volunteers-delete-light.png",
+        "screenshots/seeded-opus-rota/volunteers-delete-dark.png",
+        "screenshots/seeded-opus-rota/shifts-list-light.png",
+        "screenshots/seeded-opus-rota/shifts-list-dark.png",
+        "screenshots/seeded-opus-rota/shifts-new-light.png",
+        "screenshots/seeded-opus-rota/shifts-new-dark.png",
+        "screenshots/seeded-opus-rota/shifts-new-invalid-light.png",
+        "screenshots/seeded-opus-rota/shifts-new-invalid-dark.png",
+        "screenshots/seeded-opus-rota/shifts-detail-light.png",
+        "screenshots/seeded-opus-rota/shifts-detail-dark.png",
+        "screenshots/seeded-opus-rota/shifts-edit-light.png",
+        "screenshots/seeded-opus-rota/shifts-edit-dark.png",
+        "screenshots/seeded-opus-rota/shifts-delete-light.png",
+        "screenshots/seeded-opus-rota/shifts-delete-dark.png",
+        "screenshots/seeded-opus-rota/shifts-tab-light.png",
+        "screenshots/seeded-opus-rota/shifts-tab-dark.png",
+        "screenshots/seeded-opus-rota/signups-list-light.png",
+        "screenshots/seeded-opus-rota/signups-list-dark.png",
+        "screenshots/seeded-opus-rota/signups-new-light.png",
+        "screenshots/seeded-opus-rota/signups-new-dark.png",
+        "screenshots/seeded-opus-rota/signups-new-invalid-light.png",
+        "screenshots/seeded-opus-rota/signups-new-invalid-dark.png",
+        "screenshots/seeded-opus-rota/signups-detail-light.png",
+        "screenshots/seeded-opus-rota/signups-detail-dark.png"
+      ],
+      "reason": "trial/screenshots.py exit 1: 36 screenshots"
+    },
+    "outOfCoverage": null
+  },
+  {
+    "cell": "seeded-opus-workorders",
+    "arm": "seeded",
+    "model": "opus",
+    "modelId": "claude-opus-5-5",
+    "target": "workorders",
+    "status": "ok",
+    "reason": "2 of 17 failed; first: a technician lists their own work orders with assigneeId=me (Expected values to be strictly deep-equal:)",
+    "infra": false,
+    "seconds": 290.6,
+    "judgeSeconds": 55,
+    "calls": 6,
+    "costUsd": 2.971757,
+    "costEstimated": false,
+    "tokens": {
+      "input": 12,
+      "output": 24934,
+      "cacheRead": 222723,
+      "cacheCreation": 80531
+    },
+    "turns": 12,
+    "retries": 3,
+    "subtype": "success",
+    "isError": false,
+    "startedAt": "2026-12-05T19:35:45.865Z",
+    "spec": "/home/claude/trial-p4/runs/run1/seeded/workorders/opus/spec.3.json",
+    "custom": [
+      {
+        "path": "src/server/work-order.custom.ts",
+        "written": true
+      },
+      {
+        "path": "test/work-order.custom.test.ts",
+        "written": true
+      }
+    ],
+    "finish": {
+      "rounds": 0,
+      "failuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      },
+      "costUsd": 0,
+      "ok": false,
+      "initialFailuresByOwner": {
+        "spec": 0,
+        "generator": 5,
+        "custom": 0
+      }
+    },
+    "acceptance": {
+      "ok": false,
+      "ran": true,
+      "pass": 15,
+      "fail": 2,
+      "reason": "2 of 17 failed; first: a technician lists their own work orders with assigneeId=me (Expected values to be strictly deep-equal:)"
+    },
+    "workflows": {
+      "ok": false,
+      "ran": true,
+      "passed": 0,
+      "failed": 1,
+      "results": [
+        {
+          "workflow": "workorders_fix",
+          "passed": false,
+          "reason": "1 failed of 45 steps; first: step 13 of 45 \"UI: urgent, reported, at the lab\" workorders_assert_detail failed (workorders_assert_detail: expected {'Title': 'Gas smell near fume hood', 'Location': 'Chemistry lab 2.14', 'Priority': 'urgent', 'Status': 'reported', 'Comment count': '0'}; the page shows {'Priority': None}); log out/stepper-run/01-workorders_fix.log"
+        }
+      ],
+      "reason": "workorders_fix: 1 failed of 45 steps; first: step 13 of 45 \"UI: urgent, reported, at the lab\" workorders_assert_detail failed (workorders_assert_detail: expected {'Title': 'Gas smell near fume hood', 'Location': 'Chemistry lab 2.14', 'Priority': 'urgent', 'Status': 'reported', 'Comment count': '0'}; the page shows {'Priority': None}); log out/stepper-run/01-workorders_fix.log"
+    },
+    "fits": {
+      "ok": true,
+      "ran": true,
+      "missingDeps": [],
+      "typecheck": {
+        "ok": true,
+        "reason": ""
+      },
+      "test": {
+        "ok": true,
+        "reason": ""
+      },
+      "build": {
+        "ok": true,
+        "reason": ""
+      },
+      "reason": ""
+    },
+    "screenshots": {
+      "ok": true,
+      "ran": true,
+      "taken": 40,
+      "expected": 40,
+      "files": [
+        "screenshots/seeded-opus-workorders/home-home-light.png",
+        "screenshots/seeded-opus-workorders/home-home-dark.png",
+        "screenshots/seeded-opus-workorders/locations-list-light.png",
+        "screenshots/seeded-opus-workorders/locations-list-dark.png",
+        "screenshots/seeded-opus-workorders/locations-new-light.png",
+        "screenshots/seeded-opus-workorders/locations-new-dark.png",
+        "screenshots/seeded-opus-workorders/locations-new-invalid-light.png",
+        "screenshots/seeded-opus-workorders/locations-new-invalid-dark.png",
+        "screenshots/seeded-opus-workorders/locations-detail-light.png",
+        "screenshots/seeded-opus-workorders/locations-detail-dark.png",
+        "screenshots/seeded-opus-workorders/locations-edit-light.png",
+        "screenshots/seeded-opus-workorders/locations-edit-dark.png",
+        "screenshots/seeded-opus-workorders/locations-delete-light.png",
+        "screenshots/seeded-opus-workorders/locations-delete-dark.png",
+        "screenshots/seeded-opus-workorders/work-orders-list-light.png",
+        "screenshots/seeded-opus-workorders/work-orders-list-dark.png",
+        "screenshots/seeded-opus-workorders/work-orders-new-light.png",
+        "screenshots/seeded-opus-workorders/work-orders-new-dark.png",
+        "screenshots/seeded-opus-workorders/work-orders-new-invalid-light.png",
+        "screenshots/seeded-opus-workorders/work-orders-new-invalid-dark.png",
+        "screenshots/seeded-opus-workorders/work-orders-detail-light.png",
+        "screenshots/seeded-opus-workorders/work-orders-detail-dark.png",
+        "screenshots/seeded-opus-workorders/work-orders-edit-light.png",
+        "screenshots/seeded-opus-workorders/work-orders-edit-dark.png",
+        "screenshots/seeded-opus-workorders/work-orders-delete-light.png",
+        "screenshots/seeded-opus-workorders/work-orders-delete-dark.png",
+        "screenshots/seeded-opus-workorders/work-orders-board-light.png",
+        "screenshots/seeded-opus-workorders/work-orders-board-dark.png",
+        "screenshots/seeded-opus-workorders/work-orders-tab-light.png",
+        "screenshots/seeded-opus-workorders/work-orders-tab-dark.png",
+        "screenshots/seeded-opus-workorders/comments-list-light.png",
+        "screenshots/seeded-opus-workorders/comments-list-dark.png",
+        "screenshots/seeded-opus-workorders/comments-new-light.png",
+        "screenshots/seeded-opus-workorders/comments-new-dark.png",
+        "screenshots/seeded-opus-workorders/comments-new-invalid-light.png",
+        "screenshots/seeded-opus-workorders/comments-new-invalid-dark.png",
+        "screenshots/seeded-opus-workorders/comments-detail-light.png",
+        "screenshots/seeded-opus-workorders/comments-detail-dark.png",
+        "screenshots/seeded-opus-workorders/comments-delete-light.png",
+        "screenshots/seeded-opus-workorders/comments-delete-dark.png"
+      ],
+      "reason": ""
+    },
+    "outOfCoverage": null
+  }
+]

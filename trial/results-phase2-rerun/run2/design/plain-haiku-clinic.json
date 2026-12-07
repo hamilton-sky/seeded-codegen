@@ -1,0 +1,63 @@
+{
+  "cell": "plain-haiku-clinic",
+  "automated": {
+    "score": 49,
+    "parts": {
+      "overflow": 0,
+      "axe": 45,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 0
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 21,
+      "axe": 11,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": [
+        "nav-landmark",
+        "phone-nav"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2.5,
+      "hierarchy": 2,
+      "density": 2,
+      "copy": 1,
+      "destructive": 1,
+      "responsive": 2,
+      "theme": 2
+    },
+    "score": 44.6,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: A polished MUI ocean build with clear errors and a delete dialog that names the record, let down by the UUID on the detail page and a phone table that runs off the screen. B: A plain MUI blue build with machine error text, a browser dropdown, a delete dialog that doesn't name the record and sits stuck in a corner, wrapped cells and no phone menu."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: Names lead the rows, but the detail page shows a raw UUID. The form has machine-style errors ('is required', 'Invalid option: expected one of…') and an unstyled native select. The delete dialog is stuck in the top-left corner and doesn't name the record. Phone numbers wrap onto two lines. On the phone the header wraps into a tall block, and the 'menu open' screenshot shows no menu at all. B: It's a calm ocean-blue MUI layout with breadcrumbs, a clear title and the main button on the right, plus readable errors ('Enter a full name'). The delete dialog names the record and explains the consequences. There's a working hamburger menu, but the table spills off the side of the phone screen. The detail page still shows the UUID, and the theme mixes rounded text fields with underlined selects."
+    }
+  ],
+  "score": 46.4
+}

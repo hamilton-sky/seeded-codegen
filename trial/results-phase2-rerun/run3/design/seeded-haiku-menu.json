@@ -1,0 +1,60 @@
+{
+  "cell": "seeded-haiku-menu",
+  "automated": {
+    "score": 100,
+    "parts": {
+      "overflow": 100,
+      "axe": 100,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 0,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2.5,
+      "hierarchy": 1.5,
+      "density": 2,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 2.5
+    },
+    "score": 58.9,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "App A: The paper theme is consistent, the error messages are friendly (\"Enter a name\") and the delete dialog names the record and explains the dish-line rule. But a large sign-in panel at the top competes with the page title, the delete button is a pale pink, the phone table wraps \"Name 1\" onto two lines, and the detail page shows the raw ID. App B: The paper theme is clean and close to shadcn, the hierarchy is clear, the long names fit and the phone layout and menu work well. But the delete dialog sits in the bottom-left corner and calls the record \"name 1\", the form errors only say \"Required\", and the detail page also shows the raw ID."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: A clean, consistent paper theme with a clear title, a primary New button and a working phone menu; but the detail page shows a raw UUID, costs show as a bare '1' with no euro sign, the errors only say 'Required', and the delete dialog sits off in the bottom-left corner with an awkward 'Delete this name 1?'. B: Breadcrumbs, linked names, human error text and a centred delete dialog that names the record and explains what happens are all strong; but a debug User/Role sign-in panel takes over the header, the sidebar shows odd 'OV/IN' badges under a lowercase 'menu' heading, the detail page shows a UUID, the default-looking serif type doesn't read as shadcn, and 'Name 1' wraps onto two lines on the phone."
+    }
+  ],
+  "score": 75.3
+}

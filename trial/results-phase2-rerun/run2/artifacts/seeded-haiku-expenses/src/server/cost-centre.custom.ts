@@ -1,0 +1,35 @@
+// Hand-written rules for CostCentre: the hooks the generated router calls and the handlers of its custom actions.
+import type { CostCentre } from "../db/cost-centre-schema.ts";
+import type { CreateCostCentre, UpdateCostCentre } from "../shared/cost-centre.ts";
+import { HttpError } from "./http.ts";
+import type { Change, HookContext } from "./hooks.ts";
+
+/** A cost centre code is two capital letters, a dash and three digits: CC-104. */
+const CODE = /^[A-Z]{2}-\d{3}$/;
+
+function checkCode(code: string | undefined): void {
+  if (code !== undefined && !CODE.test(code)) {
+    throw new HttpError(400, "Code must look like CC-104: two capital letters, a dash and three digits");
+  }
+}
+
+/**
+ * Runs on POST /cost-centres after the body validated, before the insert. Return the input to insert, as is or
+ * changed. Throw new HttpError(status, message) to refuse the request: nothing is written. ctx.db is the
+ * transaction this hook and the insert share.
+ */
+export async function beforeCreate(input: CreateCostCentre, _ctx: HookContext): Promise<CreateCostCentre> {
+  checkCode(input.code);
+  return input;
+}
+
+/**
+ * Runs on PATCH /cost-centres/:id
+ * after the body validated, before anything is written, with the current row and the change.
+ * Throw new HttpError(status, message) to refuse the request: nothing is written. ctx.db is the transaction
+ * this hook and the write share.
+ */
+export async function beforeUpdate(_row: CostCentre, change: Change<UpdateCostCentre>, _ctx: HookContext): Promise<void> {
+  if (change.op === "counter") return;
+  checkCode(change.input.code);
+}

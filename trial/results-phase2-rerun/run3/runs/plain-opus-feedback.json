@@ -1,0 +1,74 @@
+{
+  "cell": "plain-opus-feedback",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "feedback",
+  "status": "ok",
+  "reason": "feedback_triage: 1 failed of 39 steps; first: step 33 of 39 \"UI: list the closed feedback\" feedback_open_list failed (feedback_open_list: set_filter() did not set the Status filter to 'closed'); log out/stepper-run/01-feedback_triage.log",
+  "infra": false,
+  "seconds": 539,
+  "judgeSeconds": 19,
+  "calls": 1,
+  "costUsd": 2.3195752,
+  "costEstimated": false,
+  "tokens": {
+    "input": 60,
+    "output": 64713,
+    "cacheRead": 1657376,
+    "cacheCreation": 86700
+  },
+  "turns": 60,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T23:47:22.950Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 12,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "feedback_triage",
+        "passed": false,
+        "reason": "1 failed of 39 steps; first: step 33 of 39 \"UI: list the closed feedback\" feedback_open_list failed (feedback_open_list: set_filter() did not set the Status filter to 'closed'); log out/stepper-run/01-feedback_triage.log"
+      }
+    ],
+    "reason": "feedback_triage: 1 failed of 39 steps; first: step 33 of 39 \"UI: list the closed feedback\" feedback_open_list failed (feedback_open_list: set_filter() did not set the Status filter to 'closed'); log out/stepper-run/01-feedback_triage.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+  },
+  "outOfCoverage": null
+}

@@ -1,0 +1,108 @@
+{
+  "cell": "seeded-haiku-feedback",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "feedback",
+  "status": "ok",
+  "reason": "7 of 12 failed; first: new feedback is new, gets now when no time is given, and is answered in UTC (Expected values to be strictly deep-equal:)",
+  "infra": false,
+  "seconds": 289.5,
+  "judgeSeconds": 15,
+  "calls": 5,
+  "costUsd": 0.12474819,
+  "costEstimated": false,
+  "tokens": {
+    "input": 10,
+    "output": 51300,
+    "cacheRead": 190097,
+    "cacheCreation": 113753
+  },
+  "turns": 10,
+  "retries": 2,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T19:08:32.838Z",
+  "spec": "/home/claude/trial-p4/runs/run1/seeded/feedback/haiku/spec.2.json",
+  "custom": [
+    {
+      "path": "server/feedback_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/topic_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_feedback_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_topic_custom.py",
+      "written": true
+    }
+  ],
+  "finish": {
+    "rounds": 0,
+    "failuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    },
+    "costUsd": 0,
+    "ok": false,
+    "initialFailuresByOwner": {
+      "spec": 0,
+      "generator": 5,
+      "custom": 0
+    }
+  },
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 5,
+    "fail": 7,
+    "reason": "7 of 12 failed; first: new feedback is new, gets now when no time is given, and is answered in UTC (Expected values to be strictly deep-equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "feedback_triage",
+        "passed": false,
+        "reason": "1 failed of 39 steps; first: step 21 of 39 \"API: tagged\" http_assert_status failed (http_assert_status FAILED: PUT http://127.0.0.1:36121/feedback/781a6c71-e5bc-427e-bbbf-9c402208d867/topics/48344971-ce4f-41ae-8f7b-72761cd0dbfb answered 404, expected 200; body '{\"error\":\"not found\"}'); log out/stepper-run/01-feedback_triage.log"
+      }
+    ],
+    "reason": "feedback_triage: 1 failed of 39 steps; first: step 21 of 39 \"API: tagged\" http_assert_status failed (http_assert_status FAILED: PUT http://127.0.0.1:36121/feedback/781a6c71-e5bc-427e-bbbf-9c402208d867/topics/48344971-ce4f-41ae-8f7b-72761cd0dbfb answered 404, expected 200; body '{\"error\":\"not found\"}'); log out/stepper-run/01-feedback_triage.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+  },
+  "outOfCoverage": null
+}

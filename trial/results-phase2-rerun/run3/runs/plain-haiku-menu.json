@@ -1,0 +1,111 @@
+{
+  "cell": "plain-haiku-menu",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "menu",
+  "status": "ok",
+  "reason": "1 of 16 failed; first: a dish on the menu can be retired, and a retired dish brought back as a draft (only a dish on the menu is retired)",
+  "infra": false,
+  "seconds": 452.4,
+  "judgeSeconds": 126,
+  "calls": 1,
+  "costUsd": 0.19057518,
+  "costEstimated": false,
+  "tokens": {
+    "input": 22,
+    "output": 119992,
+    "cacheRead": 796390,
+    "cacheCreation": 132029
+  },
+  "turns": 53,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T00:11:12.879Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 15,
+    "fail": 1,
+    "reason": "1 of 16 failed; first: a dish on the menu can be retired, and a retired dish brought back as a draft (only a dish on the menu is retired)"
+  },
+  "workflows": {
+    "ok": true,
+    "ran": true,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "workflow": "menu_costing",
+        "passed": true,
+        "reason": ""
+      }
+    ],
+    "reason": ""
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 36,
+    "expected": 40,
+    "files": [
+      "screenshots/plain-haiku-menu/ingredients-list-light.png",
+      "screenshots/plain-haiku-menu/ingredients-list-dark.png",
+      "screenshots/plain-haiku-menu/ingredients-new-light.png",
+      "screenshots/plain-haiku-menu/ingredients-new-dark.png",
+      "screenshots/plain-haiku-menu/ingredients-new-invalid-light.png",
+      "screenshots/plain-haiku-menu/ingredients-new-invalid-dark.png",
+      "screenshots/plain-haiku-menu/ingredients-detail-light.png",
+      "screenshots/plain-haiku-menu/ingredients-detail-dark.png",
+      "screenshots/plain-haiku-menu/ingredients-edit-light.png",
+      "screenshots/plain-haiku-menu/ingredients-edit-dark.png",
+      "screenshots/plain-haiku-menu/ingredients-delete-light.png",
+      "screenshots/plain-haiku-menu/ingredients-delete-dark.png",
+      "screenshots/plain-haiku-menu/dishes-list-light.png",
+      "screenshots/plain-haiku-menu/dishes-list-dark.png",
+      "screenshots/plain-haiku-menu/dishes-new-light.png",
+      "screenshots/plain-haiku-menu/dishes-new-dark.png",
+      "screenshots/plain-haiku-menu/dishes-new-invalid-light.png",
+      "screenshots/plain-haiku-menu/dishes-new-invalid-dark.png",
+      "screenshots/plain-haiku-menu/dishes-detail-light.png",
+      "screenshots/plain-haiku-menu/dishes-detail-dark.png",
+      "screenshots/plain-haiku-menu/dishes-edit-light.png",
+      "screenshots/plain-haiku-menu/dishes-edit-dark.png",
+      "screenshots/plain-haiku-menu/dishes-delete-light.png",
+      "screenshots/plain-haiku-menu/dishes-delete-dark.png",
+      "screenshots/plain-haiku-menu/dish-lines-list-light.png",
+      "screenshots/plain-haiku-menu/dish-lines-list-dark.png",
+      "screenshots/plain-haiku-menu/dish-lines-new-light.png",
+      "screenshots/plain-haiku-menu/dish-lines-new-dark.png",
+      "screenshots/plain-haiku-menu/dish-lines-new-invalid-light.png",
+      "screenshots/plain-haiku-menu/dish-lines-new-invalid-dark.png",
+      "screenshots/plain-haiku-menu/dish-lines-detail-light.png",
+      "screenshots/plain-haiku-menu/dish-lines-detail-dark.png",
+      "screenshots/plain-haiku-menu/dish-lines-edit-light.png",
+      "screenshots/plain-haiku-menu/dish-lines-edit-dark.png",
+      "screenshots/plain-haiku-menu/dish-lines-delete-light.png",
+      "screenshots/plain-haiku-menu/dish-lines-delete-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 36 screenshots"
+  },
+  "outOfCoverage": null
+}

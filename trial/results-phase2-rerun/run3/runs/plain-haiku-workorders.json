@@ -1,0 +1,101 @@
+{
+  "cell": "plain-haiku-workorders",
+  "arm": "plain",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "workorders",
+  "status": "ok",
+  "reason": "17 of 17 failed; first: anyone adds a location with a name no other has, on a floor from -3 to 40; only a supervisor changes it ({\"error\":\"sign in first: send your user name in x-user-id\"})",
+  "infra": false,
+  "seconds": 579.5,
+  "judgeSeconds": 282,
+  "calls": 1,
+  "costUsd": 0.43340231000000007,
+  "costEstimated": false,
+  "tokens": {
+    "input": 48,
+    "output": 151847,
+    "cacheRead": 2651669,
+    "cacheCreation": 171841
+  },
+  "turns": 67,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T00:28:49.084Z",
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 0,
+    "fail": 17,
+    "reason": "17 of 17 failed; first: anyone adds a location with a name no other has, on a floor from -3 to 40; only a supervisor changes it ({\"error\":\"sign in first: send your user name in x-user-id\"})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "workorders_fix",
+        "passed": false,
+        "reason": "1 failed of 45 steps; first: step 1 of 45 \"UI: add the chemistry lab as a location\" workorders_create failed (workorders_create: the form did not submit; it shows: sign in first: send your user name in x-user-id); log out/stepper-run/01-workorders_fix.log"
+      }
+    ],
+    "reason": "workorders_fix: 1 failed of 45 steps; first: step 1 of 45 \"UI: add the chemistry lab as a location\" workorders_create failed (workorders_create: the form did not submit; it shows: sign in first: send your user name in x-user-id); log out/stepper-run/01-workorders_fix.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 26,
+    "expected": 40,
+    "files": [
+      "screenshots/plain-haiku-workorders/locations-list-light.png",
+      "screenshots/plain-haiku-workorders/locations-list-dark.png",
+      "screenshots/plain-haiku-workorders/locations-new-light.png",
+      "screenshots/plain-haiku-workorders/locations-new-dark.png",
+      "screenshots/plain-haiku-workorders/locations-new-invalid-light.png",
+      "screenshots/plain-haiku-workorders/locations-new-invalid-dark.png",
+      "screenshots/plain-haiku-workorders/locations-detail-light.png",
+      "screenshots/plain-haiku-workorders/locations-detail-dark.png",
+      "screenshots/plain-haiku-workorders/locations-edit-light.png",
+      "screenshots/plain-haiku-workorders/locations-edit-dark.png",
+      "screenshots/plain-haiku-workorders/locations-delete-light.png",
+      "screenshots/plain-haiku-workorders/locations-delete-dark.png",
+      "screenshots/plain-haiku-workorders/work-orders-list-light.png",
+      "screenshots/plain-haiku-workorders/work-orders-list-dark.png",
+      "screenshots/plain-haiku-workorders/work-orders-new-light.png",
+      "screenshots/plain-haiku-workorders/work-orders-new-dark.png",
+      "screenshots/plain-haiku-workorders/work-orders-new-invalid-light.png",
+      "screenshots/plain-haiku-workorders/work-orders-new-invalid-dark.png",
+      "screenshots/plain-haiku-workorders/work-orders-detail-light.png",
+      "screenshots/plain-haiku-workorders/work-orders-detail-dark.png",
+      "screenshots/plain-haiku-workorders/work-orders-edit-light.png",
+      "screenshots/plain-haiku-workorders/work-orders-edit-dark.png",
+      "screenshots/plain-haiku-workorders/work-orders-delete-light.png",
+      "screenshots/plain-haiku-workorders/work-orders-delete-dark.png",
+      "screenshots/plain-haiku-workorders/work-orders-board-light.png",
+      "screenshots/plain-haiku-workorders/work-orders-board-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 26 screenshots"
+  },
+  "outOfCoverage": null
+}

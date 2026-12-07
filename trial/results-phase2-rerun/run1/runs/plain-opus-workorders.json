@@ -1,0 +1,111 @@
+{
+  "cell": "plain-opus-workorders",
+  "arm": "plain",
+  "model": "opus",
+  "modelId": "claude-opus-5-5",
+  "target": "workorders",
+  "status": "ok",
+  "reason": "workorders_fix: 1 failed of 45 steps; first: step 40 of 45 \"UI: list the done work orders\" workorders_open_list failed (workorders_open_list: set_filter() did not set the Status filter to 'done'); log out/stepper-run/01-workorders_fix.log",
+  "infra": false,
+  "seconds": 577.5,
+  "judgeSeconds": 104,
+  "calls": 1,
+  "costUsd": 2.5573311999999997,
+  "costEstimated": false,
+  "tokens": {
+    "input": 56,
+    "output": 73974,
+    "cacheRead": 1551416,
+    "cacheCreation": 95918
+  },
+  "turns": 63,
+  "retries": null,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-04T18:09:05.403Z",
+  "acceptance": {
+    "ok": true,
+    "ran": true,
+    "pass": 17,
+    "fail": 0,
+    "reason": ""
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "workorders_fix",
+        "passed": false,
+        "reason": "1 failed of 45 steps; first: step 40 of 45 \"UI: list the done work orders\" workorders_open_list failed (workorders_open_list: set_filter() did not set the Status filter to 'done'); log out/stepper-run/01-workorders_fix.log"
+      }
+    ],
+    "reason": "workorders_fix: 1 failed of 45 steps; first: step 40 of 45 \"UI: list the done work orders\" workorders_open_list failed (workorders_open_list: set_filter() did not set the Status filter to 'done'); log out/stepper-run/01-workorders_fix.log"
+  },
+  "fits": {
+    "ok": true,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": ""
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 36,
+    "expected": 40,
+    "files": [
+      "screenshots/plain-opus-workorders/locations-list-light.png",
+      "screenshots/plain-opus-workorders/locations-list-dark.png",
+      "screenshots/plain-opus-workorders/locations-new-light.png",
+      "screenshots/plain-opus-workorders/locations-new-dark.png",
+      "screenshots/plain-opus-workorders/locations-new-invalid-light.png",
+      "screenshots/plain-opus-workorders/locations-new-invalid-dark.png",
+      "screenshots/plain-opus-workorders/locations-detail-light.png",
+      "screenshots/plain-opus-workorders/locations-detail-dark.png",
+      "screenshots/plain-opus-workorders/locations-edit-light.png",
+      "screenshots/plain-opus-workorders/locations-edit-dark.png",
+      "screenshots/plain-opus-workorders/locations-delete-light.png",
+      "screenshots/plain-opus-workorders/locations-delete-dark.png",
+      "screenshots/plain-opus-workorders/work-orders-list-light.png",
+      "screenshots/plain-opus-workorders/work-orders-list-dark.png",
+      "screenshots/plain-opus-workorders/work-orders-new-light.png",
+      "screenshots/plain-opus-workorders/work-orders-new-dark.png",
+      "screenshots/plain-opus-workorders/work-orders-new-invalid-light.png",
+      "screenshots/plain-opus-workorders/work-orders-new-invalid-dark.png",
+      "screenshots/plain-opus-workorders/work-orders-detail-light.png",
+      "screenshots/plain-opus-workorders/work-orders-detail-dark.png",
+      "screenshots/plain-opus-workorders/work-orders-edit-light.png",
+      "screenshots/plain-opus-workorders/work-orders-edit-dark.png",
+      "screenshots/plain-opus-workorders/work-orders-delete-light.png",
+      "screenshots/plain-opus-workorders/work-orders-delete-dark.png",
+      "screenshots/plain-opus-workorders/work-orders-board-light.png",
+      "screenshots/plain-opus-workorders/work-orders-board-dark.png",
+      "screenshots/plain-opus-workorders/comments-list-light.png",
+      "screenshots/plain-opus-workorders/comments-list-dark.png",
+      "screenshots/plain-opus-workorders/comments-new-light.png",
+      "screenshots/plain-opus-workorders/comments-new-dark.png",
+      "screenshots/plain-opus-workorders/comments-new-invalid-light.png",
+      "screenshots/plain-opus-workorders/comments-new-invalid-dark.png",
+      "screenshots/plain-opus-workorders/comments-detail-light.png",
+      "screenshots/plain-opus-workorders/comments-detail-dark.png",
+      "screenshots/plain-opus-workorders/comments-delete-light.png",
+      "screenshots/plain-opus-workorders/comments-delete-dark.png"
+    ],
+    "reason": "trial/screenshots.py exit 1: 36 screenshots"
+  },
+  "outOfCoverage": null
+}

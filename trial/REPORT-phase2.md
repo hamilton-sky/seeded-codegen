@@ -1,5 +1,71 @@
 # Phase 2 bigger trial (WP2.8): codegen vs plain agent
 
+## Rerun after generator fixes (2026-12-05)
+
+Codegen arm only, rerun on the generator fixes (51e5523, d2437cc, 806e73d) with the same driver, stepper, judge and per-cell caps. Plain results are the unchanged ones from the main trial (below), copied into `trial/results-phase2-rerun/` so the blind A/B design pairs could be re-judged. Raw results: `trial/results-phase2-rerun/` (run1-3, ledgers, `summary.json`, 44 curated screenshots). Tables regenerate with `node trial/phase4/aggregate-phase2.mjs trial/results-phase2-rerun`.
+
+**What ran, stated plainly.** Haiku codegen has 3 runs x 12 apps = 36 builds. **Opus codegen has 1 run (12 builds), against 3 in the original trial**: one Opus run cost about $29, and a second would not fit the $70 cap with design judging. So Opus numbers below are one run per app and say less than the Haiku ones. Opus and the plain Opus arm are compared on run 1 only where noted.
+
+**Spend: about $46 of the $70 cap.** Builds $33.45, design judge $6.60, plus $6 carried for cells I had to kill and re-run (their partial cost was not recorded, so the true total may be a little higher).
+
+### Headline (rerun codegen rows, plain rows from the main trial; design is the rerun's blind pairing)
+
+| Arm | Model | Cells | Acceptance, all tests | Acceptance, median app | UI workflow | Fits the stack | Design (0-100, n scored) | Cost p50 / p90 per app | Silent success | Statuses |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Plain | Haiku | 36 | 72% | 92% | 8/36 | 14/36 | 45.9 (15) | $0.27 / $0.43 | 9 | ok 36 |
+| Plain | Opus | 36 | 90% | 100% | 0/36 | 32/36 | 63.4 (15) | $2.55 / $3.10 | 2 | ok 36 |
+| **Codegen (rerun)** | Haiku | 36 | 55% | 60% | 0/36 | 19/36 | 67.2 (21) | $0.11 / $0.17 | 5 | ok 19, custom_failed 8, gate_failed 7, spec_invalid 2 |
+| **Codegen (rerun)** | Opus, 1 run | 12 | 70% | 74% | 0/12 | 5/12 | 78.3 (5) | $2.65 / $3.08 | 1 | ok 5, cost_capped 7 |
+
+### Before and after for codegen
+
+| | Haiku before | Haiku after | Opus before (run 1 / all 3) | Opus after (1 run) |
+|---|---|---|---|---|
+| Acceptance, all tests | 52% | 55% | 87 of 179 = 49% in run 1; 54% over 3 runs | 126 of 179 = 70% |
+| Acceptance, median app | 49% | 60% | 35% (3 runs) | 74% |
+| Fits the stack | 10/36 | 19/36 | 4/12 in run 1 | 5/12 |
+| Design (mean, n scored) | 56.1 (26) | 67.2 (21) | 74.7 in run 1; 70.2 (25) | 78.3 (5) |
+| Cost p50 / p90 | $0.11 / $0.26 | $0.11 / $0.17 | $2.01 / $3.09 | $2.65 / $3.08 |
+| Died at the generator gate (gate_failed + custom_failed) | 27 of 36 | 15 of 36 | 16 gate_failed, 14 cost_capped of 36 | 0 gate_failed, 7 cost_capped of 12 |
+| Silent success | 0 | 5 | 0 | 1 |
+
+Per run (acceptance tests passed of 179): Haiku 94 / 103 / 98 (before 87 / 97 / 95); Opus run 1 126 (before 87). UI workflow is 0 everywhere in the rerun.
+
+### Codegen vs plain, same model, same run
+
+- Haiku: 36 pairs; acceptance 17.9 points below plain (codegen better in 7, worse in 25), against 22.2 below before. Design is 22.7 points above plain over 15 scored pairs.
+- Opus: 12 pairs (run 1 only); acceptance 25.9 points below plain (codegen better in 0, worse in 11), against 38.5 below before. Design is 13.5 above plain over 5 scored pairs. Plain Opus is still the best arm on correctness (90%).
+
+### Verdict
+
+The fixes helped, but not enough to change the conclusion: **codegen still does not beat the plain agent on behaviour, and it misses the acceptance, fit and UI bars.** What improved is real: generator-gate deaths fell from 27 to 15 of 36 Haiku builds, the median Haiku app went from 49% to 60%, fitting the stack from 10 to 19 of 36, and the one Opus run got from 49% to 70% with no gate_failed cell. Design is still where codegen wins (+23 Haiku, +14 Opus on scored pairs), and it is faster and cheaper on Haiku. The repeat-failure stop works: run 3 conference stopped on "the same gate failure came back" instead of burning retries.
+
+Do not over-read the design means: 21 of 36 Haiku and 5 of 12 Opus cells were scored, a different subset from before (the more cells reach a running app, the more are scored), and silent success rose from 0 to 5 because more builds now reach `ok` while passing under half the tests (e.g. feedback 33%, grants 33%).
+
+### Remaining failure causes
+
+| Cause | Cells | Owner |
+|---|---|---|
+| Generated `test/audit.test.ts`: `NOT_READERS` implicitly `any[]` (tsc TS7034/TS7005) | 5 (run 1 assets and expenses, run 2 assets and clinic, run 3 grants) | generator. **Found in this rerun, fixed afterwards in b5132ec (typed `string[]`); not part of this rerun's generator, so these 5 would likely now pass the gate.** |
+| Generated tests still failing on the generated app: `WorkOrder: cancel leaves an entr...` (run 3 workorders), `Reviewer: the app starts with its hooks...` (run 2 grants), conference generated-tests failures (runs 1 and 2) | 4 | generator |
+| mypy errors in the model's custom code | 3 (lab run 1, fleet run 2, menu run 3) | custom |
+| tsc error in custom code (workorders run 1); ruff FURB in custom code (feedback run 2) | 2 | custom |
+| Spec still invalid after retries (contracts runs 1 and 3) | 2 | spec |
+| Opus hits the per-run cost cap while still revising (spec and hook retries, 2 to 3 per cell) | 7 of 12 | spec guidance and cost cap; apps exist and are scored, but are not at the gate-passing end state |
+| Generated app passes the gate but fails acceptance (feedback 33%, grants 33%, rota 50-67%, workorders 29-47%, assets 29-43%, conference 60-67%) | many | spec (and custom hooks the reference specs lack) |
+
+### Caveats for the rerun
+
+- The design judge hit its usage limit during scoring; 31 cells came back with no rubric and were re-judged afterwards (automated scores kept). Design means use the final scores.
+- Plain design scores differ slightly from the main trial because plain apps were re-judged in new pairs (Haiku 43.6 to 45.9, Opus 61.1 to 63.4). Plain build results are unchanged.
+- Cells killed twice by my disk guard (4 in run 1, 3 in run 3) were re-run; their partial spend was not recorded.
+- Unvalidated UI workflows and the filter-contract mismatch from the main trial still make the UI-workflow column unreliable.
+- Human-designer calibration of the rubric was skipped, as in the main trial.
+- The 12 targets stay `target.pending.json` in the committed tree; they were wired locally for this run only.
+
+---
+
+
 12 held-out apps x 2 arms (plain agent, codegen) x 2 models (Haiku 5.5, Opus 5.5) x 3 runs = 144 builds. All 144 cells produced a result.
 
 ## Headline numbers

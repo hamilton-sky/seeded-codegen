@@ -1,0 +1,58 @@
+{
+  "cell": "seeded-haiku-contracts",
+  "automated": {
+    "score": 100,
+    "parts": {
+      "overflow": 100,
+      "axe": 100,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 0,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 2,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 2,
+      "copy": 3,
+      "destructive": 3,
+      "responsive": 2,
+      "theme": 3
+    },
+    "score": 67.9,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A: a consistent paper-like serif theme that also works in dark mode, with a clear title and primary action and records named in rows and headings, but the detail page puts a raw UUID \"Id\" row first, long text pushes the count and value columns off the edge on desktop and phone, \"Active value 0\" shows no currency, and the delete dialog says the supplier can't be deleted yet still shows a Delete supplier button."
+    },
+    {
+      "order": [
+        "seeded"
+      ],
+      "notes": "App A: a consistent paper-like serif theme with clear titles and a confirmation dialog that names the record, but tables run off the right edge with long text, on the detail page and on the phone; the detail page shows a raw UUID; active value is a bare '0' with no currency; and the dialog still shows a Delete button for a supplier it says can't be deleted."
+    }
+  ],
+  "score": 80.7
+}

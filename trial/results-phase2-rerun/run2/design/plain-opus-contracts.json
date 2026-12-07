@@ -1,0 +1,60 @@
+{
+  "cell": "plain-opus-contracts",
+  "automated": {
+    "score": 64,
+    "parts": {
+      "overflow": 55,
+      "axe": 65,
+      "title": 100,
+      "density": 50,
+      "phoneNav": 50
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 9,
+      "axe": 7,
+      "titleBad": 0,
+      "lists": 2,
+      "listsFitting": 1,
+      "phoneNav": [
+        "nav-landmark"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (4)",
+    "default.phone: not captured (4)",
+    "long.desktop: not captured (4)",
+    "long.phone: not captured (4)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 3,
+      "density": 1,
+      "copy": 2,
+      "destructive": 2,
+      "responsive": 2,
+      "theme": 2
+    },
+    "score": 53.6,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A: names lead rows and headings, but the detail page shows a raw UUID, long names wrap one word per line and push columns off-screen, the contracts table is cut off (\"RENEWAL MO\"), values have no currency, the delete dialog names the record but does not say the delete is permanent, and links stay the browser's default blue on the otherwise consistent paper and dark themes."
+    },
+    {
+      "order": [
+        "plain"
+      ],
+      "notes": "App A uses names and titles in rows and headings but shows a raw UUID as the first detail field; it has a clear title and primary button, yet long names wrap one word per line, columns get cut off on desktop and phone, values like '0' have no currency format, links use the browser's default blue and purple instead of the kit's colours, and the delete dialog offers Delete while saying a supplier with contracts can't be removed."
+    }
+  ],
+  "score": 57.8
+}

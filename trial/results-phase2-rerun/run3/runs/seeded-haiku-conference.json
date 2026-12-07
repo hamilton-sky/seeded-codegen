@@ -1,0 +1,93 @@
+{
+  "cell": "seeded-haiku-conference",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "conference",
+  "status": "custom_failed",
+  "reason": "the same gate failure came back after the model changed its files (retry 3 of 3), so no further call was made: a repeat means the failure is probably not in files the model can change. the generator failed (exit 3):\ngenerated tests: 1 failed: Session: two overlapping creates at once, one wins\nok 197 - initialValues and formBody round-trip a row of the new kinds\n  ---\n  duration_ms: 0.27732\n  type: 'test'\n  ...\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 198 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.364076\n  type: 'test'\n  ...\n1..198\n# tests 198\n# suites 0\n# pass 172\n# fail 1\n# cancelled 0\n# skipped 25\n# todo 0\n# duration_ms 7190.317005",
+  "infra": false,
+  "seconds": 239.4,
+  "judgeSeconds": 36,
+  "calls": 5,
+  "costUsd": 0.11019208,
+  "costEstimated": false,
+  "tokens": {
+    "input": 14,
+    "output": 42144,
+    "cacheRead": 257020,
+    "cacheCreation": 92723
+  },
+  "turns": 11,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T20:10:06.358Z",
+  "spec": "/home/claude/trial-p4/runs/run3/seeded/conference/haiku/spec.2.json",
+  "custom": [
+    {
+      "path": "src/server/session.custom.ts",
+      "written": true
+    },
+    {
+      "path": "src/server/speaker.custom.ts",
+      "written": true
+    },
+    {
+      "path": "test/session.custom.test.ts",
+      "written": true
+    },
+    {
+      "path": "test/speaker.custom.test.ts",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 10,
+    "fail": 5,
+    "reason": "5 of 15 failed; first: a session is held to its limits: title, length, zone, level, one to three known tracks, one to four known speakers ({\"speakerIds\":[]})"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "conference_programme",
+        "passed": false,
+        "reason": "1 failed of 38 steps; first: step 1 of 38 \"UI: add the main hall\" conference_create failed (conference_create: the new room's page does not show {'Id': '52599fdb-699f-4863-9f0d-403416532577', 'Name': 'Main hall', 'Capacity': '800'}; it shows {'Id': '52599fdb-699f-4863-9f0d-403416532577', 'Name': 'Main hall', 'Seats': '800'}); log out/stepper-run/01-conference_programme.log"
+      }
+    ],
+    "reason": "conference_programme: 1 failed of 38 steps; first: step 1 of 38 \"UI: add the main hall\" conference_create failed (conference_create: the new room's page does not show {'Id': '52599fdb-699f-4863-9f0d-403416532577', 'Name': 'Main hall', 'Capacity': '800'}; it shows {'Id': '52599fdb-699f-4863-9f0d-403416532577', 'Name': 'Main hall', 'Seats': '800'}); log out/stepper-run/01-conference_programme.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": true,
+      "reason": ""
+    },
+    "test": {
+      "ok": false,
+      "reason": "exit 1\n# Subtest: a field that cannot be changed shows the instant with its zone and the amount in its currency\nok 198 - a field that cannot be changed shows the instant with its zone and the amount in its currency\n  ---\n  duration_ms: 0.440478\n  type: 'test'\n  ...\n1..198\n# tests 198\n# suites 0\n# pass 172\n# fail 1\n# cancelled 0\n# skipped 25\n# todo 0\n# duration_ms 5926.566328"
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "test: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 38,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (38)"
+  },
+  "outOfCoverage": null
+}

@@ -1,0 +1,83 @@
+{
+  "cell": "seeded-haiku-contracts",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "contracts",
+  "status": "spec_invalid",
+  "reason": "the spec was still invalid after 3 retries:\n- Contract.search: notes must be a text field (not a number, a boolean or a date).",
+  "infra": false,
+  "seconds": 85.3,
+  "judgeSeconds": 0,
+  "calls": 4,
+  "costUsd": 0.04605826,
+  "costEstimated": false,
+  "tokens": {
+    "input": 12,
+    "output": 19353,
+    "cacheRead": 241040,
+    "cacheCreation": 19465
+  },
+  "turns": 9,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T19:04:42.251Z",
+  "spec": "/home/claude/trial-p4/runs/run1/seeded/contracts/haiku/spec.3.json",
+  "custom": [],
+  "acceptance": {
+    "ok": false,
+    "ran": false,
+    "pass": 0,
+    "fail": 0,
+    "reason": "no app"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": false,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "contracts_notice",
+        "passed": false,
+        "reason": "no app"
+      }
+    ],
+    "reason": "no app"
+  },
+  "fits": {
+    "ok": false,
+    "ran": false,
+    "missingDeps": [
+      "express",
+      "zod",
+      "drizzle-orm",
+      "@electric-sql/pglite",
+      "react",
+      "panel-frame-ui"
+    ],
+    "typecheck": {
+      "ok": false,
+      "reason": "no app"
+    },
+    "test": {
+      "ok": false,
+      "reason": "no app"
+    },
+    "build": {
+      "ok": false,
+      "reason": "no app"
+    },
+    "reason": "no app"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": false,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "no app"
+  },
+  "outOfCoverage": null
+}

@@ -1,0 +1,93 @@
+{
+  "cell": "seeded-haiku-feedback",
+  "arm": "seeded",
+  "model": "haiku",
+  "modelId": "claude-haiku-5-5",
+  "target": "feedback",
+  "status": "custom_failed",
+  "reason": "the gate still failed after 3 retries: the generator failed (exit 3):\nruff: 1 failed: FURB162 Unnecessary timezone replacement with zero offset\n  --> server/feedback_custom.py:25:44\n   |\n23 |     if value is None:\n24 |         return\n25 |     when = datetime.datetime.fromisoformat(value.replace(\"Z\", \"+00:00\"))\n   |                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n26 |     if when > datetime.datetime.now(datetime.UTC):\n27 |         raise HttpError(400, \"Received at can't be in the future\")\n   |\nhelp: Remove `.replace()` call\n   |\n24 |         return\n   -     when = datetime.datetime.fromisoformat(value.replace(\"Z\", \"+00:00\"))\n25 +     when = datetime.datetime.fromisoformat(value)\n26 |     if when > datetime.datetime.now(datetime.UTC):\n   |\nnote: This is an unsafe fix and may change runtime behavior\n\nFound 1 error.\n1 unsafe fix available with `--fix --unsafe-fixes`.\nreview: the spec was revised after 3 warning(s)",
+  "infra": false,
+  "seconds": 271,
+  "judgeSeconds": 19,
+  "calls": 6,
+  "costUsd": 0.13546864,
+  "costEstimated": false,
+  "tokens": {
+    "input": 20,
+    "output": 57376,
+    "cacheRead": 512051,
+    "cacheCreation": 99853
+  },
+  "turns": 16,
+  "retries": 3,
+  "subtype": "success",
+  "isError": false,
+  "startedAt": "2026-12-05T19:52:22.573Z",
+  "spec": "/home/claude/trial-p4/runs/run2/seeded/feedback/haiku/spec.4.json",
+  "custom": [
+    {
+      "path": "server/feedback_custom.py",
+      "written": true
+    },
+    {
+      "path": "server/topic_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_feedback_custom.py",
+      "written": true
+    },
+    {
+      "path": "tests/test_topic_custom.py",
+      "written": true
+    }
+  ],
+  "acceptance": {
+    "ok": false,
+    "ran": true,
+    "pass": 4,
+    "fail": 8,
+    "reason": "8 of 12 failed; first: new feedback is new, gets now when no time is given, and is answered in UTC (Expected values to be strictly deep-equal:)"
+  },
+  "workflows": {
+    "ok": false,
+    "ran": true,
+    "passed": 0,
+    "failed": 1,
+    "results": [
+      {
+        "workflow": "feedback_triage",
+        "passed": false,
+        "reason": "1 failed of 39 steps; first: step 1 of 39 \"UI: make the topic late driver\" feedback_create failed (feedback_create: the new topic's page does not show {'Id': 'd55c9a1b-d09b-4a24-b4d2-1a2c8887d86b', 'Name': 'late driver'}; it shows {'Id': 'd55c9a1b-d09b-4a24-b4d2-1a2c8887d86b', 'Topic': 'late driver', 'Feedback count': '0', 'Average score': ''}); log out/stepper-run/01-feedback_triage.log"
+      }
+    ],
+    "reason": "feedback_triage: 1 failed of 39 steps; first: step 1 of 39 \"UI: make the topic late driver\" feedback_create failed (feedback_create: the new topic's page does not show {'Id': 'd55c9a1b-d09b-4a24-b4d2-1a2c8887d86b', 'Name': 'late driver'}; it shows {'Id': 'd55c9a1b-d09b-4a24-b4d2-1a2c8887d86b', 'Topic': 'late driver', 'Feedback count': '0', 'Average score': ''}); log out/stepper-run/01-feedback_triage.log"
+  },
+  "fits": {
+    "ok": false,
+    "ran": true,
+    "missingDeps": [],
+    "typecheck": {
+      "ok": false,
+      "reason": "exit 1\nserver/feedback_custom.py:43: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]\nserver/feedback_custom.py:50: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]\nserver/feedback_custom.py:65: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]\nserver/feedback_custom.py:73: error: Returning Any from function declared to return \"str\"  [no-any-return]\nserver/feedback_custom.py:76: error: Function is missing a type annotation for one or more parameters  [no-untyped-def]\nFound 5 errors in 1 file (checked 28 source files)"
+    },
+    "test": {
+      "ok": true,
+      "reason": ""
+    },
+    "build": {
+      "ok": true,
+      "reason": ""
+    },
+    "reason": "typecheck: exit 1"
+  },
+  "screenshots": {
+    "ok": false,
+    "ran": true,
+    "taken": 0,
+    "expected": 28,
+    "files": [],
+    "reason": "trial/screenshots.py exit 1: not captured: every page (28)"
+  },
+  "outOfCoverage": null
+}

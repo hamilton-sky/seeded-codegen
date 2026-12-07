@@ -1,0 +1,60 @@
+{
+  "cell": "seeded-opus-menu",
+  "automated": {
+    "score": 100,
+    "parts": {
+      "overflow": 100,
+      "axe": 100,
+      "title": 100,
+      "density": 100,
+      "phoneNav": 100
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 0,
+      "axe": 0,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 3,
+      "phoneNav": []
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 2.5,
+      "hierarchy": 2,
+      "density": 2,
+      "copy": 3,
+      "destructive": 3.5,
+      "responsive": 1,
+      "theme": 1.5
+    },
+    "score": 55.4,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: shows the placeholder brand 'menu' and a raw ID on the detail page, uses a plain default serif look, and on the phone the table overflows sideways and names wrap, though its delete dialog names the record and explains the effect. B: has a clear title with a subtitle, readable required-field errors, a consistent paper theme in light and dark, and a phone layout that fits with a working menu, but its delete dialog doesn't name the record and the detail page still shows a raw ID."
+    },
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: A polished paper-style shadcn look with clear error messages, a working phone menu and a good dark theme. The detail page shows a raw UUID, and the delete dialog doesn't name the ingredient. B: The delete dialog names the record and explains the rule well. But the default serif font, native selects and the 'menu' brand don't look like a shadcn kit, and the checkbox column wastes space. On the phone the table runs off the screen: the cost column is cut off and 'Name 1' wraps onto two lines."
+    }
+  ],
+  "score": 73.2
+}

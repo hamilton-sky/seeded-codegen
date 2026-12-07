@@ -1,0 +1,63 @@
+{
+  "cell": "plain-haiku-clinic",
+  "automated": {
+    "score": 46,
+    "parts": {
+      "overflow": 55,
+      "axe": 75,
+      "title": 100,
+      "density": 0,
+      "phoneNav": 0
+    },
+    "missing": [],
+    "counts": {
+      "overflow": 9,
+      "axe": 5,
+      "titleBad": 0,
+      "lists": 3,
+      "listsFitting": 0,
+      "phoneNav": [
+        "nav-landmark",
+        "phone-nav"
+      ]
+    }
+  },
+  "notes": [
+    "default.desktop: not captured (2)",
+    "default.phone: not captured (2)",
+    "long.desktop: not captured (2)",
+    "long.phone: not captured (2)"
+  ],
+  "rubric": {
+    "criteria": {
+      "identity": 3,
+      "hierarchy": 2,
+      "density": 2,
+      "copy": 2,
+      "destructive": 1,
+      "responsive": 1.5,
+      "theme": 2
+    },
+    "score": 48.2,
+    "calls": 2,
+    "judge": "claude-opus-5-5",
+    "blind": true
+  },
+  "judgeNotes": [
+    {
+      "order": [
+        "plain",
+        "seeded"
+      ],
+      "notes": "A: Rows and headings use names, but the detail page shows a raw UUID. The New button sits right against the title. Selects are unstyled native controls. Delete is a small text link next to Edit, and its confirmation is a corner popover that doesn't name the record. Long phone numbers wrap. On the phone the nav wraps into the header and there is no menu. B: Proper sidebar, breadcrumbs and a clear primary New button. Long names are clamped. The delete dialog names the record and explains what happens. Dark theme is consistent. Weak points: the detail page still shows a UUID, the header is a cluttered user/role bar, outlined and underline fields are mixed, and the table overflows sideways on the phone even though the hamburger menu works."
+    },
+    {
+      "order": [
+        "seeded",
+        "plain"
+      ],
+      "notes": "A: A tidy MUI ocean build with breadcrumbs, chips, ellipsis on long names and a delete dialog that names the record and says what happens; it loses points for showing the raw UUID on the detail page, a cluttered header of sign-in controls, a mix of input styles and a phone table that runs off the right edge. B: A plain build with native selects, the New button jammed against the title, phone numbers wrapping in their cells, a nav bar that wraps on the phone with no menu, the UUID on the detail page, and a delete prompt stuck in the top-left corner that doesn't name the record or say what happens."
+    }
+  ],
+  "score": 47.3
+}
