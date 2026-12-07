@@ -4,7 +4,7 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type BackendTarget, type GateContext, gateFailure, gateStep } from "../target";
+import { type BackendTarget, type GateContext, gateFailure, gateStep, gateStepOrWarn } from "../target";
 import { PYTHON_CAPABILITIES, PYTHON_WEB_HOST, renderPythonBackend } from "./render";
 import { renderPythonCustomStubs } from "./render-custom";
 
@@ -20,7 +20,7 @@ const isCustomFile = (path: string): boolean => path.endsWith("_custom.py");
  * modules that are gone (the hooks runtime with the last hook): it is the person's to delete or reuse, not part of the
  * app the gate checks, so it is left out of ruff and mypy.
  */
-function gate({ outDir, ui, model, notes, run }: GateContext): ReturnType<BackendTarget["gate"]> {
+function gate({ outDir, ui, model, notes, run, lenient = false }: GateContext): ReturnType<BackendTarget["gate"]> {
   const orphans = notes.filter(isCustomFile);
   const { SQLITE_PATH: _db, ...base } = process.env; // the gate never touches the person's database
   const env: NodeJS.ProcessEnv = { ...base, PYTHONDONTWRITEBYTECODE: "1", PIP_DISABLE_PIP_VERSION_CHECK: "1" };
@@ -78,18 +78,21 @@ function gate({ outDir, ui, model, notes, run }: GateContext): ReturnType<Backen
       : []),
     ["pytest", venvPython, ["-m", "pytest", "-q"], env],
   ];
+  const warnings: string[] = [];
   for (const [name, command, args, stepEnv] of steps) {
-    const failed = step(name, command, args, stepEnv);
+    const failed = gateStepOrWarn(lenient, warnings, run, outDir, name, command, args, stepEnv);
     if (failed) return failed;
   }
   const n = model.resources.length;
   return {
     ok: true,
     value: {
-      okLine:
-        ui !== undefined
+      okLine: lenient
+        ? `ok (scaffold): ${n} resources, ${ui !== undefined ? `UI "${ui}" built, ` : ""}Python backend, generated tests passed, ${warnings.length} warning(s) -> ${outDir}`
+        : ui !== undefined
           ? `ok: ${n} resources, UI "${ui}" built, Python backend, ruff and strict mypy clean, web and generated tests passed -> ${outDir}`
           : `ok: ${n} resources, Python backend, ruff and strict mypy clean, generated tests passed -> ${outDir}`,
+      ...(warnings.length ? { warnings } : {}),
     },
   };
 }

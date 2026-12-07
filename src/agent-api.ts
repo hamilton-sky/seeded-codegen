@@ -91,6 +91,8 @@ export type BuildOptions = {
   force?: boolean;
   /** Let a destructive change (a dropped column, a narrowed bound...) through; without it the build refuses with exit 7 and writes nothing. */
   allowDestructive?: boolean;
+  /** Scaffold mode: a SCAFFOLD.md map, and the style and type steps of the gate only warn (build.ts `--scaffold`). */
+  scaffold?: boolean;
   /** Called before each stage with its name, so a server can report progress during a long gate. */
   onStep?: (name: string) => void;
   /** The gate's runner; spawnRunner by default. */
@@ -101,7 +103,7 @@ export type BuildOptions = {
 export async function build(opts: BuildOptions): Promise<Outcome> {
   const target = targetOf(opts.backend);
   if (target === undefined || !opts.specPath || !opts.outDir) return done(1, [], [usageLine(TARGETS)]);
-  const args = { specPath: opts.specPath, outDir: resolve(opts.outDir), ui: opts.ui, target, force: opts.force === true, allowDestructive: opts.allowDestructive === true };
+  const args = { specPath: opts.specPath, outDir: resolve(opts.outDir), ui: opts.ui, target, force: opts.force === true, allowDestructive: opts.allowDestructive === true, scaffold: opts.scaffold === true };
   const step = opts.onStep ?? (() => undefined);
   const lines: string[] = [];
   const out = (s: Step<unknown>): Outcome | undefined => (s.ok ? undefined : fromStep(s));
@@ -138,7 +140,7 @@ export async function build(opts: BuildOptions): Promise<Outcome> {
   step("gate");
   const gated = gate(model, planned.value.plan.notes, args, opts.runner ?? spawnRunner);
   if (!gated.ok) return fromStep(gated);
-  lines.push(gated.value.okLine);
+  lines.push(...(gated.value.warnings ?? []), gated.value.okLine);
   recordChange(raw.value, args);
   return done(0, lines, [], { outDir: args.outDir, resources: spec.resources.map((r) => r.name) });
 }

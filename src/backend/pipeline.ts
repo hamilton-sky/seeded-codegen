@@ -16,13 +16,14 @@ import { PFU_TARBALL_NAME, readPfuTarball, REPO_PFU_TARBALL } from "../web/vendo
 import { APPLIED_SPEC, DRIZZLE_DIR, readAppliedSpec, readHistory, historyProblems, writeAppliedSpec, writeHistory } from "../migrate/drizzle";
 import { formatPlan, planMigration } from "../migrate/plan";
 import { EXIT_MIGRATION_REFUSED, type MigrationPlan } from "../migrate/types";
+import { SCAFFOLD_FILE, scaffoldMap } from "./scaffold-map";
 import { applyRegen, type Content, MANIFEST_FILE, planRegen, type RegenPlan } from "./regen";
 import { type BackendTarget, capabilityErrors, type Failure, type GateRunner, type Step } from "./target";
 import { DEFAULT_TARGET, TARGETS } from "./targets";
 
 export type { GateRunner, Step } from "./target";
 
-export type BuildArgs = { specPath: string; outDir: string; ui?: string; target: BackendTarget; force: boolean; /** Let a destructive change through (see planChange). */ allowDestructive?: boolean };
+export type BuildArgs = { specPath: string; outDir: string; ui?: string; target: BackendTarget; force: boolean; /** Let a destructive change through (see planChange). */ allowDestructive?: boolean; /** Scaffold mode: write the app and a SCAFFOLD.md map, and let the model own the code afterwards (see scaffold-map.ts, GateContext.lenient). */ scaffold?: boolean };
 /** How the stepper validates workflows: src/web/stepper-tools.ts validateWorkflows, or a stand-in in a test. */
 export type ValidateWorkflows = typeof validateWorkflows;
 export type Planned = { plan: RegenPlan; generated: Map<string, Content> };
@@ -35,7 +36,7 @@ const message = (e: unknown): string => (e instanceof Error ? e.message : String
 
 /** The usage line, its --backend choices the registry's ids. */
 export const usageLine = (targets: readonly BackendTarget[]): string =>
-  `usage: build <spec.json> <outDir> [--ui <name>] [--backend ${targets.map((t) => t.id).join("|")}] [--force] [--allow-destructive]`;
+  `usage: build <spec.json> <outDir> [--ui <name>] [--backend ${targets.map((t) => t.id).join("|")}] [--force] [--allow-destructive] [--scaffold]`;
 
 /**
  * <spec.json> <outDir>, then --ui <name>, --backend <a registered id>, --force and --allow-destructive at most once each, in any order;
@@ -49,17 +50,19 @@ export function parseArgs(argv: string[], targets: readonly BackendTarget[] = TA
   let target: BackendTarget | undefined;
   let force = false;
   let allowDestructive = false;
+  let scaffold = false;
   for (let i = 0; i < rest.length; i++) {
     const chosen = rest[i] === "--backend" && target === undefined ? targets.find((t) => t.id === rest[i + 1]) : undefined;
     if (rest[i] === "--force" && !force) force = true;
     else if (rest[i] === "--allow-destructive" && !allowDestructive) allowDestructive = true;
+    else if (rest[i] === "--scaffold" && !scaffold) scaffold = true;
     else if (rest[i] === "--ui" && ui === undefined && i + 1 < rest.length) ui = rest[++i]!;
     else if (chosen !== undefined) {
       target = chosen;
       i++;
     } else return usage;
   }
-  return ok({ specPath, outDir: resolve(outArg), ui, target: target ?? DEFAULT_TARGET, force, allowDestructive });
+  return ok({ specPath, outDir: resolve(outArg), ui, target: target ?? DEFAULT_TARGET, force, allowDestructive, scaffold });
 }
 
 /** The --ui name's problems, before the spec is read: exit 2. */
@@ -116,6 +119,7 @@ export function render(spec: ApiSpec, model: ApiModel, args: BuildArgs, migratio
     return specFailure([message(e)]);
   }
   if (JSON.stringify([...files]) !== JSON.stringify([...args.target.render(model, options)])) throw new Error("rendering is not deterministic");
+  if (args.scaffold) files.set(SCAFFOLD_FILE, scaffoldMap(model, args.target.id, files, args.ui));
   return ok({ files, stubs });
 }
 
@@ -227,8 +231,8 @@ export function apply(planned: Planned, stubs: ReadonlyMap<string, string>, args
 }
 
 /** The chosen target's gate in the app folder, through `run`: its ok line, or GATE FAILED (exit 3) at the first failing step. */
-export function gate(model: ApiModel, notes: readonly string[], args: BuildArgs, run: GateRunner): Step<{ okLine: string }> {
-  return args.target.gate({ outDir: args.outDir, ui: args.ui, model, notes, run });
+export function gate(model: ApiModel, notes: readonly string[], args: BuildArgs, run: GateRunner): Step<{ okLine: string; warnings?: string[] }> {
+  return args.target.gate({ outDir: args.outDir, ui: args.ui, model, notes, run, ...(args.scaffold ? { lenient: true } : {}) });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -24,7 +24,30 @@ export type GateRunner = (
 ) => { status: number | null; signal: string | null; error?: Error; stdout: string; stderr: string };
 
 /** What a target's gate is given: the app folder, the --ui name, the model, regen's notes and the runner. */
-export type GateContext = { outDir: string; ui?: string; model: ApiModel; notes: readonly string[]; run: GateRunner };
+export type GateContext = {
+  outDir: string;
+  ui?: string;
+  model: ApiModel;
+  notes: readonly string[];
+  run: GateRunner;
+  /** Scaffold mode: the app is handed to the model as its own code, so the style and type steps (LENIENT_STEPS) only warn. Boot, install, migrations and the generated tests still stop the build. */
+  lenient?: boolean;
+};
+
+/** The gate steps that only check how code is written, not what the app does: scaffold mode turns their failure into a warning. */
+export const LENIENT_STEPS: ReadonlySet<string> = new Set(["tsc", "tsc (web)", "ruff", "mypy"]);
+
+/**
+ * `gateStep`, except that in a lenient gate a failing LENIENT_STEPS step is a warning (its first lines, appended to
+ * `warnings`) and the gate goes on. Any other failure is the same GATE FAILED.
+ */
+export function gateStepOrWarn(lenient: boolean, warnings: string[], run: GateRunner, outDir: string, step: string, command: string, args: readonly string[], env: NodeJS.ProcessEnv = process.env): Failure | undefined {
+  const failed = gateStep(run, outDir, step, command, args, env);
+  if (!failed || !lenient || !LENIENT_STEPS.has(step)) return failed;
+  const lines = failed.stderr.join("\n").split("\n").slice(1, 41);
+  warnings.push(`warning (${step}): ${lines.length} lines of output, the first ones:\n${lines.join("\n")}`);
+  return undefined;
+}
 
 /** What a target's render is given besides the model: the --ui name, the spec's checks and its `ui` options. */
 export type RenderOptions = { ui?: string; checks?: Check[]; uiOptions?: Partial<UiOptions>; /** The planned change to an app built before: what a backend writes for the migration besides the app (Python's hints). */ migration?: MigrationPlan };
@@ -60,7 +83,7 @@ export interface BackendTarget {
   /** The app folders regen scans, one level, for custom files no resource asks for any more. */
   customDirs: readonly string[];
   ignored: IgnoredOutput;
-  gate(context: GateContext): Step<{ okLine: string }>;
+  gate(context: GateContext): Step<{ okLine: string; warnings?: string[] }>;
   /**
    * The migration files for a planned change (the planner is shared; how the SQL is written is the backend's), written
    * after the app's files and before the gate. Absent: the gate's own tooling writes them.

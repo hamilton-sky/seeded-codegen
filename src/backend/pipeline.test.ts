@@ -19,7 +19,7 @@ import type { BackendTarget } from "./target";
 import { PYTHON_TARGET, TARGETS, TYPESCRIPT_TARGET } from "./targets";
 
 const repo = join(__dirname, "..", "..");
-const USAGE = "usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript|python] [--force] [--allow-destructive]";
+const USAGE = "usage: build <spec.json> <outDir> [--ui <name>] [--backend typescript|python] [--force] [--allow-destructive] [--scaffold]";
 const HOOKS = join(repo, "src", "fixtures", "hooks.spec.json");
 const CHECKS = join(repo, "src", "fixtures", "checks.spec.json");
 const HELPDESK = join(repo, "examples", "business", "helpdesk.spec.json");
@@ -82,9 +82,9 @@ function withEnv<T>(name: string, value: string | undefined, fn: () => T): T {
 
 test("parseArgs: <spec> <out>, then --ui, --backend and --force at most once each, in any order", () => {
   const a = parseArgs(["spec.json", "out/app"]);
-  assert.deepEqual(a, { ok: true, value: { specPath: "spec.json", outDir: resolve("out/app"), ui: undefined, target: TYPESCRIPT_TARGET, force: false, allowDestructive: false } });
+  assert.deepEqual(a, { ok: true, value: { specPath: "spec.json", outDir: resolve("out/app"), ui: undefined, target: TYPESCRIPT_TARGET, force: false, allowDestructive: false, scaffold: false } });
   const b = parseArgs(["spec.json", "/tmp/x", "--force", "--backend", "python", "--ui", "shop"]);
-  assert.deepEqual(b, { ok: true, value: { specPath: "spec.json", outDir: "/tmp/x", ui: "shop", target: PYTHON_TARGET, force: true, allowDestructive: false } });
+  assert.deepEqual(b, { ok: true, value: { specPath: "spec.json", outDir: "/tmp/x", ui: "shop", target: PYTHON_TARGET, force: true, allowDestructive: false, scaffold: false } });
   const e = parseArgs(["spec.json", "/tmp/x", "--allow-destructive"]);
   assert.ok(e.ok && e.value.allowDestructive && !e.value.force);
   assert.equal(parseArgs(["spec.json", "/tmp/x", "--allow-destructive", "--allow-destructive"]).ok, false);
@@ -513,4 +513,42 @@ test("gate (Python): an existing Python 3.13 .venv is reused", () => {
     ["python venv", join(h.args.outDir, ".venv", "bin", "python"), "-c"],
     ["pip install", join(h.args.outDir, ".venv", "bin", "python"), "-m"],
   ]);
+});
+
+// ── scaffold mode ─────────────────────────────────────────────────────────────────────────────────────
+
+test("parseArgs: --scaffold is accepted once, in any place, and is off by default", () => {
+  const on = parseArgs(["spec.json", "out", "--scaffold", "--ui", "shop"]);
+  assert.ok(on.ok && on.value.scaffold === true && on.value.ui === "shop");
+  assert.ok(parseArgs(["spec.json", "out"]).ok && (parseArgs(["spec.json", "out"]) as { value: { scaffold: boolean } }).value.scaffold === false);
+  assert.equal(parseArgs(["spec.json", "out", "--scaffold", "--scaffold"]).ok, false);
+});
+
+test("render with scaffold writes SCAFFOLD.md, a map of the app, and without it writes none", () => {
+  const h = through(HOOKS);
+  assert.equal(h.files.has("SCAFFOLD.md"), false);
+  const s = render(h.spec, h.model, { ...h.args, scaffold: true });
+  assert.ok(s.ok);
+  const map = s.value.files.get("SCAFFOLD.md")!;
+  assert.match(map, /the code is yours now/);
+  assert.match(map, /npm start/);
+  for (const r of h.model.resources) assert.ok(map.includes(r.path), `${r.path} is named`);
+  assert.ok(map.split("\n").length < 60, "a page");
+});
+
+test("gate (TypeScript) in scaffold mode: a tsc failure is a warning, a test failure still stops the build", () => {
+  const h = through(HOOKS);
+  const scaffold = { ...h.args, scaffold: true };
+  const typeError = recorder((step) => (step === "tsc" ? { status: 2, stdout: "src/a.ts(1,1): error TS2322: bad\n" } : {}));
+  const r = gate(h.model, [], scaffold, typeError.runner);
+  assert.ok(r.ok);
+  assert.match(r.value.okLine, /^ok \(scaffold\): .*1 warning\(s\)/);
+  assert.match(r.value.warnings![0]!, /warning \(tsc\).*TS2322/s);
+  assert.ok(typeError.calls.some((c) => c.step === "generated tests"), "the tests still ran after the warning");
+  const testFails = recorder((step) => (step === "generated tests" ? { status: 1, stdout: "not ok 1\n" } : {}));
+  assert.deepEqual(gate(h.model, [], scaffold, testFails.runner), fail(3, [], ["GATE FAILED (generated tests):\nnot ok 1\n"]));
+  const dbFails = recorder((step) => (step === "drizzle-kit" ? { status: 1, stderr: "boom\n" } : {}));
+  assert.equal(gate(h.model, [], scaffold, dbFails.runner).ok, false);
+  const strict = recorder((step) => (step === "tsc" ? { status: 2, stdout: "x\n" } : {}));
+  assert.equal(gate(h.model, [], h.args, strict.runner).ok, false);
 });
