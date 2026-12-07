@@ -1,0 +1,46 @@
+{
+  "ui": { "kit": "shadcn", "theme": "default", "motion": "subtle", "home": "dashboard" },
+  "auth": { "roles": ["manager", "finance"] },
+  "resources": [
+    { "name": "CostCentre", "path": "cost-centres",
+      "fields": [
+        { "name": "code", "type": "string", "unique": true, "minLength": 6, "maxLength": 6 },
+        { "name": "name", "type": "string", "maxLength": 120 },
+        { "name": "budget", "type": "number", "min": 0, "max": 1000000 }
+      ],
+      "refs": [], "operations": ["create", "list", "get", "update", "delete"],
+      "filters": [], "counters": [],
+      "sort": { "field": "code" },
+      "aggregates": [ { "name": "approvedTotal", "op": "sum", "children": "Expense", "field": "amount", "where": { "status": { "in": ["approved", "paid"] } } } ],
+      "permissions": { "create": ["finance"], "update": ["finance"], "delete": ["finance"] }
+    },
+    { "name": "Expense", "path": "expenses",
+      "fields": [
+        { "name": "description", "type": "string", "minLength": 3, "maxLength": 120 },
+        { "name": "category", "type": "string", "values": ["travel", "meals", "lodging", "equipment", "other"] },
+        { "name": "amount", "type": "number", "exclusiveMin": 0, "max": 5000 },
+        { "name": "spentOn", "type": "string", "format": "date" },
+        { "name": "notes", "type": "text", "optional": true, "maxLength": 2000 },
+        { "name": "receipt", "type": "file", "accept": ["application/pdf", "image/*"], "optional": true },
+        { "name": "status", "type": "string", "values": ["draft", "submitted", "approved", "rejected", "paid"], "default": "draft" }
+      ],
+      "refs": [ { "resource": "CostCentre", "field": "costCentreId", "onDelete": "restrict", "nestedList": true } ],
+      "operations": ["create", "list", "get", "update", "delete"],
+      "filters": [ "status", "category", "costCentreId", { "field": "amount", "match": "range" }, { "field": "spentOn", "match": "range" } ],
+      "counters": [],
+      "sort": { "field": "spentOn" },
+      "paginate": { "defaultLimit": 20, "maxLimit": 100 },
+      "owner": "claimantId",
+      "csv": { "export": true, "exportRule": ["finance", "manager"] },
+      "stateMachine": { "field": "status", "transitions": [
+        { "name": "submit", "from": ["draft"], "to": "submitted", "label": "Send in" },
+        { "name": "approve", "from": ["submitted"], "to": "approved", "label": "Approve" },
+        { "name": "reject", "from": ["submitted"], "to": "rejected", "label": "Reject" },
+        { "name": "reopen", "from": ["rejected"], "to": "draft", "label": "Reopen" },
+        { "name": "pay", "from": ["approved"], "to": "paid", "label": "Pay" } ] },
+      "ui": { "view": "board" },
+      "permissions": { "create": ["user"], "update": ["owner"], "delete": ["owner"],
+        "actions": { "submit": ["owner"], "approve": ["manager"], "reject": ["manager"], "reopen": ["owner"], "pay": ["finance"] } }
+    }
+  ]
+}

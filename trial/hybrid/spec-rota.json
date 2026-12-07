@@ -1,0 +1,40 @@
+{
+  "auth": { "roles": ["coordinator"] },
+  "ui": { "kit": "panel-frame-ui", "theme": "default", "motion": "subtle", "home": "dashboard" },
+  "resources": [
+    { "name": "Volunteer", "path": "volunteers",
+      "fields": [
+        { "name": "fullName", "type": "string", "minLength": 2, "maxLength": 100 },
+        { "name": "phone", "type": "string", "maxLength": 40 },
+        { "name": "email", "type": "string", "format": "email", "optional": true },
+        { "name": "userName", "type": "string", "unique": true, "maxLength": 100 }
+      ],
+      "refs": [], "operations": ["create", "list", "get", "update", "delete"], "filters": [], "counters": [],
+      "aggregates": [ { "name": "shiftCount", "op": "count", "children": "Signup", "where": { "status": "confirmed" } } ],
+      "sort": { "field": "fullName", "caseInsensitive": true },
+      "permissions": { "create": ["user"], "update": ["coordinator"], "delete": ["coordinator"] } },
+    { "name": "Shift", "path": "shifts",
+      "fields": [
+        { "name": "title", "type": "string", "minLength": 3, "maxLength": 80 },
+        { "name": "startsAt", "type": "datetime" },
+        { "name": "endsAt", "type": "datetime" },
+        { "name": "cap", "type": "integer", "min": 1, "max": 50 },
+        { "name": "status", "type": "string", "values": ["open", "cancelled"], "default": "open" }
+      ],
+      "refs": [], "operations": ["create", "list", "get", "update", "delete"], "filters": ["status"], "counters": [],
+      "compare": [ { "left": "endsAt", "op": "gt", "right": "startsAt", "message": "The shift must end after it starts" } ],
+      "aggregates": [ { "name": "filled", "op": "count", "children": "Signup", "where": { "status": "confirmed" } } ],
+      "sort": { "field": "startsAt" },
+      "stateMachine": { "field": "status", "transitions": [ { "name": "cancel", "from": ["open"], "to": "cancelled", "label": "Cancel shift" } ] },
+      "permissions": { "create": ["coordinator"], "update": ["coordinator"], "delete": ["coordinator"], "actions": { "cancel": ["coordinator"] } } },
+    { "name": "Signup", "path": "signups",
+      "fields": [ { "name": "status", "type": "string", "values": ["confirmed", "cancelled"], "default": "confirmed" } ],
+      "refs": [
+        { "resource": "Shift", "field": "shiftId", "onDelete": "restrict" },
+        { "resource": "Volunteer", "field": "volunteerId", "onDelete": "cascade" } ],
+      "operations": ["create", "list", "get"], "filters": ["shiftId", "volunteerId", "status"], "counters": [],
+      "owner": "signedUpBy",
+      "stateMachine": { "field": "status", "transitions": [ { "name": "cancel", "from": ["confirmed"], "to": "cancelled", "label": "Cancel sign-up" } ] },
+      "permissions": { "create": ["user"] } }
+  ]
+}

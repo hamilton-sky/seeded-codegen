@@ -1,4 +1,4 @@
-// CLI: node dist/backend/build.js <spec.json> <outDir> [--ui <name>] [--backend <id>] [--force] [--allow-destructive]
+// CLI: node dist/backend/build.js <spec.json> <outDir> [--ui <name>] [--backend <id>] [--force] [--allow-destructive] [--scaffold]
 // (the --backend ids are the registry's, src/backend/targets.ts; without --backend its DEFAULT_TARGET builds the app).
 // Validates the spec (printing model-readable errors and exiting 2 if invalid), renders the app with the chosen
 // backend target, writes it through the regeneration plan, then runs the target's gate in the app folder.
@@ -50,7 +50,9 @@ async function main(): Promise<void> {
   const planned = need(plan(files, tarball, stubs, args));
   for (const line of need(apply(planned, stubs, args)).lines) console.log(line);
   for (const line of need(writeChange(migration, args)).lines) console.log(line);
-  console.log(need(gate(model, planned.plan.notes, args, spawnRunner)).okLine);
+  const gated = need(gate(model, planned.plan.notes, args, spawnRunner));
+  for (const w of gated.warnings ?? []) console.error(w);
+  console.log(gated.okLine);
   recordChange(raw, args);
 }
 

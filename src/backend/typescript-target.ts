@@ -9,7 +9,7 @@ import { renderUi } from "../web/render";
 import { writeMigrations } from "../migrate/drizzle";
 import { renderBackend } from "./render";
 import { customExportProblems, renderCustomStubs } from "./render-custom";
-import { type BackendTarget, type GateContext, gateFailure, gateStep } from "./target";
+import { type BackendTarget, type GateContext, gateFailure, gateStepOrWarn } from "./target";
 import { TYPESCRIPT_WEB_HOST } from "./typescript-web-host";
 
 /**
@@ -17,7 +17,7 @@ import { TYPESCRIPT_WEB_HOST } from "./typescript-web-host";
  * is refused first (a rule that never runs), then npm install, drizzle-kit, strict tsc, with --ui tsc for the web code
  * and vite build, and the generated tests on an in-memory database.
  */
-function gate({ outDir, ui, model, run }: GateContext): ReturnType<BackendTarget["gate"]> {
+function gate({ outDir, ui, model, run, lenient = false }: GateContext): ReturnType<BackendTarget["gate"]> {
   const mismatches = customExportProblems(model, (path) => {
     try {
       return readFileSync(join(outDir, path), "utf8");
@@ -25,7 +25,7 @@ function gate({ outDir, ui, model, run }: GateContext): ReturnType<BackendTarget
       return null; // not written (yet): nothing to check
     }
   });
-  if (mismatches.length) return gateFailure("custom exports", mismatches.map((m) => `- ${m}`).join("\n"));
+  if (mismatches.length && !lenient) return gateFailure("custom exports", mismatches.map((m) => `- ${m}`).join("\n"));
   const tsc = join(outDir, "node_modules", ".bin", "tsc");
   const { PGLITE_DATA_DIR: _dataDir, ...testEnv } = process.env; // the generated tests always use an in-memory database
   const steps: [string, string, string[], NodeJS.ProcessEnv?][] = [
@@ -40,18 +40,21 @@ function gate({ outDir, ui, model, run }: GateContext): ReturnType<BackendTarget
       : []),
     ["generated tests", process.execPath, ["--test", "test/**/*.test.ts"], testEnv],
   ];
+  const warnings: string[] = lenient ? mismatches.map((m) => `warning (custom exports): ${m}`) : [];
   for (const [step, command, args, env] of steps) {
-    const failed = gateStep(run, outDir, step, command, args, env);
+    const failed = gateStepOrWarn(lenient, warnings, run, outDir, step, command, args, env);
     if (failed) return failed;
   }
   const n = model.resources.length;
   return {
     ok: true,
     value: {
-      okLine:
-        ui !== undefined
+      okLine: lenient
+        ? `ok (scaffold): ${n} resources, ${ui !== undefined ? `UI "${ui}" built, ` : ""}generated tests passed, ${warnings.length} warning(s) -> ${outDir}`
+        : ui !== undefined
           ? `ok: ${n} resources, UI "${ui}" built, strict tsc clean (server and web), generated tests passed -> ${outDir}`
           : `ok: ${n} resources, strict tsc clean, generated tests passed -> ${outDir}`,
+      ...(warnings.length ? { warnings } : {}),
     },
   };
 }
